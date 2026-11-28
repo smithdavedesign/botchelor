@@ -13,6 +13,7 @@
  */
 import type { Db } from "./db";
 import { sendAccountEmail } from "./email";
+import { recordServerError } from "./errors";
 import { contactEmail } from "./legal-entity";
 import { overLimit } from "./limits";
 import { isOurs } from "./our-traffic";
@@ -80,9 +81,12 @@ export async function saveContentReport(db: Db, input: NewContentReport, ctx: Re
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [id, ctx.userId, ctx.account, input.category, input.target, episodeId, input.details, input.email, userAgent, flag !== null, flag],
   );
-  // Our own checks never email anyone, and past the site's email limit a report waits on the list.
-  if (!isOurs(null, userAgent) && !(await overLimit(db, "content_report_email", "all", REPORT_EMAIL_LIMITS).catch(() => false))) {
-    await emailAdmins(db, { id, ...input, flag }).catch(() => {});
+  // Our own checks never email anyone. Past the site's report-email limit an everyday report waits on the list; an urgent
+  // one (a minor, an intimate image: 48 hours) is always sent, inside the house alerts' own email reserve (lib/email.ts).
+  if (!isOurs(null, userAgent)) {
+    const urgent = isUrgent(input.category);
+    const held = !urgent && (await overLimit(db, "content_report_email", "all", REPORT_EMAIL_LIMITS).catch(() => false));
+    if (!held) await alertAdmins(db, { id, ...input, flag }).catch(() => {});
   }
   return { id, flagged: flag !== null, urgent: isUrgent(input.category), promise: responsePromise(input.category) };
 }
@@ -101,9 +105,43 @@ export async function reportRecipients(db: Db, env: Record<string, string | unde
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-async function emailAdmins(db: Db, r: NewContentReport & { id: string; flag: string | null }): Promise<void> {
-  const to = await reportRecipients(db);
-  if (!to.length) return;
+/**
+ * Tells the house about a report, and never quietly fails to (2026-11-28 audit, OPS-1: past the daily email cap an urgent
+ * report reached nobody, and nothing said so). Emails every recipient; posts to REPORT_ALERT_WEBHOOK (a Slack or Discord
+ * incoming webhook) when it's set, with only the reason, the id and the admin link, never the report's words; and when
+ * nothing reached anyone, writes a server_errors row, which GET /api/health counts.
+ */
+export async function alertAdmins(
+  db: Db,
+  r: NewContentReport & { id: string; flag: string | null },
+  env: Record<string, string | undefined> = process.env,
+  doFetch: typeof fetch = fetch,
+): Promise<{ emailed: number; posted: boolean }> {
+  const emailed = await emailAdmins(db, r, env).catch(() => 0);
+  const posted = await postAlert(r, env, doFetch);
+  if (!emailed && !posted) {
+    await recordServerError("report_alert", "/api/report", `report ${r.id} (${r.category}) reached nobody: no email sent, no webhook`, db);
+  }
+  return { emailed, posted };
+}
+
+async function postAlert(r: { id: string; category: ContentReportCategory }, env: Record<string, string | undefined>, doFetch: typeof fetch): Promise<boolean> {
+  const hook = env.REPORT_ALERT_WEBHOOK?.trim();
+  if (!hook) return false;
+  const text = `${isUrgent(r.category) ? "[48 hours] " : ""}Report: ${CONTENT_REPORT_LABELS[r.category]} (${r.id}). Review it: ${siteUrl()}/admin/reports`;
+  try {
+    // `text` for Slack, `content` for Discord; each ignores the other's.
+    const res = await doFetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(10_000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Emails each recipient; how many it reached. */
+async function emailAdmins(db: Db, r: NewContentReport & { id: string; flag: string | null }, env: Record<string, string | undefined>): Promise<number> {
+  const to = await reportRecipients(db, env);
+  if (!to.length) return 0;
   const admin = `${siteUrl()}/admin/reports`;
   const urgent = isUrgent(r.category);
   const subject = `${urgent ? "[48 hours] " : ""}Report: ${CONTENT_REPORT_LABELS[r.category]}`;
@@ -118,7 +156,9 @@ async function emailAdmins(db: Db, r: NewContentReport & { id: string; flag: str
   ].filter((l): l is string => l !== null);
   const text = lines.join("\n");
   const html = `<div style="font-family:system-ui,sans-serif;max-width:560px">${lines.map((l) => `<p style="margin:0 0 10px">${esc(l)}</p>`).join("")}</div>`;
-  for (const { userId, email } of to) await sendAccountEmail(db, userId, "content_report", email, { subject, text, html });
+  let sent = 0;
+  for (const { userId, email } of to) if ((await sendAccountEmail(db, userId, "content_report", email, { subject, text, html }, env)) === "sent") sent++;
+  return sent;
 }
 
 export type ContentReportRow = {
