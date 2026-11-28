@@ -22,7 +22,7 @@ export default function ThreeWays({
   cast,
   pictures,
 }: {
-  /** After Dark's small door (lib/after-dark-door.ts afterDarkDoor): only to a person, where it's offered. */
+  /** After Dark's small door (app/AfterDarkTeaser.tsx afterDarkDoor): only to a person, where it's offered. */
   door: boolean;
   t?: T;
   /** Whether companions are open, and the plan's price when it's on sale. */

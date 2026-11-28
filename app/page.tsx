@@ -68,7 +68,7 @@ import HomeOpen from "./HomeOpen";
 import ThreeWays from "./ThreeWays";
 import StudioStrip from "./StudioStrip";
 import { studioStrip } from "@/lib/studio-strip";
-import { afterDarkDoor } from "@/lib/after-dark-door";
+import { afterDarkDoor } from "./AfterDarkTeaser";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
