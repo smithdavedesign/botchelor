@@ -16,6 +16,7 @@ import CrisisPause from "@/app/stage/CrisisPause";
 import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/RoleplayPicker";
 import PlacePicker from "@/app/stage/PlacePicker";
 import { AgainSheet, Draws } from "@/app/stage/Again";
+import { BondChip, BondReached } from "@/app/stage/Bond";
 import { redrawChoicesFor, type RedrawDirection } from "@/lib/redraw";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
@@ -852,6 +853,10 @@ export default function CompanionChat({
         </details>
       </header>
 
+      {/* How well the two know each other (app/stage/Bond.tsx, lib/companion-bond.ts): the same quiet fold as After Dark's
+          Step in has in its header. It only ever goes up. */}
+      {view.bond && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
+
       {about?.week && !view.scene && (
         <p className="companion-week" title={about.week}>
           🗓️ <strong>{t("This week:")}</strong> {about.week}
@@ -1128,6 +1133,8 @@ export default function CompanionChat({
             </li>
           )}
         </ol>
+        {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). */}
+        {!typing && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
         {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
             the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
             its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The

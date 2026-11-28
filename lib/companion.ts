@@ -14,8 +14,9 @@ import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
+import { companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
 import {
@@ -531,12 +532,17 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
 }
 
 /** The thread as its page shows it: the messages (a redrawn reply's earlier draw left out) and its settings. */
-export async function getThread(db: Db, userId: string, threadId: string): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
+/**
+ * The thread as its page shows it. `told`: this view answers a reply the character just gave (a message, a redraw,
+ * Continue, a scene's opening), so a level reached by it is said once, under it (lib/companion-bond.ts); a page that's
+ * only read says nothing and uses nothing up.
+ */
+export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return NOT_FOUND;
   const ref = await characterRef(db, t.character_id, userId);
   if (!ref) return NOT_FOUND;
-  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier] = await Promise.all([
+  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known] = await Promise.all([
     db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null }>(
       `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
@@ -553,8 +559,13 @@ export async function getThread(db: Db, userId: string, threadId: string): Promi
     // The earlier draws kept as alternates (by the draw they point at), beside the reads above: which are the newest
     // reply's is worked out below.
     alternateDraws(db, threadId).catch(() => [] as AlternateDraw[]),
+    // How well the two know each other (lib/companion-bond.ts, the same level as Step in's): worked out here, and the
+    // most it has ever been lifted to it. A failure reads as strangers, never as an error.
+    companionBondOf(db, userId, t.character_id).catch(() => NO_COMPANION_BOND),
   ]);
-  const draws = drawsShown(newestReply(msgs), earlier);
+  const newest = newestReply(msgs);
+  const draws = drawsShown(newest, earlier);
+  const bond = await companionBondSaid(db, userId, t.character_id, known, { told: o.told === true && newest.rows.length > 0 });
   // The link goes under the last bubble of a text whose tag says so: "Watch the date" (the cast's opener, the tease), or
   // the house scene a text is about (lib/companion-shared.ts textLink).
   const lastOfTag = new Map<string, string>();
@@ -607,6 +618,7 @@ export async function getThread(db: Db, userId: string, threadId: string): Promi
       ...(t.minor_declared_at ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
       facts: facts[0]?.n ?? 0,
+      bond,
       ...(ref.yours ? { next_time: nextTime } : {}),
     },
   };
@@ -949,6 +961,10 @@ async function speak(
   // Who they are in scenes (lib/persona.ts), under the show's check as it's read: the whole of it in a scene, only the
   // name while texting. Make-believe, never a memory.
   const persona = await showPersona(db, t.user_id).catch(() => null);
+  // How well the two know each other (lib/companion-bond.ts): one line, the show's own, from the second day or the second
+  // scene on. Read only (the view lifts what's kept); a failure tells the character nothing, as for strangers.
+  const known = await companionBondOf(db, t.user_id, character.id, { lift: false }).catch(() => null);
+  const bond = known ? companionBondLine(known.bond, { roleplay: Boolean(scene?.roleplay) }) : null;
   // A safe draw that only says something again: used when the redraw doesn't come back better (never a deflection).
   let safeRepeat: { bubbles: string[]; action: string | null } | null = null;
   const again = (x: string) => `${x.slice(0, 300)} (you've said this before: say something new)`;
@@ -972,7 +988,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, storyMode: o.told === true, worldWords: worldList, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), the reply is written as prose in ONE call, where a script line used to get a narration pass
@@ -1184,7 +1200,7 @@ export async function sendMessage(
   if ("status" in took) return took;
   const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { told: true });
 }
 
 /**
@@ -1277,6 +1293,9 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
   // A call is never a scene: only the name they go by (lib/persona.ts).
   const persona = await showPersona(db, t.user_id).catch(() => null);
+  // How well the two know each other (lib/companion-bond.ts), as on a typed reply.
+  const known = await companionBondOf(db, t.user_id, character.id, { lift: false }).catch(() => null);
+  const bond = known ? companionBondLine(known.bond) : null;
   const usage: Usage[] = [];
   let served = null as string | null;
   const parts: string[] = [];
@@ -1305,7 +1324,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
@@ -1401,7 +1420,7 @@ export async function regenerate(
   const r = await speak(db, t, character, now, { passedOn, cue: cueAfter(t, character.name, last.before), replacing: last.rows.map((m) => m.id), redraw });
   if (!r.ok) return r;
   if (last.rows.length) await setAside(db, t.id, last.rows, r.ids[0]);
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { told: true });
 }
 
 /**
@@ -1506,7 +1525,7 @@ export async function continueReply(db: Db, userId: string, threadId: string, no
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const r = await speak(db, t, character, tick(now, 1), { cue: last.rows.length ? continueCue(t.scene !== null) : cueAfter(t, character.name, last.before) });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { told: true });
 }
 
 /** Rewrites the person's last message (only the last one) and has the character answer it again. */
@@ -1529,7 +1548,7 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   if (!r.ok) return r;
   // What answered the old words is set aside for good: its draw is cleared, so it's never an alternate of the new reply.
   if (after.ids.length) await db.query(`update companion_messages set replaced_by = $2, draw = null where id = any($1::text[])`, [after.ids, r.ids[0]]);
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { told: true });
 }
 
 /** Carry on after the crisis resources: the thread opens again. */
@@ -1627,7 +1646,7 @@ export async function setScene(
     return view.ok ? { ...view, replied: false } : view;
   }
   const r = await speak(db, t, character, tick(now, 2), { cue: openerCue(t, character.name) });
-  const view = await getThread(db, userId, threadId);
+  const view = await getThread(db, userId, threadId, { told: r.ok });
   return view.ok && !r.ok ? { ...view, replied: false } : view;
 }
 
@@ -1654,10 +1673,12 @@ export async function reportMessage(db: Db, userId: string, threadId: string, me
   return getThread(db, userId, threadId);
 }
 
-/** Deletes a thread: every message, fact and the summary go with it. */
+/** Deletes a thread: every message, fact and the summary go with it, and the level between the two. */
 export async function deleteThread(db: Db, userId: string, threadId: string): Promise<{ ok: true } | CompanionFail> {
-  const { rows } = await db.query(`delete from companion_threads where id = $1 and user_id = $2 returning id`, [threadId, userId]);
+  const { rows } = await db.query<{ character_id: string }>(`delete from companion_threads where id = $1 and user_id = $2 returning character_id`, [threadId, userId]);
   if (!rows.length) return NOT_FOUND;
+  // The level between them goes too (lib/companion-bond.ts): deleting the conversation is starting again.
+  await db.query(`delete from companion_bonds where user_id = $1 and character_id = $2`, [userId, rows[0].character_id]);
   // What the thread taught its character (its maker's own) goes with it (lib/character-memories.ts).
   await forgetThreadTalk(db, threadId);
   // Its voice notes go too (unless the same words are another reply's).

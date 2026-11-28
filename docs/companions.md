@@ -778,6 +778,64 @@ who crosses from the companion to Step in finds the same row, the same words and
 - Tests: `tests/redraw.test.ts` (both products' choices are one list), `tests/companion.test.ts` ("↻ Again… with a
   direction"), `tests/after-dark-step-in-redraw.test.ts`.
 
+## The level between you, the same as Step in (built 2026-11-28)
+
+David, 2026-11-24: "the products should feel the same so it isn't a jarring change from sfw to the after dark". After
+Dark's Step in has had a level between the viewer and each character since 2026-11-23 (docs/after-dark.md "How well they
+know each other"); the companion now has the same one, from one shared kit, so someone crossing from the show to Step
+in finds the same six levels, the same chip in the same place and the same once-only line.
+
+- **The shared kit:** `lib/bond.ts` (neutral and pure: `BOND_LEVELS` Strangers · Acquainted · Familiar · At ease ·
+  Close · Confidants, `BOND_WORTH`, `bondPoints`, `bondView` (never drops), `bondSinceWords`, `bondReachedLine`,
+  `bondLevelName`, the 10:00 UTC day, and `bondPromptLineFor`, which each product calls with its own `BondVoice`) and
+  `app/stage/Bond.tsx` (`BondChip`, `BondReached`), laid out in `app/ux/stage.css` (`.stage-bond`, `.stage-bond-up`) in
+  the site's own tokens, which After Dark's scope maps to its night palette. `lib/adult/step-in-bond.ts` re-exports it
+  and keeps what's After Dark's: its `BOND_FEELS`, `BOND_NEVER_FASTER` and the Characters page's order.
+- **What counts on the show** (`lib/companion-bond.ts`, one statement over the thread's own rows; days turn over at
+  10:00 UTC, as in Step in):
+
+  | What | Worth | Held to |
+  | --- | --- | --- |
+  | A day with a line of theirs in the thread | 10 | |
+  | Their lines | 1 for every 4 | the first 24 of a day |
+  | The conversation itself (on its first line's day) and each scene started | 2 | 2 a day between them |
+  | A day with a call in it (a reply said on a call) | 3 | once a day |
+  | A day with a voice note | 2 | once a day |
+  | A thing the companion remembers (`companion_facts`) | 1 | 10 in all |
+
+  So a first line makes the two acquainted, as a first line in Step in does, and no day adds two levels
+  (`BOND_DAY_MAX`, 59). A voice note can cost a token past the plan's own, so a day's count once: nobody buys a level.
+  The show's roleplays have no ending to play to and its pictures are the show's own snapshots, so neither counts. A
+  deleted message (a tombstone) counts for nothing.
+- **It never drops:** `companion_bonds` (`user_id`, `character_id`, `points`, `level`, `shown_level`) keeps the most it
+  has ever been, raised with `greatest` and never lowered, so deleting a message can't lower it (the chip says
+  "Messages you've since deleted still count."). Deleting the conversation (`deleteThread`) or the account removes it;
+  it's in the account export (`companion_levels`) and follows a claimed identity like its thread
+  (`lib/person-columns.ts`). Nothing a person wrote is in it.
+- **Where they see it:** under the chat's header, a quiet fold with the level's name and a thin bar toward the next;
+  opened, what it's made of ("4 days · 8 lines. Next: Familiar.") and that it only ever goes up. When the reply to a
+  message, a redraw, Continue or a scene's opening crosses into a level, one line under the thread says so once ("You
+  and Lexi are now familiar."), never a modal and never twice (`shown_level`); a page that's only read says nothing, so
+  a level reached while they were away is said by their next reply. On the show a day is a day ("4 days"); in Step in
+  it's an evening.
+- **It's felt:** from the second day or the second scene on, one line in the companion's prompt
+  (`companionBondLine`, `SHOW_BOND_VOICE` in `lib/companion-prompt.ts`): "You two have talked on four different days:
+  you're familiar with each other: …", always ending on `SHOW_BOND_NEVER_FASTER`: "This is how well you know each
+  other, and never a reason to be more forward than they are: let them set the pace, and keep it PG and kind, exactly
+  as above." Live calls get the same line. A first day is written as it always was.
+- **Translated:** the chip's words, the level names (one lower-case list, capitalised for the chip, so "Close" never
+  takes the site's "Close" button) and the count words are in all seven catalogs. After Dark's host is English.
+- **Across the two products, one way only.** The show never reads After Dark (`tests/adult-imports.test.ts`): the
+  companion's level counts show time only. Step in's level adds the companion's show time with the same character:
+  its one statement runs `COMPANION_BONDS_SQL` inside it, so Step in's points are its own plus the companion's as the
+  companion shows them, and what it's made of names "6 days on the show". Someone they've only talked with on the show
+  is known in After Dark's lists too, and the first scene isn't treated as a first meeting.
+- **What it is not:** no decay, no streaks, no daily rewards, nothing unlocked or locked by a level, nothing for sale,
+  no notification. No model call; one more statement beside the thread's reads, and a small write when it rises.
+- Tests: `tests/bond.test.ts` (one kit, the show's prompt line, both pages use it), `tests/companion-bond.test.ts`
+  (what counts, never dropping, said once, the prompt, Step in adding show time), `tests/after-dark-step-in-bond.test.ts`
+  (unchanged behaviour).
+
 ## Ideas for what to say (built 2026-11-24)
 
 After Dark's Step in has had them since 2026-11-23 (`lib/adult/step-in-ideas.ts`, row 5 of

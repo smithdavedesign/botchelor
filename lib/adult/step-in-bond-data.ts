@@ -5,7 +5,15 @@
  *
  * One statement for one pair and the same one for every pair of a viewer's (the Characters page and the shelf show a
  * mark a card, and must never ask once a card). Days are UTC's: nobody's time zone is known here.
+ *
+ * The time the two spent on the show counts too (David, 2026-11-28: the companion and Step in "should feel the same"):
+ * the show's points with this character (lib/companion-bond.ts COMPANION_BONDS_SQL, run inside the same one
+ * statement, as the companion shows them, kept high-water included) are added to the scenes' own, and the days they
+ * talked there are named in what it's made of. One way, as the show's facts come in (lib/character-memories.ts): After Dark reads the show, the show never reads
+ * After Dark, and the companion's own level counts show time only.
  */
+import { BOND_DAY_TURNS_AT_UTC_HOUR, bondDaySql } from "../bond";
+import { COMPANION_BOND_CAPS, COMPANION_BONDS_SQL, companionShown, type CompanionBondRow } from "../companion-bond";
 import type { Db } from "../db";
 import { BOND_WORTH, bondMark, bondPoints, bondView, NO_BOND_SINCE, type BondMark, type BondSince, type StepInBond } from "./step-in-bond";
 
@@ -25,26 +33,22 @@ type Row = {
   facts: number;
   stored: number | null;
   shown: number | null;
+  /** The show's row for the same character (lib/companion-bond.ts), when they've talked there. */
+  show: CompanionBondRow | null;
 };
 
 const of = (cte: string, expr: string) => `coalesce((select ${expr} from ${cte} where ${cte}.character_id = ids.character_id), 0)::int`;
+
+/** The hour (UTC) an evening's day turns over (lib/bond.ts, the same for the show's companion). */
+export { BOND_DAY_TURNS_AT_UTC_HOUR };
+/** The day an evening belongs to, in SQL, from a timestamptz column. */
+const evening = bondDaySql;
 
 /**
  * Every pair of this viewer's (or the one with `$2`), a row each: the real totals, the totals held to their day's caps
  * (lib/adult/step-in-bond.ts BOND_WORTH), and what's kept for the pair. A scene counts on the day of its first line; a
  * story on the day its last beat played; a spoken reply on a call is kind 'call'; a picture is one kept for a scene.
  */
-/**
- * The hour (UTC) an evening's day turns over. Not midnight UTC: that falls at 7pm in New York and 4pm in Los Angeles,
- * so an evening there straddled two UTC days and counted twice (the builder's own note on this, 2026-11-23). At 10:00
- * UTC it's 5am in New York, 2am in Los Angeles, 10am in London and 11am in Berlin: an evening anywhere in the Americas
- * or Europe is one day. (An evening in east Asia still straddles it; a person's own zone would settle that, and isn't
- * kept unless they've asked for notes.)
- */
-export const BOND_DAY_TURNS_AT_UTC_HOUR = 10;
-/** The day an evening belongs to, in SQL, from a timestamptz column. */
-const evening = (column: string) => `((${column} at time zone 'utc') - interval '${BOND_DAY_TURNS_AT_UTC_HOUR} hours')::date`;
-
 const BONDS_SQL = `
 with sc as (
   select id, character_id, story_done_at from adult_step_in_scenes where owner_id = $1 and ($2::text is null or character_id = $2)
@@ -83,9 +87,11 @@ pi as (
 fa as (
   select character_id, count(*)::int as n from adult_step_in_facts where owner_id = $1 and ($2::text is null or character_id = $2) group by 1
 ),
+sh as (${COMPANION_BONDS_SQL}),
 ids as (
   select character_id from sc
   union select character_id from fa
+  union select character_id from sh
   union select character_id from adult_step_in_bonds where owner_id = $1 and ($2::text is null or character_id = $2)
 )
 select ids.character_id,
@@ -102,14 +108,23 @@ select ids.character_id,
        ${of("pi", "count(*)")} as picture_days,
        ${of("fa", "max(n)")} as facts,
        b.points as stored,
-       b.shown_level as shown
+       b.shown_level as shown,
+       (select to_jsonb(sh) from sh where sh.character_id = ids.character_id) as show
   from ids
   left join adult_step_in_bonds b on b.owner_id = $1 and b.character_id = ids.character_id`;
 
-const CAPS = [BOND_WORTH.linesADay, BOND_WORTH.scenesADay, BOND_WORTH.storiesADay];
+// $3 and $4 are the show's too (COMPANION_BONDS_SQL runs inside this statement): the same caps, in the same places.
+const CAPS = [...COMPANION_BOND_CAPS, BOND_WORTH.storiesADay];
 
-const sinceOf = (r: Row): BondSince => ({ days: Number(r.days), lines: Number(r.lines), scenes: Number(r.scenes), stories: Number(r.stories), calls: Number(r.calls), pictures: Number(r.pictures), facts: Number(r.facts) });
-const derivedOf = (r: Row): number =>
+const sinceOf = (r: Row): BondSince => {
+  const own: BondSince = { days: Number(r.days), lines: Number(r.lines), scenes: Number(r.scenes), stories: Number(r.stories), calls: Number(r.calls), pictures: Number(r.pictures), facts: Number(r.facts) };
+  // The days they talked on the show, named in what it's made of when there were any.
+  const showDays = companionShown(r.show).days;
+  return showDays ? { ...own, showDays } : own;
+};
+/** Step in's own points, and the show's with the same character. */
+const derivedOf = (r: Row): number => ownPoints(r) + companionShown(r.show).points;
+const ownPoints = (r: Row): number =>
   bondPoints({
     days: Number(r.days),
     lines: Number(r.lines_counted),
@@ -159,6 +174,7 @@ export async function markBondShown(db: Db, viewer: string, characterId: string,
 export async function bondMarks(db: Db, viewer: string): Promise<Map<string, BondMark>> {
   const { rows } = await db.query<Row>(BONDS_SQL, [viewer, null, ...CAPS]);
   const marks = new Map<string, BondMark>();
+  // Someone they've only talked with on the show so far is known all the same (their row is the show's).
   for (const r of rows) {
     const mark = bondMark(Math.max(derivedOf(r), Number(r.stored ?? 0)));
     if (mark) marks.set(r.character_id, mark);
