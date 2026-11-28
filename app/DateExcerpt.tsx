@@ -1,6 +1,6 @@
 import { english, type T } from "@/lib/i18n/translate";
 import type { CSSProperties } from "react";
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import Avatar from "@/app/Avatar";
 import FirstRunCall from "@/app/FirstRunCall";
 import Icon from "@/app/Icon";
@@ -101,9 +101,9 @@ export default function DateExcerpt({
       ) : (
         cta && (
           <figcaption className="date-excerpt-cta">
-            <Link className="button" href={`${date.share_path}?play=1`} data-track="excerpt-watch">
+            <IntentLink className="button" href={`${date.share_path}?play=1`} data-track="excerpt-watch">
               <Icon name="play" /> {t("Watch how it ends")}
-            </Link>
+            </IntentLink>
             <span className="date-excerpt-note">{t("A real date from the show: nobody wrote it in advance.")}</span>
           </figcaption>
         )

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import Avatar from "@/app/Avatar";
 import When from "@/app/When";
 import type { CharacterPhoneView } from "@/lib/character-phone";
@@ -45,12 +45,12 @@ export default function CharacterPhone({ phone, t = english }: { phone: Characte
       <div className="char-phone-screen">
         {phone.texts.length > 0 ? (
           phone.threadHref ? (
-            <Link className="char-phone-thread" href={phone.threadHref} aria-label={t("Open {name}'s texts", { name: first })} data-track="home-phone-thread">
+            <IntentLink className="char-phone-thread" href={phone.threadHref} aria-label={t("Open {name}'s texts", { name: first })} data-track="home-phone-thread">
               {texts}
               <span className="char-phone-when muted">
                 <When iso={phone.texts[phone.texts.length - 1].at} />
               </span>
-            </Link>
+            </IntentLink>
           ) : (
             texts
           )
@@ -61,9 +61,9 @@ export default function CharacterPhone({ phone, t = english }: { phone: Characte
           // The question as chips (lib/companion-offers.ts): each leads into the thread, where the tap does the thing.
           <div className="char-phone-chips" role="group" aria-label={t("What {name} is asking", { name: first })}>
             {phone.chips.map((chip) => (
-              <Link key={chip.label} className="chip char-phone-chip" href={chip.href} data-track="home-phone-chip">
+              <IntentLink key={chip.label} className="chip char-phone-chip" href={chip.href} data-track="home-phone-chip">
                 {chip.label}
-              </Link>
+              </IntentLink>
             ))}
           </div>
         )}
@@ -78,9 +78,9 @@ export default function CharacterPhone({ phone, t = english }: { phone: Characte
               </span>
               <span>
                 {n.href ? (
-                  <Link href={n.href} data-track={`home-phone-next-${n.key}`}>
+                  <IntentLink href={n.href} data-track={`home-phone-next-${n.key}`}>
                     {n.text}
-                  </Link>
+                  </IntentLink>
                 ) : (
                   n.text
                 )}
@@ -100,18 +100,18 @@ export default function CharacterPhone({ phone, t = english }: { phone: Characte
         {phone.action.kind === "hear" ? (
           <CharacterPhoneHear episodeId={phone.action.episodeId} label={phone.action.label} />
         ) : (
-          <Link className="button" href={phone.action.href} data-track={`home-phone-${phone.action.kind}`}>
+          <IntentLink className="button" href={phone.action.href} data-track={`home-phone-${phone.action.kind}`}>
             {phone.action.label}
-          </Link>
+          </IntentLink>
         )}
         {/* The quieter second: "Hear from" beside "Watch" (the date comes first), else the thread. */}
         {phone.secondary &&
           (phone.secondary.kind === "hear" ? (
             <CharacterPhoneHear episodeId={phone.secondary.episodeId} label={phone.secondary.label} quiet />
           ) : (
-            <Link className="button-ghost" href={phone.secondary.href} data-track="home-phone-thread">
+            <IntentLink className="button-ghost" href={phone.secondary.href} data-track="home-phone-thread">
               {phone.secondary.label}
-            </Link>
+            </IntentLink>
           ))}
       </p>
 
@@ -121,11 +121,11 @@ export default function CharacterPhone({ phone, t = english }: { phone: Characte
           <ul className="list">
             {phone.others.map((o) => (
               <li key={o.character.id}>
-                <Link href={o.href} data-track="home-phone-other">
+                <IntentLink href={o.href} data-track="home-phone-other">
                   <Avatar seed={o.character.id} name={o.character.name} hue={o.character.hue} portraitSrc={o.character.portrait} size={32} round decorative />
                   <span>{o.character.name.trim().split(/\s+/)[0]}</span>
                   {o.unread && <span className="char-phone-dot" role="img" aria-label={t("New text")} />}
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>

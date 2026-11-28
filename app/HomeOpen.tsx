@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import type { ReactNode } from "react";
 import Avatar from "./Avatar";
 import { showSetPath } from "@/lib/show-sets";
@@ -96,9 +96,9 @@ export default function HomeOpen({
             <p className="home-open-lede">{lede}</p>
             {box ?? (
               <p className="home-open-calls">
-                <Link className="button" href="/create" data-track="open-create">
+                <IntentLink className="button" href="/create" data-track="open-create">
                   {t("Make your character")}
-                </Link>
+                </IntentLink>
               </p>
             )}
             <p className="home-open-fine">{t("Fictional characters only, no real people. Every date is written by AI.")}</p>

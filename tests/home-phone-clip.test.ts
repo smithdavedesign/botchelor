@@ -178,7 +178,7 @@ describe("the clip's wiring (app/HomeClip.tsx)", () => {
 
   it("on the stage, a tap on the playing clip opens the date as its watch button does, for a finger only", () => {
     expect(src).toContain('{stage && state === "playing" && (');
-    expect(src).toContain('<Link className="home-clip-tap" href={watchHref} prefetch={false} tabIndex={-1} aria-hidden="true" data-track={`${track}-watch`} data-track-where="home_phone" onClick={leaving}>');
+    expect(src).toContain('<IntentLink className="home-clip-tap" href={watchHref} prefetch={false} tabIndex={-1} aria-hidden="true" data-track={`${track}-watch`} data-track-where="home_phone" onClick={leaving}>');
     expect(src).toContain('const leaving = () => counter.current?.leave("tap", video.current?.currentTime ?? 0);');
   });
 });

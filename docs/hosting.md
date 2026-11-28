@@ -60,10 +60,10 @@ suite) and GitGuardian, then watch the deploy and check `https://botchelor.com/a
 `https://ad.botchelor.com/api/health?db=1` (`{"ok":true,"db":"ok"}`; the uptime monitor watches the same two). /admin →
 Servers shows the commit each host runs ([switches.md](switches.md), "What's live right now").
 
-When something goes wrong: [runbooks/incident.md](runbooks/incident.md), [runbooks/rollback.md](runbooks/rollback.md),
+When something goes wrong: [runbooks/incident.md](runbooks/incident.md), [runbooks/traffic-spike.md](runbooks/traffic-spike.md), [runbooks/rollback.md](runbooks/rollback.md),
 [runbooks/restore.md](runbooks/restore.md), [runbooks/rotate-keys.md](runbooks/rotate-keys.md).
 
-**Each deploy restarts both apps** (one instance each): about 36 deploys a day in mid-November. What a restart used to
+**Each deploy restarts both apps** (one instance each): about 36 deploys a day in mid-November, 70–82 on busy days later in the month. Before a launch, hold them for the window ([runbooks/traffic-spike.md](runbooks/traffic-spike.md)). What a restart used to
 cost, and what keeps it small now: the schema is applied before the first request (`instrumentation.ts`), the daily
 job's parts resume (above), and the servers' own log (`ops_log`: starts, failed dates, date costs, job parts) outlives
 the container. Ways to cut the restarts themselves, each David's call because it costs money or slows merges:

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import Avatar from "./Avatar";
 import { showCrowd } from "@/lib/crowd-threshold";
 import type { AiringSoon, EpisodeView } from "@/lib/game";
@@ -188,7 +188,7 @@ export default function TonightBand({
       <ul className="tonight-slots">
         {slots.slice(0, 3).map((s) => (
           <li key={s.key} className={`tonight-slot${s.live ? " is-live" : ""}`}>
-            <Link href={s.href} className="tonight-slot-link">
+            <IntentLink href={s.href} className="tonight-slot-link">
               <span className="tonight-slot-label">
                 {s.live && <span className="tonight-live-dot" aria-hidden="true" />}
                 {s.label}
@@ -200,7 +200,7 @@ export default function TonightBand({
               </span>
               <span className="tonight-slot-names">{s.names}</span>
               <span className="tonight-slot-line">{s.line}</span>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>
@@ -210,9 +210,9 @@ export default function TonightBand({
             <li key={f.key}>
               {f.live && <span className="tonight-live-dot" aria-hidden="true" />}
               {f.href ? (
-                <Link href={f.href} data-track="house-scene" data-track-where="tonight">
+                <IntentLink href={f.href} data-track="house-scene" data-track-where="tonight">
                   {f.text} →
-                </Link>
+                </IntentLink>
               ) : (
                 f.text
               )}
