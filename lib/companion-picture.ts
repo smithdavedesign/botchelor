@@ -19,7 +19,8 @@
  *  - **The money.** A picture is a companion extra (lib/companion-extras.ts "picture"): the Companion Plan's 20 a
  *    month, then 8 for a bought date, admins free, guests none. Taken before it's drawn and given back when nothing is
  *    kept. On top, an abuse cap per person (10 an hour, 30 a day) and across everyone (COMPANION_PICTURE_ALL). Each
- *    try is a row in companion_pictures with what it cost us (`cost_usd`), kept or not.
+ *    try is a row in companion_pictures with what it cost us (`cost_usd`), kept or not, and is added to the day's
+ *    total in companion_picture_spend (bookPictureSpend), which is nobody's and stays when the thread goes.
  *  - **One at a time for a reply** (companion_messages.picture_at is the claim, let go when the draw ends either way).
  *    Asked again later, it's drawn again and the newest one shows. The pictures go with the thread.
  */
@@ -50,6 +51,20 @@ export const COMPANION_PICTURE_ALL = { perHour: 60, perDay: 200 };
 export const COMPANION_PICTURE_WIDTH = 768;
 
 export type CompanionPictureFail = { ok: false; status: number; error: string; message: string; price?: ExtraRefusal["price"] };
+/**
+ * A try's cost added to the day's total (companion_picture_spend, UTC days): nobody's, so the spend outlives the thread
+ * and the account it was made in. Never in the way of the picture: a failure to book is left.
+ */
+export async function bookPictureSpend(db: Db, usd: number, kept: boolean, now: Date): Promise<void> {
+  await db
+    .query(
+      `insert into companion_picture_spend as s (day, usd, tries, kept) values ($1, $2, 1, $3)
+       on conflict (day) do update set usd = s.usd + excluded.usd, tries = s.tries + 1, kept = s.kept + excluded.kept`,
+      [now.toISOString().slice(0, 10), Number.isFinite(usd) ? usd : 0, kept ? 1 : 0],
+    )
+    .catch(() => null);
+}
+
 export type CompanionPictureDrawn = { ok: true; id: string; message_id: string; url: string; paid_with: ExtraTicket["source"] };
 
 const fail = (status: number, error: string, message: string): CompanionPictureFail => ({ ok: false, status, error, message });
@@ -259,6 +274,7 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
           [id, threadId, messageId, character.id, drawn.error === "refused" ? "refused" : "failed", prompt.slice(0, 2000), drawn.message.slice(0, 300), drawn.usd],
         )
         .catch(() => null);
+      await bookPictureSpend(db, drawn.usd, false, now);
       track("companion_picture", { ok: false, error: drawn.error, ms: Date.now() - started, scene: Boolean(scene) });
       const back = ticket.source === "admin" ? "" : " Nothing was taken.";
       return fail(drawn.status, drawn.error, `${drawn.message}${back}`);
@@ -272,6 +288,7 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
        values ($1, $2, $3, $4, 'ready', $5, $6, $7, $8, $9, $10, $11)`,
       [id, threadId, messageId, character.id, file.mime, kept.data, kept.object_key, prompt.slice(0, 2000), drawn.model, ticket.source, drawn.usd],
     );
+    await bookPictureSpend(db, drawn.usd, true, now);
     // "Always the newest picture": the one just made takes the character's place in the scene (setPictureNewest).
     if (scene && (await newestOn(db, userId))) await db.query(`update companion_threads set side_message = $2 where id = $1`, [threadId, messageId]).catch(() => null);
     track("companion_picture", { ok: true, ms: Date.now() - started, scene: Boolean(scene), face: Boolean(face), paid_with: ticket.source, ...(ticket.bought ? { bought: true } : {}) });

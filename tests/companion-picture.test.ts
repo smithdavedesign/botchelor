@@ -13,6 +13,8 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { besideOf, besidePicture, bringsInViewer } from "@/lib/moment-picture";
 import { grantPlan } from "@/lib/paid-plans";
 import { characterPortrait, venueBackdrop } from "@/lib/portraits";
+import { loggedUsage } from "@/lib/spend";
+import { monthOf } from "@/lib/spend-shared";
 import { setPgStudioFetchForTests } from "@/lib/studio/pg";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
@@ -299,12 +301,20 @@ describe("the scene's picture, in their place", () => {
     expect((await act(me.cookie, t2, { action: "picture_newest", on: false })).body.view.pictures).toMatchObject({ newest: false, beside: reply });
   });
 
-  it("goes with the thread when it's deleted", async () => {
+  it("goes with the thread when it's deleted, and what it cost us stays in the day's total, nobody's", async () => {
     const me = await person({ plan: true });
     const s = await scene(me.cookie);
     await picture(me.cookie, s.id, s.reply);
+    clothing = "REVEALING";
+    await picture(me.cookie, s.id, s.reply);
     expect((await deleteRoute(req(`/api/companion/${s.id}`, null, me.cookie, "DELETE"), ctx(s.id))).status).toBe(200);
     expect(await rows(s.id)).toEqual([]);
+    // Both tries, the one kept and the one refused, are still counted, with no person or thread on them.
+    const spend = await t.db.query<{ usd: number; tries: number; kept: number }>(`select usd, tries, kept from companion_picture_spend`);
+    expect(spend.rows).toHaveLength(1);
+    expect(spend.rows[0]).toMatchObject({ tries: 2, kept: 1 });
+    expect(spend.rows[0].usd).toBeCloseTo(0.06, 6);
+    expect(await loggedUsage(t.db, monthOf(new Date()))).toMatchObject({ picture_tries: 2, picture_kept: 1, picture_usd: 0.06 });
   });
 });
 
