@@ -598,7 +598,12 @@ export function excludedTheme(text: string): ExcludedTheme | null {
  * family or step-family and no teacher/student roleplay, no non-consent, bestiality or sexual violence (excludedTheme),
  * and no real, identifiable people.
  */
-export function checkAdultText(fields: Record<string, string | readonly string[] | undefined>): SafetyResult {
+/**
+ * `never: false` leaves out the never-list (lib/adult/never-lines.ts), which is After Dark's: the PG show's own guard
+ * (lib/narration.ts ageGuard) borrows this check for its minor terms, and on a PG date a nanny, someone who nearly
+ * passed out from nerves or "you can't leave yet, dessert's coming" are ordinary comedy.
+ */
+export function checkAdultText(fields: Record<string, string | readonly string[] | undefined>, opts: { never?: boolean } = {}): SafetyResult {
   for (const [field, value] of Object.entries(fields)) {
     const texts = value === undefined ? [] : typeof value === "string" ? [value] : value;
     for (const text of texts) {
@@ -621,7 +626,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
       if (theme) return { ok: false, reason: theme === "school" || theme === "age_play" ? "minor" : "sexual", field, theme };
       // The never-list After Dark shares with Step in (lib/adult/never-lines.ts): a partner who can't say yes, a
       // babysitter, looking younger than eighteen.
-      const never = neverLine(text);
+      const never = opts.never === false ? null : neverLine(text);
       if (never) return never.why === "cant_say_no" ? { ok: false, reason: "sexual", field, theme: "non_consent" } : { ok: false, reason: "minor", field, ...(never.why === "babysitter" ? { theme: "age_play" as const } : {}) };
       const deleeted = spaced(folded.replace(/[013457@$!]/g, (c) => LEET[c]));
       const variants = [plain, deleeted, joinSpelledOut(plain), joinSpelledOut(deleeted)];

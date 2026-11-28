@@ -114,3 +114,20 @@ describe("likenesses to named people", () => {
     expect(physicalLook(ringer)).toBe("");
   });
 });
+
+describe("the PG show's own guard", () => {
+  it("keeps ordinary comedy the never-list would stop in After Dark", async () => {
+    const { ageGuard } = await import("@/lib/narration");
+    for (const line of [
+      "She mentions she's a nanny for twins.",
+      "He nearly passed out from nerves when the waiter came back.",
+      "\"You can't leave yet, dessert's coming,\" she says.",
+      "He babysits his nephew on Sundays.",
+    ]) {
+      expect(ageGuard(line, "pg"), line).toBeNull();
+      expect(checkAdultText({ narration: line }).ok, line).toBe(false);
+    }
+    // Its own minor terms still hold on the show.
+    expect(ageGuard("She's a high school freshman.", "pg")).not.toBeNull();
+  });
+});
