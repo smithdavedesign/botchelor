@@ -196,6 +196,7 @@ export default function StepInScene({
   // showing, and why the last one asked for was refused.
   const [again, setAgain] = useState(false);
   const [againError, setAgainError] = useState<string | null>(null);
+  const [againWords, setAgainWords] = useState("");
   // The lines that were here when the page arrived: only a reply that comes after them is read aloud by itself.
   const seen = useRef(new Set(initial.messages.map((m) => m.id)));
   const end = useRef<HTMLDivElement>(null);
@@ -436,6 +437,7 @@ export default function StepInScene({
   useEffect(() => {
     setAgain(false);
     setAgainError(null);
+    setAgainWords("");
   }, [newest]);
   // A reply that was said out loud (a call's, or Talk's) is already all talk.
   const spokenLast = last?.kind === "talk" || last?.kind === "talk_aside" || last?.kind === "call" || last?.kind === "call_aside";
@@ -580,6 +582,8 @@ export default function StepInScene({
             error={againError}
             onAgain={redraw}
             onEdit={() => setAgainError(null)}
+            words={againWords}
+            onWords={setAgainWords}
             data-step-in-again
           />
         )}

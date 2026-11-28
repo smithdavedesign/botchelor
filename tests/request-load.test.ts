@@ -71,6 +71,13 @@ describe("the links on every page prefetch on intent only", () => {
     expect(html).toContain('class="season-arc"');
   });
 
+  it("and so do the home page's own links: one view sent ~47 prefetches before anyone clicked (2026-11-25 audit, SCL-2)", () => {
+    for (const path of ["app/page.tsx", "app/DateExcerpt.tsx", "app/TonightBand.tsx", "app/CharacterPhone.tsx", "app/YourCalls.tsx", "app/SituationVote.tsx", "app/ShowSince.tsx", "app/HomeClip.tsx", "app/HomeOpen.tsx"]) {
+      expect(source(path), path).not.toContain('from "next/link"');
+    }
+    expect(source("app/page.tsx")).toContain("<EpisodeShelf items={aired.items.slice(0, 3)} t={t} prefetch={false} />");
+  });
+
   it("starts from Next's default once there's intent, and never takes a tap (or a tap's focus) for intent", () => {
     expect(render(createElement(IntentLink, { href: "/watch", className: "tab" }, "Watch"))).toBe('<a class="tab" href="/watch">Watch</a>');
     expect(seen.links).toEqual([{ href: "/watch", prefetch: false }]);

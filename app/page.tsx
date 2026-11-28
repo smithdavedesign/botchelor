@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import HomeBadge from "@/app/HomeBadge";
 import { Fragment, type CSSProperties } from "react";
 import { cookies } from "next/headers";
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import WeeklyTime from "./WeeklyTime";
 import Icon, { type IconName } from "@/app/Icon";
 import PhoneActionBar from "@/app/PhoneActionBar";
@@ -277,9 +277,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           <div className="section-head">
             <h2 id="since-title">{t("Since you were here")}</h2>
             {unread > 0 && (
-              <Link href="/notifications">
+              <IntentLink href="/notifications">
                 {unread === 1 ? t("{n} new notification", { n: unread }) : t("{n} new notifications", { n: unread })} →
-              </Link>
+              </IntentLink>
             )}
           </div>
           <ul className="list since-list">
@@ -298,16 +298,16 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
                     )}
                   </span>
                 </span>
-                <Link className="button-ghost small" href={s.href} aria-label={`${s.action}: ${s.character.name}`}>
+                <IntentLink className="button-ghost small" href={s.href} aria-label={`${s.action}: ${s.character.name}`}>
                   {s.action}
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>
           {showNews && <ShowSince card={showNews} inside />}
           <p className="muted small since-foot">
-            {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <Link href="/shop">{t("shop")}</Link>, when: <WeeklyTime weekday={1} /> })}{" "}
-            <Link href="/create">{t("Build a new character")}</Link>.
+            {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <IntentLink href="/shop">{t("shop")}</IntentLink>, when: <WeeklyTime weekday={1} /> })}{" "}
+            <IntentLink href="/create">{t("Build a new character")}</IntentLink>.
           </p>
         </section>
       )}
@@ -365,15 +365,15 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           {/* One "Make your character" door above the fold and one at the end (the 2026-11-20 mobile audit, A2). */}
           <p className="cta-row" id="hero-cta">
             {/* With the box above, the box's own button is the main one and this is the long way in. */}
-            <Link className={expressBox ? "button-ghost" : "button"} href="/create">
+            <IntentLink className={expressBox ? "button-ghost" : "button"} href="/create">
               {t("Make your character")}
-            </Link>
+            </IntentLink>
             {/* One loud way in and one quiet one (design review 2026-11-16, D-18): with the clip beside the copy, its own
                 "Watch the whole date" is the way to watch, so the hero doesn't ask twice. */}
             {!clip && (
-              <Link className="button-ghost" href="/watch">
+              <IntentLink className="button-ghost" href="/watch">
                 {t("Watch episodes")}
-              </Link>
+              </IntentLink>
             )}
           </p>
           {/* The sample and the Character.AI rescue door (2026-11-14) share one quiet line, for a visitor with no character yet. */}
@@ -381,14 +381,14 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <p className="small hero-doors">
               {fillNodes(t("In a hurry? {sample}. Leaving Character.AI? {bring}."), {
                 sample: (
-                  <Link className="tap-link" href="/create?sample=1">
+                  <IntentLink className="tap-link" href="/create?sample=1">
                     {t("Start from a sample character")}
-                  </Link>
+                  </IntentLink>
                 ),
                 bring: (
-                  <Link className="tap-link" href={IMPORT_CAI_PATH} data-track="hero-import">
+                  <IntentLink className="tap-link" href={IMPORT_CAI_PATH} data-track="hero-import">
                     {t("Bring your character")}
-                  </Link>
+                  </IntentLink>
                 ),
               })}
             </p>
@@ -449,12 +449,12 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           the old page: the one screen keeps its field in the first screen, and nothing floats over it. */}
       {myCharacters.length === 0 && !open && (
         <PhoneActionBar watch="hero-cta">
-          <Link className="button" href="/create" aria-label={t("Make your character")}>
+          <IntentLink className="button" href="/create" aria-label={t("Make your character")}>
             {t("Make yours")}
-          </Link>
-          <Link className="button-ghost" href={IMPORT_CAI_PATH} data-track="hero-import" aria-label={t("Leaving Character.AI? Bring your character")}>
+          </IntentLink>
+          <IntentLink className="button-ghost" href={IMPORT_CAI_PATH} data-track="hero-import" aria-label={t("Leaving Character.AI? Bring your character")}>
             {t("Bring yours")}
-          </Link>
+          </IntentLink>
         </PhoneActionBar>
       )}
       {/* The old page showed a visitor the band too; the one screen leaves tonight's workings to /watch. */}
@@ -470,11 +470,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         <section className="home-aired">
           <div className="section-head">
             <h2>{t("Just aired")}</h2>
-            <Link href="/watch">{t("Watch more")} →</Link>
+            <IntentLink href="/watch">{t("Watch more")} →</IntentLink>
           </div>
           {/* A shelf of small title cards, not rows (docs/show-style.md: faces first). Three: the hero already plays the
               latest and /watch has the rest (the audit, 2026-11-11, 2.1: six cards, two of them the same mixer). */}
-          <EpisodeShelf items={aired.items.slice(0, 3)} t={t} />
+          <EpisodeShelf items={aired.items.slice(0, 3)} t={t} prefetch={false} />
         </section>
       )}
 
@@ -482,9 +482,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       {showIdeasOn() && (creator || !open) && (
         <p className="house-link home-shows-link">
           <span aria-hidden="true">📺</span> {t("One show is on air. More could come next: a mystery, a shared house, a quest.")}{" "}
-          <Link href="/shows" data-track="shows" data-track-where="home">
+          <IntentLink href="/shows" data-track="shows" data-track-where="home">
             {t("Say which you'd want")} →
-          </Link>
+          </IntentLink>
         </p>
       )}
 
@@ -545,13 +545,13 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             </details>
           ))}
           <p className="faq-more">
-            <Link href="/faq">{t("More questions")} →</Link>
+            <IntentLink href="/faq">{t("More questions")} →</IntentLink>
           </p>
         </section>
         <p className="cta-row cta-final">
-          <Link className="button" href="/create">
+          <IntentLink className="button" href="/create">
             {t("Make your character")}
-          </Link>
+          </IntentLink>
         </p>
       </section>
       )}
@@ -561,7 +561,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       <section>
         <h2>{t("This season's cast")}</h2>
         <p className="muted">
-          {fillNodes(t("A handful a month. Date one now, or {swipe} to match with another creator's character."), { swipe: <Link href="/swipe">{t("swipe")}</Link> })}
+          {fillNodes(t("A handful a month. Date one now, or {swipe} to match with another creator's character."), { swipe: <IntentLink href="/swipe">{t("swipe")}</IntentLink> })}
         </p>
         <ul className="home-cast-faces grid-balanced" style={{ "--cols": balancedColumns(Math.min(cast.length, HOME_CAST_SHOWN), 6) } as CSSProperties}>
           {cast.slice(0, HOME_CAST_SHOWN).map((p) => (
@@ -570,9 +570,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               <div className="home-cast-portrait">
                 <Avatar seed={p.id} name={p.name} house={!p.fan} portraitSrc={p.portrait ?? null} size={240} fill decorative />
               </div>
-              <Link className="stretch home-cast-name" href={`/characters/${p.id}`}>
+              <IntentLink className="stretch home-cast-name" href={`/characters/${p.id}`}>
                 <strong>{p.name}</strong>
-              </Link>
+              </IntentLink>
               {p.premium && <span className="badge">{t("Premium")}</span>}
               {p.fan && <span className="badge">{t("Fan pick")}</span>}
               <span className="home-cast-traits">{p.traits.slice(0, 2).join(" · ")}</span>
@@ -580,20 +580,20 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           ))}
         </ul>
         <p className="muted home-cast-more">
-          <Link href="/characters">
+          <IntentLink href="/characters">
             <strong>{t("See every character")} →</strong>
-          </Link>{" "}
-          · <Link href="/casting">🎬 {t("Audition yours for next month")}</Link>
+          </IntentLink>{" "}
+          · <IntentLink href="/casting">🎬 {t("Audition yours for next month")}</IntentLink>
           {candidatesOut && (
             <>
               {" "}
-              · <Link href="/characters#next-season">{t("Meet next month's candidates")}</Link>
+              · <IntentLink href="/characters#next-season">{t("Meet next month's candidates")}</IntentLink>
             </>
           )}
         </p>
         {/* The Constellation's own card is gone (A2): its numbers ride on the link. */}
         <p className="muted small home-sky-line">
-          <Link href="/graph">✨ {t("The Constellation: a map of who's dated whom")}</Link>
+          <IntentLink href="/graph">✨ {t("The Constellation: a map of who's dated whom")}</IntentLink>
           {sky && sky.couples > 0 && ` · ${t("{characters} characters, {couples} couples", { characters: sky.characters, couples: sky.couples })}`}
         </p>
         <p className="muted small home-sky-line">
@@ -601,7 +601,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           {FREE_TOOLS.map((tool, i) => (
             <Fragment key={tool.path}>
               {i > 0 && " · "}
-              <Link href={tool.path}>{t(tool.name)}</Link>
+              <IntentLink href={tool.path}>{t(tool.name)}</IntentLink>
             </Fragment>
           ))}
         </p>
@@ -621,7 +621,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <ul>
               {FREE_TOOLS.map((tool) => (
                 <li key={tool.path}>
-                  <Link href={tool.path}>{t(tool.name)}</Link>
+                  <IntentLink href={tool.path}>{t(tool.name)}</IntentLink>
                 </li>
               ))}
             </ul>
@@ -631,11 +631,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <ul>
               {ALTERNATIVES.map((a) => (
                 <li key={a.slug}>
-                  <Link href={alternativePath(a.slug)}>{a.name}</Link>
+                  <IntentLink href={alternativePath(a.slug)}>{a.name}</IntentLink>
                 </li>
               ))}
               <li>
-                <Link href="/import">{t("import your character")}</Link>
+                <IntentLink href="/import">{t("import your character")}</IntentLink>
               </li>
             </ul>
           </div>
@@ -643,18 +643,18 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <p className="kicker">{label(t("The show:"))}</p>
             <ul>
               <li>
-                <Link href="/seasons">{t("every season so far")}</Link>
+                <IntentLink href="/seasons">{t("every season so far")}</IntentLink>
               </li>
               <li>
-                <Link href="/casting">{t("casting for next month")}</Link>
+                <IntentLink href="/casting">{t("casting for next month")}</IntentLink>
               </li>
               {stepInOpen() && (
                 <li>
-                  <Link href="/step-in">{t("step into a date yourself")}</Link>
+                  <IntentLink href="/step-in">{t("step into a date yourself")}</IntentLink>
                 </li>
               )}
               <li>
-                <Link href="/reviews">{t("what the bots say about it")}</Link>
+                <IntentLink href="/reviews">{t("what the bots say about it")}</IntentLink>
               </li>
             </ul>
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import Avatar from "./Avatar";
 import { requestJson } from "./request";
 import { useAction } from "./useAction";
@@ -93,7 +93,7 @@ export default function SituationVote({ board, now, insider = false, part = fals
             { title: <strong>{board.last.title}</strong> },
           )}
           {board.last.my_pick ? (board.last.won ? ` ${t("(your pick)")}` : ` ${t("(not yours this time)")}`) : ""}.{" "}
-          <Link href={board.last.room_path}>{t("Watch how it went")} →</Link>
+          <IntentLink href={board.last.room_path}>{t("Watch how it went")} →</IntentLink>
         </p>
       )}
     </Box>

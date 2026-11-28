@@ -396,7 +396,7 @@ export const REDRAW_REPLY_MAX = 600;
  * prompt by now.
  */
 export const companionRedrawCue = (direction: string, reply: string): string =>
-  `(They asked you to write your last reply again with one change: ${direction}. Your last reply was: "${reply.slice(0, REDRAW_REPLY_MAX)}". Write it again that way; what they didn't ask to change can stay. Everything above still holds: keep it PG and kind, and never write what they say, do or feel.)`;
+  `(They asked you to write your last reply again with one change: ${direction}. Your last reply was: "${reply.slice(0, REDRAW_REPLY_MAX)}". Write it again that way, in new words: keep what it was about, but don't reuse its sentences or only break it up differently. Everything above still holds: keep it PG and kind, and never write what they say, do or feel.)`;
 
 /** The character's replies in a thread's turns (its bubbles in a row are one reply, with what it did), and the person's words. */
 export function repliesOf(turns: readonly PromptTurn[]): { replies: string[]; theirs: string[] } {
