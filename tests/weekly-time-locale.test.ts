@@ -55,11 +55,16 @@ describe("nothing sits on the page it's meant to sit beside", () => {
     expect(readFileSync("app/page.tsx", "utf8")).toContain('label={t("Text back")} className="button-ghost small" track="home-text-back"');
   });
 
-  it("the week chip is in the header's row, and its close button is at least 24 by 24", () => {
+  it("the week chip hangs below the season strip, out of the nav's row, and its close button is at least 24 by 24", () => {
+    // David 2026-11-28: in the header's row it shifted the nav items; hung right under the header it sat on the strip.
     const css = readFileSync("app/ux/broadcast.css", "utf8");
     const week = css.match(/\.on-air-bar\.is-week \{([^}]*)\}/)?.[1] ?? "";
-    expect(week).toContain("position: static");
-    expect(week).not.toMatch(/\btop:|\bright:/);
+    expect(week).not.toContain("position: static");
+    expect(week).not.toContain("margin-left: auto");
+    const bar = css.match(/\.on-air-bar \{([^}]*)\}/)?.[1] ?? "";
+    expect(bar).toContain("position: absolute");
+    expect(bar).toContain("top: calc(100% + var(--on-air-drop, 0px))");
+    expect(readFileSync("app/motion/OnAirBar.tsx", "utf8")).toContain(".season-strip");
     const close = css.match(/\.on-air-close \{([^}]*)\}/)?.[1] ?? "";
     expect(close).toContain("min-width: 24px");
     expect(close).toContain("min-height: 24px");

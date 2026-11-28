@@ -865,6 +865,8 @@ a.chat-who-chip:hover {
   position: relative;
   display: inline-flex;
   align-items: center;
+  /* A <label>: the forms' label margin (globals.css) dropped it ~7px below the nav's middle (David 2026-11-28). */
+  margin: 0;
   gap: 0.3rem;
   padding: 0.4rem 0.55rem;
   border-radius: var(--radius-pill);
