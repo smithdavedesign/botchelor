@@ -1221,7 +1221,25 @@ const catalog: Catalog = {
     "{n} voice notes": "{n}件のボイスメモ",
     "{n} thing remembered": "覚えていること{n}件",
     "{n} things remembered": "覚えていること{n}件",
-    "You and {name} are now {level}.": "あなたと{name}は「{level}」になりました。"
+    "You and {name} are now {level}.": "あなたと{name}は「{level}」になりました。",
+    "The picture didn't come. Try again in a moment.": "写真が届きませんでした。少ししてからもう一度お試しください。",
+    "{left} of the plan's {n} pictures left this month": "今月のプランの写真は残り{left}枚(全{n}枚)",
+    "That didn't change. Try again in a moment.": "変わりませんでした。少ししてからもう一度お試しください。",
+    "{bundle} pictures for 1 bought date": "購入したデート1回で写真{bundle}枚",
+    "{bundle} pictures for {n} bought dates": "購入したデート{n}回で写真{bundle}枚",
+    "Pictures:": "写真:",
+    "Open the picture of {name} at this moment": "この瞬間の{name}の写真を開く",
+    "{name}, at this moment": "この瞬間の{name}",
+    "Showing in {name}'s place in the scene. Press to take it away again.": "シーンの{name}の場所に表示中。もう一度押すと外れます。",
+    "Show this picture in {name}'s place in the scene.": "この写真をシーンの{name}の場所に表示する。",
+    "The scene's picture": "シーンの写真",
+    "Use as the scene's picture": "シーンの写真にする",
+    "Every picture you make takes this place in the scene as soon as it's ready.": "撮った写真が、できしだいシーンのこの場所に入ります。",
+    "Always the newest picture": "いつも最新の写真",
+    "Taking a picture of {name} at this moment… about half a minute.": "この瞬間の{name}を撮影中…30秒ほどかかります。",
+    "A picture of {name} at this moment, as you see them. You're never in it.": "あなたから見た、この瞬間の{name}の写真。あなたは写りません。",
+    "Another picture": "もう一枚",
+    "Picture of this moment": "この瞬間を写真に"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -2217,7 +2235,10 @@ const catalog: Catalog = {
     "How they ended is for watching: we won't spoil the show.": "結末は見てのお楽しみ。番組のネタバレはしません。",
     "And how each one ended.": "そして、それぞれの結末も。",
     "Watch it to see": "見て確かめよう",
-    "How it ended": "結末"
+    "How it ended": "結末",
+    "{n} pictures of the moment a month": "この瞬間の写真が月{n}枚",
+    "Pictures of the moment": "この瞬間の写真",
+    "tap 📷 under their newest reply for a picture of them right then": "最新の返信の下の📷で、その瞬間の写真を撮れます"
   }
 };
 

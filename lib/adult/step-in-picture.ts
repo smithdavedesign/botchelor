@@ -33,7 +33,7 @@ import { createHash } from "node:crypto";
 import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { checkAdultText } from "../safety";
-import { escapeRegExp } from "../text";
+import { besideOf, bringsInViewer, MOMENT_PICTURE_CLAIM_MINUTES, type MomentPictures } from "../moment-picture";
 import { normalizeScene, venueName } from "../venues";
 import { crossesTaboo } from "./acts";
 import { ageRefused } from "./beats";
@@ -65,8 +65,8 @@ const KISSING = STAGES.indexOf("kissing");
 const UNDRESSING = STAGES.indexOf("undressing");
 const SEX = STAGES.indexOf("sex");
 
-/** A reply's picture still being drawn after this long was cut off: it can be asked for again. */
-export const PICTURE_CLAIM_MINUTES = 3;
+/** A reply's picture still being drawn after this long was cut off: it can be asked for again (the show's companion's too: lib/moment-picture.ts). */
+export const PICTURE_CLAIM_MINUTES = MOMENT_PICTURE_CLAIM_MINUTES;
 /** The scene's last turns a brief reads, the reply included, and the most of each (the reply itself gets more). */
 const BRIEF_TURNS = 10;
 const TURN_CHARS = 900;
@@ -79,8 +79,11 @@ export type StepInPictureFail = { ok: false; status: number; error: string; mess
 const fail = (status: number, error: string, message: string): StepInPictureFail => ({ ok: false, status, error, message });
 const NOT_FOUND = fail(404, "not_found", "There's nothing to draw there.");
 
-/** What the page needs to offer a picture and show the ones made (app/after-dark/step-in/[id]/StepInPicture.tsx). */
-export type StepInPictureState = {
+/**
+ * What the page needs to offer a picture and show the ones made (app/after-dark/step-in/[id]/StepInPicture.tsx): the
+ * shape the show's companion holds its pictures in too (lib/moment-picture.ts MomentPictures), with After Dark's price.
+ */
+export type StepInPictureState = MomentPictures & {
   /** Whether a picture can be asked for here now: pictures are set up, and the scene is running with someone still in the viewer's After Dark. */
   can: boolean;
   /** What one costs this viewer, said before it's made (lib/adult/pricing.ts): included, free (an admin), or tokens. */
@@ -164,7 +167,7 @@ export async function stepInPictureState(db: Db, viewer: string, sceneId: string
     left,
     pictures,
     drawing: drawing.rows.map((r) => r.id),
-    beside: s.side_message && pictures[s.side_message] ? s.side_message : null,
+    beside: besideOf(s.side_message, pictures),
     newest,
   };
 }
@@ -316,19 +319,16 @@ export function parseStepInBrief(raw: string): StepInBrief | null {
   }
 }
 
-/** Words about the other person: the viewer is never in the picture, so a field that brings them in isn't used. */
-const THE_VIEWER = /\b(?:you|your|yours|yourself|the viewer|the other (?:one|person)|(?:her|his|their) (?:partner|lover|date|companion))\b/i;
-
 /**
  * Whether words may reach a picture model, for this scene: David's lines (lib/safety.ts, the picture taboos, Step in's
- * own net), the viewer's limits for the scene, and nothing about the viewer themselves (THE_VIEWER; `viewerNames`: what
+ * own net), the viewer's limits for the scene, and nothing about the viewer themselves (lib/moment-picture.ts bringsInViewer; `viewerNames`: what
  * they go by in scenes, should a reply have said it).
  */
 export function pictureWordsOk(words: string, limits: { hit: (text: string) => string | null }, viewerNames: readonly string[] = []): boolean {
   if (!words.trim()) return true;
   if (!checkAdultText({ words }).ok || crossesTaboo(words) || stepInNever(words) || limits.hit(words)) return false;
-  if (THE_VIEWER.test(words)) return false;
-  return !viewerNames.some((n) => n.length >= 2 && new RegExp(`\\b${escapeRegExp(n)}\\b`, "i").test(words));
+  // The viewer is never in the picture (lib/moment-picture.ts, the show's rule too).
+  return !bringsInViewer(words, viewerNames);
 }
 
 /** The brief's fields that may be used: one that fails `ok` is "" (that field's plain stand-in is used). Pure. */

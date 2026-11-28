@@ -1221,7 +1221,25 @@ const catalog: Catalog = {
     "{n} voice notes": "음성 메시지 {n}개",
     "{n} thing remembered": "기억하는 것 {n}개",
     "{n} things remembered": "기억하는 것 {n}개",
-    "You and {name} are now {level}.": "나와 {name}은(는) 이제 '{level}'예요."
+    "You and {name} are now {level}.": "나와 {name}은(는) 이제 '{level}'예요.",
+    "The picture didn't come. Try again in a moment.": "사진이 오지 않았어요. 잠시 후 다시 시도해 주세요.",
+    "{left} of the plan's {n} pictures left this month": "이번 달 플랜 사진 {n}장 중 {left}장 남음",
+    "That didn't change. Try again in a moment.": "바뀌지 않았어요. 잠시 후 다시 시도해 주세요.",
+    "{bundle} pictures for 1 bought date": "구매한 데이트 1회에 사진 {bundle}장",
+    "{bundle} pictures for {n} bought dates": "구매한 데이트 {n}회에 사진 {bundle}장",
+    "Pictures:": "사진:",
+    "Open the picture of {name} at this moment": "이 순간의 {name} 사진 열기",
+    "{name}, at this moment": "이 순간의 {name}",
+    "Showing in {name}'s place in the scene. Press to take it away again.": "장면에서 {name}의 자리에 보이는 중이에요. 다시 누르면 빠져요.",
+    "Show this picture in {name}'s place in the scene.": "이 사진을 장면에서 {name}의 자리에 보여 주기.",
+    "The scene's picture": "장면의 사진",
+    "Use as the scene's picture": "장면의 사진으로 쓰기",
+    "Every picture you make takes this place in the scene as soon as it's ready.": "찍는 사진마다 준비되는 대로 장면의 이 자리에 들어가요.",
+    "Always the newest picture": "항상 최신 사진",
+    "Taking a picture of {name} at this moment… about half a minute.": "이 순간의 {name}을(를) 찍는 중… 30초쯤 걸려요.",
+    "A picture of {name} at this moment, as you see them. You're never in it.": "당신이 보는 이 순간의 {name} 사진. 당신은 절대 찍히지 않아요.",
+    "Another picture": "사진 한 장 더",
+    "Picture of this moment": "이 순간의 사진"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -2217,7 +2235,10 @@ const catalog: Catalog = {
     "How they ended is for watching: we won't spoil the show.": "결말은 직접 보세요. 쇼를 스포일러하지 않아요.",
     "And how each one ended.": "그리고 각각 어떻게 끝났는지도요.",
     "Watch it to see": "직접 확인하세요",
-    "How it ended": "결말"
+    "How it ended": "결말",
+    "{n} pictures of the moment a month": "이 순간의 사진 매달 {n}장",
+    "Pictures of the moment": "이 순간의 사진",
+    "tap 📷 under their newest reply for a picture of them right then": "최신 답장 아래 📷를 누르면 바로 그 순간의 사진을 받아요"
   }
 };
 

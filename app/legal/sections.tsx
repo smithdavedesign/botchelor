@@ -475,6 +475,9 @@ export function TermsSections() {
         <li id="companion-extras">
           <strong>Extras.</strong> The plan includes {COMPANION_EXTRAS.voice.included} voice notes a calendar month (a companion&apos;s reply recorded in
           their own voice). Past that, and without the plan, a bought token from a pack buys {COMPANION_EXTRAS.voice.bundle} voice notes, which never expire.
+          Pictures of the moment (a PG picture of a companion at that point in your conversation, never of you) are the same: the plan includes{" "}
+          {COMPANION_EXTRAS.picture.included} a calendar month, and past that a token buys {COMPANION_EXTRAS.picture.bundle}; each is checked before
+          it&apos;s kept, and one that doesn&apos;t pass gives back what it took.
           Where live calls are offered, they&apos;re by the minute: the plan includes {extraTerms("minute").included} call minutes a calendar month, and past
           that a token buys {extraTerms("minute").bundle}. Each minute is taken as it starts, a quiet minute pauses the call, and a call ended within a few
           seconds with nothing said gives its minute back; calls that take turns stay free. Where it&apos;s offered, a companion&apos;s face moves as they

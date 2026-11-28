@@ -129,6 +129,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   // With LIVE_FACE_PROVIDER `<renderer>:plan` the moving face on a live call is the plan's (lib/live-face).
   const facePlan = live && liveFaceMode() === "plan";
   const voice = COMPANION_EXTRAS.voice;
+  const pictures = COMPANION_EXTRAS.picture;
   const minutes = extraTerms("minute");
   const perDay = companionFreePerDay();
   // Narrated writing, stories and the longer memory (lib/writing-style.ts): said only while they're open to members.
@@ -315,6 +316,17 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
               <td role="cell" className="is-plan">
                 {t("{n} a month included", { n: voice.included })}
                 <small>{t("after that, one date from a pack buys {n}", { n: voice.bundle })}</small>
+              </td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader">
+                {t("Pictures of the moment")}
+                <small>{t("tap 📷 under their newest reply for a picture of them right then")}</small>
+              </th>
+              <td role="cell">{t("One date from a pack buys {n}", { n: pictures.bundle })}</td>
+              <td role="cell" className="is-plan">
+                {t("{n} a month included", { n: pictures.included })}
+                <small>{t("after that, one date from a pack buys {n}", { n: pictures.bundle })}</small>
               </td>
             </tr>
             {live && (

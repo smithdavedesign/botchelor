@@ -19,6 +19,7 @@ import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./chara
 import { companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
+import { companionPictures } from "./companion-picture";
 import {
   COMPANION_GUEST_THREADS,
   COMPANION_MESSAGE_MAX,
@@ -542,7 +543,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   if (!t) return NOT_FOUND;
   const ref = await characterRef(db, t.character_id, userId);
   if (!ref) return NOT_FOUND;
-  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known] = await Promise.all([
+  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known, pictures] = await Promise.all([
     db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null }>(
       `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
@@ -562,6 +563,8 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     // How well the two know each other (lib/companion-bond.ts, the same level as Step in's): worked out here, and the
     // most it has ever been lifted to it. A failure reads as strangers, never as an error.
     companionBondOf(db, userId, t.character_id).catch(() => NO_COMPANION_BOND),
+    // Pictures of the moment (lib/companion-picture.ts): each reply's, and the one standing in the scene.
+    companionPictures(db, userId, threadId).catch(() => null),
   ]);
   const newest = newestReply(msgs);
   const draws = drawsShown(newest, earlier);
@@ -620,6 +623,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       facts: facts[0]?.n ?? 0,
       bond,
       ...(ref.yours ? { next_time: nextTime } : {}),
+      ...(pictures ? { pictures } : {}),
     },
   };
 }
@@ -1629,7 +1633,8 @@ export async function setScene(
     return same.ok ? { ...same, replied: false } : same;
   }
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
-  await db.query(`update companion_threads set scene = $2, roleplay = $3, opening = $5, last_at = $4 where id = $1`, [t.id, place, terms ? JSON.stringify(terms) : null, tick(now, 1).toISOString(), opens]);
+  // A new scene (or back to texting) puts the last scene's picture away: their portrait stands in it again.
+  await db.query(`update companion_threads set scene = $2, roleplay = $3, opening = $5, last_at = $4, side_message = null where id = $1`, [t.id, place, terms ? JSON.stringify(terms) : null, tick(now, 1).toISOString(), opens]);
   t.scene = place;
   t.roleplay = terms;
   t.opening = opens;

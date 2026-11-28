@@ -188,6 +188,7 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "companion_threads", column: "user_id", export: at("companion_conversations"), delete: ROWS, move: merge(["character_id"]) },
   // The level between them and each companion (lib/companion-bond.ts): follows the conversation it comes from.
   { table: "companion_bonds", column: "user_id", export: at("companion_levels"), delete: ROWS, move: merge(["character_id"]) },
+  { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: SETTING },
 
   // The Studio and the Gallery: what they made there.
   { table: "studio_pg_shoots", column: "owner_id", export: at("studio.shoots"), delete: ROWS, move: REASSIGN },

@@ -1,14 +1,12 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import CharacterFigure from "@/app/stage/CharacterFigure";
+import { useWhileDrawing } from "@/app/stage/MomentPicture";
 import type { StepInPictureState } from "@/lib/adult/step-in-picture";
+import { besidePicture } from "@/lib/moment-picture";
 import { okJson } from "@/lib/ok-json";
 import TokenPrice from "../../TokenPrice";
-
-/** How often the page asks whether a picture drawn somewhere else has landed, and for how long at most. */
-const ASK_EVERY_MS = 4000;
-const ASK_TIMES = 45;
 
 type Value = {
   sceneId: string;
@@ -29,25 +27,22 @@ const pictureUrl = (id: string, width?: number) => `/api/admin/after-dark/media/
  * A Step in scene's pictures (lib/adult/step-in-picture.ts), held once for every reply under it: what a picture costs
  * this viewer, how many of the month's are left, each reply's picture and the ones being drawn. `initial` comes with
  * the page (null where pictures aren't shown at all: only text is allowed where the viewer is). While a picture is
- * being drawn somewhere this page didn't start it (another tab, a reload in the middle), it asks again until it lands.
+ * being drawn somewhere this page didn't start it (another tab, a reload in the middle), it asks again until it lands
+ * (app/stage/MomentPicture.tsx useWhileDrawing: the show's companion waits the same way).
  */
 export function StepInPictures({ sceneId, initial, live, children }: { sceneId: string; initial: StepInPictureState | null; live: boolean; children: ReactNode }) {
   const [state, setState] = useState(initial);
   const waiting = (state?.drawing.length ?? 0) > 0;
-  useEffect(() => {
-    if (!waiting) return;
-    let asked = 0;
-    const timer = setInterval(() => {
-      if (++asked > ASK_TIMES) return clearInterval(timer);
-      void fetch(`/api/admin/after-dark/step-in/${encodeURIComponent(sceneId)}/picture`)
+  useWhileDrawing(
+    waiting,
+    () =>
+      fetch(`/api/admin/after-dark/step-in/${encodeURIComponent(sceneId)}/picture`)
         .then(okJson)
         .then((d: { pictures?: StepInPictureState } | null) => {
           if (d?.pictures) setState(d.pictures);
-        })
-        .catch(() => {});
-    }, ASK_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [waiting, sceneId]);
+        }),
+    sceneId,
+  );
   /** One choice among the pictures the scene already has (nothing is made): the scene's pictures come back as they now stand. */
   const choose = useCallback(
     async (body: { beside: string | null } | { newest: boolean }) => {
@@ -92,7 +87,7 @@ export function StepInPictures({ sceneId, initial, live, children }: { sceneId: 
  */
 export function StepInFigure({ portrait, cutout, cover = null }: { portrait: string | null; cutout: string | null; cover?: { src: string; focus: number } | null }) {
   const ctx = useContext(Pictures);
-  const id = ctx?.state.beside ? ctx.state.pictures[ctx.state.beside] : null;
+  const id = besidePicture(ctx?.state);
   if (id) {
     return (
       <div className="character-figure ad-si-figure" data-figure="picture" data-step-in-beside={ctx?.state.beside} data-ad-own-veil="" aria-hidden="true">

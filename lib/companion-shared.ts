@@ -4,6 +4,7 @@
  */
 import type { Bond } from "./bond";
 import { clientMsg, english, type T } from "./i18n/translate";
+import type { MomentPictures } from "./moment-picture";
 import { VENUE_IDS, type VenueId } from "./venues";
 
 /** COMPANION_OPEN=1 opens companions to every signed-in adult; unset (the default) keeps them to admins. */
@@ -166,6 +167,12 @@ export const COMPANION_EXTRAS = {
    * COMPANION_LIVE_INCLUDED and COMPANION_LIVE_BUNDLE override the two numbers (extraTerms below).
    */
   minute: { included: 20, bundle: 10, tokens: 1, one: "call minute", many: "call minutes" },
+  /**
+   * A picture of the moment (lib/companion-picture.ts, 2026-11-28): one PG picture drawn in the PG Studio's safe mode
+   * from their portrait and checked before it's kept, about 3¢ (Venice's edit, `studio.pg.usd`, and its PG check). 8 for
+   * a token sells near 9¢, about 3×, like the voice notes; the plan's 20 a month cost us 60¢ at the most.
+   */
+  picture: { included: 20, bundle: 8, tokens: 1, one: "picture", many: "pictures" },
 } as const;
 export type CompanionExtraKind = keyof typeof COMPANION_EXTRAS;
 
@@ -368,6 +375,17 @@ export type CompanionMessageView = {
   locked?: { episode: string } | null;
 };
 
+/**
+ * A thread's pictures of the moment (lib/companion-picture.ts; the shape Step in holds its pictures in too,
+ * lib/moment-picture.ts): each reply's newest picture by the reply's id, the ones being drawn, which one stands in the
+ * character's place in the scene, and the person's "always the newest picture" switch. What one costs is the extras'
+ * (`extras.picture`).
+ */
+export type CompanionPicturesView = MomentPictures;
+
+/** Where a thread's picture loads from, for its owner (kept small already: a WebP 768 wide). */
+export const companionPictureUrl = (threadId: string, pictureId: string) => `/api/companion/${encodeURIComponent(threadId)}/pictures/${encodeURIComponent(pictureId)}`;
+
 export type CompanionCharacterRef = {
   id: string;
   name: string;
@@ -407,6 +425,8 @@ export type CompanionThreadView = {
    * drops. `reached`: this reply crossed into it, said once under it.
    */
   bond?: Bond;
+  /** Pictures of the moment (lib/companion-picture.ts); absent for a guest, who's asked to sign in first. */
+  pictures?: CompanionPicturesView;
   /** Your own character with a finished date behind it: who the next-time note is for (absent otherwise). */
   next_time?: CompanionNextTime | null;
 };

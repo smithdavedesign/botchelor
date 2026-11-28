@@ -1549,3 +1549,18 @@ body:has(.companion-fullscreen) .site-footer {
     animation: none;
   }
 }
+
+/* A picture of the moment in the character's place on the stage (lib/companion-picture.ts; Step in's scene picture):
+   portrait-shaped where their round face stood, its top kept (faces are near the top of a picture). */
+.companion-stage-picture {
+  display: block;
+  width: 96px;
+  height: 128px;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--card);
+  box-shadow: var(--shadow);
+  background: var(--photo-bg);
+}
+

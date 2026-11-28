@@ -70,6 +70,7 @@ export default async function PricingPage() {
         </>
       )}
       <li>{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>
+      <li>{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>
       {live && (
         <li>
           {facePlan

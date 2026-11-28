@@ -4807,6 +4807,16 @@ velvet on the doorstep.
 - **Not built:** a cover for someone who isn't on the card (it would have to be drawn for them, about 3.5¢ a
   character and card), and a second cover for a scene that has moved.
 
+- **The same as the show's companion** (2026-11-28; David: "the products should feel the same so it isn't a jarring
+  change from sfw to the after dark"). The show's companion has a picture of the moment now too ([companions.md](companions.md),
+  "A picture of the moment, the same as Step in"): under the newest reply, the picture under it, "Use as the scene's
+  picture", "Always the newest picture", in the same order. What both share is neutral: `lib/moment-picture.ts` (the
+  pictures' shape, `MomentPictures`, which `StepInPictureState` extends; the three-minute claim, `PICTURE_CLAIM_MINUTES`;
+  `besideOf`; and `bringsInViewer`, the rule that keeps "you", a partner or the viewer's name out of a picture, which
+  `pictureWordsOk` now calls) and `app/stage/MomentPicture.tsx` (`useWhileDrawing`, the wait for a picture drawn in
+  another tab, which `StepInPictures` uses). How it's drawn, checked and paid for stays each product's own, and Step
+  in's markup and words are unchanged (its tests pin them).
+
 **Always the newest picture** (2026-11-24; David: 'an "always the newest picture" switch'; Kindroid has the same for
 its selfies). For people who draw often: on, every picture they make in a scene takes the place beside it as it lands,
 with nothing to press.

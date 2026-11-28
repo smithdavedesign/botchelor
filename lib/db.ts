@@ -5489,6 +5489,38 @@ create table if not exists companion_bonds (
   updated_at timestamptz not null default now(),
   primary key (user_id, character_id)
 );
+-- A picture of the moment in a companion thread (lib/companion-picture.ts, 2026-11-28; Step in's, PG): one row per try,
+-- kept or not, with what it cost us. Whose it is is its thread's. Only 'ready' ones are shown, under their reply, the newest of a reply's on top. The
+-- file is a WebP in the store's companion/ area (or bytea without a bucket). Goes with its thread.
+create table if not exists companion_pictures (
+  id text primary key,
+  thread_id text not null references companion_threads (id) on delete cascade,
+  message_id text not null,
+  character_id text not null,
+  status text not null check (status in ('ready', 'refused', 'failed')),
+  mime text,
+  data bytea,
+  object_key text,
+  prompt text,
+  model text,
+  error text,
+  -- What paid for it (lib/companion-extras.ts ExtraTicket source): admin, included or credit.
+  paid_with text,
+  cost_usd numeric(10, 6),
+  created_at timestamptz not null default now()
+);
+create index if not exists companion_pictures_thread_idx on companion_pictures (thread_id, message_id, created_at desc);
+create or replace trigger companion_pictures_object_key_gone after delete or update of object_key on companion_pictures for each row execute function media_file_gone('object_key');
+-- A reply's picture being drawn now (the claim: one at a time, let go when the draw ends), and the reply whose picture
+-- stands in the character's place in the scene (null: their portrait; cleared when the scene changes).
+alter table companion_messages add column if not exists picture_at timestamptz;
+alter table companion_threads add column if not exists side_message text;
+-- A person's companion settings that go with their account: "always the newest picture" (Step in's switch, the same).
+create table if not exists companion_prefs (
+  user_id text primary key,
+  picture_newest boolean not null default false,
+  updated_at timestamptz not null default now()
+);
 `;
 
 /**

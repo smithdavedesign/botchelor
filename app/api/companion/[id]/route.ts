@@ -33,6 +33,7 @@ import type { VenueId } from "@/lib/venues";
 import { companionAllowance, giveBackReply, takeReply } from "@/lib/companion-plan";
 import { extrasState } from "@/lib/companion-extras";
 import { voiceNote } from "@/lib/companion-voice";
+import { drawCompanionPicture, setPictureBeside, setPictureNewest } from "@/lib/companion-picture";
 import { companionRefusal } from "../access";
 import { bookingAsk } from "@/lib/date-roleplays";
 import { CARD_OPENING_MAX } from "@/lib/scene-cards";
@@ -83,6 +84,12 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("report"), message_id: z.string().min(1).max(64), reason: z.enum(COMPANION_REPORT_REASONS) }),
   // A reply as a voice note (lib/companion-voice.ts); `buy`: the button showed the price, so a token may buy a bundle.
   z.object({ action: z.literal("voice"), message_id: z.string().min(1).max(64), buy: z.boolean().optional() }),
+  // A picture of the moment a reply describes (lib/companion-picture.ts), an extra like a voice note; `buy` the same.
+  z.object({ action: z.literal("picture"), message_id: z.string().min(1).max(64), buy: z.boolean().optional() }),
+  // Which of the thread's pictures stands in the character's place in the scene (null: their portrait), and the
+  // person's "always the newest picture" switch. Choices among pictures already made: free.
+  z.object({ action: z.literal("picture_beside"), message_id: z.string().min(1).max(64).nullable() }),
+  z.object({ action: z.literal("picture_newest"), on: z.boolean() }),
   // A voice call starting or ending (counted only: what's said goes through send with `call`).
   z.object({
     action: z.literal("call"),
@@ -155,6 +162,23 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
     }
     return json({ voice: { message_id: v.message_id, url: v.url, cached: v.cached }, ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
+  }
+  if (input.action === "picture" || input.action === "picture_beside" || input.action === "picture_newest") {
+    // An extra, never a reply: not counted against the free replies, and for accounts only.
+    if (!sess.authenticated) return json({ error: "sign_in", message: "Pictures come with a free account. Sign in to take one." }, 401, sess);
+    let picture: { id: string; message_id: string; url: string } | null = null;
+    let r: { ok: true } | Awaited<ReturnType<typeof setPictureBeside>>;
+    if (input.action === "picture") {
+      const drawn = await drawCompanionPicture(db, sess.userId, id, input.message_id, requestBase(req), { buy: input.buy === true });
+      if (drawn.ok) picture = { id: drawn.id, message_id: drawn.message_id, url: drawn.url };
+      r = drawn.ok ? { ok: true } : drawn;
+    } else r = input.action === "picture_beside" ? await setPictureBeside(db, sess.userId, id, input.message_id) : await setPictureNewest(db, sess.userId, id, input.on);
+    const [view, allowance, extras] = await Promise.all([getThread(db, sess.userId, id), companionAllowance(db, sess.userId), extrasFor(db, sess)]);
+    if (!r.ok) {
+      const { ok: _ok, status, ...body } = r;
+      return json({ ...body, allowance, extras, ...(view.ok ? { view: view.view } : {}) }, status, sess);
+    }
+    return json({ ...(picture ? { picture } : {}), ...(view.ok ? { view: view.view } : {}), allowance, extras }, 200, sess);
   }
   if (input.action === "call") {
     // Counted, never charged: a call's turns are replies like any other (send), each taken from the count as it's said.

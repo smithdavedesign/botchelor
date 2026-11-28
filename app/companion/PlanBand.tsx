@@ -19,6 +19,7 @@ export default function PlanBand({ t, lang }: { t: T; lang: string }) {
         <ul>
           <li>{t("No daily limit on companion replies (fair use: {n} a month)", { n: COMPANION_FAIR_USE_PER_MONTH.toLocaleString(lang) })}</li>
           <li>{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>
+          <li>{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>
           <li>{t("Cancel any time: it runs to the end of the month you paid for")}</li>
         </ul>
       </div>

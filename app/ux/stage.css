@@ -723,3 +723,43 @@ body:has(.set-hero) {
   color: var(--accent-text);
   font-weight: 600;
 }
+
+/* ---------------- A picture of the moment (app/stage/MomentPicture.tsx): the show's companion, as Step in has it ----------------
+   Under a reply: the picture (a portrait-shaped frame, never wider than a phone's column), then its buttons stacked
+   under it, Step in's order. Before there's a picture it's one quiet button in the reply's row. */
+.stage-picture {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.stage-picture.has-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.stage-picture > button {
+  margin: 0;
+}
+.stage-picture-frame {
+  display: block;
+  flex: none;
+  width: 100%;
+  max-width: 18rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--photo-bg);
+}
+.stage-picture-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.stage-picture-wait {
+  max-width: 18rem;
+}
+
