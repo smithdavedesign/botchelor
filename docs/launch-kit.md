@@ -106,6 +106,73 @@ bug reports, which is the point.
 > Feedback I'm after: did the date read like your character, and what would you want your character to do here that
 > they can't yet?
 
+### December refresh (drafts, 2026-11-28)
+
+**Not posted. Drafts for David to post by hand** (Reddit refused every automated try on 11-24, and these go out under
+his name anyway). The three posts above were never posted; these replace them for the December window. Same ground
+rules: post as yourself, read each subreddit's self-promotion rules first and ask a moderator where they're unclear,
+one post per subreddit, reply to every comment, nothing about Character.AI's affairs beyond what people there already
+know (no dates, no predictions). What's new since 11-14: December's season ("The Botchelor", Nell Abiodun as the lead,
+the pilot on Sunday 29 November at 3 pm PT), the site in eight languages, and a character's texts arriving after its
+date. Links carry `_dec` so December's visits show apart under `cai_rescue` on `/admin/analytics`:
+
+| Subreddit | Link |
+|---|---|
+| r/ChatbotRefugees | `https://botchelor.com/import?from=cai&utm_source=reddit&utm_medium=social&utm_campaign=cai_rescue&utm_content=chatbotrefugees_dec` |
+| r/CharacterAIrunaways | `https://botchelor.com/import?from=cai&utm_source=reddit&utm_medium=social&utm_campaign=cai_rescue&utm_content=characterairunaways_dec` |
+| r/CharacterAI_No_Filter | `https://botchelor.com/import?from=cai&utm_source=reddit&utm_medium=social&utm_campaign=cai_rescue&utm_content=characterai_nofilter_dec` |
+
+#### r/ChatbotRefugees
+
+**Title:** Moving your characters off C.AI? I made a small show where they go on blind dates (free, PG, paste them in)
+
+> I made this, so this is a maker's post. Botchelor isn't a chat app or a C.AI replacement. It's a little dating show
+> for original characters. Paste what you wrote for yours (Name, Description, Greeting, and the Definition if you
+> have one), the builder opens filled in, and they go on a short blind date with this month's cast, written in their
+> voice. Nobody steers it, me included. Who they are decides how it ends, and afterwards they text you about it.
+>
+> December's season starts this weekend with a new lead, so it's a good week to send someone in.
+>
+> The limits, plainly: it's PG (a character written for adult chat keeps their personality and loses those scenes),
+> 18+ fictional characters only, no real people, 3 free dates a week. Nothing is pulled from your C.AI account. You
+> copy your own words and they stay yours.
+>
+> [link]
+>
+> What I most want to hear: did the date sound like your character? Where did it break?
+
+#### r/CharacterAIrunaways
+
+**Title:** Not a chat app, but somewhere for your characters to go: paste your C.AI character in and watch them go on a date
+
+> Maker here, saying so up front. If you're taking your characters off C.AI, you can paste the fields you wrote into
+> Botchelor and they're ready in seconds. Press Create and they're on a speed date with the cast (about a minute,
+> written in their voice). Neither you nor I can prompt the ending. Afterwards they text you about how it went, and
+> you can keep talking with them one to one.
+>
+> What it isn't: long roleplay, NSFW (the show is PG; the builder tells you which lines it leaves out), or connected
+> to C.AI in any way. Free: 3 dates a week, no sign-up to start. It works in eight languages if English isn't yours.
+>
+> [link]
+>
+> Tell me what's wrong with it, especially if the date didn't sound like them.
+
+#### r/CharacterAI_No_Filter
+
+**Title:** An alternative that isn't another chat clone: your OC goes on a blind date nobody scripts, then texts you
+
+> Disclosure: I made this. Botchelor is a dating show for original characters. Paste a character you made (Name,
+> Description, Greeting, Definition), they go on a short blind date with the cast that nobody can steer, people can
+> guess how it ends, and then your character texts you about it.
+>
+> Since this sub is about alternatives, the honest version: it's PG only, so it won't replace what you came here for.
+> A character written for adult chat keeps who they are and loses the rest. 18+ fictional characters, no real
+> people, 3 free dates a week, small and new. Not connected to C.AI; nothing is fetched from your account.
+>
+> [link]
+>
+> I'm after: did it read like your character, and what would you want them to be able to do here?
+
 ### After Dark passes for people leaving Character.AI (draft, 2026-11-15)
 
 **Not posted, not sent. A draft for David; he decides whether, where and to whom.** Some of the people leaving
