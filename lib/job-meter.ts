@@ -1,6 +1,7 @@
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import type { Db } from "./db";
+import { logSoft } from "./soft";
 
 /**
  * How hard a background job leans on the one web instance it shares with visitors (2026-11-11: botchelor.com answered
@@ -14,7 +15,8 @@ const mb = (bytes: number) => Math.round(bytes / MB);
 /** How long job reports are kept (lib/retention.ts keeps personal data; these are numbers about the server). */
 const KEEP_DAYS = 30;
 
-export type StepReport = { step: string; ms: number; heap_mb: number; rss_mb: number };
+/** `failed: true` only on a step whose error the job carried on past (jobFailures below); absent on one that worked. */
+export type StepReport = { step: string; ms: number; heap_mb: number; rss_mb: number; failed?: true };
 export type JobReport = {
   ms: number;
   rss_mb_start: number;
@@ -28,6 +30,32 @@ export type JobReport = {
   steps: StepReport[];
 };
 
+/**
+ * The steps of one run that failed and were carried on past (2026-11-28 audit: the scheduled routes caught each step's
+ * error and still answered ok: true, so a step failing every day looked exactly like one that worked). In place of
+ * `.catch(() => null)`, `.catch(failures.soft("<step>", null))`: the same fallback, and the line `[soft] <job>: <step>:
+ * <error>` (lib/soft.ts logSoft: the error's name and message, never a request or a stack). The route answers
+ * `failed_steps: failures.failed()`, still with ok: true, so an old flaky step doesn't start failing the scheduled job.
+ */
+export function jobFailures(job: string) {
+  const names: string[] = [];
+  /** Marks a step failed and logs its error; for a catch that builds its fallback from the error. */
+  const fail = (step: string, err: unknown): void => {
+    if (!names.includes(step)) names.push(step);
+    logSoft(`${job}: ${step}`, err);
+  };
+  function soft(step: string): (err: unknown) => undefined;
+  function soft<T>(step: string, fallback: T): (err: unknown) => T;
+  function soft<T>(step: string, fallback?: T): (err: unknown) => T | undefined {
+    return (err) => {
+      fail(step, err);
+      return fallback;
+    };
+  }
+  return { soft, fail, failed: (): string[] => [...names], has: (step: string): boolean => names.includes(step) };
+}
+export type JobFailures = ReturnType<typeof jobFailures>;
+
 /** The process's memory now: for the authorized health check, so a slow climb shows up before it becomes an outage. */
 export function processMemory(): { uptime_s: number; rss_mb: number; heap_used_mb: number; heap_limit_mb: number; external_mb: number } {
   const m = process.memoryUsage();
@@ -40,8 +68,12 @@ export function processMemory(): { uptime_s: number; rss_mb: number; heap_used_m
   };
 }
 
-/** Times each step of a job and samples memory after it. Uses performance.now(), never Date.now() (tests fake that). */
-export function startJobMeter() {
+/**
+ * Times each step of a job and samples memory after it. Uses performance.now(), never Date.now() (tests fake that).
+ * `soft` / `fail` are jobFailures' for this run: a step whose catch went through them is kept with `failed: true`.
+ */
+export function startJobMeter(job = "job") {
+  const failures = jobFailures(job);
   const loop = monitorEventLoopDelay({ resolution: 20 });
   loop.enable();
   const t = performance.now();
@@ -59,9 +91,15 @@ export function startJobMeter() {
         const m = process.memoryUsage();
         rssPeak = Math.max(rssPeak, m.rss);
         heapPeak = Math.max(heapPeak, m.heapUsed);
-        steps.push({ step: name, ms: Math.round(performance.now() - s), heap_mb: mb(m.heapUsed), rss_mb: mb(m.rss) });
+        const report: StepReport = { step: name, ms: Math.round(performance.now() - s), heap_mb: mb(m.heapUsed), rss_mb: mb(m.rss) };
+        if (failures.has(name)) report.failed = true;
+        steps.push(report);
       }
     },
+    soft: failures.soft,
+    fail: failures.fail,
+    /** The names of the steps that failed so far, in the order they failed. */
+    failedSteps: failures.failed,
     finish(): JobReport {
       loop.disable();
       // The histogram is in nanoseconds; with no samples yet its max is 0 and its percentile NaN.

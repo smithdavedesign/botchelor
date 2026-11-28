@@ -140,11 +140,13 @@ jobs:
     #   it answers resumed: null.
     # DigitalOcean ends a run at 30 minutes, so nothing waits idle (a 20-minute sleep before the showcase check took the
     # 16:20 run to the limit on 2026-11-20). Each answer streams and ends ok: true once the work finished; a call
-    # without it prints FAILED and fails the run (exit 1), where an echo used to hide it. tests/scheduled-job.test.ts
-    # runs this command against a stand-in wget.
+    # without it prints FAILED and fails the run (exit 1), where an echo used to hide it. An answer that is ok but names
+    # failed_steps (steps carried on past, lib/job-meter.ts jobFailures) prints "FAILED steps: ..." and leaves the exit
+    # code alone. tests/scheduled-job.test.ts runs this command against a stand-in wget.
     run_command: >-
       sh -c 'fail=0; call() { r=$(wget -q -O - -T 290 -U "botchelor-cron/1.0 (DigitalOcean)"
       --header "Authorization: Bearer $CRON_SECRET" "https://$1/api/jobs/$2"); echo "$r";
+      case "$r" in *\"failed_steps\":\[\"*) f=${r#*\"failed_steps\":\[}; f=${f%%]*}; echo "FAILED steps: $1 $2 $f";; esac;
       case "$r" in *\"ok\":true*) return 0;; esac; echo "FAILED: $1 $2"; fail=1; return 1; };
       call botchelor.com lobby; h=$(date -u +%H); d=16;
       case "$DAILY_MOVE" in "$(date -u +%Y-%m-%d)":[0-2][0-9]) d=${DAILY_MOVE#*:};; esac; if [ "$h" = "$d" ]; then
