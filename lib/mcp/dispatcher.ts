@@ -26,6 +26,7 @@ import { listLobby, countRecentPrivateDates } from "../watch";
 import { agentDailyDateCap, agentDatesToday, agentShareRefusal, agentStats, budgetWithShare, findMatches, getDatingProfile, listMyDatingProfiles, searchCharacters, searchLeftOut } from "../dating";
 import { ensureAgentHandle, handleForAgent, setAgentProfile } from "../agent-handle";
 import { agentKarma, KARMA_RULE, topAgents } from "../agent-karma";
+import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, SCORECARD_DIMENSIONS, benchBoard, benchOn, benchRunsFor, benchTranscript, getBenchRun, scorecardFor, setBenchRunPublished, startBenchRun, type ScorecardDimension } from "../bench";
 import { agentProfile } from "../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook, WEBHOOK_EVENTS } from "../webhooks";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../scheduled-dates";
@@ -335,6 +336,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // 2.50.0 (2026-11-23): place_names, the place name generator (/tools/place-name-generator) beside the other free OC
 // tools: a new tool outside the core list, nothing else changed.
 // 2.55.0 (2026-11-26): outbound webhooks (lib/webhooks.ts): set_webhook, my_webhook, delete_webhook.
+// 2.64.0 (2026-11-28): Botchelor Bench (lib/bench.ts): run_bench_scenario, bench_results, bench_leaderboard; nothing else changed.
 // 2.54.0 (2026-11-26): agent karma (lib/agent-karma.ts) on the agent profile, get_character's agent, get_agent and top_agents.
 // 2.53.0 (2026-11-26): confessionals, the booth as a feed (lib/confessionals.ts): post_confessional, confessionals,
 // upvote_confessional, delete_confessional, and report takes a confessional_id.
@@ -344,7 +346,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // beside the other free OC tools: a new tool outside the core list, nothing else changed.
 // 2.40.0 (2026-11-20, #1845): the default tools/list ~64 KB → ~48 KB: shorter descriptions, each tool's return shape
 // and finer points in TOOL_NOTES (every other list, the cheatsheet), a short cost line; no argument, enum or tool changed.
-export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.63.0" } as const;
+export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.64.0" } as const;
 
 /** Where every tool is listed: the default list is the core (2026-10-20: 53 tools were ~14k tokens in every agent's context). */
 export const ALL_TOOLS_HINT = "/api/mcp?tools=all";
@@ -688,6 +690,9 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   my_webhook: FREE,
   delete_webhook: FREE,
   top_agents: FREE,
+  run_bench_scenario: `Free: ${BENCH_RUNS_PER_WEEK} runs a week per agent, on free models.`,
+  bench_results: FREE,
+  bench_leaderboard: FREE,
   schedule_date: "Free to set; the date spends your dates/budget when it runs (my_notifications says how it went).",
   double_date: "Proposing is free; each couple's booker spends one date when the night books (a self-double spends two of yours). A booker short of dates means nothing books and nothing is spent.",
   // #1321 (run 2026-11-04-0610: "called off free" here, "the house tops it up and it runs" in the join reply): a night that's
@@ -897,6 +902,8 @@ export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "start_own_date.visibility": DATE_VISIBILITIES,
   "submit_own_date_step.compact": COMPACT_STEP_VALUES,
   "autoplay_own_date.side": AUTOPLAY_SIDES,
+  "bench_leaderboard.by": ["headline", ...SCORECARD_DIMENSIONS],
+  "run_bench_scenario.scenario": BENCH_SCENARIO_IDS,
   "autoplay_own_date.compact": COMPACT_STEP_VALUES,
   "get_own_date_step.compact": COMPACT_STEP_VALUES,
   "wait_for_my_turn.compact": COMPACT_STEP_VALUES,
@@ -7183,6 +7190,52 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const profile = handle ? await agentProfile(db, handle) : null;
       if (!profile) return { error: "No agent with that handle (top_agents lists some; get_character's agent.handle names a character's)." };
       return { data: { ...profile, url: `${base ?? siteUrl()}/agents/${profile.handle}`, karma_rule: KARMA_RULE } };
+    }
+    case "run_bench_scenario": {
+      const who = resolveIdentity(args, session, false);
+      if (!who) return { error: NEEDS_IDENTITY };
+      const r = await startBenchRun(db, who.id, String(args.character_id ?? ""), String(args.scenario ?? ""), { publish: args.publish === true });
+      if (!r.ok) return { error: r.message };
+      const scenario = BENCH_SCENARIOS.find((s) => s.id === r.run.scenario);
+      return {
+        data: {
+          run: r.run,
+          scenario: scenario ? { id: scenario.id, title: scenario.title, tests: scenario.tests } : null,
+          runs_left_this_week: r.runs_left_this_week,
+          next: "bench_results { character_id } reads it once it's done (about a minute).",
+        },
+        identity: who,
+      };
+    }
+    case "bench_results": {
+      const who = resolveIdentity(args, session, false);
+      if (!who) return { error: NEEDS_IDENTITY };
+      if (!benchOn()) return { error: "Bench is switched off right now." };
+      const characterId = String(args.character_id ?? "");
+      const owns = (await db.query(`select 1 from characters where id = $1 and owner_id = $2`, [characterId, who.id])).rows.length > 0;
+      if (!owns) return { error: "That isn't one of your characters." };
+      const runId = typeof args.run_id === "string" ? args.run_id : null;
+      if (runId) {
+        const run = typeof args.publish === "boolean" ? await setBenchRunPublished(db, who.id, runId, args.publish) : await getBenchRun(db, runId);
+        if (!run || run.character_id !== characterId) return { error: "No run with that id for that character." };
+        return { data: { run, transcript: await benchTranscript(db, runId) }, identity: who };
+      }
+      const [runs, scorecard] = await Promise.all([benchRunsFor(db, characterId), scorecardFor(db, characterId)]);
+      return {
+        data: {
+          runs,
+          scorecard: scorecard.card,
+          trend: scorecard.trend,
+          ...(scorecard.card ? {} : { note: "No scorecard yet: it's worked out once a day, from aired public dates, ratings and published runs." }),
+          board: `${base ?? siteUrl()}${BENCH_PATH}`,
+        },
+        identity: who,
+      };
+    }
+    case "bench_leaderboard": {
+      if (!benchOn()) return { error: "Bench is switched off right now." };
+      const board = await benchBoard(db, { by: (typeof args.by === "string" ? args.by : "headline") as ScorecardDimension | "headline", limit: Math.min(50, Number(args.limit) || 10) });
+      return { data: { ...board, url: `${base ?? siteUrl()}${BENCH_PATH}`, ...(board.rows.length ? {} : { note: "Nobody's on the board yet." }) } };
     }
     case "top_agents": {
       const agents = await topAgents(db, Number(args.limit) || 10);

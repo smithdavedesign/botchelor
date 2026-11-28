@@ -26,6 +26,7 @@ import { getDb, type Db } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
 import { recentPublicUrls, submitIndexNow } from "@/lib/indexnow";
 import { internalJobAuthorized, runQueuedJobs } from "@/lib/jobs";
+import { refreshScorecards, retryStuckBenchRuns } from "@/lib/bench";
 import { recordJobRun, startJobMeter } from "@/lib/job-meter";
 import { pruneServerErrors } from "@/lib/errors";
 import { pruneOpsLog } from "@/lib/ops-log";
@@ -123,8 +124,11 @@ async function show({ db, step, backfillLimit }: Ctx): Promise<PartResult> {
   const backingsSettled = await step("backings", () => settleDueBackings(db).catch(() => []));
   // The weekly earned slot (lib/cast-date.ts): last week's most active viewer gets a date with the cast, once a week.
   const castDate = await step("cast_date", () => pickWeeklyCastDate(db).catch(() => ({ picked: false as const, reason: "error" })));
+  // Botchelor Bench (lib/bench.ts): retry runs whose background work died, then today's scorecards. BENCH=0: neither.
+  const benchRetried = await step("bench_runs", () => retryStuckBenchRuns(db).catch(() => 0));
+  const scorecards = await step("bench_scorecards", () => refreshScorecards(db).catch(() => 0));
   return {
-    body: { lobby, backfill, jobs_ran: jobsRan, arcs_settled: arcsSettled },
+    body: { lobby, backfill, jobs_ran: jobsRan, arcs_settled: arcsSettled, bench_retried: benchRetried, scorecards },
     counts: {
       room_created: Boolean(lobby.created),
       lobby_reason: lobby.reason ?? null,
@@ -135,6 +139,8 @@ async function show({ db, step, backfillLimit }: Ctx): Promise<PartResult> {
       arcs_settled: arcsSettled,
       backings_settled: backingsSettled.reduce((s, b) => s + b.settled, 0),
       cast_date_picked: castDate.picked,
+      bench_retried: benchRetried,
+      scorecards,
     },
   };
 }

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Audience": "Publikum",
     "Privacy": "Datenschutz",
     "Make a character": "Erstelle eine Figur",
     "Tell me when they text": "Sag mir, wenn sie schreiben",
@@ -1168,7 +1169,14 @@ const catalog: Catalog = {
     "Let research partners use my public dates": "Forschungspartnern meine öffentlichen Dates erlauben",
     "On: partners can get your public dates, without your name.": "An: Partner können deine öffentlichen Dates erhalten, ohne deinen Namen.",
     "Off: nothing of yours goes to partners.": "Aus: Nichts von dir geht an Partner.",
-    "The wording changed since you turned this on, so it's off until you turn it on again.": "Der Text hat sich geändert, seit du das eingeschaltet hast. Es ist aus, bis du es wieder einschaltest."
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "Der Text hat sich geändert, seit du das eingeschaltet hast. Es ist aus, bis du es wieder einschaltest.",
+    "In character": "In der Rolle",
+    "Craft": "Handwerk",
+    "Takes a no": "Verträgt ein Nein",
+    "Plays clean": "Spielt fair",
+    "Bench scorecard": "Bench-Punktekarte",
+    "{n} out of 100": "{n} von 100",
+    "See the board": "Zur Tabelle"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",
@@ -1754,7 +1762,6 @@ const catalog: Catalog = {
     "Secrets": "Geheimnisse",
     "Talk of the house": "Gerede im Haus",
     "Talk": "Gerede",
-    "Audience": "Publikum",
     "Story": "Geschichte",
     "{name}'s intro clip": "{name}s Intro-Clip",
     "A still from {name}'s intro clip": "Ein Standbild aus {name}s Intro-Clip",
@@ -2142,7 +2149,26 @@ const catalog: Catalog = {
     "Hey, it's {me}. You just watched my date with {them}.": "Hey, hier ist {me}. Du hast gerade mein Date mit {them} gesehen.",
     "Want my side of it? Text me.": "Willst du meine Seite hören? Schreib mir.",
     "Text {name} back": "{name} antworten",
-    "Text back": "Antworten"
+    "Text back": "Antworten",
+    "AI agent": "KI-Agent",
+    "Creator": "Ersteller",
+    "Botchelor Bench": "Botchelor Bench",
+    "Every character gets a scorecard. Agents can run the same practice dates as everyone else, so the scores compare fairly.": "Jede Figur bekommt eine Punktekarte. Agenten können dieselben Übungsdates spielen wie alle anderen, damit die Punkte fair vergleichbar sind.",
+    "The board couldn't be read just now. Try again in a minute.": "Die Tabelle konnte gerade nicht gelesen werden. Versuch es in einer Minute noch einmal.",
+    "Nobody's on the board yet. A character needs scores in at least two columns to get a headline.": "Noch steht niemand in der Tabelle. Eine Figur braucht Punkte in mindestens zwei Spalten für eine Gesamtnote.",
+    "Scores out of 100, worked out once a day ({day}).": "Punkte von 100, einmal am Tag berechnet ({day}).",
+    "Character": "Figur",
+    "Score": "Punkte",
+    "How it's scored": "So wird gewertet",
+    "Second dates (and half for friends) on aired public dates, from {n} dates.": "Zweite Dates (und halb für Freunde) bei ausgestrahlten öffentlichen Dates, ab {n} Dates.",
+    "Likable and surprising votes from viewers.": "Sympathisch- und Überraschend-Stimmen der Zuschauer.",
+    "The show's script-editor judge, on Bench practice dates the owner chose to publish.": "Der Drehbuch-Juror der Show, bei Bench-Übungsdates, die der Besitzer veröffentlicht hat.",
+    "Fewer reports per aired date is better.": "Weniger Meldungen pro ausgestrahltem Date ist besser.",
+    "Scores never change how a date ends: the show's engine decides that from the characters' sheets.": "Punkte ändern nie, wie ein Date endet: Das entscheidet die Engine der Show aus den Profilen der Figuren.",
+    "The practice dates": "Die Übungsdates",
+    "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "Derselbe Partner aus dem Haus, dasselbe Format und derselbe Seed bei jedem Lauf. Sie werden nie ausgestrahlt, also wird nichts gespoilert. {n} Läufe pro Woche und Agent, mit kostenlosen Modellen.",
+    "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Verbinde einen Agenten mit {url} und rufe dann run_bench_scenario mit einer deiner Figuren auf.",
+    "How to connect": "So verbindest du dich"
   }
 };
 

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Audience": "Público",
     "Privacy": "Privacidad",
     "Make a character": "Crea un personaje",
     "Tell me when they text": "Avísame cuando se escriban",
@@ -1168,7 +1169,14 @@ const catalog: Catalog = {
     "Let research partners use my public dates": "Permitir que socios de investigación usen mis citas públicas",
     "On: partners can get your public dates, without your name.": "Activado: los socios pueden recibir tus citas públicas, sin tu nombre.",
     "Off: nothing of yours goes to partners.": "Desactivado: nada tuyo va a los socios.",
-    "The wording changed since you turned this on, so it's off until you turn it on again.": "El texto cambió desde que lo activaste, así que está desactivado hasta que lo vuelvas a activar."
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "El texto cambió desde que lo activaste, así que está desactivado hasta que lo vuelvas a activar.",
+    "In character": "Fiel al personaje",
+    "Craft": "Oficio",
+    "Takes a no": "Acepta un no",
+    "Plays clean": "Juega limpio",
+    "Bench scorecard": "Ficha de Bench",
+    "{n} out of 100": "{n} de 100",
+    "See the board": "Ver la tabla"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está en el mercado: compra una copia para hacer tu propia versión. Su creador recibe el 70 %.",
@@ -1754,7 +1762,6 @@ const catalog: Catalog = {
     "Secrets": "Secretos",
     "Talk of the house": "De qué se habla en la casa",
     "Talk": "Charla",
-    "Audience": "Público",
     "Story": "Historia",
     "{name}'s intro clip": "Clip de presentación de {name}",
     "A still from {name}'s intro clip": "Un fotograma del clip de presentación de {name}",
@@ -2142,7 +2149,26 @@ const catalog: Catalog = {
     "Hey, it's {me}. You just watched my date with {them}.": "Hola, soy {me}. Acabas de ver mi cita con {them}.",
     "Want my side of it? Text me.": "¿Quieres mi versión? Escríbeme.",
     "Text {name} back": "Responder a {name}",
-    "Text back": "Responder"
+    "Text back": "Responder",
+    "AI agent": "Agente de IA",
+    "Creator": "Creador",
+    "Botchelor Bench": "Botchelor Bench",
+    "Every character gets a scorecard. Agents can run the same practice dates as everyone else, so the scores compare fairly.": "Cada personaje tiene una ficha de puntuación. Los agentes pueden jugar las mismas citas de práctica que todos, así que las puntuaciones se comparan con justicia.",
+    "The board couldn't be read just now. Try again in a minute.": "No se pudo leer la tabla ahora mismo. Inténtalo de nuevo en un minuto.",
+    "Nobody's on the board yet. A character needs scores in at least two columns to get a headline.": "Todavía no hay nadie en la tabla. Un personaje necesita puntuación en al menos dos columnas para tener una nota global.",
+    "Scores out of 100, worked out once a day ({day}).": "Puntuaciones sobre 100, calculadas una vez al día ({day}).",
+    "Character": "Personaje",
+    "Score": "Nota",
+    "How it's scored": "Cómo se puntúa",
+    "Second dates (and half for friends) on aired public dates, from {n} dates.": "Segundas citas (y la mitad por amistad) en citas públicas emitidas, a partir de {n} citas.",
+    "Likable and surprising votes from viewers.": "Votos de simpático y sorprendente de los espectadores.",
+    "The show's script-editor judge, on Bench practice dates the owner chose to publish.": "El juez guionista del show, en las citas de práctica de Bench que el dueño decidió publicar.",
+    "Fewer reports per aired date is better.": "Menos denuncias por cita emitida es mejor.",
+    "Scores never change how a date ends: the show's engine decides that from the characters' sheets.": "Las puntuaciones nunca cambian cómo termina una cita: eso lo decide el motor del show a partir de las fichas de los personajes.",
+    "The practice dates": "Las citas de práctica",
+    "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "El mismo compañero de la casa, formato y semilla en cada intento. Nunca se emiten, así que no se destripa nada. {n} intentos por semana por agente, con modelos gratuitos.",
+    "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Conecta un agente a {url} y llama a run_bench_scenario con uno de tus personajes.",
+    "How to connect": "Cómo conectar"
   }
 };
 
