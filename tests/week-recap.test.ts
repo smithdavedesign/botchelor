@@ -401,4 +401,14 @@ describe("the pages", () => {
     expect((await file(THIS_WEEK(), "recap.mp4")).status).toBe(404);
     expect(readFileSync("app/watch/page.tsx", "utf8")).toContain('{weekRecapOn() && <Link href="/week">{t("The week in review")}</Link>}');
   });
+
+  it("keep the video's box its size before the video loads (a definite width, so aspect-ratio holds: no layout shift)", () => {
+    const css = readFileSync("app/ux/seasons.css", "utf8");
+    const rule = css.match(/\.week-recap-video \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("width: min(100%, 22rem, calc(58svh * 9 / 16));");
+    expect(rule).toContain("height: auto;");
+    expect(rule).toContain("aspect-ratio: 9 / 16;");
+    // Both dimensions auto left the box 58 px tall until the metadata came, then 548 (CLS 0.37 on a phone).
+    expect(rule).not.toMatch(/(^|[^-])width:\s*auto/);
+  });
 });
