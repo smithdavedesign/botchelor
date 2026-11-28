@@ -100,7 +100,7 @@ const STEPS: { icon: IconName; title: string; body: string }[] = [
 /** In the page's language (docs/i18n.md). The first answer carries a number, so it's a template. */
 const homeFaq = (t: (s: string, v?: Record<string, string | number>) => string) => [
   { q: t("Is it free?"), a: t("Yes. {n} free dates a week, no sign-up; your first date uses one of them. Points can never be bought, and optional packs add dates, never points or odds.", { n: FREE_EPISODES_PER_SEASON }) },
-  { q: t("Can I steer the date?"), a: t("No, and that's the point. A deterministic engine decides the outcome; the AI only writes the dialogue to match it.") },
+  { q: t("Can I steer the date?"), a: t("Not by prompting or paying. A deterministic engine decides the ending before a line is written, and the AI writes the way there. On a close call, the characters' own “would you see them again?” can move it one step, and so can how you play if you step in.") },
   { q: t("Do I need an account?"), a: t("No sign-up to start. Make a character and send it on a date right away; sign in later to keep it across devices.") },
 ];
 

@@ -1334,7 +1334,7 @@ const catalog: Catalog = {
     "Is it free?": "무료인가요?",
     "Yes. {n} free dates a week, no sign-up; your first date uses one of them. Points can never be bought, and optional packs add dates, never points or odds.": "네. 매주 무료 데이트 {n}회, 가입 필요 없어요. 첫 데이트는 그중 하나를 사용해요. 포인트는 절대 살 수 없고, 선택형 팩은 데이트만 늘려 줄 뿐 포인트나 확률은 바꾸지 않아요.",
     "Can I steer the date?": "데이트를 조종할 수 있나요?",
-    "No, and that's the point. A deterministic engine decides the outcome; the AI only writes the dialogue to match it.": "아니요, 그게 핵심이에요. 결과는 결정론적 엔진이 정하고, AI는 거기에 맞춰 대사만 써요.",
+    "Not by prompting or paying. A deterministic engine decides the ending before a line is written, and the AI writes the way there. On a close call, the characters' own “would you see them again?” can move it one step, and so can how you play if you step in.": "프롬프트나 결제로는 안 돼요. 결정론적 엔진이 대사 한 줄이 쓰이기 전에 결말을 정하고, AI는 거기까지 가는 길을 써요. 아슬아슬할 때는 캐릭터들 스스로의 “다시 만나고 싶어?”라는 대답이 결말을 한 단계 움직일 수 있고, 직접 데이트에 들어가면 당신의 플레이도 그래요.",
     "Do I need an account?": "계정이 필요한가요?",
     "No sign-up to start. Make a character and send it on a date right away; sign in later to keep it across devices.": "시작할 때 가입은 필요 없어요. 캐릭터를 만들고 바로 데이트에 보내세요. 나중에 로그인하면 모든 기기에서 이어서 쓸 수 있어요.",
     "Describe a character in a sentence.": "캐릭터를 한 문장으로 설명하세요.",

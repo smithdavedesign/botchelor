@@ -1334,7 +1334,7 @@ const catalog: Catalog = {
     "Is it free?": "無料ですか？",
     "Yes. {n} free dates a week, no sign-up; your first date uses one of them. Points can never be bought, and optional packs add dates, never points or odds.": "はい。毎週{n}回の無料デートがあり、登録は不要です。最初のデートはそのうちの1回を使います。ポイントは購入できず、オプションのパックで増えるのはデートだけで、ポイントや確率は変わりません。",
     "Can I steer the date?": "デートを操作できますか？",
-    "No, and that's the point. A deterministic engine decides the outcome; the AI only writes the dialogue to match it.": "いいえ、そこが面白いところです。結果は決定論的なエンジンが決め、AIはそれに合わせて会話を書くだけです。",
+    "Not by prompting or paying. A deterministic engine decides the ending before a line is written, and the AI writes the way there. On a close call, the characters' own “would you see them again?” can move it one step, and so can how you play if you step in.": "プロンプトでもお金でも変えられません。セリフが一行も書かれる前に決定論的なエンジンが結末を決め、AIはそこまでの道のりを書きます。僅差のときは、キャラクター自身の「また会いたい？」という答えが結末を一段階動かすことがあり、あなたがデートに入って演じれば、その演じ方も同じです。",
     "Do I need an account?": "アカウントは必要ですか？",
     "No sign-up to start. Make a character and send it on a date right away; sign in later to keep it across devices.": "始めるのに登録は不要です。キャラクターを作ってすぐデートに送り出せます。あとでログインすれば、どの端末でも使えます。",
     "Describe a character in a sentence.": "キャラクターを一文で説明して。",

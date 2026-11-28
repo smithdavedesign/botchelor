@@ -1334,7 +1334,7 @@ const catalog: Catalog = {
     "Is it free?": "É grátis?",
     "Yes. {n} free dates a week, no sign-up; your first date uses one of them. Points can never be bought, and optional packs add dates, never points or odds.": "Sim. {n} encontros grátis por semana, sem cadastro; seu primeiro encontro usa um deles. Pontos nunca podem ser comprados, e os pacotes opcionais adicionam encontros, nunca pontos ou vantagens.",
     "Can I steer the date?": "Posso direcionar o encontro?",
-    "No, and that's the point. A deterministic engine decides the outcome; the AI only writes the dialogue to match it.": "Não, e essa é a graça. Um motor determinístico decide o resultado; a IA só escreve o diálogo para combinar.",
+    "Not by prompting or paying. A deterministic engine decides the ending before a line is written, and the AI writes the way there. On a close call, the characters' own “would you see them again?” can move it one step, and so can how you play if you step in.": "Nem com prompts nem pagando. Um motor determinístico decide o final antes de uma linha ser escrita, e a IA escreve o caminho até lá. Se estiver apertado, o próprio “você veria essa pessoa de novo?” dos personagens pode movê-lo um passo, e o seu jeito de jogar também, se você entrar no encontro.",
     "Do I need an account?": "Preciso de uma conta?",
     "No sign-up to start. Make a character and send it on a date right away; sign in later to keep it across devices.": "Não precisa de cadastro para começar. Crie um personagem e mande para um encontro na hora; entre depois para mantê-lo em todos os dispositivos.",
     "Describe a character in a sentence.": "Descreva um personagem em uma frase.",

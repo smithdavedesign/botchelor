@@ -1334,7 +1334,7 @@ const catalog: Catalog = {
     "Is it free?": "Apakah gratis?",
     "Yes. {n} free dates a week, no sign-up; your first date uses one of them. Points can never be bought, and optional packs add dates, never points or odds.": "Ya. {n} kencan gratis per minggu, tanpa daftar; kencan pertamamu memakai salah satunya. Poin tidak pernah bisa dibeli, dan paket opsional hanya menambah kencan, bukan poin atau peluang.",
     "Can I steer the date?": "Bisakah aku mengatur kencannya?",
-    "No, and that's the point. A deterministic engine decides the outcome; the AI only writes the dialogue to match it.": "Tidak, dan justru itu intinya. Mesin deterministik menentukan hasilnya; AI hanya menulis dialog yang sesuai.",
+    "Not by prompting or paying. A deterministic engine decides the ending before a line is written, and the AI writes the way there. On a close call, the characters' own “would you see them again?” can move it one step, and so can how you play if you step in.": "Tidak lewat prompt atau bayaran. Mesin deterministik menentukan akhirnya sebelum satu baris pun ditulis, dan AI menulis jalannya ke sana. Kalau hasilnya tipis, jawaban para karakter sendiri, “mau ketemu lagi?”, bisa menggesernya satu langkah, begitu juga caramu bermain kalau kamu ikut masuk ke kencan.",
     "Do I need an account?": "Apakah perlu akun?",
     "No sign-up to start. Make a character and send it on a date right away; sign in later to keep it across devices.": "Tanpa daftar untuk mulai. Buat karakter dan langsung kirim ke kencan; masuk nanti agar tersimpan di semua perangkat.",
     "Describe a character in a sentence.": "Gambarkan karakter dalam satu kalimat.",
