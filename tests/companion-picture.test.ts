@@ -128,8 +128,16 @@ describe("the picture's prompt", () => {
     const c = (await loadCharacter(t.db, CAST.id))!;
     const p = companionPicturePrompt(c, { scene: PLACE, action: `${FIRST} leans on the railing`, text: "", form: null }, { hasFace: true, hasPlace: true });
     expect(p).toMatch(/^A (photograph|.*illustration) of the person in the first reference picture \(a \d+-year-old/);
+    // From the portrait only the face, hair and clothes: its pose is what the first live picture copied.
+    expect(p).toContain("keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.");
     expect(p).toContain("At a rooftop bar at golden hour, the place in the second reference picture.");
-    expect(p).toMatch(/The moment: the (man|woman|person) leans on the railing\./);
+    // The moment first, as the point of the picture, with the body posed for it.
+    expect(p).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing\./);
+    expect(p.indexOf("The moment")).toBeLessThan(p.indexOf("At a rooftop bar"));
+    expect(p).toContain("Caught in the middle of doing it: their body, hands and gaze are posed for that action");
+    // A scene line's action has no subject: it's given one.
+    const chair = companionPicturePrompt(c, { scene: PLACE, action: "Pulls out a chair at the small table near the railing", text: "", form: null }, { hasFace: true, hasPlace: true });
+    expect(chair).toMatch(/The moment, and the point of the picture: the (man|woman|person) pulls out a chair at the small table near the railing\./);
     expect(p).not.toContain(FIRST);
     expect(p).toContain("Only them in the picture: nobody else, not even a hand.");
     expect(p).toContain("Everyone shown is an adult.");
@@ -137,9 +145,10 @@ describe("the picture's prompt", () => {
     const you = companionPicturePrompt(c, { scene: PLACE, action: "takes your hand", text: "", form: null }, { hasFace: true, hasPlace: false });
     expect(you).not.toMatch(/\byour?\b/i);
     expect(you).toContain("The moment: turned toward the camera, at ease, looking straight into it.");
+    expect(you).not.toContain("Caught in the middle");
     // A story reply: the first sentence of its narration that may be used, never what's said out loud.
     const story = companionPicturePrompt(c, { scene: PLACE, action: null, text: 'You hand over the menu. He sets down his glass and laughs at the sunset. "Order the fries."', form: "story" }, { hasFace: false, hasPlace: false });
-    expect(story).toContain("The moment: He sets down his glass and laughs at the sunset.");
+    expect(story).toContain("The moment, and the point of the picture: He sets down his glass and laughs at the sunset.");
     expect(story).not.toContain("fries");
     // Texted: a selfie as they text.
     expect(companionPicturePrompt(c, { scene: null, action: null, text: "hey", form: null }, { hasFace: true, hasPlace: false })).toContain("A casual phone selfie at arm's length");
@@ -158,7 +167,7 @@ describe("a picture of the moment", () => {
     expect(drawn[0].url).toMatch(/\/image\/multi-edit$/);
     expect(drawn[0].body).toMatchObject({ safe_mode: true });
     expect(drawn[0].body.images).toEqual([new URL(characterPortrait(CAST.id)!, BASE_URL).toString(), new URL(venueBackdrop(PLACE)!, BASE_URL).toString()]);
-    expect(String(drawn[0].body.prompt)).toContain("The moment: leans on the railing, grinning.");
+    expect(String(drawn[0].body.prompt)).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing, grinning\./);
     // In the thread: the reply's picture, nothing drawing, nothing in the scene yet; one of the plan's 20 taken.
     expect(r.body.view.pictures).toEqual({ can: true, pictures: { [s.reply]: r.body.picture.id }, drawing: [], beside: null, newest: false });
     expect(r.body.extras.picture).toMatchObject({ included_left: COMPANION_EXTRAS.picture.included - 1 });

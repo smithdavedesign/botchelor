@@ -180,28 +180,45 @@ function storyMoment(text: string, c: Pick<Character, "name">, viewerNames: read
 /** "A photograph", "An anime illustration": what a PG picture of them is, in their art style. */
 const aMedium = (noun: string) => `${/^[aeiou]/i.test(noun) ? "An" : "A"} ${noun}`;
 
+/** A scene line's action as a sentence with them in it: "pulls out a chair" → "the man pulls out a chair". */
+function withSubject(doing: string, noun: string): string {
+  const w = doing.trim();
+  if (/^(the|a|an|he|she|they|his|her|their|it)\b/i.test(w)) return w;
+  return `the ${noun} ${w.charAt(0).toLowerCase()}${w.slice(1)}`;
+}
+
 /**
  * The picture's prompt: the character alone, at the moment, seen by the one they're with. `hasFace`: their portrait
  * is the first reference picture; `hasPlace`: the scene's place is the second. Pure.
+ *
+ * The moment comes first and is the point of the picture (the first live picture, 2026-11-28, showed Barnaby standing
+ * as in his portrait while the reply had him pulling out a chair): from the portrait only the face, hair and clothes are
+ * kept, never its pose or framing, and the body is posed for what they're doing, framed wide enough to see it.
  */
 export function companionPicturePrompt(c: Character, m: PictureMoment, o: { hasFace: boolean; hasPlace: boolean; viewerNames?: readonly string[] }): string {
   const s = pgSubject(c);
   const style = s.style ?? "realistic";
   const who = `a ${s.age}-year-old ${s.noun}${s.look ? `, ${s.look}` : ""}`;
   const medium = aMedium(STYLE_WORDS[style].noun);
-  const lead = o.hasFace ? `${medium} of the person in the first reference picture (${who}), keeping their face exactly.` : `${medium} of ${who}.`;
+  const lead = o.hasFace
+    ? `${medium} of the person in the first reference picture (${who}): keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.`
+    : `${medium} of ${who}.`;
   const names = o.viewerNames ?? [];
   if (!m.scene) {
     // Texted: a selfie as they text, somewhere everyday of theirs.
     return [lead, "A casual phone selfie at arm's length, as if they have just sent a text: relaxed, a natural smile, looking into the phone's camera, somewhere everyday of their own.", "Only them in the picture.", pgTail(style)].join(" ");
   }
-  const doing = (m.form === "story" ? storyMoment(m.text, c, names, s.noun) : usable(m.action, c, names, s.noun)) || "turned toward the camera, at ease, looking straight into it";
+  const found = m.form === "story" ? storyMoment(m.text, c, names, s.noun) : usable(m.action, c, names, s.noun);
   const place = venuePhrase(m.scene);
+  const where = `At ${place}${o.hasPlace ? ", the place in the second reference picture" : ""}.`;
+  const view = "Seen from where the person they are with is, at eye level, close and natural. Only them in the picture: nobody else, not even a hand.";
+  if (!found) return [lead, where, "The moment: turned toward the camera, at ease, looking straight into it.", view, pgTail(style)].join(" ");
   return [
     lead,
-    `At ${place}${o.hasPlace ? ", the place in the second reference picture" : ""}.`,
-    `The moment: ${doing}.`,
-    "Seen from where the person they are with is, at eye level, close and natural. Only them in the picture: nobody else, not even a hand.",
+    `The moment, and the point of the picture: ${withSubject(found, s.noun)}.`,
+    "Caught in the middle of doing it: their body, hands and gaze are posed for that action, not standing still for a portrait, framed wide enough (waist up or more) to see what they are doing.",
+    where,
+    view,
     pgTail(style),
   ].join(" ");
 }
