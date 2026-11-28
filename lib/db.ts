@@ -5511,6 +5511,15 @@ create table if not exists companion_pictures (
 );
 create index if not exists companion_pictures_thread_idx on companion_pictures (thread_id, message_id, created_at desc);
 create or replace trigger companion_pictures_object_key_gone after delete or update of object_key on companion_pictures for each row execute function media_file_gone('object_key');
+-- What the companion's pictures of the moment cost us each day (UTC), every try, kept or not (lib/companion-picture.ts).
+-- Nobody's: no person, thread or picture, so it stays when a thread or an account goes and the spend is never lost
+-- with them (companion_pictures.cost_usd goes with its thread). /admin/spend shows the month (lib/spend.ts loggedUsage).
+create table if not exists companion_picture_spend (
+  day text primary key,
+  usd double precision not null default 0,
+  tries integer not null default 0,
+  kept integer not null default 0
+);
 -- A reply's picture being drawn now (the claim: one at a time, let go when the draw ends), and the reply whose picture
 -- stands in the character's place in the scene (null: their portrait; cleared when the scene changes).
 alter table companion_messages add column if not exists picture_at timestamptz;
