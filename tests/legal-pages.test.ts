@@ -131,6 +131,15 @@ describe("the privacy notice", () => {
     expect(html).toMatch(/get a copy/);
   });
 
+  it("licenses public dates to research partners only on a separate opt-in, and never Companion or After Dark", () => {
+    const html = strip(render(PrivacyPage)).replace(/<[^>]+>/g, "");
+    expect(html).toContain("A second, separate opt-in on your account page lets us license the same data to research partners");
+    expect(html).toMatch(/saying\s+yes to training our own models doesn't count as yes to this/);
+    expect(html).toMatch(/Companion conversations, calls, After Dark, private or unlisted dates/);
+    expect(html).toMatch(/forbids trying to find out who anyone is/);
+    expect(html).toMatch(/which some laws count as a sale: it happens only if you opt in first/);
+  });
+
   it("treats turn-ons as sensitive, reads location only for the law, and says it doesn't sell or share", () => {
     const html = strip(render(PrivacyPage));
     expect(html).toMatch(/sex life/);
@@ -152,7 +161,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (26 November)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (28 November)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -217,9 +226,10 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 26 November 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 27 November 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(26 November\): a companion finds what you told it by meaning/);
+  it("is dated 28 November 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 28 November 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 November\): a second, separate opt-in on your account page lets us license your publicly aired dates/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(26 November\): a companion finds what you told it by meaning/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(24 November\): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site \(toolradar\.com\), as it does LaunchNest's\./);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(23 November\): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent/);
     // What a character remembers (lib/adult/step-in-memory.ts): opt-in, visible, deleted when it's turned off.
@@ -253,7 +263,7 @@ describe("the privacy notice", () => {
     expect(render(PrivacyPage)).toMatch(/Claude, reached through OpenRouter/);
     expect(render(PrivacyPage)).not.toMatch(/Vercel hosts|AI Gateway/);
     expect(render(PrivacyPage)).toMatch(/Before that \(1 November\): Analytics names the three events/);
-    expect(render(TermsPage)).toMatch(/Last updated 27 November 2026\./);
+    expect(render(TermsPage)).toMatch(/Last updated 28 November 2026\./);
     // The home page's third-party badge, named where the other measuring is (2026-11-22 audit).
     expect(strip(render(PrivacyPage))).toMatch(/a picture loaded from LaunchNest's own site\s+\(launchnest\.io\) when you scroll down to it/);
     // Drawn by HomeBadge (2026-11-27): the same link around a lazy img, hidden if the directory's site fails to load it.

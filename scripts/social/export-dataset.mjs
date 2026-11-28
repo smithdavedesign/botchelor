@@ -74,14 +74,15 @@ function modelOk(column, allowModels) {
  * The dataset, in memory: { files: {name: rows[]}, counts, excluded, filters }. query(sql, params) returns rows; deps:
  * consent (lib/ml-consent.ts), salt, allowModels (model ids, or "all"), version, now.
  */
-export async function buildSocialDataset(query, { consent, origin, salt, allowModels = [], version, now = new Date() }) {
+export async function buildSocialDataset(query, { consent, origin, salt, allowModels = [], version, now = new Date(), forPartners = false }) {
   if (!consent?.consentedCharacterSql) throw new Error("the consent gate (lib/ml-consent.ts) is required");
   if (!origin?.originSql) throw new Error("lib/origin.ts is required");
   if (!salt) throw new Error("a salt is required");
   const models = allowModels === "all" ? "all" : [...new Set(allowModels)].sort();
   // Every statement takes one parameter, the allowed models ($1), and reads it.
   const q = async (sql) => query(sql, [models === "all" ? [] : models]);
-  const pass = (c, at) => consent.consentedCharacterSql(c, at);
+  // A version for outside research partners reads the partner opt-in, never the training one (lib/ml-consent.ts).
+  const pass = (c, at) => consent.consentedCharacterSql(c, at, forPartners ? "partners" : "ours");
   const usable = (c) => `${c}.visibility = 'public' and ${c}.owner_id is distinct from '${DELETED_OWNER}'`;
 
   // The characters: public, still someone's, and the show's own or opted in (as of now, for what they are today).
@@ -318,7 +319,9 @@ export async function buildSocialDataset(query, { consent, origin, salt, allowMo
       ties_model_not_allowed: left?.model_not_allowed ?? 0,
     },
     filters: {
-      consent: `lib/ml-consent.ts consentedCharacterSql, wording ${consent.ML_CONSENT_VERSION ?? "current"}, at each row's creation`,
+      consent: forPartners
+        ? `lib/ml-consent.ts consentedCharacterSql (research partners), wording ${consent.PARTNER_CONSENT_VERSION ?? "current"}, at each row's creation`
+        : `lib/ml-consent.ts consentedCharacterSql, wording ${consent.ML_CONSENT_VERSION ?? "current"}, at each row's creation`,
       visibility: "public",
       tie_statuses: ["active", "ended"],
       after_dark: false,
@@ -454,6 +457,7 @@ async function main() {
       salt: saltFor(o.out, o.version),
       allowModels: o.allowModels,
       version: o.version,
+      forPartners: o.forPartners === true,
     });
     const { dir } = writeSocialDataset(join(o.out, o.version), set);
     console.error(`[social-dataset] ${Object.entries(set.counts).map(([k, v]) => `${v} ${k}`).join(", ")} to ${dir}`);

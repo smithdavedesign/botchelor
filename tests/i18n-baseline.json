@@ -62,7 +62,6 @@
   "app/account/DeleteAccount.tsx": 23,
   "app/account/EmailNotifications.tsx": 11,
   "app/account/ForgotPassword.tsx": 5,
-  "app/account/MlConsent.tsx": 7,
   "app/account/PasswordSettings.tsx": 22,
   "app/account/PersonaCard.tsx": 13,
   "app/account/YourDates.tsx": 12,

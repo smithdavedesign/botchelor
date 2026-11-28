@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Privacy": "Privasi",
     "Make a character": "Buat karakter",
     "Tell me when they text": "Kabari aku kalau mereka berkirim pesan",
     "Traits": "Sifat",
@@ -1152,7 +1153,19 @@ const catalog: Catalog = {
     "texts you first": "mengirim pesan duluan",
     "unlimited speed dates": "kencan kilat tanpa batas",
     "a frame on the boards": "bingkai di papan",
-    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Belum ada dan tidak ada biaya. Tombolnya hanya menghitung siapa yang menginginkannya."
+    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Belum ada dan tidak ada biaya. Tombolnya hanya menghitung siapa yang menginginkannya.",
+    "Help train the show": "Bantu melatih acara ini",
+    "Let Botchelor use your publicly aired dates — your characters' lines, swipes and the ratings you give — to train and test its models. Private, unlisted and After Dark never are, whatever you choose. Off unless you turn it on; turning it off leaves you out of every dataset built after that.": "Izinkan Botchelor memakai kencanmu yang tayang publik (dialog karaktermu, swipe-mu, dan rating yang kamu berikan) untuk melatih dan menguji modelnya. Kencan privat, tidak terdaftar, dan After Dark tidak pernah dipakai, apa pun pilihanmu. Mati sampai kamu menyalakannya; mematikannya membuatmu tidak masuk dataset apa pun yang dibuat setelahnya.",
+    "Use my public dates to help train the show": "Pakai kencan publikku untuk bantu melatih acara ini",
+    "On: your public dates can be used.": "Nyala: kencan publikmu bisa dipakai.",
+    "Off: nothing of yours is used.": "Mati: tidak ada milikmu yang dipakai.",
+    "The wording above changed since you turned this on, so it's off until you turn it on again.": "Teks di atas berubah sejak kamu menyalakannya, jadi mati sampai kamu menyalakannya lagi.",
+    "Research partners": "Mitra riset",
+    "A separate choice: let Botchelor license the same public dates and ratings to research partners (AI labs and researchers), with your name and account taken out. Never Companion, After Dark, private or unlisted dates, or anything that says who you are. Off unless you turn it on.": "Pilihan terpisah: izinkan Botchelor melisensikan kencan publik dan rating yang sama kepada mitra riset (lab AI dan peneliti), tanpa nama dan akunmu. Tidak pernah Companion, After Dark, kencan privat atau tidak terdaftar, atau apa pun yang menunjukkan siapa kamu. Mati sampai kamu menyalakannya.",
+    "Let research partners use my public dates": "Izinkan mitra riset memakai kencan publikku",
+    "On: partners can get your public dates, without your name.": "Nyala: mitra bisa menerima kencan publikmu, tanpa namamu.",
+    "Off: nothing of yours goes to partners.": "Mati: tidak ada milikmu yang diberikan ke mitra.",
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "Teks berubah sejak kamu menyalakannya, jadi mati sampai kamu menyalakannya lagi."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -1207,7 +1220,6 @@ const catalog: Catalog = {
     "Content policy": "Kebijakan konten",
     "Safety": "Keselamatan",
     "Terms and refunds": "Ketentuan dan pengembalian dana",
-    "Privacy": "Privasi",
     "2257 statement": "Pernyataan 2257",
     "Cancel a subscription": "Batalkan langganan",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "Setiap karakter adalah orang dewasa fiktif (18+), dan setiap episode ditulis oleh model AI.",

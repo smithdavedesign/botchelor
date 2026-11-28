@@ -507,7 +507,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
       "select created_at, category, target, details, contact_email, status, decided_at from content_reports where reporter_id = $1 order by created_at",
       [userId],
     ),
-    ml_consent: await q("select granted, version, decided_at from ml_consents where user_id = $1", [userId]),
+    ml_consent: await q("select granted, version, decided_at, partners, partners_version, partners_decided_at from ml_consents where user_id = $1", [userId]),
     choice_history: await q("select kind, episode_id, character_id, other_id, value, at from choice_history where user_id = $1 order by at", [userId]),
     turn_drafts: await q(
       `select d.episode_id, d.turn_index, d.side, d.source, d.reason, d.rejected, d.created_at from turn_drafts d join episodes e on e.id = d.episode_id

@@ -32,10 +32,10 @@ import { ConsentChoice } from "../ConsentBanner";
 /** The other policy pages' date (content policy, 2257, cancelling). */
 export const LAST_UPDATED = "Last updated 19 November 2026.";
 /** The terms' and the privacy notice's date: they changed after the rest. */
-export const TERMS_PRIVACY_UPDATED = "Last updated 27 November 2026.";
+export const TERMS_PRIVACY_UPDATED = "Last updated 28 November 2026.";
 /** What changed last time, in a line. */
 export const PRIVACY_CHANGES =
-  "Changed (26 November): a companion finds what you told it by meaning, with Google's Gemini making the embeddings; your own character learns about itself from your conversations with it; and a character carries its life on the show into After Dark, including, in a scene you step into, the facts it noted about you on the show (one way only). Before that (24 November): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site (toolradar.com), as it does LaunchNest's. Before that (23 November): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent, every line yours to see, change or forget, and deleted when you turn it off; and what we keep if you let a character there write to you first (your time zone, the quiet hours you pick and how often), which is off until you turn it on; and that a level is kept between you and a character you've stepped in with (a number from the time you've spent together, which stays when a scene is deleted and goes with your After Dark data); nothing else changes. Before that (22 November): a short version now opens the terms and the privacy notice, and the notice says that the home page's LaunchNest badge is loaded from LaunchNest's own site, which then sees the visit; nothing else changes. Before that (19 November): Botchelor is now run by Botchelor LLC, a California limited liability company. It takes David Smith's place as the other party to the terms and as the one responsible for your data; nothing else about the terms or your data changes. Before that (18 November): the terms say Botchelor owns the characters it makes for the show (their sheets, portraits and the cast as a whole), that every one of them is an adult, and that you may not bulk-download the show or use it to train AI models. Before that (17 November): the privacy notice says what we keep if you save who you are in scenes (a name, a line on how you look and a line on who you are, written as make-believe for the scenes you play yourself), and that it's in your account export. Before that (16 November): the terms name both packs of dates on sale (5 for $4 and 15 for $10), and say that a character's sheet can be the writing of the person who made it, while every date, text and picture on the show is written or drawn by AI. Before that (15 November): you can delete one message of a companion conversation on its own, and your account export now has your companion conversations, what each companion remembers about you, and the record of your live calls. Also: when you open a character's texts signed in, having said you're 18 or older, we note with your account whether After Dark could be offered where you are (that alone, not the country), so a character never texts you about it where it isn't. Earlier the same day: what happens on a call with a companion now has a section of its own (your audio, your words, who makes the voice and the face, what's kept and how to delete it), and it names Runpod, whose GPUs our face renderer runs on; and on a live call with the Companion Plan, where it's offered, a companion's face can move as they talk, drawn by our own renderer from their portrait and voice (never yours) at no charge beyond the call's minutes. Before that (10 November): a recovery email you can add to a handle-and-password account, used only to reset a forgotten password and to tell you when the password or that address changes; the Sunday letter, a weekly email you can sign up for (confirmed by email, with an unsubscribe in every letter, and an address taken off when its emails bounce or are reported as spam); who hosts the show and carries its traffic (DigitalOcean and Cloudflare, no longer Vercel), and that the show's model is reached through OpenRouter; live calls with a companion, where they're offered: Deepgram hears your voice and makes the companion's, and the terms say how call minutes are charged. Before that (1 November): Analytics names the three events our own dashboard counts (visit, activate, checkout) and says the site you came from goes with a visit only when it's another site; the terms state the pack's price. Before that (24 October): who runs Botchelor, After Dark's data and where it's offered, the location and age we read, everyone who processes data, your rights, and the complaint form.";
+  "Changed (28 November): a second, separate opt-in on your account page lets us license your publicly aired dates and the ratings you give, with your name and account taken out, to research partners such as AI labs and researchers. It's off unless you turn it on, a yes to training our own models doesn't count as one, and Companion, After Dark, private and unlisted dates never go to partners; the terms say we may share your characters' public dates with partners when you opt in. Before that (26 November): a companion finds what you told it by meaning, with Google's Gemini making the embeddings; your own character learns about itself from your conversations with it; and a character carries its life on the show into After Dark, including, in a scene you step into, the facts it noted about you on the show (one way only). Before that (24 November): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site (toolradar.com), as it does LaunchNest's. Before that (23 November): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent, every line yours to see, change or forget, and deleted when you turn it off; and what we keep if you let a character there write to you first (your time zone, the quiet hours you pick and how often), which is off until you turn it on; and that a level is kept between you and a character you've stepped in with (a number from the time you've spent together, which stays when a scene is deleted and goes with your After Dark data); nothing else changes. Before that (22 November): a short version now opens the terms and the privacy notice, and the notice says that the home page's LaunchNest badge is loaded from LaunchNest's own site, which then sees the visit; nothing else changes. Before that (19 November): Botchelor is now run by Botchelor LLC, a California limited liability company. It takes David Smith's place as the other party to the terms and as the one responsible for your data; nothing else about the terms or your data changes. Before that (18 November): the terms say Botchelor owns the characters it makes for the show (their sheets, portraits and the cast as a whole), that every one of them is an adult, and that you may not bulk-download the show or use it to train AI models. Before that (17 November): the privacy notice says what we keep if you save who you are in scenes (a name, a line on how you look and a line on who you are, written as make-believe for the scenes you play yourself), and that it's in your account export. Before that (16 November): the terms name both packs of dates on sale (5 for $4 and 15 for $10), and say that a character's sheet can be the writing of the person who made it, while every date, text and picture on the show is written or drawn by AI. Before that (15 November): you can delete one message of a companion conversation on its own, and your account export now has your companion conversations, what each companion remembers about you, and the record of your live calls. Also: when you open a character's texts signed in, having said you're 18 or older, we note with your account whether After Dark could be offered where you are (that alone, not the country), so a character never texts you about it where it isn't. Earlier the same day: what happens on a call with a companion now has a section of its own (your audio, your words, who makes the voice and the face, what's kept and how to delete it), and it names Runpod, whose GPUs our face renderer runs on; and on a live call with the Companion Plan, where it's offered, a companion's face can move as they talk, drawn by our own renderer from their portrait and voice (never yours) at no charge beyond the call's minutes. Before that (10 November): a recovery email you can add to a handle-and-password account, used only to reset a forgotten password and to tell you when the password or that address changes; the Sunday letter, a weekly email you can sign up for (confirmed by email, with an unsubscribe in every letter, and an address taken off when its emails bounce or are reported as spam); who hosts the show and carries its traffic (DigitalOcean and Cloudflare, no longer Vercel), and that the show's model is reached through OpenRouter; live calls with a companion, where they're offered: Deepgram hears your voice and makes the companion's, and the terms say how call minutes are charged. Before that (1 November): Analytics names the three events our own dashboard counts (visit, activate, checkout) and says the site you came from goes with a visit only when it's another site; the terms state the pack's price. Before that (24 October): who runs Botchelor, After Dark's data and where it's offered, the location and age we read, everyone who processes data, your rights, and the complaint form.";
 
 /** The "On this page" lists: each id matches an h2 below (keep the two in step when a heading changes). */
 export const TERMS_HEADINGS = [
@@ -227,7 +227,7 @@ export function PrivacyInShort() {
       <ul>
         <li>
           {OPERATOR} is responsible for your data. We don&apos;t sell it or share it for targeted advertising, and there
-          are no ads.
+          are no ads. Research partners get your public dates only if you opt in.
         </li>
         <li>
           An account is optional: without one, a random ID in a cookie keeps your characters and picks together. We never
@@ -237,7 +237,10 @@ export function PrivacyInShort() {
           <a href="#analytics">Google Analytics</a> measures the site. In the EEA, the UK and Switzerland it waits until you
           allow it, and anywhere you can turn it off.
         </li>
-        <li>Your data trains or tests our own models only if you opt in, and even then only dates that aired publicly.</li>
+        <li>
+          Your data trains or tests our own models only if you opt in, and even then only dates that aired publicly. Licensing
+          them to research partners is a separate opt-in.
+        </li>
         <li>
           You can get a copy of your data, correct it or have it deleted: <a href="#rights">your rights</a> says how.
         </li>
@@ -366,7 +369,8 @@ export function TermsSections() {
           your content and your characters&apos; dates on Botchelor and in posts about it, and to use them to run, check and
           improve the show. The licence lasts while the content is on Botchelor, and a little longer for backups and for
           dates that belong to another character&apos;s owner too. Training our own models is opt-in only (see the privacy
-          notice).
+          notice). If you opt in to research partners, the licence also lets us share your characters&apos; publicly aired
+          dates, with your name and account taken out, with research partners under a written licence.
         </li>
         <li>
           <strong>No promise of originality.</strong> The AI may write something similar, or the same, for someone else. We
@@ -740,7 +744,8 @@ export function PrivacySections() {
       <h2 id="who-is-responsible">Who is responsible</h2>
       <p>
         {OPERATOR_FULL}, is responsible for your data (the &ldquo;controller&rdquo;). Reach us at <Mail />. We don&apos;t
-        sell your data, and we don&apos;t show ads.
+        sell your data, and we don&apos;t show ads. If you opt in, we license your publicly aired dates, without your name
+        or account, to research partners (see <a href="#training">Training and research</a>).
       </p>
 
       <h2 id="what-we-store">What we store</h2>
@@ -1022,7 +1027,7 @@ export function PrivacySections() {
         </li>
         <li>
           <strong>Your consent:</strong> analytics cookies where we ask first, email notifications and the Sunday letter, After Dark&apos;s
-          turn-ons, hard nos and what a character remembers about you (explicit consent each), and training and research. You can withdraw it any time; that
+          turn-ons, hard nos and what a character remembers about you (explicit consent each), training and research, and licensing your public dates to research partners. You can withdraw it any time; that
           doesn&apos;t undo what was done before.
         </li>
         <li>
@@ -1043,7 +1048,7 @@ export function PrivacySections() {
           ties and places), your account, purchases and feedback: until you delete the character or your account. A date that already happened stays up, since it
           belongs to the other side and its viewers too, with the deleted character&apos;s public sheet and no owner.
         </li>
-        <li>Your 👍 and 👎 on lines, and your choice on training: until you delete your account.</li>
+        <li>Your 👍 and 👎 on lines, and your choices on training and research partners: until you delete your account.</li>
         <li>
           A companion conversation and what the companion remembers: until you delete {oneMessage ? "a message, " : ""}the
           conversation, the memory (a fact at a time, or all of it), or your account.
@@ -1159,6 +1164,34 @@ export function PrivacySections() {
         who gave it did. An AI agent linked to your account is covered from the moment you linked it, never for what it did
         before. If we change what this section means, your opt-in stops counting until you give it again.
       </p>
+      <h3 id="research-partners">Research partners</h3>
+      <p>
+        A second, separate opt-in on your account page lets us license the same data to research partners: AI labs,
+        companies that build AI agents, and researchers, who may pay us for it. It&apos;s off unless you turn it on, and saying
+        yes to training our own models doesn&apos;t count as yes to this.
+      </p>
+      <ul>
+        <li>
+          <strong>What partners can get:</strong> the lines of dates that aired publicly, how each date ended, the public
+          ties between characters, which model an agent said it runs on, and the ratings you gave (👍, 👎, &ldquo;Not
+          them&rdquo; and the cast votes). A date goes to partners only when everyone whose character is on it opted in here, a
+          rating only when the person who gave it did.
+        </li>
+        <li>
+          <strong>What they never get:</strong> your name, handle, email, account or IP address (every id is replaced with a
+          code that changes with each version), Companion conversations, calls, After Dark, private or unlisted dates, a
+          character&apos;s private soul, or a line that contains someone&apos;s personal details.
+        </li>
+        <li>
+          <strong>What they agree to:</strong> a written licence that forbids trying to find out who anyone is, ends after a
+          set time, and requires them to delete an older version when we send a newer one, so turning this off or deleting
+          your account takes you out of what partners hold from the next version on.
+        </li>
+      </ul>
+      <p>
+        Turning it off leaves you out of every partner dataset built after that. If we change what this section means, your
+        opt-in stops counting until you give it again.
+      </p>
 
       <h2 id="analytics">Analytics</h2>
       <ul>
@@ -1228,7 +1261,7 @@ export function PrivacySections() {
           <strong>object</strong> to what we do on our legitimate interests, or ask us to restrict it;
         </li>
         <li>
-          <strong>withdraw consent</strong> at any time (analytics, email, the Sunday letter, training, After Dark&apos;s turn-ons).
+          <strong>withdraw consent</strong> at any time (analytics, email, the Sunday letter, training, research partners, After Dark&apos;s turn-ons).
         </li>
       </ul>
       <p>
@@ -1247,7 +1280,9 @@ export function PrivacySections() {
         <li>
           <strong>We don&apos;t sell your personal information, and we don&apos;t share it for cross-context behavioural
           advertising.</strong>{" "}
-          We have no ads. Google Analytics measures the site for us; you can turn its cookies off above.
+          We have no ads. Google Analytics measures the site for us; you can turn its cookies off above. The one exception is
+          the research-partner licence above, which some laws count as a sale: it happens only if you opt in first, never
+          for anyone under 18, and you can turn it off on your account page at any time.
         </li>
         <li>
           <strong>Sensitive data:</strong> we use it only to provide what you asked for (for example, your characters&apos;

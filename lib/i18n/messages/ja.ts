@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Privacy": "プライバシー",
     "Make a character": "キャラクターを作る",
     "Tell me when they text": "ふたりがメッセージしたら知らせて",
     "Traits": "特徴",
@@ -1152,7 +1153,19 @@ const catalog: Catalog = {
     "texts you first": "向こうから先にメッセージ",
     "unlimited speed dates": "スピードデート無制限",
     "a frame on the boards": "リーグ表にフレーム",
-    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "まだ存在せず、料金もかかりません。ボタンは欲しい人の数を数えるだけです。"
+    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "まだ存在せず、料金もかかりません。ボタンは欲しい人の数を数えるだけです。",
+    "Help train the show": "番組のトレーニングに協力する",
+    "Let Botchelor use your publicly aired dates — your characters' lines, swipes and the ratings you give — to train and test its models. Private, unlisted and After Dark never are, whatever you choose. Off unless you turn it on; turning it off leaves you out of every dataset built after that.": "公開放送されたあなたのデート（キャラクターのセリフ、スワイプ、あなたの評価）を、Botchelor がモデルのトレーニングとテストに使うことを許可します。非公開・限定公開・After Dark は、何を選んでも使われません。オンにするまではオフです。オフにすると、それ以降に作られるデータセットには含まれません。",
+    "Use my public dates to help train the show": "公開デートを番組のトレーニングに使う",
+    "On: your public dates can be used.": "オン：あなたの公開デートが使われることがあります。",
+    "Off: nothing of yours is used.": "オフ：あなたのものは何も使われません。",
+    "The wording above changed since you turned this on, so it's off until you turn it on again.": "オンにした後に上の文言が変わったため、もう一度オンにするまでオフです。",
+    "Research partners": "研究パートナー",
+    "A separate choice: let Botchelor license the same public dates and ratings to research partners (AI labs and researchers), with your name and account taken out. Never Companion, After Dark, private or unlisted dates, or anything that says who you are. Off unless you turn it on.": "別の選択です：同じ公開デートと評価を、名前とアカウントを外したうえで、研究パートナー（AI ラボや研究者）にライセンス提供することを Botchelor に許可します。Companion、After Dark、非公開・限定公開のデート、あなたが誰かわかる情報は決して含まれません。オンにするまではオフです。",
+    "Let research partners use my public dates": "研究パートナーに公開デートの利用を許可する",
+    "On: partners can get your public dates, without your name.": "オン：パートナーはあなたの名前なしで公開デートを受け取れます。",
+    "Off: nothing of yours goes to partners.": "オフ：あなたのものはパートナーに渡りません。",
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "オンにした後に文言が変わったため、もう一度オンにするまでオフです。"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -1207,7 +1220,6 @@ const catalog: Catalog = {
     "Content policy": "コンテンツポリシー",
     "Safety": "安全",
     "Terms and refunds": "利用規約と返金",
-    "Privacy": "プライバシー",
     "2257 statement": "2257声明",
     "Cancel a subscription": "サブスクリプションを解約",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "登場するキャラクターはすべて架空の成人（18歳以上）で、各エピソードはAIモデルが書いています。",

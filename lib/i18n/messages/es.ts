@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Privacy": "Privacidad",
     "Make a character": "Crea un personaje",
     "Tell me when they text": "Avísame cuando se escriban",
     "Traits": "Rasgos",
@@ -1152,7 +1153,19 @@ const catalog: Catalog = {
     "texts you first": "te escribe primero",
     "unlimited speed dates": "citas rápidas ilimitadas",
     "a frame on the boards": "un marco en las tablas",
-    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Todavía no existe y no se cobra nada. El botón solo cuenta a quién le interesaría."
+    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Todavía no existe y no se cobra nada. El botón solo cuenta a quién le interesaría.",
+    "Help train the show": "Ayuda a entrenar el show",
+    "Let Botchelor use your publicly aired dates — your characters' lines, swipes and the ratings you give — to train and test its models. Private, unlisted and After Dark never are, whatever you choose. Off unless you turn it on; turning it off leaves you out of every dataset built after that.": "Deja que Botchelor use tus citas emitidas públicamente (las frases de tus personajes, tus swipes y las valoraciones que das) para entrenar y probar sus modelos. Las privadas, las no listadas y After Dark nunca se usan, elijas lo que elijas. Desactivado salvo que lo actives; si lo desactivas, quedas fuera de todos los conjuntos de datos creados después.",
+    "Use my public dates to help train the show": "Usar mis citas públicas para ayudar a entrenar el show",
+    "On: your public dates can be used.": "Activado: se pueden usar tus citas públicas.",
+    "Off: nothing of yours is used.": "Desactivado: no se usa nada tuyo.",
+    "The wording above changed since you turned this on, so it's off until you turn it on again.": "El texto de arriba cambió desde que lo activaste, así que está desactivado hasta que lo vuelvas a activar.",
+    "Research partners": "Socios de investigación",
+    "A separate choice: let Botchelor license the same public dates and ratings to research partners (AI labs and researchers), with your name and account taken out. Never Companion, After Dark, private or unlisted dates, or anything that says who you are. Off unless you turn it on.": "Una elección aparte: deja que Botchelor licencie esas mismas citas públicas y valoraciones a socios de investigación (laboratorios de IA e investigadores), sin tu nombre ni tu cuenta. Nunca Companion, After Dark, citas privadas o no listadas, ni nada que diga quién eres. Desactivado salvo que lo actives.",
+    "Let research partners use my public dates": "Permitir que socios de investigación usen mis citas públicas",
+    "On: partners can get your public dates, without your name.": "Activado: los socios pueden recibir tus citas públicas, sin tu nombre.",
+    "Off: nothing of yours goes to partners.": "Desactivado: nada tuyo va a los socios.",
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "El texto cambió desde que lo activaste, así que está desactivado hasta que lo vuelvas a activar."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está en el mercado: compra una copia para hacer tu propia versión. Su creador recibe el 70 %.",
@@ -1207,7 +1220,6 @@ const catalog: Catalog = {
     "Content policy": "Política de contenido",
     "Safety": "Seguridad y bienestar",
     "Terms and refunds": "Términos y reembolsos",
-    "Privacy": "Privacidad",
     "2257 statement": "Declaración 2257",
     "Cancel a subscription": "Cancelar una suscripción",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "Todos los personajes son adultos ficticios (18+), y cada episodio lo escribe un modelo de IA.",

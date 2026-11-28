@@ -2518,6 +2518,11 @@ create table if not exists ml_consents (
   version text not null,
   decided_at timestamptz not null default now()
 );
+-- The research-partner opt-in (lib/ml-consent.ts setPartnerConsent; David, 2026-11-28): its own choice and wording
+-- version, beside the training one and never implied by it. A row made only by this choice holds version 'none'.
+alter table ml_consents add column if not exists partners boolean not null default false;
+alter table ml_consents add column if not exists partners_version text;
+alter table ml_consents add column if not exists partners_decided_at timestamptz;
 
 -- Concept embeddings for the originality-by-concept check (lib/originality-concept.ts). One row per
 -- character; absence means "not yet embedded" and the word-based check still runs.
