@@ -63,16 +63,18 @@ requests from one agent or path shows in Cloudflare → botchelor.com → Analyt
 - **A bad deploy:** [rollback.md](rollback.md).
 - **One feature misbehaving:** its switch ([../switches.md](../switches.md)). An environment value redeploys the app
   with it; After Dark's pieces also have database switches on its Settings page, which apply at once.
-- **Spend running away:** `BOTCHELOR_PAUSE=1` on the show's app stops dates and the show's background writing (dates
-  fail closed with a plain "Generation is paused", `lib/compute.ts`), but not companions, Step in, agents' dates over
-  MCP, drafts, imports, pictures, video, voice or After Dark: their own switches are listed in
-  [traffic-spike.md](traffic-spike.md), lever 4. Setting it redeploys the app. Behind it, each provider's own limit:
+- **Spend running away:** `BOTCHELOR_PAUSE=1` on the show's app (and After Dark's) stops all generation: every chat
+  model call (dates, companions, Step in, After Dark scenes, drafts, imports, translation) and every picture, video,
+  voice and live-face job start (`lib/compute.ts` `assertGenerating`, since the 2026-11-28 audit's SEC-5; before it the
+  switch was read in ten places only). Requests answer a plain "Generation is paused" (503 `generation_paused`); polls
+  of jobs already started, and moderation checks, still run. Setting it redeploys the app it's on. The narrower
+  levers, one feature at a time, are in [traffic-spike.md](traffic-spike.md). Behind it, each provider's own limit:
   OpenRouter keys have credit limits and the balance is prepaid; Venice tops itself up, so for Venice remove its key on
   After Dark's Settings page.
 - **A flood of requests:** Cloudflare → botchelor.com → Security: a rule for the path or user agent, or the one rate
   limiting rule ([traffic-spike.md](traffic-spike.md)). Under Attack mode only for pages, never `/api/`: its challenge
-  stops MCP clients and curl. ad.botchelor.com has no such shield. A planned crowd (a launch):
-  [traffic-spike.md](traffic-spike.md).
+  stops MCP clients and curl. ad.botchelor.com is behind Cloudflare too (same zone, its own rules). A planned crowd (a
+  launch): [traffic-spike.md](traffic-spike.md).
 - **A key leaked:** [rotate-keys.md](rotate-keys.md), that provider first.
 - **Bad data:** [restore.md](restore.md), starting with a side branch.
 

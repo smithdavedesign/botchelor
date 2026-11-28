@@ -4363,46 +4363,8 @@ button.ad-si-pick.on {
 .ad-si-go-private > button {
   margin: 0;
 }
-/* How well the two know each other (app/after-dark/step-in/[id]/StepInBond.tsx): a quiet fold beside the place, its
-   name and a thin bar toward the next level; what it's made of opens under it. Never a banner. */
-.ad-si-bond {
-  margin: var(--space-1) 0;
-}
-.ad-si-bond > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--night-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.ad-si-bond > summary::-webkit-details-marker {
-  display: none;
-}
-.ad-si-bond-bar {
-  display: inline-block;
-  width: 4.5rem;
-  height: 0.25rem;
-  border-radius: var(--radius-pill);
-  background: var(--night-line);
-  overflow: hidden;
-}
-.ad-si-bond-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--night-accent);
-}
-.ad-si-bond > p {
-  margin: var(--space-1) 0 0;
-}
-/* Said once under the reply that reached a level: a line of text in the column, nothing more. */
-.ad-si-bond-up {
-  color: var(--night-accent-text);
-  font-weight: 600;
-}
+/* How well the two know each other: the chip and the line under a reply are the shared stage kit's (app/stage/Bond.tsx,
+   app/ux/stage.css): the show's companion has the same. */
 /* The same level as a small mark in a list (a character's card, a card on Step in's shelf). */
 .ad-bond-mark {
   display: inline-block;

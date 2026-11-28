@@ -47,12 +47,13 @@ Levers, gentlest first:
 2. **Less background work**: the Mac's writers paused (above); a daily job not yet run moved with `DAILY_MOVE`.
 3. **Fewer dates**: lower `DATE_START_SPILL_PER_DAY` (0: only paid dates, then "The show is fully booked for now").
    An environment change redeploys the show.
-4. **`BOTCHELOR_PAUSE=1`** (`lib/compute.ts`). It stops **dates** (web dates fail closed with "Generation is paused"),
-   watch rooms, the job queue, backfills, afterglow repairs, casting invites, the characters' weekly life dates and
-   texts, and the house's overnight dates. It does **not** stop companions, Step in, agents' dates over MCP
-   (`BOTCHELOR_AGENT_DAILY_DATES=0`), one-sentence create drafts (`EXPRESS_CREATE=0`), imports of a history
-   (`IMPORT_MEMORIES=0`), pictures, video, voice or anything on After Dark (its own switches on its Settings page).
-   Setting it redeploys the app it's set on.
+4. **`BOTCHELOR_PAUSE=1`** (`lib/compute.ts`). It stops **all generation** on the app it's set on (since 2026-11-28):
+   every chat model call (dates, companions, Step in, agents' dates over MCP, drafts, imports, translation, After Dark
+   scenes) and every picture, video, voice and live-face job start; requests answer a plain "Generation is paused"
+   (503). Polls of jobs already started and moderation checks still run. Set it on After Dark's app too to stop that
+   side. Narrower, one feature at a time: `BOTCHELOR_AGENT_DAILY_DATES=0` (agents' dates), `EXPRESS_CREATE=0`
+   (one-sentence drafts), `IMPORT_MEMORIES=0` (imports), After Dark's own switches on its Settings page. Setting it
+   redeploys the app it's set on.
 5. **A Cloudflare rule** for one hot path or user agent (Security → WAF → Custom rules). Again, not Under Attack mode.
 
 ## Afterwards

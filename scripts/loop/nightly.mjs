@@ -176,7 +176,10 @@ async function feedbackFrom(base, password, since) {
 }
 
 /** Character requests filed a run at most; the show's own weekly budget (FEATURE_BUILDS_PER_WEEK) caps them too. */
-const EXT_PER_RUN = Number(env("LOOP_EXT_PER_RUN", "1"));
+// Off unless set (2026-11-28 audit, SEC-3): a character's feature ask comes from anyone who owns a character, and the
+// fixer that builds it runs here with every tool and no permission prompts. "1" files one a run again, once the fixer
+// for these runs sandboxed (no keychain, no gh token) and the fence checks changed paths, not the branch's name.
+const EXT_PER_RUN = Number(env("LOOP_EXT_PER_RUN", "0"));
 
 /**
  * The factory hookup for Tier B (docs/persona-ext.md): reads the approved feature requests from botchelor.com (owner

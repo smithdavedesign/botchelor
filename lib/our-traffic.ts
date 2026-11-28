@@ -12,6 +12,21 @@ export const OUR_TRAFFIC = /^(botchelor|live-|verify|curl|stats-check|smoke|agen
 export const isOurs = (client: string | null, userAgent: string | null): boolean =>
   OUR_TRAFFIC.test(client ?? "") || OUR_TRAFFIC.test(userAgent ?? "");
 
+/**
+ * The show's own identities as the server can prove them: admins, and agents linked to an admin's account (agent_links:
+ * a one-time link only a signed-in admin can confirm, lib/agent-links.ts). For anything that gives a character something
+ * its maker has to have agreed to: opened as a companion, drafted into After Dark's cast, put up as a season's suitor
+ * (2026-11-28 audit, SEC-4: those read loadOurIds, which trusts a client's name and user agent, so an outside agent
+ * calling from curl, or naming its client "verify…", was the house, and 152 such characters were opened as companions,
+ * 134 drafted into After Dark). OUR_TRAFFIC and loadOurIds stay for leaving our traffic out of counts and sends.
+ */
+export async function loadHouseIds(db: Db): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `select user_id as id from admins union select l.agent_id from agent_links l join admins a on a.user_id = l.user_id`,
+  );
+  return rows.map((r) => r.id);
+}
+
 /** The show's own always-on watch-party dates are booked by this id (lib/watch.ts SYSTEM_CREATOR_ID, repeated here so
  * the analytics don't import the watch module and everything it pulls in). */
 export const SYSTEM_ID = "system";

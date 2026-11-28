@@ -5476,6 +5476,19 @@ create table if not exists metrics_digests (
   via text not null,
   sent_at timestamptz not null default now()
 );
+-- How well a person and a companion know each other on the show (lib/companion-bond.ts; the same level as Step in's,
+-- lib/bond.ts, 2026-11-28): worked out from the thread's own rows each time, and this keeps the most it has ever been,
+-- so a message deleted later can't lower it. shown_level: the level the thread has already said out loud (once).
+-- Nothing a person wrote is in it; it goes with the conversation (deleteThread) and the account, and is in the export.
+create table if not exists companion_bonds (
+  user_id text not null,
+  character_id text not null,
+  points integer not null default 0,
+  level integer not null default 1,
+  shown_level integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, character_id)
+);
 `;
 
 /**

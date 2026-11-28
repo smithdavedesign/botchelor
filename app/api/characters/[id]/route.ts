@@ -191,7 +191,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       sess,
     );
   }
-  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText });
+  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText, who: sess.userId });
   if (!verdict.ok) {
     // Every refused text, not just the first (lib/safety.ts sheetPgIssues): the editor marks them all at once.
     const issues = sheetPgIssues(sheetFields);

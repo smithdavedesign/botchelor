@@ -1,3 +1,4 @@
+import { bondPromptLineFor, type Bond, type BondVoice } from "./bond";
 import { characterSelfView, type Character, type PromptLessons } from "./character";
 import type { CharacterExtras } from "./extras";
 import { standingWords } from "./memory";
@@ -387,6 +388,37 @@ export const SHOW_REDRAW_ASKS: Readonly<Record<RedrawPresetId, RedrawAsk>> = {
   },
 };
 
+/**
+ * How the show tells its companion about the level between the two (lib/bond.ts, the same level as Step in's): how
+ * each level reads, never what it permits, and the show's own last sentence, PG. After Dark's wording is its own
+ * (lib/adult/step-in-bond.ts STEP_IN_BOND_VOICE).
+ */
+export const SHOW_BOND_FEELS: Readonly<Record<number, string>> = {
+  2: "you remember them, and you don't start from nothing",
+  3: "you're familiar with each other: you know how they talk, and there's a joke or two between you",
+  4: "you're at ease with them: you have history, and you don't act as if you've just met",
+  5: "you're close: you know their habits and they know yours, and the ease between you shows",
+  6: "you know each other very well by now: you trust them, and they have trusted you",
+};
+
+/** Said in every level line on the show: time together is never a reason to be more forward. */
+export const SHOW_BOND_NEVER_FASTER =
+  "This is how well you know each other, and never a reason to be more forward than they are: let them set the pace, and keep it PG and kind, exactly as above.";
+
+export const SHOW_BOND_VOICE: BondVoice = {
+  feels: SHOW_BOND_FEELS,
+  days: (n) => `You two have talked on ${n} different days`,
+  before: "You two have talked before",
+  neverFaster: SHOW_BOND_NEVER_FASTER,
+  roleplay: "In a roleplay the role comes first; this is who the two of you are underneath it.",
+};
+
+/**
+ * The one line the companion's prompt gets about the level: null for strangers and through a first day's first scene
+ * (a first conversation is written as it always was), then how long they've known each other.
+ */
+export const companionBondLine = (bond: Pick<Bond, "level" | "since" | "kept">, o: { roleplay?: boolean } = {}): string | null => bondPromptLineFor(SHOW_BOND_VOICE, bond, o);
+
 /** The most of the reply being changed that its cue quotes. */
 export const REDRAW_REPLY_MAX = 600;
 
@@ -531,6 +563,11 @@ export function companionMessages(args: {
   persona?: ScenePersona | null;
   /** The words of its own world a model listed for it once (lib/world-words.ts), if any: what a rest leaves out too. */
   worldWords?: readonly string[];
+  /**
+   * How well the two know each other (companionBondLine, lib/companion-bond.ts): one line, which says itself that it's
+   * never a reason to be more forward. Left out for strangers: a first conversation is unchanged.
+   */
+  bond?: string | null;
 }): ChatMessage[] {
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
@@ -685,6 +722,7 @@ export function companionMessages(args: {
       ? ["", 'Lines marked [roleplay: …] were said in a roleplay you played together: make-believe, not either of your real lives.']
       : []),
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
+    ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
     ...(!scene && persona ? ["", `The name they go by here: ${JSON.stringify(persona.name)}. Use it when a name fits, the way you'd use anyone's.`] : []),
     ...(args.summary ? ["", `Earlier in your conversation: ${args.summary}`] : []),

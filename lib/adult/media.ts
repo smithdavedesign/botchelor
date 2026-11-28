@@ -42,6 +42,7 @@ import { NOT_A_LIVING_PORTRAIT, TAB_WHERE, type GalleryTab } from "./gallery";
 import { sizeFor } from "../studio/formats";
 import { madeInSql, type MadeIn } from "../made-in";
 import { soft } from "../soft";
+import { assertGenerating } from "../compute";
 
 /** `clip`: the picture can be made to move (it's on fal; Venice's explicit pictures can't be). */
 export type Media = {
@@ -166,6 +167,7 @@ export async function venicePicture(db: Db, prompt: string, opts: { safe?: boole
     hide_watermark: true,
   };
   logRequest(VENICE_IMAGE, request);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(VENICE_IMAGE, {
     method: "POST",
     headers: { authorization: `Bearer ${venice}`, "content-type": "application/json" },
@@ -504,6 +506,7 @@ async function makePictureLogged(db: Db, ownerId: string, opts: PictureOpts): Pr
     // Steer away from anyone young-looking, on top of the output check (never instead of it).
     const body = { prompt: opts.prompt, negative_prompt: negative, enable_safety_checker: false, ...input };
     logRequest(`${FAL_RUN}/${model}`, body);
+    assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
     return doFetch(`${FAL_RUN}/${model}`, { method: "POST", headers: { authorization: `Key ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) });
   };
   const face = opts.face_of ? await baselineFace(db, opts.face_of, ownerId) : null;
@@ -811,6 +814,7 @@ export async function startClip(db: Db, ownerId: string, imageId: string, motion
   const { video_model } = await getAdultSettings(db);
   const body = { prompt, image_url: pic.remote_url, enable_safety_checker: false };
   logRequest(`${FAL_QUEUE}/${video_model}`, body);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${FAL_QUEUE}/${video_model}`, {
     method: "POST",
     headers: { authorization: `Key ${key}`, "content-type": "application/json" },

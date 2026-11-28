@@ -20,3 +20,25 @@ export function generationPaused(env: Record<string, string | undefined> = proce
   const v = (env.BOTCHELOR_PAUSE ?? "").trim().toLowerCase();
   return v === "1" || v === "true" || v === "on" || v === "yes";
 }
+
+/**
+ * A paid call refused because generation is paused (2026-11-28 audit, SEC-5: the switch was read in ten places, so Step
+ * in, companions, pictures, video, voice, drafts and After Dark kept spending through it). No HTTP status on purpose: a
+ * provider fallback (lib/adult/fallback.ts limitOf) doesn't take it for the provider being down and cool it off.
+ */
+export class PausedError extends Error {
+  override name = "PausedError";
+  constructor() {
+    super(PAUSED_MESSAGE);
+  }
+}
+
+/**
+ * Throws PausedError while generation is paused. Every call that starts paid or quota-bound generation runs it first:
+ * every chat model (lib/model.ts openAICompatibleModel, so companions, Step in, After Dark scenes, drafts, imports and
+ * translation), and each picture, video, voice and live-face provider's job start. Polls and downloads of a job already
+ * started, cancels and moderation checks aren't stopped: they start no new spend.
+ */
+export function assertGenerating(env: Record<string, string | undefined> = process.env): void {
+  if (generationPaused(env)) throw new PausedError();
+}

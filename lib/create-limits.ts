@@ -13,16 +13,38 @@
 import type { Db } from "./db";
 import { isSignedInAdmin } from "./admins";
 import { isInternalRequest } from "./http";
-import { overLimit, overPersonLimit, visitorKey } from "./limits";
+import { atLimit, countHit, overLimit, overPersonLimit, visitorKey } from "./limits";
 
 /** Characters saved per visitor: an address (lib/limits.ts visitorKey) on the web, the agent over MCP. */
 export const CREATE_LIMITS = { perHour: 20, perDay: 50 };
 /** Saves and checks (check_only) per visitor: an agent checks a sheet a few times before it saves. */
 export const CREATE_CHECK_LIMITS = { perHour: 60, perDay: 200 };
-/** Characters saved across everyone not exempt. */
+/** Characters saved across everyone not exempt (the defaults; createAllLimits reads the environment). */
 export const CREATE_ALL_LIMITS = { perHour: 100, perDay: 300 };
-/** Saves and checks across everyone not exempt. */
+/** Saves and checks across everyone not exempt (the defaults; createCheckAllLimits). */
 export const CREATE_CHECK_ALL_LIMITS = { perHour: 300, perDay: 1500 };
+
+/** A whole number of at least 0 from the environment, or the default. */
+function envCount(value: string | undefined, fallback: number): number {
+  const raw = value?.trim();
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+/**
+ * The caps across everyone, from the environment so launch day can raise them without a code change (2026-11-28 audit,
+ * SEC-1): CREATE_ALL_PER_HOUR and CREATE_ALL_PER_DAY for saves, CREATE_CHECK_ALL_PER_HOUR and CREATE_CHECK_ALL_PER_DAY
+ * for saves and checks. Unset or not a number: the defaults above.
+ */
+export function createAllLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  return { perHour: envCount(env.CREATE_ALL_PER_HOUR, CREATE_ALL_LIMITS.perHour), perDay: envCount(env.CREATE_ALL_PER_DAY, CREATE_ALL_LIMITS.perDay) };
+}
+export function createCheckAllLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  return {
+    perHour: envCount(env.CREATE_CHECK_ALL_PER_HOUR, CREATE_CHECK_ALL_LIMITS.perHour),
+    perDay: envCount(env.CREATE_CHECK_ALL_PER_DAY, CREATE_CHECK_ALL_LIMITS.perDay),
+  };
+}
 
 export type CreateRefusal = { status: 429; body: { error: string; message: string } };
 
@@ -52,9 +74,11 @@ async function showsOwn(db: Db, who: { userId: string; authenticated: boolean; a
 }
 
 /**
- * Null when this save (or, with `checkOnly`, this check) is within every cap, and then it is counted; else what to
- * answer. A browser's request is keyed by its address; an agent's (MCP's create_character, the server's own call to the
- * route, which carries no address) by the agent.
+ * Null when this save (or, with `checkOnly`, this check) is within every cap; else what to answer. The caps per visitor
+ * are counted here. The caps across everyone are only read here and counted by countCreate once the save or check has
+ * passed every other check (2026-11-28 audit, SEC-1: counted here, refused saves, a taken name or a refused sheet, used
+ * them up, so two addresses could switch off making characters for the whole site). A browser's request is keyed by its
+ * address; an agent's (MCP's create_character, the server's own call to the route, which carries no address) by the agent.
  */
 export async function createRefusal(
   db: Db,
@@ -76,7 +100,23 @@ export async function createRefusal(
     const save = checkOnly ? null : await overPersonLimit(db, "character_create", sess.userId, req.headers, CREATE_LIMITS, now);
     if (save) return { status: 429, body: save === "self" ? MINE : NETWORK };
   }
-  if (await overLimit(db, "character_check_all", "all", CREATE_CHECK_ALL_LIMITS, now)) return { status: 429, body: EVERYONE };
-  if (!checkOnly && (await overLimit(db, "character_create_all", "all", CREATE_ALL_LIMITS, now))) return { status: 429, body: EVERYONE };
+  if (await atLimit(db, "character_check_all", "all", createCheckAllLimits(), now)) return { status: 429, body: EVERYONE };
+  if (!checkOnly && (await atLimit(db, "character_create_all", "all", createAllLimits(), now))) return { status: 429, body: EVERYONE };
   return null;
+}
+
+/**
+ * Counts a save (or, with `checkOnly`, a check) that passed every check against the caps across everyone: called by the
+ * route just before it saves, or answers a check. The show's own are never counted.
+ */
+export async function countCreate(
+  db: Db,
+  req: Request,
+  sess: { userId: string; authenticated: boolean },
+  checkOnly: boolean,
+  now = new Date(),
+): Promise<void> {
+  if (await showsOwn(db, { userId: sess.userId, authenticated: sess.authenticated, agent: isInternalRequest(req) })) return;
+  await countHit(db, "character_check_all", "all", now);
+  if (!checkOnly) await countHit(db, "character_create_all", "all", now);
 }

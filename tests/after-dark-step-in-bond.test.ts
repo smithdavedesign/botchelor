@@ -441,15 +441,16 @@ describe("in the scene", () => {
     await say(a.id, s.id, "I sit down across from you.", day(2, 21));
     for (let d = 3; d <= 5; d++) await lines(a.id, s.id, 2, day(d));
     const known = await page();
-    expect(known).toMatch(/<details class="ad-si-bond" data-step-in-bond="2">/);
-    expect(known).toContain('<span class="ad-si-bond-name">Acquainted</span>');
+    // The shared chip (app/stage/Bond.tsx): the show's companion has the same.
+    expect(known).toMatch(/<details class="stage-bond" data-step-in-bond="2">/);
+    expect(known).toContain('<span class="stage-bond-name">Acquainted</span>');
     expect(known).toContain("4 evenings · 1 scene · 7 lines.");
     expect(known).toContain("Next: Familiar.");
     expect(known).toContain("it only ever goes up");
     // A page that's read says nothing was just reached: that's for the reply that crossed into it.
     expect(known).not.toContain("data-step-in-bond-reached");
     // Nothing to buy and nothing to keep up: the words a level system usually comes with are not on the page.
-    expect(known.slice(known.indexOf("ad-si-bond"), known.indexOf("ad-si-bond") + 1500)).not.toMatch(/streak|unlock|tokens|buy|daily/i);
+    expect(known.slice(known.indexOf("stage-bond"), known.indexOf("stage-bond") + 1500)).not.toMatch(/streak|unlock|tokens|buy|daily/i);
   });
 });
 

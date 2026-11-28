@@ -2,6 +2,7 @@
  * Companions' client-safe half (lib/companion.ts is the server's): the shapes a thread page reads, the reply lengths,
  * the report reasons, the AI notice and the places a scene can be played at.
  */
+import type { Bond } from "./bond";
 import { clientMsg, english, type T } from "./i18n/translate";
 import { VENUE_IDS, type VenueId } from "./venues";
 
@@ -401,6 +402,11 @@ export type CompanionThreadView = {
   draws?: { count: number; showing: number };
   /** How many things the character remembers about you (the memory page). */
   facts: number;
+  /**
+   * How well the two know each other (lib/companion-bond.ts; the same level as After Dark's Step in): a level that never
+   * drops. `reached`: this reply crossed into it, said once under it.
+   */
+  bond?: Bond;
   /** Your own character with a finished date behind it: who the next-time note is for (absent otherwise). */
   next_time?: CompanionNextTime | null;
 };

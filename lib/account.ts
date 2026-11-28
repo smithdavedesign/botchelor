@@ -14,6 +14,7 @@
  */
 import { deleteAdultProfile } from "./adult/profile-data";
 import { isTextTag } from "./companion-shared";
+import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
 import type { Db } from "./db";
 import { getPoints } from "./game";
@@ -131,6 +132,8 @@ export type AccountExport = {
   companion_conversations: CompanionConversationExport[];
   /** The record of each live call (lib/companion-live.ts): its times, minutes and turns. No words or sound exist there. */
   companion_calls: Record<string, unknown>[];
+  /** How well they and each companion know each other (lib/companion-bond.ts): the level shown, and what it's made of. */
+  companion_levels: Awaited<ReturnType<typeof exportCompanionBonds>>;
   /**
    * What the person-column registry found the export had left out (lib/person-columns.ts, 2026-11-16): every table that
    * holds this id is now either here or listed there with why not. Nobody else's id is ever in any of it
@@ -536,6 +539,8 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
          from companion_live_calls where user_id = $1 order by started_at`,
       [userId],
     ),
+    // companion_bonds: the level between them and each companion, and what it's made of (lib/companion-bond.ts).
+    companion_levels: await exportCompanionBonds(db, userId),
     ...(await exportTheRest(db, userId)),
     ...(await exportClaims(db, userId, Boolean(o.nested))),
   };
@@ -1052,6 +1057,8 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from companion_extras_usage where user_id = $1", [userId]);
   await run("delete from companion_credits where user_id = $1", [userId]);
   await run("delete from companion_live_calls where user_id = $1", [userId]);
+  // The level between them and each companion (lib/companion-bond.ts): a number, nothing they wrote.
+  await run("delete from companion_bonds where user_id = $1", [userId]);
   await run("delete from plan_checkouts where user_id = $1", [userId]);
   await run("delete from league_members where user_id = $1", [userId]);
   await run("delete from leagues where owner_id = $1", [userId]); // cascades its remaining members

@@ -378,6 +378,21 @@ body:has(.companion-fullscreen) .site-footer {
 .companion-actions:empty {
   display: none;
 }
+/* The level between you (app/stage/Bond.tsx; laid out in app/ux/stage.css, the same as After Dark's Step in): a quiet
+   row under the header, and the once-only line under the reply that reached a level, in the character's column. */
+.companion-bond {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.companion-bond-up {
+  margin: var(--space-2) 0 var(--space-1) calc(36px + 0.5rem);
+}
+@media (max-width: 380px) {
+  .companion-bond-up {
+    margin-left: 0;
+  }
+}
 /* The newest reply's row and "↻ Again…"'s choices (app/stage/Again.tsx; laid out in app/ux/stage.css, the same as After
    Dark's Step in): in the character's column, under their last bubble, clear of the face beside it. */
 .companion-under,

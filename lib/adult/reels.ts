@@ -80,6 +80,7 @@ import { replicateVoice, voiceFor } from "../voice";
 import { logShotFailures } from "./video-failures";
 import { escapeRegExp } from "../text";
 import { cleanProblems, fixLead, fixNegative, type VideoProblem } from "./video-fix-shared";
+import { assertGenerating } from "../compute";
 
 // A character's stock voice lives in the shared voice kit (lib/voice.ts) now; reels and their callers still import it from here.
 export { replicateVoice, voiceFor };
@@ -1174,6 +1175,7 @@ export function replicateSetImage(dataUri: string, place: string, baseUrl: strin
 }
 
 async function venice(key: string, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  if (path !== "/video/retrieve" && path !== "/video/complete") assertGenerating(); // BOTCHELOR_PAUSE (SEC-5): new jobs only, never their polls
   // What made the media (lib/adult/request-log.ts): not the polls for it, nor letting it go.
   if (path !== "/video/retrieve" && path !== "/video/complete") logRequest(`${VENICE}${path}`, body);
   return doFetch(`${VENICE}${path}`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });

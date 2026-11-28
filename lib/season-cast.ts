@@ -236,8 +236,9 @@ async function pickLeadCast(db: Db, season: string, rule: { places: number; suit
  */
 export async function houseSuitorFill(db: Db, taken: readonly string[], n: number): Promise<string[]> {
   if (n <= 0) return [];
-  const { loadOurIds } = await import("./our-traffic");
-  const ours = await loadOurIds(db).catch(() => [] as string[]);
+  // The show's own agent-made characters only, as the server can prove them (lib/our-traffic.ts loadHouseIds, SEC-4).
+  const { loadHouseIds } = await import("./our-traffic");
+  const ours = await loadHouseIds(db).catch(() => [] as string[]);
   const { rows } = await db.query<{ id: string }>(
     `select c.id from characters c
       where c.created_via = 'mcp' and not c.is_house and c.owner_id = any($1::text[]) and c.owner_id <> 'deleted'
