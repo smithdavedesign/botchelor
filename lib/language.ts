@@ -57,7 +57,7 @@ const words = (s: string) => new Set(s.split(/\s+/));
  * "la", "e"); the count across a whole text still tells them apart.
  */
 const EVERYDAY: Partial<Record<LanguageCode, Set<string>>> = {
-  en: words("the a an and is are you that this with have for was not what but they my me i it's i'm your of to in it be just so do like don't we who on at or from can will all there their when about would been has had were if up out only someone people"),
+  en: words("as he she his her him such than very the a an and is are you that this with have for was not what but they my me i it's i'm your of to in it be just so do like don't we who on at or from can will all there their when about would been has had were if up out only someone people"),
   es: words("el la los las de que y es en un una por para con no mi tu su sus le pero como más muy yo qué está eso esta también porque hola gracias soy me te se lo del al estoy ella él hay fue usted"),
   fr: words("le la les de des est et je tu vous nous une pas qui pour avec dans sur ce cette mais très c'est j'ai suis mon ma oui bonjour merci du au il elle ne"),
   de: words("der die das und ist ich du nicht ein eine mit auf für zu den dem sie es wir aber auch sehr mein dass wie was hallo danke bin hast ja nein noch"),

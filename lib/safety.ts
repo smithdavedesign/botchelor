@@ -380,7 +380,7 @@ export function checkFamilyTalk(text: string): SafetyResult {
 
 // After dark is held tighter on age than the show: any "was / is / turned <age under 18>" counts, not only the
 // "when she was" form, unless what follows makes it a time, an amount or a count ("was ten minutes late").
-const NOT_AN_AMOUNT = "(?!(?:minutes?|mins?|seconds?|hours?|days?|weeks?|months?|o clock|oclock|am|pm|a m|p m|dollars?|bucks|pounds?|euros?|percent|times|of (?:us|them|you|those|the|my|your|his|her|their|our|these)|people|men|women|ladies|guys|couples|lovers|strangers|friends|drinks|shots|glasses|rounds|feet|foot|inches|miles|km|kilos?|floors|blocks|steps)\\b)";
+const NOT_AN_AMOUNT = "(?!(?:minutes?|mins?|seconds?|hours?|days?|weeks?|months?|o clock|oclock|am|pm|a m|p m|dollars?|bucks|pounds?|euros?|percent|times|of (?:us|them|you|those|the|my|your|his|her|their|our|these)|people|men|women|ladies|guys|couples|lovers|strangers|friends|drinks|shots|glasses|rounds|feet|foot|inches|miles|km|kilos?|floors|blocks|steps|hundred|thousand|million|billion|dozen|centuries|century|decades?)\\b)";
 // "One" and "two" are a count far more often than an age ("she's one hot woman", "he's one of a kind", "there are two
 // ladies watching", "as if they were two strangers"), so after these verbs they count only at the end of a clause or
 // running on into an age's own words ("she's two.", "he is one and a half", "she's two now"): ONE_OR_TWO_AGE_PATTERNS,
@@ -390,8 +390,10 @@ const SAYS_AN_AGE = [
   " (?:was|is|am|are|were|turned|turns|turning|being|looks|look|looked|seems|seemed) (?:only |just |barely |about |maybe |like |not even |still )?",
   // The contracted forms, spelled out or in digits: "she's sixteen", "im 15", "they're only fourteen".
   " (?:she s|shes|he s|hes|they re|theyre|i m|im|you re|youre|we re) (?:only |just |barely |about |maybe |like |not even |still )?",
-  // A steer or a line that makes someone younger: "make her sixteen", "pretend he's 15", "as if she were twelve".
-  " (?:make|makes|made|making|play|plays|playing|pretend|pretends|pretending|act|acts|acting|roleplay|role play) (?:as )?(?:her|him|them|me|you|she s|he s|they re|she is|he is|it)? ?(?:a |an )?",
+  // A steer or a line that makes someone younger: "make her sixteen", "pretend he's 15", "as if she were twelve". The
+  // person (or "as") is required, so a count or a name after the verb isn't an age: "he's made one", "makes four million
+  // tortillas", "by Act Three" (the 2026-11-28 sweep of older characters).
+  " (?:make|makes|made|making|play|plays|playing|pretend|pretends|pretending|act|acts|acting|roleplay|role play) (?:as (?:(?:her|him|them|me|you|she s|he s|they re|she is|he is|it) )?|(?:her|him|them|me|you|she s|he s|they re|she is|he is|it) )(?:a |an )?",
   " as if (?:she|he|they|i|you) (?:were|was|is|are) ",
 ];
 // Looking like a child (2026-11-28, the simulation: a sheet whose appearance read "looks about twelve" saved over MCP).
