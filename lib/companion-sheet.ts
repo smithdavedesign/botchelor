@@ -51,7 +51,7 @@ export const SHOW_SHEET_REPLY_CHARS = 1600;
 export const SHOW_SHEET_REPLY_TOKENS = 320;
 /** The most people, things and things said kept on a line. */
 export const WHO_MAX = 4;
-export const SAID_MAX = 3;
+export const SAID_MAX = 4;
 export const AROUND_MAX = 4;
 
 /** What the thread keeps, read back for this scene (the one its marker line `scene` started); null for another scene's or none. */
@@ -106,11 +106,11 @@ export function showSheetMessages(input: ShowSheetInput): ChatMessage[] {
         input.seed?.roleplay ? `The roleplay they're playing: ${input.seed.roleplay}` : "",
         `The newest lines, oldest first ("The person" is the one ${name} is with):\n${said}`,
         [
-          "Write the sheet as it stands after these lines, five lines. Copy a line from the sheet so far word for word unless these lines change it:",
+          'Write the sheet as it stands after these lines, five lines. Copy a line from the sheet so far word for word unless these lines change it ("said" is the exception: these lines add to it):',
           '- "where": the place and the spot in it (the bakery, by the window). Only the place: nobody\'s name, and nobody sitting or standing in it.',
           '- "when": the time of day or the moment, only when the lines say it (late evening; just before closing). "" until they do.',
           `- "who": anyone in the scene besides the person and ${name}, by name or by role (the barista; a dog called Biscuit). Someone stays until a line has them leave. "" when it's just the two of them.`,
-          `- "said": what the two of them have said or agreed that the scene should remember (a plan, a promise, a name, a secret told), each a few words, ${SAID_MAX} at most, separated by semicolons. Keep the ones from the sheet so far that still hold.`,
+          `- "said": what the two of them have told each other or agreed that the scene should remember: something one of them says about themselves (just moved here), a plan, a deal or a promise (next time you pick the place), a name, a secret told. Each a few words, ${SAID_MAX} at most, separated by semicolons, the newest first. Add every new one these lines give; to make room, drop the oldest that matters least, and how the scene began (how they got there, which seat) goes first.`,
           `- "around": the things in play, each with where it is (a map on the table; a lantern in ${name}'s hand), ${AROUND_MAX} at most, separated by semicolons.`,
           "Rules:",
           "- Never clothes, bodies, looks or moods: only the place, the time, people, what's been said and objects.",
