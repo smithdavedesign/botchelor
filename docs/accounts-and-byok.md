@@ -194,7 +194,8 @@ A handle needs no email, so a forgotten password used to lose the account for go
 - **A new password signs other browsers out** (the session version, above): from the account page or a reset link, every
   session the account had handed out ends, and the browser that set it is signed in again.
 
-Emails go through `sendAccountEmail` (lib/email.ts): inside `EMAIL_DAILY_CAP`, logged in `email_sends` as
+Emails go through `sendAccountEmail` (lib/email.ts): inside `EMAIL_DAILY_CAP` (the house's own alerts have a reserve
+beside it, `EMAIL_ALERT_RESERVE`: docs/launch-readiness.md, Report alerts), logged in `email_sends` as
 `password_reset`, `recovery_confirm`, `password_changed` and `recovery_changed`. Tests: `tests/account-recovery.test.ts`.
 
 `/api/me` reports `{ authenticated, account: { handle, has_password, has_google } | null, accounts_available,

@@ -1,0 +1,106 @@
+// 2026-11-28 audit, OPS-1: report emails to the house shared the site's daily email cap, and past it a report about a
+// minor ("[48 hours]") reached nobody, with no trace. Now the house's alerts have a reserve beside the cap
+// (lib/email.ts ALERT_EMAIL_KINDS), an urgent report skips the report-email limit, and a report that reaches nobody
+// writes a server_errors row.
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { alertAdmins, REPORT_EMAIL_LIMITS, saveContentReport } from "@/lib/content-reports";
+import { emailAlertReserve, emailDailyCap, everydaySendsToday, sendAccountEmail, setEmailSenderForTests, type EmailMessage } from "@/lib/email";
+import { newsletterBudget } from "@/lib/newsletter";
+import { startTestDb } from "./helpers";
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+
+let sent: EmailMessage[] = [];
+beforeEach(async () => {
+  await t.reset();
+  // reset() leaves the send log and the error log alone.
+  await t.db.query(`delete from email_sends`);
+  await t.db.query(`delete from server_errors`);
+  sent = [];
+  setEmailSenderForTests(async (msg) => {
+    sent.push(msg);
+  });
+  vi.stubEnv("RESEND_API_KEY", ["placeholder", "resend", "key"].join("-"));
+  vi.stubEnv("CONTACT_EMAIL", "help@example.test");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  setEmailSenderForTests(null);
+});
+
+/** Fills the day's everyday mail to the cap (sign-ups, resets, confirmations). */
+async function fillTheCap(n = emailDailyCap()) {
+  for (let i = 0; i < n; i++) await t.db.query(`insert into email_sends (id, user_id, kind) values ($1, $2, 'confirm')`, [randomUUID(), randomUUID()]);
+}
+const urgent = { category: "minor" as const, target: "/episodes/x", details: "looks under 18", email: null };
+const errors = async () => (await t.db.query<{ kind: string; message: string }>(`select kind, message from server_errors`)).rows;
+
+describe("report alerts past the daily email cap", () => {
+  it("an urgent report is still emailed with everyday mail at the cap, and everyday mail stays held", async () => {
+    await fillTheCap();
+    expect(await sendAccountEmail(t.db, "u1", "pin_reset", "a@example.test", { subject: "s", text: "t", html: "h" })).toBe("capped");
+    await saveContentReport(t.db, urgent, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject.startsWith("[48 hours] ")).toBe(true);
+    expect(await errors()).toEqual([]);
+    // The alert took the reserve, not the everyday room.
+    expect(await everydaySendsToday(t.db)).toBe(emailDailyCap());
+  });
+
+  it("alerts never eat the everyday cap inside their reserve, and the newsletter's budget sees the same", async () => {
+    for (let i = 0; i < emailAlertReserve(); i++) await t.db.query(`insert into email_sends (id, user_id, kind) values ($1, 'operator', 'content_report')`, [randomUUID()]);
+    expect(await everydaySendsToday(t.db)).toBe(0);
+    expect((await newsletterBudget(t.db)).confirms).toBeGreaterThan(0);
+    expect(await sendAccountEmail(t.db, "u1", "pin_reset", "a@example.test", { subject: "s", text: "t", html: "h" })).toBe("sent");
+  });
+
+  it("past cap + reserve nothing more goes out, and a report that reached nobody is logged", async () => {
+    vi.stubEnv("EMAIL_DAILY_CAP", "2");
+    vi.stubEnv("EMAIL_ALERT_RESERVE", "1");
+    await fillTheCap(2);
+    await t.db.query(`insert into email_sends (id, user_id, kind) values ($1, 'operator', 'content_report')`, [randomUUID()]);
+    await saveContentReport(t.db, urgent, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
+    expect(sent).toHaveLength(0);
+    const logged = await errors();
+    expect(logged).toHaveLength(1);
+    expect(logged[0].kind).toBe("report_alert");
+    expect(logged[0].message).toContain("reached nobody");
+  });
+
+  it("an urgent report skips the report-email limit; an everyday one still waits on the list", async () => {
+    for (let i = 0; i < REPORT_EMAIL_LIMITS.perHour; i++) {
+      await saveContentReport(t.db, { category: "other", target: `/episodes/x${i}`, details: "looks off", email: null }, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
+    }
+    const before = sent.length;
+    await saveContentReport(t.db, { category: "other", target: "/episodes/more", details: "looks off", email: null }, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
+    expect(sent.length).toBe(before);
+    await saveContentReport(t.db, urgent, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
+    expect(sent.length).toBe(before + 1);
+  });
+
+  it("posts to REPORT_ALERT_WEBHOOK with the reason and the link, never the report's words", async () => {
+    const posts: string[] = [];
+    const doFetch = (async (_url: string, init: RequestInit) => {
+      posts.push(String(init.body));
+      return new Response("ok");
+    }) as unknown as typeof fetch;
+    const r = { id: "r1", ...urgent, flag: null };
+    expect(await alertAdmins(t.db, r, { ...process.env, REPORT_ALERT_WEBHOOK: "https://hooks.example.test/x" }, doFetch)).toMatchObject({ posted: true });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toContain("[48 hours]");
+    expect(posts[0]).toContain("/admin/reports");
+    expect(posts[0]).not.toContain("looks under 18");
+    // Off when unset: no post.
+    expect((await alertAdmins(t.db, r, process.env, doFetch)).posted).toBe(false);
+    expect(posts).toHaveLength(1);
+  });
+});

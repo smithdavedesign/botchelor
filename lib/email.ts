@@ -53,6 +53,38 @@ export function emailDailyCap(env: Record<string, string | undefined> = process.
   return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 80;
 }
 
+/**
+ * The house's own alerts (a report to answer within 48 hours, the low-balance warning) have a small reserve beside the
+ * daily cap (2026-11-28 audit, OPS-1: a launch day's sign-ups and resets used up the 80, and a report about a minor then
+ * reached nobody). Everyday mail can never take the reserve; alerts take it first, then any everyday room left. All of it
+ * stays inside cap + reserve, 95 by default, under Resend's free 100 a day.
+ */
+export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance"];
+
+export function emailAlertReserve(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.EMAIL_ALERT_RESERVE?.trim() || 15);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 15;
+}
+
+/** The last day's sends, the house's alerts apart from everyday mail. */
+export async function sendsToday(db: Db): Promise<{ everyday: number; alerts: number }> {
+  const { rows } = await db.query<{ everyday: number; alerts: number }>(
+    `select count(*) filter (where kind <> all($1::text[]))::int as everyday, count(*) filter (where kind = any($1::text[]))::int as alerts
+       from email_sends where created_at > now() - interval '1 day'`,
+    [ALERT_EMAIL_KINDS],
+  );
+  return rows[0] ?? { everyday: 0, alerts: 0 };
+}
+
+/** What the daily cap counts against: everyday mail, plus any alerts past their reserve. */
+export const everydayUsed = (c: { everyday: number; alerts: number }, env: Record<string, string | undefined> = process.env): number =>
+  c.everyday + Math.max(0, c.alerts - emailAlertReserve(env));
+
+/** Everyday sends the cap counts (lib/newsletter.ts's budget, a confirmation). */
+export async function everydaySendsToday(db: Db, env: Record<string, string | undefined> = process.env): Promise<number> {
+  return everydayUsed(await sendsToday(db), env);
+}
+
 export type EmailConfig = { apiKey: string; from: string };
 
 /** Resend's key and the sender, or null when email isn't set up here. */
@@ -168,8 +200,7 @@ function render(intro: string, all: { title: string; body: string | null; link: 
 async function deliver(db: Db, userId: string, kind: string, to: string, subject: string, items: Parameters<typeof render>[1], intro: string, env: Env = process.env): Promise<boolean> {
   const config = emailConfig(env);
   if (!config) return false;
-  const today = (await db.query<{ n: number }>(`select count(*)::int as n from email_sends where created_at > now() - interval '1 day'`)).rows[0]?.n ?? 0;
-  if (today >= emailDailyCap(env)) return false;
+  if ((await everydaySendsToday(db, env)) >= emailDailyCap(env)) return false;
   const base = siteUrl(env);
   const token = signEmailToken({ u: userId, e: to, p: "unsub" }, env);
   if (!token) return false;
@@ -226,12 +257,12 @@ export async function startEmailOptIn(db: Db, userId: string, requested: string 
   if (verified) return { ok: true, status: "on" };
   // Confirmation emails go to an address nobody has verified yet, so they're capped: a few per account a day, and
   // inside the show's daily total, so an account can't turn us into a way to mail strangers.
-  const counts = (await db.query<{ mine: number; all: number }>(
-    `select count(*) filter (where user_id = $1 and kind = 'confirm')::int as mine, count(*)::int as all
+  const counts = (await db.query<{ mine: number }>(
+    `select count(*) filter (where user_id = $1 and kind = 'confirm')::int as mine
        from email_sends where created_at > now() - interval '1 day'`,
     [userId],
   )).rows[0];
-  if ((counts?.mine ?? 0) >= CONFIRMS_PER_USER_PER_DAY || (counts?.all ?? 0) >= emailDailyCap(env)) {
+  if ((counts?.mine ?? 0) >= CONFIRMS_PER_USER_PER_DAY || (await everydaySendsToday(db, env)) >= emailDailyCap(env)) {
     return { ok: false, status: 429, error: "too_many_confirmations", message: "That's enough confirmation emails for today. Try again tomorrow." };
   }
   const token = signEmailToken({ u: userId, e: email, p: "confirm", x: now + 2 * 86_400_000 }, env);
@@ -350,7 +381,8 @@ export type AccountEmailResult = "sent" | "unavailable" | "capped" | "failed";
 /**
  * One email about the account itself that the person just asked for (After Dark's PIN reset code, lib/adult/privacy.ts),
  * to an address the account has already confirmed. Not a notification: no opt-in, and not counted against the
- * per-person notification cap, but it stays inside the show's daily total and is logged with the rest.
+ * per-person notification cap, but it stays inside the show's daily total and is logged with the rest. The house's
+ * alerts (ALERT_EMAIL_KINDS) take their own reserve first, then any everyday room left.
  */
 export async function sendAccountEmail(
   db: Db,
@@ -362,8 +394,11 @@ export async function sendAccountEmail(
 ): Promise<AccountEmailResult> {
   const config = emailConfig(env);
   if (!config) return "unavailable";
-  const today = (await db.query<{ n: number }>(`select count(*)::int as n from email_sends where created_at > now() - interval '1 day'`)).rows[0]?.n ?? 0;
-  if (today >= emailDailyCap(env)) return "capped";
+  const used = await sendsToday(db);
+  const room = ALERT_EMAIL_KINDS.includes(kind)
+    ? used.everyday + used.alerts < emailDailyCap(env) + emailAlertReserve(env)
+    : everydayUsed(used, env) < emailDailyCap(env);
+  if (!room) return "capped";
   try {
     await sender({ from: config.from, to, subject: message.subject, html: message.html, text: message.text, headers: {}, ...(message.replyTo ? { replyTo: message.replyTo } : {}) }, config);
   } catch (err) {
