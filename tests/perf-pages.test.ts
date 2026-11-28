@@ -18,6 +18,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { setDbForTests, type Db } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { setSharedCacheForTests } from "@/lib/shared-cache";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 const LATENCY_MS = 100;
@@ -179,6 +180,9 @@ const BUDGET: Record<string, number> = {
   "house character": 7,
   "date (owner)": 9,
   "date (visitor)": 7,
+  // Someone signed out on an aired public date, as on prod: one copy shared by everyone signed out (lib/episode-shared.ts),
+  // so a warm view reads nothing (2026-11-28, before the Product Hunt launch: 4 round trips and 14 queries a view).
+  "date (visitor, shared)": 2,
   "couple (owner)": 11,
   relationships: 6,
   "home (owner)": 5,
@@ -199,6 +203,9 @@ const BUDGET: Record<string, number> = {
   graph: 5,
   "season page": SEASON_PAGE_BUDGET,
 };
+
+/** Pages measured with the shared copy for people signed out on (lib/shared-cache.ts), as on prod. */
+const SHARED = new Set(["date (visitor, shared)"]);
 
 /** Runs `run` with one environment variable set, and puts it back. */
 async function withEnv<T>(key: string, value: string, run: () => Promise<T>): Promise<T> {
@@ -221,6 +228,7 @@ describe("heavy pages' round trips (2026-11-04 audit)", () => {
     ["house character", null, async () => (await import("@/app/characters/[id]/page")).default({ params: Promise.resolve({ id: partner }), searchParams: Promise.resolve({}) })],
     ["date (owner)", "owner", async () => (await import("@/app/episodes/[id]/page")).default({ params: Promise.resolve({ id: episode }), searchParams: Promise.resolve({}) })],
     ["date (visitor)", null, async () => (await import("@/app/episodes/[id]/page")).default({ params: Promise.resolve({ id: episode }), searchParams: Promise.resolve({}) })],
+    ["date (visitor, shared)", null, async () => (await import("@/app/episodes/[id]/page")).default({ params: Promise.resolve({ id: episode }), searchParams: Promise.resolve({}) })],
     ["couple (owner)", "owner", async () => (await import("@/app/couples/[a]/[b]/page")).default({ params: Promise.resolve({ a: character, b: partner }), searchParams: Promise.resolve({}) })],
     ["relationships", null, async () => (await import("@/app/characters/[id]/relationships/page")).default({ params: Promise.resolve({ id: character }), searchParams: Promise.resolve({}) })],
     // With companions open, as on prod: the owner's home then loads their character's phone too (lib/character-phone.ts:
@@ -254,7 +262,13 @@ describe("heavy pages' round trips (2026-11-04 audit)", () => {
     it(name, async () => {
       as(who === "owner" ? owner : who === "swiper" ? swiper : null);
       tracing = process.env.PERF_TRACE === name;
-      report[name] = await measure(run);
+      // The pages' shared copy for people signed out (lib/shared-cache.ts) is off in tests: on for these, as on prod.
+      if (SHARED.has(name)) setSharedCacheForTests(true);
+      try {
+        report[name] = await measure(run);
+      } finally {
+        if (SHARED.has(name)) setSharedCacheForTests(null);
+      }
       if (tracing) console.info(`\n${name}:\n` + trace.map((q) => `  ${String(q.at).padStart(3)}  ${q.from.padEnd(70)} ${q.sql}`).join("\n"));
       if (BUDGET[name] !== undefined) expect(report[name].depth, `${name}: ${report[name].depth} round trips in a row`).toBeLessThanOrEqual(BUDGET[name]);
     }, 120_000);
