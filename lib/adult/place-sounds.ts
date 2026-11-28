@@ -15,6 +15,7 @@ import { normalizeScene, placeLabel, venueName } from "../venues";
 import { providerError } from "./fallback";
 import { logRequest } from "./request-log";
 import { adultKeys, getAdultSettings } from "./settings";
+import { assertGenerating } from "../compute";
 
 const VENICE = "https://api.venice.ai/api/v1";
 /** A bed's length: long enough not to be noticed looping, the model's limit is 22 s. */
@@ -36,6 +37,7 @@ const doFetch: Fetch = (...a) => (testFetch ?? fetch)(...a);
 /** Venice's audio calls are slow (a bed took about 9 minutes, and letting it go hung, 2026-10-29): none holds a request long. */
 const CALL_MS = 30_000;
 async function venice(key: string, path: string, body: unknown): Promise<Response> {
+  if (path === "/audio/queue") assertGenerating(); // BOTCHELOR_PAUSE (SEC-5): a new bed only, never its polls
   if (path === "/audio/queue") logRequest(`${VENICE}${path}`, body);
   return doFetch(`${VENICE}${path}`, {
     method: "POST",

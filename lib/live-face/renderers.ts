@@ -20,6 +20,7 @@ import { runModel } from "../adult/replicate";
 import { emoFor } from "../live-face-shared";
 import { CHAIN_EXP_SCALE, CHAIN_FADE_IN, CHAIN_FADE_OUT, CHAIN_TAIL_SILENCE_MS, dittoConfig, speakDitto } from "./ditto";
 import { MUSETALK_STREAM_PX, runpodConfig, speakClip } from "./musetalk";
+import { assertGenerating } from "../compute";
 
 type Env = Record<string, string | undefined>;
 type Fetch = typeof fetch;
@@ -222,6 +223,7 @@ type FalStatus = { status: "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED"; queue_posit
 export async function falRun(apiKey: string, model: string, input: Record<string, unknown>, opts: { timeoutMs?: number; signal?: AbortSignal; everyMs?: number } = {}): Promise<{ output: Record<string, unknown>; ms: number }> {
   const headers = { Authorization: `Key ${apiKey}`, "content-type": "application/json" };
   const t0 = Date.now();
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const submitted = await doFetch(`${FAL_QUEUE}/${model}`, { method: "POST", headers, body: JSON.stringify(input), signal: opts.signal });
   if (!submitted.ok) throw new RendererError(`fal.ai ${submitted.status}: ${(await submitted.text().catch(() => "")).slice(0, 200)}`);
   const q = (await submitted.json()) as FalQueued;

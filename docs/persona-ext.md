@@ -105,7 +105,7 @@ export default bucketList;
 | `FEATURE_BUILDS_PER_WEEK` | 2 | How many asks the loop files in 7 days. |
 | `PERSONA_EXT` | on | `0` turns every extension off. They leave prompts, the page and MCP, and their data stays. |
 | `PERSONA_EXT_OFF` | (none) | Slugs to turn off, comma-separated. This is the kill switch for one feature. |
-| `LOOP_EXT_PER_RUN` | 1 | In `~/.botchelor-loop/env`: how many asks a loop run files. |
+| `LOOP_EXT_PER_RUN` | 0 | In the loop's launchd job: how many asks a loop run files. Off since the 2026-11-28 audit (SEC-3): the fixer runs with every tool on the Mac. |
 
 ## Data
 

@@ -9,6 +9,8 @@
  * and followed with /status), `speak` (audio → MP4, a second or two: /runsync), `warm` (spin a worker up). Only
  * `RUNPOD_API_KEY` (the app's key, Serverless endpoints only) talks to Runpod, and only from here.
  */
+import { assertGenerating } from "../compute";
+
 export const RUNPOD_API = "https://api.runpod.ai/v2";
 /** Clips are the loop's own size (the face kit draws loops at 624²); the round frame shows them at 136 px. */
 export const MUSETALK_STREAM_PX = 624;
@@ -45,6 +47,7 @@ export type RunpodJob<T = unknown> = { id: string; status: RunpodJobStatus; outp
 
 async function call<T>(cfg: RunpodConfig, path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = init;
+  if (path.startsWith("run")) assertGenerating(); // BOTCHELOR_PAUSE (SEC-5): a new job only, never status or cancel
   const res = await doFetch(`${RUNPOD_API}/${cfg.endpoint}/${path}`, {
     ...rest,
     method: rest.method ?? (json !== undefined ? "POST" : "GET"),

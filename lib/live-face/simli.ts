@@ -10,6 +10,7 @@
  * `x-simli-api-key`. A face uses one of the plan's monthly generations (a failed build uses none).
  */
 import { Blob as NodeBlob } from "node:buffer";
+import { assertGenerating } from "../compute";
 
 export const SIMLI_API = "https://api.simli.ai";
 /** Trinity-2: the only version a new account gets. */
@@ -105,6 +106,7 @@ export type SimliSession = { token: string; warnings: string[] };
  * our pieces so the face keeps moving. `background`: one of the account's uploaded backgrounds, or the face's own.
  */
 export async function mintSimliSession(key: string, faceId: string, opts: { maxSeconds?: number; idleSeconds?: number; background?: string | null } = {}): Promise<SimliSession> {
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${SIMLI_API}/compose/token`, {
     method: "POST",
     headers: { "x-simli-api-key": key, "content-type": "application/json" },

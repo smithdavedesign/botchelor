@@ -76,6 +76,74 @@ export function faithful(source: string, english: string): boolean {
   return true;
 }
 
+/**
+ * What translating may spend (2026-11-28 audit, SEC-2): each translation is a call to the show's paid model, and nothing
+ * capped them, so a script re-saving its own character in Spanish paid one per request, out of the OpenRouter credit the
+ * show shares with OpenClaw and LiteLLM. Counted per model call (a cached translation is free): per person where the
+ * caller says who (`who`: the character routes, own dates, texts), and across everyone in this process (the show runs
+ * one instance; a deploy starts the counts again, so the hour is the cap that holds). Past either, the text is refused
+ * as unread, the same try-again as a model that's down: nothing unread ever reaches the show.
+ * TRANSLATE_PER_HOUR / TRANSLATE_PER_DAY and TRANSLATE_ALL_PER_HOUR / TRANSLATE_ALL_PER_DAY change them.
+ */
+export const DEFAULT_TRANSLATE_LIMITS = { perHour: 30, perDay: 100 };
+export const DEFAULT_TRANSLATE_ALL_LIMITS = { perHour: 300, perDay: 2000 };
+
+function envCount(value: string | undefined, fallback: number): number {
+  const raw = value?.trim();
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+/** One person's translations (the defaults above, or the environment's). */
+export function translateLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  return { perHour: envCount(env.TRANSLATE_PER_HOUR, DEFAULT_TRANSLATE_LIMITS.perHour), perDay: envCount(env.TRANSLATE_PER_DAY, DEFAULT_TRANSLATE_LIMITS.perDay) };
+}
+/** Translations across everyone. */
+export function translateAllLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  return {
+    perHour: envCount(env.TRANSLATE_ALL_PER_HOUR, DEFAULT_TRANSLATE_ALL_LIMITS.perHour),
+    perDay: envCount(env.TRANSLATE_ALL_PER_DAY, DEFAULT_TRANSLATE_ALL_LIMITS.perDay),
+  };
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** When each recent translation was paid for, by key ("all", or the person). */
+const spent = new Map<string, number[]>();
+const SPENT_KEYS_MAX = 5000;
+
+function used(key: string, now: number): number[] {
+  const times = (spent.get(key) ?? []).filter((t) => t > now - DAY_MS);
+  // Moved to the end, so the map runs from the person who translated longest ago to the latest.
+  spent.delete(key);
+  spent.set(key, times);
+  return times;
+}
+const over = (times: number[], limits: { perHour: number; perDay: number }, now: number): boolean =>
+  times.length >= limits.perDay || times.filter((t) => t > now - HOUR_MS).length >= limits.perHour;
+
+/** Whether one more translation fits, for `who` and for everyone; when it does, it's counted. */
+export function takeTranslation(who: string | undefined, now = Date.now()): boolean {
+  const all = used("all", now);
+  if (over(all, translateAllLimits(), now)) return false;
+  const mine = who ? used(`who:${who}`, now) : null;
+  if (mine && over(mine, translateLimits(), now)) return false;
+  all.push(now);
+  mine?.push(now);
+  if (spent.size > SPENT_KEYS_MAX) {
+    // The people who haven't translated for longest go first ("all" is never dropped).
+    for (const key of spent.keys()) {
+      if (spent.size <= SPENT_KEYS_MAX) break;
+      if (key !== "all") spent.delete(key);
+    }
+  }
+  return true;
+}
+
+/** Tests: start the counts again. */
+export function resetTranslationBudgetForTests(): void {
+  spent.clear();
+}
+
 /** A few hundred recent translations, so an unchanged sheet saved twice costs one call. */
 const cache = new Map<string, string>();
 const CACHE_MAX = 500;
@@ -88,10 +156,10 @@ export function setTranslatorForTests(model: Model | null): void {
 
 /**
  * Each text that needs it, in English: one model call for all of them. Null when the model couldn't (an error, a reply
- * without every key, or one that isn't faithful to its text), so the caller refuses rather than letting an unread text
- * through.
+ * without every key, or one that isn't faithful to its text) or the translation budget is spent (takeTranslation), so the
+ * caller refuses rather than letting an unread text through.
  */
-export async function inEnglish(texts: Record<string, string>, model?: Model): Promise<Record<string, string> | null> {
+export async function inEnglish(texts: Record<string, string>, model?: Model, who?: string): Promise<Record<string, string> | null> {
   const out: Record<string, string> = {};
   const todo: Record<string, string> = {};
   for (const [k, v] of Object.entries(texts)) {
@@ -100,6 +168,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model): P
     else todo[k] = v;
   }
   if (Object.keys(todo).length === 0) return out;
+  if (!takeTranslation(who)) return null;
   try {
     const raw = await (model ?? modelForTests ?? getModel()).complete(
       [
@@ -128,7 +197,10 @@ export async function inEnglish(texts: Record<string, string>, model?: Model): P
  * isn't English, on its English translation. A refusal names the field as written. `unread` when the translation
  * couldn't be made (try again).
  */
-export async function checkFieldsAnyLanguage(fields: Fields, opts: { model?: Model; check?: (fields: Fields) => SafetyResult } = {}): Promise<SafetyResult> {
+export async function checkFieldsAnyLanguage(
+  fields: Fields,
+  opts: { model?: Model; check?: (fields: Fields) => SafetyResult; /** Whose text: their own translation budget (takeTranslation). */ who?: string } = {},
+): Promise<SafetyResult> {
   const check = opts.check ?? checkFields;
   const first = check(fields);
   if (!first.ok) return first;
@@ -142,7 +214,7 @@ export async function checkFieldsAnyLanguage(fields: Fields, opts: { model?: Mod
   const texts: Record<string, string> = {};
   for (const [key, text] of entries) if (text && (needsTranslation(text) || (whole && /\p{L}{2}/u.test(text)))) texts[key] = text;
   if (Object.keys(texts).length === 0) return first;
-  const english = await inEnglish(texts, opts.model);
+  const english = await inEnglish(texts, opts.model, opts.who);
   if (!english) {
     const field = Object.keys(texts)[0].split(".")[0];
     return { ok: false, reason: "unread", field, language: languageName(detectLanguage(texts[Object.keys(texts)[0]])) ?? undefined };

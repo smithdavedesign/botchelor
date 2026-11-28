@@ -18,6 +18,7 @@ import { runModel } from "./adult/replicate";
 import { logRequest } from "./adult/request-log";
 import { adultKeys, getAdultSettings, type VoiceModel } from "./adult/settings";
 import { pickVoice, voicePick } from "./voice-picks";
+import { assertGenerating } from "./compute";
 
 const VENICE = "https://api.venice.ai/api/v1";
 
@@ -143,6 +144,7 @@ export async function veniceVoice(key: string, words: string, voice: string): Pr
   const format = model === "kokoro" ? "mp3" : "wav";
   const body = { model: VENICE_TTS[model] ?? "tts-kokoro", input: words, voice: name, response_format: format };
   logRequest(`${VENICE}/audio/speech`, body);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${VENICE}/audio/speech`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },

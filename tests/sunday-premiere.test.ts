@@ -346,7 +346,10 @@ describe("the pilot", () => {
     expect(await premiereAdminView(t.db, NOV(29, 22, 25), ENV)).toMatchObject({ last: { sunday: "2026-11-29", built: false, note: "no_suitor" } });
     // A Sunday that failed isn't promised: the next premiere is December's first.
     expect(await nextPremiere(t.db, NOV(29, 22, 25), ENV)).toMatchObject({ sunday: "2026-12-06", kind: "weekly", state: "scheduled" });
-    // One of the house's own agent-made characters (ours, lib/our-traffic.ts) fills an empty shortlist, as it fills the cast.
+    // One of the house's own agent-made characters fills an empty shortlist, as it fills the cast: an agent linked to an
+    // admin (lib/our-traffic.ts loadHouseIds, 2026-11-28 audit SEC-4; a curl user agent no longer makes one "ours").
+    await t.db.query(`insert into admins (user_id) values ('admin-1')`);
+    await t.db.query(`insert into agent_links (agent_id, user_id) values ('agent-ours', 'admin-1')`);
     await person("ours-1", "Mira Quell", "agent-ours", { createdVia: "mcp" });
     const pilot = (await premiereSlots(t.db, NOV(29, 12), ENV)).find((s) => s.kind === "pilot")!;
     expect(await premiereSuitor(t.db, pilot, NOV(29, 12))).toBe("ours-1");

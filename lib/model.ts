@@ -7,6 +7,7 @@
  */
 
 import { adminKeyAllowed } from "./admin-key";
+import { generationPaused, PAUSED_MESSAGE } from "./compute";
 import { safeEqual } from "./http";
 import { sseData } from "./sse";
 
@@ -227,6 +228,8 @@ export function openAICompatibleModel(opts: {
   let trippedBy = "";
   return {
     async complete(messages, options) {
+      // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5): every chat model stops here, whoever asked. No status: nothing cools off.
+      if (generationPaused()) throw new ModelError(PAUSED_MESSAGE);
       if (now() < trippedUntil) throw new ModelError(trippedBy, 429);
       let useReasoning = opts.reasoning !== undefined && !noReasoning.has(opts.model);
       for (let pass = 0; ; pass++) {
@@ -289,6 +292,7 @@ export function openAICompatibleModel(opts: {
     },
 
     async *stream(messages, options) {
+      if (generationPaused()) throw new ModelError(PAUSED_MESSAGE); // BOTCHELOR_PAUSE (SEC-5)
       if (now() < trippedUntil) throw new ModelError(trippedBy, 429);
       const body: Record<string, unknown> = { ...(opts.extraBody ?? {}), model: opts.model, messages, stream: true, stream_options: { include_usage: true } };
       if (options?.temperature !== undefined) body.temperature = options.temperature;

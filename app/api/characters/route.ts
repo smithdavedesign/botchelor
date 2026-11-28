@@ -23,7 +23,7 @@ import { WHILE_AWAY_MODES } from "@/lib/activity";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, NAME_MAX_WORDS, nameWords, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { CHARACTER_TAGS_MAX, parseOwnerTags } from "@/lib/character-tags-shared";
 import { characterTags, refreshAutoTags, setOwnerTags } from "@/lib/character-tags";
-import { createRefusal } from "@/lib/create-limits";
+import { countCreate, createRefusal } from "@/lib/create-limits";
 
 const MIN_AGE = 18;
 const MAX_AGE = 1000; // immortal OCs are common; anything older is a typo
@@ -143,7 +143,7 @@ export const POST = handle(async (req) => {
       sess,
     );
   }
-  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText });
+  const verdict = await checkFieldsAnyLanguage(sheetFields, { check: checkSheetText, who: sess.userId });
   if (!verdict.ok) {
     // `issues`: every refused text with the words that did it (lib/safety.ts sheetPgIssues), so a form or an agent
     // fixes them all in one go; `field` stays the first, as before.
@@ -162,7 +162,11 @@ export const POST = handle(async (req) => {
   const tagCheck = input.tags === undefined ? null : parseOwnerTags(input.tags);
   if (tagCheck && !tagCheck.ok) return json({ error: "invalid_character", field: "tags", message: tagCheck.error }, 400, sess);
   // 2026-10-23 (a visitor: "check_only never says whether a sheet passes the content rules"): it does, by the time it's here.
-  if (checkOnly) return json({ checked: true, saved: false, content_ok: true, content_note: "Passes the show's content rules (fictional adults, no real people, nothing sexual)." }, 200, sess);
+  if (checkOnly) {
+    // Only now, past every check, does it count across everyone (lib/create-limits.ts countCreate).
+    await countCreate(db, req, sess, true);
+    return json({ checked: true, saved: false, content_ok: true, content_note: "Passes the show's content rules (fictional adults, no real people, nothing sexual)." }, 200, sess);
+  }
   if (input.name && input.keep_name !== true) {
     const { twin, freeNames } = await nameCheck(db, input.name);
     if (twin) {
@@ -182,6 +186,8 @@ export const POST = handle(async (req) => {
     return json({ error: "invalid_character", message: "A save needs name, age, bio, traits, want, dealbreaker and attest." }, 400, sess);
   }
 
+  // Past every check: the save counts across everyone (lib/create-limits.ts countCreate; refused ones never do).
+  await countCreate(db, req, sess, false);
   const id = crypto.randomUUID();
   const hue = input.avatar_hue && input.avatar_hue > 0 ? input.avatar_hue : null;
   // One partner or more (lib/partners.ts): a new character is open (David, 2026-10-23: visitors were surprised when one

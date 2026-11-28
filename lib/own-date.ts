@@ -2121,7 +2121,7 @@ export async function submitOwnDateStep(
     }
     // An agent's line in another language is read in English by the show's own translation, never the agent's (the
     // content filter reads English: lib/language-check.ts).
-    const read = needsTranslation(parsed.turn.dialogue) ? await checkFieldsAnyLanguage({ dialogue: parsed.turn.dialogue }) : null;
+    const read = needsTranslation(parsed.turn.dialogue) ? await checkFieldsAnyLanguage({ dialogue: parsed.turn.dialogue }, { who: userId }) : null;
     if (read && !read.ok) {
       await draft("agent_refused", read.reason === "unread" ? "unread" : "filtered", null);
       return refuse(read.reason === "unread" ? UNREAD_MESSAGE : filteredRefusal(read.reason));
