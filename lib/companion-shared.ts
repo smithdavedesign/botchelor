@@ -3,6 +3,7 @@
  * the report reasons, the AI notice and the places a scene can be played at.
  */
 import type { Bond } from "./bond";
+import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
 import type { MomentPictures } from "./moment-picture";
 import { VENUE_IDS, type VenueId } from "./venues";
@@ -408,6 +409,12 @@ export type CompanionThreadView = {
   scene: VenueId | null;
   /** The roleplay that scene plays (null: just the two of you). */
   roleplay: CompanionRoleplayView | null;
+  /**
+   * The roleplay's story (lib/companion-story.ts, the same as Step in's): the goal, how many of its beats have played,
+   * whether the newest reply is still to be read (the page asks: POST …/story) and whether an ending is offered. Null
+   * or absent outside a scene, without a roleplay, or for one written for the scene (it has no card).
+   */
+  story?: SceneStory | null;
   /** The crisis resources are up: nothing more in character until the person carries on. */
   paused: boolean;
   /** Closed because the person said they're under 18 (lib/companion.ts screen): what to tell them, in place of the help. */

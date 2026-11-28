@@ -5521,6 +5521,14 @@ create table if not exists companion_prefs (
   picture_newest boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- A companion scene's roleplay story and its continuity sheet, the same as Step in's (lib/companion-story.ts,
+-- lib/companion-sheet.ts). story: { scene, beats, upto }: which of the card's beats have played (only ever ticked, one a
+-- reading) and the reply it was last read at. tracker: { scene, upto, sheet, before, reads, cost }: where they are, when,
+-- who else is there, what's been said and what's within reach, the turn it's good as of and the sheet before it.
+-- "scene" in each is the id of the line that started the scene, so a new scene starts both afresh. Nothing the person
+-- wrote is in story; tracker's lines are theirs to correct. They go with the thread.
+alter table companion_threads add column if not exists story jsonb;
+alter table companion_threads add column if not exists tracker jsonb;
 `;
 
 /**

@@ -963,6 +963,22 @@ body:has(.companion-fullscreen) .site-footer {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Under the roleplay's line in a scene: the story's goal and dots, and "Where things stand" (app/stage/Story.tsx,
+   app/stage/SheetFold.tsx, laid out in app/ux/stage.css). The fold opens downward and scrolls if it's long, so the
+   thread under it keeps its room on a phone. */
+.companion-scene-notes {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.companion-scene-notes .stage-story {
+  font-size: var(--text-xs);
+}
+.companion-scene-notes .stage-memory-body {
+  max-height: 45vh;
+  overflow-y: auto;
+}
 
 /* A call (app/companion/[id]/CompanionCall.tsx): the whole screen, their face in the middle, the words under it. */
 .companion-call {

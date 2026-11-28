@@ -3,6 +3,7 @@ import { setAdminCheckerDefaultForTests, setModerationFetchForTests } from "@/li
 import { setOwnCardOnSaveForTests } from "@/lib/adult/own-roleplay-card";
 import { setBriefModelForTests } from "@/lib/adult/picture-brief";
 import { setTrackerModelForTests } from "@/lib/adult/step-in-tracker-model";
+import { setCompanionReaderForTests } from "@/lib/companion-reader";
 import { setGiftsOnAirForTests } from "@/lib/gift-catalog";
 
 // No test calls a picture checker's alternative for real (lib/adult/moderation.ts: Venice's vision model, Sightengine,
@@ -15,6 +16,8 @@ import { setGiftsOnAirForTests } from "@/lib/gift-catalog";
 // And a Step in scene's continuity sheet isn't read (lib/adult/step-in-tracker-model.ts): the read runs past the
 // response, so it would land in a test's scripted writer at no particular moment; a test's own
 // setTrackerModelForTests scripts it (tests/after-dark-step-in-tracker.test.ts).
+// The same for a companion scene's story and sheet (lib/companion-reader.ts): a test's own setCompanionReaderForTests
+// scripts them (tests/companion-story.test.ts).
 // And saving a roleplay drafts no story card for it (lib/adult/own-roleplay-card.ts: it would ask the test's scripted
 // model for one behind its back, or a model on this machine): tests/after-dark-step-in-own-roleplay.test.ts turns it on.
 beforeEach(() => {
@@ -22,6 +25,7 @@ beforeEach(() => {
   setOwnCardOnSaveForTests(false);
   setBriefModelForTests(null);
   setTrackerModelForTests(null);
+  setCompanionReaderForTests(null);
   setModerationFetchForTests(async () => {
     throw new Error("a test called a checker for real: stub it with setModerationFetchForTests");
   });

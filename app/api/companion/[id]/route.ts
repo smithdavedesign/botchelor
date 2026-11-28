@@ -9,11 +9,11 @@ import { requestBase } from "@/lib/site";
 import { track } from "@/lib/analytics";
 import {
   carryOn,
+  closeScene,
   COMPANION_GUEST_IP_LIMITS,
   COMPANION_LIMITS,
   COMPANION_MESSAGE_MAX,
   COMPANION_REPORT_REASONS,
-  companionFollowUp,
   continueReply,
   deleteThread,
   editLast,
@@ -35,6 +35,7 @@ import { extrasState } from "@/lib/companion-extras";
 import { voiceNote } from "@/lib/companion-voice";
 import { drawCompanionPicture, setPictureBeside, setPictureNewest } from "@/lib/companion-picture";
 import { companionRefusal } from "../access";
+import { companionAfterReply } from "@/lib/companion-scene-reads";
 import { bookingAsk } from "@/lib/date-roleplays";
 import { CARD_OPENING_MAX } from "@/lib/scene-cards";
 import { POST as createEpisode } from "@/app/api/episodes/route";
@@ -66,6 +67,8 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("swipe"), to: z.enum(["prev", "next"]) }),
   // The character carries on without the person saying anything (continueReply): a reply, counted like one.
   z.object({ action: z.literal("continue") }),
+  // The scene brought to a close (closeScene): one last reply that lands its story, then back to texting. Counted like one.
+  z.object({ action: z.literal("close") }),
   z.object({ action: z.literal("edit"), text: z.string().max(COMPANION_MESSAGE_MAX * 2) }),
   z.object({ action: z.literal("length"), length: z.enum(REPLY_LENGTHS) }),
   // A scene at one of the show's places (they open it), or back to texting (null).
@@ -202,7 +205,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       return json({ ...body, ...(view.ok ? { view: view.view } : {}), allowance, extras }, status, sess);
     });
   }
-  const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || (input.action === "scene" && input.place !== null);
+  const talks = input.action === "send" || input.action === "regenerate" || input.action === "edit" || input.action === "continue" || input.action === "close" || (input.action === "scene" && input.place !== null);
   if (talks && (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS))) {
     return json({ error: "rate_limited", message: "That's a lot of talking for now. Take a breather and come back in a bit." }, 429, sess);
   }
@@ -228,6 +231,9 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
     case "continue":
       r = await continueReply(db, sess.userId, id);
       break;
+    case "close":
+      r = await closeScene(db, sess.userId, id);
+      break;
     case "edit":
       r = await editLast(db, sess.userId, id, input.text);
       break;
@@ -251,7 +257,8 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       break;
   }
   if (ticket?.ok && (!r.ok || r.replied === false)) await giveBackReply(db, sess.userId, ticket);
-  if (talks && r.ok) inBackground(() => companionFollowUp(db, id, { guest }));
+  // Past the response: the scene's sheet is read for the new reply first (lib/companion-scene-reads.ts), then memory.
+  if (talks && r.ok) inBackground(() => companionAfterReply(db, id, { guest }));
   return reply(r, sess, await companionAllowance(db, sess.userId, new Date(), process.env, { guest }), await extrasFor(db, sess));
 };
 
