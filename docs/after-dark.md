@@ -4291,6 +4291,15 @@ from what the two have actually done together, it only ever goes up, and nothing
   or locked by a level, nothing about it for sale, no notification.
 - **What it costs:** one more statement beside the ones a scene's view and a reply's prompt already make, and a small
   write when the number rises. No model call.
+- **The same as the show's companion, and it counts the show's time** (2026-11-28; David: "the products should feel the
+  same so it isn't a jarring change from sfw to the after dark"). The levels, worth, chip and line are the shared kit's
+  now (`lib/bond.ts`, `app/stage/Bond.tsx`, `.stage-bond` in `app/ux/stage.css`), which the companion uses too;
+  `lib/adult/step-in-bond.ts` keeps Step in's own wording (`BOND_FEELS`, `BOND_NEVER_FASTER`). Step in's level is its
+  own points plus the companion's with the same character (`lib/companion-bond.ts` `COMPANION_BONDS_SQL`, run inside
+  the same one statement, kept high-water included), and the chip names the days they talked on the show ("6 days on
+  the show"). One way: After Dark reads the show, never the other way, and the companion's own level counts show time
+  only. A character they've only talked with on the show has a mark in the lists, and their first scene's prompt
+  isn't a first meeting (`showDays`). See docs/companions.md "The level between you, the same as Step in".
 - **Not built:** a mark on the hub's Step in tile, a way to see every character's level in one place, and anything a
   level changes other than how well the character knows them.
 

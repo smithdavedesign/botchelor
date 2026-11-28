@@ -437,6 +437,7 @@ export async function startTestDb() {
         "companion_credits",
         "companion_voice",
         "companion_live_calls",
+        "companion_bonds",
         "face_kits",
         // The show kit's shots (lib/show-shots.ts): the house cast outlives a reset, so its shots would too.
         "show_shots",
