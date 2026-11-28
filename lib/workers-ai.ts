@@ -11,6 +11,7 @@
  * - **No spend:** a draw never costs money. The free allowance is the only thing it uses.
  */
 import sharp from "sharp";
+import { assertGenerating } from "./compute";
 
 export type WorkersAiModel = "klein" | "schnell";
 
@@ -116,6 +117,7 @@ export async function drawWithWorkersAi(
 
   let res: Response;
   try {
+    assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
     res = await (opts.fetchImpl ?? fetch)(`${cfg.url}/draw`, {
       method: "POST",
       headers: { authorization: `Bearer ${cfg.key}` },

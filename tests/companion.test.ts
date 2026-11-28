@@ -170,6 +170,34 @@ describe("who can talk with a companion", () => {
     expect(await companionEligible(t.db, stranger.id, mine)).toBe(false);
   });
 
+  it("never takes a client's name or user agent as proof an agent is the show's own (2026-11-28 audit, SEC-4)", async () => {
+    // Agents that call as curl, name their client like one of our checks, or carry "(Claude)": each makes a public character.
+    const session = async (agent: string, client: string | null, ua: string | null) =>
+      t.db.query(`insert into mcp_sessions (id, agent_id, client_name, user_agent) values ($1, $2, $3, $4)`, [crypto.randomUUID(), agent, client, ua]);
+    const strangers = [
+      [null, "curl/8.7.1"],
+      ["verify-anything", null],
+      ["e2e-run", "Mozilla/5.0 (Claude)"],
+      ["botchelor-loop-crowd-borrowed", null],
+    ] as const;
+    const theirs: string[] = [];
+    for (const [client, ua] of strangers) {
+      const agent = crypto.randomUUID();
+      await session(agent, client, ua);
+      theirs.push(await character(agent, { created_via: "mcp" }));
+    }
+    // An agent linked to an admin's account is the show's own, whatever its client calls itself.
+    const admin = await person({ admin: true });
+    const castAgent = crypto.randomUUID();
+    await session(castAgent, "anything", "curl/8.7.1");
+    await t.db.query(`insert into agent_links (agent_id, user_id) values ($1, $2)`, [castAgent, admin.id]);
+    const cast = await character(castAgent, { created_via: "mcp" });
+    expect(await openOurAgentCast(t.db)).toBe(1);
+    const open = (await t.db.query<{ id: string }>(`select id from characters where companion_open`)).rows.map((r) => r.id);
+    expect(open).toContain(cast);
+    for (const id of theirs) expect(open).not.toContain(id);
+  });
+
   it("the cast is opened by the hourly job, not by an admin remembering to (2026-11-23: 162 cast members had no Text on their cards)", () => {
     const job = readFileSync("app/api/jobs/lobby/route.ts", "utf8");
     expect(job).toContain("await openOurAgentCast(db)");

@@ -25,6 +25,7 @@ import type { KindId } from "./kinds";
 import { looksPortraitPrompt, tileSpecs, type Looks, type TileSpec, type TileVariant } from "./looks";
 import { studioTileSpecs } from "./adult/studio-tiles";
 import { drawWithWorkersAi } from "./workers-ai";
+import { assertGenerating } from "./compute";
 
 /** FLUX [dev] on fal: faces and fabric good enough to choose from, about 1.3¢ for a tile this size. */
 export const LOOKS_PG_MODEL = "fal-ai/flux/dev";
@@ -100,6 +101,7 @@ async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, s
     return "ok" in v ? pic : "refused" in v ? v : { ...pic, unchecked: v.unchecked };
   }
   if (!keys.fal) return { failed: free.reason === "off" ? "no fal key or no checker saved" : `no fal key, and Workers AI: ${free.detail}`.slice(0, 200) };
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${FAL_RUN}/${LOOKS_PG_MODEL}`, {
     method: "POST",
     headers: { authorization: `Key ${keys.fal}`, "content-type": "application/json" },
@@ -123,6 +125,7 @@ async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, s
 async function drawNsfw(db: Db, keys: Keys, prompt: string, seed: number): Promise<Drawn> {
   if (!keys.venice || !(await checkReady(db))) return { failed: "no Venice key or no checker saved" };
   const { venice_image_model } = await getAdultSettings(db);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(VENICE_IMAGE, {
     method: "POST",
     headers: { authorization: `Bearer ${keys.venice}`, "content-type": "application/json" },

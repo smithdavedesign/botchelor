@@ -24,6 +24,7 @@ export const CLIP_PROVIDER_COST_USD = 0.05 * CLIP_SECONDS;
 
 /** The clip prompt, from filtered sheet fields only; written to animate the portrait when there is one. */
 import { DEFAULT_PORTRAIT_STYLE, type PortraitStyle } from "./image";
+import { assertGenerating } from "./compute";
 
 const CLIP_STYLE_LEAD: Record<PortraitStyle, string> = {
   illustrated: "A short, tasteful, illustrated animated introduction of a fictional adult dating-show contestant: ",
@@ -86,6 +87,7 @@ export async function startVeoClip(
   fetchImpl: typeof fetch = fetch,
   style: PortraitStyle = DEFAULT_PORTRAIT_STYLE,
 ): Promise<VeoStart> {
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const image = portrait ? /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(portrait) : null;
   const prompt = veoClipPrompt(character, Boolean(image), style);
   const instance: Record<string, unknown> = { prompt };

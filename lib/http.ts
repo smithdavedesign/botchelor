@@ -1,3 +1,4 @@
+import { PAUSED_MESSAGE } from "./compute";
 import type { z } from "zod";
 import { afterDarkOrigin } from "./after-dark-host";
 import { readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
@@ -381,6 +382,8 @@ export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Pro
       return withRenewedSession(req, await withDbLabel(label, () => fn(req, ...ctx)));
     } catch (err) {
       if (err instanceof ApiError) return json(err.body, err.status);
+      // BOTCHELOR_PAUSE (lib/compute.ts assertGenerating, SEC-5): a paused call is a clear try-later, not a server error.
+      if (err instanceof Error && (err.name === "PausedError" || err.message === PAUSED_MESSAGE)) return json({ error: "generation_paused", message: PAUSED_MESSAGE }, 503);
       const message = err instanceof Error ? err.message : "unknown";
       console.error(`[api] unexpected error in ${label}:`, message);
       // Counted for the monitor (lib/errors.ts), which alerts the owner; a lazy import keeps http.ts free of the db.

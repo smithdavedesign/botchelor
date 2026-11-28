@@ -55,7 +55,7 @@ import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { houseForPrompt } from "./house-texts";
 import { notify } from "./notifications";
-import { loadOurIds } from "./our-traffic";
+import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
 import { dateRoleplayById, premiseForYou, rolesOf, type RoleplayTerms } from "./roleplays";
 import { DELETED_OWNER } from "./rules";
@@ -190,12 +190,13 @@ export async function companionEligible(db: Db, userId: string, characterId: str
 }
 
 /**
- * Opens the show's own agent-made cast (lib/recast.ts: made over MCP by our own agents, lib/our-traffic.ts loadOurIds) as
- * companions. Never an outside agent's character: its maker never agreed to it. `dryRun` counts without opening.
+ * Opens the show's own agent-made cast (lib/recast.ts: made over MCP by our own agents, linked to an admin's account:
+ * lib/our-traffic.ts loadHouseIds) as companions. Never an outside agent's character: its maker never agreed to it, and a
+ * client's name or user agent proves nothing (SEC-4). `dryRun` counts without opening.
  * Returns how many it opened (or would).
  */
 export async function openOurAgentCast(db: Db, opts: { dryRun?: boolean } = {}): Promise<number> {
-  const ours = await loadOurIds(db);
+  const ours = await loadHouseIds(db);
   const where = `created_via = 'mcp' and not is_house and owner_id = any($1::text[]) and owner_id <> $2 and visibility <> 'private' and not companion_open`;
   if (opts.dryRun) return (await db.query<{ n: number }>(`select count(*)::int as n from characters where ${where}`, [ours, DELETED_OWNER])).rows[0]?.n ?? 0;
   return (await db.query(`update characters set companion_open = true where ${where} returning id`, [ours, DELETED_OWNER])).rows.length;

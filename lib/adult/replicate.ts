@@ -16,6 +16,7 @@
 
 import { REPLICATE_MODEL_ID } from "../replicate-model";
 import { logRequest } from "./request-log";
+import { assertGenerating } from "../compute";
 
 export const REPLICATE = "https://api.replicate.com/v1";
 
@@ -91,6 +92,7 @@ async function why(res: Response): Promise<string> {
 
 async function call(token: string, url: string, method: "GET" | "POST", body?: unknown, extra: Record<string, string> = {}): Promise<unknown> {
   if (method === "POST" && body !== undefined) logRequest(url, body);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(url, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }), ...extra },

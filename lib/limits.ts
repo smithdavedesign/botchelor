@@ -168,6 +168,16 @@ export async function overLimit(
   limits: { perHour: number; perDay: number },
   now = new Date(),
 ): Promise<boolean> {
+  if (await atLimit(db, bucket, key, limits, now)) return true;
+  await countHit(db, bucket, key, now);
+  return false;
+}
+
+/**
+ * Whether `bucket` is used up for `key`, counting nothing (2026-11-28 audit, SEC-1): for a cap across everyone that only
+ * counts what got through every other check (countHit once it has), so refused requests can't use it up.
+ */
+export async function atLimit(db: Db, bucket: string, key: string, limits: { perHour: number; perDay: number }, now = new Date()): Promise<boolean> {
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const { rows } = await db.query<{ hour: number; day: number }>(
@@ -176,9 +186,12 @@ export async function overLimit(
     [bucket, key, hourAgo, dayAgo],
   );
   const used = rows[0] ?? { hour: 0, day: 0 };
-  if (used.hour >= limits.perHour || used.day >= limits.perDay) return true;
+  return used.hour >= limits.perHour || used.day >= limits.perDay;
+}
+
+/** One use of `bucket` for `key`. */
+export async function countHit(db: Db, bucket: string, key: string, now = new Date()): Promise<void> {
   await db.query("insert into rate_hits (bucket, key, at) values ($1, $2, $3)", [bucket, key, now.toISOString()]);
-  return false;
 }
 
 /**

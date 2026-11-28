@@ -1,7 +1,8 @@
 /**
  * After Dark's agent cast (David, 2026-11-04: "Can we not take agent made characters to after dark? seems like a missed
- * opportunity"): the show's own agent-made characters (lib/recast.ts; made over MCP by our own agents, lib/our-traffic.ts
- * loadOurIds) join every person's After Dark like the house cast, once they pass two checks:
+ * opportunity"): the show's own agent-made characters (lib/recast.ts; made over MCP by our own agents, linked to an
+ * admin's account: lib/our-traffic.ts loadHouseIds, never a client's name or user agent, SEC-4) join every person's After
+ * Dark like the house cast, once they pass two checks:
  *  1. Their sheet, read by a model: an adult who reads as one, with a person's body (an alien or a vampire is fine), not based on a real person, and
  *     written so a romantic, adult scene suits them. One cheap call each, SHEETS_PER_DAY a day by After Dark's daily
  *     job (since 2026-11-23; an admin can still run it at /api/admin/after-dark/agent-cast).
@@ -17,7 +18,7 @@ import { companionModel } from "../companion";
 import { jsonOf } from "../companion-prompt";
 import { sheetRefusal } from "../franchises";
 import type { Model } from "../model";
-import { loadOurIds } from "../our-traffic";
+import { loadHouseIds } from "../our-traffic";
 import { DELETED_OWNER } from "../rules";
 import { siteUrl } from "../site";
 import { checkMedia } from "./moderation";
@@ -74,7 +75,7 @@ export function setAgentCastModelForTests(m: Model | null): void {
  * `dryRun` counts who would be checked; `recheckFailed` asks again of the ones that failed (after the check changes). Returns how many passed and failed (or would be checked).
  */
 export async function checkSheets(db: Db, opts: { dryRun?: boolean; limit?: number; recheckFailed?: boolean } = {}): Promise<{ checked: number; passed: number; failed: number }> {
-  const ours = await loadOurIds(db);
+  const ours = await loadHouseIds(db);
   const { rows } = await db.query<SheetRow>(
     `select c.id, c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.extras
        from characters c left join adult_cast_checks k on k.character_id = c.id
@@ -117,7 +118,7 @@ export async function checkSheets(db: Db, opts: { dryRun?: boolean; limit?: numb
  * nothing is recorded for it, so it's asked again on the next run. The portrait is the newest approved one a model drew.
  */
 export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promise<{ checked: number; opened: number; failed: number; stopped: string | null }> {
-  const ours = await loadOurIds(db);
+  const ours = await loadHouseIds(db);
   const { rows } = await db.query<{ id: string; asset: string | null }>(
     `select c.id,
             (select a.id from character_assets a
@@ -167,7 +168,7 @@ export type AgentCastStatus = {
 
 /** Where the agent cast stands: who's waiting on which check, who's in, and why each one that failed did. */
 export async function agentCastStatus(db: Db): Promise<AgentCastStatus> {
-  const ours = await loadOurIds(db);
+  const ours = await loadHouseIds(db);
   const { rows } = await db.query<{ id: string; name: string; open: boolean; sheet_ok: boolean | null; sheet_reason: string | null; portrait_ok: boolean | null; portrait_reason: string | null }>(
     `select c.id, c.name, c.after_dark_open as open, k.sheet_ok, k.sheet_reason, k.portrait_ok, k.portrait_reason
        from characters c left join adult_cast_checks k on k.character_id = c.id

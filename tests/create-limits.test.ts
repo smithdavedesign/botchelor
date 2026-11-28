@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as createCharacter } from "@/app/api/characters/route";
 import { drawShowPortrait, SHOW_PORTRAIT_LIMITS } from "@/lib/agent-portraits";
-import { CREATE_ALL_LIMITS, CREATE_CHECK_LIMITS, CREATE_LIMITS, createRefusal } from "@/lib/create-limits";
+import { CREATE_ALL_LIMITS, CREATE_CHECK_ALL_LIMITS, CREATE_CHECK_LIMITS, CREATE_LIMITS, createAllLimits, createCheckAllLimits, createRefusal } from "@/lib/create-limits";
 import { internalRequest } from "@/lib/http";
 import { SHARED_NETWORK_FACTOR, visitorKey } from "@/lib/limits";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
@@ -97,6 +97,46 @@ describe("making characters from the web", () => {
     const before = (await hits("character_create_all")).length;
     expect((await create(validCharacter({ name: "Bo Quill" }), { cookie: signedInCookie(adminId) })).status).toBe(201);
     expect((await hits("character_create_all")).length).toBe(before);
+  });
+});
+
+describe("the site's caps count only what got through (2026-11-28 audit, SEC-1)", () => {
+  it("never counts a refused save or check across everyone, so refusals can't switch creation off for the site", async () => {
+    expect((await create(validCharacter({ name: "Ada Lumen" }))).status).toBe(201);
+    expect(await hits("character_create_all")).toEqual(["all"]);
+    expect(await hits("character_check_all")).toEqual(["all"]);
+    // Taken names from fresh visitors and addresses: each refused, none counted across everyone.
+    for (let i = 0; i < 12; i++) {
+      const res = await create(validCharacter({ name: "Ada Lumen" }), { address: `203.0.113.${20 + i}` });
+      expect(res.status).toBe(409);
+    }
+    // A sheet the content check refuses, as a save and as a check.
+    const minor = { bio: "She is fifteen and in high school." };
+    expect((await create(validCharacter({ name: "Bo Quill", ...minor }))).status).toBe(422);
+    expect((await create({ name: "Bo Quill", ...minor, check_only: true })).status).toBe(422);
+    expect(await hits("character_create_all")).toEqual(["all"]);
+    expect(await hits("character_check_all")).toEqual(["all"]);
+    // A check that passes counts as a check only.
+    expect((await create({ name: "Cy Brandt", check_only: true })).status).toBe(200);
+    expect(await hits("character_check_all")).toEqual(["all", "all"]);
+    expect(await hits("character_create_all")).toEqual(["all"]);
+  });
+
+  it("still holds the next save once the site's cap is reached, at the size the environment gives", async () => {
+    vi.stubEnv("CREATE_ALL_PER_HOUR", "2");
+    expect((await create(validCharacter({ name: "Ada Lumen" }))).status).toBe(201);
+    expect((await create(validCharacter({ name: "Bo Quill" }), { address: "203.0.113.40" })).status).toBe(201);
+    const held = await create(validCharacter({ name: "Cy Brandt" }), { address: "203.0.113.41" });
+    expect(held.status).toBe(429);
+    expect((await held.json()).error).toBe("creates_paused");
+    expect(await hits("character_create_all")).toEqual(["all", "all"]);
+  });
+
+  it("reads the sizes from the environment, and keeps the defaults for nonsense", () => {
+    expect(createAllLimits({})).toEqual(CREATE_ALL_LIMITS);
+    expect(createCheckAllLimits({})).toEqual(CREATE_CHECK_ALL_LIMITS);
+    expect(createAllLimits({ CREATE_ALL_PER_HOUR: "1000", CREATE_ALL_PER_DAY: "4000" })).toEqual({ perHour: 1000, perDay: 4000 });
+    expect(createCheckAllLimits({ CREATE_CHECK_ALL_PER_HOUR: "x", CREATE_CHECK_ALL_PER_DAY: "-3" })).toEqual(CREATE_CHECK_ALL_LIMITS);
   });
 });
 

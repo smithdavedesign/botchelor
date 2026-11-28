@@ -27,6 +27,7 @@ import type { Db } from "./db";
 import { checkShowText } from "./safety";
 import { drawWithWorkersAi } from "./workers-ai";
 import { DATE_VENUES, EXTRA_VENUES, isPlaceholder, normalizeScene, placeLabel } from "./venues";
+import { assertGenerating } from "./compute";
 
 const LIBRARY: ReadonlySet<string> = new Set([...DATE_VENUES, ...EXTRA_VENUES].map((v) => v.id));
 
@@ -195,6 +196,7 @@ async function draw(db: Db, normalized: string, label: string): Promise<SetStatu
     return done("ready", null, picture, SET_FREE_MODEL);
   }
   if (!keys?.fal) return failed(db, normalized, "no fal key or no checker saved");
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await doFetch(`${FAL_RUN}/${SET_MODEL}`, {
     method: "POST",
     headers: { authorization: `Key ${keys.fal}`, "content-type": "application/json" },

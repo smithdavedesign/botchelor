@@ -235,7 +235,7 @@ Settings go in `~/.botchelor-loop/env`, one `KEY=value` a line, never keys:
 | `LOOP_FIX` | 1 | 0 stops the fixer (triage only) |
 | `LOOP_MEASURE` | 0 | 1: a measurement run. The arena and the visitors' reports only: no triage or issues, no housekeeping, no observer, no fixer, and nothing posted to botchelor.com or Slack (the ratings stay in the run: `post-ratings.mjs <run>` posts them later). Local arena only. For a batch that measures the show as it stands (David, 2026-10-24) |
 | `LOOP_MAX_FIXES` | 3 | |
-| `LOOP_EXT_PER_RUN` | 1 | character requests filed a run ([persona-ext.md](persona-ext.md)); 0 files none |
+| `LOOP_EXT_PER_RUN` | 0 (off since 2026-11-28, SEC-3) | character requests filed a run ([persona-ext.md](persona-ext.md)); 0 files none |
 | `LOOP_DEADLINE_MIN` | 160 | 06:10 + 160 min = 08:50 |
 | `LOOP_STALE_DAYS` | 14 | days without activity before an issue is closed as stale |
 | `LOOP_SLACK_CHANNEL` | `C0C85QYP4MN` (#team-agents) | where the needs-david nudge goes |

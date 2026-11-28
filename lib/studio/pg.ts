@@ -41,6 +41,7 @@ import { getLibrary, type MyPlace, type MyPrompt } from "./library";
 import { identityPackOf, keepIdentityView, type IdentityPack } from "./identity-pack";
 import { photoPartners, pinnedOf, unpinPhoto } from "./profile-photos";
 import { IDENTITY_VIEW_IDS, identityPrice, identityViewPrompt, type IdentityViewId } from "./identity-views";
+import { assertGenerating } from "../compute";
 
 export type PgFail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): PgFail => ({ ok: false, status, error, message });
@@ -111,6 +112,7 @@ const doFetch: Fetch = (...a) => (testFetch ?? fetch)(...a);
  */
 export async function drawPg(key: string, config: PgConfig, prompt: string, images: string[], ratio = "3:4"): Promise<{ bytes: Buffer; mime: string }> {
   const size = sizeFor(ratio);
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = images.length
     ? await doFetch(`${VENICE}/image/multi-edit`, {
         method: "POST",

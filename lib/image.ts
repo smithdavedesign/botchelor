@@ -9,6 +9,7 @@
  * the assets route, so the heavy bytes never sit inline in a page or an API body.
  */
 import { NO_FRANCHISE_WORDS } from "./franchise-words";
+import { assertGenerating } from "./compute";
 
 export const PROMPT_VERSION = "portrait-v1";
 /**
@@ -105,6 +106,7 @@ export async function generatePortrait(
   const body: Record<string, unknown> = { model, prompt, size: "1024x1024", n: 1 };
   // dall-e models need an explicit b64 format; the gpt-image models always return b64_json.
   if (/^dall-e/.test(model)) body.response_format = "b64_json";
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const res = await fetchImpl("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
