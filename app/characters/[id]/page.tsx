@@ -741,7 +741,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     </>
   );
   return (
-    <article>
+    <article className="character-page">
       <JsonLd
         data={[
           characterJsonLd(c, undefined, faceSrc),
@@ -752,6 +752,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           ]),
         ]}
       />
+      {/* Two columns on a wide screen (2026-11-28 design audit: the page was a 700px strip on a 1440px screen): who they
+          are and what to do, beside the tabs. One column, in the same order, below 1100px (app/ux/design-pass.css). */}
+      <div className="character-side">
       {/* The contestant card (the visual pop audit, 2026-11-20): a dark title card, their hello playing as the face where
           they have one (it had sat under "Right now"), else the portrait with a slow push-in; the counts as chips; the
           place of their last date blurred behind, or the stage when they haven't had one. Everything the header held is
@@ -966,6 +969,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         ownerTools
       )}
 
+      </div>
+      <div className="character-main">
       {/* Tabs, one part at a time (the design system's character page, 2026-11-11), where a row of jump links used to
           lead down ~5 phone screens of cards (2026-10-31 UX audit, C4). Old #links still open the right tab. */}
       <PageTabs
@@ -1289,24 +1294,19 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       </section>
       </div>
 
-      {(cta.kind === "send" || cta.kind === "make") && (
+      {/* Not when stepping in leads: the "Step into the date" card at the top already holds that one button, and a second
+          card saying it again closed the page (2026-11-28 design audit). */}
+      {(cta.kind === "send" || cta.kind === "make") && !(stepInLeads && cta.kind === "make") && (
         <section className="card">
           <h2>{t("Date {name}", { name: shortName(c.name) })}</h2>
-          {stepInLeads && cta.kind === "make" ? (
-            // The page's one filled button again after the profile: stepping in, as at the top. It was "Make a
-            // character to date them" here, a second filled button for what the top says quietly (2026-11-22 audit).
-            <Link className="button" href={`/step-in?with=${c.id}`} data-track="step-in" data-track-from="character-end">
-              {t("Step into a date with {name}", { name: shortName(c.name) })}
-            </Link>
-          ) : (
-            <DateThisCharacter cta={cta} targetId={c.id} first={shortName(c.name)} roleplays={c.house} signedIn={signedIn} />
-          )}
+          <DateThisCharacter cta={cta} targetId={c.id} first={shortName(c.name)} roleplays={c.house} signedIn={signedIn} />
         </section>
       )}
 
       <p className="muted character-more">
         <Link href="/create">{t("Make your own character")}</Link> · <Link href={listHref}>{t("See every character")}</Link>
       </p>
+      </div>
     </article>
   );
 }

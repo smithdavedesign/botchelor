@@ -38,7 +38,8 @@ export default function ProfileDetails({
 }) {
   const facts = (e.facts ?? []).filter((f) => owner || !f.private);
   // What they're here for, their type, sign, love language and interests are the basics on the card above (page.tsx).
-  const chips = [kindLabel(e), e.drawn_to?.length ? `💘 ${t("Into")} ${e.drawn_to.map((k) => kindName(k, "many").toLowerCase()).join(", ")}` : null].filter(
+  // Not "🧑 Human", the default nearly everyone has (2026-11-28 design audit: it read odd on an AI cast member's page).
+  const chips = [e.kind === "human" ? null : kindLabel(e), e.drawn_to?.length ? `💘 ${t("Into")} ${e.drawn_to.map((k) => kindName(k, "many").toLowerCase()).join(", ")}` : null].filter(
     (c): c is string => Boolean(c),
   );
 

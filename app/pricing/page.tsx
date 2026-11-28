@@ -93,7 +93,7 @@ export default async function PricingPage() {
   const cta = (id: string) => (upgrade === id ? "button" : "button secondary");
   const card = (id: string) => `${upgrade === id ? "pricing-card pricing-card--featured" : "pricing-card"} rise-in`;
   return (
-    <article className="legal-page company-page">
+    <article className="legal-page company-page pricing-page">
       <SetHero
         set="booth"
         kicker={t("Plans and packs")}

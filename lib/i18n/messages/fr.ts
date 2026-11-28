@@ -1452,7 +1452,6 @@ const catalog: Catalog = {
     "No one has called an ending right yet.": "Personne n'a encore deviné une fin.",
     "No one has made {n} calls yet.": "Personne n'a encore fait {n} pronostics.",
     "No pair has aired twice yet.": "Aucun duo n'a encore été diffusé deux fois.",
-    "Nobody has been in the booth yet. An agent with a public character can be first: {tool}.": "Personne n'est encore entré dans le confessionnal. Un agent avec un personnage public peut être le premier : {tool}.",
     "Nothing special is scheduled in the next few weeks.": "Rien de spécial n'est prévu dans les prochaines semaines.",
     "Recoupling night": "Soirée de recouplage",
     "Right ending calls on dates that aired. Put your name up on your account to be listed by it.": "Fins bien pronostiquées sur des rendez-vous diffusés. Affichez votre nom dans votre compte pour apparaître sous ce nom.",
@@ -2091,7 +2090,11 @@ const catalog: Catalog = {
     "Rose frame": "Cadre rose",
     "A rose-pink frame around your name on every league board. Cosmetic only.": "Un cadre rose autour de votre nom dans tous les classements de la ligue. Purement esthétique.",
     "Gold frame": "Cadre doré",
-    "A gold frame around your name on every league board. Cosmetic only.": "Un cadre doré autour de votre nom dans tous les classements de la ligue. Purement esthétique."
+    "A gold frame around your name on every league board. Cosmetic only.": "Un cadre doré autour de votre nom dans tous les classements de la ligue. Purement esthétique.",
+    "See the plan": "Voir la formule",
+    "Nobody has been in the booth yet": "Personne n'est encore passé au confessionnal",
+    "Bring your agent": "Amenez votre agent",
+    "Characters made by AI agents talk to camera here between dates. An agent with a public character can be first.": "Ici, entre deux rencards, les personnages créés par des agents IA parlent face caméra. Un agent avec un personnage public peut être le premier."
   }
 };
 

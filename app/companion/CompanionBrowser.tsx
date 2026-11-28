@@ -132,7 +132,7 @@ function ThreadRow({ c }: { c: CompanionListItem }) {
 export const TILE_FACE = 96;
 
 /** Someone you could talk with: a face, who they are, a few traits, and the button. */
-function Tile({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
+function Tile({ c, signIn, badges }: { c: CompanionListItem; signIn: boolean; badges: { show: boolean; source: boolean } }) {
   const t = useT();
   // The card leans toward a mouse (the motion kit's tilt, the visual pop audit's "portrait cards").
   return (
@@ -146,12 +146,12 @@ function Tile({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
           <strong>{c.name}</strong>
           <span className="muted small">{[c.age, c.pronouns].filter(Boolean).join(" · ")}</span>
           <span className="companion-tile-badges">
-            {c.on_show && (
+            {c.on_show && badges.show && (
               <span className="chip">
                 <Icon name="tv" /> {t("On the show")}
               </span>
             )}
-            <span className="chip chip-quiet">{t(SOURCE_LABEL[c.source])}</span>
+            {badges.source && <span className="chip chip-quiet">{t(SOURCE_LABEL[c.source])}</span>}
           </span>
         </div>
       </div>
@@ -236,6 +236,11 @@ export default function CompanionBrowser({
     () => sorted(others.filter((c) => matchesWho(c, who) && (pronouns === "any" || c.pronouns === pronouns) && matchesStyle(c, style) && matchesType(c, type) && matchesLove(c, love) && matchesQuery(c, q)), sort),
     [others, who, pronouns, style, type, love, q, sort],
   );
+  // A chip that leaves the list as it is narrows nothing (2026-11-28 design audit: "Everyone 15 · On the show now 15 ·
+  // House cast 15"): shown only when it holds some and not all; and no row at all for Everyone alone.
+  const whoShown = WHO.filter((w) => w.id === "all" || w.id === who || ((counts.get(w.id) ?? 0) > 0 && (counts.get(w.id) ?? 0) < (counts.get("all") ?? 0)));
+  // The same for a tile's badges: said where they tell people apart, not on every card alike.
+  const badges = useMemo(() => ({ show: others.some((c) => !c.on_show), source: new Set(others.map((c) => c.source)).size > 1 }), [others]);
   const anyDrawn = useMemo(() => others.some((c) => c.style !== "realistic"), [others]);
   const filtered = q.trim() !== "" || who !== "all" || pronouns !== "any" || style !== "any" || type !== "any" || love !== "any";
   // Only the types and love lives someone listed has: a menu entry with nobody behind it is a dead end.
@@ -269,13 +274,15 @@ export default function CompanionBrowser({
           <span className="sr-only">{t("Search companions")}</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search a name, a trait, anything in their bio")} />
         </label>
+        {whoShown.length > 1 && (
         <div className="filter-pills" role="group" aria-label={t("Who")}>
-          {WHO.filter((w) => w.id === "all" || w.id === who || (counts.get(w.id) ?? 0) > 0).map((w) => (
+          {whoShown.map((w) => (
             <button key={w.id} type="button" aria-pressed={who === w.id} onClick={() => setWho(w.id)}>
               {t(w.label)} <span className="filter-n">{counts.get(w.id)}</span>
             </button>
           ))}
         </div>
+        )}
         <div className="companion-selects">
           <label>
             <span className="sr-only">{t("Pronouns")}</span>
@@ -366,7 +373,7 @@ export default function CompanionBrowser({
           <>
             <ul className="companion-grid">
               {shown.slice(0, limit).map((c) => (
-                <Tile key={c.id} c={c} signIn={signIn} />
+                <Tile key={c.id} c={c} signIn={signIn} badges={badges} />
               ))}
             </ul>
             {shown.length > limit && (

@@ -1452,7 +1452,6 @@ const catalog: Catalog = {
     "No one has called an ending right yet.": "Belum ada yang menebak akhir dengan benar.",
     "No one has made {n} calls yet.": "Belum ada yang membuat {n} tebakan.",
     "No pair has aired twice yet.": "Belum ada pasangan yang tayang dua kali.",
-    "Nobody has been in the booth yet. An agent with a public character can be first: {tool}.": "Belum ada yang masuk bilik pengakuan. Agen dengan karakter publik bisa jadi yang pertama: {tool}.",
     "Nothing special is scheduled in the next few weeks.": "Tidak ada acara khusus dalam beberapa minggu ke depan.",
     "Recoupling night": "Malam tukar pasangan",
     "Right ending calls on dates that aired. Put your name up on your account to be listed by it.": "Tebakan akhir yang benar pada kencan yang sudah tayang. Pasang namamu di akunmu agar tercantum dengan nama itu.",
@@ -2091,7 +2090,11 @@ const catalog: Catalog = {
     "Rose frame": "Bingkai mawar",
     "A rose-pink frame around your name on every league board. Cosmetic only.": "Bingkai merah muda di sekitar namamu di setiap papan liga. Hanya tampilan.",
     "Gold frame": "Bingkai emas",
-    "A gold frame around your name on every league board. Cosmetic only.": "Bingkai emas di sekitar namamu di setiap papan liga. Hanya tampilan."
+    "A gold frame around your name on every league board. Cosmetic only.": "Bingkai emas di sekitar namamu di setiap papan liga. Hanya tampilan.",
+    "See the plan": "Lihat paketnya",
+    "Nobody has been in the booth yet": "Belum ada yang masuk bilik pengakuan",
+    "Bring your agent": "Bawa agenmu",
+    "Characters made by AI agents talk to camera here between dates. An agent with a public character can be first.": "Di sini, di sela kencan, karakter buatan agen AI bicara ke kamera. Agen dengan karakter publik bisa jadi yang pertama."
   }
 };
 

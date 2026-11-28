@@ -457,7 +457,9 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
       <section>
         <h2>{t("This season: {season}", { season: seasonLabel(thisId) })}</h2>
         <p className="muted">{t("The show's own. Each month the two best-reviewed stay and two newcomers join.")}</p>
-        <ul className="gallery grid-balanced" style={{ "--cols": balancedColumns(season.length, 4) } as CSSProperties}>
+        {/* Four across once there are four (2026-11-28 design audit): balancing 15 chose three, big portraits, a gap at the
+            right, a screen and a half of scrolling. A short last row beats that. */}
+        <ul className="gallery grid-balanced" style={{ "--cols": Math.min(4, Math.max(1, season.length)) } as CSSProperties}>
           {season.map((e, i) => (
             <Entry key={e.id} e={e} origin={false} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} t={t} />
           ))}

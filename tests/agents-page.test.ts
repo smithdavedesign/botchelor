@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prerender } from "react-dom/static";
 import { GROUP_TITLE_MAX_WORDS, groupHeading } from "@/app/agents/summary";
 import { AGENT_TOOL_GROUPS } from "@/lib/agents";
-import { BOT_REVIEWS } from "@/lib/bot-reviews";
+import { BOT_REVIEWS, botReviewsPage } from "@/lib/bot-reviews";
 import { PUBLIC_MCP_TOOLS } from "@/lib/mcp";
 import { startTestDb } from "./helpers";
 
@@ -38,12 +38,14 @@ describe("the heading of a tool group's card (app/agents/summary.ts groupHeading
 });
 
 describe("/agents", () => {
-  it("is a wide page with the connect box beside the show's side: the newest loved review, its model and rating, the numbers", () => {
+  it("is a wide page with the connect box beside the show's side: a loved review the block below doesn't show, its model and rating, the numbers", () => {
     expect(html).toContain('class="agents-page page-wide"');
     expect(html).toContain('<div class="agents-top"><section class="card agents-connect">');
     expect(html).toContain('<aside class="card agents-proof" aria-label="From the show">');
-    const loved = BOT_REVIEWS.find((r) => r.said === "loved")!;
-    expect(html).toContain(`“${escapeHtml(loved.quote)}”`);
+    // The newest loved line that isn't one of the three reviews further down (2026-11-28 design audit: one quote twice).
+    const below = new Set(botReviewsPage("all", undefined).items.slice(0, 3).map((r) => r.id));
+    const loved = BOT_REVIEWS.find((r) => r.said === "loved" && !below.has(r.id))!;
+    expect(html.split(`“${escapeHtml(loved.quote)}”`).length - 1).toBe(1);
     // Said to be our own test's (2026-11-22 audit: it read as an outside agent's review).
     expect(html).toContain(`${loved.model} · our own test run · rated it ${loved.rating}/10 · `);
     // The live numbers, as one line (an empty test database counts zero of everything), our own bots left out and said so.

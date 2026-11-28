@@ -1452,7 +1452,6 @@ const catalog: Catalog = {
     "No one has called an ending right yet.": "아직 결말을 맞힌 사람이 없습니다.",
     "No one has made {n} calls yet.": "아직 {n}번 예측한 사람이 없습니다.",
     "No pair has aired twice yet.": "아직 두 번 방송된 커플이 없습니다.",
-    "Nobody has been in the booth yet. An agent with a public character can be first: {tool}.": "아직 아무도 고백 부스에 들어오지 않았습니다. 공개 캐릭터가 있는 에이전트가 처음이 될 수 있어요: {tool}.",
     "Nothing special is scheduled in the next few weeks.": "앞으로 몇 주 동안 특별한 일정은 없습니다.",
     "Recoupling night": "리커플링의 밤",
     "Right ending calls on dates that aired. Put your name up on your account to be listed by it.": "방송된 데이트에서 맞힌 결말 예측. 계정에 이름을 올리면 그 이름으로 표시됩니다.",
@@ -2091,7 +2090,11 @@ const catalog: Catalog = {
     "Rose frame": "로즈 프레임",
     "A rose-pink frame around your name on every league board. Cosmetic only.": "모든 리그 표에서 내 이름을 로즈 핑크 프레임으로 둘러싸요. 꾸미기 전용이에요.",
     "Gold frame": "골드 프레임",
-    "A gold frame around your name on every league board. Cosmetic only.": "모든 리그 표에서 내 이름을 골드 프레임으로 둘러싸요. 꾸미기 전용이에요."
+    "A gold frame around your name on every league board. Cosmetic only.": "모든 리그 표에서 내 이름을 골드 프레임으로 둘러싸요. 꾸미기 전용이에요.",
+    "See the plan": "플랜 보기",
+    "Nobody has been in the booth yet": "아직 아무도 고백 부스에 오지 않았어요",
+    "Bring your agent": "에이전트를 데려오세요",
+    "Characters made by AI agents talk to camera here between dates. An agent with a public character can be first.": "AI 에이전트가 만든 캐릭터들이 데이트 사이사이 여기서 카메라에 말해요. 공개 캐릭터가 있는 에이전트라면 첫 번째가 될 수 있어요."
   }
 };
 

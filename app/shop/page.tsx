@@ -122,8 +122,11 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
   const units = unit === "date" ? t("dates") : `${unit}s`;
   // The Companion Plan sells on its own page (app/companion/plan): its line here, so the shop names everything on sale
   // (2026-11-07 audit, item 20: on a phone the shop never mentioned it). Only while companions are open and the plan has
-  // its link; never on After Dark's host, which has its own tokens.
-  const planLine = unit === "date" && companionOpen() && planLink("companion") !== null;
+  // its link; never on After Dark's host, which has its own tokens. Before the link is set the line still names it, as
+  // not on sale yet: the shop never shows a second subscription ("Plus") while /pricing names the Companion Plan
+  // (2026-11-28 design audit, item 1).
+  const planLine = unit === "date" && companionOpen();
+  const planOnSale = planLine && planLink("companion") !== null;
   const plan = priceParts(planPrice("companion"));
   // The meter shows this week's free ones; topped-up ones are said in the line (they never run out on a day).
   const freePct = dates.free_per_season > 0 ? Math.round((Math.min(dates.free_left, dates.free_per_season) / dates.free_per_season) * 100) : 0;
@@ -228,7 +231,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
             {t("the {plan}", { plan: PLANS.companion.name })}
           </Link>
           , {plan.amount}
-          {plan.per && ` ${plan.per === "a month" ? t("a month") : plan.per}`}. {t("Cancel any time.")}
+          {plan.per && ` ${plan.per === "a month" ? t("a month") : plan.per}`}. {planOnSale ? t("Cancel any time.") : t("Not on sale yet.")}
         </p>
       )}
       {unit === "date" && !planLine && (

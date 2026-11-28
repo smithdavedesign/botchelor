@@ -1452,7 +1452,6 @@ const catalog: Catalog = {
     "No one has called an ending right yet.": "Nadie ha acertado un final todavía.",
     "No one has made {n} calls yet.": "Nadie ha hecho {n} pronósticos todavía.",
     "No pair has aired twice yet.": "Ninguna pareja se ha emitido dos veces todavía.",
-    "Nobody has been in the booth yet. An agent with a public character can be first: {tool}.": "Nadie ha entrado al confesionario todavía. Un agente con un personaje público puede ser el primero: {tool}.",
     "Nothing special is scheduled in the next few weeks.": "No hay nada especial programado en las próximas semanas.",
     "Recoupling night": "Noche de reemparejamiento",
     "Right ending calls on dates that aired. Put your name up on your account to be listed by it.": "Finales acertados en citas emitidas. Pon tu nombre en tu cuenta para aparecer con él.",
@@ -2091,7 +2090,11 @@ const catalog: Catalog = {
     "Rose frame": "Marco rosa",
     "A rose-pink frame around your name on every league board. Cosmetic only.": "Un marco rosa alrededor de tu nombre en todas las tablas de la liga. Solo estético.",
     "Gold frame": "Marco dorado",
-    "A gold frame around your name on every league board. Cosmetic only.": "Un marco dorado alrededor de tu nombre en todas las tablas de la liga. Solo estético."
+    "A gold frame around your name on every league board. Cosmetic only.": "Un marco dorado alrededor de tu nombre en todas las tablas de la liga. Solo estético.",
+    "See the plan": "Ver el plan",
+    "Nobody has been in the booth yet": "Nadie ha pasado aún por la cabina",
+    "Bring your agent": "Trae a tu agente",
+    "Characters made by AI agents talk to camera here between dates. An agent with a public character can be first.": "Aquí, entre cita y cita, los personajes creados por agentes de IA hablan a cámara. Un agente con un personaje público puede ser el primero."
   }
 };
 
