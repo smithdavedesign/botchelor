@@ -384,4 +384,18 @@ describe("the route and the page", () => {
     const css = readFileSync("app/ux/after-dark.css", "utf8");
     expect(css).toMatch(/\.ad-si-under,\n\.ad-si-again,\n\.ad-si-starters,/);
   });
+
+  it("a refused direction comes back with the viewer's words still in the box, in both products", () => {
+    // Each page hides the sheet while a reply is being written, so the box's words live in the page, not the sheet
+    // (the live proof of 2026-11-28 found them gone after a hard no refused them).
+    const kit = readFileSync("app/stage/Again.tsx", "utf8");
+    expect(kit).not.toContain("useState");
+    expect(kit).toContain('if (await onAgain(direction)) onWords("")');
+    for (const page of ["app/after-dark/step-in/[id]/StepInScene.tsx", "app/companion/[id]/CompanionChat.tsx"]) {
+      const src = readFileSync(page, "utf8");
+      expect(src).toContain("words={againWords}");
+      expect(src).toContain("onWords={setAgainWords}");
+      expect(src).toContain('setAgainWords("");');
+    }
+  });
 });

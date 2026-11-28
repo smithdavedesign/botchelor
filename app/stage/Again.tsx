@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import { REDRAW_TEXT_MAX, type RedrawChoice, type RedrawDirection } from "@/lib/redraw";
 
@@ -46,7 +45,9 @@ export function Draws({
  * or a few words of their own (held by the server to everything a line of theirs is). The same in both products; each
  * page says what happens (`onAgain`: a null direction is just again; true when it went, and the sheet is then closed by
  * its page) and themes it through its own tokens. Plain buttons and an Enter handler, never a form: each page's one
- * form is its composer's. `id`: the opener's aria-controls; the box is `${id}-own`.
+ * form is its composer's. `id`: the opener's aria-controls; the box is `${id}-own`. The box's words are the page's
+ * (`words`/`onWords`): each page hides the sheet while a reply is being written, so words held here would be gone
+ * when a refused direction brings it back, and they must still be there to change.
  */
 export function AgainSheet({
   id,
@@ -56,6 +57,8 @@ export function AgainSheet({
   error,
   onAgain,
   onEdit,
+  words,
+  onWords,
   className,
   track,
   ...data
@@ -68,16 +71,17 @@ export function AgainSheet({
   onAgain: (direction: RedrawDirection | null) => Promise<boolean>;
   /** Their words changed: a refusal said by the box goes. */
   onEdit?: () => void;
+  words: string;
+  onWords: (words: string) => void;
   className?: string;
   track?: string;
   [attr: `data-${string}`]: string | boolean | undefined;
 }) {
   const t = useT();
-  const [words, setWords] = useState("");
   const own = words.trim();
   const go = async (direction: RedrawDirection | null) => {
     if (direction?.text !== undefined && !direction.text.trim()) return;
-    if (await onAgain(direction)) setWords("");
+    if (await onAgain(direction)) onWords("");
   };
   return (
     <div className={`stage-again${className ? ` ${className}` : ""}`} id={id} role="group" aria-label={t("{name}'s reply again, just like that or with one change", { name })} {...data}>
@@ -102,7 +106,7 @@ export function AgainSheet({
           autoComplete="off"
           disabled={busy}
           onChange={(e) => {
-            setWords(e.target.value);
+            onWords(e.target.value);
             onEdit?.();
           }}
           onKeyDown={(e) => {
