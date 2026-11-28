@@ -17,13 +17,13 @@
  *  - paid: nobody paid for it.
  *
  * The lines all of After Dark holds (a partner who can't say yes, a babysitter, looking younger than eighteen) are one
- * shared list (lib/adult/never-lines.ts), read here and by checkAdultText alike; the rows below are Step in's own, wider.
+ * shared list (lib/never-lines.ts), read here and by checkAdultText alike; the rows below are Step in's own, wider.
  *
  * Deliberately wide: it refuses "my mother called" and "like a kid in a candy store" along with what it's for, and
  * says which word it was so the line can be said another way. A missed line is worse than a refused one here.
  * Whole words and phrases on the normalised text; pure and client-safe.
  */
-import { NEVER_ROWS } from "./never-lines";
+import { NEVER_ROWS } from "../never-lines";
 
 export type StepInNeverWhy = "family" | "young" | "school" | "babysitter" | "cant_say_no" | "paid";
 /** Which line a text crosses, and the word or phrase of ours it matched (one of this file's own, safe to say back). */

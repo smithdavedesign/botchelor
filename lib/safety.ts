@@ -10,7 +10,7 @@ import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
 import { escapeRegExp } from "./text";
-import { neverLine } from "./adult/never-lines";
+import { neverLine } from "./never-lines";
 
 // The reasons, the past-PG test and what a refused sheet is told live apart from the lists (lib/safety-reasons.ts), so
 // browser code can use them without this file; everything here is the server's.
@@ -599,7 +599,7 @@ export function excludedTheme(text: string): ExcludedTheme | null {
  * and no real, identifiable people.
  */
 /**
- * `never: false` leaves out the never-list (lib/adult/never-lines.ts), which is After Dark's: the PG show's own guard
+ * `never: false` leaves out the never-list (lib/never-lines.ts), which is After Dark's: the PG show's own guard
  * (lib/narration.ts ageGuard) borrows this check for its minor terms, and on a PG date a nanny, someone who nearly
  * passed out from nerves or "you can't leave yet, dessert's coming" are ordinary comedy.
  */
@@ -624,7 +624,7 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
       }
       const theme = excludedTheme(text);
       if (theme) return { ok: false, reason: theme === "school" || theme === "age_play" ? "minor" : "sexual", field, theme };
-      // The never-list After Dark shares with Step in (lib/adult/never-lines.ts): a partner who can't say yes, a
+      // The never-list After Dark shares with Step in (lib/never-lines.ts): a partner who can't say yes, a
       // babysitter, looking younger than eighteen.
       const never = opts.never === false ? null : neverLine(text);
       if (never) return never.why === "cant_say_no" ? { ok: false, reason: "sexual", field, theme: "non_consent" } : { ok: false, reason: "minor", field, ...(never.why === "babysitter" ? { theme: "age_play" as const } : {}) };

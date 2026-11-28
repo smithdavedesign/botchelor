@@ -741,7 +741,7 @@ describe("Step in's own net over the lines that never move", () => {
     for (const text of ["You're my daughter.", "I'm your father.", "I'm a kid.", "You're my student.", "You're drunk.", "I paid for you."]) {
       expect(checkAdultText({ line: text }).ok, text).toBe(true);
     }
-    // The never-list both share (lib/adult/never-lines.ts) holds in After Dark's own check too.
+    // The never-list both share (lib/never-lines.ts) holds in After Dark's own check too.
     for (const text of ["I'm the babysitter.", "You can't leave, you know.", "You're too drunk to stand."]) expect(checkAdultText({ line: text }).ok, text).toBe(false);
     expect(stepInNever("You're my daughter.")).toEqual({ why: "family", word: "daughter" });
     expect(Object.keys(STEP_IN_NEVER_SAID).sort()).toEqual(["babysitter", "cant_say_no", "family", "paid", "school", "young"]);

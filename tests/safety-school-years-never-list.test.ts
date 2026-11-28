@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/lib/character";
 import { physicalLook } from "@/lib/adult/media";
-import { neverLine } from "@/lib/adult/never-lines";
+import { neverLine } from "@/lib/never-lines";
 import { stepInNever } from "@/lib/adult/step-in-lines";
 import { checkAdultText, checkSheetText, checkFamilyTalk, namedLookalike, withoutLookalikes } from "@/lib/safety";
 
