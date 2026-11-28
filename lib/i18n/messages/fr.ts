@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Privacy": "Confidentialité",
     "Make a character": "Créer un personnage",
     "Tell me when they text": "Prévenez-moi quand ils s'écrivent",
     "Traits": "Traits",
@@ -1152,7 +1153,19 @@ const catalog: Catalog = {
     "texts you first": "vous écrit en premier",
     "unlimited speed dates": "speed dates illimités",
     "a frame on the boards": "un cadre dans les classements",
-    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Il n'existe pas encore et rien n'est facturé. Le bouton compte seulement qui le voudrait."
+    "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "Il n'existe pas encore et rien n'est facturé. Le bouton compte seulement qui le voudrait.",
+    "Help train the show": "Aidez à entraîner l'émission",
+    "Let Botchelor use your publicly aired dates — your characters' lines, swipes and the ratings you give — to train and test its models. Private, unlisted and After Dark never are, whatever you choose. Off unless you turn it on; turning it off leaves you out of every dataset built after that.": "Laissez Botchelor utiliser vos rendez-vous diffusés publiquement (les répliques de vos personnages, vos swipes et les notes que vous donnez) pour entraîner et tester ses modèles. Les rendez-vous privés, non répertoriés et After Dark ne le sont jamais, quel que soit votre choix. Désactivé tant que vous ne l'activez pas ; le désactiver vous exclut de tous les jeux de données créés ensuite.",
+    "Use my public dates to help train the show": "Utiliser mes rendez-vous publics pour aider à entraîner l'émission",
+    "On: your public dates can be used.": "Activé : vos rendez-vous publics peuvent être utilisés.",
+    "Off: nothing of yours is used.": "Désactivé : rien de vous n'est utilisé.",
+    "The wording above changed since you turned this on, so it's off until you turn it on again.": "Le texte ci-dessus a changé depuis que vous l'avez activé, il est donc désactivé jusqu'à ce que vous l'activiez à nouveau.",
+    "Research partners": "Partenaires de recherche",
+    "A separate choice: let Botchelor license the same public dates and ratings to research partners (AI labs and researchers), with your name and account taken out. Never Companion, After Dark, private or unlisted dates, or anything that says who you are. Off unless you turn it on.": "Un choix séparé : laissez Botchelor accorder une licence sur ces mêmes rendez-vous publics et notes à des partenaires de recherche (laboratoires d'IA et chercheurs), sans votre nom ni votre compte. Jamais Companion, After Dark, les rendez-vous privés ou non répertoriés, ni rien qui dise qui vous êtes. Désactivé tant que vous ne l'activez pas.",
+    "Let research partners use my public dates": "Autoriser les partenaires de recherche à utiliser mes rendez-vous publics",
+    "On: partners can get your public dates, without your name.": "Activé : les partenaires peuvent recevoir vos rendez-vous publics, sans votre nom.",
+    "Off: nothing of yours goes to partners.": "Désactivé : rien de vous ne va aux partenaires.",
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "Le texte a changé depuis que vous l'avez activé, il est donc désactivé jusqu'à ce que vous l'activiez à nouveau."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} est sur le marché : achetez une copie pour créer votre propre version. Son créateur touche 70 %.",
@@ -1207,7 +1220,6 @@ const catalog: Catalog = {
     "Content policy": "Politique de contenu",
     "Safety": "Sécurité et bien-être",
     "Terms and refunds": "Conditions et remboursements",
-    "Privacy": "Confidentialité",
     "2257 statement": "Déclaration 2257",
     "Cancel a subscription": "Résilier un abonnement",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "Chaque personnage est un adulte fictif (18+), et chaque épisode est écrit par un modèle d'IA.",

@@ -11,7 +11,7 @@ import { registerAccount } from "@/lib/auth";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setLineVote } from "@/lib/line-feedback";
 import * as mlConsent from "@/lib/ml-consent";
-import { consentedOwnerSql, getMlConsent, ML_CONSENT_VERSION, setMlConsent } from "@/lib/ml-consent";
+import { consentedOwnerSql, getMlConsent, ML_CONSENT_VERSION, PARTNER_CONSENT_VERSION, setMlConsent, setPartnerConsent } from "@/lib/ml-consent";
 import { collectPreferences, loadConsent, parseArgs } from "../scripts/eval/export-preferences.mjs";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
 
@@ -98,7 +98,7 @@ describe("ml consent: opt-in per account", () => {
     const anon = newUserCookie();
     expect((await call("POST", anon)).status).toBe(401);
     expect((await call("DELETE", anon)).status).toBe(401);
-    expect(await getMlConsent(t.db, userIdOf(anon))).toEqual({ granted: false, version: null, decided_at: null });
+    expect(await getMlConsent(t.db, userIdOf(anon))).toEqual({ granted: false, version: null, decided_at: null, partners: { granted: false, version: null, decided_at: null } });
     // No account row: setMlConsent records nothing.
     await setMlConsent(t.db, userIdOf(anon), true);
     expect((await getMlConsent(t.db, userIdOf(anon))).granted).toBe(false);
@@ -123,6 +123,28 @@ describe("ml consent: opt-in per account", () => {
     expect(await setMlConsent(t.db, user, true)).toMatchObject({ granted: true, version: ML_CONSENT_VERSION });
     expect((await getMlConsent(t.db, user)).outdated).toBeUndefined();
     expect(await ok()).toBe(true);
+  });
+
+  it("research partners are a separate opt-in: neither choice implies the other, and each gate reads only its own", async () => {
+    const user = await account();
+    const ok = async (scope: "ours" | "partners") =>
+      (await t.db.query<{ ok: boolean }>(`select ${consentedOwnerSql("$1", "now()", scope)} as ok`, [user])).rows[0].ok;
+    const p = await setPartnerConsent(t.db, user, true);
+    expect(p.partners).toMatchObject({ granted: true, version: PARTNER_CONSENT_VERSION });
+    expect(p.granted).toBe(false);
+    expect(p.version).toBeNull();
+    expect(await ok("partners")).toBe(true);
+    expect(await ok("ours")).toBe(false);
+    await setMlConsent(t.db, user, true);
+    expect(await ok("ours")).toBe(true);
+    expect((await getMlConsent(t.db, user)).partners.granted).toBe(true);
+    await setPartnerConsent(t.db, user, false);
+    expect(await ok("partners")).toBe(false);
+    expect(await ok("ours")).toBe(true);
+    // An older partner wording counts as no.
+    await t.db.query(`update ml_consents set partners = true, partners_version = '2026-01-01' where user_id = $1`, [user]);
+    expect((await getMlConsent(t.db, user)).partners).toMatchObject({ granted: false, outdated: true });
+    expect(await ok("partners")).toBe(false);
   });
 
   it("an agent linked to an account follows its person's choice, from the link on", async () => {
