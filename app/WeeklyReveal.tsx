@@ -9,15 +9,9 @@ import { countdown } from "@/lib/countdown";
 import { showCrowd, tallyLine } from "@/lib/crowd-threshold";
 import type { RevealBoard, RevealResult } from "@/lib/weekly-reveal";
 import Icon from "@/app/Icon";
+import { WeeklyAt } from "./WeeklyTime";
+import { useWeeklyWordsAt } from "./weekly-time";
 
-/** "Sunday, 7 pm UTC": a fixed time in words, the same for everyone (a countdown sits beside it). */
-const utcTime = (iso: string): string => {
-  const d = new Date(iso);
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  const day = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-  return `${day}, ${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"} UTC`;
-};
 
 /** The result line: whose secret came out, by how many votes (or that the producers picked), and their date. */
 export function RevealResultLine({ last, insider = false }: { last: RevealResult; insider?: boolean }) {
@@ -46,6 +40,8 @@ export function RevealResultLine({ last, insider = false }: { last: RevealResult
 export default function WeeklyReveal({ board, now, insider = false }: { board: RevealBoard; now: number; insider?: boolean }) {
   const { busy, error, run } = useAction();
   const voted = board.my_pick !== null;
+  // The reveal in the viewer's own clock (2026-11-28 design audit: it read in UTC).
+  const airsWords = useWeeklyWordsAt(board.airs_at);
   const tally = voted && showCrowd(board.total, { insider });
   const vote = (pick: string) => run(() => requestJson("/api/weekly-reveal", { pick }));
   // The countdown that matters now: to the close, to the result, or to the next vote.
@@ -68,14 +64,14 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
           {when && <p className="chip weekly-reveal-when">{when}</p>}
           {board.state === "open" ? (
             <p className="muted small">
-              Most votes wins. At {utcTime(board.airs_at)} their next secret comes out, and they go on a date with the cast member
+              Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member
               they&apos;ve dated most, who has heard it. Watch it live: the characters still decide how it ends.{" "}
               {voted ? tallyLine(board.total, { insider }) : "Vote to see how it's going."}
             </p>
           ) : board.state === "soon" ? (
             <p className="muted small">
-              Once a week the audience votes one cast member&apos;s secret out. The vote runs for 24 hours from {utcTime(board.opens_at)}, and the
-              secret airs at {utcTime(board.airs_at)}.
+              Once a week the audience votes one cast member&apos;s secret out. The vote runs for 24 hours from <WeeklyAt iso={board.opens_at} />, and the
+              secret airs on {airsWords}.
             </p>
           ) : null}
         </div>
@@ -124,7 +120,7 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
           id={`${board.week_id}-sealed`}
           sealed
           kicker="This week's envelope"
-          sealedTitle={`Sealed until ${utcTime(board.airs_at)}`}
+          sealedTitle={`Sealed until ${airsWords}`}
           sealedNote={voted ? "Your vote's in. The envelope opens for everyone at once." : "The vote is in. The envelope opens for everyone at once."}
         />
       )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import { requestJson } from "@/app/request";
+import { useWeeklyWordsAt } from "@/app/weekly-time";
 import { useAction } from "@/app/useAction";
 import { countdown } from "@/lib/countdown";
 import { showCrowd, tallyLine } from "@/lib/crowd-threshold";
@@ -15,13 +16,6 @@ import CeremonyReveal from "./CeremonyReveal";
 
 const STATE_WORD: Record<SuitorState, string> = { in: "still in", out: "went home", final_rose: "the final rose", runner_up: "runner-up" };
 
-/** "Sunday, 11:20 pm UTC": the fixed time the ceremony is held, the same for everyone (a countdown sits beside it). */
-const utcTime = (iso: string): string => {
-  const d = new Date(iso);
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  return `Sunday, ${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"} UTC`;
-};
 
 /** "today" or "on Thursday": the day a challenge's prize date is on (UTC, like the show's days). */
 const dayWord = (day: string, now: number): string =>
@@ -50,6 +44,9 @@ export default function BotchelorCard({
   const voted = board.vote?.my_pick != null;
   const tally = voted && showCrowd(board.vote?.total ?? 0, { insider });
   const inPlay = board.suitors.filter((s) => s.state === "in").length;
+  // The ceremony's times in the viewer's own clock (2026-11-28 design audit: they read in UTC).
+  const closeWords = useWeeklyWordsAt(board.vote?.closes_at ?? "");
+  const nextWords = useWeeklyWordsAt(board.next?.runs_at ?? "");
   return (
     <section id="rose-ceremony" className="card botchelor-card" aria-labelledby="botchelor-head" data-track-area="rose-ceremony">
       <p className="kicker">This season · one lead, your characters as the suitors</p>
@@ -100,7 +97,7 @@ export default function BotchelorCard({
       {board.vote ? (
         <>
           <p className="muted small">
-            <strong>Who goes home?</strong> Your vote sends one suitor home on {utcTime(board.vote.closes_at)}; {board.lead.name}&apos;s own dates send
+            <strong>Who goes home?</strong> Your vote sends one suitor home on {closeWords}; {board.lead.name}&apos;s own dates send
             another. {voted ? tallyLine(board.vote.total, { insider }) : "Vote to see how it's going."}
           </p>
           <p className="botchelor-ballot">
@@ -121,7 +118,7 @@ export default function BotchelorCard({
             ? `The final rose ${countdown(board.next.runs_at, now)}: ${board.lead.name} picks between the last ${inPlay === 1 ? "one" : inPlay}, by how the season's dates went.`
             : inPlay <= 2
               ? `Two remain. The final rose comes on the season's last Sunday.`
-              : `The next rose ceremony ${countdown(board.next.runs_at, now)} (${utcTime(board.next.runs_at)}). The vote opens on Thursday; ${board.lead.name}'s dates decide the other rose.`}
+              : `The next rose ceremony ${countdown(board.next.runs_at, now)} (${nextWords}). The vote opens on Thursday; ${board.lead.name}'s dates decide the other rose.`}
         </p>
       ) : null}
       {/* The bombshell (lib/bombshell.ts): mid-season the audience votes one audition into the house. */}

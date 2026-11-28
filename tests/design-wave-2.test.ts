@@ -122,7 +122,7 @@ describe("the envelope", () => {
   it("Sunday's reveal seals the envelope once the vote closes, and opens it once the secret is out", () => {
     const closed = html(createElement(WeeklyReveal, { board: board({ state: "closed", total: 9 }), now: Date.parse("2026-11-22T19:05:00Z") }));
     expect(closed).toContain('data-state="sealed"');
-    expect(closed).toContain("Sealed until Sunday, 7:20 pm UTC");
+    expect(closed).toContain("Sealed until Sunday at 19:20 UTC");
     const out = html(createElement(WeeklyReveal, { board: board({ state: "soon", last }), now: Date.parse("2026-11-16T12:00:00Z") }));
     expect(out).toContain('data-state="open"');
     expect(text(out)).toContain("Sable's secret is out");

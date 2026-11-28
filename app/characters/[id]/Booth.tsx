@@ -11,7 +11,8 @@ type Line = { line: string; episode_id: string | null; at: string };
 function timecode(seed: string): string {
   const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const two = (n: number) => String(n).padStart(2, "0");
-  return `00:${two(h % 60)}:${two((h >> 6) % 60)}:${two((h >> 12) % 24)}`;
+  // Unsigned shifts: the hash runs to 2^32, and a signed one turned it negative ("00:04:-20:-21", 2026-11-28 audit).
+  return `00:${two(h % 60)}:${two((h >>> 6) % 60)}:${two((h >>> 12) % 24)}`;
 }
 
 /**

@@ -288,6 +288,18 @@
   .agents-shelf > .agents-cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Four across, an open card's tool line had no room left for its summary ("Start he…"): it drops under the name,
+     two lines at most, as it does on a phone (app/ux/agents-footer.css). */
+  .agents-shelf .agents-tool > summary {
+    flex-wrap: wrap;
+  }
+  .agents-shelf .agents-tool-summary {
+    display: -webkit-box;
+    flex-basis: 100%;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
 /* ---------------- Gateway pass 1: /pricing ---------------- */

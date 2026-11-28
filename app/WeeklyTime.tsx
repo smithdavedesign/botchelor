@@ -1,6 +1,6 @@
 "use client";
 
-import { useWeeklyWords } from "./weekly-time";
+import { useWeeklyWords, useWeeklyWordsAt } from "./weekly-time";
 
 /**
  * A weekly moment of the show in a server page's words (app/weekly-time.ts): "Monday at 00:00 UTC" as sent, then the
@@ -9,4 +9,9 @@ import { useWeeklyWords } from "./weekly-time";
  */
 export default function WeeklyTime({ weekday, hour = 0, minute = 0 }: { weekday: number; hour?: number; minute?: number }) {
   return <>{useWeeklyWords(weekday, hour, minute)}</>;
+}
+
+/** The same for a moment sent as an ISO time ("Sunday at 3:20 PM" in the viewer's clock once the page is up). */
+export function WeeklyAt({ iso }: { iso: string }) {
+  return <>{useWeeklyWordsAt(iso)}</>;
 }
