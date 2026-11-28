@@ -27,11 +27,16 @@ jobs:
       matrix:
         language: [javascript-typescript, actions, python]
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      - uses: github/codeql-action/analyze@v4
+          # The tests never run in production: their HTML-stripping helpers only compare text, and flagging them as
+          # sanitizers buried the real alerts (all 12 open on 2026-11-28 were in tests/ or local scripts).
+          config: |
+            paths-ignore:
+              - tests
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: /language:${{ matrix.language }}

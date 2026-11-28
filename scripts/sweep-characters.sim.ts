@@ -81,7 +81,7 @@ it("reports saved characters today's checks would refuse", async () => {
   });
   const byReason = new Map<string, number>();
   for (const h of hits) byReason.set(h.why.reason, (byReason.get(h.why.reason) ?? 0) + 1);
-  const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\s+/g, " ").slice(0, 120);
+  const cell = (s: string) => s.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\s+/g, " ").slice(0, 120);
   const lines = [
     `# Characters saved before ${before} that today's checks would refuse`,
     "",
