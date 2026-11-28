@@ -223,7 +223,7 @@ export async function newsletterBudget(db: Db, env: Env = process.env): Promise<
     [SEND_KINDS.confirm, SEND_KINDS.letter],
   );
   // The daily cap's count leaves out the house's alerts inside their reserve (lib/email.ts).
-  const used = { ours: 0, letters: 0, ...rows[0], total: await everydaySendsToday(db, env) };
+  const used = { ...(rows[0] ?? { ours: 0, letters: 0 }), total: await everydaySendsToday(db, env) };
   const confirms = Math.max(0, Math.min(cap - used.ours, emailDailyCap(env) - used.total));
   return { confirms, letters: Math.max(0, Math.min(confirms, cap - Math.ceil(cap / 4) - used.letters)) };
 }
