@@ -8,12 +8,15 @@ import { setDbForTests, type Db } from "@/lib/db";
 import {
   claimPaidDate,
   DATE_START_LIMITS,
+  dateStartAllLimits,
+  DEFAULT_DATE_START_SPILL_PER_DAY,
   SHARED_NETWORK_FACTOR,
   DEFAULT_PAID_DATES_PER_DAY,
   overLimit,
   paidDatesPerDay,
   paidDatesToday,
   pruneRateHits,
+  SHOW_FULL_TODAY,
   visitorKey,
 } from "@/lib/limits";
 import { getModel, ModelError, setFrontierModelForTests, setModelForTests } from "@/lib/model";
@@ -94,6 +97,28 @@ describe("starting dates is limited per visitor, not per cookie", () => {
     expect(rows[0].key).toBe(visitorKey(new Headers({ "x-forwarded-for": "203.0.113.7" })));
     await pruneRateHits(t.db, new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
     expect(await t.count("rate_hits")).toBe(0);
+  });
+
+  it("and across everyone: fresh addresses stop at the paid cap plus the spill, before a date is taken", async () => {
+    vi.stubEnv("FRONTIER_DAILY_DATE_CAP", "2");
+    vi.stubEnv("DATE_START_SPILL_PER_DAY", "2");
+    expect(dateStartAllLimits()).toEqual({ perHour: 1, perDay: 4 });
+    expect((await startDateFrom("203.0.113.7")).status).toBe(200);
+    const full = await startDateFrom("198.51.100.9");
+    expect(full.status).toBe(429);
+    expect(await full.json()).toEqual(SHOW_FULL_TODAY);
+    // The refused start wrote no hit of its own, so a refusal never eats into the next hour.
+    const { rows } = await t.db.query<{ n: number }>("select count(*)::int as n from rate_hits where bucket = 'date_start_all'");
+    expect(rows[0].n).toBe(1);
+    // An in-process call (MCP, the house) carries no address and keeps its own caps.
+    expect((await startDateFrom(null)).status).toBe(200);
+  });
+
+  it("sizes the across-everyone cap from the paid cap and DATE_START_SPILL_PER_DAY, a quarter of it an hour", () => {
+    expect(dateStartAllLimits({})).toEqual({ perHour: 100, perDay: DEFAULT_PAID_DATES_PER_DAY + DEFAULT_DATE_START_SPILL_PER_DAY });
+    expect(dateStartAllLimits({ FRONTIER_DAILY_DATE_CAP: "1000", DATE_START_SPILL_PER_DAY: "500" })).toEqual({ perHour: 375, perDay: 1500 });
+    expect(dateStartAllLimits({ DATE_START_SPILL_PER_DAY: "lots" })).toEqual(dateStartAllLimits({}));
+    expect(dateStartAllLimits({ FRONTIER_DAILY_DATE_CAP: "0", DATE_START_SPILL_PER_DAY: "0" })).toEqual({ perHour: 1, perDay: 0 });
   });
 
   it("counts an hour and a day window", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
@@ -118,11 +118,11 @@ export default function HomeClip({ loopSrc, posterSrc, width, height, watchHref,
           {/* On the stage, the playing clip is itself the way in (app/ux/front.css shows it on a phone only). The caption's
               button is the way for a keyboard or a screen reader, so this one is for a finger alone. */}
           {stage && state === "playing" && (
-            <Link className="home-clip-tap" href={watchHref} prefetch={false} tabIndex={-1} aria-hidden="true" data-track={`${track}-watch`} data-track-where="home_phone" onClick={leaving}>
+            <IntentLink className="home-clip-tap" href={watchHref} prefetch={false} tabIndex={-1} aria-hidden="true" data-track={`${track}-watch`} data-track-where="home_phone" onClick={leaving}>
               <span className="home-clip-tap-cue">
                 <Icon name="play" /> {t("Watch")}
               </span>
-            </Link>
+            </IntentLink>
           )}
           {state === "still" && (
             <button type="button" className="home-clip-play" onClick={tapPlay} aria-label={t("Play the clip")} data-track={`${track}-play`}>
@@ -134,9 +134,9 @@ export default function HomeClip({ loopSrc, posterSrc, width, height, watchHref,
       <figcaption className="home-clip-cap">
         <span className="home-clip-kicker">{kicker ?? t("A real date from the show")}</span>
         <span className="home-clip-who">{caption}</span>
-        <Link className="button-ghost home-clip-watch" href={watchHref} data-track={`${track}-watch`} onClick={counting ? leaving : undefined}>
+        <IntentLink className="button-ghost home-clip-watch" href={watchHref} data-track={`${track}-watch`} onClick={counting ? leaving : undefined}>
           <Icon name="play" /> {watchLabel ?? t("Watch the whole date")}
-        </Link>
+        </IntentLink>
       </figcaption>
     </figure>
   );

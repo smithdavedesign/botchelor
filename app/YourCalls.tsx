@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import { english, type T } from "@/lib/i18n/translate";
 import BoardName from "./BoardName";
 import { fillNodes } from "./fillNodes";
@@ -50,7 +50,7 @@ export function CallsLine({
       {open && (
         <>
           {" · "}
-          {href ? <Link href={href}>{record.streak >= 2 ? `${t("keep it going: {open}", { open })} →` : `${open} →`}</Link> : open}
+          {href ? <IntentLink href={href}>{record.streak >= 2 ? `${t("keep it going: {open}", { open })} →` : `${open} →`}</IntentLink> : open}
         </>
       )}
       {nameless && record.right > 0 && (
@@ -109,7 +109,7 @@ export function CallersBoardPanel({ board, nameless = false, insider = false, t 
         <h2 id="best-callers">{t("Best callers this week")}</h2>
         <p className="calls-line">
           <span aria-hidden="true">🔮</span> {fillNodes(t("{call} and your name goes up here."), { call: <strong>{t("Call the ending before a date airs")}</strong> })}{" "}
-          <Link href="/calls#open-calls">{t("Tonight's open calls")} →</Link>
+          <IntentLink href="/calls#open-calls">{t("Tonight's open calls")} →</IntentLink>
         </p>
         {board.my_rank && <p className="muted small">{t("You're number {rank} this week. The list shows once {n} callers have put a name up.", { rank: board.my_rank, n: BOARD_NAMED_MIN })}</p>}
         {nameless && board.my_rank && <BoardName folded />}

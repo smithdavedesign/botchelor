@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import IntentLink from "@/app/IntentLink";
 import { useEffect, useState } from "react";
 import Icon from "@/app/Icon";
 import When from "./When";
@@ -48,13 +48,13 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
       <li key="season">
         <Icon name="clapper" />{" "}
         {fillNodes(t("Season {number} ({label}) is over: {recap}", { number: card.season.number, label: card.season.label }), {
-          recap: <Link href={card.season.path}>{t("watch the recap")}</Link>,
+          recap: <IntentLink href={card.season.path}>{t("watch the recap")}</IntentLink>,
         })}
       </li>
     ),
     card.aired > 0 && (
       <li key="aired">
-        <span aria-hidden="true">📺</span> <Link href="/watch#latest">{card.aired === 1 ? t("1 date aired") : t("{n} dates aired", { n: card.aired })}</Link>
+        <span aria-hidden="true">📺</span> <IntentLink href="/watch#latest">{card.aired === 1 ? t("1 date aired") : t("{n} dates aired", { n: card.aired })}</IntentLink>
       </li>
     ),
     card.twist && (
@@ -63,9 +63,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         {fillNodes(t("This week on Botchelor: {twist} — {link}"), {
           twist: <strong>{card.twist.label}</strong>,
           link: (
-            <Link href="/watch#this-week" data-track="since-this-week">
+            <IntentLink href="/watch#this-week" data-track="since-this-week">
               {t("see what's on")}
-            </Link>
+            </IntentLink>
           ),
         })}
       </li>
@@ -74,9 +74,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
       <li key="story">
         <span aria-hidden="true">🎬</span> {card.story.previously} <strong>{card.story.tonight}</strong>{" "}
         {card.story.vote && (
-          <Link href="/vote" data-track="since-story">
+          <IntentLink href="/vote" data-track="since-story">
             {t("Vote")}
-          </Link>
+          </IntentLink>
         )}
       </li>
     ),
@@ -84,18 +84,18 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
       <li key="chat">
         <span aria-hidden="true">📱</span>{" "}
         {fillNodes(t("Leaked from the cast group chat: {name} {text}"), { name: <strong>{card.chat.name}</strong>, text: <em>“{card.chat.text}”</em> })}{" "}
-        <Link href="/reunion#cast-chat" data-track="cast-chat" data-track-where="since">
+        <IntentLink href="/reunion#cast-chat" data-track="cast-chat" data-track-where="since">
           {card.chat.more > 0 ? t("read the other {n}", { n: card.chat.more }) : t("read it")}
-        </Link>
+        </IntentLink>
       </li>
     ),
     card.house && (
       <li key="house">
         <span aria-hidden="true">🏠</span>{" "}
         {fillNodes(t("In the house, {who}: {name} {text}", { who: card.house.who }), { name: <strong>{card.house.name}</strong>, text: <em>“{card.house.text}”</em> })}{" "}
-        <Link href={card.house.path} data-track="house-scene" data-track-where="since">
+        <IntentLink href={card.house.path} data-track="house-scene" data-track-where="since">
           {t("hear the rest")}
-        </Link>
+        </IntentLink>
       </li>
     ),
     card.situation && (
@@ -103,7 +103,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         <span aria-hidden="true">{card.situation.icon}</span>{" "}
         {fillNodes(t("The viewers picked {title}: {link}"), {
           title: <strong>{card.situation.title}</strong>,
-          link: <Link href={card.situation.room_path}>{t("watch how it went")}</Link>,
+          link: <IntentLink href={card.situation.room_path}>{t("watch how it went")}</IntentLink>,
         })}
       </li>
     ),
@@ -111,7 +111,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
       <li key="diary">
         <span aria-hidden="true">📹</span>{" "}
         {fillNodes(t("{name}, after the date with {partner}: {line}", { name: card.diary.name, partner: card.diary.partner }), { line: <em>“{card.diary.line}”</em> })}{" "}
-        <Link href={card.diary.episode_path}>{t("watch it")}</Link>
+        <IntentLink href={card.diary.episode_path}>{t("watch it")}</IntentLink>
       </li>
     ),
     card.secret && (
@@ -121,9 +121,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
           secret: <em>{card.secret.secret.charAt(0).toLowerCase() + card.secret.secret.slice(1)}</em>,
         })}{" "}
         {card.secret.own ? (
-          <Link href={card.secret.own.episode_path}>{t("See the date")}</Link>
+          <IntentLink href={card.secret.own.episode_path}>{t("See the date")}</IntentLink>
         ) : (
-          <Link href={`/characters/${card.secret.character_id}#secrets`}>{t("See their secrets")}</Link>
+          <IntentLink href={`/characters/${card.secret.character_id}#secrets`}>{t("See their secrets")}</IntentLink>
         )}
       </li>
     ),
@@ -132,9 +132,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         <span aria-hidden="true">💫</span>{" "}
         {fillNodes(t("{couple} are now {label}", { label: STAGE_WORDS.includes(m.label) ? t(m.label) : m.label }), {
           couple: (
-            <Link href={`/couples/${m.lo}/${m.hi}`}>
+            <IntentLink href={`/couples/${m.lo}/${m.hi}`}>
               {m.a} &amp; {m.b}
-            </Link>
+            </IntentLink>
           ),
         })}
         {m.following && <span className="chip">{t("You follow")}</span>}
@@ -145,11 +145,11 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         <span aria-hidden="true">🌙</span>{" "}
         {fillNodes(t("{couple} left their overnight date together: {link}"), {
           couple: (
-            <Link href={`/couples/${o.lo}/${o.hi}`}>
+            <IntentLink href={`/couples/${o.lo}/${o.hi}`}>
               {o.a} &amp; {o.b}
-            </Link>
+            </IntentLink>
           ),
-          link: <Link href={o.episode_path}>{t("watch it")}</Link>,
+          link: <IntentLink href={o.episode_path}>{t("watch it")}</IntentLink>,
         })}
       </li>
     )),
@@ -163,7 +163,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         <span aria-hidden="true">🏅</span>{" "}
         {fillNodes(
           card.backing.aired === 1 ? t("Your cast pick {name} went on 1 date") : t("Your cast pick {name} went on {n} dates", { n: card.backing.aired }),
-          { name: <Link href={`/characters/${card.backing.character_id}`}>{card.backing.name}</Link> },
+          { name: <IntentLink href={`/characters/${card.backing.character_id}`}>{card.backing.name}</IntentLink> },
         )}
       </li>
     ),
@@ -172,9 +172,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
         <span aria-hidden="true">{card.shift.shift > 0 ? "🔥" : "🧊"}</span>{" "}
         {fillNodes(t("Biggest chemistry shift this week: {couple} {shift}"), {
           couple: (
-            <Link href={`/couples/${card.shift.lo}/${card.shift.hi}`}>
+            <IntentLink href={`/couples/${card.shift.lo}/${card.shift.hi}`}>
               {card.shift.a} &amp; {card.shift.b}
-            </Link>
+            </IntentLink>
           ),
           shift: `${card.shift.shift > 0 ? "+" : "−"}${Math.abs(card.shift.shift)}`,
         })}
@@ -193,9 +193,9 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
       <ul className="show-since-list">{more > 0 ? rows.slice(0, limit) : rows}</ul>
       {more > 0 && (
         <p className="show-since-more small">
-          <Link href="/watch" data-track="since-more">
+          <IntentLink href="/watch" data-track="since-more">
             {t("{n} more from the show on Watch", { n: more })} →
-          </Link>
+          </IntentLink>
         </p>
       )}
     </>

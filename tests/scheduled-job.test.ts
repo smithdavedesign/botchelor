@@ -40,14 +40,15 @@ case "$url" in
 esac
 `,
   );
-  writeFileSync(join(dir, "date"), `#!/bin/sh\necho "$HOUR"\n`);
+  // date: the day for +%Y-%m-%d (DAILY_MOVE's), the hour for anything else.
+  writeFileSync(join(dir, "date"), `#!/bin/sh\ncase "$*" in *%Y*) echo "$DAY" ;; *) echo "$HOUR" ;; esac\n`);
   writeFileSync(join(dir, "sleep"), `#!/bin/sh\necho "sleep $1" >> "$LOG"\n`);
   for (const f of ["wget", "date", "sleep"]) chmodSync(join(dir, f), 0o755);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Runs the command at an hour; resume answers come from `resume` in order. Returns the log of calls, output and exit code. */
-function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: string } = {}) {
+function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: string; day?: string; move?: string } = {}) {
   const log = join(dir, `log-${hour}-${Math.random().toString(36).slice(2)}`);
   const resume = join(dir, `resume-${Math.random().toString(36).slice(2)}`);
   writeFileSync(log, "");
@@ -56,7 +57,7 @@ function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: 
   expect(cmd.startsWith("sh -c '") && cmd.endsWith("'")).toBe(true);
   const script = cmd.slice("sh -c '".length, -1);
   const res = spawnSync("sh", ["-c", script], {
-    env: { NODE_ENV: "test", PATH: `${dir}:/usr/bin:/bin`, CRON_SECRET: "test-secret-value", HOUR: hour, LOG: log, RESUME: resume, FAIL: o.fail ?? "", PART_ERROR: o.partError ?? "" },
+    env: { NODE_ENV: "test", PATH: `${dir}:/usr/bin:/bin`, CRON_SECRET: "test-secret-value", HOUR: hour, DAY: o.day ?? "2026-11-24", DAILY_MOVE: o.move ?? "", LOG: log, RESUME: resume, FAIL: o.fail ?? "", PART_ERROR: o.partError ?? "" },
     encoding: "utf8",
   });
   const calls = readFileSync(log, "utf8")
@@ -65,6 +66,17 @@ function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: 
     .map((l) => l.replace("https://", "").replace("/api/jobs/", " "));
   return { calls, out: res.stdout, code: res.status };
 }
+
+describe("both apps' health checks", () => {
+  it("give a busy instance 10 s, six times over, before calling it unhealthy (2026-11-25 audit, SCL-3)", () => {
+    for (const spec of [".do/show.yaml", ".do/app.yaml"]) {
+      const text = readFileSync(spec, "utf8");
+      const block = text.slice(text.indexOf("health_check:"), text.indexOf("health_check:") + 200);
+      expect(Number(/timeout_seconds: (\d+)/.exec(block)?.[1]), spec).toBeGreaterThanOrEqual(10);
+      expect(Number(/failure_threshold: (\d+)/.exec(block)?.[1]), spec).toBeGreaterThanOrEqual(6);
+    }
+  });
+});
 
 describe("the scheduled job's command", () => {
   it("never waits idle and never names the secret itself", () => {
@@ -105,6 +117,24 @@ describe("the scheduled job's command", () => {
     const busy = runAt("20", { resume: ['{"ok":true,"resumed":"show"}', '{"ok":true,"resumed":"people"}', '{"ok":true,"resumed":"growth"}'] });
     expect(busy.calls.filter((c) => c.includes("part=resume"))).toHaveLength(2);
     expect(busy.calls.at(-1)).toBe("ad.botchelor.com showcase-check");
+  });
+
+  it("on the day DAILY_MOVE names, the daily job runs at its hour instead, with no resume pass before it", () => {
+    const move = { day: "2026-11-25", move: "2026-11-25:21" };
+    const daily = ["botchelor.com daily?part=upkeep", "botchelor.com daily?part=show", "botchelor.com daily?part=people", "botchelor.com daily?part=growth"];
+    // 16:20 that day: the lobby and the showcase check only.
+    expect(runAt("16", move).calls).toEqual(["botchelor.com lobby", "ad.botchelor.com showcase-check"]);
+    // 17:20-20:20: no resume pass either (the day's window opened at 16:00 with nothing run, so it would run the parts).
+    for (const h of ["17", "20"]) expect(runAt(h, move).calls).toEqual(["botchelor.com lobby", "ad.botchelor.com showcase-check"]);
+    // 21:20: the parts and After Dark's daily job; 22:20 on: the resume pass as usual.
+    const moved = runAt("21", move);
+    expect(moved.calls.filter((c) => c.includes("part=") || c.includes("after-dark-daily"))).toEqual([...daily, "ad.botchelor.com after-dark-daily"]);
+    expect(moved.code).toBe(0);
+    expect(runAt("22", move).calls).toEqual(["botchelor.com lobby", "botchelor.com daily?part=resume", "ad.botchelor.com showcase-check"]);
+    // Any other day it's ignored, and a value that isn't "YYYY-MM-DD:HH" never moves anything.
+    expect(runAt("16", { day: "2026-11-26", move: "2026-11-25:21" }).calls).toContain("botchelor.com daily?part=upkeep");
+    expect(runAt("16", { day: "2026-11-25", move: "2026-11-25:9pm" }).calls).toContain("botchelor.com daily?part=upkeep");
+    expect(runAt("03", { day: "2026-11-25", move: "2026-11-25:21" }).calls).toEqual(["botchelor.com lobby", "ad.botchelor.com showcase-check"]);
   });
 
   it("a failed call says so and fails the run, and the calls after it still go", () => {

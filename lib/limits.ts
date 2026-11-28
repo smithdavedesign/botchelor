@@ -58,8 +58,22 @@ export const SOCIAL_PROPOSE_LIMITS = { perHour: 20, perDay: 20 };
  * had 5 across the whole site; a person trying a few taken handles stays well under.
  */
 export const REGISTER_LIMITS = { perHour: 10, perDay: 20 };
-/** Paid-model dates a day unless FRONTIER_DAILY_DATE_CAP says otherwise: about $4–11 at Haiku's 4–11¢ a date. */
+/** Paid-model dates a day unless FRONTIER_DAILY_DATE_CAP says otherwise: about $1.40–1.80 at Haiku 5.5's ~1.4–1.8¢ a date. */
 export const DEFAULT_PAID_DATES_PER_DAY = 100;
+/**
+ * Web dates across everyone (2026-11-25 audit, SCL-6). Past the paid cap a date runs on the free model's key, which
+ * either bills per token (about 5–7¢ a date at gemini-3.5-flash-lite's list price) or runs out its daily quota for
+ * everyone, and the per-address limits above don't stop a crowd of fresh cookies and addresses. So the day's web dates
+ * stop at the paid cap plus DATE_START_SPILL_PER_DAY on the free model (this default, about $15–21 at list price), and
+ * at most a quarter of that in any hour, so a launch-day crowd spreads over the day instead of spending it by noon.
+ * Raising FRONTIER_DAILY_DATE_CAP raises this with it. In-process calls (MCP, the house) carry no address and keep
+ * their own caps.
+ */
+export const DEFAULT_DATE_START_SPILL_PER_DAY = 300;
+export const SHOW_FULL_TODAY = {
+  error: "show_full_today",
+  message: "The show is fully booked for now. Try again later, or watch the dates already on air.",
+} as const;
 /** How long a rate-limit row is kept (the longest window plus a margin). */
 const RATE_HIT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -230,6 +244,15 @@ export function paidDatesPerDay(env: Record<string, string | undefined> = proces
   const raw = env.FRONTIER_DAILY_DATE_CAP?.trim();
   const n = raw ? Number(raw) : NaN;
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_PAID_DATES_PER_DAY;
+}
+
+/** The across-everyone cap on web date starts (DEFAULT_DATE_START_SPILL_PER_DAY): the paid cap plus the spill. */
+export function dateStartAllLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  const raw = env.DATE_START_SPILL_PER_DAY?.trim();
+  const n = raw ? Number(raw) : NaN;
+  const spill = Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_DATE_START_SPILL_PER_DAY;
+  const perDay = paidDatesPerDay(env) + spill;
+  return { perHour: Math.max(1, Math.ceil(perDay / 4)), perDay };
 }
 
 const utcDay = (now: Date) => now.toISOString().slice(0, 10);

@@ -215,7 +215,10 @@ describe("a premiere Sunday (runSundayPremiere, from the hourly lobby job)", () 
     // After the room's last phase, the next Sunday's takes its place.
     expect(await nextPremiere(t.db, DEC(6, 23, 10), ENV)).toMatchObject({ sunday: "2026-12-13", state: "scheduled", suitor: null });
 
-    // Held until the room's decision (the database's clock: its start is still ahead), by the pass and by anything else.
+    // Held until the room's decision, by the pass and by anything else. The hold reads the database's clock, which is the
+    // real one, so the start is put ahead of it here (QA-3, 2026-11-25 audit: a fixed 2026-12-06 start made this fail
+    // for every CI run from that evening on).
+    await t.db.query(`update watch_parties set starts_at = now() + interval '10 minutes' where id = $1`, [room.id]);
     expect(await airIfDue(t.db, room.episode_id, ENV)).toBeNull();
     expect(await runSundayPremiere(t.db, DEC(6, 23, 2), ENV)).toBeNull();
     // Past the decision (its start moved into the database's past, as the clock would): the next pass airs it.
