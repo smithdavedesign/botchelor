@@ -4174,6 +4174,12 @@ ran until the viewer tired of it, with nothing to play for and nothing that ever
   scene's row; nothing a person wrote. They go with the scene when it's deleted.
 - **What it costs:** one small call a reply in a roleplay until its story is complete, a few hundredths of a cent.
 - **Not built:** a score, a round limit, anything that ends a scene by itself, and beats for a person's own roleplay.
+- **The same in the show's companion** (2026-11-28; David: "so it isn't a jarring change from sfw to the after
+  dark"): the pure story logic is `lib/scene-story.ts`, the sheet's keeping and its things `lib/scene-sheet.ts`, and the
+  dots, the ending and the "Where things stand" fold `app/stage/Story.tsx` and `app/stage/SheetFold.tsx`, which Step in
+  now builds on with its own `ad-si-…` classes and `data-step-in-…` names, so nothing here looks or works differently.
+  What the reader and the sheet's read are told stays After Dark's own (`storyMessages`, `trackerMessages`); the show's
+  are PG (docs/companions.md "A goal, an ending and where things stand, the same as Step in").
 
 **Proof:** `tests/after-dark-step-in-story.test.ts`.
 

@@ -889,6 +889,63 @@ P3's "PG selfies with the face reference" (Still to build, below).
   newest}`). Over MCP: not offered (judgement call: an agent can't see a picture, and they're paid).
 - Tests: `tests/companion-picture.test.ts` (the picture model and its check faked).
 
+## A goal, an ending and where things stand, the same as Step in (built 2026-11-28)
+
+David, 2026-11-24: "the products should feel the same so it isn't a jarring change from sfw to the after dark". After
+Dark's Step in has had a goal and an ending for a roleplay (2026-11-23) and a continuity sheet, "Where things stand"
+(2026-11-24). The companion has both now, from one shared kit, so someone who crosses to Step in finds the same dots,
+the same ending and the same fold in the same places.
+
+- **The shared kit:** `lib/scene-story.ts` (what's kept of a story, `mergeBeats`: beats only ever ticked, one at most
+  a reading; `storyView`; the reader's question, `storyQuestion`) and `lib/scene-sheet.ts` (a sheet's line,
+  `NOT_A_THING`, what's kept with the turn it's good as of and the sheet before it, `sheetKit`; a line's things and the
+  word each is known by, `head`). The UI is `app/stage/Story.tsx` (`StoryLine`, `StoryHere`, `StoryEnding`,
+  `useStoryReading`) and `app/stage/SheetFold.tsx`; each page names its own classes and data attributes (Step in keeps
+  `ad-si-…` and `data-step-in-…`; the show's are `stage-…`, laid out in `app/ux/stage.css`, and `data-companion-…`).
+  Step in builds on it with no change in what it does. The show never imports After Dark's code
+  (`tests/adult-imports.test.ts`).
+- **The goal:** in a scene playing one of the show's roleplays (each has a scene card, `lib/roleplays.ts`), under the
+  roleplay's line: the card's want for the person's side, told to them ("You want to prove it's all guesswork…"), and a
+  dot a beat. One written for the scene has no card: no goal, no dots, as before.
+- **How far it's got** (`lib/companion-story.ts`, `readCompanionStory`): once a reply has landed the page asks
+  (`POST /api/companion/:id/story`): one small call, shown the card's beats (the person as "the person") and the
+  scene's lines, answering which beats have happened on the page, under the show's own line ("a roleplay scene … on a
+  PG dating show"; Step in's says adult fiction; the question itself is the same). At most one reading a reply, none
+  before the person has written a line in the scene or while the thread is paused; free, and never counted against
+  their replies. One beat at most a reading, the earliest named, so the story takes at least as many of their lines
+  as it has beats. The beats themselves are never shown. **The writer's prompt is unchanged by the story.**
+- **The dots under the newest reply** (`StoryHere`, at the end of the row with ‹ › · Continue · ↻ Again…), the new
+  one marked for five seconds and said to a screen reader; pressed, the goal and the count in words.
+- **The ending:** once every beat has played, a card above the composer: **Bring it to a close** (one last reply on
+  `SHOW_CLOSE_CUE`: land it, nothing new, no question, PG; then back to texting, as 📱 Text goes) or **Keep going**
+  (remembered for that scene on this device, `bz_companion_keep_going`). `POST /api/companion/:id {action: "close"}`
+  is one reply, counted like Continue; with no model, nothing is written and the scene stays.
+- **Where things stand** (`lib/companion-sheet.ts`, `lib/companion-scene-reads.ts`): in any scene, a fold under the
+  roleplay's line, "🧭 Where things stand", closed until it's opened (then `GET /api/companion/:id/tracker`). The
+  show's lines are its own and PG: **Where you are** (the place and the spot in it), **When**, **Who else is here**,
+  **Said and agreed** (a plan, a promise, a name), **Within reach** (things, each with where it is). Never clothes,
+  bodies, looks or moods: that's Step in's sheet.
+  - **Read after every reply** (`companionTrack`, the first thing `companionAfterReply` does past the response,
+    before the thread's memory): one small call, shown the sheet so far and only the lines since it was read. The
+    answer is settled by code, whatever the model wrote (`settleShowSheet`): nothing about clothes or bodies on any
+    line, nobody in "where", nobody and nothing new that neither the lines nor the sheet mention, never the two of them
+    under "who", and what the sheet had that no line touched stays where it was; each line then held to the show's PG
+    line and the crisis list. Kept only if that reply is still the newest, and only over the sheet the read started
+    from (a line they corrected meanwhile is theirs).
+  - **Said to the writer** in the turn its reply answers (`showTrackerCue`, appended to the last user turn of
+    `companionMessages`), never in the system prompt, which stays byte-identical from reply to reply so the
+    provider's prompt cache holds. "Keep to it…; don't recite any of it."
+  - **Drawn again, flipped, a new scene:** the sheet is kept with the reply it was read at and the one before it, so a
+    reply drawn again is told how things stood before the one it replaces. Story and sheet are both kept with the id of
+    the scene's 🎭 line (`companion_threads.story`, `.tracker`), so a new scene starts both afresh.
+  - **Theirs to correct:** each line has Change; `PUT /api/companion/:id/tracker {when: "…"}`. Their words get what a
+    message gets first (`screenLine`: the self-harm protocol pauses the thread, under-18 closes it, the PG line is a 422
+    `refused`); braces or more than 160 characters are a 422 `invalid_tracker`.
+  - **`COMPANION_TRACKER=0`** stops the reads and the cue (the sheets kept stay).
+- **Which model:** both reads are on the show's cheap path (`lib/companion-reader.ts`): the companions' writer on a
+  20-second leash with no retry, else the show's free model; never After Dark's. A few hundredths of a cent a reply.
+- Tests: `tests/companion-story.test.ts` (scripted models); Step in's own are unchanged.
+
 ## Ideas for what to say (built 2026-11-24)
 
 After Dark's Step in has had them since 2026-11-23 (`lib/adult/step-in-ideas.ts`, row 5 of

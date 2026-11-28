@@ -19,6 +19,10 @@ import { AgainSheet, Draws } from "@/app/stage/Again";
 import { BondChip, BondReached } from "@/app/stage/Bond";
 import MomentPicture, { useWhileDrawing } from "@/app/stage/MomentPicture";
 import { besidePicture } from "@/lib/moment-picture";
+import SheetFold from "@/app/stage/SheetFold";
+import { StoryEnding, StoryHere, StoryLine, useStoryReading, type StageKit } from "@/app/stage/Story";
+import { SHOW_SHEET_FIELDS, SHOW_SHEET_LABELS } from "@/lib/companion-sheet";
+import type { SceneStory } from "@/lib/scene-story";
 import { redrawChoicesFor, type RedrawDirection } from "@/lib/redraw";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
@@ -71,6 +75,14 @@ function untilReset(iso: string, now = Date.now(), t: T = english): string {
 
 /** You, on the stage across from them. */
 const YOU: CharacterRef = { id: "you", name: "You", house: false, hue: 210, portrait: null };
+
+/**
+ * The story's goal and dots, the ending, and "Where things stand" (app/stage/Story.tsx, app/stage/SheetFold.tsx): the
+ * same pieces as After Dark's Step in, under the stage kit's own classes (app/ux/stage.css) and the show's data names.
+ */
+const STAGE: StageKit = { cls: "stage", data: "companion" };
+/** "Keep going", remembered for the scene on this device so the ending isn't offered again under every reply. */
+const KEEP_GOING_KEY = "bz_companion_keep_going";
 
 const MARK: Record<NonNullable<CompanionMessageView["marker"]> | "notice", string> = { scene: "🎭", texting: "📱", notice: "🤖" };
 
@@ -643,6 +655,17 @@ export default function CompanionChat({
   }
 
   /**
+   * The roleplay's story has played its last beat and they asked for an ending ({action: "close"}): one last reply that
+   * lands it, then back to texting. Counted like any reply. Keep going is always there instead.
+   */
+  async function closeStory() {
+    if (busy) return;
+    setContinuing(true);
+    await post({ action: "close" });
+    setContinuing(false);
+  }
+
+  /**
    * The newest reply drawn again, just like that or with one change ("↻ Again…": lib/redraw.ts, the same choices as
    * After Dark's Step in). One reply, like any other; the one it replaces is kept to flip back to (‹ ›). A refusal (their
    * own words are held to what a line of theirs is) is said by the box, which stays open to change them.
@@ -728,6 +751,14 @@ export default function CompanionChat({
   const typing = busy && (pending !== null || waitingOnThem || opening || continuing);
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
   const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);
+  // The roleplay's story (lib/companion-story.ts): read for the newest reply once it has landed and nothing else is
+  // going on, at most once a reply (free, never counted); the view takes what comes back.
+  const storyDue = view.scene && view.story?.due && !paused && !busy && !typing ? (newest?.id ?? null) : null;
+  const threadId = view.id;
+  const takeStory = useMemo(() => (story: SceneStory) => setView((v) => (v.id === threadId ? { ...v, story } : v)), [threadId]);
+  useStoryReading(`/api/companion/${encodeURIComponent(threadId)}/story`, storyDue, takeStory);
+  // The scene's own line (its 🎭 marker): what "Keep going" is remembered against.
+  const sceneLine = view.scene && since >= 0 ? shown[since].id : null;
 
   // The reply the ideas are wanted for: the newest, when it's the character's and has no menu of its own, while they
   // could write next (not paused, not out of replies, not on a call).
@@ -1032,6 +1063,29 @@ export default function CompanionChat({
           {view.roleplay.you_play ? ` · ${t("You're {you}, {name} is {them}", { you: view.roleplay.you_play, name: first, them: view.roleplay.they_play ?? "" })}` : ""}
         </p>
       )}
+      {view.scene && (
+        <div className="companion-scene-notes">
+          {/* What their side of the roleplay wants, and how far its story has got (app/stage/Story.tsx), as in Step in. */}
+          <StoryLine story={view.story ?? null} kit={STAGE} />
+          {/* Where things stand (lib/companion-sheet.ts): kept after every reply, each line theirs to correct. Keyed by
+              the scene, so a new one starts with the fold closed and asks again. */}
+          <SheetFold
+            key={sceneLine ?? "scene"}
+            kit={STAGE}
+            path={`/api/companion/${encodeURIComponent(view.id)}/tracker`}
+            fields={SHOW_SHEET_FIELDS}
+            labels={{ where: t(SHOW_SHEET_LABELS.where), when: t(SHOW_SHEET_LABELS.when), who: t(SHOW_SHEET_LABELS.who), said: t(SHOW_SHEET_LABELS.said), around: t(SHOW_SHEET_LABELS.around) }}
+            live={!paused}
+            onCrisis={(help) => {
+              setCrisis(help);
+              setView((v) => ({ ...v, paused: true }));
+            }}
+            onBody={(d) => {
+              if (d.view) setView(d.view as CompanionThreadView);
+            }}
+          />
+        </div>
+      )}
 
       <div className="companion-scroll" ref={scroller} hidden={picking && !view.scene}>
         <ol className="chat-thread companion-thread" aria-live="polite">
@@ -1286,6 +1340,8 @@ export default function CompanionChat({
                   ↻ {t("Again…")}
                 </button>
               )}
+              {/* The story's dots again, where they're reading (app/stage/Story.tsx StoryHere, as in Step in). */}
+              {view.scene && <StoryHere story={view.story ?? null} kit={STAGE} />}
             </p>
           )}
           {underReply && !outOfReplies && againOpen && (
@@ -1400,6 +1456,10 @@ export default function CompanionChat({
         </div>
       )}
 
+      {/* The story has played its last beat: an ending is offered (one last reply, then back to texting), never forced. */}
+      {view.scene && sceneLine && !paused && !outOfReplies && !typing && (
+        <StoryEnding story={view.story ?? null} sceneId={sceneLine} name={first} busy={busy} onClose={() => void closeStory()} kit={STAGE} keepKey={KEEP_GOING_KEY} />
+      )}
       {/* Not while a scene is being picked (C14): Send under the picker sent a text mid-choice. */}
       {!paused && !outOfReplies && !(picking && !view.scene) && (
         <form className="companion-composer" onSubmit={send}>
