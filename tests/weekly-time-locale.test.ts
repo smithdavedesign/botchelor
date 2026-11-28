@@ -38,7 +38,7 @@ describe("weekly times in the site's language", () => {
   });
 
   it("a page in German paints the German words first", () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: "de", messages: {} as never }, createElement(WeeklyTime, { weekday: 1, hour: 0, minute: 0 })));
+    const html = renderToStaticMarkup(createElement(I18nProvider, { locale: "de", messages: {}, children: createElement(WeeklyTime, { weekday: 1, hour: 0, minute: 0 }) }));
     expect(html).toBe("Montag 00:00 UTC");
     const en = renderToStaticMarkup(createElement(WeeklyTime, { weekday: 1, hour: 0, minute: 0 }));
     expect(en).toBe("Monday at 00:00 UTC");
