@@ -32,6 +32,7 @@ export default function HomeOpen({
   lede,
   box,
   clip,
+  text = null,
   onStage = false,
   t = english,
 }: {
@@ -46,6 +47,8 @@ export default function HomeOpen({
   box: ReactNode | null;
   /** The day's clip in its phone (app/HomeClip.tsx), or the show's own loop on a day without one. */
   clip: ReactNode | null;
+  /** A cast member texting the visitor first (app/companion/IncomingText.tsx), beside the clip; null while companions are closed to guests. */
+  text?: ReactNode | null;
   /** On a phone, the clip stands on the stage with the cast either side (lib/home-open.ts homePhoneClipOn). */
   onStage?: boolean;
 }) {
@@ -100,7 +103,12 @@ export default function HomeOpen({
             )}
             <p className="home-open-fine">{t("Fictional characters only, no real people. Every date is written by AI.")}</p>
           </div>
-          {clip && <div className="home-open-clip">{clip}</div>}
+          {clip && (
+            <div className={`home-open-clip${text ? " has-text" : ""}`}>
+              {clip}
+              {text}
+            </div>
+          )}
         </div>
       </section>
       {/* The stage's night, run on under the next section (front.css .home-open-tail). */}

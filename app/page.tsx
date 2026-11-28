@@ -59,12 +59,21 @@ import { dareBoard } from "@/lib/dares";
 import { situationBoard } from "@/lib/situations";
 import { revealBoard } from "@/lib/weekly-reveal";
 import { getProfileName } from "@/lib/people";
-import { forViewer, shared } from "@/lib/shared-cache";
+import { forViewer, shared, sharedStale } from "@/lib/shared-cache";
 import { clipCaption, homeExpressBoxOn, homeHeroClipOn, latestHomeClip } from "@/lib/home-clip";
 import HomeClip from "./HomeClip";
 import { PROMO } from "@/lib/promo-videos";
 import HomeExpressBox from "./HomeExpressBox";
 import HomeOpen from "./HomeOpen";
+import ThreeWays from "./ThreeWays";
+import StudioStrip from "./StudioStrip";
+import { studioStrip } from "@/lib/studio-strip";
+import { afterDarkDoor } from "@/lib/after-dark-door";
+import { planLink, planPrice } from "@/lib/paid-plans";
+import IncomingText from "@/app/companion/IncomingText";
+import TalkButton from "@/app/companion/TalkButton";
+import { companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
+import { companionPreview } from "@/lib/companion-preview";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
@@ -132,6 +141,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // The viewer's own cards and the show's boards, all at once (2026-11-04 performance audit: one after another they were
   // eleven database round trips in a row, ~70 ms each from New York to the database in Oregon).
   const myCharactersP = db && viewerId ? listMyCharacters(db, viewerId) : Promise.resolve<Awaited<ReturnType<typeof listMyCharacters>>>([]);
+  // A cast member texting a stranger first, beside the clip (app/companion/IncomingText.tsx): the same character and
+  // lines /companion's phone types (the same cached copy), while anyone may try a few replies without an account.
+  // The best Studio pictures (lib/studio-strip.ts) for a stranger's three ways in and the strip under them.
+  const picturesP = myCharactersP.then((mine) => (mine.length ? [] : shared("home:studio", () => studioStrip(conn, { limit: 10 })).catch(() => [])));
+  const textP = myCharactersP.then((mine) => (mine.length || !companionGuestsOpen() ? null : sharedStale("companion:phone", () => companionPreview(conn), 10 * 60_000).catch(() => null)));
   const profileNameP = db && viewerId ? getProfileName(db, viewerId).catch(() => null) : Promise.resolve(null);
   // A returning visitor sees what happened first (J4); a first visit is unchanged.
   const sinceP: Promise<[Awaited<ReturnType<typeof sinceYouWereHere>>, number]> = myCharactersP.then((mine) =>
@@ -222,6 +236,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const creator = myCharacters.length > 0;
   // Open casting: a stranger's hero says who their character's first date is with; an owner's hero is unchanged.
   const casting = creator ? null : await castingP;
+  const incoming = creator ? null : await textP;
+  const pictures = creator ? [] : await picturesP;
+  const door = creator ? false : await afterDarkDoor(conn).catch(() => false);
   // A stranger's hero plays the day's clip when there is a fresh one (lib/home-clip.ts); otherwise it is what it was.
   const clip = creator ? null : clipRow;
   // The sentence box under the headline, for a visitor with no character, while one-sentence create is on.
@@ -304,6 +321,13 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           onStage={open.stage}
           t={t}
           box={expressBox ? <HomeExpressBox /> : null}
+          text={
+            incoming ? (
+              <IncomingText id={incoming.id} name={incoming.name} hue={incoming.hue} portrait={incoming.portrait} lines={incoming.lines.slice(0, 2)} className="is-home">
+                <TalkButton characterId={incoming.id} name={incoming.name.split(/\s+/)[0]} label={t("Text back")} className="button small" track="home-text-back" />
+              </IncomingText>
+            ) : null
+          }
           clip={
             clip ? (
               <HomeClip loopSrc={clip.loop_src} posterSrc={clip.poster_src} width={clip.width} height={clip.height} watchHref={clip.watch_href} caption={clipCaption(clip, t)} home={{ stage: open.stage }} />
@@ -500,6 +524,15 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             {t("I called “disaster” on the last one. I'm calling it again. I'm always calling it.")}
           </span>
         </p>
+        <ThreeWays
+          door={door}
+          t={t}
+          companion={{ open: companionOpen(), price: planLink("companion") ? planPrice("companion") : null }}
+          texter={incoming}
+          cast={onSeason}
+          pictures={pictures}
+        />
+        {pictures.length >= 4 && <StudioStrip pictures={pictures} t={t} />}
         {/* The questions and the way in again, on the same stage (2026-11-28 gateway review, item 4): the page ends in the
             show's night, not on plain white. */}
         <section className="faq">

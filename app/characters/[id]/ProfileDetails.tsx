@@ -1,6 +1,8 @@
 import { promptLabel, SAMPLE_LINES, type CharacterExtras } from "@/lib/extras";
 import { kindLabel, kindName } from "@/lib/kinds";
 import { tellRows } from "@/lib/tell-lines";
+import type { ReactNode } from "react";
+import IncomingText from "@/app/companion/IncomingText";
 import { english, type T } from "@/lib/i18n/translate";
 
 function Facts({ rows }: { rows: [string, string | undefined][] }) {
@@ -27,12 +29,18 @@ export default function ProfileDetails({
   owner = false,
   name = "",
   pronouns = null,
+  hello = null,
   t = english,
 }: {
   extras: CharacterExtras;
   owner?: boolean;
   name?: string;
   pronouns?: string | null;
+  /**
+   * Their face, for "How they say hello" as a text arriving from them (the 2026-11-28 showcase pass), and the way to
+   * answer it when this viewer may text them (a Reply button, or a sign-in link); null: no button.
+   */
+  hello?: { id: string; hue: number | null; portrait: string | null; reply: ReactNode | null } | null;
   /** The page's language (docs/i18n.md). */
   t?: T;
 }) {
@@ -84,8 +92,13 @@ export default function ProfileDetails({
       {(e.lines && Object.keys(e.lines).length > 0) || e.never_says?.length ? (
         <>
           <h3 className="section">{t("In their own words")}</h3>
+          {hello && e.lines?.hello && (
+            <IncomingText id={hello.id} name={name} hue={hello.hue} portrait={hello.portrait} lines={[e.lines.hello]} meta={t("How they say hello")} className="is-light profile-hello">
+              {hello.reply}
+            </IncomingText>
+          )}
           <div className="profile-prompts">
-            {SAMPLE_LINES.filter((l) => e.lines?.[l.id]).map((l) => (
+            {SAMPLE_LINES.filter((l) => e.lines?.[l.id] && !(hello && l.id === "hello")).map((l) => (
               <figure key={l.id} className="profile-prompt">
                 <figcaption>{l.label}</figcaption>
                 <blockquote>{e.lines![l.id]}</blockquote>

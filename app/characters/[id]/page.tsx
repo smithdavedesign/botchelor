@@ -32,6 +32,8 @@ import { getDatingProfile } from "@/lib/dating";
 import { hasExtras, moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
 import ProfileDetails from "./ProfileDetails";
+import StudioStrip from "@/app/StudioStrip";
+import { studioStrip } from "@/lib/studio-strip";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { isShowDate } from "@/lib/show-spoilers";
 import { ensureAgentHandle } from "@/lib/agent-handle";
@@ -359,6 +361,10 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       : Promise.resolve(null);
   // Their profile photos: PG Studio pictures their owner pinned (lib/studio/profile-photos.ts).
   const photosP = profilePhotos(db, id);
+  // Their published Studio pictures anyone may see (lib/studio-strip.ts; the 2026-11-28 showcase pass): the strip.
+  // Their hello clip (lib/cast-intros.ts), read beside the rest rather than after it.
+  const introP = introOf(db, c.id);
+  const stripP = c.private ? Promise.resolve([]) : shared(`studio-strip:${id}`, () => studioStrip(db, { characterId: id, limit: 12 })).catch(() => []);
   // Their show kit (lib/show-shots.ts): the reveal, the rose, the confessional and the six faces drawn so far.
   const shotsP = shotsFor(db, [id]).then((s) => s[id] ?? null).catch(() => null);
   // Their own After Dark pictures of them, as blurred teasers: the owner's page only.
@@ -473,6 +479,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     isOwner && !c.house && viewerId ? placeMenu(db, viewerId).catch(() => null) : Promise.resolve(null),
     lifeP,
   ]);
+  const stripPictures = await stripP;
   const week = thisWeek(c.id, c.this_week);
   // The People tab: for their owner always (to add to it), for anyone else when there's someone in it.
   const peopleTab = Boolean(
@@ -608,7 +615,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const tipCount = await tipCountP;
   const listing = await listingP;
   const leadWords = leading ? (leading.phase === "season" ? t("This season's lead") : t("{month}'s lead", { month: leading.month })) : null;
-  const intro = await introOf(db, c.id);
+  const intro = await introP;
   // The contestant card (the visual pop audit, 2026-11-20). Behind it, the place of their latest aired date (the record's
   // first page has it; a later page asks once), else the stage; the face, their portrait at the card's size.
   const lastVenue =
@@ -1064,7 +1071,27 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      {hasExtras(shownExtras) && <ProfileDetails t={t} extras={shownExtras} owner={ratings.is_owner} name={c.name} pronouns={c.pronouns} />}
+      {hasExtras(shownExtras) && (
+        <ProfileDetails
+          t={t}
+          extras={shownExtras}
+          owner={ratings.is_owner}
+          name={c.name}
+          pronouns={c.pronouns}
+          hello={{
+            id: c.id,
+            hue: c.hue,
+            portrait: faceSrc,
+            reply: !text ? null : text.signIn ? (
+              <Link className="button secondary small" href={text.signIn} data-track="hello-reply-signin" data-track-from="character">
+                {t("Reply")}
+              </Link>
+            ) : (
+              <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Reply")} className="button small" track="hello-reply" />
+            ),
+          }}
+        />
+      )}
 
       {life && (life.entries.length > 0 || life.goals.length > 0 || life.days.length > 0 || (isOwner && !c.house)) && (
         <LifePanel characterId={c.id} name={shortName(c.name)} owner={isOwner} entries={life.entries} fields={life.fields} asks={life.asks} goals={life.goals} days={life.days} shifts={life.shifts} extensions={life.extensions} features={life.features} />
@@ -1084,6 +1111,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           <AiTag />
         </section>
       )}
+      <StudioStrip pictures={stripPictures} name={shortName(c.name)} t={t} />
       {booth.length > 0 && <Booth name={shortName(c.name)} shot={shots?.confessional ?? null} lines={booth} />}
       {/* Their show kit (lib/show-shots.ts): the premiere reveal, the rose, the confessional and the faces a date shows. */}
       {shots && (
