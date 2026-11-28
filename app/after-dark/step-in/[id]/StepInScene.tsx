@@ -6,13 +6,12 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import CharacterName from "@/app/CharacterName";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import Icon from "@/app/Icon";
+import { AgainSheet, Draws } from "@/app/stage/Again";
 import type { HardNos, Intensity } from "@/lib/adult/limits";
 import type { StepInPictureState } from "@/lib/adult/step-in-picture";
 import {
   IDEA_TONE_LABELS,
   placeInSentence,
-  REDRAW_PRESETS,
-  REDRAW_TEXT_MAX,
   STEP_IN_LINE_MAX,
   STEP_IN_STARTERS,
   STEP_IN_TAGLINE,
@@ -23,6 +22,7 @@ import {
   type StepInSceneView,
 } from "@/lib/adult/step-in-shared";
 import type { CrisisResources } from "@/lib/crisis";
+import { redrawChoicesFor } from "@/lib/redraw";
 import type { FaceKit } from "@/lib/face-kit-shared";
 import { storyParagraphs, storySegments } from "@/lib/story-reply";
 import Limits from "../../[a]/[b]/Limits";
@@ -192,10 +192,9 @@ export default function StepInScene({
   // A note was waiting here when the page arrived: now it's been seen (./StepInNotes.tsx).
   useNoteSeen(initial.id, initial.notes.waiting);
   const [canCall, setCanCall] = useState(false);
-  // "↻ Again…" under the newest reply: whether its directions are showing, the viewer's own words for one, and why
-  // the last one asked for was refused.
+  // "↻ Again…" under the newest reply (app/stage/Again.tsx, the show's companion's too): whether its choices are
+  // showing, and why the last one asked for was refused.
   const [again, setAgain] = useState(false);
-  const [ownWords, setOwnWords] = useState("");
   const [againError, setAgainError] = useState<string | null>(null);
   // The lines that were here when the page arrived: only a reply that comes after them is read aloud by itself.
   const seen = useRef(new Set(initial.messages.map((m) => m.id)));
@@ -332,7 +331,7 @@ export default function StepInScene({
         setCrisis(help);
         // Nothing they said was kept, so it doesn't stay in the box either.
         if (body.action === "send") setText("");
-        else if (body.action === "regenerate") setOwnWords("");
+        else if (body.action === "regenerate") setAgain(false);
         return false;
       }
       if (!res.ok || data?.replied === false) {
@@ -351,16 +350,21 @@ export default function StepInScene({
   }
 
   /**
-   * The newest reply drawn again with one change (lib/adult/step-in-shared.ts REDRAW_PRESETS, or their own few words).
-   * One reply, like any other draw; the one it replaces is kept to flip back to. A direction that's refused (their own
-   * words are held to what a line of theirs is) says why by its box and stays there to change.
+   * The newest reply drawn again, just like that or with one change (lib/redraw.ts: a chip, or their own few words; the
+   * writer is told lib/adult/step-in-shared.ts REDRAW_PRESETS's After Dark wording). One reply, like any other draw; the
+   * one it replaces is kept to flip back to. A direction that's refused (their own words are held to what a line of
+   * theirs is) says why by its box and stays there to change.
    */
-  async function redraw(direction: RedrawDirection) {
-    const words = direction.text?.trim() ?? "";
-    if (direction.text !== undefined && !words) return;
+  async function redraw(direction: RedrawDirection | null): Promise<boolean> {
+    const words = direction?.text?.trim() ?? "";
+    if (direction?.text !== undefined && !words) return false;
     setAgainError(null);
-    const went = await act({ action: "regenerate", direction: { ...(direction.preset ? { preset: direction.preset } : {}), ...(words ? { text: words } : {}) } }, setAgainError);
+    const went = await act(
+      direction ? { action: "regenerate", direction: { ...(direction.preset ? { preset: direction.preset } : {}), ...(words ? { text: words } : {}) } } : { action: "regenerate" },
+      setAgainError,
+    );
     if (went) setAgain(false);
+    return went;
   }
 
   // Come by one click, with nothing said yet: the character opens the scene, once. The address drops its ?open=1 first
@@ -431,7 +435,6 @@ export default function StepInScene({
   const newest = last?.id ?? null;
   useEffect(() => {
     setAgain(false);
-    setOwnWords("");
     setAgainError(null);
   }, [newest]);
   // A reply that was said out loud (a call's, or Talk's) is already all talk.
@@ -548,19 +551,9 @@ export default function StepInScene({
           </p>
         )}
         {live && last?.role === "character" && !waiting && (
-          <p className="ad-si-under" data-step-in-under>
+          <p className="ad-si-under stage-under" data-step-in-under>
             {view.draws && (
-              <span className="ad-si-draws" role="group" aria-label={`${name}'s replies to choose from`}>
-                <button type="button" className="button-ghost small" onClick={() => void act({ action: "swipe", to: "prev" })} disabled={Boolean(busy) || view.draws.showing <= 1} aria-label="The reply before">
-                  ‹
-                </button>
-                <span className="muted small">
-                  {view.draws.showing} of {view.draws.count}
-                </span>
-                <button type="button" className="button-ghost small" onClick={() => void act({ action: "swipe", to: "next" })} disabled={Boolean(busy) || view.draws.showing >= view.draws.count} aria-label="The reply after">
-                  ›
-                </button>
-              </span>
+              <Draws showing={view.draws.showing} count={view.draws.count} name={name} busy={Boolean(busy)} onFlip={(to) => void act({ action: "swipe", to })} />
             )}
             <button type="button" className="button-ghost small" onClick={() => void act({ action: "continue" })} disabled={Boolean(busy)}>
               Continue
@@ -575,49 +568,20 @@ export default function StepInScene({
             <StoryHere story={view.story} />
           </p>
         )}
-        {/* The change to ask of it: one tap on a chip draws it again that way; or a few words of their own. Plain
-            buttons and an Enter handler, never a form (the page's one form is the composer's). */}
+        {/* The change to ask of it (app/stage/Again.tsx, the show's companion's too): one tap draws it again just like
+            that, or that way; or a few words of their own. */}
         {live && last?.role === "character" && !waiting && view.can.regenerate && again && (
-          <div className="ad-si-again" id="ad-si-again" role="group" aria-label={`${name}'s reply again, with one change`} data-step-in-again>
-            <span className="muted small">Again, but:</span>
-            {REDRAW_PRESETS.filter((p) => !(spokenLast && p.id === "talk")).map((p) => (
-              <button key={p.id} type="button" className="ad-chip" disabled={Boolean(busy)} onClick={() => void redraw({ preset: p.id })} data-redraw={p.id}>
-                {p.label}
-              </button>
-            ))}
-            <span className="ad-si-again-own">
-              <label htmlFor="ad-si-again-own" className="sr-only">
-                Or say how, in your own words
-              </label>
-              <input
-                id="ad-si-again-own"
-                type="text"
-                value={ownWords}
-                maxLength={REDRAW_TEXT_MAX}
-                placeholder="or in your own words"
-                autoComplete="off"
-                disabled={Boolean(busy)}
-                onChange={(e) => {
-                  setOwnWords(e.target.value);
-                  setAgainError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  e.preventDefault();
-                  void redraw({ text: ownWords });
-                }}
-              />
-              <button type="button" className="button-ghost small" disabled={Boolean(busy) || !ownWords.trim()} onClick={() => void redraw({ text: ownWords })} data-redraw-go>
-                Go
-              </button>
-            </span>
-            <span className="muted small ad-si-again-note">It counts as one reply. The one it replaces is kept: ‹ and › flip between them.</span>
-            {againError && (
-              <span className="error small" role="alert" data-redraw-error>
-                {againError}
-              </span>
-            )}
-          </div>
+          <AgainSheet
+            id="ad-si-again"
+            className="ad-si-again"
+            name={name}
+            choices={redrawChoicesFor({ talk: !spokenLast })}
+            busy={Boolean(busy)}
+            error={againError}
+            onAgain={redraw}
+            onEdit={() => setAgainError(null)}
+            data-step-in-again
+          />
         )}
 
         {/* Something to say first: under the opening, until they've written a line of their own (never in a roleplay,

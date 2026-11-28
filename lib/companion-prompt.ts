@@ -6,6 +6,7 @@ import type { ReplyLength } from "./companion-shared";
 import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration";
 import { personaForScene, type ScenePersona } from "./persona";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
+import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { escapeRegExp } from "./text";
 
@@ -354,6 +355,49 @@ export function worldRest(args: {
  */
 export const WORLD_REST_NOTE = "(Plain words this time: leave your work, your hobbies and your sayings out of this reply.)";
 
+/**
+ * What each "↻ Again…" choice (lib/redraw.ts: the same chips as After Dark's Step in) tells the show's companion: how
+ * the reply is told, never how far it goes, and PG like every reply. `spoken`: for a reply said on a call. After Dark's
+ * wording is its own (lib/adult/step-in-shared.ts REDRAW_ASKS).
+ */
+export const SHOW_REDRAW_ASKS: Readonly<Record<RedrawPresetId, RedrawAsk>> = {
+  slower: {
+    ask: "slower: stay in this moment and let it breathe, with less happening and what does happen told more closely",
+    spoken: "slower: unhurried, staying with this moment and moving nothing on",
+  },
+  teasing: {
+    ask: "more teasing: playful and light, a little cheeky, teasing them the way two people who like each other do",
+    spoken: "more teasing: playful and light, a little cheeky, teasing them the way two people who like each other do",
+  },
+  bolder: {
+    ask: "bolder: take the lead yourself: say what you think, suggest what happens next, ask for what you'd like",
+    spoken: "bolder: take the lead and say what you'd like to do next",
+  },
+  softer: {
+    ask: "softer: warmer and more tender, gentle and careful with them",
+    spoken: "softer: warmer and more tender, gentle and careful with them",
+  },
+  shorter: {
+    ask: "shorter: about half the length, only what matters",
+    spoken: "shorter: one short sentence",
+  },
+  talk: {
+    ask: "more talk: most of it said out loud in your own voice, with only a line or two of what you do around it",
+    spoken: "a little more said: two or three sentences in your own voice",
+  },
+};
+
+/** The most of the reply being changed that its cue quotes. */
+export const REDRAW_REPLY_MAX = 600;
+
+/**
+ * The user turn that says how they asked for the last reply again ("↻ Again…" with a direction), with the reply it
+ * changes. A change to how it's told, never leave to go further: it says so, since the rules are a long way up the
+ * prompt by now.
+ */
+export const companionRedrawCue = (direction: string, reply: string): string =>
+  `(They asked you to write your last reply again with one change: ${direction}. Your last reply was: "${reply.slice(0, REDRAW_REPLY_MAX)}". Write it again that way; what they didn't ask to change can stay. Everything above still holds: keep it PG and kind, and never write what they say, do or feel.)`;
+
 /** The character's replies in a thread's turns (its bubbles in a row are one reply, with what it did), and the person's words. */
 export function repliesOf(turns: readonly PromptTurn[]): { replies: string[]; theirs: string[] } {
   const replies: string[] = [];
@@ -411,6 +455,11 @@ export function companionMessages(args: {
   passedOn?: readonly string[];
   /** The user turn the model answers when the person hasn't said anything new (the opener, a regenerate). */
   cue?: string;
+  /**
+   * "↻ Again…" with a direction (lib/redraw.ts): the change asked (SHOW_REDRAW_ASKS, and their own words, already
+   * through every check a line of theirs gets) and the reply it changes. Said once, at the end (companionRedrawCue).
+   */
+  redraw?: { direction: string; reply: string } | null;
   /** Playing a scene at one of the show's places, face to face, instead of texting. */
   scene?: PromptScene | null;
   /**
@@ -675,6 +724,7 @@ export function companionMessages(args: {
   // The model answers a user turn: the opener, or a thread whose last word was the character's, gets one.
   if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", content: args.cue ?? "(They're waiting for your reply.)" });
   if (reached.length && listed.length) messages[messages.length - 1].content += `\n\n${WORLD_REST_NOTE}`;
+  if (args.redraw) messages[messages.length - 1].content += `\n\n${companionRedrawCue(args.redraw.direction, args.redraw.reply)}`;
   return messages;
 }
 

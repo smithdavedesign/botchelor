@@ -296,6 +296,11 @@ describe("in the chat", () => {
   };
   const render = (view: CompanionThreadView) => renderToStaticMarkup(createElement(CompanionChat, { initial: view, initialCrisis: null, initialAllowance: allowance, signedIn: true }));
   const actions = (html: string) => html.slice(html.indexOf('class="companion-actions"'), html.indexOf('id="companion-line"'));
+  // The row under the newest reply (‹ 2 of 3 ›, Continue in a scene, ↻ Again…): the same as Step in's (app/stage/Again.tsx).
+  const under = (html: string) => {
+    const at = html.indexOf("data-companion-under");
+    return at < 0 ? "" : html.slice(at, html.indexOf("</p>", at));
+  };
 
   it("a story reply is prose, not a bubble: what's said and the narration around it are marked apart, and the stage shows the first thing said", () => {
     const text = 'Mara slid the menu across the bar. "You made it," she said, and tapped it twice.\n\nThe awning still dripped. "Order for both of us."';
@@ -314,25 +319,28 @@ describe("in the chat", () => {
     const stage = html.slice(html.indexOf('class="companion-stage"'), html.indexOf('class="companion-scroll"'));
     expect(stage).toContain("You made it,");
     expect(stage).not.toContain("slid the menu");
-    // In a scene, Continue is beside the composer.
-    expect(actions(html)).toContain("Continue");
+    // In a scene, Continue is under the newest reply, beside ↻ Again….
+    expect(under(html)).toContain("Continue");
+    expect(under(html)).toContain("↻ Again…");
+    expect(actions(html)).not.toContain("Continue");
   });
 
-  it("shows the draws beside Regenerate with names a screen reader can say, and Continue in the menu while texting", () => {
+  it("shows the draws beside ↻ Again… under the newest reply with names a screen reader can say, and Continue in the menu while texting", () => {
     const messages = [message({ id: "m1", role: "user", text: "Tell me something." }), message({ id: "m2", role: "character", text: "Here's the second thing." })] as unknown as CompanionThreadView["messages"];
     const html = render({ ...base, messages, draws: { count: 3, showing: 2 } });
-    const bar = actions(html);
+    const bar = under(html);
     expect(bar).toContain('aria-label="Mara&#x27;s replies to choose from"');
     expect(bar).toContain('aria-label="Show the reply before this one"');
     expect(bar).toContain('aria-label="Show the reply after this one"');
     expect(bar).toContain("2 of 3");
-    expect(bar).toContain("↻ Another reply");
+    expect(bar).toContain("↻ Again…");
+    expect(actions(html)).not.toContain("replies to choose from");
     // At either end the button that can't go further is off.
-    const atEnd = actions(render({ ...base, messages, draws: { count: 3, showing: 3 } }));
+    const atEnd = under(render({ ...base, messages, draws: { count: 3, showing: 3 } }));
     expect(atEnd).toMatch(/disabled=""[^>]*aria-label="Show the reply after this one"/);
     expect(atEnd).not.toMatch(/disabled=""[^>]*aria-label="Show the reply before this one"/);
     // One draw: no control at all.
-    expect(actions(render({ ...base, messages }))).not.toContain("replies to choose from");
+    expect(render({ ...base, messages })).not.toContain("replies to choose from");
     // Texting: Continue is in the Settings menu, not on the main surface.
     expect(bar).not.toContain("Continue");
     expect(html).toContain("Let Mara carry on");
