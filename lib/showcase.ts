@@ -595,8 +595,9 @@ export async function postMedia(
 ): Promise<{ source: ShowcaseSource; media_id: string; rating: ContentRating } | null> {
   const r = (await db.query<{ source: ShowcaseSource; media_id: string; rating: string; status: string; owner_id: string; held: boolean }>(`select source, media_id, rating, status, owner_id, held from showcase_posts where id = $1`, [postId])).rows[0];
   if (!r) return null;
-  // The show already let this viewer in (lib/auth.ts signMediaGrant): After Dark's host serves its file.
-  if (opts.granted) return { source: r.source, media_id: r.media_id, rating: ratingOf(r.rating) };
+  // The show already let this viewer in (lib/auth.ts signMediaGrant): After Dark's host serves its file. Still never a
+  // post held by a serious report or taken down: a grant minted before the hold or removal stops working at once.
+  if (opts.granted) return r.held || r.status === "removed" ? null : { source: r.source, media_id: r.media_id, rating: ratingOf(r.rating) };
   // Held by a serious report: only its creator and the moderators, until an admin looks.
   if (r.held && !v.admin && !(v.id && r.owner_id === v.id)) return null;
   const rating = ratingOf(r.rating);
