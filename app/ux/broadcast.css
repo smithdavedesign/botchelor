@@ -233,11 +233,12 @@
   background: linear-gradient(90deg, var(--on-air-red), var(--on-air-bg) 70%);
 }
 .on-air-bar.is-week {
-  /* The rest of the week it's a chip at the right, on wide screens only. */
-  left: auto;
-  right: var(--space-4);
+  /* The rest of the week it's a chip at the right, on wide screens only, in the header's own row (2026-11-28 audit:
+     hung under the header it covered the season strip's link, the swipe card and the phone card). Where the row is
+     full it wraps to a slim line of its own at the right, still in the header, so it never sits on the page. */
+  position: static;
+  margin-left: auto;
   padding: 0;
-  margin-top: var(--space-1);
   background: transparent;
 }
 .on-air-bar > strong {
@@ -282,6 +283,12 @@
   box-shadow: 0 6px 18px var(--on-air-glow);
 }
 .on-air-close {
+  /* At least 24 by 24 (WCAG 2.2 target size; it was 19 by 23). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   margin-left: var(--space-2);
   padding: 0 var(--space-1);
   border: 0;

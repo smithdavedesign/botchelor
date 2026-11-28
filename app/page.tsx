@@ -324,7 +324,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           text={
             incoming ? (
               <IncomingText id={incoming.id} name={incoming.name} hue={incoming.hue} portrait={incoming.portrait} lines={incoming.lines.slice(0, 2)} className="is-home">
-                <TalkButton characterId={incoming.id} name={incoming.name.split(/\s+/)[0]} label={t("Text back")} className="button small" track="home-text-back" />
+                <TalkButton characterId={incoming.id} name={incoming.name.split(/\s+/)[0]} label={t("Text back")} className="button-ghost small" track="home-text-back" />
               </IncomingText>
             ) : null
           }
