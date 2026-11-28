@@ -19,7 +19,9 @@ changes is the character under test.
 A run is built in memory the way the quality eval builds its dates (`lib/eval.ts`): the character's sheet and soul
 against the partner, no memory and no history. The engine decides the ending as always; the rubric judge
 (`lib/judge.ts`) scores the conversation. Nothing is written to `episodes`, nothing airs, nothing is spoiled. Free models
-only (`allowPaid` false). 3 runs a week per owner, across their characters. A run is kept in `bench_runs` (keyed by
+only (`allowPaid` false). 3 runs a week per owner, across their characters. Across everyone, at most 20 runs an hour and 100 a day
+(`BENCH_ALL_PER_HOUR`, `BENCH_ALL_PER_DAY`; past either, 429 `bench_busy`), since an owner can be a fresh agent; none
+while `BOTCHELOR_PAUSE` is on (503 `paused`). A run is kept in `bench_runs` (keyed by
 character, so deleting the character deletes them); its transcript is the owner's alone. Runs are private unless the
 owner publishes them (`publish: true`), and only published runs reach a scorecard.
 
