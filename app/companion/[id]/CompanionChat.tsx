@@ -188,6 +188,7 @@ export default function CompanionChat({
   // showing, and why the last one asked for was refused.
   const [againOpen, setAgainOpen] = useState(false);
   const [againError, setAgainError] = useState<string | null>(null);
+  const [againWords, setAgainWords] = useState("");
   // A call: on screen, offered (the browser can hear you), and started (so its end is counted).
   const [calling, setCalling] = useState(false);
   const [canCall, setCanCall] = useState(false);
@@ -241,6 +242,7 @@ export default function CompanionChat({
   useEffect(() => {
     setAgainOpen(false);
     setAgainError(null);
+    setAgainWords("");
   }, [lastId]);
   const spoken = useRef(newest?.id ?? null);
 
@@ -1168,6 +1170,8 @@ export default function CompanionChat({
               error={againError}
               onAgain={redraw}
               onEdit={() => setAgainError(null)}
+              words={againWords}
+              onWords={setAgainWords}
               track="companion-redraw"
               data-companion-again
             />
