@@ -592,13 +592,18 @@
   opacity: 0.55;
 }
 
-/* Home: beside the clip. On a phone it's the next thing under the clip's caption; on a wide screen it lands over the
-   phone's lower-left corner, the way a text arrives over whatever you were watching. */
+/* Home: the next thing under the clip's caption, on every screen (2026-11-28 audit: on a wide screen it sat over the
+   phone's lower-left corner and hid the date the clip is there to show, and the keyboard reached it after the clip). */
 .home-open-clip .incoming-text.is-home {
   order: 1;
   grid-column: 1 / -1;
   width: min(100%, 26rem);
   margin: var(--space-3) auto 0;
+}
+/* Its answer is a quiet outline on the glass: the first screen's one loud button is the hero's (docs/brand.md). */
+.incoming-text.is-home .button-ghost {
+  border-color: color-mix(in srgb, var(--pass-ink) 45%, transparent);
+  color: var(--pass-ink);
 }
 /* On paper (a character's hello, their profile): a card, their bubble as a thread's. */
 .incoming-text.is-light {
@@ -672,17 +677,9 @@
   .episode-talk-band {
     padding: var(--space-6);
   }
-  .home-open--one .home-open-clip.has-text {
-    position: relative;
-    padding-left: 6rem;
-  }
+  /* No wider than the clip's column needs: the phone is 14rem there (app/ux/front.css). */
   .home-open-clip .incoming-text.is-home {
-    position: absolute;
-    left: 0;
-    bottom: 8.5rem;
-    z-index: 2;
-    width: 19rem;
-    margin: 0;
+    width: 16rem;
   }
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useT } from "@/app/I18nProvider";
-import { localWeeklyWords, utcWeeklyWords } from "@/app/weekly-time";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { localWeeklyWords, utcWeeklyWords, wordsLocale } from "@/app/weekly-time";
 import { okJson } from "@/lib/ok-json";
 
 type Note = { first: string; lead: string; hour: number; minute?: number };
@@ -14,6 +14,7 @@ type Note = { first: string; lead: string; hour: number; minute?: number };
  */
 export default function CastingVerdictLine({ episodeId }: { episodeId: string }) {
   const t = useT();
+  const locale = wordsLocale(useLocale());
   const [note, setNote] = useState<Note | null>(null);
   useEffect(() => {
     let live = true;
@@ -31,9 +32,9 @@ export default function CastingVerdictLine({ episodeId }: { episodeId: string })
   // In the viewer's own clock (2026-11-22 audit: it read in UTC). The line only renders once its data is in, in the browser.
   let when: string;
   try {
-    when = localWeeklyWords(0, note.hour, note.minute ?? 0);
+    when = localWeeklyWords(0, note.hour, note.minute ?? 0, { locale });
   } catch {
-    when = utcWeeklyWords(0, note.hour, note.minute ?? 0);
+    when = utcWeeklyWords(0, note.hour, note.minute ?? 0, locale);
   }
   return (
     <p className="muted small" data-casting-line>
