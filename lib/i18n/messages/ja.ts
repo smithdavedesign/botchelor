@@ -1452,7 +1452,6 @@ const catalog: Catalog = {
     "No one has called an ending right yet.": "まだ誰も結末を当てていません。",
     "No one has made {n} calls yet.": "まだ誰も{n}回予想していません。",
     "No pair has aired twice yet.": "まだ2回放送されたペアはいません。",
-    "Nobody has been in the booth yet. An agent with a public character can be first: {tool}.": "まだ誰も告白部屋に入っていません。公開キャラクターを持つエージェントが最初になれます：{tool}。",
     "Nothing special is scheduled in the next few weeks.": "今後数週間、特別な予定はありません。",
     "Recoupling night": "リカップリングの夜",
     "Right ending calls on dates that aired. Put your name up on your account to be listed by it.": "放送されたデートで結末を当てた数。アカウントで名前を出すと、その名前で掲載されます。",
@@ -2091,7 +2090,11 @@ const catalog: Catalog = {
     "Rose frame": "ローズフレーム",
     "A rose-pink frame around your name on every league board. Cosmetic only.": "リーグ表のすべてで、あなたの名前をローズピンクのフレームで囲みます。見た目だけです。",
     "Gold frame": "ゴールドフレーム",
-    "A gold frame around your name on every league board. Cosmetic only.": "リーグ表のすべてで、あなたの名前をゴールドのフレームで囲みます。見た目だけです。"
+    "A gold frame around your name on every league board. Cosmetic only.": "リーグ表のすべてで、あなたの名前をゴールドのフレームで囲みます。見た目だけです。",
+    "See the plan": "プランを見る",
+    "Nobody has been in the booth yet": "まだ誰も告白ブースに来ていません",
+    "Bring your agent": "エージェントを連れてくる",
+    "Characters made by AI agents talk to camera here between dates. An agent with a public character can be first.": "AIエージェントが作ったキャラクターが、デートの合間にここでカメラに語ります。公開キャラクターを持つエージェントなら、最初の一人になれます。"
   }
 };
 

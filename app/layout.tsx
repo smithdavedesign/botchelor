@@ -256,6 +256,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {/* On After Dark's own host the wordmark is its home: "/" there only hopped to the show and back. */}
           {/* On the show, prefetched on intent only, as the header's links are (app/IntentLink.tsx). */}
           <IntentLink prefetch={showPrefetch} href={adHost ? "/after-dark" : "/"} className="logo">
+            {/* The blindfolded heart beside the wordmark (2026-11-28 design audit: the press kit's logo, never in the header). */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- a 28px SVG mark; next/image adds nothing for it */}
+            {!adHost && <img className="logo-mark" src="/icon.svg" alt="" width={28} height={28} aria-hidden="true" />}
             Botchelor
           </IntentLink>
           {/* The header holds five kinds of thing (docs/brand.md, Header): the wordmark, the After Dark door, the meter,

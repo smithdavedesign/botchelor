@@ -19,6 +19,7 @@ import type { Db } from "@/lib/db";
 import CompanionBrowser, { type CompanionFilters } from "@/app/companion/CompanionBrowser";
 import CompanionPhone from "@/app/companion/CompanionPhone";
 import TalkButton from "@/app/companion/TalkButton";
+import PlanBand from "@/app/companion/PlanBand";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
@@ -142,8 +143,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             )}
           </header>
         </Hero>
-        {/* The house cast in a ribbon for a visitor (the visual pop audit, 2026-11-20); a member's page stays their list. */}
-        <FaceRibbon />
+        <PlanBand t={t} lang={HTML_LANG[locale]} />
         {first && (
           <PhoneActionBar watch="companion-cta">
             <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
@@ -180,7 +180,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             </p>
           </header>
         </Hero>
-        <FaceRibbon />
+        <PlanBand t={t} lang={HTML_LANG[locale]} />
         <PhoneActionBar watch="companion-cta">
           <Link className="button" href="/account?next=%2Fcompanion">
             {t("Sign in to start talking")}
@@ -236,6 +236,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
           <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
         </header>
       </Hero>
+      {!allowance.unlimited && !allowance.admin && <PlanBand t={t} lang={HTML_LANG[locale]} />}
       <CompanionBrowser threads={threads} others={[...yours, ...cast]} initial={initial} />
       <p className="muted small">
         {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}

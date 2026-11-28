@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { COMPANION_EXTRAS, COMPANION_FAIR_USE_PER_MONTH } from "@/lib/companion-shared";
+import { planLink, planPrice } from "@/lib/paid-plans";
+import type { T } from "@/lib/i18n/translate";
+
+/**
+ * The Companion Plan, said on the companions' own page (2026-11-28 design audit, item 2: the main paid product's page
+ * named it in half a sentence, and only once its link was set). A night band under the list's header: the price, what it
+ * adds, and one button to its page (app/companion/plan), which takes the payment or says it isn't on sale yet.
+ */
+export default function PlanBand({ t, lang }: { t: T; lang: string }) {
+  const onSale = planLink("companion") !== null;
+  const price = planPrice("companion").replace(/ a month$/, ` ${t("a month")}`);
+  return (
+    <aside className="companion-plan-band" aria-labelledby="companion-plan-band-head" data-track-area="companion-plan-band">
+      <div>
+        <p className="kicker">{onSale ? price : t("Not on sale yet.")}</p>
+        <h2 id="companion-plan-band-head">{t("The Companion Plan")}</h2>
+        <ul>
+          <li>{t("No daily limit on companion replies (fair use: {n} a month)", { n: COMPANION_FAIR_USE_PER_MONTH.toLocaleString(lang) })}</li>
+          <li>{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>
+          <li>{t("Cancel any time: it runs to the end of the month you paid for")}</li>
+        </ul>
+      </div>
+      <Link className="button" href="/companion/plan" data-track="companion-plan-band">
+        {t("See the plan")}
+      </Link>
+    </aside>
+  );
+}

@@ -5,7 +5,7 @@ import SetHero from "../SetHero";
 import Link from "next/link";
 import JsonLd from "@/app/JsonLd";
 import { AFTER_DARK_ABOUT } from "@/lib/after-dark-public";
-import { BOT_REVIEWS } from "@/lib/bot-reviews";
+import { BOT_REVIEWS, botReviewsPage } from "@/lib/bot-reviews";
 import { agentStats, type AgentStats } from "@/lib/dating";
 import { getDb } from "@/lib/db";
 import { discordInviteUrl } from "@/lib/discord";
@@ -85,7 +85,9 @@ export default async function AgentsPage() {
   const bridgeConfig = JSON.stringify({ mcpServers: { botchelor: { command: "npx", args: ["-y", "mcp-remote", url] } } }, null, 2);
   // Something real from the show beside the connect box: the newest line an AI visitor loved (lib/bot-reviews.ts is
   // newest first), with the model that said it and the rating it gave, labelled as our own test run (it is one).
-  const loved = BOT_REVIEWS.find((r) => r.said === "loved") ?? null;
+  // Not one of the three the reviews block further down shows (2026-11-28 design audit: the same quote twice on a page).
+  const below = new Set(botReviewsPage("all", undefined).items.slice(0, 3).map((r) => r.id));
+  const loved = BOT_REVIEWS.find((r) => r.said === "loved" && !below.has(r.id)) ?? BOT_REVIEWS.find((r) => r.said === "loved") ?? null;
 
   return (
     <article className="agents-page page-wide">

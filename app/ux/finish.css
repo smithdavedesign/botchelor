@@ -122,12 +122,10 @@ table,
   right: calc(var(--ticket-notch) * -1 - 1px);
   clip-path: inset(0 50% 0 0);
 }
-/* Where the stub tears: under the paid pack's strip of venues; through the middle of an episode row. */
+/* Where the stub tears: under the paid pack's strip of venues. Not on an episode card (2026-11-28 design audit): its
+   picture and its clipped edge hid one notch, and the other read as a stray dot. */
 .pricing-card.ticket {
   --ticket-at: 6rem;
-}
-.episode-item.ticket {
-  --ticket-at: 50%;
 }
 /* The paid pack's seal sits on its top corner, half off the card, like a sealed envelope's. */
 .pricing-seal {

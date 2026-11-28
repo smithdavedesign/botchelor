@@ -67,7 +67,7 @@ export function Booth({ name, shot, lines }: { name: string; shot: string | null
           {now?.episode_id && (
             <>
               <Link href={`/episodes/${now.episode_id}`}>{t("From this date")}</Link>
-              {" · "}
+              {lines.length > 1 && " · "}
             </>
           )}
           {lines.length > 1 && (

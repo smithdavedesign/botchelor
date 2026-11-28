@@ -106,6 +106,9 @@ const homeFaq = (t: (s: string, v?: Record<string, string | number>) => string) 
  *  - Someone with a character gets the show first (docs/show-style.md: lead with tonight): the tonight band, the season
  *    banner, "Since you were here" (2026-11-01 audit, J4: lib/since.ts), then everything else as before.
  */
+/** A group label from a line's lead-in ("Free tools:" becomes "Free tools"), with any language's colon. */
+const label = (s: string) => s.replace(/\s*[:：]\s*$/, "");
+
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
   const { ref, said, bots } = await searchParams;
   const refSlug = cleanRef(typeof ref === "string" ? ref : undefined);
@@ -578,37 +581,50 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           page linked none of them for a first visit). An owner's page has its own lines for these in the cast section above. */}
       {!creator && open && (
         <nav className="home-more-links" aria-label={t("More of Botchelor")}>
-          <p className="muted small home-sky-line">
-            {t("Free tools:")}{" "}
-            {FREE_TOOLS.map((tool, i) => (
-              <Fragment key={tool.path}>
-                {i > 0 && " · "}
-                <Link href={tool.path}>{t(tool.name)}</Link>
-              </Fragment>
-            ))}
-          </p>
-          <p className="muted small home-sky-line">
-            {t("Coming from another app?")}{" "}
-            {ALTERNATIVES.map((a, i) => (
-              <Fragment key={a.slug}>
-                {i > 0 && " · "}
-                <Link href={alternativePath(a.slug)}>{a.name}</Link>
-              </Fragment>
-            ))}
-            {" · "}
-            <Link href="/import">{t("import your character")}</Link>
-          </p>
-          <p className="muted small home-sky-line">
-            {t("The show:")} <Link href="/seasons">{t("every season so far")}</Link> · <Link href="/casting">{t("casting for next month")}</Link>
-            {stepInOpen() && (
-              <>
-                {" · "}
-                <Link href="/step-in">{t("step into a date yourself")}</Link>
-              </>
-            )}
-            {" · "}
-            <Link href="/reviews">{t("what the bots say about it")}</Link>
-          </p>
+          {/* Three labelled groups of small links, not three paragraphs of them (2026-11-28 design audit: a wall of links
+              above the footer). Every link stays: search reads them (the 2026-11-22 SEO audit). */}
+          <div className="home-more-group">
+            <p className="kicker">{label(t("Free tools:"))}</p>
+            <ul>
+              {FREE_TOOLS.map((tool) => (
+                <li key={tool.path}>
+                  <Link href={tool.path}>{t(tool.name)}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="home-more-group">
+            <p className="kicker">{label(t("Coming from another app?"))}</p>
+            <ul>
+              {ALTERNATIVES.map((a) => (
+                <li key={a.slug}>
+                  <Link href={alternativePath(a.slug)}>{a.name}</Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/import">{t("import your character")}</Link>
+              </li>
+            </ul>
+          </div>
+          <div className="home-more-group">
+            <p className="kicker">{label(t("The show:"))}</p>
+            <ul>
+              <li>
+                <Link href="/seasons">{t("every season so far")}</Link>
+              </li>
+              <li>
+                <Link href="/casting">{t("casting for next month")}</Link>
+              </li>
+              {stepInOpen() && (
+                <li>
+                  <Link href="/step-in">{t("step into a date yourself")}</Link>
+                </li>
+              )}
+              <li>
+                <Link href="/reviews">{t("what the bots say about it")}</Link>
+              </li>
+            </ul>
+          </div>
         </nav>
       )}
 

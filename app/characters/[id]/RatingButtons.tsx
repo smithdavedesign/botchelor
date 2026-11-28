@@ -16,7 +16,7 @@ type Props = {
   compact?: boolean;
 };
 
-/** The audience rating control on a contestant card: a toggle chip per category, with live counts. */
+/** The audience rating control on a contestant card: a toggle chip per category, with live counts (none said at 0: "0 Likable" read as a verdict, 2026-11-28 design audit). */
 export default function RatingButtons({ characterId, counts, mine, isOwner, compact = false }: Props) {
   const [state, setState] = useState<{ counts: RatingCounts; mine: RatingMine }>({ counts, mine });
   const [busy, setBusy] = useState<RatingCategory | null>(null);
@@ -63,7 +63,7 @@ export default function RatingButtons({ characterId, counts, mine, isOwner, comp
           aria-pressed={state.mine[c.id]}
           onClick={() => toggle(c.id)}
         >
-          <span aria-hidden>{c.emoji}</span> {state.counts[c.id]} <span>{c.label}</span>
+          <span aria-hidden>{c.emoji}</span> {state.counts[c.id] > 0 && `${state.counts[c.id]} `}<span>{c.label}</span>
         </button>
       ))}
       {error && <span className="error">{error}</span>}
