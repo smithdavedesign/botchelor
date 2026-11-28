@@ -42,3 +42,10 @@ export function useWeeklyWords(weekday: number, hour: number, minute: number): s
   }, [weekday, hour, minute]);
   return words;
 }
+
+/** A moment the server sends as an ISO time (Sunday's reveal, a rose ceremony) in the same words: UTC on the first paint, then the viewer's clock. */
+export function useWeeklyWordsAt(iso: string): string {
+  const d = new Date(iso);
+  const ok = !Number.isNaN(d.getTime());
+  return useWeeklyWords(ok ? d.getUTCDay() : 0, ok ? d.getUTCHours() : 0, ok ? d.getUTCMinutes() : 0);
+}

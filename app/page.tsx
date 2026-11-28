@@ -3,6 +3,7 @@ import HomeBadge from "@/app/HomeBadge";
 import { Fragment, type CSSProperties } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import WeeklyTime from "./WeeklyTime";
 import Icon, { type IconName } from "@/app/Icon";
 import PhoneActionBar from "@/app/PhoneActionBar";
 import { redirect } from "next/navigation";
@@ -285,7 +286,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           </ul>
           {showNews && <ShowSince card={showNews} inside />}
           <p className="muted small since-foot">
-            {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back Monday. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back Monday. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <Link href="/shop">{t("shop")}</Link> })}{" "}
+            {fillNodes(tokens.left === 1 ? t("{n} date left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }) : t("{n} dates left this week; free ones come back {when}. Want more? “{pack}” is in the {shop}.", { n: tokens.left, pack: PACK_5.name }), { shop: <Link href="/shop">{t("shop")}</Link>, when: <WeeklyTime weekday={1} /> })}{" "}
             <Link href="/create">{t("Build a new character")}</Link>.
           </p>
         </section>
