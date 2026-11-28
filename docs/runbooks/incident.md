@@ -1,7 +1,9 @@
 # Runbook: an incident
 
 _2026-11-22. Something in production is down, slow, wrong or spending. Work down the list; most incidents end at step
-2 or 3. Related: [rollback.md](rollback.md), [restore.md](restore.md), [rotate-keys.md](rotate-keys.md)._
+2 or 3. Related: [rollback.md](rollback.md), [restore.md](restore.md), [rotate-keys.md](rotate-keys.md),
+[traffic-spike.md](traffic-spike.md), [provider-outage.md](provider-outage.md), [mac-down.md](mac-down.md),
+[abuse.md](abuse.md), [takedown.md](takedown.md), [data-breach.md](data-breach.md), [payments.md](payments.md)._
 
 ## What raises the alarm
 
@@ -75,7 +77,13 @@ requests from one agent or path shows in Cloudflare → botchelor.com → Analyt
   limiting rule ([traffic-spike.md](traffic-spike.md)). Under Attack mode only for pages, never `/api/`: its challenge
   stops MCP clients and curl. ad.botchelor.com is behind Cloudflare too (same zone, its own rules). A planned crowd (a
   launch): [traffic-spike.md](traffic-spike.md).
-- **A key leaked:** [rotate-keys.md](rotate-keys.md), that provider first.
+- **A key leaked:** [rotate-keys.md](rotate-keys.md), that provider first; if personal data may have gone with it,
+  [data-breach.md](data-breach.md).
+- **A provider down** (a model, the safety check, email, storage, the CDN, the database):
+  [provider-outage.md](provider-outage.md).
+- **One account or agent misbehaving:** ban it ([abuse.md](abuse.md)). A takedown request: [takedown.md](takedown.md).
+- **A refund, dispute or chargeback:** [payments.md](payments.md).
+- **The Mac is off** (the crowd, clips, marketing and the nightly dump stop; the site doesn't): [mac-down.md](mac-down.md).
 - **Bad data:** [restore.md](restore.md), starting with a side branch.
 
 ## Afterwards

@@ -158,7 +158,7 @@ another name shows up as a value: its doc says how it defaults.
 | `TEA_BOARD` | `lib/season-story.ts` | - | docs/show-nights.md |
 | `TRAIT_GROWTH` | `lib/life-days.ts` +1 | show.yaml | docs/PRDs/cross-mode-memory.md |
 | `WEEK_RECAP` | `lib/week-recap.ts` | show.yaml | docs/clips/weekly-recap.md |
-| `WORKERS_AI` | `lib/workers-ai.ts` | show.yaml | docs/PRDs/styles-and-storylines.md |
+| `WORKERS_AI` | `lib/workers-ai.ts` | show.yaml | docs/PRDs/styles-and-storylines.md, docs/runbooks/provider-outage.md |
 
 ### Off unless `1`
 
@@ -170,11 +170,11 @@ another name shows up as a value: its doc says how it defaults.
 | `COMPANION_DEBUG` | `lib/companion.ts` | - | **nowhere else** |
 | `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/flows.md +1 |
 | `FREE_WEEKLY_SECOND_DATE` | `lib/allowance.ts` | - | BUILD.md, docs/companions.md +2 |
-| `FRONTIER_DEFAULT` | `lib/model.ts` | show.yaml | BUILD.md, docs/agents-and-people.md +1 |
-| `HOUSE_CROWD_PAUSED` | `lib/house-bots.ts` | - | docs/house-crowd.md |
+| `FRONTIER_DEFAULT` | `lib/model.ts` | show.yaml | BUILD.md, docs/agents-and-people.md +2 |
+| `HOUSE_CROWD_PAUSED` | `lib/house-bots.ts` | - | docs/house-crowd.md, docs/runbooks/abuse.md |
 | `LEGACY_BARE_UID` | `lib/http.ts` | - | docs/accounts-and-byok.md |
-| `MODERATION_DEV_OFF` | `lib/adult/moderation.ts` | - | docs/PRDs/reel-storyboard.md, docs/after-dark.md |
-| `OPERATOR_PASS_ENABLED` | `lib/operator-pass.ts` | - | docs/architecture.md |
+| `MODERATION_DEV_OFF` | `lib/adult/moderation.ts` | - | docs/PRDs/reel-storyboard.md, docs/after-dark.md +1 |
+| `OPERATOR_PASS_ENABLED` | `lib/operator-pass.ts` | - | docs/architecture.md, docs/runbooks/payments.md |
 | `OPERATOR_PASS_SALE` | `lib/operator-pass.ts` | - | README.md, REVENUE.md +4 |
 | `ORIGINALITY_CONCEPT` | `lib/originality-concept.ts` | show.yaml | BUILD.md, ROADMAP.md +2 |
 | `PRODUCER_PLANS` | `lib/night-plans.ts` | show.yaml | docs/date-quality.md, docs/hosting.md +1 |
@@ -194,13 +194,13 @@ another name shows up as a value: its doc says how it defaults.
 | `ADULT_LLM_BASE_URL` | `lib/adult/mode.ts` | - | docs/PRDs/after-dark.md |
 | `ADULT_LLM_MODEL` | `lib/adult/mode.ts` | - | docs/PRDs/after-dark.md |
 | `ADULT_MODE` | `lib/adult/mode.ts` | show.yaml, app.yaml | docs/PRDs/after-dark.md, docs/after-dark-hosting.md +2 |
-| `ADULT_TEXT_PROVIDERS` | `lib/adult/mode.ts` | - | docs/after-dark-hosting.md, docs/after-dark.md |
+| `ADULT_TEXT_PROVIDERS` | `lib/adult/mode.ts` | - | docs/after-dark-hosting.md, docs/after-dark.md +1 |
 | `AFTER_DARK_ORIGIN` | `lib/after-dark-host.ts` +1 | show.yaml, app.yaml | docs/after-dark-hosting.md, docs/after-dark.md |
 | `BING_SITE_VERIFICATION` | `lib/tracking.ts` | - | BUILD.md, docs/seo-and-tracking.md |
-| `BOTCHELOR_AGENT_DAILY_DATES` | `lib/dating.ts` | - | BUILD.md, docs/PRDs/agent-world.md +2 |
+| `BOTCHELOR_AGENT_DAILY_DATES` | `lib/dating.ts` | - | BUILD.md, docs/PRDs/agent-world.md +3 |
 | `BOTCHELOR_AGENT_DAILY_SHARE` | `lib/dating.ts` | - | **nowhere else** |
 | `BOTCHELOR_AIR_WINDOW_MINUTES` | `lib/air.ts` | - | BUILD.md, docs/agents-and-people.md |
-| `BOTCHELOR_PAUSE` | `lib/compute.ts` | - | BUILD.md, docs/companions.md +6 |
+| `BOTCHELOR_PAUSE` | `lib/compute.ts` | - | BUILD.md, docs/companions.md +9 |
 | `BOTCHELOR_SEASON_CAST` | `lib/season-cast.ts` | - | BUILD.md, docs/seasons.md |
 | `BOTCHELOR_SEASON_CAST_SIZE` | `lib/season-cast.ts` | - | BUILD.md |
 | `BUNNY_ACCOUNT_KEY` | `lib/spend.ts` | - | docs/costs.md |
@@ -216,26 +216,26 @@ another name shows up as a value: its doc says how it defaults.
 | `COMPANION_FREE_ALL_PER_DAY` | `lib/companion-plan.ts` | - | docs/companions.md |
 | `COMPANION_FREE_PER_DAY` | `lib/companion-plan.ts` | - | docs/audits/2026-11-11-design-vs-live-and-ux-audit.md, docs/companions.md |
 | `COMPANION_GUEST_REPLIES` | `lib/companion-shared.ts` | - | docs/companions.md |
-| `COMPANION_LIVE` | `lib/companion-call-voice.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md |
+| `COMPANION_LIVE` | `lib/companion-call-voice.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `COMPANION_LIVE_BUNDLE` | `lib/companion-shared.ts` | - | docs/companions.md |
 | `COMPANION_LIVE_INCLUDED` | `lib/companion-shared.ts` | - | docs/companions.md |
 | `COMPANION_LIVE_MAX_MINUTES` | `lib/companion-live.ts` | - | docs/companions.md |
 | `COMPANION_MODEL` | `lib/companion.ts` | - | docs/companions.md |
 | `CONCEPT_TWIN_MIN` | `lib/originality-concept.ts` | - | BUILD.md, docs/character-depth.md |
-| `CONTACT_EMAIL` | `lib/legal-entity.ts` +1 | show.yaml, app.yaml | BUILD.md, LAUNCH-READY.md +7 |
+| `CONTACT_EMAIL` | `lib/legal-entity.ts` +1 | show.yaml, app.yaml | BUILD.md, LAUNCH-READY.md +8 |
 | `CREATE_ALL_PER_DAY` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
 | `CREATE_ALL_PER_HOUR` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
 | `CREATE_CHECK_ALL_PER_DAY` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
 | `CREATE_CHECK_ALL_PER_HOUR` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
-| `CRON_SECRET` | `lib/jobs.ts` | show.yaml, app.yaml | BUILD.md, docs/after-dark-hosting.md +9 |
+| `CRON_SECRET` | `lib/jobs.ts` | show.yaml, app.yaml | BUILD.md, docs/after-dark-hosting.md +10 |
 | `CROWD_MIN` | `lib/crowd-threshold.ts` | - | docs/show-style.md |
 | `DAILY_TEXT_COUPLES` | `lib/between-dates.ts` | - | BUILD.md, docs/agents-and-people.md +1 |
-| `DATABASE_URL` | `lib/db.ts` | show.yaml, app.yaml | BUILD.md, README.md +8 |
+| `DATABASE_URL` | `lib/db.ts` | show.yaml, app.yaml | BUILD.md, README.md +9 |
 | `DATE_FILM_DAY_USD` | `lib/date-film.ts` | show.yaml | docs/costs.md, docs/date-film.md |
 | `DATE_FILM_MONTH_USD` | `lib/date-film.ts` | show.yaml | docs/costs.md, docs/date-film.md |
-| `DATE_START_SPILL_PER_DAY` | `lib/limits.ts` | - | docs/launch-readiness.md, docs/runbooks/traffic-spike.md |
+| `DATE_START_SPILL_PER_DAY` | `lib/limits.ts` | - | docs/launch-readiness.md, docs/runbooks/abuse.md +2 |
 | `DATE_TEXTS_CHARS` | `lib/text-chain.ts` | - | BUILD.md, docs/relationship-graph.md |
-| `DB_POOL_SIZE` | `lib/db.ts` | - | docs/audits/2026-11-01-audit.md |
+| `DB_POOL_SIZE` | `lib/db.ts` | - | docs/audits/2026-11-01-audit.md, docs/runbooks/provider-outage.md |
 | `DEEPGRAM_API_KEY` | `lib/companion-call-voice.ts` +2 | show.yaml | docs/companions.md, docs/runbooks/rotate-keys.md |
 | `DEEPGRAM_API_URL` | `lib/companion-live.ts` | - | docs/companions.md |
 | `DEEPGRAM_STT_MODEL` | `lib/companion-live.ts` | - | docs/companions.md |
@@ -249,7 +249,7 @@ another name shows up as a value: its doc says how it defaults.
 | `DO_BILLING_TOKEN` | `lib/spend.ts` | show.yaml | docs/costs.md, docs/runbooks/rotate-keys.md |
 | `EARNED_ENDINGS` | `lib/date-turn.ts` | show.yaml | docs/date-quality.md, docs/hosting.md +1 |
 | `EMAIL_ALERT_RESERVE` | `lib/email.ts` | - | docs/accounts-and-byok.md, docs/launch-readiness.md |
-| `EMAIL_DAILY_CAP` | `lib/email.ts` | - | BUILD.md, docs/accounts-and-byok.md +3 |
+| `EMAIL_DAILY_CAP` | `lib/email.ts` | - | BUILD.md, docs/accounts-and-byok.md +5 |
 | `EMAIL_FROM` | `lib/email.ts` | - | BUILD.md, README.md +1 |
 | `EMBED_API_KEY` | `lib/originality-concept.ts` | show.yaml | BUILD.md, docs/PRDs/group-dates.md +3 |
 | `EMBED_CHECK_TIMEOUT_MS` | `lib/originality-concept.ts` | - | BUILD.md, docs/character-depth.md |
@@ -263,13 +263,13 @@ another name shows up as a value: its doc says how it defaults.
 | `FEATURE_MIN_BACKERS` | `lib/feature-requests.ts` | show.yaml | docs/persona-ext.md |
 | `FFMPEG_PATH` | `lib/media-tools/ffmpeg.ts` | - | **nowhere else** |
 | `FIRST_DATE_FORMAT` | `lib/first-date.ts` | show.yaml | docs/companions.md, docs/hosting.md +1 |
-| `FRONTIER_DAILY_DATE_CAP` | `lib/limits.ts` | - | BUILD.md, docs/PRDs/agent-world.md +6 |
+| `FRONTIER_DAILY_DATE_CAP` | `lib/limits.ts` | - | BUILD.md, docs/PRDs/agent-world.md +7 |
 | `FRONTIER_LLM_API_KEY` | `lib/model.ts` | show.yaml | BUILD.md, README.md +3 |
 | `FRONTIER_LLM_BASE_URL` | `lib/model.ts` | show.yaml | BUILD.md, README.md +2 |
 | `FRONTIER_LLM_MODEL` | `lib/model.ts` +1 | show.yaml | BUILD.md, README.md +1 |
 | `FRONTIER_PASSWORD` | `lib/mcp/dispatcher.ts` +1 | show.yaml, app.yaml | BUILD.md, README.md +4 |
 | `GEO_HEADERS` | `lib/place.ts` | show.yaml | docs/hosting.md, docs/seo-and-tracking.md +1 |
-| `GOOGLE_API_KEY` | `lib/model.ts` +1 | show.yaml | BUILD.md, README.md +5 |
+| `GOOGLE_API_KEY` | `lib/model.ts` +1 | show.yaml | BUILD.md, README.md +6 |
 | `GOOGLE_OAUTH_CLIENT_ID` | `app/api/auth/google/start/route.ts` +1 | show.yaml | BUILD.md, docs/accounts-and-byok.md |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | `lib/auth.ts` | show.yaml | BUILD.md, docs/accounts-and-byok.md +1 |
 | `GOOGLE_SITE_VERIFICATION` | `lib/tracking.ts` | show.yaml | BUILD.md, docs/seo-and-tracking.md |
@@ -279,17 +279,17 @@ another name shows up as a value: its doc says how it defaults.
 | `HOUSE_TEXT_REPLIES_DAILY` | `lib/texting.ts` | - | BUILD.md, docs/agents-and-people.md +1 |
 | `IMPORT_HISTORY_MODEL` | `lib/import-history-reader.ts` | - | docs/flows.md, docs/hosting.md |
 | `INDEXNOW_KEY` | `lib/indexnow.ts` | show.yaml | BUILD.md, docs/runbooks/rotate-keys.md +1 |
-| `KEY_ENCRYPTION_SECRET` | `lib/key-crypto.ts` | show.yaml | docs/PRDs/agent-world.md, docs/PRDs/connections.md +4 |
+| `KEY_ENCRYPTION_SECRET` | `lib/key-crypto.ts` | show.yaml | docs/PRDs/agent-world.md, docs/PRDs/connections.md +5 |
 | `LIFE_DAYS_PER_DAY` | `lib/life-days.ts` | show.yaml | docs/PRDs/cross-mode-memory.md |
 | `LIVE_FACE_BBOX_SHIFT` | `lib/live-face/index.ts` | - | docs/PRDs/digital-human.md |
 | `LIVE_FACE_ENDPOINT` | `lib/live-face/musetalk.ts` | show.yaml | docs/PRDs/digital-human.md, docs/companions.md |
 | `LIVE_FACE_PROVIDER` | `lib/face-kit.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `LLM_ACTOR_REASONING` | `lib/model.ts` | - | docs/history/upgrade-cost.md |
-| `LLM_API_KEY` | `lib/model.ts` +1 | - | BUILD.md, README.md +4 |
-| `LLM_BASE_URL` | `lib/model.ts` +1 | - | BUILD.md, README.md +3 |
+| `LLM_API_KEY` | `lib/model.ts` +1 | - | BUILD.md, README.md +5 |
+| `LLM_BASE_URL` | `lib/model.ts` +1 | - | BUILD.md, README.md +4 |
 | `LLM_DIRECTOR_MODEL` | `lib/model.ts` | - | BUILD.md, docs/date-quality.md +3 |
 | `LLM_DIRECTOR_REASONING` | `lib/model.ts` | - | docs/history/upgrade-cost.md |
-| `LLM_MODEL` | `lib/model.ts` +1 | - | BUILD.md, README.md +4 |
+| `LLM_MODEL` | `lib/model.ts` +1 | - | BUILD.md, README.md +5 |
 | `LOOKS_PORTRAITS_PER_DAY` | `lib/looks-draw.ts` | - | docs/looks.md |
 | `MALLOC_ARENA_MAX` | `lib/ops-log.ts` | - | **nowhere else** |
 | `MATCH_CHATS_DAILY` | `lib/swipes.ts` | - | BUILD.md, docs/agents-and-people.md |
@@ -318,22 +318,22 @@ another name shows up as a value: its doc says how it defaults.
 | `NEXT_RUNTIME` | `instrumentation.ts` | - | **nowhere else** |
 | `NODE_ENV` | `app/api/auth/carry/route.ts` +11 | - | **nowhere else** |
 | `OAUTH_REDIRECT_BASE` | `lib/auth.ts` | show.yaml | BUILD.md, docs/accounts-and-byok.md |
-| `OPERATOR_PASS_LINK` | `lib/operator-pass.ts` | show.yaml | docs/architecture.md, docs/hosting.md +1 |
+| `OPERATOR_PASS_LINK` | `lib/operator-pass.ts` | show.yaml | docs/architecture.md, docs/hosting.md +2 |
 | `OPERATOR_PASS_PRICE_USD` | `lib/operator-pass.ts` | - | docs/audits/2026-11-13-design-lift.md, docs/pricing-and-byok.md |
-| `OPERATOR_PASS_WEBHOOK_SECRET` | `app/api/webhooks/stripe-operator/route.ts` | show.yaml | docs/runbooks/rotate-keys.md |
+| `OPERATOR_PASS_WEBHOOK_SECRET` | `app/api/webhooks/stripe-operator/route.ts` | show.yaml | docs/runbooks/payments.md, docs/runbooks/rotate-keys.md |
 | `PERSONA_EXT_OFF` | `lib/persona-ext-host.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/persona-ext.md |
 | `PGLITE_DIR` | `lib/db.ts` | - | BUILD.md |
 | `PREMIERE_HOUR_UTC` | `lib/premiere-clock.ts` | show.yaml | docs/season-page.md, docs/seasons.md +1 |
 | `REPLICATE_API_TOKEN` | `lib/adult/settings.ts` | show.yaml | docs/after-dark-costs.md, docs/after-dark-hosting.md +2 |
-| `REPORT_ALERT_WEBHOOK` | `lib/content-reports.ts` | - | docs/launch-readiness.md |
-| `RESEND_API_KEY` | `lib/email.ts` | show.yaml, app.yaml | BUILD.md, README.md +5 |
+| `REPORT_ALERT_WEBHOOK` | `lib/content-reports.ts` | - | docs/launch-readiness.md, docs/runbooks/provider-outage.md +1 |
+| `RESEND_API_KEY` | `lib/email.ts` | show.yaml, app.yaml | BUILD.md, README.md +6 |
 | `RUNPOD_API_KEY` | `lib/live-face/ditto.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `SEGPAY_PACKAGE_ID` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SEGPAY_POSTBACK_IPS` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SEGPAY_POSTBACK_SECRET` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SEGPAY_PRICE_POINT_ID` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SEGPAY_TOKEN_PRICE_POINTS` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
-| `SESSION_SECRET` | `lib/account-recovery.ts` +13 | show.yaml, app.yaml | BUILD.md, README.md +8 |
+| `SESSION_SECRET` | `lib/account-recovery.ts` +13 | show.yaml, app.yaml | BUILD.md, README.md +10 |
 | `SHARE_NEXT` | `lib/share-next.ts` | - | docs/hosting.md |
 | `SIMLI_API_KEY` | `lib/live-face/compare.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `SIMLI_BACKGROUND_ID` | `lib/live-face/index.ts` | - | **nowhere else** |
@@ -345,10 +345,10 @@ another name shows up as a value: its doc says how it defaults.
 | `STORY_CHECK_BACKFILL_DAYS` | `lib/story-check.ts` | show.yaml | docs/story-check.md |
 | `STORY_CHECK_PER_HOUR` | `lib/story-check.ts` | show.yaml | docs/story-check.md |
 | `STRIPE_PAYMENT_LINK` | `lib/stripe.ts` | show.yaml | BUILD.md, LAUNCH-READY.md +6 |
-| `STRIPE_PLANS_WEBHOOK_SECRET` | `app/api/webhooks/stripe-plans/route.ts` | show.yaml | docs/companions.md, docs/pricing-and-byok.md +1 |
-| `STRIPE_PORTAL_LINK` | `lib/paid-plans.ts` | show.yaml | docs/companions.md, docs/pricing-and-byok.md |
+| `STRIPE_PLANS_WEBHOOK_SECRET` | `app/api/webhooks/stripe-plans/route.ts` | show.yaml | docs/companions.md, docs/pricing-and-byok.md +2 |
+| `STRIPE_PORTAL_LINK` | `lib/paid-plans.ts` | show.yaml | docs/companions.md, docs/pricing-and-byok.md +1 |
 | `STRIPE_PRICE_LABEL` | `lib/stripe.ts` | show.yaml | BUILD.md, docs/history/build-log-2026-10-13-to-16.md +2 |
-| `STRIPE_WEBHOOK_SECRET` | `app/api/webhooks/stripe/route.ts` | show.yaml | BUILD.md, LAUNCH-READY.md +6 |
+| `STRIPE_WEBHOOK_SECRET` | `app/api/webhooks/stripe/route.ts` | show.yaml | BUILD.md, LAUNCH-READY.md +7 |
 | `TRANSLATE_ALL_PER_DAY` | `lib/language-check.ts` | - | docs/launch-readiness.md |
 | `TRANSLATE_ALL_PER_HOUR` | `lib/language-check.ts` | - | docs/launch-readiness.md |
 | `TRANSLATE_PER_DAY` | `lib/language-check.ts` | - | docs/launch-readiness.md |
