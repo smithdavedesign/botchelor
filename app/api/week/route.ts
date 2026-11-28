@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
  * A week's best aired dates (lib/week-recap.ts weekBest), for the script that cuts the week in review
  * (scripts/clips/weekly-recap.mjs): the last complete week (Monday to Monday, UTC), `?week=current` for the one under
  * way, or `?week=YYYY-MM-DD` for the week starting that Monday. Public: only dates that aired publicly between public
- * characters, and of each only what its own page shows (the two names, its title, how it ended, its grade).
+ * characters, and of each only what its own page shows (the two names, its title, how it ended, its grade), and for a
+ * date with the show's own cast neither its ending nor its grade (`show: true`; the show stays unspoiled, lib/show-spoilers.ts).
  */
 export const GET = handle(async (req) => {
   if (!weekRecapOn()) return json({ error: "off", message: "WEEK_RECAP is off." }, 404);

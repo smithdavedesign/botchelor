@@ -29,6 +29,7 @@ import { clipRefusal, STILL_PUBLIC } from "./home-clip";
 import { keepBytes, objectStore, readBytes } from "./object-store";
 import { overallGrade, type Grade } from "./report-card";
 import { dateNumberOf, endingWithDetail, REPORT_HIDE_THRESHOLD } from "./rules";
+import { isShowDate } from "./show-spoilers";
 import { weekWindow } from "./season-window";
 
 export function weekRecapOn(env: Record<string, string | undefined> = process.env): boolean {
@@ -87,9 +88,14 @@ export type WeekDate = {
   id: string;
   title: string | null;
   names: [string, string];
-  /** How it ended, as the date's page names it ("A second date", "Just friends · …"). */
+  /**
+   * A date with the show's own cast (lib/show-spoilers.ts): the show stays unspoiled (David, 2026-11-28), so outside its
+   * episode its ending and grade are never told, here or in the video.
+   */
+  show: boolean;
+  /** How it ended, as the date's page names it ("A second date", "Just friends · …"); null for the show's own dates. */
   ending: string | null;
-  /** Its report card's overall grade (lib/report-card.ts), when it has a box score. */
+  /** Its report card's overall grade (lib/report-card.ts), when it has a box score; null for the show's own dates. */
   grade: Grade | null;
   aired_at: string | null;
 };
@@ -98,12 +104,14 @@ const iso = (v: Date | string | null | undefined): string | null => (v ? new Dat
 
 /** A date as a stranger sees it, in the words the list and the cards use. Only for a view clipRefusal passed. */
 export function weekDateOf(view: EpisodeView): WeekDate {
+  const show = isShowDate(view.characters[0].house, view.characters[1].house);
   return {
     id: view.id,
     title: view.title ?? null,
     names: [view.characters[0].name, view.characters[1].name],
-    ending: view.ending ? endingWithDetail(view.ending, dateNumberOf(view), view.ending_detail) : null,
-    grade: view.box_score ? overallGrade(view.box_score) : null,
+    show,
+    ending: !show && view.ending ? endingWithDetail(view.ending, dateNumberOf(view), view.ending_detail) : null,
+    grade: !show && view.box_score ? overallGrade(view.box_score) : null,
     aired_at: iso(view.aired_at),
   };
 }

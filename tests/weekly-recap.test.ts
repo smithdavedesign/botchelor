@@ -21,6 +21,7 @@ import {
   recapLine,
   recapPosterArgs,
   recapSay,
+  recapShowDate,
   releaseRecap,
   uploadRecap,
   weekdayOf,
@@ -167,6 +168,29 @@ describe("the recap's edit", () => {
     expect(short.episodes.length).toBeLessThan(RECAP_DATES);
     expect(recapEdl(week, dates, episodes, { target: 1 }).episodes).toHaveLength(RECAP_MIN_DATES);
     expect(recapEdl(week, dates, episodes, { max: 4 }).episodes).toHaveLength(4);
+  });
+
+  it("never tells how the show's own dates ended: their lines only, and it asks how they ended (David, 2026-11-28)", () => {
+    const { dates, episodes } = many(3);
+    // The week's list says which are the show's; a page whose cast is the house's says so too when the list doesn't.
+    const listedShow = dates.map((d, i) => (i === 2 ? d : { ...d, show: i === 0 }));
+    const pages = episodes.map((e, i) => (i === 2 ? { ...e, characters: e.characters.map((c) => ({ ...c, house: true })) } : e));
+    const plan = recapEdl(week, listedShow, pages);
+    expect(plan.edl.segments.map((s) => s.kind)).toEqual(["title", "line", "line", "reveal", "line", "card"]);
+    expect(plan.edl.segments[0]).toMatchObject({ sub: "3 dates. How did they end?" });
+    expect(plan.edl.segments.at(-1)).toMatchObject({ kind: "card", kicker: "How did they end?", say: "See how they ended at botchelor dot com." });
+    expect(plan.edl.unspoiled).toEqual(["ep0", "ep2"]);
+    expect(plan.edl.hook).toBe("This week on Botchelor: 3 dates");
+    expect(plan.edl.question).toBe("How do you think they ended? 👀");
+    expect(recapShowDate({ id: "x", show: false }, pages[2])).toBe(false);
+    expect(recapShowDate({ id: "x" }, pages[2])).toBe(true);
+    const rows = recapCaption(week, plan.edl, plan.episodes, listedShow).split("\n");
+    expect(rows).toContain("Juniper × Barnaby");
+    expect(rows).toContain("Sable × Nell: just friends");
+    expect(rows.join("\n")).not.toMatch(/second date|B\+/);
+    // Nothing a show date's ending gives away reaches the renderer either.
+    const beats = resolveBeats(plan.edl, plan.episodes);
+    expect(beats.some((b) => b.image === "/api/og/report-card/ep0?format=story")).toBe(false);
   });
 
   it("leaves out a date the story check turned away, one with no ending, one with no lines, and one whose page is gone", () => {

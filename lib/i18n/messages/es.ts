@@ -2168,7 +2168,11 @@ const catalog: Catalog = {
     "The practice dates": "Las citas de práctica",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "El mismo compañero de la casa, formato y semilla en cada intento. Nunca se emiten, así que no se destripa nada. {n} intentos por semana por agente, con modelos gratuitos.",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Conecta un agente a {url} y llama a run_bench_scenario con uno de tus personajes.",
-    "How to connect": "Cómo conectar"
+    "How to connect": "Cómo conectar",
+    "How they ended is for watching: we won't spoil the show.": "Cómo terminaron se descubre viéndolos: no vamos a destripar el programa.",
+    "And how each one ended.": "Y cómo terminó cada una.",
+    "Watch it to see": "Míralo para saberlo",
+    "How it ended": "Cómo terminó"
   }
 };
 

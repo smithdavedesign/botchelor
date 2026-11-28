@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { weekRecapOn } from "@/lib/week-recap";
@@ -35,5 +36,5 @@ export default async function WeekPage() {
       </article>
     );
   }
-  return <WeekRecapView {...found} />;
+  return <WeekRecapView {...found} t={await getT()} />;
 }

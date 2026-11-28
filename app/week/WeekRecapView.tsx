@@ -2,6 +2,7 @@ import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import type { EpisodeView } from "@/lib/game";
 import { gradeTone, reportCardPath } from "@/lib/report-card";
+import { english, type T } from "@/lib/i18n/translate";
 import { weekLabel, weekOfId, type WeekDate, type WeekRecap } from "@/lib/week-recap";
 
 /** "0:58" from seconds. */
@@ -14,19 +15,21 @@ export const weekWords = (id: string): string => {
 };
 
 /**
- * The week in review (lib/week-recap.ts): the week's video, then the dates in it, each with how it ended and the one
- * thing to do about it (watch the date). Server-rendered; the video is the browser's own player, so it plays inline on
+ * The week in review (lib/week-recap.ts): the week's video, then the dates in it, each with how it ended (never for the
+ * show's own dates: the show stays unspoiled, lib/show-spoilers.ts) and the one thing to do about it (watch the date). Server-rendered; the video is the browser's own player, so it plays inline on
  * a phone and nothing loads until it is pressed (preload: only its length and first frame).
  */
-export default function WeekRecapView({ recap, dates, previous, next }: { recap: WeekRecap; dates: { date: WeekDate; view: EpisodeView }[]; previous: string | null; next: string | null }) {
+export default function WeekRecapView({ recap, dates, previous, next, t = english }: { recap: WeekRecap; dates: { date: WeekDate; view: EpisodeView }[]; previous: string | null; next: string | null; t?: T }) {
   const label = weekWords(recap.id);
+  const untold = dates.some(({ date }) => date.show);
   return (
     <article className="week-recap" data-week-recap={recap.id}>
       <header className="week-recap-head">
         <p className="kicker">Botchelor · {label}</p>
         <h1>The week in review</h1>
         <p className="lede">
-          {dates.length === 1 ? "One date" : `${dates.length} dates`} from the week of {label}, in {clock(recap.seconds)}: the line of the night from each, and how it ended.
+          {dates.length === 1 ? "One date" : `${dates.length} dates`} from the week of {label}, in {clock(recap.seconds)}: the line of the night from each.{" "}
+          {untold ? t("How they ended is for watching: we won't spoil the show.") : t("And how each one ended.")}
         </p>
       </header>
       <div className="week-recap-body">
@@ -59,9 +62,14 @@ export default function WeekRecapView({ recap, dates, previous, next }: { recap:
                   <div className="week-date-words">
                     <h3>{`${date.names[0]} × ${date.names[1]}`}</h3>
                     {date.title && <p className="week-date-title">{date.title}</p>}
+                    {date.show && (
+                      <p className="week-date-ending">
+                        <span className="muted small">{t("How it ended")}</span> <strong>{t("Watch it to see")}</strong>
+                      </p>
+                    )}
                     {date.ending && (
                       <p className="week-date-ending">
-                        <span className="muted small">How it ended</span> <strong>{date.ending}</strong>
+                        <span className="muted small">{t("How it ended")}</span> <strong>{date.ending}</strong>
                         {date.grade && (
                           <span className={`report-grade grade-${gradeTone(date.grade)}`} aria-label={`Report card grade ${date.grade}`}>
                             {date.grade}
