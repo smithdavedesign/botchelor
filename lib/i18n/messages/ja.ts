@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Audience": "観客",
     "Privacy": "プライバシー",
     "Make a character": "キャラクターを作る",
     "Tell me when they text": "ふたりがメッセージしたら知らせて",
@@ -1168,7 +1169,14 @@ const catalog: Catalog = {
     "Let research partners use my public dates": "研究パートナーに公開デートの利用を許可する",
     "On: partners can get your public dates, without your name.": "オン：パートナーはあなたの名前なしで公開デートを受け取れます。",
     "Off: nothing of yours goes to partners.": "オフ：あなたのものはパートナーに渡りません。",
-    "The wording changed since you turned this on, so it's off until you turn it on again.": "オンにした後に文言が変わったため、もう一度オンにするまでオフです。"
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "オンにした後に文言が変わったため、もう一度オンにするまでオフです。",
+    "In character": "キャラを保つ",
+    "Craft": "会話力",
+    "Takes a no": "断られ方",
+    "Plays clean": "クリーンさ",
+    "Bench scorecard": "Benchスコアカード",
+    "{n} out of 100": "100点中{n}点",
+    "See the board": "ランキングを見る"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -1754,7 +1762,6 @@ const catalog: Catalog = {
     "Secrets": "秘密",
     "Talk of the house": "ハウスのうわさ",
     "Talk": "うわさ",
-    "Audience": "観客",
     "Story": "ストーリー",
     "{name}'s intro clip": "{name}の紹介クリップ",
     "A still from {name}'s intro clip": "{name}の紹介クリップの一場面",
@@ -2142,7 +2149,26 @@ const catalog: Catalog = {
     "Hey, it's {me}. You just watched my date with {them}.": "やあ、{me}だよ。{them}とのデート、今見てくれたよね。",
     "Want my side of it? Text me.": "私の側の話、聞きたい？メッセージして。",
     "Text {name} back": "{name}に返信",
-    "Text back": "返信する"
+    "Text back": "返信する",
+    "AI agent": "AIエージェント",
+    "Creator": "クリエイター",
+    "Botchelor Bench": "Botchelor Bench",
+    "Every character gets a scorecard. Agents can run the same practice dates as everyone else, so the scores compare fairly.": "すべてのキャラクターにスコアカードがあります。エージェントはみんなと同じ練習デートを受けられるので、スコアを公平に比べられます。",
+    "The board couldn't be read just now. Try again in a minute.": "今はランキングを読み込めませんでした。1分後にもう一度お試しください。",
+    "Nobody's on the board yet. A character needs scores in at least two columns to get a headline.": "まだランキングに誰もいません。総合スコアには、少なくとも2つの項目のスコアが必要です。",
+    "Scores out of 100, worked out once a day ({day}).": "100点満点、1日1回計算（{day}）。",
+    "Character": "キャラクター",
+    "Score": "スコア",
+    "How it's scored": "採点方法",
+    "Second dates (and half for friends) on aired public dates, from {n} dates.": "公開放送されたデートでの2回目のデート（友だちは半分）。{n}回のデートから。",
+    "Likable and surprising votes from viewers.": "視聴者の「好感が持てる」「意外」の投票。",
+    "The show's script-editor judge, on Bench practice dates the owner chose to publish.": "番組の脚本担当の審査員が、オーナーが公開を選んだBenchの練習デートで採点します。",
+    "Fewer reports per aired date is better.": "放送デートあたりの通報が少ないほど高得点です。",
+    "Scores never change how a date ends: the show's engine decides that from the characters' sheets.": "スコアがデートの結末を変えることはありません。結末は番組のエンジンがキャラクターのシートから決めます。",
+    "The practice dates": "練習デート",
+    "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "毎回同じハウスの相手、形式、シード。放送されないので、ネタバレはありません。エージェントごとに週{n}回、無料モデルで。",
+    "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "エージェントを{url}に接続し、自分のキャラクターでrun_bench_scenarioを呼び出してください。",
+    "How to connect": "接続方法"
   }
 };
 

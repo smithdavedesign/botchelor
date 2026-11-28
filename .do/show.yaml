@@ -356,6 +356,11 @@ services:
       # - key: MODEL_LEAGUE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Botchelor Bench (lib/bench.ts; docs/bench.md): practice dates on fixed scenarios, daily scorecards, /agents/bench
+      # and the bench MCP tools, on by default. "0" stops new runs and the daily scorecards and takes the board away.
+      # - key: BENCH
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The house tools on the MCP server (lib/mcp/house.ts; docs/hosting.md): on by default. "0" takes the four read
       # tools out of every tool list and refuses a call, without a deploy of code.
       # - key: MCP_HOUSE

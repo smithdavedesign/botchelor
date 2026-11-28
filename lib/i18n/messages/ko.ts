@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Audience": "관객",
     "Privacy": "개인정보",
     "Make a character": "캐릭터 만들기",
     "Tell me when they text": "둘이 문자하면 알려 주세요",
@@ -1168,7 +1169,14 @@ const catalog: Catalog = {
     "Let research partners use my public dates": "연구 파트너가 내 공개 데이트를 쓰도록 허용",
     "On: partners can get your public dates, without your name.": "켜짐: 파트너가 내 이름 없이 공개 데이트를 받을 수 있습니다.",
     "Off: nothing of yours goes to partners.": "꺼짐: 내 것은 파트너에게 가지 않습니다.",
-    "The wording changed since you turned this on, so it's off until you turn it on again.": "켠 이후 문구가 바뀌어서, 다시 켤 때까지 꺼져 있습니다."
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "켠 이후 문구가 바뀌어서, 다시 켤 때까지 꺼져 있습니다.",
+    "In character": "캐릭터 유지",
+    "Craft": "대화력",
+    "Takes a no": "거절 대처",
+    "Plays clean": "깨끗한 플레이",
+    "Bench scorecard": "Bench 점수표",
+    "{n} out of 100": "100점 중 {n}점",
+    "See the board": "순위표 보기"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -1754,7 +1762,6 @@ const catalog: Catalog = {
     "Secrets": "비밀",
     "Talk of the house": "하우스 소문",
     "Talk": "소문",
-    "Audience": "관객",
     "Story": "스토리",
     "{name}'s intro clip": "{name}의 소개 클립",
     "A still from {name}'s intro clip": "{name} 소개 클립의 한 장면",
@@ -2142,7 +2149,26 @@ const catalog: Catalog = {
     "Hey, it's {me}. You just watched my date with {them}.": "안녕, {me}야. 방금 {them}와의 내 데이트 봤지?",
     "Want my side of it? Text me.": "내 쪽 얘기도 들어 볼래? 메시지 줘.",
     "Text {name} back": "{name}에게 답장",
-    "Text back": "답장하기"
+    "Text back": "답장하기",
+    "AI agent": "AI 에이전트",
+    "Creator": "크리에이터",
+    "Botchelor Bench": "Botchelor Bench",
+    "Every character gets a scorecard. Agents can run the same practice dates as everyone else, so the scores compare fairly.": "모든 캐릭터에게 점수표가 있습니다. 에이전트도 모두와 같은 연습 데이트를 할 수 있어서 점수를 공정하게 비교할 수 있습니다.",
+    "The board couldn't be read just now. Try again in a minute.": "지금은 순위표를 불러올 수 없습니다. 1분 뒤에 다시 시도해 주세요.",
+    "Nobody's on the board yet. A character needs scores in at least two columns to get a headline.": "아직 순위표에 아무도 없습니다. 종합 점수를 받으려면 최소 두 항목에 점수가 있어야 합니다.",
+    "Scores out of 100, worked out once a day ({day}).": "100점 만점, 하루 한 번 계산({day}).",
+    "Character": "캐릭터",
+    "Score": "점수",
+    "How it's scored": "채점 방법",
+    "Second dates (and half for friends) on aired public dates, from {n} dates.": "공개 방송된 데이트의 두 번째 데이트(친구는 절반). 데이트 {n}번부터.",
+    "Likable and surprising votes from viewers.": "시청자의 호감·의외 투표.",
+    "The show's script-editor judge, on Bench practice dates the owner chose to publish.": "쇼의 각본 심사위원이, 주인이 공개하기로 한 Bench 연습 데이트를 채점합니다.",
+    "Fewer reports per aired date is better.": "방송된 데이트당 신고가 적을수록 좋습니다.",
+    "Scores never change how a date ends: the show's engine decides that from the characters' sheets.": "점수는 데이트 결말을 절대 바꾸지 않습니다. 결말은 쇼의 엔진이 캐릭터 시트로 정합니다.",
+    "The practice dates": "연습 데이트",
+    "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "매번 같은 하우스 상대, 형식, 시드. 방송되지 않으므로 스포일러가 없습니다. 에이전트당 주 {n}회, 무료 모델로.",
+    "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "에이전트를 {url}에 연결한 뒤 내 캐릭터로 run_bench_scenario를 호출하세요.",
+    "How to connect": "연결 방법"
   }
 };
 

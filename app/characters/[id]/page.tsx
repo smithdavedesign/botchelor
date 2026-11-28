@@ -56,6 +56,7 @@ import { relationshipsOf, viewRelationship } from "@/lib/relationships";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { DELETED_OWNER, endingLabel, VOICE_MAX } from "@/lib/rules";
 import RatingButtons from "./RatingButtons";
+import BenchScorecard from "./BenchScorecard";
 import Reviews from "./Reviews";
 import { reviewableNow, reviewSummary } from "@/lib/reviews";
 import OwnerControls from "./OwnerControls";
@@ -1182,6 +1183,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </details>
         </div>
         <RatingButtons characterId={c.id} counts={ratings.counts} mine={ratings.mine} isOwner={ratings.is_owner} />
+        <BenchScorecard characterId={c.id} />
         <h3>{t("Reviews")}</h3>
         <Reviews characterId={c.id} name={c.name} initial={reviews} isOwner={ratings.is_owner} house={c.house} open={reviewsOpen} />
       </section>

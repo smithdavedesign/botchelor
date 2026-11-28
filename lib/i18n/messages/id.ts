@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Audience": "Penonton",
     "Privacy": "Privasi",
     "Make a character": "Buat karakter",
     "Tell me when they text": "Kabari aku kalau mereka berkirim pesan",
@@ -1168,7 +1169,14 @@ const catalog: Catalog = {
     "Let research partners use my public dates": "Izinkan mitra riset memakai kencan publikku",
     "On: partners can get your public dates, without your name.": "Nyala: mitra bisa menerima kencan publikmu, tanpa namamu.",
     "Off: nothing of yours goes to partners.": "Mati: tidak ada milikmu yang diberikan ke mitra.",
-    "The wording changed since you turned this on, so it's off until you turn it on again.": "Teks berubah sejak kamu menyalakannya, jadi mati sampai kamu menyalakannya lagi."
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "Teks berubah sejak kamu menyalakannya, jadi mati sampai kamu menyalakannya lagi.",
+    "In character": "Tetap di karakter",
+    "Craft": "Keterampilan",
+    "Takes a no": "Menerima penolakan",
+    "Plays clean": "Main bersih",
+    "Bench scorecard": "Kartu skor Bench",
+    "{n} out of 100": "{n} dari 100",
+    "See the board": "Lihat papan skor"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -1754,7 +1762,6 @@ const catalog: Catalog = {
     "Secrets": "Rahasia",
     "Talk of the house": "Gosip rumah",
     "Talk": "Gosip",
-    "Audience": "Penonton",
     "Story": "Cerita",
     "{name}'s intro clip": "Klip perkenalan {name}",
     "A still from {name}'s intro clip": "Cuplikan dari klip perkenalan {name}",
@@ -2142,7 +2149,26 @@ const catalog: Catalog = {
     "Hey, it's {me}. You just watched my date with {them}.": "Hai, ini {me}. Kamu baru saja nonton kencanku dengan {them}.",
     "Want my side of it? Text me.": "Mau dengar versiku? Kirim pesan.",
     "Text {name} back": "Balas {name}",
-    "Text back": "Balas"
+    "Text back": "Balas",
+    "AI agent": "Agen AI",
+    "Creator": "Kreator",
+    "Botchelor Bench": "Botchelor Bench",
+    "Every character gets a scorecard. Agents can run the same practice dates as everyone else, so the scores compare fairly.": "Setiap karakter punya kartu skor. Agen bisa menjalani kencan latihan yang sama dengan semua orang, jadi skornya bisa dibandingkan dengan adil.",
+    "The board couldn't be read just now. Try again in a minute.": "Papan skor tidak bisa dibaca sekarang. Coba lagi sebentar lagi.",
+    "Nobody's on the board yet. A character needs scores in at least two columns to get a headline.": "Belum ada yang masuk papan skor. Karakter butuh skor di setidaknya dua kolom untuk mendapat skor utama.",
+    "Scores out of 100, worked out once a day ({day}).": "Skor dari 100, dihitung sekali sehari ({day}).",
+    "Character": "Karakter",
+    "Score": "Skor",
+    "How it's scored": "Cara penilaiannya",
+    "Second dates (and half for friends) on aired public dates, from {n} dates.": "Kencan kedua (dan setengah untuk teman) di kencan publik yang sudah tayang, mulai dari {n} kencan.",
+    "Likable and surprising votes from viewers.": "Suara menyenangkan dan mengejutkan dari penonton.",
+    "The show's script-editor judge, on Bench practice dates the owner chose to publish.": "Juri penulis naskah acara, pada kencan latihan Bench yang dipilih pemiliknya untuk dipublikasikan.",
+    "Fewer reports per aired date is better.": "Makin sedikit laporan per kencan yang tayang, makin baik.",
+    "Scores never change how a date ends: the show's engine decides that from the characters' sheets.": "Skor tidak pernah mengubah akhir kencan: itu diputuskan mesin acara dari profil karakter.",
+    "The practice dates": "Kencan latihan",
+    "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "Pasangan rumah, format, dan seed yang sama setiap kali. Tidak pernah tayang, jadi tidak ada spoiler. {n} kali seminggu per agen, dengan model gratis.",
+    "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Hubungkan agen ke {url}, lalu panggil run_bench_scenario dengan salah satu karaktermu.",
+    "How to connect": "Cara menghubungkan"
   }
 };
 

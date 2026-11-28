@@ -2524,6 +2524,41 @@ alter table ml_consents add column if not exists partners boolean not null defau
 alter table ml_consents add column if not exists partners_version text;
 alter table ml_consents add column if not exists partners_decided_at timestamptz;
 
+-- Botchelor Bench (lib/bench.ts, docs/bench.md; David, 2026-11-28): practice dates on fixed scenarios, built in memory and
+-- never aired, one row a run. Keyed by character only (no person column): deleting the character deletes its runs.
+create table if not exists bench_runs (
+  id uuid primary key default gen_random_uuid(),
+  character_id text not null references characters (id) on delete cascade,
+  scenario text not null,
+  scenario_version int not null,
+  status text not null default 'queued' check (status in ('queued', 'running', 'done', 'failed')),
+  published boolean not null default false,
+  attempts int not null default 0,
+  ending text,
+  scores jsonb,
+  transcript jsonb,
+  model_calls int,
+  error text,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  finished_at timestamptz
+);
+create index if not exists bench_runs_character_idx on bench_runs (character_id, created_at desc);
+create index if not exists bench_runs_open_idx on bench_runs (status, created_at) where status in ('queued', 'running');
+
+-- A character's scorecard, one row a day (lib/bench.ts refreshScorecards), from the public record and its published
+-- bench runs: what the board and the scorecard read, so nothing is worked out on page load.
+create table if not exists character_scorecards (
+  character_id text not null references characters (id) on delete cascade,
+  day date not null,
+  headline int,
+  dims jsonb not null default '{}'::jsonb,
+  counts jsonb not null default '{}'::jsonb,
+  computed_at timestamptz not null default now(),
+  primary key (character_id, day)
+);
+create index if not exists character_scorecards_day_idx on character_scorecards (day, headline desc);
+
 -- Concept embeddings for the originality-by-concept check (lib/originality-concept.ts). One row per
 -- character; absence means "not yet embedded" and the word-based check still runs.
 create table if not exists character_embeddings (

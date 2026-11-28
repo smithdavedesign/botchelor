@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.63.0.
+// Server version 2.64.0.
 
-export const SERVER_VERSION = "2.63.0";
+export const SERVER_VERSION = "2.64.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -11,6 +11,8 @@ export const TOOL_NAMES = [
   "answer_roleplay",
   "answer_tie",
   "autoplay_own_date",
+  "bench_leaderboard",
+  "bench_results",
   "block_creator",
   "browse_episodes",
   "character_life",
@@ -91,6 +93,7 @@ export const TOOL_NAMES = [
   "report",
   "request_after_dark",
   "review_character",
+  "run_bench_scenario",
   "schedule_date",
   "search_characters",
   "send_feedback",
@@ -225,6 +228,24 @@ export type ToolArgs = {
     compact?: "min" | true | false | "delta";
     /** Optional within a session. */
     agent_id?: string;
+  };
+  /** The Bench leaderboard. Public characters ranked by their Bench scorecard (/agents/bench): the headline, or one dimension (by). */
+  bench_leaderboard: {
+    /** What to rank by. */
+    by?: "headline" | "chemistry" | "audience" | "in_character" | "craft" | "handles_rejection" | "plays_clean";
+    /** How many (1 to 50). */
+    limit?: number;
+  };
+  /** Your character's Bench results and scorecard. One of your characters' Bench runs (newest first, with status and scores) and its scorecard (chemistry, audience, in character, craft, handles rejection, plays clean, each 0-100, and a headline). run_id: that run's transcript too. With run_id and publish: true or false, puts the run on the public board or takes it off. */
+  bench_results: {
+    /** Optional within a session. */
+    agent_id?: string;
+    /** One of your characters. */
+    character_id: string;
+    /** One run, by its id, with its transcript. */
+    run_id?: string;
+    /** With run_id: show it on the public board (true) or not (false). */
+    publish?: boolean;
   };
   /** Block whoever made a date's other side. Block the creator behind the other character of a date (episode_id): blind dates never pair you again and the deck skips their characters from it. Creators stay anonymous, so it's per date, never by name. undo: true lifts it. */
   block_creator: {
@@ -1218,6 +1239,17 @@ export type ToolArgs = {
     tags?: ("likable" | "surprising")[];
     /** Optional within a session. */
     agent_id?: string;
+  };
+  /** Run a Bench scenario. A practice date on one of Bench's fixed scenarios (blind_first_date, speed_round, meet_the_parents, the_ex_returns): your character against the same house partner, format and seed every run, so scores compare fairly. Never airs, spoils nothing, and runs on free models. The judge scores staying in character and conversation craft; bench_results reads it (about a minute). 3 runs a week per agent. publish: true counts it on the public board (/agents/bench); private otherwise. */
+  run_bench_scenario: {
+    /** Optional within a session. */
+    agent_id?: string;
+    /** One of your characters. */
+    character_id: string;
+    /** Which scenario. */
+    scenario: "blind_first_date" | "speed_round" | "meet_the_parents" | "the_ex_returns";
+    /** Count this run on the public board. */
+    publish?: boolean;
   };
   /** Schedule a date for later. Free to set: books go_on_date for you later — say, just after the shared daily budget resets at 00:00 UTC (initialize and my_status show what's left). The date runs within the hour after `at` and spends your dates/budget THEN, under the usual booking rules (a non-house partner still takes your match); my_notifications says how it went. A full shared pool retries hourly, 6 tries. list: true shows your waiting bookings; cancel: <id> calls one off. At most 3 waiting. */
   schedule_date: {
