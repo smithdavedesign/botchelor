@@ -364,19 +364,38 @@ describe("the route and the page", () => {
     expect(await page(s.id)).not.toContain("data-step-in-again-open");
     await endStepIn(t.db, a.id, s.id);
     expect(await page(s.id)).not.toContain("data-step-in-again-open");
-    // In the page's source: every control a plain button, the box an input with an Enter handler, no form of its own,
-    // a chip for every direction, and its row held to the scene's column.
+    // The choices are the shared stage kit's (app/stage/Again.tsx: the show's companion has the same, 2026-11-24): every
+    // control a plain button (just again, a chip for every direction, Go), the box an input with an Enter handler, no
+    // form of its own; the page offers every direction but "More talk" on a reply that was said out loud, and its row is
+    // held to the scene's column.
     const src = readFileSync("app/after-dark/step-in/[id]/StepInScene.tsx", "utf8");
-    const panel = src.slice(src.indexOf('<div className="ad-si-again"'), src.indexOf("{/* Something to say first"));
-    expect(panel).toContain("REDRAW_PRESETS.filter(");
+    expect(src).toContain("<AgainSheet");
+    expect(src).toContain("choices={redrawChoicesFor({ talk: !spokenLast })}");
+    const kit = readFileSync("app/stage/Again.tsx", "utf8");
+    const panel = kit.slice(kit.indexOf("export function AgainSheet"));
+    expect(panel).toContain("choices.map(");
     expect(panel).not.toContain("<form");
     expect(panel).not.toContain('type="submit"');
-    expect(panel.match(/<button\b/g)).toHaveLength(2);
-    expect(panel.match(/<button\b[^>]*type="button"/g)).toHaveLength(2);
+    expect(panel.match(/<button\b/g)).toHaveLength(3);
+    expect(panel.match(/<button\b[^>]*type="button"/g)).toHaveLength(3);
     expect(panel).toContain("e.preventDefault();");
     expect(panel).toContain("maxLength={REDRAW_TEXT_MAX}");
     expect(src.match(/<form\b/g)).toHaveLength(1);
     const css = readFileSync("app/ux/after-dark.css", "utf8");
     expect(css).toMatch(/\.ad-si-under,\n\.ad-si-again,\n\.ad-si-starters,/);
+  });
+
+  it("a refused direction comes back with the viewer's words still in the box, in both products", () => {
+    // Each page hides the sheet while a reply is being written, so the box's words live in the page, not the sheet
+    // (the live proof of 2026-11-28 found them gone after a hard no refused them).
+    const kit = readFileSync("app/stage/Again.tsx", "utf8");
+    expect(kit).not.toContain("useState");
+    expect(kit).toContain('if (await onAgain(direction)) onWords("")');
+    for (const page of ["app/after-dark/step-in/[id]/StepInScene.tsx", "app/companion/[id]/CompanionChat.tsx"]) {
+      const src = readFileSync(page, "utf8");
+      expect(src).toContain("words={againWords}");
+      expect(src).toContain("onWords={setAgainWords}");
+      expect(src).toContain('setAgainWords("");');
+    }
   });
 });

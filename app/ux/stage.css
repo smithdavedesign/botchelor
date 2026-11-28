@@ -606,3 +606,77 @@ body:has(.set-hero) {
     animation: none;
   }
 }
+
+/* ---------------- Under the newest reply (app/stage/Again.tsx): the show's companion and After Dark's Step in alike ----------------
+   One row, ‹ 2 of 3 › · Continue · ↻ Again…, and the choices "↻ Again…" opens under it: chips, then a short box for the
+   person's own words, which takes the rest of the row and a row of its own on a phone. Each product's colours are its
+   own tokens (After Dark's scope maps the same names to its night palette), so it's one piece in two palettes. */
+.stage-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+}
+.stage-under button {
+  margin: 0;
+}
+.stage-draws {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stage-again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+}
+.stage-again button {
+  margin: 0;
+}
+/* A choice: a quiet pill, big enough for a thumb. */
+.stage-again .stage-chip {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.stage-again .stage-chip:hover:not(:disabled),
+.stage-again .stage-chip:focus-visible {
+  border-color: var(--accent);
+  box-shadow: none;
+  transform: none;
+}
+.stage-again .stage-chip:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.stage-again-own {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.stage-again-own input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+.stage-again-note,
+.stage-again > .error {
+  flex-basis: 100%;
+  margin: 0;
+}

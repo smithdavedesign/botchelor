@@ -21,7 +21,7 @@ import { handle, json, parseBody, readJson, session, userIdFromRequest, type Ses
 import { crisisAware, str } from "@/lib/crisis";
 import { frontierAuthorized } from "@/lib/model";
 import { generationPaused, PAUSED_MESSAGE } from "@/lib/compute";
-import { DATE_START_LIMITS, overPersonLimit, visitorKey } from "@/lib/limits";
+import { DATE_START_LIMITS, dateStartAllLimits, overLimit, overPersonLimit, SHOW_FULL_TODAY, visitorKey } from "@/lib/limits";
 import { track } from "@/lib/analytics";
 import { recordCrossSpecies } from "@/lib/agent-funnel";
 import { stampDateModels } from "@/lib/model-league";
@@ -494,6 +494,11 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
       429,
       sess,
     );
+  }
+  // And across everyone (lib/limits.ts dateStartAllLimits): a crowd of fresh cookies and addresses stops at a day's worth.
+  // Same exemptions as above: the owner's key, and in-process calls with no address.
+  if (!useFrontier && visitorKey(req.headers) && (await overLimit(db, "date_start_all", "all", dateStartAllLimits()))) {
+    return json(SHOW_FULL_TODAY, 429, sess);
   }
 
   // One of this week's free dates, or a pack date (M4). Taken before the model call, so parallel requests

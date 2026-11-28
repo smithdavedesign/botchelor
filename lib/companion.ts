@@ -13,7 +13,8 @@ import { portraitPathSql } from "./assets";
 import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
+import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
@@ -863,11 +864,15 @@ async function recentTurns(db: Db, threadId: string, exclude: readonly string[] 
   return { turns: recent.map(({ form: _form, ...turn }) => turn), avoid, photos };
 }
 
-/** The character's own lines in this thread, newest first: what a new reply mustn't say again (repeatsEarlier). */
-async function earlierLines(db: Db, threadId: string): Promise<string[]> {
+/**
+ * The character's own lines in this thread, newest first: what a new reply mustn't say again (repeatsEarlier). `except`:
+ * the reply being told again with a direction ("↻ Again…"), whose words may stay where they weren't asked to change.
+ */
+async function earlierLines(db: Db, threadId: string, except: readonly string[] = []): Promise<string[]> {
   const { rows } = await db.query<{ text: string }>(
-    `select text from companion_messages where thread_id = $1 and role = 'character' and via <> 'photo' order by created_at desc, id desc limit 150`,
-    [threadId],
+    `select text from companion_messages where thread_id = $1 and role = 'character' and via <> 'photo' and not (id = any($2::text[]))
+      order by created_at desc, id desc limit 150`,
+    [threadId, except],
   );
   return rows.map((r) => r.text);
 }
@@ -900,6 +905,11 @@ async function speak(
     replacing?: readonly string[];
     /** On a voice call (never in a scene): a short spoken reply, kept as one message marked as said on the call. */
     call?: boolean;
+    /**
+     * "↻ Again…" with a direction (lib/redraw.ts): the change asked of the reply being drawn again (`replacing`), and
+     * what it said. It's told again that way, so its own words aren't held against it.
+     */
+    redraw?: { ask: string; reply: string } | null;
   } = {},
 ): Promise<SpeakResult> {
   // The Companion Plan's longer memory (lib/writing-style.ts hasDepth): twice the turns in the prompt.
@@ -919,7 +929,7 @@ async function speak(
   let action: string | null = null;
   const scene = promptScene(t, character.name);
   const call = opts.call === true && !scene;
-  const said = await earlierLines(db, t.id);
+  const said = await earlierLines(db, t.id, opts.redraw ? (opts.replacing ?? []) : []);
   // Their own character (lib/companion-prompt.ts, the "yours" branch): talking with the person who made them, who may
   // hear how their last date really went (a private date included: it's this owner's).
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
@@ -963,7 +973,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, storyMode: o.told === true, worldWords: worldList });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, storyMode: o.told === true, worldWords: worldList, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), the reply is written as prose in ONE call, where a script line used to get a narration pass
@@ -1343,27 +1353,53 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
  * (setAside, swipeReply), and a new one is written, told not to say the same. With no reply yet (the model was down),
  * it's simply the reply.
  */
-export async function regenerate(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
+export async function regenerate(
+  db: Db,
+  userId: string,
+  threadId: string,
+  now: Date = new Date(),
+  opts: { direction?: RedrawDirection | null } = {},
+): Promise<CompanionSend> {
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  // "↻ Again…" with a direction (lib/redraw.ts, the same choices as After Dark's Step in): one of ours, or a few words of
+  // their own, which are read like a line of theirs before anything is drawn (screen: the self-harm protocol, then the
+  // PG line) and never kept.
+  const preset = opts.direction?.preset ?? null;
+  if (preset && !REDRAW_PRESET_IDS.includes(preset)) return fail(422, "invalid_direction", "Pick one of the choices offered, or write your own.");
+  const own = redrawWords(clean(opts.direction?.text ?? ""));
+  const unusable = redrawWordsProblem(own);
+  if (unusable) return fail(422, "invalid_direction", unusable);
+  if (own) {
+    const refused = await screen(db, t, own, now, "companion");
+    if (refused) return refused;
+  }
   const last = await lastReply(db, t.id);
+  // The reply being told again, when there is one (with none, the model was down: it's simply drawn).
+  const shown = last.rows.filter((m) => m.role === "character");
+  const ask = shown.length ? redrawAsk(SHOW_REDRAW_ASKS, { preset, words: own, spoken: shown.some((m) => m.on_call === true) }) : "";
+  const redraw = ask ? { ask, reply: shown.map((m) => m.text).join(" ").replace(/\s+/g, " ").trim() } : null;
   // What they've passed on for this turn: the reply showing, and the draws before it (2026-11-21: a regenerate came
-  // back a near copy of the one showing), so the new one is told to leave them all behind.
+  // back a near copy of the one showing), so the new one is told to leave them all behind. Not with a direction: then
+  // the reply is told again with that change, and what wasn't asked to change may stay.
   const current = last.rows[0]?.draw ?? null;
-  const earlier = current
-    ? (
-        await db.query<{ text: string }>(
-          `select text from companion_messages
-            where thread_id = $1 and replaced_by = $2 and draw is not null and draw <> $2 and id <> replaced_by and via <> 'photo'
-            order by created_at desc, id desc limit $3`,
-          [t.id, current, PASSED_ON_MAX],
-        )
-      ).rows.map((m) => m.text)
-    : [];
-  const passedOn = [last.rows.map((m) => m.text).join(" "), ...earlier].map((x) => x.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, PASSED_ON_MAX);
-  const r = await speak(db, t, character, now, { passedOn, cue: cueAfter(t, character.name, last.before), replacing: last.rows.map((m) => m.id) });
+  const earlier =
+    current && !redraw
+      ? (
+          await db.query<{ text: string }>(
+            `select text from companion_messages
+              where thread_id = $1 and replaced_by = $2 and draw is not null and draw <> $2 and id <> replaced_by and via <> 'photo'
+              order by created_at desc, id desc limit $3`,
+            [t.id, current, PASSED_ON_MAX],
+          )
+        ).rows.map((m) => m.text)
+      : [];
+  const passedOn = redraw
+    ? []
+    : [last.rows.map((m) => m.text).join(" "), ...earlier].map((x) => x.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, PASSED_ON_MAX);
+  const r = await speak(db, t, character, now, { passedOn, cue: cueAfter(t, character.name, last.before), replacing: last.rows.map((m) => m.id), redraw });
   if (!r.ok) return r;
   if (last.rows.length) await setAside(db, t.id, last.rows, r.ids[0]);
   return getThread(db, userId, threadId);
@@ -1388,12 +1424,12 @@ const continueCue = (inScene: boolean): string =>
     ? "(They're letting you carry on. Move the scene on yourself: something happens, or you do the next thing. Don't repeat what you just said or did, and don't ask what they want to do.)"
     : "(They're letting you carry on. Add one more short thought of your own, a line or two: something new, not a question to fill the silence.)";
 
-type LastRow = ReplyRow & { text: string; action: string | null; via: string };
+type LastRow = ReplyRow & { text: string; action: string | null; via: string; on_call: boolean | null };
 
 /** The newest shown messages of a thread, oldest first (the AI notice left out): enough to find the newest reply. */
 async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   const { rows } = await db.query<LastRow>(
-    `select id, role, text, marker, draw, created_at, action, via from companion_messages
+    `select id, role, text, marker, draw, created_at, action, via, on_call from companion_messages
       where thread_id = $1 and (role <> 'system' or marker is not null) and replaced_by is null order by created_at desc, id desc limit 40`,
     [threadId],
   );

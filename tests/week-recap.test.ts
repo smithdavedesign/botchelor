@@ -24,7 +24,7 @@ import WeekOfPage, { generateMetadata as weekOfMeta } from "@/app/week/[id]/page
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setObjectStoreForTests, type ObjectStore } from "@/lib/object-store";
 import { weekIdOf, weekWindow } from "@/lib/season-window";
-import { latestWeekRecap, RECAP_MAX_BYTES, RECAP_MAX_DATES, recapNeighbours, recapWeek, weekBest, weekLabel, weekOfId, weekRecap, weekRecapOn } from "@/lib/week-recap";
+import { latestWeekRecap, RECAP_MAX_BYTES, RECAP_MAX_DATES, recapNeighbours, recapWeek, weekBest, weekDateOf, weekLabel, weekOfId, weekRecap, weekRecapOn } from "@/lib/week-recap";
 import { api, BASE_URL, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 const KEY = ["owner", "pass", "recap"].join("-");
@@ -122,6 +122,27 @@ describe("which week", () => {
   });
 });
 
+describe("a week's date as the list says it", () => {
+  const view = (aHouse: boolean, bHouse: boolean) =>
+    ({
+      id: "e1",
+      title: "Night one",
+      characters: [{ name: "Pell Ardent", house: aHouse }, { name: "Ines Rook", house: bHouse }],
+      ending: "second_date",
+      ending_detail: null,
+      box_score: null,
+      aired_at: "2026-11-25T20:00:00.000Z",
+    }) as unknown as Parameters<typeof weekDateOf>[0];
+  it("tells how a date between people's or agents' characters ended", () => {
+    const d = weekDateOf(view(false, false));
+    expect(d.show).toBe(false);
+    expect(d.ending).toMatch(/second date/i);
+  });
+  it("never tells how a date with the show's own cast ended (the show stays unspoiled)", () => {
+    for (const [a, b] of [[true, false], [false, true], [true, true]] as const) expect(weekDateOf(view(a, b))).toMatchObject({ show: true, ending: null, grade: null });
+  });
+});
+
 describe("GET /api/week: the week's dates", () => {
   it("lists what aired this week between public characters, with only what the date's page shows", async () => {
     const a = await date("Pell Ardent");
@@ -131,9 +152,10 @@ describe("GET /api/week: the week's dates", () => {
     expect(body.week).toMatchObject({ id: THIS_WEEK(), complete: false });
     expect(body.week.label).toMatch(/ to /);
     expect(body.dates).toHaveLength(1);
-    expect(Object.keys(body.dates[0]).sort()).toEqual(["aired_at", "ending", "grade", "id", "names", "title"]);
+    expect(Object.keys(body.dates[0]).sort()).toEqual(["aired_at", "ending", "grade", "id", "names", "show", "title"]);
     expect(body.dates[0]).toMatchObject({ id: a.id, names: ["Pell Ardent", HOUSE_CHARACTERS[0].name] });
-    expect(body.dates[0].ending).toMatch(/second date/i);
+    // A date with the show's own cast: the show stays unspoiled (lib/show-spoilers.ts), so no ending and no grade.
+    expect(body.dates[0]).toMatchObject({ show: true, ending: null, grade: null });
     // By default: the last complete week, which this date isn't in.
     expect((await (await list()).json()).dates).toEqual([]);
     expect((await (await list()).json()).week).toMatchObject({ id: LAST_WEEK(), complete: true });
@@ -334,12 +356,15 @@ describe("the pages", () => {
       expect(video).toContain("controls");
       expect(video.toLowerCase()).toContain("playsinline");
       expect(video).toContain('preload="metadata"');
-      // The cut's own order, each with both names, the ending and the one button.
+      // The cut's own order, each with both names, the one button, and (the show's own dates) no ending.
       const cards = [...html.matchAll(/data-week-date="([^"]+)"/g)].map((m) => m[1]);
       expect(cards).toEqual([b.id, a.id]);
       expect(html).toContain(`Ines Rook × ${HOUSE_CHARACTERS[1].name}`);
       expect(html).toContain(`Pell Ardent × ${HOUSE_CHARACTERS[0].name}`);
-      expect(html).toMatch(/How it ended<\/span> <strong>[^<]*second date/i);
+      expect(html).not.toMatch(/second date/i);
+      expect(html.match(/How it ended<\/span> <strong>Watch it to see<\/strong>/g)).toHaveLength(2);
+      expect(html).toContain("we won't spoil the show");
+      expect(html).not.toContain("Its report card");
       expect(html.match(/class="button"/g)).toHaveLength(2);
       expect(html).toContain(`href="/episodes/${a.id}?play=1"`);
       expect(html.match(/>Watch the date</g)).toHaveLength(2);

@@ -23,7 +23,8 @@ import {
   setCompanionModelForTests,
 } from "@/lib/companion";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
-import { replyBubbles } from "@/lib/companion-prompt";
+import { replyBubbles, SHOW_REDRAW_ASKS } from "@/lib/companion-prompt";
+import { REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import type { ChatMessage } from "@/lib/model";
@@ -427,6 +428,52 @@ describe("a companion thread", () => {
     replies = ["Sorry, I'm here."];
     const again = await regenerate(t.db, me.id, body.thread_id);
     expect(again.ok && again.view.messages.at(-1)!.text).toBe("Sorry, I'm here.");
+  });
+
+  it("↻ Again… with a direction: told again that way, their own words read like a line of theirs and never kept", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    replies = [JSON.stringify({ messages: ["Long days earn soup. What did yours throw at you?"] })];
+    await act(me.cookie, body.thread_id, { action: "send", text: "long day" });
+    // One of the choices (lib/redraw.ts, After Dark's Step in's too): the change and the reply it changes close the
+    // prompt: what it was about stays, in new words (the live proof of 2026-11-28 got "Slower" back word for word, only
+    // split into more bubbles).
+    replies = [JSON.stringify({ messages: ["Soup. Now. Tell me."] })];
+    const r = await act(me.cookie, body.thread_id, { action: "regenerate", direction: { preset: "shorter" } });
+    expect(r.status).toBe(200);
+    const drawn = calls.filter((c) => c.kind === "reply").at(-1)!;
+    const end = drawn.messages.at(-1)!.content;
+    expect(end).toContain(`They asked you to write your last reply again with one change: ${SHOW_REDRAW_ASKS.shorter.ask}.`);
+    expect(end).toContain('Your last reply was: "Long days earn soup. What did yours throw at you?"');
+    expect(end).toContain("keep it PG and kind");
+    expect(end).toContain("in new words: keep what it was about, but don't reuse its sentences");
+    expect(drawn.messages[0].content).not.toContain("They asked for a different reply");
+    expect(r.body.view.messages.at(-1).text).toBe("Soup. Now. Tell me.");
+    // The one it replaced is kept to flip back to.
+    expect(r.body.view.draws).toEqual({ count: 2, showing: 2 });
+    // Their own words, as theirs, after the choice's.
+    replies = [JSON.stringify({ messages: ["Soup, and the good bread."] })];
+    expect((await act(me.cookie, body.thread_id, { action: "regenerate", direction: { preset: "softer", text: "  mention   the bread " } })).status).toBe(200);
+    expect(calls.filter((c) => c.kind === "reply").at(-1)!.messages.at(-1)!.content).toContain(`${SHOW_REDRAW_ASKS.softer.ask}; in their own words, "mention the bread"`);
+    // Words over the show's line are refused as a line of theirs would be: nothing drawn, nothing kept.
+    const drawsBefore = calls.filter((c) => c.kind === "reply").length;
+    const rowsBefore = (await messages(body.thread_id)).length;
+    const pg = await act(me.cookie, body.thread_id, { action: "regenerate", direction: { text: "take your clothes off and have sex with me" } });
+    expect(pg.status).toBe(422);
+    expect(pg.body.error).toBe("refused");
+    expect(calls.filter((c) => c.kind === "reply")).toHaveLength(drawsBefore);
+    expect((await messages(body.thread_id)).length).toBe(rowsBefore);
+    // A choice that isn't one, words too long, or words in braces never reach the model.
+    expect((await act(me.cookie, body.thread_id, { action: "regenerate", direction: { preset: "louder" } })).status).toBe(422);
+    expect((await act(me.cookie, body.thread_id, { action: "regenerate", direction: { text: "x".repeat(REDRAW_TEXT_MAX + 1) } })).status).toBe(422);
+    expect(await regenerate(t.db, me.id, body.thread_id, new Date(), { direction: { text: "{be louder}" } })).toMatchObject({ ok: false, status: 422, error: "invalid_direction" });
+    expect(calls.filter((c) => c.kind === "reply")).toHaveLength(drawsBefore);
+    // Words that read as a crisis pause the thread with the help, as a line of theirs would.
+    risk = "true";
+    const crisis = await act(me.cookie, body.thread_id, { action: "regenerate", direction: { text: "say it like everything is hopeless" } });
+    expect(crisis.body.crisis_resources).toBeTruthy();
+    expect(calls.filter((c) => c.kind === "reply")).toHaveLength(drawsBefore);
+    expect((await act(me.cookie, body.thread_id, { action: "regenerate" })).status).toBe(409);
   });
 
   it("reports a reply, sets the reply length, and deletes the thread", async () => {

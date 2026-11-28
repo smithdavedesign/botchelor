@@ -8,9 +8,14 @@
 // reads only each date's PUBLIC page (an aired public date), every quoted word is the date's own, and the endings it
 // names are already on those pages.
 //
+// The show stays unspoiled (lib/show-spoilers.ts; David, 2026-11-28: "the show should remain unspoiled"): a date with
+// the show's own cast (a house character) is quoted but its ending isn't told, nor its grade; the cut asks how they
+// ended and sends people to watch. Only a date between people's or agents' characters says how it went.
+//
 //   title    "This week on Botchelor", three of the week's faces, the host's voice
-//   per date its best line in the character's voice (labelled with both names and the day), then how it ended: the
-//            date's report card full screen with the host saying the ending and the grade, or the plain ending card
+//   per date its best line in the character's voice (labelled with both names and the day); then, for a date that
+//            isn't the show's, how it ended: its report card full screen with the host saying the ending and the
+//            grade, or the plain ending card
 //   card     where the rest is: botchelor.com/week
 //
 // About 55 to 85 seconds: up to RECAP_DATES dates, dropped from the end until the estimate fits (and again if the
@@ -104,6 +109,9 @@ export function recapSay(ending, grade) {
   return grade ? `${ending}. Report card: ${spokenGrade(grade)}.` : `${ending}.`;
 }
 
+/** A date with the show's own cast (lib/show-spoilers.ts isShowDate): the week's list says so, or its page's cast does. */
+export const recapShowDate = (listed, e) => (typeof listed?.show === "boolean" ? listed.show : (e?.characters ?? []).some((c) => c?.house === true));
+
 /**
  * The recap's edit decision list (pure), for episode-cut.mjs. `week`: {id, label}; `dates`: the week's list from
  * GET /api/week, best first ({id, grade, aired_at}); `episodes`: those dates' public pages (fetchEpisodes), any order.
@@ -121,11 +129,18 @@ export function recapEdl(week, dates, episodes, { max = RECAP_DATES, target = RE
     if (!quote || !ending) continue;
     const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
     const day = weekdayOf(d.aired_at ?? e.aired_at);
-    const say = recapSay(ending, d.grade ?? null);
-    picked.push({ e, quote, say, grade: d.grade ?? null, label: `${a} × ${b}${day ? ` · ${day}` : ""}`, est: estimateSeconds(quote.text) + Math.max(RECAP_ENDING_SECONDS, estimateSeconds(say)) });
+    // The show's own dates are quoted, never ended: no ending card, no grade.
+    const show = recapShowDate(d, e);
+    const say = show ? null : recapSay(ending, d.grade ?? null);
+    const est = estimateSeconds(quote.text) + (say ? Math.max(RECAP_ENDING_SECONDS, estimateSeconds(say)) : 0);
+    picked.push({ e, quote, say, show, grade: show ? null : (d.grade ?? null), label: `${a} × ${b}${day ? ` · ${day}` : ""}`, est });
     if (picked.length >= max) break;
   }
-  const closing = { kicker: "Every date, every week", title: "Watch them all. Call the next one.", url: "botchelor.com/week", say: "Watch every date at botchelor dot com." };
+  const closingFor = (anyShow) =>
+    anyShow
+      ? { kicker: "How did they end?", title: "Watch them all. Call the next one.", url: "botchelor.com/week", say: "See how they ended at botchelor dot com." }
+      : { kicker: "Every date, every week", title: "Watch them all. Call the next one.", url: "botchelor.com/week", say: "Watch every date at botchelor dot com." };
+  const closing = closingFor(picked.some((p) => p.show));
   const fixed = RECAP_TITLE_SECONDS + Math.max(SILENT_SECONDS.card, estimateSeconds(closing.say));
   const total = () => fixed + picked.reduce((s, p) => s + p.est, 0);
   while (picked.length > RECAP_MIN_DATES && total() > target) picked = picked.slice(0, -1);
@@ -142,13 +157,15 @@ export function recapEdl(week, dates, episodes, { max = RECAP_DATES, target = RE
     faces.push([i, side === 0 ? "a" : "b"]);
   });
   const n = picked.length;
+  const shown = picked.filter((p) => p.show).length;
+  const end = closingFor(shown > 0);
   const segments = [
-    { kind: "title", ep: 0, kicker: `The week in review · ${week.label ?? week.id}`, title: "This week on Botchelor", sub: `${n} dates. ${n} endings.`, say: "This week on Botchelor.", secs: RECAP_TITLE_SECONDS, faces },
+    { kind: "title", ep: 0, kicker: `The week in review · ${week.label ?? week.id}`, title: "This week on Botchelor", sub: shown ? `${n} dates. How did they end?` : `${n} dates. ${n} endings.`, say: "This week on Botchelor.", secs: RECAP_TITLE_SECONDS, faces },
     ...picked.flatMap((p, i) => [
       { kind: "line", ep: i, line: p.quote.line, keep: p.quote.keep, label: p.label },
-      p.grade ? { kind: "report", ep: i, say: p.say, secs: RECAP_ENDING_SECONDS } : { kind: "reveal", ep: i, say: p.say, secs: RECAP_ENDING_SECONDS },
+      ...(p.show ? [] : [p.grade ? { kind: "report", ep: i, say: p.say, secs: RECAP_ENDING_SECONDS } : { kind: "reveal", ep: i, say: p.say, secs: RECAP_ENDING_SECONDS }]),
     ]),
-    { kind: "card", ep: 0, ...closing, secs: SILENT_SECONDS.card },
+    { kind: "card", ep: 0, ...end, secs: SILENT_SECONDS.card },
   ];
   return {
     edl: {
@@ -156,8 +173,10 @@ export function recapEdl(week, dates, episodes, { max = RECAP_DATES, target = RE
       direction: "week in review",
       week: week.id,
       episodes: picked.map((p) => p.e.id),
-      hook: `This week on Botchelor: ${n} dates, ${n} endings`,
-      question: "Which ending did you call? 👀",
+      hook: shown ? `This week on Botchelor: ${n} dates` : `This week on Botchelor: ${n} dates, ${n} endings`,
+      question: shown ? "How do you think they ended? 👀" : "Which ending did you call? 👀",
+      // The dates whose endings the cut leaves untold (the show's own), so the caption leaves them untold too.
+      unspoiled: picked.filter((p) => p.show).map((p) => p.e.id),
       cover: 0,
       segments,
     },
@@ -170,9 +189,14 @@ export function recapEdl(week, dates, episodes, { max = RECAP_DATES, target = RE
 export function recapCaption(week, edl, episodes, dates, base = "https://botchelor.com") {
   const host = new URL(base).host;
   const gradeOf = new Map((dates ?? []).map((d) => [d.id, d.grade ?? null]));
+  const listedOf = new Map((dates ?? []).map((d) => [d.id, d]));
+  const untold = new Set(edl.unspoiled ?? []);
   const rows = episodes.map((e) => {
+    const pair = e.characters.map((c) => firstName(c.name)).join(" × ");
+    // The show's own dates: who, never how it ended.
+    if (untold.has(e.id) || recapShowDate(listedOf.get(e.id), e)) return pair;
     const grade = gradeOf.get(e.id);
-    return `${e.characters.map((c) => firstName(c.name)).join(" × ")}: ${String(endingLabel(e) ?? "").toLowerCase()}${grade ? ` (${grade})` : ""}`;
+    return `${pair}: ${String(endingLabel(e) ?? "").toLowerCase()}${grade ? ` (${grade})` : ""}`;
   });
   return [
     `${edl.hook} (${week.label ?? week.id})`,

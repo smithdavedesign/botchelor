@@ -23,12 +23,14 @@ services:
     http_port: 8080
     instance_size_slug: apps-s-1vcpu-1gb-fixed
     instance_count: 1
+    # 10 s x 6 (2026-11-25 audit, SCL-3): the check shares the one event loop with every page, and at 3 s x 3 a busy
+    # half minute (a crowd, a slow job step) could mark the only instance unhealthy and take the whole site down with it.
     health_check:
       http_path: /api/health
       initial_delay_seconds: 20
       period_seconds: 10
-      timeout_seconds: 3
-      failure_threshold: 3
+      timeout_seconds: 10
+      failure_threshold: 6
     # Emailed to the account: a restart loop, memory near the 1 GB limit, a pegged CPU.
     alerts:
       - rule: CPU_UTILIZATION
@@ -130,7 +132,8 @@ jobs:
       repository: alpine
       tag: "3.20"
     # Every hour at :20 the lobby on botchelor.com, then:
-    # - at 16:20 UTC the daily job, one part per request with a pause between (app/api/jobs/daily; run whole, it held
+    # - at 16:20 UTC the daily job (or, on one day, the hour DAILY_MOVE names, if set: below), one part per request with a pause
+    #   between (app/api/jobs/daily; run whole, it held
     #   the show's only instance for minutes and 504'd botchelor.com twice on 2026-11-11), then After Dark's daily job;
     # - in the other hours, the showcase check on ad.botchelor.com, and before it, from 17:20 to 23:20, the daily job's
     #   resume pass: a part a deploy cut off, or one that failed, runs again (lib/daily-parts.ts), up to two a run, until
@@ -143,14 +146,22 @@ jobs:
       sh -c 'fail=0; call() { r=$(wget -q -O - -T 290 -U "botchelor-cron/1.0 (DigitalOcean)"
       --header "Authorization: Bearer $CRON_SECRET" "https://$1/api/jobs/$2"); echo "$r";
       case "$r" in *\"ok\":true*) return 0;; esac; echo "FAILED: $1 $2"; fail=1; return 1; };
-      call botchelor.com lobby; h=$(date -u +%H); if [ "$h" = "16" ]; then
+      call botchelor.com lobby; h=$(date -u +%H); d=16;
+      case "$DAILY_MOVE" in "$(date -u +%Y-%m-%d)":[0-2][0-9]) d=${DAILY_MOVE#*:};; esac; if [ "$h" = "$d" ]; then
       for p in upkeep show people growth; do [ "$p" = upkeep ] || sleep 45; call botchelor.com "daily?part=$p"; done;
-      call ad.botchelor.com after-dark-daily; else case "$h" in 17|18|19|20|21|22|23)
+      call ad.botchelor.com after-dark-daily; else if [ "${h#0}" -gt "${d#0}" ]; then
       for i in 1 2; do call botchelor.com "daily?part=resume" || break; case "$r" in *\"resumed\":null*) break;; esac;
-      sleep 45; done;; esac; call ad.botchelor.com showcase-check; fi; exit $fail'
+      sleep 45; done; fi; call ad.botchelor.com showcase-check; fi; exit $fail'
     instance_size_slug: apps-s-1vcpu-0.5gb
     instance_count: 1
     envs:
+      # One day's daily job at another hour, "YYYY-MM-DD:HH" (UTC; later than 16 only: the day's parts count from 16:00,
+      # lib/daily-parts.ts). That day the 16:20 run and the resume passes before the new hour are skipped, so a launch
+      # crowd never meets the job's slow parts on the show's one instance (docs/runbooks/traffic-spike.md). Any other
+      # day it's ignored, and unset it's 16 every day (2026-11-25 audit, SCL-4). Example, uncommented:
+      # - key: DAILY_MOVE
+      #   value: "2026-12-01:21"
+      #   scope: RUN_TIME
       # The same value as Vercel production's CRON_SECRET, encrypted in the dashboard.
       - key: CRON_SECRET
         type: SECRET

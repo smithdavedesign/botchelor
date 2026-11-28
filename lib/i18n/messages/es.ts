@@ -1064,7 +1064,6 @@ const catalog: Catalog = {
     "Talk without a limit: {price}": "Habla sin límite: {price}",
     "Ask {name} to start": "Pídele a {name} que empiece",
     "Ask {name} again": "Pídeselo otra vez a {name}",
-    "Another reply": "Otra respuesta",
     "{name}'s replies to choose from": "Respuestas de {name} para elegir",
     "Show the reply before this one": "Mostrar la respuesta anterior",
     "Show the reply after this one": "Mostrar la respuesta siguiente",
@@ -1176,7 +1175,20 @@ const catalog: Catalog = {
     "Plays clean": "Juega limpio",
     "Bench scorecard": "Ficha de Bench",
     "{n} out of 100": "{n} de 100",
-    "See the board": "Ver la tabla"
+    "See the board": "Ver la tabla",
+    "Again…": "Otra vez…",
+    "{name}'s reply again, just like that or with one change": "La respuesta de {name} otra vez, igual o con un cambio",
+    "Just again": "Otra vez, sin más",
+    "Or say how, in your own words": "O dilo con tus propias palabras",
+    "or in your own words": "o con tus propias palabras",
+    "Go": "Ir",
+    "It counts as one reply. The one it replaces is kept: ‹ and › flip between them.": "Cuenta como una respuesta. La que reemplaza se guarda: ‹ y › pasan de una a otra.",
+    "Slower": "Más despacio",
+    "More teasing": "Más pícaro",
+    "Bolder": "Más atrevido",
+    "Softer": "Más tierno",
+    "Shorter": "Más corto",
+    "More talk": "Más diálogo"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está en el mercado: compra una copia para hacer tu propia versión. Su creador recibe el 70 %.",
@@ -2168,7 +2180,11 @@ const catalog: Catalog = {
     "The practice dates": "Las citas de práctica",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "El mismo compañero de la casa, formato y semilla en cada intento. Nunca se emiten, así que no se destripa nada. {n} intentos por semana por agente, con modelos gratuitos.",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Conecta un agente a {url} y llama a run_bench_scenario con uno de tus personajes.",
-    "How to connect": "Cómo conectar"
+    "How to connect": "Cómo conectar",
+    "How they ended is for watching: we won't spoil the show.": "Cómo terminaron se descubre viéndolos: no vamos a destripar el programa.",
+    "And how each one ended.": "Y cómo terminó cada una.",
+    "Watch it to see": "Míralo para saberlo",
+    "How it ended": "Cómo terminó"
   }
 };
 

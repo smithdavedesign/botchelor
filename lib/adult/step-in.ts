@@ -99,10 +99,10 @@ import { trackerModel, trackerOn } from "./step-in-tracker-model";
 import { parseSheet, settleSheet, trackerMessages } from "./step-in-tracker-read";
 import { bondPromptLine, bondView, NO_BOND_SINCE } from "./step-in-bond";
 import { bondOf, markBondShown } from "./step-in-bond-data";
+import { redrawWords, redrawWordsProblem } from "../redraw";
 import {
   placeInSentence,
   REDRAW_PRESETS,
-  REDRAW_TEXT_MAX,
   spokenPieces,
   STEP_IN_LINE_MAX,
   STORY_PLACE,
@@ -1466,10 +1466,10 @@ export async function regenerateStepIn(db: Db, viewer: string, sceneId: string, 
   if (!s) return NOT_FOUND;
   const preset = opts.direction?.preset ? (REDRAW_PRESETS.find((p) => p.id === opts.direction?.preset) ?? null) : null;
   if (opts.direction?.preset && !preset) return fail(422, "invalid_direction", "Pick one of the directions offered, or write your own.");
-  // Their own words, on one line (a direction, not a passage).
-  const own = clean(opts.direction?.text ?? "").replace(/\s+/g, " ");
-  if (own.length > REDRAW_TEXT_MAX) return fail(422, "invalid_direction", `Keep the direction under ${REDRAW_TEXT_MAX} characters.`);
-  if (/[{}]/.test(own)) return fail(422, "invalid_direction", "Write the direction in plain words, without braces.");
+  // Their own words, on one line (a direction, not a passage), held to the rule the show's companion holds them to.
+  const own = redrawWords(clean(opts.direction?.text ?? ""));
+  const unusable = redrawWordsProblem(own);
+  if (unusable) return fail(422, "invalid_direction", unusable);
   if (own) {
     // Their own words are read for this before anything else, whatever state the scene is in (as a line of theirs is).
     const { crisis } = await lineInCrisis(own, STEP_IN_SURFACE, await adultModel(db));

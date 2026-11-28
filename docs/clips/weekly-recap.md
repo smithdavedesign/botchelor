@@ -4,6 +4,16 @@ One vertical video a week, about a minute long: the week's best aired dates, the
 each one ended. It has its own page on the show ([/week](https://botchelor.com/week)) and goes to the social loop as
 that Sunday's video. Added 2026-11-24 (David: "A weekly recap episode, 60–90 seconds, cut from the week's clips").
 
+## The show stays unspoiled (2026-11-28)
+
+David, 2026-11-28: "the show should remain unspoiled" (`lib/show-spoilers.ts`). A date with the show's own cast (a house
+character) never has its ending told outside its episode, so the recap follows suit: such a date is **quoted, never
+ended**. Its line plays, but there's no ending card and no grade; the title says "N dates. How did they end?", the
+closing card sends people to watch, and the caption lists only who. `GET /api/week` marks those dates `show: true` and
+leaves their `ending` and `grade` null, and `/week` shows "How it ended: Watch it to see" on their cards. A date between
+people's or agents' characters still says how it went. The first recap (Nov 16 to 22, cut 2026-11-24, before the rule)
+was cut again under it.
+
 ## How it's made
 
 It is cut fresh every week, not trimmed from the week's daily videos, by `scripts/clips/weekly-recap.mjs` on David's Mac:

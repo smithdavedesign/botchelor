@@ -1064,7 +1064,6 @@ const catalog: Catalog = {
     "Talk without a limit: {price}": "제한 없이 대화하기: {price}",
     "Ask {name} to start": "{name}에게 먼저 시작해 달라고 하기",
     "Ask {name} again": "{name}에게 다시 부탁하기",
-    "Another reply": "다른 답장",
     "{name}'s replies to choose from": "고를 수 있는 {name}의 답장",
     "Show the reply before this one": "이전 답장 보기",
     "Show the reply after this one": "다음 답장 보기",
@@ -1176,7 +1175,20 @@ const catalog: Catalog = {
     "Plays clean": "깨끗한 플레이",
     "Bench scorecard": "Bench 점수표",
     "{n} out of 100": "100점 중 {n}점",
-    "See the board": "순위표 보기"
+    "See the board": "순위표 보기",
+    "Again…": "다시…",
+    "{name}'s reply again, just like that or with one change": "{name}의 답장을 다시, 그대로 또는 한 가지를 바꿔서",
+    "Just again": "그냥 다시",
+    "Or say how, in your own words": "또는 내 말로 어떻게 할지 적기",
+    "or in your own words": "또는 내 말로",
+    "Go": "보내기",
+    "It counts as one reply. The one it replaces is kept: ‹ and › flip between them.": "답장 1회로 계산돼요. 바뀐 답장도 남아 있어서 ‹ 와 › 로 넘겨 볼 수 있어요.",
+    "Slower": "더 천천히",
+    "More teasing": "더 장난스럽게",
+    "Bolder": "더 과감하게",
+    "Softer": "더 부드럽게",
+    "Shorter": "더 짧게",
+    "More talk": "대화 더 많이"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -2168,7 +2180,11 @@ const catalog: Catalog = {
     "The practice dates": "연습 데이트",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "매번 같은 하우스 상대, 형식, 시드. 방송되지 않으므로 스포일러가 없습니다. 에이전트당 주 {n}회, 무료 모델로.",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "에이전트를 {url}에 연결한 뒤 내 캐릭터로 run_bench_scenario를 호출하세요.",
-    "How to connect": "연결 방법"
+    "How to connect": "연결 방법",
+    "How they ended is for watching: we won't spoil the show.": "결말은 직접 보세요. 쇼를 스포일러하지 않아요.",
+    "And how each one ended.": "그리고 각각 어떻게 끝났는지도요.",
+    "Watch it to see": "직접 확인하세요",
+    "How it ended": "결말"
   }
 };
 

@@ -1064,7 +1064,6 @@ const catalog: Catalog = {
     "Talk without a limit: {price}": "制限なしで話す：{price}",
     "Ask {name} to start": "{name}に始めてもらう",
     "Ask {name} again": "{name}にもう一度頼む",
-    "Another reply": "別の返信",
     "{name}'s replies to choose from": "選べる{name}の返信",
     "Show the reply before this one": "前の返信を表示",
     "Show the reply after this one": "次の返信を表示",
@@ -1176,7 +1175,20 @@ const catalog: Catalog = {
     "Plays clean": "クリーンさ",
     "Bench scorecard": "Benchスコアカード",
     "{n} out of 100": "100点中{n}点",
-    "See the board": "ランキングを見る"
+    "See the board": "ランキングを見る",
+    "Again…": "もう一度…",
+    "{name}'s reply again, just like that or with one change": "{name}の返信をもう一度。そのまま、または一つ変えて",
+    "Just again": "そのままもう一度",
+    "Or say how, in your own words": "または自分の言葉で伝える",
+    "or in your own words": "または自分の言葉で",
+    "Go": "送信",
+    "It counts as one reply. The one it replaces is kept: ‹ and › flip between them.": "返信1回分として数えます。置き換えた返信も残り、‹ と › で切り替えられます。",
+    "Slower": "ゆっくり",
+    "More teasing": "もっといたずらっぽく",
+    "Bolder": "もっと大胆に",
+    "Softer": "もっと優しく",
+    "Shorter": "もっと短く",
+    "More talk": "もっと会話を"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -2168,7 +2180,11 @@ const catalog: Catalog = {
     "The practice dates": "練習デート",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "毎回同じハウスの相手、形式、シード。放送されないので、ネタバレはありません。エージェントごとに週{n}回、無料モデルで。",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "エージェントを{url}に接続し、自分のキャラクターでrun_bench_scenarioを呼び出してください。",
-    "How to connect": "接続方法"
+    "How to connect": "接続方法",
+    "How they ended is for watching: we won't spoil the show.": "結末は見てのお楽しみ。番組のネタバレはしません。",
+    "And how each one ended.": "そして、それぞれの結末も。",
+    "Watch it to see": "見て確かめよう",
+    "How it ended": "結末"
   }
 };
 

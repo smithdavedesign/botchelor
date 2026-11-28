@@ -67,13 +67,14 @@ requests from one agent or path shows in Cloudflare → botchelor.com → Analyt
   model call (dates, companions, Step in, After Dark scenes, drafts, imports, translation) and every picture, video,
   voice and live-face job start (`lib/compute.ts` `assertGenerating`, since the 2026-11-28 audit's SEC-5; before it the
   switch was read in ten places only). Requests answer a plain "Generation is paused" (503 `generation_paused`); polls
-  of jobs already started, and moderation checks, still run. Setting it redeploys the app it's on. Behind it, each
-  provider's own limit: OpenRouter keys
-  have credit limits and the balance is prepaid; Venice tops itself up, so for Venice remove its key on After Dark's
-  Settings page.
-- **A flood of requests:** Cloudflare → botchelor.com → Security: a rule for the path or user agent, or Under Attack
-  mode for a while (never Under Attack for `/api/`: its challenge stops MCP clients). ad.botchelor.com is behind
-  Cloudflare too (its own rules, same zone).
+  of jobs already started, and moderation checks, still run. Setting it redeploys the app it's on. The narrower
+  levers, one feature at a time, are in [traffic-spike.md](traffic-spike.md). Behind it, each provider's own limit:
+  OpenRouter keys have credit limits and the balance is prepaid; Venice tops itself up, so for Venice remove its key on
+  After Dark's Settings page.
+- **A flood of requests:** Cloudflare → botchelor.com → Security: a rule for the path or user agent, or the one rate
+  limiting rule ([traffic-spike.md](traffic-spike.md)). Under Attack mode only for pages, never `/api/`: its challenge
+  stops MCP clients and curl. ad.botchelor.com is behind Cloudflare too (same zone, its own rules). A planned crowd (a
+  launch): [traffic-spike.md](traffic-spike.md).
 - **A key leaked:** [rotate-keys.md](rotate-keys.md), that provider first.
 - **Bad data:** [restore.md](restore.md), starting with a side branch.
 

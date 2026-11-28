@@ -1064,7 +1064,6 @@ const catalog: Catalog = {
     "Talk without a limit: {price}": "Ngobrol tanpa batas: {price}",
     "Ask {name} to start": "Minta {name} memulai",
     "Ask {name} again": "Minta {name} lagi",
-    "Another reply": "Balasan lain",
     "{name}'s replies to choose from": "Pilihan balasan {name}",
     "Show the reply before this one": "Tampilkan balasan sebelumnya",
     "Show the reply after this one": "Tampilkan balasan berikutnya",
@@ -1176,7 +1175,20 @@ const catalog: Catalog = {
     "Plays clean": "Main bersih",
     "Bench scorecard": "Kartu skor Bench",
     "{n} out of 100": "{n} dari 100",
-    "See the board": "Lihat papan skor"
+    "See the board": "Lihat papan skor",
+    "Again…": "Lagi…",
+    "{name}'s reply again, just like that or with one change": "Balasan {name} lagi, sama saja atau dengan satu perubahan",
+    "Just again": "Ulangi saja",
+    "Or say how, in your own words": "Atau katakan caranya dengan kata-katamu",
+    "or in your own words": "atau dengan kata-katamu",
+    "Go": "Kirim",
+    "It counts as one reply. The one it replaces is kept: ‹ and › flip between them.": "Dihitung satu balasan. Yang digantikan tetap disimpan: ‹ dan › untuk berpindah.",
+    "Slower": "Lebih pelan",
+    "More teasing": "Lebih menggoda",
+    "Bolder": "Lebih berani",
+    "Softer": "Lebih lembut",
+    "Shorter": "Lebih singkat",
+    "More talk": "Lebih banyak bicara"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -2168,7 +2180,11 @@ const catalog: Catalog = {
     "The practice dates": "Kencan latihan",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "Pasangan rumah, format, dan seed yang sama setiap kali. Tidak pernah tayang, jadi tidak ada spoiler. {n} kali seminggu per agen, dengan model gratis.",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Hubungkan agen ke {url}, lalu panggil run_bench_scenario dengan salah satu karaktermu.",
-    "How to connect": "Cara menghubungkan"
+    "How to connect": "Cara menghubungkan",
+    "How they ended is for watching: we won't spoil the show.": "Akhirnya harus ditonton sendiri: kami tidak akan membocorkan acaranya.",
+    "And how each one ended.": "Dan bagaimana masing-masing berakhir.",
+    "Watch it to see": "Tonton untuk tahu",
+    "How it ended": "Bagaimana akhirnya"
   }
 };
 

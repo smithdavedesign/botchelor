@@ -40,6 +40,7 @@ import { POST as createEpisode } from "@/app/api/episodes/route";
 import { POST as bookSecondDate } from "@/app/api/episodes/[id]/second-date/route";
 import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
+import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -54,7 +55,12 @@ export const maxDuration = 300;
 const Action = z.discriminatedUnion("action", [
   // `call`: said on a voice call in the app (the browser heard it); the reply is short, to be spoken aloud.
   z.object({ action: z.literal("send"), text: z.string().max(COMPANION_MESSAGE_MAX * 2), call: z.boolean().optional() }),
-  z.object({ action: z.literal("regenerate") }),
+  // The newest reply drawn again (the earlier draws kept), just like that or with one change ("↻ Again…": lib/redraw.ts,
+  // the same choices as After Dark's Step in): a choice of ours, a few words of their own, or both.
+  z.object({
+    action: z.literal("regenerate"),
+    direction: z.object({ preset: z.enum(REDRAW_PRESET_IDS).optional(), text: z.string().max(REDRAW_TEXT_MAX).optional() }).strict().optional(),
+  }),
   // The newest reply's other draws (lib/companion.ts swipeReply): the one before or after the one showing. Free.
   z.object({ action: z.literal("swipe"), to: z.enum(["prev", "next"]) }),
   // The character carries on without the person saying anything (continueReply): a reply, counted like one.
@@ -190,7 +196,7 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       r = await sendMessage(db, sess.userId, id, input.text, new Date(), "companion", { call: input.call === true });
       break;
     case "regenerate":
-      r = await regenerate(db, sess.userId, id);
+      r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
       break;
     case "swipe":
       r = await swipeReply(db, sess.userId, id, input.to);
