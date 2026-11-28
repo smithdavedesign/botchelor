@@ -34,6 +34,7 @@ for a; do url="$a"; done
 case "$*" in *"Authorization: Bearer $CRON_SECRET"*) echo "$url" >> "$LOG" ;; *) echo "NO SECRET $url" >> "$LOG" ;; esac
 if [ -n "$FAIL" ]; then case "$url" in *"$FAIL"*) exit 1 ;; esac; fi
 if [ -n "$PART_ERROR" ]; then case "$url" in *"$PART_ERROR"*) printf '\\n{"error":"internal_error"}'; exit 0 ;; esac; fi
+if [ -n "$SOFT" ]; then case "$url" in *"$SOFT"*) printf '\\n{"ok":true,"failed_steps":%s,"load":{"steps":[{"step":"retention","failed":true}]}}' "$STEPS"; exit 0 ;; esac; fi
 case "$url" in
   *part=resume*) n=$(grep -c 'part=resume' "$LOG"); sed -n "\${n}p" "$RESUME" ;;
   *) printf '\\n\\n{"ok":true,"n":1}' ;;
@@ -48,7 +49,7 @@ esac
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Runs the command at an hour; resume answers come from `resume` in order. Returns the log of calls, output and exit code. */
-function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: string; day?: string; move?: string } = {}) {
+function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: string; soft?: string; steps?: string; day?: string; move?: string } = {}) {
   const log = join(dir, `log-${hour}-${Math.random().toString(36).slice(2)}`);
   const resume = join(dir, `resume-${Math.random().toString(36).slice(2)}`);
   writeFileSync(log, "");
@@ -57,7 +58,7 @@ function runAt(hour: string, o: { resume?: string[]; fail?: string; partError?: 
   expect(cmd.startsWith("sh -c '") && cmd.endsWith("'")).toBe(true);
   const script = cmd.slice("sh -c '".length, -1);
   const res = spawnSync("sh", ["-c", script], {
-    env: { NODE_ENV: "test", PATH: `${dir}:/usr/bin:/bin`, CRON_SECRET: "test-secret-value", HOUR: hour, DAY: o.day ?? "2026-11-24", DAILY_MOVE: o.move ?? "", LOG: log, RESUME: resume, FAIL: o.fail ?? "", PART_ERROR: o.partError ?? "" },
+    env: { NODE_ENV: "test", PATH: `${dir}:/usr/bin:/bin`, CRON_SECRET: "test-secret-value", HOUR: hour, DAY: o.day ?? "2026-11-24", DAILY_MOVE: o.move ?? "", LOG: log, RESUME: resume, FAIL: o.fail ?? "", PART_ERROR: o.partError ?? "", SOFT: o.soft ?? "", STEPS: o.steps ?? '["retention","digests"]' },
     encoding: "utf8",
   });
   const calls = readFileSync(log, "utf8")
@@ -151,5 +152,19 @@ describe("the scheduled job's command", () => {
     const resume = runAt("18", { resume: ['{"error":"internal_error"}'] });
     expect(resume.calls).toEqual(["botchelor.com lobby", "botchelor.com daily?part=resume", "ad.botchelor.com showcase-check"]);
     expect(resume.code).toBe(1);
+  });
+
+  it("an ok answer that names failed steps prints them and leaves the exit code alone", () => {
+    const r = runAt("16", { soft: "part=upkeep" });
+    expect(r.out).toContain('FAILED steps: botchelor.com daily?part=upkeep "retention","digests"\n');
+    expect(r.out).not.toContain("FAILED: ");
+    expect(r.code).toBe(0);
+    // An empty list, or none at all, prints nothing.
+    const empty = runAt("16", { soft: "part=upkeep", steps: "[]" });
+    expect(empty.out).toContain('"failed_steps":[]');
+    expect(empty.out).not.toContain("FAILED");
+    expect(empty.code).toBe(0);
+    expect(runAt("03").out).not.toContain("FAILED");
+    expect(runCommand()).toContain('*\\"failed_steps\\":\\[\\"*)');
   });
 });

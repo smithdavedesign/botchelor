@@ -3,6 +3,7 @@ import { NOTES_RIDE_ALONG, writeDueNotes } from "@/lib/adult/step-in-notes-pass"
 import { getDb } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
 import { internalJobAuthorized } from "@/lib/jobs";
+import { jobFailures } from "@/lib/job-meter";
 import { checkBatch, recheckBatch } from "@/lib/showcase-check";
 import { audioBatch } from "@/lib/showcase-audio";
 import { posterBatch } from "@/lib/showcase-posters";
@@ -36,8 +37,13 @@ async function run(req: Request): Promise<Response> {
   // The hourly call also has Step in's characters write first (lib/adult/step-in-notes-pass.ts), after the checks. It
   // rides here because this is the one route the scheduler calls every hour on After Dark's host, and its spec
   // (.do/app.yaml) reaches the live app only by hand; app/api/jobs/step-in-notes is the route of its own. A pass that
-  // fails never fails the checks.
-  return jsonWhenDone(req, async () => ({ ...(await batch()), step_in_notes: await writeDueNotes(db, new Date(), NOTES_RIDE_ALONG).catch(() => null) }));
+  // fails never fails the checks: it's logged and named in failed_steps (lib/job-meter.ts jobFailures).
+  return jsonWhenDone(req, async () => {
+    const failures = jobFailures("showcase-check");
+    const checked = await batch();
+    const step_in_notes = await writeDueNotes(db, new Date(), NOTES_RIDE_ALONG).catch(failures.soft("step_in_notes", null));
+    return { ...checked, step_in_notes, failed_steps: failures.failed() };
+  });
 }
 
 export const GET = handle(run);
