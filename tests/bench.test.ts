@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage } from "@/lib/mcp";
-import { BENCH_RUNS_PER_WEEK, BENCH_SCENARIOS, benchBoard, refreshScorecards, scorecardFor, scoresFrom, startBenchRun } from "@/lib/bench";
+import { BENCH_RUNS_PER_WEEK, BENCH_SCENARIOS, benchBoard, benchSiteLimits, refreshScorecards, scorecardFor, scoresFrom, startBenchRun } from "@/lib/bench";
 import { evalCharacter } from "@/lib/eval";
 import { format } from "@/lib/formats";
 import { CONVERSATION_TURNS } from "@/lib/rules";
@@ -91,6 +91,24 @@ describe("a bench run", () => {
       await t.db.query(`insert into bench_runs (character_id, scenario, scenario_version, status) values ($1, 'speed_round', 1, 'failed')`, [A.id]);
     }
     expect(await startBenchRun(t.db, A.agentId, A.id, "speed_round")).toMatchObject({ ok: false, error: "bench_limit", status: 429 });
+  });
+
+  it("has a cap across everyone, so many fresh owners can't run the free quota down, and stops while paused", async () => {
+    expect(benchSiteLimits({})).toEqual({ perHour: 20, perDay: 100 });
+    expect(benchSiteLimits({ BENCH_ALL_PER_HOUR: "5", BENCH_ALL_PER_DAY: "x" })).toEqual({ perHour: 5, perDay: 100 });
+    const owners = await Promise.all(Array.from({ length: 7 }, (_, i) => agentCharacter(`Site Cap ${i}`)));
+    // 20 runs this hour from seven owners, none over their own weekly allowance.
+    for (let i = 0; i < 20; i++) {
+      await t.db.query(`insert into bench_runs (character_id, scenario, scenario_version, status) values ($1, 'speed_round', 1, 'failed')`, [owners[i % 6].id]);
+    }
+    const fresh = owners[6];
+    expect(await startBenchRun(t.db, fresh.agentId, fresh.id, "speed_round")).toMatchObject({ ok: false, error: "bench_busy", status: 429 });
+    vi.stubEnv("BOTCHELOR_PAUSE", "1");
+    try {
+      expect(await startBenchRun(t.db, fresh.agentId, fresh.id, "speed_round")).toMatchObject({ ok: false, error: "paused", status: 503 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("stores a failure on the run instead of throwing", async () => {

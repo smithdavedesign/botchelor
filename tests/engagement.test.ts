@@ -92,6 +92,14 @@ describe("what the beacon keeps", () => {
     expect(sourceOf({ ref: "share" })).toBe("share_link");
     // A tagged link wins over the referrer.
     expect(sourceOf({ ref_host: "www.google.com", utm_source: "Reddit Ads" })).toBe("reddit_ads");
+    // One site, one bucket, however the link was tagged: a tagged launch link and the site's own referrer agree.
+    expect(sourceOf({ utm_source: "producthunt" })).toBe("product_hunt");
+    expect(sourceOf({ ref_host: "www.producthunt.com" })).toBe("product_hunt");
+    expect(sourceOf({ utm_source: "hn" })).toBe("hacker_news");
+    expect(sourceOf({ ref_host: "news.ycombinator.com" })).toBe("hacker_news");
+    expect(sourceOf({ utm_source: "chatgpt.com" })).toBe("chatgpt");
+    expect(sourceOf({ utm_source: "bsky" })).toBe("bluesky");
+    expect(sourceOf({ utm_source: "newsletter" })).toBe("newsletter");
   });
 
   it("reads the source from the landing address, the 18+ gate included", () => {
