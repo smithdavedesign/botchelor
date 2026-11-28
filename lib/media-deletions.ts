@@ -52,6 +52,7 @@ export const MEDIA_KEY_COLUMNS: readonly (readonly [table: string, column: strin
   ["look_tiles", "object_key"],
   ["media_exports", "object_key"],
   ["companion_voice", "object_key"],
+  ["companion_pictures", "object_key"],
   ["face_kits", "object_key"],
   ["show_shots", "object_key"],
   ["date_film", "object_key"],

@@ -1221,7 +1221,25 @@ const catalog: Catalog = {
     "{n} voice notes": "{n} mensagens de voz",
     "{n} thing remembered": "{n} coisa lembrada",
     "{n} things remembered": "{n} coisas lembradas",
-    "You and {name} are now {level}.": "Você e {name} agora são {level}."
+    "You and {name} are now {level}.": "Você e {name} agora são {level}.",
+    "The picture didn't come. Try again in a moment.": "A foto não veio. Tente de novo daqui a pouco.",
+    "{left} of the plan's {n} pictures left this month": "Restam {left} das {n} fotos do plano este mês",
+    "That didn't change. Try again in a moment.": "Não mudou. Tente de novo daqui a pouco.",
+    "{bundle} pictures for 1 bought date": "{bundle} fotos por 1 encontro comprado",
+    "{bundle} pictures for {n} bought dates": "{bundle} fotos por {n} encontros comprados",
+    "Pictures:": "Fotos:",
+    "Open the picture of {name} at this moment": "Abrir a foto de {name} neste momento",
+    "{name}, at this moment": "{name}, neste momento",
+    "Showing in {name}'s place in the scene. Press to take it away again.": "Aparece no lugar de {name} na cena. Toque para tirar.",
+    "Show this picture in {name}'s place in the scene.": "Mostrar esta foto no lugar de {name} na cena.",
+    "The scene's picture": "A foto da cena",
+    "Use as the scene's picture": "Usar como foto da cena",
+    "Every picture you make takes this place in the scene as soon as it's ready.": "Cada foto que você tirar ocupa este lugar na cena assim que ficar pronta.",
+    "Always the newest picture": "Sempre a foto mais recente",
+    "Taking a picture of {name} at this moment… about half a minute.": "Tirando uma foto de {name} neste momento… cerca de meio minuto.",
+    "A picture of {name} at this moment, as you see them. You're never in it.": "Uma foto de {name} neste momento, do jeito que você vê. Você nunca aparece nela.",
+    "Another picture": "Outra foto",
+    "Picture of this moment": "Foto deste momento"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está no mercado: compre uma cópia para fazer sua própria versão. Quem criou recebe 70%.",
@@ -2217,7 +2235,10 @@ const catalog: Catalog = {
     "How they ended is for watching: we won't spoil the show.": "Como terminaram, só assistindo: não vamos dar spoiler do programa.",
     "And how each one ended.": "E como cada um terminou.",
     "Watch it to see": "Assista para saber",
-    "How it ended": "Como terminou"
+    "How it ended": "Como terminou",
+    "{n} pictures of the moment a month": "{n} fotos do momento por mês",
+    "Pictures of the moment": "Fotos do momento",
+    "tap 📷 under their newest reply for a picture of them right then": "toque em 📷 sob a última resposta para uma foto naquele instante"
   }
 };
 

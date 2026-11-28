@@ -1221,7 +1221,25 @@ const catalog: Catalog = {
     "{n} voice notes": "{n} pesan suara",
     "{n} thing remembered": "{n} hal diingat",
     "{n} things remembered": "{n} hal diingat",
-    "You and {name} are now {level}.": "Kamu dan {name} sekarang {level}."
+    "You and {name} are now {level}.": "Kamu dan {name} sekarang {level}.",
+    "The picture didn't come. Try again in a moment.": "Fotonya tidak datang. Coba lagi sebentar lagi.",
+    "{left} of the plan's {n} pictures left this month": "Sisa {left} dari {n} foto paket bulan ini",
+    "That didn't change. Try again in a moment.": "Tidak berubah. Coba lagi sebentar lagi.",
+    "{bundle} pictures for 1 bought date": "{bundle} foto untuk 1 kencan yang dibeli",
+    "{bundle} pictures for {n} bought dates": "{bundle} foto untuk {n} kencan yang dibeli",
+    "Pictures:": "Foto:",
+    "Open the picture of {name} at this moment": "Buka foto {name} di momen ini",
+    "{name}, at this moment": "{name}, di momen ini",
+    "Showing in {name}'s place in the scene. Press to take it away again.": "Tampil di tempat {name} dalam adegan. Tekan untuk melepasnya lagi.",
+    "Show this picture in {name}'s place in the scene.": "Tampilkan foto ini di tempat {name} dalam adegan.",
+    "The scene's picture": "Foto adegan",
+    "Use as the scene's picture": "Pakai sebagai foto adegan",
+    "Every picture you make takes this place in the scene as soon as it's ready.": "Setiap foto yang kamu ambil menempati tempat ini dalam adegan begitu siap.",
+    "Always the newest picture": "Selalu foto terbaru",
+    "Taking a picture of {name} at this moment… about half a minute.": "Mengambil foto {name} di momen ini… sekitar setengah menit.",
+    "A picture of {name} at this moment, as you see them. You're never in it.": "Foto {name} di momen ini, seperti yang kamu lihat. Kamu tidak pernah ada di dalamnya.",
+    "Another picture": "Foto lain",
+    "Picture of this moment": "Foto momen ini"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -2217,7 +2235,10 @@ const catalog: Catalog = {
     "How they ended is for watching: we won't spoil the show.": "Akhirnya harus ditonton sendiri: kami tidak akan membocorkan acaranya.",
     "And how each one ended.": "Dan bagaimana masing-masing berakhir.",
     "Watch it to see": "Tonton untuk tahu",
-    "How it ended": "Bagaimana akhirnya"
+    "How it ended": "Bagaimana akhirnya",
+    "{n} pictures of the moment a month": "{n} foto momen sebulan",
+    "Pictures of the moment": "Foto momen",
+    "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu"
   }
 };
 

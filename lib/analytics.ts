@@ -84,6 +84,7 @@ export type AnalyticsEvent =
   | "character_answer" // the owner answered one (the thread's answer box): the field, and whether the sheet's checks took it
   | "companion_offer" // a chip under one of those texts was tapped (lib/companion-offers.ts): which offer (second_date, someone_new, advice), and whether a guest
   | "companion_voice" // a companion reply recorded as a voice note (lib/companion-voice.ts): how long, its length, what paid; never the words
+  | "companion_picture" // a picture of the moment taken in a companion thread (lib/companion-picture.ts): kept or why not, how long, what paid; never the words
   | "companion_call" // a voice call with a companion started or ended (stage; app/companion/[id]/CompanionCall.tsx): how long, how many turns, which voice, and for a live call (live: P6) its minutes, first-audio ms and barge-ins; never the words
   | "companion_ideas" // ideas for what to say were drawn under a companion's reply (lib/companion-ideas.ts): how many could be shown, whether a redraw, in a scene, a guest, the cost; never the words
   | "face_kit" // a character's face kit was drawn for calls (lib/face-kit.ts): how many stills, whether the loop was queued, failures, the cost estimate; never a picture

@@ -142,6 +142,45 @@ export async function drawPg(key: string, config: PgConfig, prompt: string, imag
   return fitRatio({ bytes, mime }, ratio);
 }
 
+const REFUSED = fail(422, "refused", "That picture didn't pass the check, so it wasn't kept.");
+
+/** What the PG Studio's pictures need: its settings, and whether Venice's key is saved (nothing is drawn without it). */
+export async function pgSetUp(db: Db): Promise<{ config: PgConfig; ready: boolean }> {
+  const [settings, keys] = await Promise.all([getAdultSettings(db), adultKeys(db)]);
+  return { config: settings.studio.pg, ready: Boolean(keys.venice) };
+}
+
+export type PgDrawn = { ok: true; bytes: Buffer; mime: string; model: string; usd: number } | (PgFail & { /** What it cost us anyway: Venice was asked and drew it. */ usd: number });
+
+/**
+ * One PG picture for the show outside the Studio's own pages (the companion's picture of the moment,
+ * lib/companion-picture.ts): `prompt` checked with the Studio's word check first, drawn in Venice's safe mode as a
+ * shoot's are (an edit of `images`, their face first, when there are any), then held to the Studio's check
+ * (checkRating) and kept only when it's rated `pg`: a picture someone didn't compose themselves goes nowhere
+ * suggestive. Nothing is kept here; `usd` is what it cost us (`studio.pg.usd`) once Venice drew it, kept or not.
+ */
+export async function drawCheckedPg(db: Db, input: { prompt: string; images: string[]; ratio?: string }): Promise<PgDrawn> {
+  const none = (f: PgFail, usd = 0) => ({ ...f, usd });
+  if (!checkPgPictureText({ prompt: input.prompt }).ok) return none(fail(422, "not_allowed", "That moment can't be pictured here: the show keeps its pictures for everyone."));
+  const [settings, keys] = await Promise.all([getAdultSettings(db), adultKeys(db)]);
+  if (!keys.venice) return none(fail(409, "not_set_up", "Pictures aren't available right now."));
+  const config = settings.studio.pg;
+  const model = input.images.length ? config.edit_model : config.new_model;
+  let file: { bytes: Buffer; mime: string };
+  try {
+    file = await drawPg(keys.venice, config, input.prompt, input.images, input.ratio ?? "3:4");
+  } catch (err) {
+    const why = err instanceof Error ? err.message.slice(0, 200) : "error";
+    // Venice's safe mode flagging it is a refusal; anything else, a failure to try again.
+    // Safe mode flagging it is a refusal (drawn, so paid for); anything else, a failure to try again.
+    return /safe mode flagged/i.test(why) ? none(REFUSED, config.usd) : none(fail(502, "failed", `The picture didn't come (${why}).`));
+  }
+  const v = await checkRating(db, { base64: file.bytes.toString("base64"), mime: file.mime });
+  if (!v.ok) return none(v.checked ? REFUSED : fail(503, "unchecked", "The picture couldn't be checked just now, so it wasn't kept."), config.usd);
+  if (v.rating !== "pg") return none(REFUSED, config.usd);
+  return { ok: true, bytes: file.bytes, mime: file.mime, model, usd: config.usd };
+}
+
 /* ------------------------------------------------- state ------------------------------------------------- */
 
 export type PgPicture = {

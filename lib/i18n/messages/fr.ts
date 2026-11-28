@@ -1221,7 +1221,25 @@ const catalog: Catalog = {
     "{n} voice notes": "{n} messages vocaux",
     "{n} thing remembered": "{n} chose retenue",
     "{n} things remembered": "{n} choses retenues",
-    "You and {name} are now {level}.": "Vous et {name} êtes désormais {level}."
+    "You and {name} are now {level}.": "Vous et {name} êtes désormais {level}.",
+    "The picture didn't come. Try again in a moment.": "La photo n'est pas arrivée. Réessaie dans un instant.",
+    "{left} of the plan's {n} pictures left this month": "Il te reste {left} des {n} photos du forfait ce mois-ci",
+    "That didn't change. Try again in a moment.": "Rien n'a changé. Réessaie dans un instant.",
+    "{bundle} pictures for 1 bought date": "{bundle} photos pour 1 rendez-vous acheté",
+    "{bundle} pictures for {n} bought dates": "{bundle} photos pour {n} rendez-vous achetés",
+    "Pictures:": "Photos :",
+    "Open the picture of {name} at this moment": "Ouvrir la photo de {name} à ce moment",
+    "{name}, at this moment": "{name}, à ce moment",
+    "Showing in {name}'s place in the scene. Press to take it away again.": "Affichée à la place de {name} dans la scène. Appuie pour la retirer.",
+    "Show this picture in {name}'s place in the scene.": "Afficher cette photo à la place de {name} dans la scène.",
+    "The scene's picture": "La photo de la scène",
+    "Use as the scene's picture": "Utiliser comme photo de la scène",
+    "Every picture you make takes this place in the scene as soon as it's ready.": "Chaque photo que tu prends prend cette place dans la scène dès qu'elle est prête.",
+    "Always the newest picture": "Toujours la photo la plus récente",
+    "Taking a picture of {name} at this moment… about half a minute.": "Photo de {name} à ce moment en cours… environ une demi-minute.",
+    "A picture of {name} at this moment, as you see them. You're never in it.": "Une photo de {name} à ce moment, comme tu le vois. Tu n'y es jamais.",
+    "Another picture": "Une autre photo",
+    "Picture of this moment": "Photo de ce moment"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} est sur le marché : achetez une copie pour créer votre propre version. Son créateur touche 70 %.",
@@ -2217,7 +2235,10 @@ const catalog: Catalog = {
     "How they ended is for watching: we won't spoil the show.": "Comment ils se sont terminés, c'est à voir : on ne gâche pas l'émission.",
     "And how each one ended.": "Et comment chacun s'est terminé.",
     "Watch it to see": "Regardez pour le savoir",
-    "How it ended": "Comment ça s'est terminé"
+    "How it ended": "Comment ça s'est terminé",
+    "{n} pictures of the moment a month": "{n} photos du moment par mois",
+    "Pictures of the moment": "Photos du moment",
+    "tap 📷 under their newest reply for a picture of them right then": "appuie sur 📷 sous sa dernière réponse pour une photo de cet instant"
   }
 };
 

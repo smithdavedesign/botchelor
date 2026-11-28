@@ -17,6 +17,8 @@ import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from
 import PlacePicker from "@/app/stage/PlacePicker";
 import { AgainSheet, Draws } from "@/app/stage/Again";
 import { BondChip, BondReached } from "@/app/stage/Bond";
+import MomentPicture, { useWhileDrawing } from "@/app/stage/MomentPicture";
+import { besidePicture } from "@/lib/moment-picture";
 import { redrawChoicesFor, type RedrawDirection } from "@/lib/redraw";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
@@ -32,6 +34,7 @@ import {
   COMPANION_NEXT_TIME_MAX,
   COMPANION_REPORT_LABELS,
   COMPANION_REPORT_REASONS,
+  companionPictureUrl,
   extraPrice,
   offerLabel,
   REPLY_LENGTH_LABELS,
@@ -159,6 +162,12 @@ export default function CompanionChat({
   const [extras, setExtras] = useState<Extras>(initialExtras);
   // The reply being recorded as a voice note, and the one playing.
   const [voicing, setVoicing] = useState<string | null>(null);
+  // A picture of the moment (lib/companion-picture.ts; Step in's, the same): the reply one is being taken of here, a
+  // choice of the scene's picture on its way, what went wrong (under which reply), and the line said once one lands.
+  const [snapping, setSnapping] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [pictureError, setPictureError] = useState<{ for: string; text: string } | null>(null);
+  const [pictureLeft, setPictureLeft] = useState<{ for: string; text: string } | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const [draft, setDraft] = useState("");
@@ -386,6 +395,61 @@ export default function CompanionChat({
     } catch {
       // The next one catches up.
     }
+  }
+
+  // A picture being taken somewhere this page didn't start it (another tab, a reload mid-draw): asked again until it lands.
+  useWhileDrawing((view.pictures?.drawing.length ?? 0) > 0 && snapping === null, refreshThread, view.id);
+
+  /** One picture move (take one, put one in the scene, the newest switch): its own request, so the box stays free. */
+  async function pictureCall(body: Record<string, unknown>): Promise<{ ok: boolean; message: string | null; error: string | null; extras?: Extras }> {
+    try {
+      const res = await fetch(`/api/companion/${view.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = (await res.json().catch(() => null)) as (Reply & { message?: string; error?: string }) | null;
+      if (data?.view) setView(data.view);
+      if (data?.allowance) setAllowance(data.allowance);
+      if (data && "extras" in data) setExtras(data.extras ?? null);
+      return { ok: res.ok, message: res.ok ? null : (data?.message ?? t("The picture didn't come. Try again in a moment.")), error: data?.error ?? null, extras: data?.extras };
+    } catch {
+      return { ok: false, message: t("Network error. Try again."), error: null };
+    }
+  }
+
+  /**
+   * 📷 Picture of this moment: one PG picture of them at that reply's moment (an extra, lib/companion-extras.ts). The
+   * button showed the price before this, so `buy` lets a bought date pay for a bundle when nothing else does.
+   */
+  async function takePicture(m: CompanionMessageView) {
+    if (snapping) return;
+    setSnapping(m.id);
+    setPictureError(null);
+    setPictureLeft(null);
+    const r = await pictureCall({ action: "picture", message_id: m.id, buy: picturePrice !== "" });
+    setSnapping(null);
+    // Taken from the plan's: how many of the month's are left, said once.
+    const left = r.ok ? r.extras?.picture?.included_left : null;
+    if (typeof left === "number") setPictureLeft({ for: m.id, text: t("{left} of the plan's {n} pictures left this month", { left, n: r.extras?.picture?.included ?? COMPANION_EXTRAS.picture.included }) });
+    // Already being taken (another tab): no error, the page waits for it.
+    if (!r.ok && r.error !== "drawing") setPictureError({ for: m.id, text: r.message ?? t("The picture didn't come. Try again in a moment.") });
+  }
+
+  /** This reply's picture in the character's place in the scene, or (pressed again) taken away from it. */
+  async function placePicture(m: CompanionMessageView) {
+    if (placing) return;
+    setPlacing(true);
+    setPictureError(null);
+    const r = await pictureCall({ action: "picture_beside", message_id: view.pictures?.beside === m.id ? null : m.id });
+    if (!r.ok) setPictureError({ for: m.id, text: r.message ?? t("That didn't change. Try again in a moment.") });
+    setPlacing(false);
+  }
+
+  /** "Always the newest picture": on, every picture they take stands in the scene as soon as it's ready. */
+  async function pictureNewest(m: CompanionMessageView) {
+    if (placing) return;
+    setPlacing(true);
+    setPictureError(null);
+    const r = await pictureCall({ action: "picture_newest", on: !view.pictures?.newest });
+    if (!r.ok) setPictureError({ for: m.id, text: r.message ?? t("That didn't change. Try again in a moment.") });
+    setPlacing(false);
   }
 
   function callStart(voice: CallVoice) {
@@ -650,6 +714,16 @@ export default function CompanionChat({
   const lineMax = forNextTime ? COMPANION_NEXT_TIME_MAX : COMPANION_MESSAGE_MAX;
   const overBy = draft.trim().length - lineMax;
   const voicePrice = extraPrice("voice", extras?.voice);
+  // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
+  const pictureState = extras?.picture;
+  const picturePrice =
+    extraPrice("picture", pictureState) === ""
+      ? ""
+      : (pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens) === 1
+        ? t("{bundle} pictures for 1 bought date", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle })
+        : t("{bundle} pictures for {n} bought dates", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle, n: pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens });
+  // The picture standing in the character's place in the scene (Step in's "Use as the scene's picture").
+  const scenePicture = view.scene ? besidePicture(view.pictures) : null;
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
   const typing = busy && (pending !== null || waitingOnThem || opening || continuing);
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
@@ -821,6 +895,25 @@ export default function CompanionChat({
                       .join(" · ")}
               </p>
             )}
+            {extras?.picture && (
+              // Pictures of the moment are an extra too (lib/companion-extras.ts), said the same way.
+              <p className="muted small" data-companion-picture-terms>
+                📷 {t("Pictures:")}{" "}
+                {extras.picture.free
+                  ? t("free for admins")
+                  : [
+                      extras.picture.included_left !== null
+                        ? t("{left} of {n} left this month with the plan", { left: extras.picture.included_left, n: COMPANION_EXTRAS.picture.included })
+                        : null,
+                      extras.picture.credits ? t("{n} bought", { n: extras.picture.credits }) : null,
+                      extras.picture.tokens === 1
+                        ? t("1 bought date buys {bundle}", { bundle: extras.picture.bundle })
+                        : t("{n} bought dates buys {bundle}", { n: extras.picture.tokens, bundle: extras.picture.bundle }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+              </p>
+            )}
             {/* Where to go next, as rows a thumb can hit (2026-11-20 mobile audit, C13), then the deletes set apart below. */}
             <div className="companion-menu-rows">
               {!paused && !outOfReplies && !view.scene && lastIsCharacter && (
@@ -917,6 +1010,13 @@ export default function CompanionChat({
             actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${venueName(view.scene)}` : `🎭 ${venueName(view.scene)}`}
             placeholder={opening ? t("{name} is on the way…", { name: first }) : null}
             faceSize={96}
+            faceA={
+              scenePicture ? (
+                // A picture of the moment in their place (Step in's, the same): the thread's own PG picture.
+                // eslint-disable-next-line @next/next/no-img-element -- a private file from the thread's own picture route
+                <img key={scenePicture} className="companion-stage-picture" src={companionPictureUrl(view.id, scenePicture)} alt="" width={96} height={128} decoding="async" data-companion-scene-picture />
+              ) : undefined
+            }
           />
           {speech.supported && (
             <button type="button" className="button-ghost small companion-voice" onClick={toggleVoice} aria-pressed={speech.on} title={t("Read their lines aloud in your device's own voice")}>
@@ -1035,6 +1135,27 @@ export default function CompanionChat({
                           ▶ {t("Watch it")}
                         </Link>
                       </p>
+                    )}
+                    {m.role === "character" && !m.photo && view.pictures && (
+                      // A picture of this moment (app/stage/MomentPicture.tsx, Step in's controls): the one taken of
+                      // this reply, and on the newest reply the button that takes one. Accounts only (extras).
+                      <MomentPicture
+                        name={first}
+                        src={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
+                        href={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
+                        drawing={snapping === m.id || view.pictures.drawing.includes(m.id)}
+                        canAsk={Boolean(extras) && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
+                        price={picturePrice}
+                        left={pictureLeft?.for === m.id ? pictureLeft.text : null}
+                        error={pictureError?.for === m.id ? pictureError.text : null}
+                        beside={m.scene && view.scene ? view.pictures.beside === m.id : null}
+                        newest={view.pictures.newest}
+                        moving={placing}
+                        onAsk={() => void takePicture(m)}
+                        onBeside={() => void placePicture(m)}
+                        onNewest={() => void pictureNewest(m)}
+                        track="companion-picture"
+                      />
                     )}
                     {m.role === "character" && !m.photo && (
                       // A voice note and Report under the newest reply; an earlier one keeps a voice note it has and opens

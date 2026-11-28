@@ -836,6 +836,59 @@ in finds the same six levels, the same chip in the same place and the same once-
   (what counts, never dropping, said once, the prompt, Step in adding show time), `tests/after-dark-step-in-bond.test.ts`
   (unchanged behaviour).
 
+## A picture of the moment, the same as Step in (built 2026-11-28)
+
+David, 2026-11-24: "the products should feel the same so it isn't a jarring change from sfw to the after dark". After
+Dark's Step in has had "🖼 Picture this" under its replies since 2026-11-23; the companion now has its PG twin, from the
+same kit, so the picture, its buttons and their order are where someone who crosses over expects them. This is also
+P3's "PG selfies with the face reference" (Still to build, below).
+- **Where:** under the newest reply (a scene's or a text's; never a photo from a date), **📷 Picture of this moment**,
+  with its price on the button when the next one isn't already paid for. About half a minute later the picture is under
+  that reply and stays there; **📷 Another picture** draws it again and the newest one shows. In a scene, under the
+  picture: **Use as the scene's picture** (it stands in the character's place on the stage, `Scene`'s `faceA`, where
+  their round face was; pressed again, their portrait is back) and, under the one that stands there, **Always the
+  newest picture** (on, each picture taken stands there as it lands). A new scene, or going back to texting, puts it
+  away (`setScene` clears `companion_threads.side_message`). The switch is the person's own, kept with their account
+  (`companion_prefs.picture_newest`), as Step in's is. A text thread has no stage, so neither button is offered there.
+- **The shared kit:** `lib/moment-picture.ts` (neutral, client-safe: the pictures' shape `MomentPictures`, the
+  three-minute claim, `besideOf`/`besidePicture`, and `bringsInViewer`, the rule that keeps the person out of the
+  picture) and `app/stage/MomentPicture.tsx` (the controls, and `useWhileDrawing`, the wait for a picture drawn in
+  another tab), laid out in `app/ux/stage.css` (`.stage-picture`). Step in's server rules call the same
+  `bringsInViewer` and its page waits with the same hook; its own markup and words are unchanged. The show never
+  imports After Dark (`tests/adult-imports.test.ts`).
+- **What it's of** (`lib/companion-picture.ts companionPicturePrompt`): the character alone, as the person they're
+  with sees them, "nobody else, not even a hand". In a scene: at the scene's place (`venuePhrase`, with the place's
+  backdrop as the second reference picture) doing what the reply says they do (the scene line's `action`; a story
+  reply's first narration sentence that can be used; never what's said aloud). Texted: an arm's-length selfie as they
+  text. Words that say "you", a partner or the person's scene name never reach the prompt; the character's name
+  becomes "the man/woman/person" (a name in a prompt is drawn as lettering, or read as someone real); words that fail
+  the PG check are dropped, and a plain still ("turned toward the camera, at ease") stands in. No extra model call
+  reads the scene: the reply already says what's happening, and was checked when it was drawn.
+- **PG, like every show picture:** the whole prompt goes through the PG Studio's word check (`checkPgPictureText`: no
+  sex, no minors, no real or famous people, no lookalikes) before anything is claimed or spent; the picture is drawn in
+  Venice's safe mode from the character's portrait as the face reference (`faceReference`: the house cast's reviewed
+  file, else their newest approved PG portrait; no portrait, a new picture from words), and kept only when the Studio's
+  check (`checkRating`: clothing and "everyone is an adult") rates it `pg`, never `suggestive`
+  (`lib/studio/pg.ts drawCheckedPg`). A refusal keeps nothing and gives back what it took.
+- **The money** (`COMPANION_EXTRAS.picture`, the voice notes' own system, `lib/companion-extras.ts`): **the Companion
+  Plan includes 20 a month; past that, and without the plan, 1 bought date buys 8**, kept as credits; admins free;
+  guests none (sign in). Taken before it's drawn, given back when nothing is kept. Each costs us about 3¢
+  (`studio.pg.usd` plus the check), so 8 for a token is about 9¢ each, about 3× like the voice notes, and the plan's
+  20 cost 60¢ at the most. On top: **10 an hour and 30 a day a person** (`COMPANION_PICTURE_LIMITS`) and **200 a day
+  across everyone** (`COMPANION_PICTURE_ALL`, about $6 at the most). Every try is a row in `companion_pictures` with
+  what it cost (`cost_usd`), kept or not; `/costs` and docs/costs.md list it. In the terms (`/terms#companion-extras`),
+  on the plan page, `/pricing` and the plan band.
+- **One at a time for a reply:** `companion_messages.picture_at` is the claim, let go when the draw ends either way (cut
+  off after three minutes). A second ask while it's drawing is told so; a page opened meanwhile shows it drawing and
+  asks again every 4 s until it lands.
+- **Kept and seen:** a WebP 768 wide in the store's `companion/` area (`picture-<id>`), served only to the thread's owner
+  (`GET /api/companion/:id/pictures/:pictureId`, private cache). The pictures go with the thread (cascade; the file is
+  queued for deletion by the `media_file_gone` trigger) and with the account.
+- **Routes:** `POST /api/companion/:id {action: "picture", message_id, buy?}`, `{action: "picture_beside", message_id |
+  null}`, `{action: "picture_newest", on}`; the thread's view carries `pictures` (`{can, pictures, drawing, beside,
+  newest}`). Over MCP: not offered (judgement call: an agent can't see a picture, and they're paid).
+- Tests: `tests/companion-picture.test.ts` (the picture model and its check faked).
+
 ## Ideas for what to say (built 2026-11-24)
 
 After Dark's Step in has had them since 2026-11-23 (`lib/adult/step-in-ideas.ts`, row 5 of
@@ -1447,7 +1500,8 @@ string match. Now the row carries the key.
 
 ## Still to build
 
-- **P3, the rest (voice notes are built, above):** PG selfies from `lib/studio/date-photos.ts` with the face reference.
+- **P3, the rest (voice notes are built, above; PG pictures with the face reference since 2026-11-28, "A picture of the
+  moment", above).
   Proactive texts are built as the three event-driven texts above (after the date, the tease on air, the day after), all
   opt-in per thread (`muted_proactive`), never into a paused thread, every one through `postFromCharacter`; what is left
   is sending the day-after text in the person's waking hours instead of at the daily job's hour.

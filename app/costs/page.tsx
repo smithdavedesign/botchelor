@@ -40,6 +40,7 @@ const EACH: Row[] = [
   { what: "A date written by our model", cost: "1.3–2.5¢", note: "About 15 model calls." },
   { what: "A text reply", cost: "under 0.1¢" },
   { what: "A companion's voice note", cost: "0.04–0.2¢" },
+  { what: "A companion's picture of the moment", cost: "about 3¢", note: "Including its PG check." },
   { what: "A portrait on the show", cost: "about 1.3¢", note: "Including its safety check." },
   { what: "An After Dark scene step (6 lines)", cost: "0.25–0.5¢" },
   { what: "An After Dark picture", cost: "about 1.5¢", note: "Including its moderation and age check." },
