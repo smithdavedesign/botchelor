@@ -16,7 +16,9 @@ import { siteUrl } from "@/lib/site";
 import { reportCardPath } from "@/lib/report-card";
 import { shareNextCard } from "@/lib/share-next";
 import { dateFilm } from "@/lib/date-film-read";
-import { getDb } from "@/lib/db";
+import { getDb, type Db } from "@/lib/db";
+import { sharedWhen } from "@/lib/shared-cache";
+import { episodeShareable, episodeSharedKey } from "@/lib/episode-shared";
 import { stageFigure } from "@/lib/cutout";
 import { characterPortrait, stagePicture } from "@/lib/portraits";
 import CharacterFigure from "@/app/stage/CharacterFigure";
@@ -34,13 +36,13 @@ import { callRecord, NO_CALLS } from "@/lib/streaks";
 import ShareRecord from "@/app/ShareRecord";
 import { shareOf } from "@/app/YourCalls";
 import { sharerOf } from "@/lib/share-record-name";
-import { getEpisodeView, getPoints } from "@/lib/game";
+import { getEpisodeView, getPoints, type EpisodeView } from "@/lib/game";
 import { episodeClip, episodeCut } from "@/lib/home-clip";
 import { coldOpenOf, coldOpenOn } from "@/lib/cold-open";
 import { partyIdForEpisode } from "@/lib/watch";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { isShowDate } from "@/lib/show-spoilers";
-import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
+import { authFromCookieStore, userIdFromCookieStore, type Auth } from "@/lib/http";
 import { chatDateLinks, companionAllowed, companionEligible, companionOpen, companionThreadHref } from "@/lib/companion";
 import { textsAboutDate, type TextedAbout } from "@/lib/chat-date-links";
 import IncomingText from "@/app/companion/IncomingText";
@@ -114,12 +116,18 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownEpisodeOnce(id));
   const db = await getDb();
-  const [episode, clip, listed, authored] = await Promise.all([
-    getEpisodeView(db, id, null),
-    episodeClip(db, id).catch(() => null),
-    dateListed(db, id).catch(() => true),
-    dateAuthored(db, id).catch(() => true),
-  ]);
+  // Read as someone signed out, so an aired public date's are shared like its page's (lib/episode-shared.ts).
+  const [episode, clip, listed, authored] = await sharedWhen(
+    `${episodeSharedKey(id)}:meta`,
+    () =>
+      Promise.all([
+        getEpisodeView(db, id, null),
+        episodeClip(db, id).catch(() => null),
+        dateListed(db, id).catch(() => true),
+        dateAuthored(db, id).catch(() => true),
+      ]),
+    ([view]) => episodeShareable(view),
+  );
   if (!episode || episode.hidden) return { title: "Episode · Botchelor", robots: { index: false, follow: false } };
   const [a, b] = episode.characters;
   const names: [string, string] = [a.name, b.name];
@@ -295,36 +303,28 @@ function EpisodeHero({
   );
 }
 
-export default async function EpisodePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ play?: string; from?: string }>;
-}) {
-  const { id } = await params;
-  // `?play=1`: the date opens in the theater and plays: for its creator, the date they just sent (on the filming stage
-  // while it's written); for anyone else, an aired date from a link that says "watch it" (home, /watch, the gate).
-  // `&from=N`: the creator watched N lines live while it was filmed, so the playback carries on from there.
-  const query = await searchParams;
-  const play = query.play === "1";
-  const from = Math.max(0, Math.floor(Number(query.from) || 0));
-  const viewerId = userIdFromCookieStore(await cookies());
-  // In the viewer's language (docs/i18n.md); the date's own lines stay as the show wrote them.
-  const t = await getT();
-  const db = await getDb();
-  // Dates air by default once their prediction window closes (lib/air.ts): opening one that's due airs it.
-  await airIfDue(db, id).catch(() => null);
-  const episode = await getEpisodeView(db, id, viewerId);
+/**
+ * The date and everything its page reads, for one viewer (signed out: `viewerId` and `auth` null). Dates air by default
+ * once their prediction window closes (lib/air.ts): opening one that's due airs it. An aired date is never due again,
+ * so the check (a round trip of its own, every view) is made only for one that hasn't aired, and the date is read again
+ * only when that aired it. Null when the viewer may not see it.
+ */
+async function episodeView(db: Db, id: string, viewerId: string | null): Promise<EpisodeView | null> {
+  let episode = await getEpisodeView(db, id, viewerId);
+  if (!episode?.revealed && (await airIfDue(db, id).catch(() => null))) episode = await getEpisodeView(db, id, viewerId);
   // Hidden after reports: a 404 for everyone except its creators (the site's one not-found page, app/not-found.tsx).
-  if (!episode || (episode.hidden && !episode.is_creator)) notFound();
-  const cookieStore = await cookies();
-  // Everything below starts at once (2026-11-04 performance audit: one after another, the owner's date page waited on
-  // 25 database round trips in a row, ~70 ms each from New York to the database in Oregon).
+  return !episode || (episode.hidden && !episode.is_creator) ? null : episode;
+}
+
+/**
+ * The page's reads for `episode` (from episodeView), all at once (2026-11-04 performance audit: one after another, the
+ * owner's date page waited on 25 database round trips in a row, ~70 ms each from New York to the database in Oregon).
+ * Nothing here reads a cookie: for someone signed out (`viewerId` and `auth` null) it's the same for everyone, which is
+ * what lets EpisodePage share one copy of it (lib/episode-shared.ts). What a viewer's cookies decide is EpisodePage's.
+ */
+async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | null, auth: Auth | null) {
+  const id = episode.id;
   const ready = episode.status === "ready";
-  // After an aired date: talk with either of them one to one (lib/companion.ts), where companions are open to the
-  // viewer and the character is one they may talk with. Signed out, the same characters get a sign-in link.
-  const auth = authFromCookieStore(cookieStore);
   // The date told as a story (lib/stories.ts): one that exists reads free for everyone who gets the lines; making it is
   // for the date's own people, the Companion Plan's members and admins (included with the plan, else a bought date).
   // Started now and read after the page's other reads, so it adds no round trip of its own.
@@ -339,22 +339,20 @@ export default async function EpisodePage({
   const figuresP = ready && episode.transcript?.length
     ? Promise.all(episode.characters.map((c) => stageFigure(db, c.portrait ?? characterPortrait(c.id)).catch(() => null)))
     : Promise.resolve([null, null]);
-  const talkP: Promise<{ id: string; name: string; signIn: boolean }[]> =
+  const talkP: Promise<{ id: string; name: string }[]> =
     ready && episode.revealed
       ? (async () => {
           const signedIn = Boolean(auth?.authenticated);
           if (signedIn ? !(await companionAllowed(db, auth)) : !companionOpen()) return [];
-          // Without an account: a guest tries a few replies first (lib/companion-access.ts), else a sign-in link.
-          const guest = companionGuestFromCookies(auth, cookieStore);
-          const out: { id: string; name: string; signIn: boolean }[] = [];
+          // The sign-in link (signed out, not a guest) is the viewer's own: added by the page (EpisodePage).
+          const out: { id: string; name: string }[] = [];
           for (const c of episode.characters) {
-            if (await companionEligible(db, auth?.userId ?? "", c.id)) out.push({ id: c.id, name: c.name, signIn: !signedIn && !guest });
+            if (await companionEligible(db, auth?.userId ?? "", c.id)) out.push({ id: c.id, name: c.name });
           }
           return out;
         })().catch(() => [])
       : Promise.resolve([]);
   const [
-    afterDarkLink,
     airsAt,
     lately,
     points,
@@ -371,19 +369,13 @@ export default async function EpisodePage({
     mixerTable,
     prev,
     creatorSide,
-    adBridge,
     overnight,
-    continueNight,
     textedAbout,
     cut,
     upNext,
     film,
     figures,
   ] = await Promise.all([
-    // 🌙 on a date that carried an After Dark memory, only for someone After Dark is open to (never a hint to anyone else).
-    episode.after_dark
-      ? adultViewerFromCookies(db, cookieStore).then((ok) => (ok ? afterDarkHref(`/after-dark/${[episode.characters[0].id, episode.characters[1].id].sort().join("/")}`) : null))
-      : null,
     // When an unaired date airs on its own (its booking plus the prediction window), for the host's controls.
     !episode.revealed && episode.is_host
       ? db
@@ -441,23 +433,8 @@ export default async function EpisodePage({
           .then((r) => r.rows[0] ?? null)
           .catch(() => null)
       : null,
-    // The After Dark bridge (lib/adult/bridge.ts): one line on the creator's verdict card when the date ended in a
-    // second date. Asked only for the creator arriving at their own date, and only once they've said they're 18+.
-    play && episode.is_creator
-      ? headers()
-          .then((h) => viewerBridge(db, auth, h, cookieStore.get(ADULT_COOKIE)?.value === "1"))
-          .catch(() => null)
-      : null,
     // An overnight date (lib/overnight.ts): its ending is told as leaving together, from templates. Off, it reads as any date.
     overnightDatesOn() ? isOvernight(db, id).catch(() => false) : false,
-    // "Continue the night in After Dark" (lib/adult/overnight.ts): only for a viewer After Dark already admits who owns
-    // one of the two, on an overnight date that aired and ended in leaving together. Asked only of a signed-in owner
-    // who has said they're 18+; null for everyone else, who sees nothing new.
-    ready && episode.revealed && episode.is_creator && auth?.authenticated
-      ? headers()
-          .then((h) => viewerContinue(db, auth, h, cookieStore, cookieStore.get(ADULT_COOKIE)?.value === "1", id))
-          .catch(() => null)
-      : null,
     // "{Name} texted you about this" (lib/chat-date-links.ts): the viewer's own threads whose character texted them
     // about this date. Asked only for an owner of one of the two; nobody else is ever shown it. CHAT_DATE_LINKS=0: never.
     ready && episode.is_creator && viewerId && chatDateLinks() ? textsAboutDate(db, viewerId, id).catch((): TextedAbout[] => []) : ([] as TextedAbout[]),
@@ -470,9 +447,87 @@ export default async function EpisodePage({
     ready && episode.revealed ? dateFilm(db, episode.id).catch(() => null) : null,
     figuresP,
   ]);
-  const { open: storyOpen, kept: keptStory, price: storyPrice } = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
-  const talk = await talkP;
-  const performer = performerRows.rows[0];
+  const story = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
+  const talkable = await talkP;
+  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable };
+}
+type EpisodeReads = Awaited<ReturnType<typeof episodeReads>>;
+
+export default async function EpisodePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ play?: string; from?: string }>;
+}) {
+  const { id } = await params;
+  // `?play=1`: the date opens in the theater and plays: for its creator, the date they just sent (on the filming stage
+  // while it's written); for anyone else, an aired date from a link that says "watch it" (home, /watch, the gate).
+  // `&from=N`: the creator watched N lines live while it was filmed, so the playback carries on from there.
+  const query = await searchParams;
+  const play = query.play === "1";
+  const from = Math.max(0, Math.floor(Number(query.from) || 0));
+  const viewerId = userIdFromCookieStore(await cookies());
+  // In the viewer's language (docs/i18n.md); the date's own lines stay as the show wrote them.
+  const t = await getT();
+  const db = await getDb();
+  const cookieStore = await cookies();
+  // After an aired date: talk with either of them one to one (lib/companion.ts), where companions are open to the
+  // viewer and the character is one they may talk with. Signed out, the same characters get a sign-in link.
+  const auth = authFromCookieStore(cookieStore);
+  // What only this viewer's cookies decide, never in the shared copy below: started as soon as the date is known.
+  const ownReads = (episode: EpisodeView) => {
+    const ready = episode.status === "ready";
+    return Promise.all([
+      // 🌙 on a date that carried an After Dark memory, only for someone After Dark is open to (never a hint to anyone else).
+      episode.after_dark
+        ? adultViewerFromCookies(db, cookieStore).then((ok) => (ok ? afterDarkHref(`/after-dark/${[episode.characters[0].id, episode.characters[1].id].sort().join("/")}`) : null))
+        : null,
+      // The After Dark bridge (lib/adult/bridge.ts): one line on the creator's verdict card when the date ended in a
+      // second date. Asked only for the creator arriving at their own date, and only once they've said they're 18+.
+      play && episode.is_creator
+        ? headers()
+            .then((h) => viewerBridge(db, auth, h, cookieStore.get(ADULT_COOKIE)?.value === "1"))
+            .catch(() => null)
+        : null,
+      // "Continue the night in After Dark" (lib/adult/overnight.ts): only for a viewer After Dark already admits who owns
+      // one of the two, on an overnight date that aired and ended in leaving together. Asked only of a signed-in owner
+      // who has said they're 18+; null for everyone else, who sees nothing new.
+      ready && episode.revealed && episode.is_creator && auth?.authenticated
+        ? headers()
+            .then((h) => viewerContinue(db, auth, h, cookieStore, cookieStore.get(ADULT_COOKIE)?.value === "1", id))
+            .catch(() => null)
+        : null,
+    ]);
+  };
+  // Someone signed out sees an aired public date as everyone signed out does: one copy of the date and its reads, a few
+  // seconds old at most, shared by all of them (lib/shared-cache.ts; 2026-11-28, before the Product Hunt launch: each
+  // view waited on 3-4 round trips and took ~15 of the pool's 10 connections). Anything else (a signed-in viewer, a
+  // private, unlisted, unaired or hidden date) reads live, as before, and is never kept (lib/episode-shared.ts).
+  let reads: EpisodeReads | null;
+  let own: Awaited<ReturnType<typeof ownReads>>;
+  if (viewerId) {
+    const view = await episodeView(db, id, viewerId);
+    if (!view) notFound();
+    [reads, own] = await Promise.all([episodeReads(db, view, viewerId, auth), ownReads(view)]);
+  } else {
+    reads = await sharedWhen(
+      episodeSharedKey(id),
+      async () => {
+        const view = await episodeView(db, id, null);
+        return view ? episodeReads(db, view, null, null) : null;
+      },
+      (r) => episodeShareable(r?.episode),
+    );
+    if (!reads) notFound();
+    own = await ownReads(reads.episode);
+  }
+  const [afterDarkLink, adBridge, continueNight] = own;
+  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable } = reads;
+  const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
+  // Without an account: a guest tries a few replies first (lib/companion-access.ts), else a sign-in link.
+  const guest = companionGuestFromCookies(auth, cookieStore);
+  const talk = talkable.map((c) => ({ ...c, signIn: !auth?.authenticated && !guest }));
   const mixer = sibling ? null : mixerTable;
   // Step into the date (lib/step-in.ts): a person played one side live, the show's model the cast member's.
   const steppedIn = performer?.step_in === true;
