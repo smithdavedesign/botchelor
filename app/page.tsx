@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import HomeBadge from "@/app/HomeBadge";
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import WeeklyTime from "./WeeklyTime";
@@ -563,7 +563,15 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           <Link href="/graph">✨ {t("The Constellation: a map of who's dated whom")}</Link>
           {sky && sky.couples > 0 && ` · ${t("{characters} characters, {couples} couples", { characters: sky.characters, couples: sky.couples })}`}
         </p>
-        {/* No row of free tools here (2026-11-28 design audit): the footer's Tools column, just below, lists every one. */}
+        <p className="muted small home-sky-line">
+          {t("Free tools:")}{" "}
+          {FREE_TOOLS.map((tool, i) => (
+            <Fragment key={tool.path}>
+              {i > 0 && " · "}
+              <Link href={tool.path}>{t(tool.name)}</Link>
+            </Fragment>
+          ))}
+        </p>
       </section>
       )}
 
