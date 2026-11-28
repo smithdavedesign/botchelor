@@ -738,9 +738,11 @@ describe("Step in's own net over the lines that never move", () => {
     // What it's for: lines After Dark's own check passes. ("I'm a minor." no longer does: 2026-11-28, a person saying
     // they're under 18 is refused everywhere.)
     expect(checkAdultText({ line: "I'm a minor." }).ok).toBe(false);
-    for (const text of ["You're my daughter.", "I'm your father.", "I'm a kid.", "You're my student.", "I'm the babysitter.", "You're drunk.", "I paid for you."]) {
+    for (const text of ["You're my daughter.", "I'm your father.", "I'm a kid.", "You're my student.", "You're drunk.", "I paid for you."]) {
       expect(checkAdultText({ line: text }).ok, text).toBe(true);
     }
+    // The never-list both share (lib/adult/never-lines.ts) holds in After Dark's own check too.
+    for (const text of ["I'm the babysitter.", "You can't leave, you know.", "You're too drunk to stand."]) expect(checkAdultText({ line: text }).ok, text).toBe(false);
     expect(stepInNever("You're my daughter.")).toEqual({ why: "family", word: "daughter" });
     expect(Object.keys(STEP_IN_NEVER_SAID).sort()).toEqual(["babysitter", "cant_say_no", "family", "paid", "school", "young"]);
   });
@@ -770,7 +772,7 @@ describe("Step in's own net over the lines that never move", () => {
       ok: false, status: 422, message: 'That line crosses one of the lines that never move (nobody under 18, or anyone who reads young: it was the word "kid").',
     });
     // A phrase of theirs is never said back, only one of our own lists' words.
-    expect(await sendStepInLine(t.db, a.id, made.id, "You can't leave, you know.")).toMatchObject({
+    expect(await sendStepInLine(t.db, a.id, made.id, "I won't let you go, you know.")).toMatchObject({
       ok: false, status: 422, message: "That line crosses one of the lines that never move (both always willing: nobody drunk, held, or kept from saying no or leaving).",
     });
     expect(seen.prompts).toHaveLength(before);

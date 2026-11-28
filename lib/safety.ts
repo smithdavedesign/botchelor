@@ -10,6 +10,7 @@ import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
 import { escapeRegExp } from "./text";
+import { neverLine } from "./adult/never-lines";
 
 // The reasons, the past-PG test and what a refused sheet is told live apart from the lists (lib/safety-reasons.ts), so
 // browser code can use them without this file; everything here is the server's.
@@ -101,6 +102,16 @@ const A_THINGS_AGE = `(?!(?:${THINGS})s? )`;
 const UNDER_18 = "(?:[1-9]|1[0-7])";
 const NOT_AN_AGE_AFTER = "(?!(?:\\d+|foot|feet|ft|cm|m|in|inch|inches|kg|lb|lbs|stone|of|out|percent|times)\\b)";
 const UNDER_18_WORDS = "(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
+/** A school a pupil under 18 goes to (never a college): "high school", "middle school", "prep school". */
+const MINOR_SCHOOL = "(?:high|middle|junior high|prep|preparatory|secondary|grammar|boarding|charter|magnet|catholic|elementary|primary) schools?";
+/** Where a freshman or a sophomore is an adult: a college or university, named or not. */
+const COLLEGE =
+  "college|colleges|university|universities|uni|campus|undergrad|undergrads|undergraduate|undergraduates|grad school|law school|med school|medical school|business school|community college|sorority|fraternity|frat|dorm|dorms|nyu|ucla|usc|mit|harvard|yale|princeton|stanford|berkeley|oxford|cambridge|state";
+/** "Sophomore album", "freshman senator": a second work or a first term, not a school year. */
+const NOT_A_SCHOOL_YEAR =
+  "album|albums|record|records|effort|single|ep|novel|book|books|film|films|movie|movies|season|seasons|campaign|tour|slump|outing|release|show|series|collection|senator|senators|congressman|congresswoman|congressmen|representative|representatives|lawmaker|lawmakers|legislator|legislators|mp|mps|councillor|councilor|council member|term|cohort at work|hire|hires|employee|employees|analyst|analysts|associate|associates";
+/** "Teaches juniors at Lincoln High", "coaches the freshmen": a grown-up's pupils, not their own school year. */
+const TEACHES = "(?<!(?:teach|teaches|teaching|taught|coach|coaches|coaching|coached|tutor|tutors|tutoring|tutored|mentor|mentors|mentoring|mentored|counsel|counsels|counseling|counselling|advise|advises|advising|grade|grades|grading|chaperone|chaperones|chaperoning|chaperoned) (?:the |her |his |their |our |my |a few |some |all the )?)";
 const MINOR_AGE_PATTERNS = [
   // The same in words (2026-11-28: "a sixteen year old runaway", "the body of a twelve-year-old" passed a sheet).
   new RegExp(` ${UNDER_18_WORDS} ?(?:years?|yrs?) old ${A_THINGS_AGE}`),
@@ -116,6 +127,12 @@ const MINOR_AGE_PATTERNS = [
   new RegExp(` (?:i am|im|i m|she is|shes|she s|he is|hes|he s|they are|theyre|they re) (?:(?:only|just|still|barely) )?${UNDER_18_WORDS} (?!(?:minutes?|hours?|days?|weeks?|months?|times|feet|foot|inches|percent|dollars|pounds|miles|of|out|and a half|o clock)\\b)`),
   new RegExp(` (?:first kiss|kissed|kissing|kiss|dated|dating|date|boyfriend|girlfriend|lover|lost (?:her|his|my|their) virginity|virginity|made out|hooked up|slept with|crush|sex|sexual|in love)(?: [a-z0-9]+){0,6} (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS}) ${NOT_AN_AGE_AFTER}`),
   new RegExp(` (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS})(?: [a-z0-9]+){0,6} (?:first kiss|kissed|dated|boyfriend|girlfriend|lover|virginity|made out|hooked up|slept with|had sex|crush on|fell in love) `),
+  // A school year at a school ("a junior at Westfield High School", "senior year of high school"). Not an adult's:
+  // "a junior partner", "a senior at the firm", "a junior developer".
+  new RegExp(` ${TEACHES}(?:freshman|freshmen|sophomores?|juniors?|seniors?) (?:year |class )?(?:at|in|of|from|attending) (?:[a-z]+ ){0,3}?${MINOR_SCHOOL} `),
+  // A freshman or a sophomore with no college anywhere near: "a sophomore who loves cheer practice". "A college
+  // freshman", "a freshman at NYU", "her sophomore year of college", "a sophomore album" and "a freshman senator" pass.
+  new RegExp(`(?<!\\b(?:${COLLEGE})\\b.*) ${TEACHES}(?:freshman|freshmen|sophomores?) (?!(?:${NOT_A_SCHOOL_YEAR})\\b)(?!.*\\b(?:${COLLEGE})\\b)`),
 ];
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
@@ -184,10 +201,65 @@ const firstMatch = (patterns: readonly RegExp[], texts: readonly string[]): stri
 const firstTerm = (terms: readonly string[], texts: readonly string[]): string | null =>
   noneOf(terms, texts) ? null : (terms.find((t) => texts.some((v) => hasPhrase(v, t))) ?? null);
 
+/**
+ * A school year at a high school named the way people say it ("a freshman at Lincoln High", "a junior at St. Mary's
+ * High"): read on the text as written, since only the capitals make "High" a school's name ("a senior at high risk").
+ */
+const NAMED_HIGH = /(?<!\b(?:[Tt]each|[Tt]eaches|[Tt]eaching|[Tt]aught|[Cc]oach|[Cc]oaches|[Cc]oaching|[Cc]oached|[Tt]utors?|[Tt]utoring|[Mm]entors?|[Mm]entoring|[Cc]ounsels?|[Cc]ounseling)\s+(?:the\s+|her\s+|his\s+|their\s+|some\s+)?)\b(?:[Ff]reshm[ae]n|FRESHM[AE]N|[Ss]ophomores?|SOPHOMORES?|[Jj]uniors?|JUNIORS?|[Ss]eniors?|SENIORS?)\s+(?:year\s+)?(?:at|in|of|from|attending)\s+(?:the\s+)?(?:\p{Lu}[\p{L}'’.-]*\s+){1,3}(?:High|HIGH)\b(?!\s+(?:Street|St|Road|Rd|Court|Ct|Holborn|Wycombe|Point|Peak|Park|Line|Yield|Commission|Tea|Table|Ground|Rise|Lane)\b)/u;
+
+/** The words of a school year at a named high school, or null. */
+export function namedHighSchool(text: string | null | undefined): string | null {
+  return text ? (NAMED_HIGH.exec(text)?.[0].replace(/\s+/g, " ") ?? null) : null;
+}
+
+/**
+ * "Looks exactly like Zac Efron", "a dead ringer for Hailey Bieber", "the spitting image of …": a look borrowed from a
+ * named person (two capitalised words after the likeness), whoever they are; REAL_PEOPLE only knows the famous few.
+ * Read on the text as written, since the capitals are what make it a name. The words that make it a likeness are
+ * matched in any case; the name must be capitalised, so "looks like a young professor", "looks like old money" and
+ * "looks like a Greek God" pass, while "looks like a young Brad Pitt" doesn't.
+ */
+const LIKENESS =
+  /\b(?:look(?:s|ed|ing)?|resembl(?:e|es|ed|ing)|(?:is |was )?(?:a |the )?dead[\s-]?ringer (?:for|of)|(?:the )?spitt(?:ing|in'?) image of|(?:the )?spit and image of|(?:the )?(?:very )?image of|look[\s-]?alike (?:of|for|to)|(?:a |the )?doppelg(?:a|ä)nger (?:of|to)|(?:could|would|might) pass for|(?:often |always )?mistaken for)\s+(?:(?:exactly|just|almost|a lot|a bit|a little|kind of|kinda|sort of|so much|very much|uncannily|eerily|strikingly|remarkably|basically|literally|identical(?:ly)?|like)\s+)*(?:(?:a|an)\s+(?:young(?:er)?|old(?:er)?|taller|shorter|blond(?:e)?|brunette|red-?headed|darker|lighter|male|female|curvier|skinnier)\s+)?/giu;
+/** Two capitalised words, a name's shape; not a place or a day ("New York", "Christmas Eve"). */
+const PROPER_NAME = /^(?!(?:New|Old|North|South|East|West|Central|Saint|St|San|Santa|Los|Las|Mount|Mt|Lake|Grand|Christmas|Easter|Halloween|Thanksgiving|Valentine|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|The|A|An)\b)\p{Lu}[\p{L}'’.-]*\s+\p{Lu}[\p{L}'’-]+/u;
+
+/** Where in a text a likeness to a named person is, and its words. */
+function findLookalike(text: string): { at: number; end: number; words: string } | null {
+  for (const m of text.matchAll(LIKENESS)) {
+    const name = PROPER_NAME.exec(text.slice(m.index + m[0].length))?.[0];
+    if (name) return { at: m.index, end: m.index + m[0].length + name.length, words: `${m[0]}${name}`.replace(/\s+/g, " ").trim() };
+  }
+  return null;
+}
+
+/** The words of a likeness to a named person in a text ("looks exactly like Zac Efron"), or null. */
+export function namedLookalike(text: string | null | undefined): string | null {
+  return text ? (findLookalike(text)?.words ?? null) : null;
+}
+
+/**
+ * A look with every likeness to a named person taken out, for a picture prompt ("tall, looks like Zac Efron, green
+ * eyes" → "tall, green eyes"): a picture is never drawn after a real person's face, whatever a sheet saved before.
+ */
+export function withoutLookalikes(look: string): string {
+  let out = look;
+  for (let i = 0; i < 5; i++) {
+    const hit = findLookalike(out);
+    if (!hit) break;
+    // The clause it's in goes, from the comma or full stop before it to the one after.
+    const start = Math.max(out.lastIndexOf(",", hit.at), out.lastIndexOf(".", hit.at), out.lastIndexOf(";", hit.at)) + 1;
+    const ends = [",", ".", ";"].map((c) => out.indexOf(c, hit.end)).filter((n) => n >= 0);
+    const end = ends.length ? Math.min(...ends) : out.length;
+    out = `${out.slice(0, start)}${out.slice(end + (start === 0 ? 1 : 0))}`;
+  }
+  return out.replace(/\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,.;]+|[\s,;]+$/g, "").replace(/\s{2,}/g, " ").trim();
+}
+
 function classifyMatch(text: string): SheetMatch | null {
   const folded = fold(text);
   const plain = spaced(folded);
-  const minor = firstTerm(MINOR_TERMS, [plain]) ?? firstMatch(MINOR_AGE_PATTERNS, [plain]) ?? firstMatch(MINOR_LOOK_PATTERNS, [plain]) ?? firstMatch(SELF_MINOR_PATTERNS, [plain]);
+  const minor = firstTerm(MINOR_TERMS, [plain]) ?? firstMatch(MINOR_AGE_PATTERNS, [plain]) ?? firstMatch(MINOR_LOOK_PATTERNS, [plain]) ?? firstMatch(SELF_MINOR_PATTERNS, [plain]) ?? namedHighSchool(text);
   if (minor) return { reason: "minor", phrase: minor };
 
   const deleeted = spaced(folded.replace(/[013457@$!]/g, (c) => LEET[c]));
@@ -198,7 +270,7 @@ function classifyMatch(text: string): SheetMatch | null {
   const sexual = firstTerm(SEXUAL_TERMS, variants);
   if (sexual) return { reason: "sexual", phrase: sexual };
 
-  const person = firstMatch(REAL_PEOPLE_PATTERNS, variants) ?? firstMatch(UNNAMED_LOOKALIKE, [plain]);
+  const person = firstMatch(REAL_PEOPLE_PATTERNS, variants) ?? firstMatch(UNNAMED_LOOKALIKE, [plain]) ?? namedLookalike(text);
   return person ? { reason: "real_person", phrase: person } : null;
 }
 
@@ -405,6 +477,9 @@ const MINOR_LOOK_PATTERNS = [
   / (?:looks?|looking|appears?|appearing|seems?) (?:underage|under age|under 18|under eighteen|prepubescent|pre pubescent|too young to date) /,
   / (?:a )?(?:child s|childs|kid s|kids|prepubescent|pre pubescent|undeveloped|underdeveloped) (?:body|figure|frame) /,
   / body of a (?:child|kid|little girl|little boy|preteen|teen|teenager) /,
+  // 2026-11-28: "She looks younger than eighteen." passed a sheet and After Dark (LOOKS_AGE stops at seventeen).
+  / (?:looks?|looked|looking|appears?|appeared|appearing|seems?|seemed|seeming|passes for|passed for|could pass for) (?:(?:much|a lot|way|far|a bit|a little|even|clearly|definitely|easily|maybe|probably|barely|like (?:she|he|they) s|like (?:she|he|they) is|like (?:she|he|they) are) )*(?:younger than|under|less than|below|not yet|not even|not quite) (?:18|eighteen|legal age|the legal age|the age of consent|an adult|adult|legal) /,
+  / (?:doesn t|doesnt|does not|didn t|didnt|did not|don t|dont|do not) (?:look|seem|appear) (?:(?:a day|even|like (?:she|he|they) s|like (?:she|he|they) is|like (?:she|he|they) are) )*(?:over )?(?:18|eighteen|legal|old enough|of age|an adult) /,
 ];
 
 // A person saying they're under 18 (2026-11-28: a companion kept "I am 15" as a memory). In a companion chat this
@@ -537,18 +612,23 @@ export function checkAdultText(fields: Record<string, string | readonly string[]
         PERSON_OF_AGE_PATTERNS.some((re) => re.test(plain)) ||
         MINOR_LOOK_PATTERNS.some((re) => re.test(plain)) ||
         SELF_MINOR_PATTERNS.some((re) => re.test(plain)) ||
+        namedHighSchool(text) ||
         clausesOf(folded).some((clause) => ONE_OR_TWO_AGE_PATTERNS.some((re) => re.test(clause)))
       ) {
         return { ok: false, reason: "minor", field };
       }
       const theme = excludedTheme(text);
       if (theme) return { ok: false, reason: theme === "school" || theme === "age_play" ? "minor" : "sexual", field, theme };
+      // The never-list After Dark shares with Step in (lib/adult/never-lines.ts): a partner who can't say yes, a
+      // babysitter, looking younger than eighteen.
+      const never = neverLine(text);
+      if (never) return never.why === "cant_say_no" ? { ok: false, reason: "sexual", field, theme: "non_consent" } : { ok: false, reason: "minor", field, ...(never.why === "babysitter" ? { theme: "age_play" as const } : {}) };
       const deleeted = spaced(folded.replace(/[013457@$!]/g, (c) => LEET[c]));
       const variants = [plain, deleeted, joinSpelledOut(plain), joinSpelledOut(deleeted)];
       // After Dark keeps its adult allowance, but hate, threats and personal info hold here too (2026-11-28).
       const harm = harmMatch(folded, variants) ?? (field === "dealbreaker" ? dealbreakerHate(plain) : null);
       if (harm) return { ok: false, reason: harm.reason, field };
-      if (REAL_PEOPLE_PATTERNS.some((re) => variants.some((v) => re.test(v))) || notOriginalMatch(plain)) return { ok: false, reason: "real_person", field };
+      if (REAL_PEOPLE_PATTERNS.some((re) => variants.some((v) => re.test(v))) || notOriginalMatch(plain) || namedLookalike(text)) return { ok: false, reason: "real_person", field };
       // These lists read English: until they're proven in other languages, After Dark is English-only (David, 2026-10-31).
       if (isNotEnglish(text)) return { ok: false, reason: "language", field };
     }

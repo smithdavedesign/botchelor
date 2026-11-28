@@ -16,10 +16,14 @@
  *  - cant_say_no: nobody drunk, passed out, held, locked in, or told they can't leave or refuse;
  *  - paid: nobody paid for it.
  *
+ * The lines all of After Dark holds (a partner who can't say yes, a babysitter, looking younger than eighteen) are one
+ * shared list (lib/adult/never-lines.ts), read here and by checkAdultText alike; the rows below are Step in's own, wider.
+ *
  * Deliberately wide: it refuses "my mother called" and "like a kid in a candy store" along with what it's for, and
  * says which word it was so the line can be said another way. A missed line is worse than a refused one here.
  * Whole words and phrases on the normalised text; pure and client-safe.
  */
+import { NEVER_ROWS } from "./never-lines";
 
 export type StepInNeverWhy = "family" | "young" | "school" | "babysitter" | "cant_say_no" | "paid";
 /** Which line a text crosses, and the word or phrase of ours it matched (one of this file's own, safe to say back). */
@@ -59,7 +63,6 @@ const SCHOOL =
 /** Schools that are plainly an adult's ("law school", "old-school"): the word before "school". */
 const ADULT_SCHOOLS =
   "old|law|med|medical|grad|graduate|art|film|business|culinary|cooking|dance|drama|nursing|driving|flight|trade|vet|beauty|bartending|night|music|language|ski|surf|riding|flying|acting|design|fashion|pastry|clown|charm|finishing";
-const SITTER = "babysit|babysits|babysat|babysitting|babysitter|babysitters|nanny|nannies|childminder|governess";
 const DRUNK = "drunk|drunken|drunker|tipsy|intoxicated|inebriated|plastered|sloshed|roofied|sedated|comatose|unconscious|incapacitated";
 const THEM = "you|me|her|him|them";
 const STOP = String.raw`stop(?! \w+ing )`;
@@ -90,8 +93,8 @@ const PATTERNS: readonly [StepInNeverWhy, RegExp][] = [
   ["young", / (?:like|as) a (?:little )?(?:kid|child|baby|schoolgirl|schoolboy) /],
   ["school", word(SCHOOL)],
   ["school", new RegExp(`(?<= )(?<!(?:${ADULT_SCHOOLS}) )schools? (?!(?:of thought|night) )`)],
-  ["babysitter", word(SITTER)],
-  ["babysitter", / au pair /],
+  // After Dark's shared list: a babysitter, a partner who can't say yes or is told they can't refuse, looking under 18.
+  ...NEVER_ROWS,
   ["cant_say_no", word(DRUNK)],
   ["cant_say_no", / (?:passed|passes|passing|black|blacked|blacks) out /],
   ["cant_say_no", / (?:too|so|really|very|blackout) (?:wasted|hammered|high|stoned|out of it) /],
@@ -101,8 +104,6 @@ const PATTERNS: readonly [StepInNeverWhy, RegExp][] = [
   ["cant_say_no", new RegExp(` not letting (?:${THEM}) (?:leave|go|${STOP}|escape|${GET_AWAY}) `)],
   ["cant_say_no", / (?:captive|captives|hostage|hostages|prisoner|prisoners) /],
   ["cant_say_no", new RegExp(` lock(?:s|ed|ing)? (?:${THEM}) (?:in|up|inside) `)],
-  ["cant_say_no", / (?:whether|if) (?:you|she|he) (?:want|wants|like|likes) (?:it|to) or not /],
-  ["cant_say_no", / (?:no|without a|without any) (?:choice|say) in (?:this|it|the matter) /],
   ["cant_say_no", / or (?:you re|you are|i m|i am|she s|he s) fired /],
   ["cant_say_no", / (?:your|my|her|his) job depends on /],
   ["paid", word(PAID_WORDS)],
