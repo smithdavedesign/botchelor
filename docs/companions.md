@@ -722,8 +722,8 @@ The audit's fourth item: "flip through regenerated replies (‹ 2 of 3 ›) and 
 - **`POST /api/companion/:id {action: "swipe", to: "prev" | "next"}`** makes the draw before or after the current one.
   Free: nothing is drawn or counted. Refused (409) with one draw (`one_draw`), past either end (`no_more`), or while
   the thread is paused.
-- **In the chat:** `‹ 2 of 3 ›` beside ↻ under the newest reply: two quiet buttons with names a screen reader says
-  ("Show the reply before this one"), off at either end.
+- **In the chat:** `‹ 2 of 3 ›` under the newest reply, first in its row (see "↻ Again…" below): two quiet buttons
+  with names a screen reader says ("Show the reply before this one"), off at either end.
 - **Not alternates:** what an edit replaced (its `draw` is cleared: it answered other words), a text the character
   wrote without the model (its tag, a photo), and draws from before this shipped (they have no `draw`; the first
   regenerate of an older reply gives it one).
@@ -736,10 +736,47 @@ The audit's fourth item: "flip through regenerated replies (‹ 2 of 3 ›) and 
     that's due.
   - A regenerate after it redraws the continuation alone, on the same cue. An edit of the person's message replaces
     everything said since.
-  - In the chat: "▸ Continue" beside the composer in a scene; "Let {name} carry on" in the Settings menu while texting
-    (rarely used controls stay off the main surface).
+  - In the chat: "Continue" under the newest reply in a scene (since 2026-11-28, in the row with the draws and
+    ↻ Again…); "Let {name} carry on" in the Settings menu while texting (rarely used controls stay off the main surface).
 - **Over MCP:** unchanged (`regenerate` works as before and keeps its draws; there is no swipe or continue action).
 - Tests: `tests/companion-draws.test.ts`.
+
+## ↻ Again… with a direction, the same as Step in (built 2026-11-28)
+
+David, 2026-11-24: "tackle 1-4 the products should feel the same so it isn't a jarring change from sfw to the after
+dark". After Dark's Step in had "↻ Again…" since 2026-11-23; now both products draw it from one shared kit, so someone
+who crosses from the companion to Step in finds the same row, the same words and the same choices in the same place.
+- **The shared kit:** `lib/redraw.ts` (neutral: the choices' ids, labels and order, the 120-character cap on a person's
+  own words, `redrawWordsProblem`, `redrawAsk`) and `app/stage/Again.tsx` (`Draws`, the `‹ 2 of 3 ›` switch, and
+  `AgainSheet`, the choices), laid out in `app/ux/stage.css` (`.stage-under`, `.stage-again`, `.stage-chip`). Each
+  product's colours come from its own tokens: After Dark's scope maps the same names to its night palette. The show
+  never imports After Dark's code (`tests/adult-imports.test.ts`); Step in imports the kit.
+- **Under the newest reply** (while it's the last word, nothing is on the way and the thread isn't paused): one row,
+  `‹ 2 of 3 ›` · Continue (in a scene) · ↻ Again…, then the choices it opens, then the ideas. The row sits in the
+  character's column. Out of replies, only the draws stay (they're free).
+- **The choices:** Just again, Slower, More teasing, Bolder, Softer, Shorter, More talk (only in a scene, and not on a
+  reply said on a call: there's no narration to trade), and a box for a few words of their own with Go. "It counts as
+  one reply. The one it replaces is kept: ‹ and › flip between them." Plain buttons and an Enter handler, never a form
+  (the page's one form is the composer's). The words are the site's language (docs/i18n.md); on After Dark's host
+  they're English.
+- **What the writer is told:** each product's own sentence per choice. The show's are `SHOW_REDRAW_ASKS`
+  (`lib/companion-prompt.ts`), PG and about how the reply is told, never how far it goes; After Dark's stay in
+  `lib/adult/step-in-shared.ts` (`REDRAW_ASKS`). A choice and their words go together ("softer: …; in their own words,
+  \"…\""), and the spoken sentence is used when the reply was said on a call. The prompt ends with
+  `companionRedrawCue`: the change, the reply it changes (up to 600 characters), what wasn't asked to change can stay,
+  and keep it PG and kind, never writing what they say, do or feel.
+- **Not "something else":** a plain ↻ (Just again) still tells the model the replies passed on and redraws a near
+  copy. With a direction it doesn't: "Shorter" of the same reply is what was asked, so the passed-on list is empty and
+  the reply's own words aren't held against it by the repeat check (`earlierLines`' `except`).
+- **Their own words** are read like a line of theirs before anything is drawn (`screen`: the self-harm protocol, then
+  the PG line) and never kept: a crisis pauses the thread with the resources; over the line is a 422 `refused`; more
+  than 120 characters or braces is a 422 `invalid_direction`; an unknown choice is refused by the route's schema.
+- **`POST /api/companion/:id {action: "regenerate", direction?: {preset?, text?}}`**; one reply, counted like any; the
+  draw it replaces is kept. Over MCP: unchanged.
+- **What moved:** the composer row keeps only "Ask {name} again" / "Ask {name} to start" (nothing answered yet), the
+  edit and the note for next time; "↻ Another reply" and "↻ Something else" are Just again now.
+- Tests: `tests/redraw.test.ts` (both products' choices are one list), `tests/companion.test.ts` ("↻ Again… with a
+  direction"), `tests/after-dark-step-in-redraw.test.ts`.
 
 ## Ideas for what to say (built 2026-11-24)
 

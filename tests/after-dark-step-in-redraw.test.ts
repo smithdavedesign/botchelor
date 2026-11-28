@@ -364,15 +364,20 @@ describe("the route and the page", () => {
     expect(await page(s.id)).not.toContain("data-step-in-again-open");
     await endStepIn(t.db, a.id, s.id);
     expect(await page(s.id)).not.toContain("data-step-in-again-open");
-    // In the page's source: every control a plain button, the box an input with an Enter handler, no form of its own,
-    // a chip for every direction, and its row held to the scene's column.
+    // The choices are the shared stage kit's (app/stage/Again.tsx: the show's companion has the same, 2026-11-24): every
+    // control a plain button (just again, a chip for every direction, Go), the box an input with an Enter handler, no
+    // form of its own; the page offers every direction but "More talk" on a reply that was said out loud, and its row is
+    // held to the scene's column.
     const src = readFileSync("app/after-dark/step-in/[id]/StepInScene.tsx", "utf8");
-    const panel = src.slice(src.indexOf('<div className="ad-si-again"'), src.indexOf("{/* Something to say first"));
-    expect(panel).toContain("REDRAW_PRESETS.filter(");
+    expect(src).toContain("<AgainSheet");
+    expect(src).toContain("choices={redrawChoicesFor({ talk: !spokenLast })}");
+    const kit = readFileSync("app/stage/Again.tsx", "utf8");
+    const panel = kit.slice(kit.indexOf("export function AgainSheet"));
+    expect(panel).toContain("choices.map(");
     expect(panel).not.toContain("<form");
     expect(panel).not.toContain('type="submit"');
-    expect(panel.match(/<button\b/g)).toHaveLength(2);
-    expect(panel.match(/<button\b[^>]*type="button"/g)).toHaveLength(2);
+    expect(panel.match(/<button\b/g)).toHaveLength(3);
+    expect(panel.match(/<button\b[^>]*type="button"/g)).toHaveLength(3);
     expect(panel).toContain("e.preventDefault();");
     expect(panel).toContain("maxLength={REDRAW_TEXT_MAX}");
     expect(src.match(/<form\b/g)).toHaveLength(1);

@@ -478,7 +478,9 @@ async function main() {
     });
 
     await step("draws the last reply again: the earlier one goes", async () => {
-      await page.getByRole("button", { name: "↻ Another reply" }).click();
+      // Under the newest reply, as in After Dark's Step in: ↻ Again… opens the choices (app/stage/Again.tsx).
+      await page.locator("[data-companion-again-open]").click();
+      await page.locator('[data-companion-again] [data-redraw="again"]').click();
       await bubble("Tell me everything about it.").waitFor({ timeout: 15_000 });
       assert((await bubble("What did you name the starter?").count()) === 0, "the earlier reply should be set aside");
       assert(seen.replyPrompts.at(-1).includes("say something different instead"), "the redraw is told to say something else");

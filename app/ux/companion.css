@@ -378,11 +378,17 @@ body:has(.companion-fullscreen) .site-footer {
 .companion-actions:empty {
   display: none;
 }
-/* The newest reply's draws ("‹ 2 of 3 ›", lib/companion.ts swipeReply): two quiet buttons and the count between them. */
-.companion-draws {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+/* The newest reply's row and "↻ Again…"'s choices (app/stage/Again.tsx; laid out in app/ux/stage.css, the same as After
+   Dark's Step in): in the character's column, under their last bubble, clear of the face beside it. */
+.companion-under,
+.companion-again {
+  margin: var(--space-2) 0 var(--space-1) calc(36px + 0.5rem);
+}
+@media (max-width: 380px) {
+  .companion-under,
+  .companion-again {
+    margin-left: 0;
+  }
 }
 /* The site's own field (globals.css textarea): only its size and spacing change here. */
 .companion-composer textarea {

@@ -4,6 +4,7 @@
  */
 import type { PronounKind } from "./craft";
 import { echoOf } from "../companion-live-shared";
+import { REDRAW_CHOICES, type RedrawAsk, type RedrawPresetId } from "../redraw";
 import { storySpeech } from "../story-reply";
 import type { PairLimits } from "./limits";
 import type { StepInBond } from "./step-in-bond";
@@ -47,56 +48,43 @@ export const stepsLeftLine = (left: number | null): string | null =>
  * teasing": a direction on a redraw', after Kindroid's "Suggest" and SpicyChat's /cmd). The newest reply is drawn again
  * with one change asked for: one of these, the viewer's own few words, or both.
  *
- * A preset's `label` is what its chip says; `ask` is what the writer is told, and `spoken` what it's told when the
- * reply being drawn again is a spoken one (a call's, or Talk's: a sentence or three, no narration to trim). Each is
- * written to change how the reply is told, never how far it goes: "bolder" takes the lead inside how far the viewer has
- * already taken things, and none of them names an act. The viewer's own words go through every check a line of theirs
- * does before anything is drawn (lib/adult/step-in.ts regenerateStepIn), and are never kept.
+ * The chips (their ids, labels and order) are the show's companion's too (lib/redraw.ts, 2026-11-24: both products
+ * offer the same "↻ Again…"); what each tells the writer is After Dark's own, here. `ask` is what the writer is told,
+ * and `spoken` what it's told when the reply being drawn again is a spoken one (a call's, or Talk's: a sentence or three,
+ * no narration to trim). Each is written to change how the reply is told, never how far it goes: "bolder" takes the
+ * lead inside how far the viewer has already taken things, and none of them names an act. The viewer's own words go
+ * through every check a line of theirs does before anything is drawn (lib/adult/step-in.ts regenerateStepIn), and are
+ * never kept.
  */
-export const REDRAW_PRESETS = [
-  {
-    id: "slower",
-    label: "Slower",
+export const REDRAW_ASKS: Readonly<Record<RedrawPresetId, RedrawAsk>> = {
+  slower: {
     ask: "slower: stay in this moment and let it breathe, with less happening and what does happen told more closely",
     spoken: "slower: unhurried, staying with this moment and moving nothing on",
   },
-  {
-    id: "teasing",
-    label: "More teasing",
+  teasing: {
     ask: "more teasing: playful and light, a little wicked, holding something back and enjoying making them wait",
     spoken: "more teasing: playful and light, a little wicked, holding something back and enjoying making them wait",
   },
-  {
-    id: "bolder",
-    label: "Bolder",
+  bolder: {
     ask: "bolder: you take the lead and make the next move yourself, inside how far they have already taken things",
     spoken: "bolder: you take the lead and say what you want next, inside how far they have already taken things",
   },
-  {
-    id: "softer",
-    label: "Softer",
+  softer: {
     ask: "softer: warmer and more tender, gentle and careful with them",
     spoken: "softer: warmer and more tender, gentle and careful with them",
   },
-  {
-    id: "shorter",
-    label: "Shorter",
+  shorter: {
     ask: "shorter: about half the length, one or two short paragraphs, only what matters",
     spoken: "shorter: one short sentence",
   },
-  {
-    id: "talk",
-    label: "More talk",
+  talk: {
     ask: "more talk: most of it said out loud in your own voice, with only a line or two of narration around it",
     spoken: "a little more said: two or three sentences in your own voice",
   },
-] as const;
-export type RedrawPresetId = (typeof REDRAW_PRESETS)[number]["id"];
-export const REDRAW_PRESET_IDS = REDRAW_PRESETS.map((p) => p.id) as [RedrawPresetId, ...RedrawPresetId[]];
-/** The viewer's own words for a redraw, at most this long: a direction, not a line of the scene. */
-export const REDRAW_TEXT_MAX = 120;
-/** What a redraw is asked to change: a preset, the viewer's own few words, or both. */
-export type RedrawDirection = { preset?: RedrawPresetId; text?: string };
+};
+/** Step in's choices: the show's companion's (lib/redraw.ts: the same labels, in the same order), with After Dark's asks. */
+export const REDRAW_PRESETS = REDRAW_CHOICES.map((c) => ({ ...c, ...REDRAW_ASKS[c.id] }));
+export { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX, type RedrawDirection, type RedrawPresetId } from "../redraw";
 
 /** A piece of speech a voice says in one go: about a sentence or two, so the first words are heard soon. */
 export const VOICE_PIECE_MAX = 220;

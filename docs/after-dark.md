@@ -4010,6 +4010,12 @@ blind: the writer was told what it had said and nothing about what was wanted in
 Continue, there's now **↻ Again…**. It opens a row: **Slower · More teasing · Bolder · Softer · Shorter · More talk**,
 then a short box, "or in your own words", with **Go**. One tap on a chip draws the reply again that way. The blind
 "↻ Another reply" is still in the ⋯ menu.
+- **The same as the show's companion** (2026-11-28; David: "the products should feel the same so it isn't a jarring
+  change from sfw to the after dark"). The row and its choices are the shared stage kit's now (`app/stage/Again.tsx`
+  `Draws` and `AgainSheet`, `lib/redraw.ts`, `app/ux/stage.css`), which the companion uses too: the same labels in the
+  same order, a first chip, **Just again** (the blind redraw, also still in the ⋯ menu), and the same 120-character rule
+  on their own words (`redrawWordsProblem`). What each chip tells the writer stays After Dark's own (`REDRAW_ASKS`); the
+  show's are PG (`lib/companion-prompt.ts SHOW_REDRAW_ASKS`). The chips are `.stage-chip` pills in the night palette.
 - **The presets** (`REDRAW_PRESETS` in `lib/adult/step-in-shared.ts`) are ours: a chip's word, the sentence the writer
   is given, and another for a reply that was said out loud (a call's, or Talk's, which is drawn again as one; "More
   talk" isn't offered on those). Each changes how the reply is told, never how far it goes. "Bolder" is "you take the

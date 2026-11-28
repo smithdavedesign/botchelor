@@ -15,6 +15,8 @@ import Scene from "@/app/Scene";
 import CrisisPause from "@/app/stage/CrisisPause";
 import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/RoleplayPicker";
 import PlacePicker from "@/app/stage/PlacePicker";
+import { AgainSheet, Draws } from "@/app/stage/Again";
+import { redrawChoicesFor, type RedrawDirection } from "@/lib/redraw";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
 import { openingField, type OpeningChoice } from "@/lib/opening-choice";
@@ -182,6 +184,10 @@ export default function CompanionChat({
   const [opening, setOpening] = useState(false);
   // "Continue": they're carrying on without a line of yours, so the typing dots show.
   const [continuing, setContinuing] = useState(false);
+  // "↻ Again…" under the newest reply (app/stage/Again.tsx; After Dark's Step in has the same): whether its choices are
+  // showing, and why the last one asked for was refused.
+  const [againOpen, setAgainOpen] = useState(false);
+  const [againError, setAgainError] = useState<string | null>(null);
   // A call: on screen, offered (the browser can hear you), and started (so its end is counted).
   const [calling, setCalling] = useState(false);
   const [canCall, setCanCall] = useState(false);
@@ -229,6 +235,13 @@ export default function CompanionChat({
   // earlier one once its ⋯ is open (or while it's being recorded or reported).
   const newestSaid = shown.findLast((m) => m.role === "character" && !m.photo) ?? null;
   const footOpen = (m: CompanionMessageView) => newestSaid?.id === m.id || actionsFor === m.id || voicing === m.id || reporting === m.id;
+  // "↻ Again…"'s choices belong to the reply they were opened under: another newest message (a new reply, another draw
+  // of it, their own line) starts with them put away.
+  const lastId = last?.id ?? null;
+  useEffect(() => {
+    setAgainOpen(false);
+    setAgainError(null);
+  }, [lastId]);
   const spoken = useRef(newest?.id ?? null);
 
   useLayoutEffect(() => {
@@ -562,6 +575,25 @@ export default function CompanionChat({
     setContinuing(false);
   }
 
+  /**
+   * The newest reply drawn again, just like that or with one change ("↻ Again…": lib/redraw.ts, the same choices as
+   * After Dark's Step in). One reply, like any other; the one it replaces is kept to flip back to (‹ ›). A refusal (their
+   * own words are held to what a line of theirs is) is said by the box, which stays open to change them.
+   */
+  async function redraw(direction: RedrawDirection | null): Promise<boolean> {
+    if (busy) return false;
+    setAgainError(null);
+    const r = await postData(direction ? { action: "regenerate", direction } : { action: "regenerate" }, true);
+    if (r.ok) {
+      setAgainOpen(false);
+      return true;
+    }
+    // Out of replies (the page says so where the box was) or paused for the self-harm protocol: the choices go.
+    if (r.crisis || r.status === 402) setAgainOpen(false);
+    else setAgainError(r.data?.message ?? (r.status === 0 ? "Network error. Try again." : "That didn't work. Try again in a moment."));
+    return false;
+  }
+
   /** Asks for the ideas under the newest reply (`again`: other ones). They're an extra: when they don't come, nothing is said. */
   async function loadIdeas(again: boolean, signal?: AbortSignal) {
     setIdeasBusy(true);
@@ -617,6 +649,8 @@ export default function CompanionChat({
   const voicePrice = extraPrice("voice", extras?.voice);
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
   const typing = busy && (pending !== null || waitingOnThem || opening || continuing);
+  // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
+  const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);
 
   // The reply the ideas are wanted for: the newest, when it's the character's and has no menu of its own, while they
   // could write next (not paused, not out of replies, not on a call).
@@ -1092,10 +1126,52 @@ export default function CompanionChat({
             </li>
           )}
         </ol>
-        {/* Ideas for what to say (lib/companion-ideas.ts): up to three lines under the newest reply, each with its tone, on
-            your side of the thread. A tap puts one in the box; nothing is sent until they send it. The slot is always
-            here, so the thread can follow what arrives in it (the ResizeObserver above). */}
+        {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
+            the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
+            its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The
+            slot is always here, so the thread can follow what arrives in it (the ResizeObserver above). */}
         <div className="companion-ideas-slot" ref={ideasSlot}>
+          {underReply && (
+            <p className="stage-under companion-under" data-companion-under>
+              {view.draws && (
+                // The newest reply's draws (lib/companion.ts swipeReply): flip to the one before or after. Free.
+                <Draws showing={view.draws.showing} count={view.draws.count} name={first} busy={busy} onFlip={(to) => void post({ action: "swipe", to })} track="companion-swipe" />
+              )}
+              {view.scene && !outOfReplies && (
+                <button type="button" className="button-ghost small" onClick={() => void keepGoing()} disabled={busy} data-track="companion-continue">
+                  {t("Continue")}
+                </button>
+              )}
+              {!outOfReplies && (
+                <button
+                  type="button"
+                  className="button-ghost small"
+                  onClick={() => setAgainOpen((open) => !open)}
+                  disabled={busy}
+                  aria-expanded={againOpen}
+                  aria-controls="companion-again"
+                  data-track="companion-again-open"
+                  data-companion-again-open
+                >
+                  ↻ {t("Again…")}
+                </button>
+              )}
+            </p>
+          )}
+          {underReply && !outOfReplies && againOpen && (
+            <AgainSheet
+              id="companion-again"
+              className="companion-again"
+              name={first}
+              choices={redrawChoicesFor({ talk: view.scene !== null && !last?.call })}
+              busy={busy}
+              error={againError}
+              onAgain={redraw}
+              onEdit={() => setAgainError(null)}
+              track="companion-redraw"
+              data-companion-again
+            />
+          )}
           {ideasWaiting && (
             <p className="companion-ideas-label companion-ideas-wait" aria-hidden="true" data-companion-ideas-wait>
               💡 {t("Ideas for what to say…")}
@@ -1196,42 +1272,11 @@ export default function CompanionChat({
       {!paused && !outOfReplies && !(picking && !view.scene) && (
         <form className="companion-composer" onSubmit={send}>
           <div className="companion-actions">
-            {(lastIsCharacter || waitingOnThem || sceneWaiting) && (
+            {/* Nothing has answered yet (the model was down, or the scene never opened): ask for it. The newest reply's own
+                draws, Continue and ↻ Again… are under it (above), as in After Dark's Step in. */}
+            {(waitingOnThem || sceneWaiting) && (
               <button type="button" className="button-ghost small" onClick={() => void post({ action: "regenerate" })} disabled={busy} data-track="companion-regenerate">
-                {sceneWaiting ? t("Ask {name} to start", { name: first }) : waitingOnThem ? t("Ask {name} again", { name: first }) : view.scene ? `↻ ${t("Something else")}` : `↻ ${t("Another reply")}`}
-              </button>
-            )}
-            {view.draws && lastIsCharacter && (
-              // The newest reply's draws (lib/companion.ts swipeReply): flip to the one before or after. Free.
-              <span className="companion-draws" role="group" aria-label={t("{name}'s replies to choose from", { name: first })}>
-                <button
-                  type="button"
-                  className="button-ghost small"
-                  onClick={() => void post({ action: "swipe", to: "prev" })}
-                  disabled={busy || view.draws.showing <= 1}
-                  aria-label={t("Show the reply before this one")}
-                  data-track="companion-swipe-prev"
-                >
-                  ‹
-                </button>
-                <span className="muted small" aria-live="polite">
-                  {t("{n} of {total}", { n: view.draws.showing, total: view.draws.count })}
-                </span>
-                <button
-                  type="button"
-                  className="button-ghost small"
-                  onClick={() => void post({ action: "swipe", to: "next" })}
-                  disabled={busy || view.draws.showing >= view.draws.count}
-                  aria-label={t("Show the reply after this one")}
-                  data-track="companion-swipe-next"
-                >
-                  ›
-                </button>
-              </span>
-            )}
-            {view.scene && lastIsCharacter && (
-              <button type="button" className="button-ghost small" onClick={() => void keepGoing()} disabled={busy} data-track="companion-continue">
-                ▸ {t("Continue")}
+                {sceneWaiting ? t("Ask {name} to start", { name: first }) : t("Ask {name} again", { name: first })}
               </button>
             )}
             {lastUser && !editing && (
