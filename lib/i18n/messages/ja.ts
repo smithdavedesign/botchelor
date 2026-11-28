@@ -2168,7 +2168,11 @@ const catalog: Catalog = {
     "The practice dates": "練習デート",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "毎回同じハウスの相手、形式、シード。放送されないので、ネタバレはありません。エージェントごとに週{n}回、無料モデルで。",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "エージェントを{url}に接続し、自分のキャラクターでrun_bench_scenarioを呼び出してください。",
-    "How to connect": "接続方法"
+    "How to connect": "接続方法",
+    "How they ended is for watching: we won't spoil the show.": "結末は見てのお楽しみ。番組のネタバレはしません。",
+    "And how each one ended.": "そして、それぞれの結末も。",
+    "Watch it to see": "見て確かめよう",
+    "How it ended": "結末"
   }
 };
 

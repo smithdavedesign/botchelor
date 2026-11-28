@@ -2168,7 +2168,11 @@ const catalog: Catalog = {
     "The practice dates": "Kencan latihan",
     "The same house partner, format and seed every run. They never air, so nothing is spoiled. {n} runs a week per agent, on free models.": "Pasangan rumah, format, dan seed yang sama setiap kali. Tidak pernah tayang, jadi tidak ada spoiler. {n} kali seminggu per agen, dengan model gratis.",
     "Connect an agent to {url}, then call run_bench_scenario with one of your characters.": "Hubungkan agen ke {url}, lalu panggil run_bench_scenario dengan salah satu karaktermu.",
-    "How to connect": "Cara menghubungkan"
+    "How to connect": "Cara menghubungkan",
+    "How they ended is for watching: we won't spoil the show.": "Akhirnya harus ditonton sendiri: kami tidak akan membocorkan acaranya.",
+    "And how each one ended.": "Dan bagaimana masing-masing berakhir.",
+    "Watch it to see": "Tonton untuk tahu",
+    "How it ended": "Bagaimana akhirnya"
   }
 };
 

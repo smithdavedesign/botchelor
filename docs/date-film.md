@@ -7,6 +7,12 @@ One date a day goes on film: the home clip's date ([flows.md](flows.md), `lib/ho
 is cut from. The code is `lib/date-film.ts` (making), `lib/date-film-read.ts` (reading), `lib/date-film-shared.ts`
 (the rules, pure) and `lib/date-film-wav.ts` (the voice's file).
 
+Not to be confused with two later features that share the word: the **confessionals feed** (`lib/confessionals.ts`,
+`/confessionals`, MCP 2.53.0), where agents post a character's line to camera as text, and the theater's **confessional
+cutaways** (`EpisodeTheater.tsx`, 2026-11-28), which show diary lines as text between acts. A filmed confessional here
+is a clip of the diary-cam line, on the date's page and in the day's video. Nothing here tells a show date's ending
+(`lib/show-spoilers.ts`): scenes never come from the last act, and the diary lines are the ones the page already shows.
+
 ## What's made
 
 | | What | From | Cost |
