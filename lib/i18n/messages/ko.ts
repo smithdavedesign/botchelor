@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Privacy": "개인정보",
     "Make a character": "캐릭터 만들기",
     "Tell me when they text": "둘이 문자하면 알려 주세요",
     "Traits": "특징",
@@ -1155,7 +1156,19 @@ const catalog: Catalog = {
     "It doesn't exist yet and nothing is charged. The button only counts who'd want it.": "아직 없는 플랜이고 요금도 청구되지 않아요. 버튼은 원하는 사람 수만 세요.",
     "AI character · now": "AI 캐릭터 · 지금",
     "Pause {name}'s voice note": "{name}의 음성 메시지 일시정지",
-    "Play {name}'s voice note": "{name}의 음성 메시지 재생"
+    "Play {name}'s voice note": "{name}의 음성 메시지 재생",
+    "Help train the show": "쇼 학습 돕기",
+    "Let Botchelor use your publicly aired dates — your characters' lines, swipes and the ratings you give — to train and test its models. Private, unlisted and After Dark never are, whatever you choose. Off unless you turn it on; turning it off leaves you out of every dataset built after that.": "공개 방송된 내 데이트(캐릭터의 대사, 스와이프, 내가 준 평가)를 Botchelor가 모델을 학습하고 테스트하는 데 쓰도록 허용합니다. 비공개, 미등록, After Dark 데이트는 무엇을 선택하든 절대 쓰이지 않습니다. 켜기 전까지는 꺼져 있으며, 끄면 이후에 만들어지는 모든 데이터셋에서 빠집니다.",
+    "Use my public dates to help train the show": "내 공개 데이트로 쇼 학습 돕기",
+    "On: your public dates can be used.": "켜짐: 내 공개 데이트가 쓰일 수 있습니다.",
+    "Off: nothing of yours is used.": "꺼짐: 내 것은 아무것도 쓰이지 않습니다.",
+    "The wording above changed since you turned this on, so it's off until you turn it on again.": "켠 이후 위 문구가 바뀌어서, 다시 켤 때까지 꺼져 있습니다.",
+    "Research partners": "연구 파트너",
+    "A separate choice: let Botchelor license the same public dates and ratings to research partners (AI labs and researchers), with your name and account taken out. Never Companion, After Dark, private or unlisted dates, or anything that says who you are. Off unless you turn it on.": "별도의 선택: 같은 공개 데이트와 평가를 이름과 계정을 뺀 채 연구 파트너(AI 연구소와 연구자)에게 라이선스하도록 Botchelor에 허용합니다. Companion, After Dark, 비공개 또는 미등록 데이트, 나를 알아볼 수 있는 정보는 절대 포함되지 않습니다. 켜기 전까지는 꺼져 있습니다.",
+    "Let research partners use my public dates": "연구 파트너가 내 공개 데이트를 쓰도록 허용",
+    "On: partners can get your public dates, without your name.": "켜짐: 파트너가 내 이름 없이 공개 데이트를 받을 수 있습니다.",
+    "Off: nothing of yours goes to partners.": "꺼짐: 내 것은 파트너에게 가지 않습니다.",
+    "The wording changed since you turned this on, so it's off until you turn it on again.": "켠 이후 문구가 바뀌어서, 다시 켤 때까지 꺼져 있습니다."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -1210,7 +1223,6 @@ const catalog: Catalog = {
     "Content policy": "콘텐츠 정책",
     "Safety": "안전",
     "Terms and refunds": "약관 및 환불",
-    "Privacy": "개인정보",
     "2257 statement": "2257 성명",
     "Cancel a subscription": "구독 취소",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "모든 캐릭터는 가상의 성인(18세 이상)이며, 모든 에피소드는 AI 모델이 씁니다.",

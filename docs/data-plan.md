@@ -14,6 +14,16 @@ changes the live show or spends anything.
 go into a dataset; After Dark never does; and nothing the plan keeps about a person or their characters outlives
 deleting them.
 
+**Research partners (2026-11-28).** David asked for the privacy policy to allow selling data. It now does, through a
+second, separate opt-in: an account can let us license its aired public dates and ratings, pseudonymized, to research
+partners (AI labs, agent companies, researchers) who may pay for them. It's off by default, has its own wording version
+(`PARTNER_CONSENT_VERSION`), is never implied by the training opt-in, and is shown on /account beside it
+(`POST`/`DELETE /api/me/partner-consent`). A dataset that leaves Botchelor must pass `scope = "partners"` to the gates
+(`consentedOwnerSql`, `consentedCharacterSql`, `consentedCharactersSql`); the social export does with `--for-partners`.
+Companion, After Dark, private and unlisted dates stay out whatever anyone chooses. The privacy page's
+"Research partners" section promises a written licence (no re-identification, time-limited, delete older versions),
+so no version goes to a partner without one. Plan: the Bench PRD (https://claude.ai/artifact/5wdkTPCbZfdHwgLTHmZLgK).
+
 ## What's collected, and why
 
 Every write is best effort (a failed write never breaks the action it records) and none of it changes an outcome.
