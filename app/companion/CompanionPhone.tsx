@@ -19,7 +19,7 @@ export function typingMs(line: string): number {
 /** The pause after a bubble lands before the next dots start. */
 export const BEAT_MS = 500;
 
-type RowState = "said" | "typing" | "waiting";
+export type RowState = "said" | "typing" | "waiting";
 
 /** What each bubble shows, with `shown` of them landed and the next one being typed or not (pure). */
 export function rowStates(count: number, shown: number, typing: boolean): RowState[] {
@@ -27,17 +27,11 @@ export function rowStates(count: number, shown: number, typing: boolean): RowSta
 }
 
 /**
- * A phone with one of the house cast typing the first message a conversation opens with (lib/companion-preview.ts; the
- * visual pop audit's leftovers), with the thread's own pieces: the typing dots, the bubble's land (chat-in), the grouped
- * corners. Complete at rest: the server sends every bubble, and someone who asked for less motion, or whose browser
- * can't tell when it's on screen, keeps them. Otherwise it waits off screen with the dots and types each bubble in
- * once, as half of it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
- * phone moves as the lines land.
+ * The typing-in of a character's lines (the phone here, and app/companion/IncomingText.tsx): complete at
+ * rest, and once its root is half on screen, the lines land one by one after their dots, once. Less motion, or no way
+ * to tell when it's on screen: the lines stay as they are.
  */
-export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
-  const { id, name, hue, portrait, lines, watch } = preview;
-  const t = useT();
-  const first = name.split(/\s+/)[0];
+export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElement | null) => void; states: RowState[]; done: boolean } {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [shown, setShown] = useState(lines.length);
   const [typing, setTyping] = useState(false);
@@ -79,7 +73,22 @@ export default function CompanionPhone({ preview }: { preview: CompanionPreview 
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, [root, lines]);
-  const states = rowStates(lines.length, shown, typing);
+  return { setRoot, states: rowStates(lines.length, shown, typing), done: shown >= lines.length };
+}
+
+/**
+ * A phone with one of the house cast typing the first message a conversation opens with (lib/companion-preview.ts; the
+ * visual pop audit's leftovers), with the thread's own pieces: the typing dots, the bubble's land (chat-in), the grouped
+ * corners. Complete at rest: the server sends every bubble, and someone who asked for less motion, or whose browser
+ * can't tell when it's on screen, keeps them. Otherwise it waits off screen with the dots and types each bubble in
+ * once, as half of it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
+ * phone moves as the lines land.
+ */
+export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
+  const { id, name, hue, portrait, lines, watch } = preview;
+  const t = useT();
+  const first = name.split(/\s+/)[0];
+  const { setRoot, states, done } = useTypedIn(lines);
   return (
     <figure className="companion-phone" ref={setRoot}>
       <div className="companion-phone-screen">
@@ -104,7 +113,7 @@ export default function CompanionPhone({ preview }: { preview: CompanionPreview 
             </li>
           ))}
         </ol>
-        <p className={`companion-phone-watch small${shown < lines.length ? " is-waiting" : ""}`}>
+        <p className={`companion-phone-watch small${done ? "" : " is-waiting"}`}>
           <Link href={watch} data-track="companion-phone-watch" data-track-character={id}>
             <span aria-hidden="true">▶</span> {t("Watch the date")}
           </Link>

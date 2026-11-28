@@ -20,6 +20,10 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 import { PlanCheckout, PlanWait } from "./PlanCheckout";
+import VoiceNote from "./VoiceNote";
+import { introAudioUrl, introOf } from "@/lib/cast-intros";
+import { FACE_LOOP_IDS } from "@/lib/face-loops";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Companion Plan · Botchelor",
@@ -64,6 +68,29 @@ function Yes({ t = english }: { t?: T }) {
   );
 }
 
+/** One bubble of the plan page's example threads, as a thread draws it (app/globals.css .phone-msg). */
+function PlanMsg({ me, starts = false, ends = false, children }: { me: boolean; starts?: boolean; ends?: boolean; children: ReactNode }) {
+  return (
+    <div className={`phone-msg ${me ? "phone-msg-me" : "phone-msg-them"}${starts ? " starts" : ""}${ends ? " ends" : ""}`}>
+      <p className="phone-bubble">{children}</p>
+    </div>
+  );
+}
+
+/**
+ * A real line in one of the cast's own voices for the sample's voice note: the first of the four with a face loop whose
+ * cast intro is ready (lib/cast-intros.ts). Null when none is: the sample goes without.
+ */
+async function pickVoiceSample(db: Awaited<ReturnType<typeof getDb>>): Promise<{ src: string; line: string; seconds: number | null; name: string } | null> {
+  for (const id of FACE_LOOP_IDS) {
+    const intro = await introOf(db, id).catch(() => null);
+    if (!intro) continue;
+    const row = (await db.query<{ name: string }>(`select name from characters where id = $1`, [id])).rows[0];
+    if (row) return { src: introAudioUrl(intro.id), line: intro.line, seconds: intro.seconds, name: row.name.split(/\s+/)[0] };
+  }
+  return null;
+}
+
 /**
  * The Companion Plan (lib/paid-plans.ts, lib/companion-plan.ts): the price as the headline over the companions' faces,
  * and Subscribe in that same card, with the renewal said in full before anyone pays; for a subscriber, where their plan
@@ -90,9 +117,10 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const per = perEnglish === "a month" ? t("a month") : perEnglish;
   const priceWords = per ? `${amount} ${per}` : amount;
   const onSale = planLink("companion") !== null;
-  const [a, people] = await Promise.all([
+  const [a, people, voiceSample] = await Promise.all([
     auth?.authenticated ? companionAllowance(db, auth.userId) : null,
     listCompanions(db, auth?.userId ?? "").catch(() => ({ threads: [] as CompanionListItem[], yours: [] as CompanionListItem[], cast: [] as CompanionListItem[] })),
+    pickVoiceSample(db).catch(() => null),
   ]);
   const subscribed = a && (a.plan === "active" || a.plan === "cancelled");
   const faces = pickFaces(people);
@@ -188,33 +216,65 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
       )}
 
       {/* Try before paying (the 2026-11-28 simulation: nobody would pay $9.99 for a chat they hadn't seen). What one is
-          like, plainly marked as an example we wrote, and the free way in. */}
-      <section className="card plan-card plan-sample" aria-labelledby="plan-sample">
-        <h2 id="plan-sample">{t("What it's like")}</h2>
-        <p className="muted small">{t("An example we wrote to show the shape of it, not a real conversation.")}</p>
-        <ol className="plan-sample-lines">
-          <li>
-            <strong>{t("Them:")}</strong> {t("You're back. I was halfway through telling you about the rooftop tour that went wrong.")}
-          </li>
-          <li>
-            <strong>{t("You:")}</strong> {t("Wrong how?")}
-          </li>
-          <li>
-            <strong>{t("Them:")}</strong> {t("The guide was afraid of heights. We did the whole thing from the gift shop. Best tour I've ever had.")}
-          </li>
-          <li>
-            <strong>{t("You:")}</strong> {t("Would you go again?")}
-          </li>
-          <li>
-            <strong>{t("Them:")}</strong> {t("Only if you came. You'd ask the right questions.")}
-          </li>
-        </ol>
-        <p>
-          {t("They remember what you told them, text you first if you let them, and stay in character. Try it free first: {n} replies a day, no card.", { n: perDay })}{" "}
-          <Link href="/companion" data-track="plan-try-free">
-            {t("Pick a companion")}
-          </Link>
-        </p>
+          like, plainly marked as an example we wrote, and the free way in. The showcase pass (2026-11-28): drawn as the
+          thread it is, with a voice note in a character's real voice when one of the cast has one, then what memory
+          does, a week apart. */}
+      <section className="plan-show" aria-labelledby="plan-sample">
+        <div className="plan-show-copy">
+          <p className="kicker">{t("What it's like")}</p>
+          <h2 id="plan-sample">{t("They text like someone who knows you.")}</h2>
+          <p>{t("They remember what you told them, text you first if you let them, and stay in character. Try it free first: {n} replies a day, no card.", { n: perDay })}</p>
+          <p className="cta-row">
+            <Link className="button secondary" href="/companion" data-track="plan-try-free">
+              {t("Pick a companion")}
+            </Link>
+          </p>
+          <p className="small plan-show-note">{t("An example we wrote to show the shape of it, not a real conversation.")}</p>
+        </div>
+        <div className="plan-thread" role="group" aria-label={t("An example conversation")}>
+          <PlanMsg me={false} starts>{t("You're back. I was halfway through telling you about the rooftop tour that went wrong.")}</PlanMsg>
+          <PlanMsg me starts ends>{t("Wrong how?")}</PlanMsg>
+          <PlanMsg me={false} starts>{t("The guide was afraid of heights. We did the whole thing from the gift shop. Best tour I've ever had.")}</PlanMsg>
+          <PlanMsg me starts ends>{t("Would you go again?")}</PlanMsg>
+          <PlanMsg me={false} starts ends>{t("Only if you came. You'd ask the right questions.")}</PlanMsg>
+          {voiceSample && (
+            <div className="phone-msg phone-msg-them starts ends plan-voice">
+              <p className="plan-voice-label small">{t("A voice note, in {name}'s own voice", { name: voiceSample.name })}</p>
+              <VoiceNote src={voiceSample.src} line={voiceSample.line} seconds={voiceSample.seconds} name={voiceSample.name} />
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="plan-memory" aria-labelledby="plan-memory">
+        <div className="plan-memory-head">
+          <p className="kicker">{t("Their memory of you")}</p>
+          <h2 id="plan-memory">{t("Tell them once. They bring it up later.")}</h2>
+          <p className="muted">{t("An example we wrote. What they remember is yours to see and change, any time.")}</p>
+        </div>
+        <div className="plan-memory-days">
+          <figure className="plan-memory-day">
+            <figcaption>{t("Monday")}</figcaption>
+            <div className="plan-thread">
+              <PlanMsg me starts>{t("Long week. My sister's wedding is Saturday and I'm giving the toast.")}</PlanMsg>
+              <PlanMsg me ends>{t("I haven't written a word.")}</PlanMsg>
+              <PlanMsg me={false} starts ends>{t("Start with the time she got you both lost on the way to the beach. Everyone loves a lost story.")}</PlanMsg>
+            </div>
+          </figure>
+          <span className="plan-memory-arrow" aria-hidden="true">
+            →
+          </span>
+          <figure className="plan-memory-day is-later">
+            <figcaption>{t("The next Sunday")}</figcaption>
+            <div className="plan-thread">
+              <PlanMsg me={false} starts>{t("Morning. So? How did the toast go?")}</PlanMsg>
+              <PlanMsg me={false} ends>{t("Did you use the beach story? Did she cry?")}</PlanMsg>
+              <p className="plan-memory-chip small">
+                <span aria-hidden="true">✦</span> {t("Remembered: your sister's wedding, the toast")}
+              </p>
+            </div>
+          </figure>
+        </div>
       </section>
 
       <section className="card plan-card" aria-labelledby="plan-what">

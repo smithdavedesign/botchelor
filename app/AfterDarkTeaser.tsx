@@ -9,6 +9,18 @@ import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { shortName } from "@/lib/names";
 import CharacterName from "@/app/CharacterName";
+import type { Db } from "@/lib/db";
+
+/**
+ * After Dark's small door on home (app/ThreeWays.tsx): only to a person, never a bot, and nowhere it isn't offered
+ * (lib/jurisdiction.ts): there, not even that it exists. The teaser's own rule, below.
+ */
+export async function afterDarkDoor(db: Db): Promise<boolean> {
+  const h = await headers();
+  if (detectBot(h.get("user-agent"), h.get("signature-agent"))) return false;
+  const here = await accessHere(db, authFromCookieStore(await cookies()), h).catch(() => null);
+  return here !== null && here.mode !== "blocked";
+}
 
 /**
  * The After Dark teaser card (lib/adult/teaser.ts): a pair's scene, blurred, and "Subscribe to unlock"; or, for

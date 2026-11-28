@@ -246,8 +246,9 @@ describe("the show's pages", () => {
     vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
     const guest = renderToStaticMarkup(await EpisodePage({ params: Promise.resolve({ id: ep.id }), searchParams: Promise.resolve({}) }));
     expect(guest).not.toContain(`Sign in to talk to ${HOUSE_CHARACTERS[0].name.split(" ")[0]}`);
-    expect(guest).toContain(`Talk to ${HOUSE_CHARACTERS[0].name.split(" ")[0]}`);
-    expect(guest).not.toContain("Talk to Talk");
+    // Not a card asking but them texting (the 2026-11-28 showcase pass): "Text Rafe back".
+    expect(guest).toContain(`Text ${HOUSE_CHARACTERS[0].name.split(" ")[0]} back`);
+    expect(guest).not.toContain("Text Talk back");
   });
 });
 

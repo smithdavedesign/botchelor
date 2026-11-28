@@ -43,6 +43,7 @@ import { isShowDate } from "@/lib/show-spoilers";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { chatDateLinks, companionAllowed, companionEligible, companionOpen, companionThreadHref } from "@/lib/companion";
 import { textsAboutDate, type TextedAbout } from "@/lib/chat-date-links";
+import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
 import { companionGuestFromCookies } from "@/lib/companion-access";
 import { secondDateState } from "@/lib/second-date";
@@ -1104,23 +1105,42 @@ export default async function EpisodePage({
               }
             />
           )}
-          {/* After the date and how it ended (2026-11-07 audit, item 4: it asked "how did it go?" above the date itself). */}
+          {/* After the date and how it ended (2026-11-07 audit, item 4: it asked "how did it go?" above the date itself). The
+              2026-11-28 showcase pass: not a card asking, but them texting, their face and a first line typing in. */}
           {talk.length > 0 && (
-            <section className="card episode-talk" aria-labelledby="episode-talk-head">
-              <p className="kicker">{t("After the date")}</p>
-              <h2 id="episode-talk-head">{talk.length === 1 ? t("Ask {name} how it went", { name: talk[0].name.split(/\s+/)[0] }) : t("Ask them how it went")}</h2>
-              <p className="muted small">{t("Off the show, one to one. They'll tell you their side. Every companion is an AI character.")}</p>
-              <p className="episode-talk-actions">
-                {talk.map((c) =>
-                  c.signIn ? (
-                    <Link key={c.id} className="button secondary small" href={`/account?next=${encodeURIComponent(`/characters/${c.id}`)}`}>
-                      {t("Sign in to talk to {name}", { name: c.name.split(/\s+/)[0] })}
-                    </Link>
-                  ) : (
-                    <TalkButton key={c.id} characterId={c.id} name={c.name.split(/\s+/)[0]} label={t("Talk to {name}", { name: c.name.split(/\s+/)[0] })} className="button secondary small" />
-                  ),
-                )}
-              </p>
+            <section className="episode-talk-band" aria-labelledby="episode-talk-head">
+              <div className="episode-talk-head">
+                <p className="kicker">{t("After the date")}</p>
+                <h2 id="episode-talk-head">{talk.length === 1 ? t("Ask {name} how it went", { name: talk[0].name.split(/\s+/)[0] }) : t("Ask them how it went")}</h2>
+                <p className="small">{t("Off the show, one to one. They'll tell you their side. Every companion is an AI character.")}</p>
+              </div>
+              <div className="episode-talk-texts">
+                {talk.map((c) => {
+                  const me = c.name.split(/\s+/)[0];
+                  const other = episode.characters.find((x) => x.id !== c.id);
+                  const them = other ? other.name.split(/\s+/)[0] : "";
+                  const face = episode.characters.find((x) => x.id === c.id);
+                  return (
+                    <IncomingText
+                      key={c.id}
+                      id={c.id}
+                      name={c.name}
+                      hue={face?.hue ?? null}
+                      portrait={face?.portrait ?? characterPortrait(c.id)}
+                      face={64}
+                      lines={[t("Hey, it's {me}. You just watched my date with {them}.", { me, them }), t("Want my side of it? Text me.")]}
+                    >
+                      {c.signIn ? (
+                        <Link className="button small" href={`/account?next=${encodeURIComponent(`/characters/${c.id}`)}`}>
+                          {t("Sign in to talk to {name}", { name: me })}
+                        </Link>
+                      ) : (
+                        <TalkButton characterId={c.id} name={me} label={t("Text {name} back", { name: me })} className="button small" track="episode-text-back" />
+                      )}
+                    </IncomingText>
+                  );
+                })}
+              </div>
             </section>
           )}
           <WatchPartyLaunch episodeId={episode.id} isHost={episode.is_host} partyId={partyId} />

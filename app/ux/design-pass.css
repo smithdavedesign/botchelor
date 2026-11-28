@@ -21,6 +21,8 @@
   --pass-floor: rgba(0, 0, 0, 0.55);
   --pass-scene: #f3c46b;
   --pass-shadow: rgba(0, 0, 0, 0.5);
+  --pass-online: #3ddc84;
+  --pass-online-glow: rgba(61, 220, 132, 0.55);
 }
 
 /* ---------------- 2. The silhouette on a character tile ---------------- */
@@ -483,4 +485,724 @@
       translate: 0 0;
     }
   }
+}
+
+/* ================================================================================================================
+   The showcase pass (2026-11-28, Dave: "do 1-6 ... best in class"): the Companion shown as what it is, a character
+   who texts you first (app/companion/IncomingText.tsx), wherever a page meets someone who could answer.
+   ================================================================================================================ */
+
+/* ---------------- A text arriving: the card on dark (home, the end of a date) ---------------- */
+/* Their face and name as a contact's head, then the bubbles and the way to answer across the whole card. */
+.incoming-text {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4) var(--space-3);
+  border: 1px solid var(--pass-glass-edge);
+  border-radius: var(--radius-lg);
+  background: var(--pass-glass);
+  color: var(--pass-ink);
+  box-shadow: 0 22px 48px -18px var(--pass-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  text-align: left;
+}
+.incoming-text-face {
+  position: relative;
+  line-height: 0;
+}
+.incoming-text-face .avatar {
+  box-shadow: 0 0 0 2px var(--pass-glass-edge);
+}
+/* The green "here now" dot a contact has when they're on. */
+.incoming-text-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--pass-night);
+  border-radius: var(--radius-pill);
+  background: var(--pass-online);
+}
+.incoming-text-body {
+  display: contents;
+}
+.incoming-text-thread,
+.incoming-text-reply {
+  grid-column: 1 / -1;
+}
+.incoming-text-who {
+  display: grid;
+  gap: 0.05rem;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.2;
+}
+.incoming-text-meta {
+  color: var(--pass-soft);
+  font-size: var(--text-2xs);
+}
+.incoming-text-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.incoming-text-msg {
+  display: grid;
+  max-width: 100%;
+}
+.incoming-text-msg > * {
+  grid-area: 1 / 1;
+}
+.incoming-text-msg .chat-typing {
+  justify-self: start;
+  align-self: start;
+}
+.incoming-text-msg:is(.is-typing, .is-waiting) .phone-bubble:not(.chat-typing) {
+  visibility: hidden;
+}
+.incoming-text .phone-msg-them .phone-bubble {
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  font-size: var(--text-sm);
+}
+.incoming-text-reply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.incoming-text-reply .error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--pass-ink);
+}
+.incoming-text-reply .error a {
+  color: var(--pass-scene);
+}
+/* The way to answer is there from the start, quiet until the lines are in. */
+.incoming-text-reply.is-waiting {
+  opacity: 0.55;
+}
+
+/* Home: beside the clip. On a phone it's the next thing under the clip's caption; on a wide screen it lands over the
+   phone's lower-left corner, the way a text arrives over whatever you were watching. */
+.home-open-clip .incoming-text.is-home {
+  order: 1;
+  grid-column: 1 / -1;
+  width: min(100%, 26rem);
+  margin: var(--space-3) auto 0;
+}
+/* On paper (a character's hello, their profile): a card, their bubble as a thread's. */
+.incoming-text.is-light {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.incoming-text.is-light .incoming-text-meta {
+  color: var(--muted);
+}
+.incoming-text.is-light .incoming-text-dot {
+  border-color: var(--card);
+}
+.incoming-text.is-light .phone-msg-them .phone-bubble {
+  background: color-mix(in srgb, var(--ink) 8%, var(--card));
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+.incoming-text.is-light .incoming-text-reply .error {
+  color: var(--accent-text);
+}
+.profile-hello {
+  max-width: 34rem;
+  margin-bottom: var(--space-3);
+}
+
+/* ---------------- The end of a date: them, texting (app/episodes/[id]/page.tsx) ---------------- */
+.episode-talk-band {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse 60% 80% at 12% 0%, var(--pass-spot) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 100% 100%, var(--pass-spot-low) 0%, transparent 70%),
+    linear-gradient(160deg, var(--pass-night-2) 0%, var(--pass-night) 100%);
+  color: var(--pass-ink);
+  box-shadow: 0 24px 50px -28px var(--pass-shadow);
+}
+.episode-talk-head {
+  display: grid;
+  gap: var(--space-1);
+}
+.episode-talk-head > * {
+  margin: 0;
+}
+.episode-talk-head .kicker {
+  color: var(--pass-scene);
+}
+.episode-talk-head h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  color: var(--pass-ink);
+}
+.episode-talk-head .small {
+  color: var(--pass-soft);
+  max-width: 34rem;
+}
+.episode-talk-texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-3);
+}
+@media (min-width: 861px) {
+  .episode-talk-band {
+    padding: var(--space-6);
+  }
+  .home-open--one .home-open-clip.has-text {
+    position: relative;
+    padding-left: 6rem;
+  }
+  .home-open-clip .incoming-text.is-home {
+    position: absolute;
+    left: 0;
+    bottom: 8.5rem;
+    z-index: 2;
+    width: 19rem;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .incoming-text-msg.is-said .phone-bubble {
+    animation: chat-in 0.22s ease;
+  }
+  .incoming-text-reply {
+    transition: opacity 0.3s ease;
+  }
+  .incoming-text-dot {
+    animation: incoming-online 2.4s ease-in-out infinite;
+  }
+  @keyframes incoming-online {
+    0%, 100% { box-shadow: 0 0 0 0 var(--pass-online-glow); }
+    50% { box-shadow: 0 0 0 4px transparent; }
+  }
+}
+
+/* ---------------- The plan page as a sales page (app/companion/plan/page.tsx) ---------------- */
+.plan-show,
+.plan-memory {
+  display: grid;
+  gap: var(--space-5);
+  margin-block: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+.plan-show {
+  background:
+    radial-gradient(ellipse 60% 80% at 90% 0%, var(--pass-spot) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 0% 100%, var(--pass-spot-low) 0%, transparent 70%),
+    linear-gradient(160deg, var(--pass-night-2) 0%, var(--pass-night) 100%);
+  color: var(--pass-ink);
+  box-shadow: 0 24px 50px -28px var(--pass-shadow);
+}
+.plan-show-copy,
+.plan-memory-head {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.plan-show-copy > *,
+.plan-memory-head > * {
+  margin: 0;
+}
+.plan-show .kicker {
+  color: var(--pass-scene);
+}
+.plan-show h2,
+.plan-memory h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.plan-show h2 {
+  color: var(--pass-ink);
+}
+.plan-show-copy > p:not(.kicker) {
+  color: var(--pass-soft);
+}
+.plan-show .plan-show-note {
+  color: var(--pass-soft);
+  opacity: 0.8;
+}
+/* A thread, as the chat draws one: their bubbles left, yours right in the brand's gradient. */
+.plan-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.plan-show .plan-thread {
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--pass-glass-edge);
+  border-radius: var(--radius-lg);
+  background: var(--pass-glass);
+}
+.plan-show .phone-msg-them .phone-bubble {
+  background: var(--bubble);
+  color: var(--bubble-ink);
+}
+.plan-voice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+.plan-voice-label {
+  margin: 0;
+  color: var(--pass-soft);
+}
+/* The voice note: play, the waveform filling, the length; the words under it. */
+.voice-note {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 19rem;
+}
+.voice-note-bubble {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border-radius: var(--radius) var(--radius) var(--radius) var(--radius-xs);
+  background: var(--bubble);
+  color: var(--bubble-ink);
+}
+button.voice-note-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--grad);
+  color: var(--accent-ink);
+  font-size: var(--text-xs);
+  box-shadow: none;
+}
+.voice-note-wave {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1.75rem;
+  min-width: 8rem;
+}
+.voice-note-wave i {
+  flex: 1;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bubble-ink) 28%, transparent);
+}
+.voice-note-wave i.is-played {
+  background: var(--accent);
+}
+.voice-note-len {
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+.voice-note-words {
+  margin: 0;
+  color: var(--pass-soft);
+  font-size: var(--text-xs);
+  font-style: italic;
+}
+/* Memory, a week apart: what you said on Monday, what they brought up the next Sunday. */
+.plan-memory {
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.plan-memory-days {
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+}
+.plan-memory-day {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ink) 4%, var(--card));
+}
+.plan-memory-day figcaption {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.plan-memory-day.is-later {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+.plan-memory-arrow {
+  justify-self: center;
+  rotate: 90deg;
+  color: var(--accent-text);
+  font-size: var(--text-xl);
+}
+.plan-memory-chip {
+  justify-self: start;
+  align-self: flex-start;
+  margin: var(--space-2) 0 0;
+  padding: 0.2rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+  color: var(--accent-text);
+  font-weight: 600;
+}
+@media (min-width: 861px) {
+  .plan-show {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    padding: var(--space-6);
+  }
+  .plan-memory {
+    padding: var(--space-6);
+  }
+  .plan-memory-days {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .plan-memory-arrow {
+    rotate: none;
+  }
+}
+
+/* ---------------- Home's three ways in (app/ThreeWays.tsx), on How it works' night ---------------- */
+.home-ways {
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-6) var(--space-5);
+}
+.home-ways > h2 {
+  margin: 0;
+  text-align: center;
+}
+.home-ways-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.home-way-link {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--pass-glass-edge);
+  border-radius: var(--radius-lg);
+  background: var(--pass-glass);
+  color: var(--pass-ink);
+  text-decoration: none;
+  box-shadow: 0 22px 48px -26px var(--pass-shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.home-way-link:hover,
+.home-way-link:focus-visible {
+  border-color: color-mix(in srgb, var(--pass-scene) 60%, transparent);
+}
+.home-way-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 80% at 50% 0%, var(--pass-spot) 0%, transparent 70%),
+    linear-gradient(180deg, var(--pass-night-2) 0%, var(--pass-night) 100%);
+}
+.home-way-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-way-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--pass-glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--pass-glass);
+  color: var(--pass-ink);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* The Text card's picture: a thread in miniature, their face, a line each, and the dots. */
+.home-way-chat {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  width: min(86%, 17rem);
+}
+.home-way-chat .avatar {
+  flex: none;
+  box-shadow: 0 0 0 2px var(--pass-glass-edge);
+}
+.home-way-bubbles {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1;
+}
+.home-way-bubble {
+  justify-self: start;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius) var(--radius) var(--radius) var(--radius-xs);
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+.home-way-bubble.is-me {
+  justify-self: end;
+  border-radius: var(--radius) var(--radius) var(--radius-xs) var(--radius);
+  background: var(--grad);
+  color: var(--accent-ink);
+}
+.home-way-bubble.is-typing {
+  display: inline-flex;
+  gap: 0.2rem;
+  padding-block: 0.55rem;
+}
+.home-way-bubble.is-typing i {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  opacity: 0.5;
+}
+/* The Studio card's picture: three real Studio pictures fanned like prints, or the cast's faces before there are any. */
+.home-way-fan {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.home-way-fan img {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  width: 34%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border: 3px solid var(--pass-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 24px -10px var(--pass-shadow);
+  translate: -50% 0;
+}
+.home-way-fan img:nth-child(1) {
+  rotate: -9deg;
+  translate: -105% 6%;
+}
+.home-way-fan img:nth-child(3) {
+  rotate: 8deg;
+  translate: 5% 6%;
+}
+.home-way-fan img:nth-child(2) {
+  z-index: 1;
+}
+.home-way-faces {
+  display: flex;
+}
+.home-way-faces .avatar {
+  border: 3px solid var(--pass-night);
+  border-radius: var(--radius-pill);
+}
+.home-way-faces .avatar + .avatar {
+  margin-left: -0.9rem;
+}
+.home-way-text {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: var(--space-4);
+}
+.home-way-price {
+  justify-self: start;
+  padding: 0.15rem var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--pass-scene) 55%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--pass-scene);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.home-way-price.is-free {
+  border-color: color-mix(in srgb, var(--pass-online) 55%, transparent);
+  color: var(--pass-online);
+}
+.home-way-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.15;
+}
+.home-way-body {
+  color: var(--pass-soft);
+  font-size: var(--text-sm);
+}
+.home-way-go {
+  margin-top: var(--space-1);
+  color: var(--pass-ink);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+.home-way-link:hover .home-way-go {
+  text-decoration: underline;
+}
+/* After Dark: a small door, under the three. */
+.home-ways-door {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+.home-ways-door a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--pass-glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--pass-glass);
+  color: var(--pass-soft);
+  text-decoration: none;
+}
+.home-ways-door a:hover {
+  color: var(--pass-ink);
+}
+.home-ways-door strong {
+  color: var(--pass-ink);
+}
+.home-ways-18 {
+  padding: 0 0.35rem;
+  border-radius: var(--radius-xs);
+  background: var(--pass-ink);
+  color: var(--pass-night);
+  font-size: var(--text-2xs);
+  font-weight: 800;
+}
+
+/* ---------------- A strip of Studio pictures (app/StudioStrip.tsx) ---------------- */
+.studio-strip {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-5);
+  min-width: 0;
+}
+.studio-strip-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0 var(--space-3);
+}
+.studio-strip-head .kicker {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.studio-strip-head h2 {
+  margin: 0;
+}
+.studio-strip-make {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.studio-strip-row {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(8.5rem, 38vw, 11rem);
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.studio-strip-row li {
+  scroll-snap-align: start;
+}
+.studio-strip-row a {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.studio-strip-row img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.studio-strip-who {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--space-4) var(--space-2) var(--space-2);
+  background: linear-gradient(to top, var(--pass-floor), transparent);
+  color: var(--pass-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.home-night .studio-strip-head h2 {
+  color: var(--pass-ink);
+}
+.home-night .studio-strip-make {
+  color: var(--pass-scene);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-way-link {
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .home-way-link:hover {
+    transform: translateY(-3px);
+  }
+  .home-way-bubble.is-typing i {
+    animation: chat-dot 1.1s infinite ease-in-out;
+  }
+  .home-way-bubble.is-typing i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .home-way-bubble.is-typing i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+.home-night .home-ways > h2 {
+  color: var(--pass-ink);
+  font-family: var(--font-display);
 }
