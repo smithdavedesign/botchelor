@@ -17,7 +17,7 @@ import { SHOW_CLOSE_CUE } from "@/lib/companion-prompt";
 import { setCompanionReaderForTests } from "@/lib/companion-reader";
 import { companionAfterReply, companionTrack } from "@/lib/companion-scene-reads";
 import type { CompanionThreadView } from "@/lib/companion-shared";
-import { parseShowSheet, settleShowSheet, showTrackerCue, storedShowSheet, NO_SHOW_SHEET } from "@/lib/companion-sheet";
+import { parseShowSheet, SAID_MAX, settleShowSheet, showSheetMessages, showTrackerCue, storedShowSheet, NO_SHOW_SHEET } from "@/lib/companion-sheet";
 import { companionStoryMessages, companionStoryOf, sceneKey } from "@/lib/companion-story";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage, Model } from "@/lib/model";
@@ -88,6 +88,20 @@ describe("where things stand, the show's sheet", () => {
     const read = { where: "the rooftop bar, by the railing, Mara leaning on it", when: "just after sunset", who: "the bartender; Mara; a jacket", said: "they agreed to split the last olive", around: "a coat on the stool; a map on the table" };
     const sheet = settleShowSheet(read, { name: "Mara", base: null, lines: lines(["them", "I spread the map on the table and wave at the bartender."], ["character", "She puts her coat on the stool."]) });
     expect(sheet).toEqual({ where: "the rooftop bar, by the railing", when: "just after sunset", who: "the bartender", said: "they agreed to split the last olive", around: "a map on the table" });
+  });
+
+  it("adds what's newly said or agreed, newest first, and lets how the scene began go to make room", () => {
+    // The live proof of 2026-11-28 kept the opener's three items ("came on a dare; chose the seat; ink from work") for
+    // five replies and never took "just moved here" or a deal: the line was full and the read was told to copy it.
+    const base = { ...NO_SHOW_SHEET, where: "a rooftop bar", said: "came on a dare; chose the seat; ink from work" };
+    const ask = showSheetMessages({ name: "Barnaby", base, lines: lines(["them", "I only moved here last month."], ["character", "Then next time you pick the place, and I bring the snacks."]) }).at(-1)!.content;
+    expect(ask).toContain('("said" is the exception: these lines add to it)');
+    expect(ask).toContain("the newest first. Add every new one these lines give");
+    expect(ask).toContain("how the scene began (how they got there, which seat) goes first");
+    expect(SAID_MAX).toBe(4);
+    // A read that adds two and keeps the rest: the newest are kept, the oldest go.
+    const read = { ...base, said: "next time you pick the place, I bring snacks; just moved here; came on a dare; chose the seat; ink from work" };
+    expect(settleShowSheet(read, { name: "Barnaby", base, lines: lines(["them", "I only moved here last month."]) }).said).toBe("next time you pick the place, I bring snacks; just moved here; came on a dare; chose the seat");
   });
 
   it("holds the answer to what the lines and the sheet so far mention, and keeps what no line touched", () => {
