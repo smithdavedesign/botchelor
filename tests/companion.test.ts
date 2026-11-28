@@ -408,7 +408,8 @@ describe("a companion thread", () => {
     replies = [JSON.stringify({ messages: ["Long days earn soup. What did yours throw at you?"] })];
     await act(me.cookie, body.thread_id, { action: "send", text: "long day" });
     // One of the choices (lib/redraw.ts, After Dark's Step in's too): the change and the reply it changes close the
-    // prompt, and it isn't told to leave that reply behind, so what wasn't asked to change can stay.
+    // prompt: what it was about stays, in new words (the live proof of 2026-11-28 got "Slower" back word for word, only
+    // split into more bubbles).
     replies = [JSON.stringify({ messages: ["Soup. Now. Tell me."] })];
     const r = await act(me.cookie, body.thread_id, { action: "regenerate", direction: { preset: "shorter" } });
     expect(r.status).toBe(200);
@@ -417,6 +418,7 @@ describe("a companion thread", () => {
     expect(end).toContain(`They asked you to write your last reply again with one change: ${SHOW_REDRAW_ASKS.shorter.ask}.`);
     expect(end).toContain('Your last reply was: "Long days earn soup. What did yours throw at you?"');
     expect(end).toContain("keep it PG and kind");
+    expect(end).toContain("in new words: keep what it was about, but don't reuse its sentences");
     expect(drawn.messages[0].content).not.toContain("They asked for a different reply");
     expect(r.body.view.messages.at(-1).text).toBe("Soup. Now. Tell me.");
     // The one it replaced is kept to flip back to.
