@@ -372,9 +372,9 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
           )
           .then(() => {});
       },
-      // The creator's theater plays the date while it's filmed: each line is saved as it's written (only the
-      // creator sees a transcript before it airs, lib/game.ts), and the finished date overwrites it below.
-      onTurn: (lines, models) => {
+      // The creator's theater plays the date while it's filmed: each line is saved as it's written, with the thoughts so
+      // far (only the creator sees a transcript before it airs, lib/game.ts), and the finished date overwrites both below.
+      onTurn: (lines, models, inner) => {
         while (lineAt.length < lines.length) lineAt.push(new Date().toISOString());
         models.forEach((m, i) => void (m && (lineModel[i] = m)));
         timing.first_line_ms ??= Date.now() - t0;
@@ -385,10 +385,11 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
         // The heartbeat: this line renews the lease (a dead writer is retaken soon after its last line).
         void renewLease(db, episodeId, row!.attempts, endingStands ? AFTER_OUTCOME_LEASE_SECONDS : TURN_LEASE_SECONDS).catch(soft("date job: renew lease"));
         return db
-          .query(`update episodes set transcript = $2::jsonb, turn_meta = $3::jsonb where id = $1 and status = 'generating'`, [
+          .query(`update episodes set transcript = $2::jsonb, turn_meta = $3::jsonb, inner_life = $4::jsonb where id = $1 and status = 'generating'`, [
             episodeId,
             JSON.stringify(lines),
             JSON.stringify(metaOf(lines, new Date().toISOString())),
+            inner ? JSON.stringify(inner) : null,
           ])
           .then(() => {});
       },

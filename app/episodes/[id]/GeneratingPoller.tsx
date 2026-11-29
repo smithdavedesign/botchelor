@@ -164,7 +164,7 @@ function SetSceneBar({ episodeId }: { episodeId: string }) {
  * with `ending_final`; the first text is built from the ending and the debrief). Exit folds the stage without leaving `?play=1`, so
  * the finished date still opens in the theater (and counts) for a creator who stepped out early.
  */
-type Poll = { status?: string; transcript?: Turn[]; ending?: Ending; ending_final?: true };
+type Poll = { status?: string; transcript?: Turn[]; ending?: Ending; ending_final?: true; inner?: { thoughts: (string | null)[] } };
 
 export default function GeneratingPoller({
   episodeId,
@@ -188,6 +188,8 @@ export default function GeneratingPoller({
   const t = useT();
   const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<Turn[]>([]);
+  // Each line's thought, as it's filmed (lib/inner-life.ts): its creator's 💭 come with the lines, not all at airing.
+  const [thoughts, setThoughts] = useState<(string | null)[] | null>(null);
   // The ending as it will stand (the early verdict), once the poll has carried it; null while the date is still open.
   const [final, setFinal] = useState<Ending | null>(null);
   // The job finished while the verdict card was up: the card stays (no jump to the theater) and "Hear from" can go.
@@ -231,6 +233,10 @@ export default function GeneratingPoller({
           if (!active) return;
           if (Array.isArray(data.transcript)) {
             const next = data.transcript;
+            setThoughts((was) => {
+              const now = data.inner?.thoughts ?? null;
+              return was && now && was.length === now.length && was.every((x, i) => x === now[i]) ? was : now;
+            });
             const had = linesLen.current;
             if (next.length !== had) {
               linesLen.current = next.length;
@@ -363,6 +369,7 @@ export default function GeneratingPoller({
               typing={typing}
               tone="dark"
               follow
+              thoughts={thoughts}
             />
           </div>
           <header className="theater-hud">
@@ -441,7 +448,7 @@ export default function GeneratingPoller({
         </p>
       )}
       {restarted && <p className="muted small">{t("The filming hit a snag and restarted from the top. Same date, same ending.")}</p>}
-      {creator && characters && lines.length > 0 && <ChatThread characters={characters} turns={lines} />}
+      {creator && characters && lines.length > 0 && <ChatThread characters={characters} turns={lines} thoughts={thoughts} />}
       <SlowNote episodeId={episodeId} slow={slow && lines.length > 0} offerNotify={offerNotify} pushKey={pushKey} creator={creator} />
     </section>
   );

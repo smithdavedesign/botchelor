@@ -259,7 +259,7 @@ describe("a show date under v5: inner life kept apart, the answers asked", () =>
   });
 });
 
-describe("after airing only", () => {
+describe("who sees the inner life, and when", () => {
   it("innerForViewer shows nothing before the date airs, and only the sides it may", () => {
     const inner = { v: 1 as const, lines: [{ thought: "A-T" }, { thought: "B-T" }], choices: { a: { see_again: "yes" as const, reason: "A-R" }, b: { see_again: "no" as const, reason: "B-R" } } };
     const tr = [{ side: "a" as const }, { side: "b" as const }];
@@ -268,6 +268,16 @@ describe("after airing only", () => {
       thoughts: [null, "B-T"],
       choices: [{ side: "a", see_again: "yes", reason: null }, { side: "b", see_again: "no", reason: "B-R" }],
     });
+  });
+
+  it("innerForViewer gives its creator each thought with the lines before it airs, but never the see-again answers", () => {
+    // 2026-11-29, David: the thoughts all landed at airing, after a date of bare lines.
+    const inner = { v: 1 as const, lines: [{ thought: "A-T" }, { thought: "B-T" }], choices: { a: { see_again: "yes" as const, reason: "A-R" }, b: { see_again: "no" as const, reason: "B-R" } } };
+    const tr = [{ side: "a" as const }, { side: "b" as const }];
+    expect(innerForViewer(inner, false, [true, false], tr, true)).toEqual({ thoughts: ["A-T", null], choices: [] });
+    // Mid-filming: the inner life saved so far covers fewer lines than the transcript has.
+    expect(innerForViewer({ v: 1, lines: [{ thought: "A-T" }] }, false, [true, true], tr, true)).toEqual({ thoughts: ["A-T", null], choices: [] });
+    expect(innerForViewer({ v: 1, lines: [null, null] }, false, [true, true], tr, true)).toBeNull();
   });
 });
 
@@ -334,7 +344,7 @@ describe("with a database", () => {
     expect((await t.db.query(`select revealed_episode from cast_secrets where character_id = $1 and idx = $2 and season_id = $3`, [HOUSE_PARTNER_ID, one.idx, seasonIdOf(new Date())])).rows[0].revealed_episode).toBe(episode.id);
   });
 
-  it("the episode page shows thoughts and answers only once it airs, per side", async () => {
+  it("the episode page shows its creator the thoughts with the lines, everyone else once it airs, and answers only once it airs, per side", async () => {
     setSeasonCastForTests([HOUSE_PARTNER_ID]);
     const { creator, episode } = await setupEpisode("friends");
     const transcript = [turn("a"), turn("b")].map(outerLine);
@@ -342,7 +352,8 @@ describe("with a database", () => {
     await t.db.query(`update episodes set transcript = $2::jsonb, inner_life = $3::jsonb where id = $1`, [episode.id, JSON.stringify(transcript), JSON.stringify(inner)]);
     const view = async (cookie?: string) => (await (await api.getEpisode(episode.id, cookie)).json()).inner;
     expect(await view()).toBeUndefined();
-    expect(await view(creator)).toBeUndefined(); // not even its creator before it airs
+    // Its creator gets the lines before it airs, so each line's thought too (2026-11-29), but not how they answered.
+    expect(await view(creator)).toEqual({ thoughts: ["OWNER-SIDE", "HOUSE-SIDE"], choices: [] });
     await t.db.query(`update episodes set revealed_at = now() - interval '1 minute', visibility = 'public' where id = $1`, [episode.id]);
     const anyone = await view();
     expect(anyone.thoughts).toEqual([null, "HOUSE-SIDE"]);
