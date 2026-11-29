@@ -6,8 +6,9 @@ import { GET as pictureRoute } from "@/app/api/companion/[id]/pictures/[pictureI
 import { setModerationFetchForTests } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { loadCharacter } from "@/lib/character";
-import { companionPicturePrompt, COMPANION_PICTURE_LIMITS } from "@/lib/companion-picture";
+import { companionPicturePrompt, companionPoseMessages, COMPANION_PICTURE_LIMITS, parseCompanionPose } from "@/lib/companion-picture";
 import { setCompanionModelForTests } from "@/lib/companion";
+import { setCompanionReaderForTests } from "@/lib/companion-reader";
 import { COMPANION_EXTRAS, companionPictureUrl } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { besideOf, besidePicture, bringsInViewer } from "@/lib/moment-picture";
@@ -67,6 +68,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   setCompanionModelForTests(null);
+  setCompanionReaderForTests(null);
   setPgStudioFetchForTests(null);
   setModerationFetchForTests(null);
   vi.restoreAllMocks();
@@ -127,13 +129,13 @@ describe("the picture's prompt", () => {
   it("is them alone at the scene's place, doing what the reply says, without their name or the person in it", async () => {
     const c = (await loadCharacter(t.db, CAST.id))!;
     const p = companionPicturePrompt(c, { scene: PLACE, action: `${FIRST} leans on the railing`, text: "", form: null }, { hasFace: true, hasPlace: true });
-    expect(p).toMatch(/^A (photograph|.*illustration) of the person in the first reference picture \(a \d+-year-old/);
-    // From the portrait only the face, hair and clothes: its pose is what the first live picture copied.
-    expect(p).toContain("keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.");
-    expect(p).toContain("At a rooftop bar at golden hour, the place in the second reference picture.");
-    // The moment first, as the point of the picture, with the body posed for it.
+    // The place is the picture drawn on, and they're put into it: their portrait only says who they are. Drawn on their
+    // portrait, the first live pictures kept its stance whatever the reply said.
+    expect(p).toMatch(/^An? (photograph|.*illustration)\. The first reference picture is the place: a rooftop bar at golden hour\. Put one person into it: the person in the second reference picture \(a \d+-year-old/);
+    expect(p).toContain("with exactly their face, hair and clothes, in a pose of their own for this moment, never that picture's pose, angle or framing.");
+    expect(p).not.toContain("At a rooftop bar");
+    // The moment, as the point of the picture, with the body posed for it.
     expect(p).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing\./);
-    expect(p.indexOf("The moment")).toBeLessThan(p.indexOf("At a rooftop bar"));
     expect(p).toContain("Caught in the middle of doing it: their body, hands and gaze are posed for that action");
     // A scene line's action has no subject: it's given one.
     const chair = companionPicturePrompt(c, { scene: PLACE, action: "Pulls out a chair at the small table near the railing", text: "", form: null }, { hasFace: true, hasPlace: true });
@@ -141,6 +143,11 @@ describe("the picture's prompt", () => {
     expect(p).not.toContain(FIRST);
     expect(p).toContain("Only them in the picture: nobody else, not even a hand.");
     expect(p).toContain("Everyone shown is an adult.");
+    // A place with no backdrop: their portrait is the one picture, and the place is said.
+    const noSet = companionPicturePrompt(c, { scene: PLACE, action: "leans on the railing", text: "", form: null }, { hasFace: true, hasPlace: false });
+    expect(noSet).toMatch(/^An? (photograph|.*illustration) of the person in the first reference picture \(a \d+-year-old/);
+    expect(noSet).toContain("keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.");
+    expect(noSet).toContain("At a rooftop bar at golden hour.");
     // Words that bring the person in are never used: a plain still stands in.
     const you = companionPicturePrompt(c, { scene: PLACE, action: "takes your hand", text: "", form: null }, { hasFace: true, hasPlace: false });
     expect(you).not.toMatch(/\byour?\b/i);
@@ -153,6 +160,40 @@ describe("the picture's prompt", () => {
     // Texted: a selfie as they text.
     expect(companionPicturePrompt(c, { scene: null, action: null, text: "hey", form: null }, { hasFace: true, hasPlace: false })).toContain("A casual phone selfie at arm's length");
   });
+
+  it("says how they're posed, from the pose read, held to the same rules as the reply's words", async () => {
+    const c = (await loadCharacter(t.db, CAST.id))!;
+    const moment = { scene: PLACE, action: "pulls out a chair, gesturing to the view", text: "", form: null } as const;
+    const posed = companionPicturePrompt(c, moment, { hasFace: true, hasPlace: true, pose: `${FIRST} pulls out a chair with one hand and stretches the other arm toward the skyline, smiling.` });
+    // After the moment, before the framing; the character's name never reaches the prompt.
+    expect(posed).toMatch(/How they are posed: the (man|woman|person) pulls out a chair with one hand and stretches the other arm toward the skyline, smiling\./);
+    expect(posed.indexOf("The moment, and the point")).toBeLessThan(posed.indexOf("How they are posed"));
+    expect(posed.indexOf("How they are posed")).toBeLessThan(posed.indexOf("Caught in the middle"));
+    expect(posed).not.toContain(FIRST);
+    // A pose with the person in it, or over the PG line, is dropped; the reply's words still stand.
+    for (const pose of ["He reaches for your hand across the table.", "He strips naked by the railing."]) {
+      const p = companionPicturePrompt(c, moment, { hasFace: true, hasPlace: true, pose });
+      expect(p).not.toContain("How they are posed");
+      expect(p).toMatch(/the point of the picture: the (man|woman|person) pulls out a chair/);
+    }
+    // When the reply's words can't be used, a usable pose is the moment.
+    const onlyPose = companionPicturePrompt(c, { ...moment, action: "takes your hand" }, { hasFace: true, hasPlace: true, pose: "He leans on the railing, laughing, one arm stretched out toward the city." });
+    expect(onlyPose).toContain("How they are posed: He leans on the railing");
+    expect(onlyPose).not.toContain("turned toward the camera, at ease");
+  });
+
+  it("is read from the reply alone, and only its JSON is used", () => {
+    const msgs = companionPoseMessages({ name: "Barnaby Thorne", pronouns: "he/him", place: "a rooftop bar at golden hour", action: "pulls out a chair, gesturing to the view", text: "Evening. Sit, the view's better from here." });
+    expect(msgs).toHaveLength(2);
+    expect(msgs[0].content).toContain("how Barnaby is posed at that moment");
+    expect(msgs[0].content).toContain('never write "you"');
+    expect(msgs[0].content).toContain('say "he"');
+    expect(msgs[1].content).toContain("What Barnaby does: pulls out a chair, gesturing to the view");
+    expect(msgs[1].content).toContain("What they say: Evening. Sit, the view's better from here.");
+    expect(parseCompanionPose('Sure: {"pose": "He pulls out a chair, one arm stretched toward the skyline."}')).toBe("He pulls out a chair, one arm stretched toward the skyline.");
+    expect(parseCompanionPose('{"pose": "ok"}')).toBeNull();
+    expect(parseCompanionPose("no json")).toBeNull();
+  });
 });
 
 describe("a picture of the moment", () => {
@@ -162,11 +203,13 @@ describe("a picture of the moment", () => {
     const r = await picture(me.cookie, s.id, s.reply);
     expect(r.status).toBe(200);
     expect(r.body.picture).toMatchObject({ message_id: s.reply, url: companionPictureUrl(s.id, r.body.picture.id) });
-    // One draw, an edit in Venice's safe mode: their face first (the show's reviewed portrait), then the place.
+    // One draw, an edit in Venice's safe mode: on the place (drawn on first), with their face (the show's reviewed
+    // portrait) second, for who they are. The pose read is off here: the reply's words alone.
     expect(drawn).toHaveLength(1);
     expect(drawn[0].url).toMatch(/\/image\/multi-edit$/);
     expect(drawn[0].body).toMatchObject({ safe_mode: true });
-    expect(drawn[0].body.images).toEqual([new URL(characterPortrait(CAST.id)!, BASE_URL).toString(), new URL(venueBackdrop(PLACE)!, BASE_URL).toString()]);
+    expect(drawn[0].body.images).toEqual([new URL(venueBackdrop(PLACE)!, BASE_URL).toString(), new URL(characterPortrait(CAST.id)!, BASE_URL).toString()]);
+    expect(String(drawn[0].body.prompt)).not.toContain("How they are posed");
     expect(String(drawn[0].body.prompt)).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing, grinning\./);
     // In the thread: the reply's picture, nothing drawing, nothing in the scene yet; one of the plan's 20 taken.
     expect(r.body.view.pictures).toEqual({ can: true, pictures: { [s.reply]: r.body.picture.id }, drawing: [], beside: null, newest: false });
@@ -183,6 +226,32 @@ describe("a picture of the moment", () => {
     const again = await picture(me.cookie, s.id, s.reply);
     expect(again.body.view.pictures.pictures[s.reply]).toBe(again.body.picture.id);
     expect(drawn).toHaveLength(2);
+  });
+
+  it("reads how they're posed from the reply, for a try that's paid for, and adds what the read cost", async () => {
+    const asked: string[] = [];
+    setCompanionReaderForTests({
+      async complete(messages, options) {
+        if (!messages[0]?.content.startsWith("You read one line of a friendly, everyday scene")) return "{}";
+        asked.push(messages[1].content);
+        options?.onUsage?.({ model: "test", input: 300, cachedInput: 0, output: 40, thinking: 0, cost: 0.0002 });
+        return JSON.stringify({ pose: `${FIRST} leans on the railing with both forearms, grinning toward the camera.` });
+      },
+    });
+    const me = await person({ plan: true });
+    const s = await scene(me.cookie);
+    const r = await picture(me.cookie, s.id, s.reply);
+    expect(r.status).toBe(200);
+    // Read from the reply alone: its action and words.
+    expect(asked.at(-1)).toContain("leans on the railing, grinning");
+    expect(String(drawn[0].body.prompt)).toMatch(/How they are posed: the (man|woman|person) leans on the railing with both forearms, grinning toward the camera\./);
+    expect(String(drawn[0].body.prompt)).not.toContain(FIRST);
+    expect((await rows(s.id))[0]).toMatchObject({ status: "ready", cost_usd: "0.030200" });
+    // A try refused before it's paid for reads nothing.
+    const before = asked.length;
+    const guest = await picture(undefined, s.id, s.reply);
+    expect(guest.status).not.toBe(200);
+    expect(asked.length).toBe(before);
   });
 
   it("is paid like a voice note: the price first, a bought date for a bundle only when asked, admins free", async () => {

@@ -862,8 +862,19 @@ P3's "PG selfies with the face reference" (Still to build, below).
   reply's first narration sentence that can be used; never what's said aloud). Texted: an arm's-length selfie as they
   text. Words that say "you", a partner or the person's scene name never reach the prompt; the character's name
   becomes "the man/woman/person" (a name in a prompt is drawn as lettering, or read as someone real); words that fail
-  the PG check are dropped, and a plain still ("turned toward the camera, at ease") stands in. No extra model call
-  reads the scene: the reply already says what's happening, and was checked when it was drawn.
+  the PG check are dropped, and a plain still ("turned toward the camera, at ease") stands in.
+- **The pose** (2026-11-28): the first live pictures copied the portrait's stance (Barnaby standing straight at the
+  camera, a chair beside him, while the reply had him "pull out a chair, gesturing to the view"). The edit model keeps
+  the picture it draws on, so in a scene it now draws on the **place's backdrop** (the first reference picture) and
+  puts them into it, with their portrait second, only for the face, hair and clothes. And, as Step in's brief does for
+  After Dark, **one short read of the reply** (`readCompanionPose`: the reply's action and words only, nothing the
+  person wrote; the companions' writer on a 12 s leash, else the show's free model) says how they're posed: body, each
+  hand, which way they're turned, where they look, with big gestures a still can show. Its words go through the same
+  rules as the reply's (PG check, nobody else, no names) and land as "How they are posed: …" after the moment. Read only
+  for a try that's paid for; when it fails, the picture is drawn from the reply's words alone. In the tests before it
+  shipped (Barnaby, rooftop bar): drawn on the portrait, standing still; on the backdrop without a pose, wider but still
+  facing the camera, a hand on a stool; on the backdrop with the pose, pulling the chair out with his arm toward the
+  skyline. Same model, same price; the read is about 0.01¢, added to the try's `cost_usd`. A text's selfie is unchanged.
 - **PG, like every show picture:** the whole prompt goes through the PG Studio's word check (`checkPgPictureText`: no
   sex, no minors, no real or famous people, no lookalikes) before anything is claimed or spent; the picture is drawn in
   Venice's safe mode from the character's portrait as the face reference (`faceReference`: the house cast's reviewed
