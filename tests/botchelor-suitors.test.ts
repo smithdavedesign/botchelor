@@ -94,6 +94,14 @@ describe("the producers' agendas (lib/cast-secrets.ts PRODUCER_SECRETS)", () => 
     }
     expect(withAgenda(["a", "b", "c"], "house-nobody", SEASON)).toEqual(["a", "b", "c"]);
   });
+
+  it("a house character with no owner on file can be picked (house rows carry a null owner_id)", async () => {
+    await char("lead-teo", "he/him", { house: true });
+    await char("house-no-owner", "she/her", { house: true });
+    await t.db.query(`update characters set owner_id = null where id = 'house-no-owner'`).catch(() => {});
+    await setSuitorPicks(t.db, SEASON, ["house-no-owner"]);
+    expect(await suitorPicks(t.db, SEASON, "she/her")).toEqual(["house-no-owner"]);
+  });
 });
 
 describe("the poster before the 1st (lib/season-page.ts loadSeasonPoster)", () => {

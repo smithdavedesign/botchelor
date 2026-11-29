@@ -189,7 +189,7 @@ export const POST = handle(async (req: Request) => {
     const ok = new Set(
       (
         await db.query<{ id: string }>(
-          `select id from characters where id = any($1::text[]) and visibility = 'public' and premium_sku is null and owner_id <> 'deleted' and ($2::text is null or pronouns = $2)`,
+          `select id from characters where id = any($1::text[]) and visibility = 'public' and premium_sku is null and coalesce(owner_id, '') <> 'deleted' and ($2::text is null or pronouns = $2)`,
           [input.character_ids, pronouns],
         )
       ).rows.map((r) => r.id),
