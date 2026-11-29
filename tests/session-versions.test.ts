@@ -4,6 +4,7 @@
 // none of its lists.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as carry } from "@/app/api/auth/carry/route";
+import { GET as googleCallback } from "@/app/api/auth/google/callback/route";
 import { POST as loginRoute } from "@/app/api/auth/login/route";
 import { POST as logoutRoute } from "@/app/api/auth/logout/route";
 import { POST as passwordRoute } from "@/app/api/auth/password/route";
@@ -20,6 +21,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   SESSION_RENEW_AFTER_SECONDS,
   signCarry,
+  signOAuthState,
   signSession,
   verifyCarry,
   verifySession,
@@ -186,14 +188,61 @@ describe("signing in after a change made elsewhere", () => {
     expect(verifySession(signedIn)).toEqual({ uid: id, authenticated: true });
   });
 
-  it("a new account reads its id's version too", async () => {
+  it("a new account reads its id's version too, and moves past it", async () => {
     const id = crypto.randomUUID();
     await t.db.query(`insert into session_versions (user_id, version) values ($1, 4)`, [id]);
     expect(await freshSessionVersion(t.db, id)).toBe(4);
     forgetSessionVersionsForTests();
     const res = await registerRoute(post("/api/auth/register", { handle: `fresh_${id.slice(0, 6)}`, password: PW, attest: true }, `bz_uid=${id}`));
     expect(res.status).toBe(201);
-    expect(readSession(token(cookieOf(res)!))?.version).toBe(4);
+    expect(readSession(token(cookieOf(res)!))?.version).toBe(5);
+  });
+});
+
+describe("signing up ends the browser's anonymous sessions elsewhere", () => {
+  it("a sign-up: another copy of the anonymous session it took over is refused, the new one isn't", async () => {
+    const id = crypto.randomUUID();
+    const here = sess(id, false);
+    const elsewhere = token(sess(id, false));
+    expect(verifySession(elsewhere)).toEqual({ uid: id, authenticated: false });
+    const res = await registerRoute(post("/api/auth/register", { handle: `adopt_${id.slice(0, 6)}`, password: PW, attest: true }, here));
+    expect(res.status).toBe(201);
+    expect(verifySession(elsewhere)).toBeNull();
+    expect(verifySession(token(here))).toBeNull();
+    const signedUp = token(cookieOf(res)!);
+    expect(verifySession(signedUp)).toEqual({ uid: id, authenticated: true });
+    // Another process learns it from the database.
+    forgetSessionVersionsForTests();
+    await refreshSessionVersions(t.db);
+    expect(verifySession(elsewhere)).toBeNull();
+    expect(verifySession(signedUp)).toEqual({ uid: id, authenticated: true });
+  });
+
+  it("a Google sign-up that takes over the anonymous id does too; signing in to an existing account ends nothing", async () => {
+    vi.stubEnv("GOOGLE_OAUTH_CLIENT_ID", "client-id");
+    vi.stubEnv("GOOGLE_OAUTH_CLIENT_SECRET", ["client", "sec"].join("-"));
+    const google = async (cookie: string, sub: string) => {
+      const state = signOAuthState(`nonce-${sub}`)!;
+      const idToken = `x.${Buffer.from(JSON.stringify({ sub, email: `${sub}@example.com`, email_verified: true })).toString("base64url")}.y`;
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ id_token: idToken }), { status: 200 }));
+      try {
+        return await googleCallback(new Request(`${BASE_URL}/api/auth/google/callback?code=c&state=${encodeURIComponent(state)}`, { headers: { cookie: `${cookie}; bz_oauth=${state}` } }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    const id = crypto.randomUUID();
+    const elsewhere = token(sess(id, false));
+    const res = await google(sess(id, false), "sub-adopt-1");
+    expect(res.status).toBe(302);
+    expect(verifySession(elsewhere)).toBeNull();
+    expect(verifySession(token(cookieOf(res)!))).toEqual({ uid: id, authenticated: true });
+    // Signing in again elsewhere: the account exists, so the session that device already has keeps working.
+    const kept = token(cookieOf(res)!);
+    const again = await google(sess(crypto.randomUUID(), false), "sub-adopt-1");
+    expect(again.status).toBe(302);
+    expect(verifySession(token(cookieOf(again)!))).toEqual({ uid: id, authenticated: true });
+    expect(verifySession(kept)).toEqual({ uid: id, authenticated: true });
   });
 });
 
