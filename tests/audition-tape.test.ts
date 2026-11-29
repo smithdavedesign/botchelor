@@ -453,7 +453,7 @@ describe("the routes", () => {
     const me = await creator();
     fal();
     await start(me);
-    expect((await statusGet(new Request(`${BASE_URL}/api/admin/audition-tapes`, { headers: { cookie: me.cookie } }))).status).toBe(404);
+    expect((await statusGet(new Request(`${BASE_URL}/api/admin/audition-tapes`, { headers: { cookie: me.cookie } }))).status).toBe(401);
     const admin = crypto.randomUUID();
     await claimAdmin(t.db, admin);
     const res = await statusGet(new Request(`${BASE_URL}/api/admin/audition-tapes`, { headers: { cookie: signedInCookie(admin) } }));

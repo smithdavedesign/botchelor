@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { isSignedInAdmin } from "@/lib/admins";
+import { adminAuthorized, NOT_AUTHORIZED } from "@/lib/admin-auth";
 import { auditionSeasonId } from "@/lib/auditions";
 import { castingPrize, markPrizePaid, prizeResult, prizeStandings } from "@/lib/casting-prize";
 import { getDb } from "@/lib/db";
-import { authFromRequest, handle, json, parseBody, readJson } from "@/lib/http";
+import { handle, json, parseBody, readJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ const SEASON = /^\d{4}-\d{2}-01$/;
  */
 export const GET = handle(async (req: Request) => {
   const db = await getDb();
-  if (!(await isSignedInAdmin(db, authFromRequest(req)))) return json({ error: "not_found" }, 404);
+  if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 401);
   const asked = new URL(req.url).searchParams.get("season");
   const season = asked && SEASON.test(asked) ? asked : auditionSeasonId();
   const [standings, result] = await Promise.all([prizeStandings(db, season), prizeResult(db, season)]);
@@ -28,7 +28,7 @@ const Input = z.object({ season: z.string().regex(SEASON), action: z.literal("pa
 /** Marks a decided prize paid, once its winner has claimed it and been sent it. */
 export const POST = handle(async (req: Request) => {
   const db = await getDb();
-  if (!(await isSignedInAdmin(db, authFromRequest(req)))) return json({ error: "not_found" }, 404);
+  if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 401);
   const input = parseBody(Input, await readJson(req), "invalid_request");
   if (!(await markPrizePaid(db, input.season))) return json({ error: "nothing_to_mark", message: "That season has no decided, unpaid prize." }, 409);
   return json({ result: await prizeResult(db, input.season) });

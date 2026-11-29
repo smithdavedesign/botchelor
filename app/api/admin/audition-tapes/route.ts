@@ -1,7 +1,7 @@
-import { isSignedInAdmin } from "@/lib/admins";
+import { adminAuthorized, NOT_AUTHORIZED } from "@/lib/admin-auth";
 import { tapeStatus } from "@/lib/audition-tape";
 import { getDb } from "@/lib/db";
-import { authFromRequest, handle, json } from "@/lib/http";
+import { handle, json } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,6 @@ export const dynamic = "force-dynamic";
  */
 export const GET = handle(async (req: Request) => {
   const db = await getDb();
-  if (!(await isSignedInAdmin(db, authFromRequest(req)))) return json({ error: "not_found" }, 404);
+  if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 401);
   return json(await tapeStatus(db));
 });
