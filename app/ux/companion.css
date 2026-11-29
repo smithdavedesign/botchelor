@@ -963,6 +963,40 @@ body:has(.companion-fullscreen) .site-footer {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Under the roleplay's line in a scene: the story's goal and dots, and "Where things stand" (app/stage/Story.tsx,
+   app/stage/SheetFold.tsx, laid out in app/ux/stage.css). The fold opens downward and scrolls if it's long, so the
+   thread under it keeps its room on a phone. */
+.companion-scene-notes {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.companion-scene-notes .stage-story {
+  font-size: var(--text-xs);
+}
+/* Open, it scrolls in its own box, held low enough that the conversation under it keeps room on a phone (the live
+   proof of #2260: at 45vh it pushed the thread to nothing and its last line ran under what follows). Each line's
+   Change sits beside it, not under it, so a line is one row. */
+.companion-scene-notes .stage-memory-body {
+  max-height: min(45vh, 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.companion-scene-notes .stage-facts > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+}
+.companion-scene-notes .stage-facts > li > .stage-fact-edit {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .companion-scene-notes .stage-memory-body {
+    max-height: 30vh;
+    max-height: 30dvh;
+  }
+}
 
 /* A call (app/companion/[id]/CompanionCall.tsx): the whole screen, their face in the middle, the words under it. */
 .companion-call {

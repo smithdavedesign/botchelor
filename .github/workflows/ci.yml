@@ -3,7 +3,11 @@
 # parallel shards so the whole run takes a few minutes and none of it lands on the 16 GB Mac. Locally, `npm run gate`
 # is enough before a PR.
 #
-# Guards: concurrency cancels older runs on the same branch; a timeout kills a hung job.
+# Guards: concurrency cancels older runs on a PR's branch, but never on main: each PR is tested against the main it
+# branched from, so main's own run is the only test of the merged result, and until 2026-11-28 the next merge cancelled
+# it (109 of 193 main runs in six days). On main GitHub now keeps one run going and one waiting, so the newest main is
+# always tested. A red main opens (or comments on) the issue "Main is red", which GitHub emails to the owner (main-red
+# below). A timeout kills a hung job.
 #
 # Node is the version DigitalOcean builds and runs the apps with: both read package.json's engines.node (DO's Node
 # buildpack and setup-node's node-version-file), so CI tests what production runs. The shards split the files by their
@@ -18,7 +22,7 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -128,3 +132,25 @@ jobs:
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: echo "CHROMIUM_PATH=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
       - run: npm run e2e
+
+  # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
+  # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which
+  # counts as passing). The next green main doesn't close the issue: whoever fixes it does, with the fix linked.
+  main-red:
+    needs: [typecheck, test, build, e2e]
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(printf 'CI failed on main at %s (%s).\n\nRun: %s/%s/actions/runs/%s\n\nThis commit is deployed already: check the live site, then fix or revert.\n' \
+            "${GITHUB_SHA:0:7}" "$(git log -1 --format=%s 2>/dev/null || echo push)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          bash .github/scripts/alert-issue.sh open "Main is red" "$body"

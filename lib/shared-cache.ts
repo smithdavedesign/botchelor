@@ -22,19 +22,24 @@ const MAX_ENTRIES = 300;
 type Entry = { at: number; value: Promise<unknown> };
 const entries = new Map<string, Entry>();
 let forced: boolean | null = null;
+/** sharedWhen's loads on their way, by key; `generation` moves on at each clear, so a load from before one isn't kept. */
+const pending = new Map<string, Promise<unknown>>();
+let generation = 0;
 
 const on = () => forced ?? (process.env.NODE_ENV === "production" && !process.env.VITEST);
 
 /** Tests: switch the cache on or off regardless of the environment (null: back to the default), emptied either way. */
 export function setSharedCacheForTests(enabled: boolean | null): void {
   forced = enabled;
-  entries.clear();
+  clearSharedCache();
 }
 
 /** Forget everything kept: the next visit to each page loads afresh. */
 export function clearSharedCache(): void {
   entries.clear();
   staleEntries.clear();
+  pending.clear();
+  generation++;
 }
 
 type StaleEntry = { at: number; value: unknown; refreshing: boolean };
@@ -84,6 +89,40 @@ export async function shared<T>(key: string, load: () => Promise<T>, now = Date.
     if (entries.get(key)?.value === value) entries.delete(key);
   });
   return copy(key, await value);
+}
+
+/**
+ * Like `shared`, for a page only some of whose subjects are everyone's alike (an episode: an aired public date is, a
+ * private, unlisted or unaired one isn't): `keep(value)` says whether what `load()` gave may be shared. What it may
+ * not is never kept and never handed to anyone else: only this caller gets it. Callers asking at the same moment wait
+ * on one load, and get its result only if it may be shared (else they load their own). A clear while a load is on
+ * its way (a visibility change, a report) keeps that load out.
+ */
+export async function sharedWhen<T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean, now = Date.now()): Promise<T> {
+  if (!on()) return load();
+  const hit = entries.get(key);
+  if (hit && now - hit.at <= SHARED_TTL_MS) return copy(key, (await hit.value) as T);
+  const going = pending.get(key) as Promise<T> | undefined;
+  if (going) {
+    const value = await going;
+    return keep(value) ? copy(key, value) : load();
+  }
+  const started = generation;
+  const flight = load();
+  pending.set(key, flight);
+  let value: T;
+  try {
+    value = await flight;
+  } finally {
+    if (pending.get(key) === flight) pending.delete(key);
+  }
+  if (!keep(value)) return value;
+  if (started === generation) {
+    entries.delete(key);
+    entries.set(key, { at: now, value: Promise.resolve(value) });
+    while (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value!);
+  }
+  return copy(key, value);
 }
 
 /** Its own copy for this caller; anything that can't be copied isn't kept. */

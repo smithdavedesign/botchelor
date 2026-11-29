@@ -14,7 +14,7 @@ import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
@@ -72,6 +72,9 @@ import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
 import { showCastIds } from "./season-cast";
 import { companionStory } from "./story-state";
+import { companionStoryOf, sceneKey } from "./companion-story";
+import { showSheetFor } from "./companion-sheet";
+import { companionTrackerOn } from "./companion-reader";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
 import { storedWorldWords } from "./world-words";
@@ -153,7 +156,7 @@ export async function companionModel(db: Db, env: Record<string, string | undefi
  * reply puts the show's model behind it (companionModel); the words of a character's world (lib/world-words.ts) don't,
  * so a failed call there means no words, never a call on the show's model.
  */
-export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env): Promise<Model | null> {
+export async function companionWriter(db: Db, env: Record<string, string | undefined> = process.env, leash: { timeoutMs?: number; retryDelaysMs?: number[] } = {}): Promise<Model | null> {
   const { openrouter } = await adultKeys(db).catch(() => ({ openrouter: null }));
   if (!openrouter) return null;
   return openAICompatibleModel({
@@ -161,8 +164,8 @@ export async function companionWriter(db: Db, env: Record<string, string | undef
     apiKey: openrouter,
     model: env.COMPANION_MODEL?.trim() || COMPANION_DEFAULT_MODEL,
     // With the show's model behind it (25 s, then its own fallback's 25 s), a reply answers inside Cloudflare's 100 s.
-    timeoutMs: 30_000,
-    retryDelaysMs: [1_500],
+    timeoutMs: leash.timeoutMs ?? 30_000,
+    retryDelaysMs: leash.retryDelaysMs ?? [1_500],
     extraBody: { usage: { include: true }, provider: adultProviderRouting(env) },
   });
 }
@@ -227,6 +230,9 @@ type ThreadRow = {
    * person is {a}) or a sentence they wrote. A roleplay's own is in its terms. Null otherwise, and while texting.
    */
   opening: string | null;
+  /** The scene's roleplay's story (lib/companion-story.ts StoredStory), and its continuity sheet (lib/companion-sheet.ts). */
+  story?: unknown;
+  tracker?: unknown;
 };
 
 export type CompanionFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources };
@@ -235,7 +241,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, summary, scene, roleplay, opening from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, summary, scene, roleplay, opening, story, tracker from companion_threads where id = $1 and user_id = $2`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -618,6 +624,8 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       texts: !t.muted_proactive,
       scene: isScenePlace(t.scene) ? t.scene : null,
       roleplay: t.scene && t.roleplay ? roleplayView(t.roleplay, ref.name) : null,
+      // The roleplay's goal and how far its story has got (lib/companion-story.ts), the same as Step in's.
+      story: companionStoryOf(t, msgs, firstNameOf(ref.name), !t.paused_at),
       paused: Boolean(t.paused_at),
       ...(t.minor_declared_at ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
@@ -902,6 +910,21 @@ const lastDateFor = (db: Db, characterId: string, yours: boolean) =>
   (yours ? lastDateOf(db, characterId) : companionDateOpener() ? lastAiredDateOf(db, characterId) : Promise.resolve(null)).catch(() => null);
 
 /**
+ * The scene's continuity sheet as it stands before a reply (lib/companion-sheet.ts showSheetFor): the one kept for this
+ * scene (its 🎭 line), good as of a turn that still stands, with `replacing` (the reply being drawn again) set aside.
+ */
+async function sceneSheetBefore(db: Db, t: Pick<ThreadRow, "id" | "tracker">, replacing: readonly string[]) {
+  if (t.tracker == null) return null;
+  const { rows } = await db.query<{ id: string; role: "user" | "character" | "system"; marker: string | null }>(
+    `select id, role, marker from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
+    [t.id],
+  );
+  const set = new Set(replacing);
+  const standing = rows.filter((r) => !set.has(r.id));
+  return showSheetFor(t.tracker, sceneKey(standing), new Set(standing.map((r) => r.id)))?.sheet ?? null;
+}
+
+/**
  * The character's reply to the thread as it stands: one model call, split into 1-3 messages, each checked against the
  * show's PG line and the crisis list. A reply that fails is drawn once more; a second failure is a deflection. Fails
  * (503) only when the model can't be reached, with nothing written. In a scene, for someone on the narrated style, the
@@ -933,6 +956,9 @@ async function speak(
   // The words of its own world a model listed for it once (lib/world-words.ts): read alongside the turns. None (no row,
   // or a failed read) is fine: the rest works from the sheet alone, and nothing is redrawn for it.
   const listedP = storedWorldWords(db, character.id);
+  // In a scene, how things stood before this reply (lib/companion-sheet.ts), read alongside the turns: the sheet that
+  // holds with the reply being drawn again set aside (its events go with it). Off with COMPANION_TRACKER=0.
+  const sheetP = t.scene && companionTrackerOn() ? sceneSheetBefore(db, t, opts.replacing ?? []).catch(() => null) : Promise.resolve(null);
   const { turns, avoid, photos } = await recentTurns(db, t.id, opts.replacing, deep ? DEEP_TURNS : RECENT_TURNS);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
   const facts = await factsForPrompt(db, t.id, lastUser, now);
@@ -984,6 +1010,7 @@ async function speak(
     `${x.slice(0, 300)} (that wasn't your last date: it was with ${lastDate?.partner}${lastDate?.venue ? `, at ${lastDate.venue}` : ""}. Tell them about that one)`;
   const temperature = passedOn.length ? REGENERATE_TEMPERATURE : 0.9;
   const worldList = await listedP;
+  const tracker = await sheetP;
   // Resting its world (its last reply reached for it): a texted reply that leans on it again is drawn once more, told so.
   // Only with the listed words (none: no redraw), only on the first draw, and never on a call or in a scene.
   const rest = worldRest({ character, turns, deep, scene, worldWords: worldList });
@@ -993,7 +1020,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), the reply is written as prose in ONE call, where a script line used to get a narration pass
@@ -1170,6 +1197,17 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
   if (!t) return NOT_FOUND;
   const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
   return crisis ? pauseForCrisis(db, t.id, surface, now) : null;
+}
+
+/**
+ * Every check a message gets (screen: the self-harm protocol, someone under 18, the PG line), on a line of a scene's
+ * sheet the person corrects (lib/companion-scene-reads.ts saveCompanionTracker): it's said to the writer before every
+ * reply. Null when it may be kept.
+ */
+export async function screenLine(db: Db, userId: string, threadId: string, text: string, now: Date = new Date()): Promise<CompanionFail | null> {
+  const t = await ownThread(db, userId, threadId);
+  if (!t) return NOT_FOUND;
+  return screen(db, t, text, now, "companion");
 }
 
 async function loaded(db: Db, userId: string, threadId: string): Promise<{ t: ThreadRow; character: Character } | CompanionFail> {
@@ -1654,6 +1692,30 @@ export async function setScene(
   const r = await speak(db, t, character, tick(now, 2), { cue: openerCue(t, character.name) });
   const view = await getThread(db, userId, threadId, { told: r.ok });
   return view.ok && !r.ok ? { ...view, replied: false } : view;
+}
+
+/**
+ * Brings the scene to a close (lib/companion-story.ts, the same as Step in's ending): one last reply from the character
+ * that lands it (SHOW_CLOSE_CUE), then back to texting, exactly as 📱 Text goes back. Offered once a roleplay's story
+ * has played its last beat; asked for by the person. One reply, checked and counted like any other (Continue is
+ * counted the same way). If no model answers, nothing is written and the scene stays open.
+ */
+export async function closeScene(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
+  const l = await loaded(db, userId, threadId);
+  if ("status" in l) return l;
+  const { t, character } = l;
+  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (!t.scene) return fail(409, "no_scene", "There's no scene to close: you're texting.");
+  // The person is here and asking for a reply: the notice is due on their time, as on a message.
+  if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
+  const r = await speak(db, t, character, tick(now, 1), { cue: SHOW_CLOSE_CUE });
+  if (!r.ok) return r;
+  const back = await setScene(db, userId, threadId, null, tick(now, 10));
+  if (!back.ok) return back;
+  // A reply was written: it's counted (setScene's own "nothing was said" is about going back to texting), and a level
+  // it reached is said under it, as under Continue (lib/companion-bond.ts).
+  const told = await getThread(db, userId, threadId, { told: true });
+  return told.ok ? told : { ok: true, view: back.view };
 }
 
 /** Two scenes' roleplays are the same one, with the same roles, and the same opening when both name one. */

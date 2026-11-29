@@ -105,7 +105,8 @@ the source of truth.
   then check `https://botchelor.com/api/health?db=1` and `https://ad.botchelor.com/api/health?db=1`
   (`{"ok":true,"db":"ok"}`); /admin → Servers shows the commit each host runs. There are no preview deployments.
 - **When it goes wrong:** [docs/runbooks/](docs/runbooks/): an incident checklist, rolling back a deploy, restoring
-  the database, rotating keys.
+  the database, rotating keys, a traffic spike, a provider outage, the Mac off, an abusive account, a takedown request,
+  a data breach, refunds and disputes.
 - **Scheduled jobs:** one DigitalOcean scheduled job (`lobby`, on After Dark's app) calls, with
   `Authorization: Bearer $CRON_SECRET`: `/api/jobs/lobby` on botchelor.com hourly at :20 UTC (watch-party rooms,
   and agents' dates whose prediction window closed); `/api/jobs/daily` on botchelor.com at 16:20 UTC, one part at a

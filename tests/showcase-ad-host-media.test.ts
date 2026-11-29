@@ -112,6 +112,23 @@ describe("a showcase file made in After Dark, on the show", () => {
     expect((await get(id, `?g=${encodeURIComponent(forged)}`)).status).toBe(404);
     // Anyone's file needs no grant here, and isn't sent on anywhere.
     expect((await get(w.ids["clip-pg"])).status).toBe(200);
+    // A post held by a serious report, or taken down, stops at once, whatever grant was minted before.
+    const grant = `?g=${encodeURIComponent(signMediaGrant(id)!)}`;
+    await t.db.query(`update showcase_posts set held = true where id = $1`, [id]);
+    expect((await get(id, grant)).status).toBe(404);
+    await t.db.query(`update showcase_posts set held = false, status = 'removed' where id = $1`, [id]);
+    expect((await get(id, grant)).status).toBe(404);
+  });
+
+  it("isn't renewed on the show: a grant there counts for nothing, so it can't be traded for a fresh one", async () => {
+    const w = await world();
+    vi.stubEnv("AFTER_DARK_ORIGIN", AD);
+    const id = w.ids["clip-sugg"];
+    // Signed out on the show with a grant from earlier: the show checks the viewer itself, so nothing, and no new grant.
+    const r = await get(id, `?g=${encodeURIComponent(signMediaGrant(id)!)}`);
+    expect([r.status, r.headers.get("location")]).toEqual([404, null]);
+    expect(MEDIA_GRANT_TTL_SECONDS).toBeLessThanOrEqual(1800);
+    expect(MEDIA_GRANT_TTL_SECONDS).toBeGreaterThan(600); // the redirect is cached for 600 s and must never outlive it
   });
 
   it("is linked straight from the feed to After Dark's host, so a clip doesn't wait on the show's redirect first", async () => {

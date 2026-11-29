@@ -1,0 +1,49 @@
+# The live site, read only, every 30 minutes (scripts/smoke-live.mjs): about fifteen GETs of real pages on both hosts.
+# The deploy health checks only look at /api/health, so a deploy that breaks a page passed every check until this.
+# A failure opens (or comments on) the issue "Live smoke check failing", which GitHub emails to the owner; the next pass
+# closes it. Free: the repo is public, so Actions minutes cost nothing. Nothing is written to the site and no model runs.
+name: Live smoke
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: smoke-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            package.json
+            scripts/smoke-live.mjs
+            .github/scripts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+      - id: smoke
+        run: |
+          set -o pipefail
+          node scripts/smoke-live.mjs 2>&1 | tee smoke.txt
+      - if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(printf 'The live smoke check failed at %s.\n\n```\n%s\n```\n\nRun: %s/%s/actions/runs/%s\n' \
+            "$(date -u +%FT%TZ)" "$(cat smoke.txt)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          bash .github/scripts/alert-issue.sh open "Live smoke check failing" "$body"
+      - if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/alert-issue.sh close "Live smoke check failing" "Passing again at $(date -u +%FT%TZ)."

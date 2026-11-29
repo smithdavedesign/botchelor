@@ -899,7 +899,9 @@ describe("the routes, the page and the download", () => {
     // Nothing of the sheet is on the page until the fold is opened.
     expect(page).not.toContain("data-tracker-line");
     // The menu sits inside the composer's form: a form of its own, or a submit button, would send the page instead.
-    const src = readFileSync("app/after-dark/step-in/[id]/StepInTracker.tsx", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    // The fold is the stage kit's since the show's companion has it too (app/stage/SheetFold.tsx, 2026-11-28).
+    expect(readFileSync("app/after-dark/step-in/[id]/StepInTracker.tsx", "utf8")).toContain("<SheetFold");
+    const src = readFileSync("app/stage/SheetFold.tsx", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(src).not.toMatch(/<form\b/);
     expect(src).not.toContain('type="submit"');
     expect(src.match(/<button\b/g)!.length).toBe(src.match(/<button type="button"/g)!.length);

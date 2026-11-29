@@ -126,8 +126,11 @@ export default function SpendPanel() {
         </div>
         <div className="kpi">
           <span className="kpi-label">Model use we log</span>
-          <span className="kpi-value">{usd(view.usage.eval_usd)}</span>
-          <span className="kpi-sub">After Dark eval runs ({view.usage.eval_runs}), paid from OpenRouter&apos;s balance</span>
+          <span className="kpi-value">{usd(view.usage.eval_usd + view.usage.picture_usd)}</span>
+          <span className="kpi-sub">
+            After Dark eval runs ({view.usage.eval_runs}), paid from OpenRouter&apos;s balance; the companion&apos;s pictures of the moment, {usd(view.usage.picture_usd)} for{" "}
+            {view.usage.picture_tries} tries ({view.usage.picture_kept} kept), paid from Venice&apos;s
+          </span>
         </div>
       </div>
 

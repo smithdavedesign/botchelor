@@ -1,0 +1,103 @@
+# Runbook: refunds, disputes and chargebacks
+
+_2026-11-28. Someone asks for their money back, Stripe opens a dispute, or a payment and what it bought disagree. What
+the code does on each, and what's left to do by hand. Money decisions are David's; an agent reads and drafts._
+
+**How the show takes money.** Stripe Payment Links only: there's no Stripe API key on the apps, and a test fails if one
+appears (`tests/routes.test.ts`; links in `lib/money/links.ts`). So nothing in the app can refund, cancel or contest:
+those are done in the Stripe dashboard, and the app hears about some of them through three webhooks (each checks its
+signature, `lib/stripe.ts` `verifyStripeSignature`):
+
+| Webhook | Secret | Sells | Events it acts on |
+|---|---|---|---|
+| `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded` |
+| `app/api/webhooks/stripe-plans/route.ts` | `STRIPE_PLANS_WEBHOOK_SECRET` | the Companion Plan (`plan_entitlements`) | `checkout.session.completed`, `invoice.paid` (renewal), `customer.subscription.updated` (cancel or resume), `customer.subscription.deleted` (ends it) |
+| `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same four as the plans |
+
+Every other event is answered 200 and ignored. After Dark doesn't use Stripe (`lib/adult/billing.ts`); its own
+processors are below.
+
+**What we promise** (`app/legal/sections.tsx`, "Refunds and cancelling"; `app/pricing/page.tsx`): a pack that doesn't
+work, or that you change your mind about within 14 days, is refunded in full on an email with the Stripe receipt; a
+refunded tip isn't paid to the creator; no refunds for part of a month of a subscription, except where the law
+requires; a valid charge that's disputed may be contested, and the account suspended or closed.
+
+## A refund (David, in Stripe)
+
+1. Find the payment in Stripe → Payments (the person's receipt has its id). Match it to the order:
+   `select id, user_id, kind, status, amount_cents from orders where stripe_payment_intent = '<pi_...>'` (read-only).
+2. Stripe → the payment → **Refund**, the full amount.
+3. Stripe sends `charge.refunded` to the main webhook, which runs `refundForPayment` (`lib/payments.ts`):
+   - **Full refund:** the order becomes `refunded` (`refundOrder`). A pack's dates not yet used are taken back
+     (`pack_episode_usage` is capped at what's left of the person's paid dates).
+   - **Partial refund:** nothing changes; the run log says `charge.refunded for <id>: partial (refund the order by
+     hand if it needs it)`.
+   - **No matching order** (a subscription's charge, or a payment made before its order): `unknown_payment`, logged
+     the same way.
+4. **Check:** the order's `status` is `refunded`, and for a pack, its unused dates are gone (`pack_episode_usage`).
+
+Check once that Stripe → Developers → Webhooks → the main endpoint is sent `charge.refunded`; the code can't tell
+whether it is.
+
+Gap: a partial refund changes nothing in the app. Decide by hand: leave it, or mark the order refunded with
+`refundOrder(db, '<order id>')` from a script (or its SQL, `lib/payments.ts`).
+
+Gap: a template copy the buyer already made isn't taken back on a refund (`refundOrder` touches only `orders` and
+`pack_episode_usage`). The terms promise only that a template refunded before it was copied can't be copied.
+
+## A subscription (Companion Plan, operator pass)
+
+- **Cancel:** the person does it in Stripe's billing portal (`STRIPE_PORTAL_LINK`, `lib/paid-plans.ts`), or David in
+  Stripe → the subscription → Cancel. "At period end" sends `customer.subscription.updated`: the plan is `cancelled`
+  and stays open until `period_end`. "Immediately" sends `customer.subscription.deleted`: it's `lapsed` at once.
+- **Refund a renewal:** refund it in Stripe, and cancel the subscription immediately if the plan should end too.
+
+Gap: neither subscription webhook reads `charge.refunded`: refunding a plan's payment leaves the plan open until it's
+cancelled in Stripe.
+
+## A dispute or chargeback (David, in Stripe)
+
+Stripe → Disputes shows it with its reason and the date evidence is due. The app does nothing on its own:
+
+Gap: no code handles `charge.dispute.*` on any webhook. A disputed order stays `paid`, its dates stay usable, and a
+disputed tip or sale still counts toward its creator's earnings.
+
+So, for each dispute:
+
+1. **Decide: contest or accept.** Contest a valid charge with what we have: the order row (`paid_at`, the payment link,
+   the amount), what was used (`pack_episode_usage`, the dates made), and the terms and pricing pages as they were.
+   Stripe's form takes it; submit before the due date.
+2. **Accept (or lose):** treat it like a full refund. Run `refundOrder` for the order by hand, so its unused dates go
+   and the creator's earnings drop (step 3 above doesn't run: no `charge.refunded` comes for a dispute).
+3. **The account:** the terms allow suspending or closing it ([abuse.md](abuse.md); `orders.user_id` names it). Note
+   the dispute in the ban's reason.
+
+## What a creator is owed, and a refund after a payout
+
+Creators' earnings are worked out on demand, not stored (`lib/money/earnings.ts`): a tip earns its amount less an
+estimated Stripe fee (2.9% + 30¢), a template sale 70% (`CREATOR_SHARE`), counting only orders whose `status` is
+`paid`. Payouts are made by hand, monthly, from $10 owed (`docs/money-decisions.md`), and recorded on /admin/earnings
+(`creator_payouts`). Owed is earned minus paid out, never below zero.
+
+- **Refund before the payout:** the order stops counting; the creator's balance drops by itself.
+- **Refund or lost dispute after the payout:** earned falls below paid out; the balance shows $0 and the difference
+  quietly comes out of their next earnings.
+
+Gap: no hold period: a tip counts toward a payout the moment it's paid, so a refund or dispute can come after the
+money left. Waiting out the 14-day refund window before paying is a choice made by hand at payout time.
+
+Gap: no record of a clawback: nothing tells the creator, or the admin, that a payout was later refunded. Check
+`orders` refunded after the creator's last payout before paying them again.
+
+## After Dark's processors (when they're set up)
+
+CCBill, Segpay and Verotel each have a postback route (`app/api/after-dark/billing/{ccbill,segpay,verotel}/route.ts`),
+on only when their settings are present. A `chargeback` or `refund` there ends the subscription at once and flags the
+account (`lib/adult/billing.ts` `applyBillingEvent`); a token pack's refund or chargeback takes its tokens back. A
+flagged account can't subscribe, buy tokens or verify (403 `billing_review`) until an admin clears it
+(`POST /api/admin/after-dark/billing`).
+
+## Who does what
+
+David refunds, contests and pays out (Stripe and the payout methods are his). An agent finds the order and the
+account, reads the webhook's log line, runs `refundOrder` when David says so, and drafts the dispute's evidence.

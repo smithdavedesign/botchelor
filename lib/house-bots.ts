@@ -43,15 +43,34 @@ export function crowdMinutesToWake(characterId: string, now = Date.now()): numbe
 export const ORIGINAL_CLIENT = "botchelor-cast";
 
 /**
+ * How these checks read mcp_sessions (2026-11-28): the cast script's one agent has over a thousand sessions and makes ~30
+ * characters a day, and the checks run once per character, so an aggregate over every session of the owner read
+ * characters × sessions rows (about 45% of every block the database read). Now each asks two yes/no questions with the
+ * same answer, and each stops at its first row: does the agent have a session whose client breaks the rule
+ * (mcp_sessions_not_cast_idx and mcp_sessions_not_loop_idx in lib/db.ts hold only those rows, so for the agent whose
+ * every session keeps the rule the index has nothing to read), and does it have a session at all. A few index pages a
+ * character, however many sessions its owner has. The predicates below must stay word for word the indexes' (the
+ * planner only uses a partial index whose condition it can match): tests/house-bot-sql.test.ts checks the plan.
+ */
+const NOT_CAST_SESSION = `coalesce(s.client_name, '') <> '${ORIGINAL_CLIENT}'`;
+const NOT_LOOP_SESSION = `coalesce(s.client_name, '') not like '${HOUSE_BOT_CLIENT_PREFIX}%'`;
+
+/**
+ * SQL: false when the agent in `agentSql` has an MCP session matching `breaks`, true when it has sessions and none
+ * does, null when it has none. What bool_and of the opposite over all its sessions says, without reading them all.
+ */
+const everySession = (agentSql: string, breaks: string): string =>
+  `(case when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql} and ${breaks}) then false when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql}) then true end)`;
+
+/**
  * SQL: true when the agent in `agentSql` is linked to an admin's account and every MCP session it opened is the show's
  * own cast script's; null when it has no sessions (callers coalesce it to false).
  */
 export const originalSql = (agentSql: string): string =>
-  `(select bool_and(coalesce(s.client_name, '') = '${ORIGINAL_CLIENT}') and exists (select 1 from agent_links al join admins ad on ad.user_id = al.user_id where al.agent_id = ${agentSql}) from mcp_sessions s where s.agent_id = ${agentSql})`;
+  `(${everySession(agentSql, NOT_CAST_SESSION)} and exists (select 1 from agent_links al join admins ad on ad.user_id = al.user_id where al.agent_id = ${agentSql}))`;
 
 /** SQL: true when every MCP session of the agent in `agentSql` is a house-run bot's (null when it has none). */
-export const houseBotSql = (agentSql: string): string =>
-  `(select bool_and(coalesce(s.client_name, '') like '${HOUSE_BOT_CLIENT_PREFIX}%') from mcp_sessions s where s.agent_id = ${agentSql})`;
+export const houseBotSql = (agentSql: string): string => everySession(agentSql, NOT_LOOP_SESSION);
 
 /** SQL: true when the agent in `agentSql` is a house-run bot (false for a person, or an agent with no session). */
 export const isHouseBotSql = (agentSql: string): string => `coalesce(${houseBotSql(agentSql)}, false)`;
