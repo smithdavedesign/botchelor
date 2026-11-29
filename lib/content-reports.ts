@@ -126,9 +126,16 @@ export async function alertAdmins(
 }
 
 async function postAlert(r: { id: string; category: ContentReportCategory }, env: Record<string, string | undefined>, doFetch: typeof fetch): Promise<boolean> {
+  return postHouseAlert(`${isUrgent(r.category) ? "[48 hours] " : ""}Report: ${CONTENT_REPORT_LABELS[r.category]} (${r.id}). Review it: ${siteUrl()}/admin/reports`, env, doFetch);
+}
+
+/**
+ * One line to REPORT_ALERT_WEBHOOK (a Slack or Discord incoming webhook), when it's set; whether it was taken. The house's
+ * other alerts (lib/payment-alerts.ts) post the same way. Callers keep people's words and details out of the line.
+ */
+export async function postHouseAlert(text: string, env: Record<string, string | undefined> = process.env, doFetch: typeof fetch = fetch): Promise<boolean> {
   const hook = env.REPORT_ALERT_WEBHOOK?.trim();
   if (!hook) return false;
-  const text = `${isUrgent(r.category) ? "[48 hours] " : ""}Report: ${CONTENT_REPORT_LABELS[r.category]} (${r.id}). Review it: ${siteUrl()}/admin/reports`;
   try {
     // `text` for Slack, `content` for Discord; each ignores the other's.
     const res = await doFetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(10_000) });

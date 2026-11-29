@@ -3,6 +3,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { catalogItem, PACK_SKUS } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { createPendingOrder } from "@/lib/payments";
 import { paymentLinkFromEnv, paymentLinkUrl } from "@/lib/stripe";
 
@@ -50,6 +51,9 @@ export const POST = handle(async (req) => {
     );
   }
 
-  const orderId = await createPendingOrder(await getDb(), sess.userId, item);
+  const db = await getDb();
+  // A dispute open on one of their payments: new purchases wait until Stripe closes it (lib/payment-disputes.ts).
+  if (await paymentsHeld(db, sess.userId)) return json(PAYMENT_HELD, 403, sess);
+  const orderId = await createPendingOrder(db, sess.userId, item);
   return json({ url: paymentLinkUrl(link, orderId) }, 200, sess);
 });

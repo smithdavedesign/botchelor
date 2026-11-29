@@ -10,11 +10,17 @@ signature, `lib/stripe.ts` `verifyStripeSignature`):
 
 | Webhook | Secret | Sells | Events it acts on |
 |---|---|---|---|
-| `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded` |
+| `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` |
 | `app/api/webhooks/stripe-plans/route.ts` | `STRIPE_PLANS_WEBHOOK_SECRET` | the Companion Plan (`plan_entitlements`) | `checkout.session.completed`, `invoice.paid` (renewal), `customer.subscription.updated` (cancel or resume), `customer.subscription.deleted` (ends it) |
-| `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same four as the plans |
+| `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same four as the plans; a checkout for an agent the show doesn't know grants nothing (`unknown_agent`, alerted) |
 
-Every other event is answered 200 and ignored. After Dark doesn't use Stripe (`lib/adult/billing.ts`); its own
+Every other event is answered 200 and ignored. The main webhook applies each refund and dispute event once
+(`payment_events`, by Stripe's event id), so a retry never refunds or alerts twice.
+
+**Alerts.** A dispute opened or closed, a partial refund, a refund with no order and a pass for an unknown agent each
+email the admins and the contact address (`payment_alert`, which has the house alerts' reserve beside the daily email
+cap) and post one line to `REPORT_ALERT_WEBHOOK` when it's set, the way a content report does (`lib/payment-alerts.ts`).
+When neither reached anyone, a `payment_alert` server error is counted by `/api/health`. After Dark doesn't use Stripe (`lib/adult/billing.ts`); its own
 processors are below.
 
 **What we promise** (`app/legal/sections.tsx`, "Refunds and cancelling"; `app/pricing/page.tsx`): a pack that doesn't
@@ -30,17 +36,17 @@ requires; a valid charge that's disputed may be contested, and the account suspe
 3. Stripe sends `charge.refunded` to the main webhook, which runs `refundForPayment` (`lib/payments.ts`):
    - **Full refund:** the order becomes `refunded` (`refundOrder`). A pack's dates not yet used are taken back
      (`pack_episode_usage` is capped at what's left of the person's paid dates).
-   - **Partial refund:** nothing changes; the run log says `charge.refunded for <id>: partial (refund the order by
-     hand if it needs it)`.
-   - **No matching order** (a subscription's charge, or a payment made before its order): `unknown_payment`, logged
-     the same way.
+   - **Partial refund:** nothing changes in the app; it's recorded (`payment_events`, outcome `partial`) and the house is
+     alerted with the order and the amounts.
+   - **No matching order** (a subscription's charge, or a payment made before its order): `unknown_payment`, recorded
+     and alerted the same way.
 4. **Check:** the order's `status` is `refunded`, and for a pack, its unused dates are gone (`pack_episode_usage`).
 
 Check once that Stripe → Developers → Webhooks → the main endpoint is sent `charge.refunded`; the code can't tell
 whether it is.
 
-Gap: a partial refund changes nothing in the app. Decide by hand: leave it, or mark the order refunded with
-`refundOrder(db, '<order id>')` from a script (or its SQL, `lib/payments.ts`).
+A partial refund is a call made by hand (the terms promise refunds in full): on its alert, leave it, or mark the order
+refunded with `refundOrder(db, '<order id>')` from a script (or its SQL, `lib/payments.ts`).
 
 Gap: a template copy the buyer already made isn't taken back on a refund (`refundOrder` touches only `orders` and
 `pack_episode_usage`). The terms promise only that a template refunded before it was copied can't be copied.
@@ -52,23 +58,32 @@ Gap: a template copy the buyer already made isn't taken back on a refund (`refun
   and stays open until `period_end`. "Immediately" sends `customer.subscription.deleted`: it's `lapsed` at once.
 - **Refund a renewal:** refund it in Stripe, and cancel the subscription immediately if the plan should end too.
 
-Gap: neither subscription webhook reads `charge.refunded`: refunding a plan's payment leaves the plan open until it's
-cancelled in Stripe.
+Refunding a plan's payment doesn't end the plan by itself: cancel the subscription in Stripe too (above). The main
+webhook hears the refund as one with no order and alerts, saying so.
 
 ## A dispute or chargeback (David, in Stripe)
 
-Stripe → Disputes shows it with its reason and the date evidence is due. The app does nothing on its own:
+Stripe → Disputes shows it with its reason and the date evidence is due. The main webhook records each one
+(`payment_disputes`, `lib/payment-disputes.ts`) and alerts the house, with the order, the reason and the due date:
 
-Gap: no code handles `charge.dispute.*` on any webhook. A disputed order stays `paid`, its dates stay usable, and a
-disputed tip or sale still counts toward its creator's earnings.
+- **Opened** (`charge.dispute.created`): the order stays `paid` and what it bought stays, since a contested dispute can
+  be won. While it's open, the buyer can't start another purchase (packs, tips, templates, plans: 403
+  `payment_review`), and the order doesn't count toward a creator's earnings.
+- **Lost** (`charge.dispute.closed` with `lost`, which is also what accepting it in Stripe ends as): the same as a full
+  refund (`refundOrder`): the order is `refunded`, a pack's unused dates go, and it never counts toward earnings.
+- **Won, or closed otherwise:** recorded; the order stands and purchases open again.
+- **No matching order** (a plan's or the pass's charge): recorded and alerted; nothing else changes.
+
+Subscribe the main endpoint to `charge.dispute.created` and `charge.dispute.closed` once, in Stripe → Developers →
+Webhooks; the code can't tell whether it is. Disputes are account-wide events, so the main endpoint alone hears them all.
 
 So, for each dispute:
 
 1. **Decide: contest or accept.** Contest a valid charge with what we have: the order row (`paid_at`, the payment link,
    the amount), what was used (`pack_episode_usage`, the dates made), and the terms and pricing pages as they were.
    Stripe's form takes it; submit before the due date.
-2. **Accept (or lose):** treat it like a full refund. Run `refundOrder` for the order by hand, so its unused dates go
-   and the creator's earnings drop (step 3 above doesn't run: no `charge.refunded` comes for a dispute).
+2. **Accept (or lose):** the webhook refunds the order when Stripe closes the dispute as lost. Check the order's
+   `status` is `refunded`; if the endpoint wasn't sent the event, run `refundOrder` for the order by hand.
 3. **The account:** the terms allow suspending or closing it ([abuse.md](abuse.md); `orders.user_id` names it). Note
    the dispute in the ban's reason.
 
@@ -79,7 +94,8 @@ estimated Stripe fee (2.9% + 30¢), a template sale 70% (`CREATOR_SHARE`), count
 `paid`. Payouts are made by hand, monthly, from $10 owed (`docs/money-decisions.md`), and recorded on /admin/earnings
 (`creator_payouts`). Owed is earned minus paid out, never below zero.
 
-- **Refund before the payout:** the order stops counting; the creator's balance drops by itself.
+- **Refund before the payout:** the order stops counting; the creator's balance drops by itself. An open dispute holds
+  the order out of the balance until it closes.
 - **Refund or lost dispute after the payout:** earned falls below paid out; the balance shows $0 and the difference
   quietly comes out of their next earnings.
 

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { BLURB_MAX, buyTemplate, delistTemplate, listTemplate, MARKET_SKUS, marketListings, purchasesOf, salesOf } from "@/lib/money/marketplace";
 import { moneyOn } from "@/lib/money/switches";
+import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 
 // The creator marketplace (lib/money/marketplace.ts). Behind MONEY_MARKETPLACE: while it is off, this answers 404.
 const notFound = () => json({ error: "not_found" }, 404);
@@ -31,6 +32,8 @@ export const POST = handle(async (req) => {
   const input = parseBody(Action, await readJson(req), "invalid_request");
   if (sessionsSignable() && !sess.authenticated) return json({ error: "account_required", message: "Sign in first. Nothing was charged." }, 401, sess);
   const db = await getDb();
+  // A dispute open on one of their payments: buying waits until Stripe closes it (lib/payment-disputes.ts).
+  if (input.action === "buy" && (await paymentsHeld(db, sess.userId))) return json(PAYMENT_HELD, 403, sess);
   const r =
     input.action === "list"
       ? await listTemplate(db, sess.userId, input)

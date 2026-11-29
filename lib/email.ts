@@ -54,12 +54,13 @@ export function emailDailyCap(env: Record<string, string | undefined> = process.
 }
 
 /**
- * The house's own alerts (a report to answer within 48 hours, the low-balance warning) have a small reserve beside the
+ * The house's own alerts (a report to answer within 48 hours, the low-balance warning, a payment dispute or a refund to
+ * decide by hand) have a small reserve beside the
  * daily cap (2026-11-28 audit, OPS-1: a launch day's sign-ups and resets used up the 80, and a report about a minor then
  * reached nobody). Everyday mail can never take the reserve; alerts take it first, then any everyday room left. All of it
  * stays inside cap + reserve, 95 by default, under Resend's free 100 a day.
  */
-export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance"];
+export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance", "payment_alert"];
 
 export function emailAlertReserve(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.EMAIL_ALERT_RESERVE?.trim() || 15);

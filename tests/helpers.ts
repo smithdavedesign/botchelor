@@ -90,6 +90,8 @@ type Table =
   | "leagues"
   | "league_members"
   | "orders"
+  | "payment_disputes"
+  | "payment_events"
   | "waitlist"
   | "newsletter_subscribers"
   | "newsletter_issues"
@@ -467,6 +469,9 @@ export async function startTestDb() {
         "afterglow_consents",
         "relationships",
         "profiles",
+        // Disputes and the refund and dispute events the main Stripe webhook applied (lib/payment-disputes.ts).
+        "payment_disputes",
+        "payment_events",
         "orders",
         "waitlist",
         // The Sunday letter (lib/newsletter.ts): its list, its letters and who got which.

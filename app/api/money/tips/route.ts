@@ -4,6 +4,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { moneyOn } from "@/lib/money/switches";
+import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { startTip, TIP_NOTE_MAX, TIP_SKUS, tipsReceived } from "@/lib/money/tips";
 
 // Tips (lib/money/tips.ts). Behind MONEY_TIPS: while it is off, this route answers 404 to everyone.
@@ -29,7 +30,10 @@ export const POST = handle(async (req) => {
   const sess = session(req);
   const input = parseBody(Tip, await readJson(req), "invalid_tip");
   if (sessionsSignable() && !sess.authenticated) return json({ error: "account_required", message: "Sign in to tip. Nothing was charged." }, 401, sess);
-  const r = await startTip(await getDb(), sess.userId, input);
+  const db = await getDb();
+  // A dispute open on one of their payments: new purchases wait until Stripe closes it (lib/payment-disputes.ts).
+  if (await paymentsHeld(db, sess.userId)) return json(PAYMENT_HELD, 403, sess);
+  const r = await startTip(db, sess.userId, input);
   if (!r.ok) return json({ error: r.code, message: r.error }, r.code === "unavailable" ? 503 : r.code === "not_found" ? 404 : 400, sess);
   track("money_action", { action: "tip_started" });
   return json({ url: r.url }, 200, sess);

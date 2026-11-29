@@ -72,6 +72,19 @@ export async function refundOrder(db: Db, orderId: string): Promise<boolean> {
 
 export type RefundOutcome = "refunded" | "partial" | "unknown_payment" | "already_refunded";
 
+/** The order a Stripe PaymentIntent paid for (the latest, should two share one), or null. */
+export async function orderForPayment(
+  db: Db,
+  paymentIntent: string | null,
+): Promise<{ id: string; user_id: string; kind: string; status: OrderStatus; amount_cents: number } | null> {
+  if (!paymentIntent) return null;
+  const { rows } = await db.query<{ id: string; user_id: string; kind: string; status: OrderStatus; amount_cents: number }>(
+    "select id, user_id, kind, status, amount_cents from orders where stripe_payment_intent = $1 order by paid_at desc nulls last limit 1",
+    [paymentIntent],
+  );
+  return rows[0] ?? null;
+}
+
 /**
  * A refund made in the Stripe dashboard (charge.refunded): a full refund marks the order refunded and takes back the
  * pack's dates that haven't been used (refundOrder); a partial one changes nothing (logged for a decision by hand).

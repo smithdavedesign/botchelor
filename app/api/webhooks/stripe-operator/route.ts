@@ -3,7 +3,8 @@ import { recordAgentEvent } from "@/lib/agent-funnel";
 import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { handle, json, readBodyText } from "@/lib/http";
-import { agentForSubscription, grantOperatorPass, operatorPassOn, operatorPassPriceCents } from "@/lib/operator-pass";
+import { agentForSubscription, agentKnown, grantOperatorPass, operatorPassOn, operatorPassPriceCents } from "@/lib/operator-pass";
+import { alertPayment, money } from "@/lib/payment-alerts";
 import {
   invoicePeriodEnd,
   invoiceSubscription,
@@ -45,7 +46,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  * webhook (app/api/webhooks/stripe/route.ts) and its own secret (OPERATOR_PASS_WEBHOOK_SECRET). It 404s until the pass
  * is switched on (lib/operator-pass operatorPassOn), so it doesn't exist until the owner provisions it. The signature
  * is checked over the raw text; each Stripe event is applied once (operator_pass_events). A subscription-mode checkout
- * that paid at least the pass's price (operatorPassPriceCents; less is recorded as `underpaid`) grants the first month; invoice.paid renews to the period it paid for; a subscription cancel/delete ends it. Renewals
+ * that paid at least the pass's price (operatorPassPriceCents; less is recorded as `underpaid`) for an agent the show knows
+ * (agentKnown; else `unknown_agent`, alerted, nothing granted) grants the first month; invoice.paid renews to the period it paid for; a subscription cancel/delete ends it. Renewals
  * and cancels are read through lib/stripe.ts, since the endpoint gets the account's API version and the invoice's
  * subscription and the period's end moved in 2025-03-31.
  */
@@ -101,6 +103,20 @@ export const POST = handle(async (req) => {
       // Another Payment Link (a cheaper one) carrying an agent's id: what it paid isn't the pass's price.
       console.error(`[operator-pass] checkout ${s.data.id} paid less than the pass's price: not granted (event ${event.data.id})`);
       outcome = "underpaid";
+    } else if (s.success && s.data.mode === "subscription" && s.data.payment_status === "paid" && s.data.client_reference_id && !(await agentKnown(db, s.data.client_reference_id))) {
+      // The link carried an agent id the show has never seen (edited or mistyped): no pass for nobody. Someone paid, so
+      // the house is told, to find the agent or refund it in Stripe.
+      subId = s.data.subscription ?? null;
+      console.error(`[operator-pass] checkout ${s.data.id} names an unknown agent: not granted (event ${event.data.id})`);
+      outcome = "unknown_agent";
+      await alertPayment(db, {
+        subject: `Operator pass paid for an unknown agent: ${money(s.data.amount_total, s.data.currency)}, checkout ${s.data.id}`,
+        lines: [
+          `Checkout ${s.data.id} (subscription ${subId ?? "none"}) paid for the operator pass, but its client_reference_id names no agent the show knows, so no pass was granted.`,
+          "Find the agent the buyer meant and grant it by hand, or refund and cancel the subscription in Stripe.",
+          "What to do: docs/runbooks/payments.md.",
+        ],
+      }, "/api/webhooks/stripe-operator");
     } else if (s.success && s.data.mode === "subscription" && s.data.payment_status === "paid" && s.data.client_reference_id) {
       agentId = s.data.client_reference_id;
       subId = s.data.subscription ?? null;
