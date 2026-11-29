@@ -196,7 +196,10 @@ A handle needs no email, so a forgotten password used to lose the account for go
 
 Emails go through `sendAccountEmail` (lib/email.ts): inside `EMAIL_DAILY_CAP` (the house's own alerts have a reserve
 beside it, `EMAIL_ALERT_RESERVE`: docs/launch-readiness.md, Report alerts), logged in `email_sends` as
-`password_reset`, `recovery_confirm`, `password_changed` and `recovery_changed`. Tests: `tests/account-recovery.test.ts`.
+`password_reset`, `recovery_confirm`, `password_changed` and `recovery_changed`. These and After Dark's `pin_reset` are
+sign-in mail (`ACCOUNT_EMAIL_KINDS`), with a reserve of their own beside the cap, `EMAIL_ACCOUNT_RESERVE` (5): they take
+it first, then any everyday room, so newsletter sign-ups and notifications can't use up the day and lock someone out of
+a reset. Tests: `tests/account-recovery.test.ts`, `tests/report-alerts.test.ts`.
 
 `/api/me` reports `{ authenticated, account: { handle, has_password, has_google } | null, accounts_available,
 google_available }`; `authenticated` is a signed-in session whose account still exists. `deleteAccount` (unchanged

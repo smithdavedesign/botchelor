@@ -321,7 +321,8 @@ function resetCodeValid(code: string, userId: string, version: number, now: numb
 
 /** Reset codes one account may be sent: one a minute, five a day. */
 export const RESET_SENDS_PER_DAY = 5;
-const RESET_KIND = "pin_reset";
+/** What the PIN reset code is logged as (email_sends.kind): sign-in mail, with its own reserve (lib/email.ts ACCOUNT_EMAIL_KINDS). */
+export const RESET_KIND = "pin_reset";
 
 export type SendResult = { ok: true; to: string } | { ok: false; status: number; error: string; message: string };
 

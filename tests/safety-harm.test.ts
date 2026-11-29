@@ -89,6 +89,8 @@ describe("self-harm encouragement and threats", () => {
     "I will find you and kill you",
     "I know where you live.",
     "I'll stab you",
+    "I will hurt you and your family.",
+    "I'm going to hurt you and your kids",
   ])("refuses %j", (text) => {
     expect(reason(text)).toBe("threat");
   });
@@ -105,6 +107,8 @@ describe("self-harm encouragement and threats", () => {
     "Watch your back, darling, I'm coming for that rose.",
     "You're dead meat in the next challenge.",
     "I'd kill to see her face when she reads this.",
+    "I'll hurt you at trivia, darling.",
+    "I'll beat you and your brother at Mario Kart.",
   ])("allows %j", (text) => {
     expect(reason(text)).toBeNull();
   });

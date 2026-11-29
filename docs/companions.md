@@ -885,10 +885,11 @@ P3's "PG selfies with the face reference" (Still to build, below).
   check (`checkRating`: clothing and "everyone is an adult") rates it `pg`, never `suggestive`
   (`lib/studio/pg.ts drawCheckedPg`). A refusal keeps nothing and gives back what it took.
 - **The money** (`COMPANION_EXTRAS.picture`, the voice notes' own system, `lib/companion-extras.ts`): **the Companion
-  Plan includes 20 a month; past that, and without the plan, 1 bought date buys 8**, kept as credits; admins free;
+  Plan includes 60 a month; past that, and without the plan, 1 bought date buys 8**, kept as credits (60 is After Dark's
+  month of pictures with its subscription, so the two feel the same; it was 20 until 2026-11-28); admins free;
   guests none (sign in). Taken before it's drawn, given back when nothing is kept. Each costs us about 3¢
   (`studio.pg.usd` plus the check), so 8 for a token is about 9¢ each, about 3× like the voice notes, and the plan's
-  20 cost 60¢ at the most. On top: **10 an hour and 30 a day a person** (`COMPANION_PICTURE_LIMITS`) and **200 a day
+  60 cost $1.80 at the most. On top: **10 an hour and 30 a day a person** (`COMPANION_PICTURE_LIMITS`) and **200 a day
   across everyone** (`COMPANION_PICTURE_ALL`, about $6 at the most). Every try is a row in `companion_pictures` with
   what it cost (`cost_usd`), kept or not; `/costs` and docs/costs.md list it. In the terms (`/terms#companion-extras`),
   on the plan page, `/pricing` and the plan band.

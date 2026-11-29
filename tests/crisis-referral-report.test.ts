@@ -1,7 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as report } from "@/app/api/admin/crisis-report/route";
-import { countReferral, crisisCheck, referralReport } from "@/lib/crisis";
-import { startTestDb } from "./helpers";
+import { GET as health } from "@/app/api/health/route";
+import { countReferral, crisisCheck, referralReport, referralsRecently } from "@/lib/crisis";
+import type { Db } from "@/lib/db";
+import { BASE_URL, startTestDb } from "./helpers";
 
 // California SB 243's yearly report counts every crisis referral, on every surface (competitor review 2026-11-08, #5).
 
@@ -14,6 +16,10 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await t.reset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 const total = async () => (await t.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals`)).rows[0].n;
@@ -38,5 +44,29 @@ describe("crisis referrals for the SB 243 report", () => {
   it("is admin only", async () => {
     const res = await report(new Request("http://localhost/api/admin/crisis-report?year=2026"));
     expect(res.status).toBe(403);
+  });
+
+  it("never loses a count silently: a failed one is logged and kept as a server error, and never throws", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    // A database that refuses the count, then takes the server error.
+    const flaky = {
+      query: async (sql: string, params?: unknown[]) => {
+        if (sql.includes("crisis_referrals")) throw new Error("relation is locked");
+        return t.db.query(sql, params);
+      },
+    } as unknown as Db;
+    await expect(countReferral(flaky, "companion")).resolves.toBeUndefined();
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining("companion referral wasn't counted"), "relation is locked");
+    expect((await t.db.query<{ kind: string; message: string }>(`select kind, message from server_errors`)).rows).toEqual([{ kind: "crisis_count", message: "companion: relation is locked" }]);
+  });
+
+  it("the monitor's health check shows the last 30 days' count", async () => {
+    await countReferral(t.db, "companion");
+    await countReferral(t.db, "step_in_line");
+    await countReferral(t.db, "companion", new Date(Date.now() - 40 * 86_400_000));
+    expect(await referralsRecently(t.db)).toBe(2);
+    vi.stubEnv("CRON_SECRET", "cron-secret");
+    const mon = await (await health(new Request(`${BASE_URL}/api/health`, { headers: { authorization: "Bearer cron-secret" } }))).json();
+    expect(mon.crisis_referrals_30d).toBe(2);
   });
 });

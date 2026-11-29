@@ -1263,7 +1263,20 @@ const catalog: Catalog = {
     "Who else is here": "함께 있는 사람",
     "Said and agreed": "말한 것과 정한 것",
     "Within reach": "손 닿는 곳",
-    "How well you two know each other, from the time you've spent together": "함께 보낸 시간으로 본 두 사람의 친밀도"
+    "How well you two know each other, from the time you've spent together": "함께 보낸 시간으로 본 두 사람의 친밀도",
+    "Only its owner can put a character up for the cast.": "캐릭터를 캐스트에 올릴 수 있는 건 주인뿐이에요.",
+    "House characters are cast by the show.": "하우스 캐릭터는 쇼에서 캐스팅해요.",
+    "Only characters people make on the site can audition (not ones an agent made).": "사이트에서 사람이 만든 캐릭터만 오디션을 볼 수 있어요(에이전트가 만든 캐릭터는 안 돼요).",
+    "Sign in to an account first: the cast is for people's characters, and we need to reach you.": "먼저 계정에 로그인하세요. 캐스트는 사람들이 만든 캐릭터를 위한 것이고, 연락이 닿아야 해요.",
+    "Make it public first: the cast is on the show.": "먼저 공개로 바꾸세요. 캐스트는 쇼에 나와요.",
+    "Open it to dates first: the cast is who people can date by name.": "먼저 데이트를 열어 두세요. 캐스트는 사람들이 이름으로 데이트할 수 있는 상대예요.",
+    "Some of its sheet doesn't fit the show's PG rules yet: edit the parts marked on its page.": "프로필 일부가 아직 쇼의 전체 이용가 규칙에 맞지 않아요. 페이지에 표시된 부분을 수정하세요.",
+    "It needs a portrait first.": "먼저 초상화가 필요해요.",
+    "It needs 3 public dates first, so voters have something to judge.": "먼저 공개 데이트 3번이 필요해요. 투표하는 사람들이 판단할 거리가 있어야 하니까요.",
+    "You already have a character auditioning this month: one each.": "이번 달에 이미 오디션 중인 캐릭터가 있어요. 한 사람당 하나예요.",
+    "It was turned down for this season. Try again next month.": "이번 시즌에는 탈락했어요. 다음 달에 다시 도전하세요.",
+    "This season's lead dates women: the suitors are she/her characters.": "이번 시즌 주인공은 여성과 데이트해요. 구혼자는 she/her 캐릭터예요.",
+    "This season's lead dates men: the suitors are he/him characters.": "이번 시즌 주인공은 남성과 데이트해요. 구혼자는 he/him 캐릭터예요."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",

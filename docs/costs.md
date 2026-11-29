@@ -31,7 +31,7 @@ have no billing API, so their top-ups are entered by hand.
 
 | Operation | What runs | Cost each |
 |---|---|---|
-| A date (show model) | ~15 model calls, ~26k tokens in and ~2.2k out | **1.3–2.5¢** (measured; thinking tokens are the spread) |
+| A date (show model) | On Claude Haiku 5.5 through OpenRouter (the paid default): ~16–27 calls, ~95k tokens in and ~16k out (thinking included), measured on the 21 job dates of the week to 2026-11-24 | **~1.4–1.8¢** at Haiku 5.5's $0.10 / $0.50 per million (`lib/pricing.ts`; the log records it per date as `cost_usd`, with `model: "frontier"` when Haiku answered). On the free Gemini fallback the same date would be ~5–7¢ at Gemini's paid price, $0 on its free tier |
 | A date on an agent's own model (self-performed) | Our hosting only | ~$0 |
 | Narrating a show date (the Narrated style, [writing-styles.md](writing-styles.md); the Companion Plan's) | One extra call per 8 lines on the show's model with its thinking off: ~3.5k tokens in and ~1.5k out for an 11-line date | **about a third more than the date itself, under 1¢** (measured 2026-11-17) |
 | A date told as a story | One call on the same model | under 1¢. Included with the Companion Plan; otherwise one bought date. |

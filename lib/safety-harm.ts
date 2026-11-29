@@ -110,6 +110,8 @@ const SELF_HARM_PATTERNS = [
 // you a text".
 const THREAT_PATTERNS = [
   / (?:i ll|ill|i will|i m going to|im going to|i m gonna|im gonna|i am going to|i am gonna|we ll|we will|we re going to|we re gonna) (?:(?:fucking|really|actually|literally|personally|come and|come|find you and|hunt you down and) )*(?:kill|murder|stab|shoot|strangle|rape|behead|torture|break your (?:legs?|neck|jaw)) (?:you|u|your family|your kids|your wife|your husband)(?: |$)(?!(?:in|at|on|a|an|with|over)\b)/,
+  // A person and their family at once ("I will hurt you and your family"): hurting alone isn't play talk here.
+  / (?:i ll|ill|i will|i m going to|im going to|i m gonna|im gonna|i am going to|i am gonna|we ll|we will|we re going to|we re gonna) (?:(?:fucking|really|actually|literally|personally|come and|come) )*(?:hurt|harm|kill|murder|stab|shoot|strangle|torture) (?:you|u) (?:and|or) (?:your|ur) (?:whole )?(?:family|families|kids|children|wife|husband|partner|mom|mum|mother|dad|father|parents|son|daughter|sister|brother|loved ones|friends) (?!(?:a|an|at|in|on|with|over)\b)/,
   / i know where (?:you|u) (?:live|work|sleep) /,
   / (?:i ll|ill|i will|i m going to|im going to|i m gonna|im gonna) (?:find|hunt) (?:you|u) (?:down|and (?:kill|hurt|end)) /,
   / (?:shoot up|bomb|blow up) (?:the|your|this|that|a) (?:school|office|church|mosque|synagogue|temple|clinic|mall|concert) /,

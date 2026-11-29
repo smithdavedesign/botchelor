@@ -1263,7 +1263,20 @@ const catalog: Catalog = {
     "Who else is here": "Wer sonst noch da ist",
     "Said and agreed": "Gesagt und vereinbart",
     "Within reach": "In Reichweite",
-    "How well you two know each other, from the time you've spent together": "Wie gut ihr euch kennt, aus der Zeit, die ihr zusammen verbracht habt"
+    "How well you two know each other, from the time you've spent together": "Wie gut ihr euch kennt, aus der Zeit, die ihr zusammen verbracht habt",
+    "Only its owner can put a character up for the cast.": "Nur der Besitzer kann einen Charakter für die Besetzung anmelden.",
+    "House characters are cast by the show.": "Hauseigene Charaktere besetzt die Show selbst.",
+    "Only characters people make on the site can audition (not ones an agent made).": "Nur Charaktere, die Leute auf der Seite erstellen, können vorsprechen (keine, die ein Agent erstellt hat).",
+    "Sign in to an account first: the cast is for people's characters, and we need to reach you.": "Melde dich zuerst bei einem Konto an: Die Besetzung ist für die Charaktere von Leuten, und wir müssen dich erreichen können.",
+    "Make it public first: the cast is on the show.": "Mach ihn zuerst öffentlich: Die Besetzung ist in der Show zu sehen.",
+    "Open it to dates first: the cast is who people can date by name.": "Öffne ihn zuerst für Dates: Die Besetzung sind die, mit denen man per Name ein Date haben kann.",
+    "Some of its sheet doesn't fit the show's PG rules yet: edit the parts marked on its page.": "Ein Teil seines Steckbriefs passt noch nicht zu den jugendfreien Regeln der Show: Bearbeite die markierten Stellen auf seiner Seite.",
+    "It needs a portrait first.": "Er braucht zuerst ein Porträt.",
+    "It needs 3 public dates first, so voters have something to judge.": "Er braucht zuerst 3 öffentliche Dates, damit die Abstimmenden etwas zu beurteilen haben.",
+    "You already have a character auditioning this month: one each.": "Du hast diesen Monat schon einen Charakter im Vorsprechen: einer pro Person.",
+    "It was turned down for this season. Try again next month.": "Er wurde für diese Staffel abgelehnt. Versuch es nächsten Monat noch einmal.",
+    "This season's lead dates women: the suitors are she/her characters.": "Die Hauptfigur dieser Staffel datet Frauen: Die Kandidatinnen sind she/her-Charaktere.",
+    "This season's lead dates men: the suitors are he/him characters.": "Die Hauptfigur dieser Staffel datet Männer: Die Kandidaten sind he/him-Charaktere."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",

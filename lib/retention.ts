@@ -27,44 +27,113 @@ export const RETENTION_DAYS = {
   social_suggestion_log: 400,
   social_metrics: 400,
   mcp_sessions: 400,
+  email_sends: 400,
+  watch_presence: 400,
 } as const;
 export type PrunedTable = keyof typeof RETENTION_DAYS;
 
-/** Each table's prune; $1 is the cutoff. Every one reads an index on its time column (lib/db.ts). */
-const PRUNE_SQL: Record<PrunedTable, string> = {
+/**
+ * Each table's prune: the rows past their time, as `from <table> [alias] where …` with $1 the cutoff. They go in batches
+ * (deleteInBatches), so a backlog never holds a big table's locks for long.
+ */
+const PRUNE_FROM: Record<PrunedTable, { table: string; rows: string }> = {
   // A consent decision stays while the account does (see above).
-  choice_history: `delete from choice_history where at < $1 and kind <> 'ml_consent'`,
-  swipe_impressions: `delete from swipe_impressions where at < $1`,
-  turn_drafts: `delete from turn_drafts where created_at < $1`,
+  choice_history: { table: "choice_history", rows: `from choice_history where at < $1 and kind <> 'ml_consent'` },
+  swipe_impressions: { table: "swipe_impressions", rows: `from swipe_impressions where at < $1` },
+  turn_drafts: { table: "turn_drafts", rows: `from turn_drafts where created_at < $1` },
   // A finale's engagement or wedding is where the couple stands, not a log line (lib/relationship-stages.ts reads it):
   // it stays while the two characters do.
-  relationship_events: `delete from relationship_events where at < $1 and (kind is null or kind not in ('engaged', 'married'))`,
-  episode_variations: `delete from episode_variations where created_at < $1`,
-  language_seen: `delete from language_seen where day < $1::date`,
-  web_events: `delete from web_events where at < $1`,
+  relationship_events: { table: "relationship_events", rows: `from relationship_events where at < $1 and (kind is null or kind not in ('engaged', 'married'))` },
+  episode_variations: { table: "episode_variations", rows: `from episode_variations where created_at < $1` },
+  language_seen: { table: "language_seen", rows: `from language_seen where day < $1::date` },
+  web_events: { table: "web_events", rows: `from web_events where at < $1` },
   // A tap on the Plus tile (lib/plus-interest.ts) is a signal for a decision; a year on, it's noise.
-  plus_interest: `delete from plus_interest where created_at < $1`,
+  plus_interest: { table: "plus_interest", rows: `from plus_interest where created_at < $1` },
   // "Might know" suggestions shown, and what came of them (docs/PRDs/social-network.md section 6.3; /admin/social reads them).
-  social_suggestion_log: `delete from social_suggestion_log where shown_at < $1`,
+  social_suggestion_log: { table: "social_suggestion_log", rows: `from social_suggestion_log where shown_at < $1` },
   // The network's daily numbers per character: past 400 days only one day a week stays (Mondays), so the long view
   // keeps its shape at a seventh of the rows.
-  social_metrics: `delete from social_metrics where day < $1::timestamptz::date and extract(isodow from day) <> 1`,
-  // An MCP session (one per initialize, 2026-11-22 audit: kept forever): one unused for 400 days goes, but each agent's
+  social_metrics: { table: "social_metrics", rows: `from social_metrics where day < $1::timestamptz::date and extract(isodow from day) <> 1` },
+  // An MCP session (one per initialize, 2026-11-22: kept forever): one unused for 400 days goes, but each agent's
   // last stays, since it's what says an identity is an agent's and when it was last on (lib/our-traffic.ts and others).
-  mcp_sessions: `delete from mcp_sessions s where s.last_seen < $1 and exists (select 1 from mcp_sessions n where n.agent_id = s.agent_id and n.last_seen > s.last_seen)`,
+  mcp_sessions: {
+    table: "mcp_sessions",
+    rows: `from mcp_sessions s where s.last_seen < $1 and exists (select 1 from mcp_sessions n where n.agent_id = s.agent_id and n.last_seen > s.last_seen)`,
+  },
+  // Which emails went out, and of what kind (lib/email.ts): the caps read the last day of it.
+  email_sends: { table: "email_sends", rows: `from email_sends where created_at < $1` },
+  // A watch room's heartbeat per person (lib/watch.ts); the activity numbers read the last weeks of it.
+  watch_presence: { table: "watch_presence", rows: `from watch_presence where last_seen < $1` },
 };
+
+/** Rows one delete takes at most: small enough that no statement holds a big table's locks for long. */
+const PRUNE_BATCH = 5_000;
+/** Batches one table gets in a run (a million rows at PRUNE_BATCH): what's left of a backlog goes the next day. */
+const PRUNE_MAX_BATCHES = 200;
+
+/**
+ * Deletes the rows `rows` selects ("from <table> [alias] where …", parameters from $1), PRUNE_BATCH at a time by their
+ * physical address, until none are left or PRUNE_MAX_BATCHES ran. How many went.
+ */
+export async function deleteInBatches(db: Db, table: string, rows: string, params: unknown[], batch = PRUNE_BATCH, maxBatches = PRUNE_MAX_BATCHES): Promise<number> {
+  let gone = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const n = Number(
+      (
+        await db.query<{ n: number }>(
+          `with gone as (delete from ${table} where ctid = any(array(select ctid ${rows} limit ${Math.max(1, Math.floor(batch))})) returning 1) select count(*)::int as n from gone`,
+          params,
+        )
+      ).rows[0]?.n ?? 0,
+    );
+    gone += n;
+    if (n < batch) break;
+  }
+  return gone;
+}
 
 /** Deletes what's past its time, table by table (one failing never stops the rest). Returns how many rows each lost. */
 export async function pruneKeptData(db: Db, now: Date = new Date()): Promise<Record<PrunedTable, number>> {
   const pruned = {} as Record<PrunedTable, number>;
   for (const table of Object.keys(RETENTION_DAYS) as PrunedTable[]) {
     const cutoff = new Date(now.getTime() - RETENTION_DAYS[table] * 86_400_000).toISOString();
-    pruned[table] = await db
-      .query<{ n: number }>(`with gone as (${PRUNE_SQL[table]} returning 1) select count(*)::int as n from gone`, [cutoff])
-      .then((r) => Number(r.rows[0]?.n ?? 0))
-      .catch(() => 0);
+    pruned[table] = await deleteInBatches(db, PRUNE_FROM[table].table, PRUNE_FROM[table].rows, [cutoff]).catch(() => 0);
   }
   track("data_pruned", pruned);
+  return pruned;
+}
+
+/**
+ * How long the keyed hash of an address (lib/limits.ts visitorKey) stays where it's kept beside the rate-limit rows
+ * (which lib/limits.ts pruneRateHits keeps as long): the privacy page's "How long we keep it" says two days.
+ *  - An MCP session's `visitor`: it only ever matters within a day (reusing an agent id, AGENT_REUSE_MINUTES; the
+ *    same-connection prediction check, a day), so a session unused for two days keeps its row and loses the hash.
+ *  - An address ban that ended: two days after its end it goes. A ban still in force stays while it lasts (one with no
+ *    end stays until an admin lifts it): it's what keeps that address off the show.
+ */
+export const ADDRESS_HASH_DAYS = 2;
+
+/** Clears the address hashes past ADDRESS_HASH_DAYS (see above). Returns how many rows each lost it. */
+export async function pruneAddressHashes(db: Db, now: Date = new Date()): Promise<{ mcp_sessions: number; bans: number }> {
+  const cutoff = new Date(now.getTime() - ADDRESS_HASH_DAYS * 86_400_000).toISOString();
+  let mcp_sessions = 0;
+  for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+    const n = Number(
+      (
+        await db.query<{ n: number }>(
+          `with cleared as (update mcp_sessions set visitor = null
+              where ctid = any(array(select ctid from mcp_sessions where visitor is not null and last_seen < $1 limit ${PRUNE_BATCH}))
+              returning 1) select count(*)::int as n from cleared`,
+          [cutoff],
+        )
+      ).rows[0]?.n ?? 0,
+    );
+    mcp_sessions += n;
+    if (n < PRUNE_BATCH) break;
+  }
+  const bans = await deleteInBatches(db, "bans", `from bans where kind = 'address' and until is not null and until < $1`, [cutoff]);
+  const pruned = { mcp_sessions, bans };
+  track("address_hashes_pruned", pruned);
   return pruned;
 }
 
@@ -78,18 +147,14 @@ export const HOUSE_BOT_LOG_DAYS = 14;
 /** Prunes the house crowd's deck impressions and MCP calls past HOUSE_BOT_LOG_DAYS. Returns how many rows each lost. */
 export async function pruneHouseBotLogs(db: Db, now: Date = new Date()): Promise<{ swipe_impressions: number; mcp_calls: number }> {
   const cutoff = new Date(now.getTime() - HOUSE_BOT_LOG_DAYS * 86_400_000).toISOString();
-  const count = (sql: string, params: unknown[]) =>
-    db
-      .query<{ n: number }>(`with gone as (${sql} returning 1) select count(*)::int as n from gone`, params)
-      .then((r) => Number(r.rows[0]?.n ?? 0))
-      .catch(() => 0);
-  // The bots' characters first (a few hundred rows), then their impressions by the (viewer, at) index.
-  const swipe_impressions = await count(
-    `with bots as (select c.id from characters c where not c.is_house and c.owner_id is not null and ${isHouseBotSql("c.owner_id")})
-     delete from swipe_impressions si using bots where si.viewer = bots.id and si.at < $1`,
+  // The bots' characters (a few hundred rows), then their impressions by the (viewer, at) index; in batches, as above.
+  const swipe_impressions = await deleteInBatches(
+    db,
+    "swipe_impressions",
+    `from swipe_impressions si where si.at < $1 and si.viewer in (select c.id from characters c where not c.is_house and c.owner_id is not null and ${isHouseBotSql("c.owner_id")})`,
     [cutoff],
-  );
-  const mcp_calls = await count(`delete from mcp_calls where created_at < $1 and client_name like $2`, [cutoff, `${HOUSE_BOT_CLIENT_PREFIX}%`]);
+  ).catch(() => 0);
+  const mcp_calls = await deleteInBatches(db, "mcp_calls", `from mcp_calls where created_at < $1 and client_name like $2`, [cutoff, `${HOUSE_BOT_CLIENT_PREFIX}%`]).catch(() => 0);
   const pruned = { swipe_impressions, mcp_calls };
   track("house_bot_logs_pruned", pruned);
   return pruned;
