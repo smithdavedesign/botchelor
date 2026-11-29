@@ -1072,6 +1072,11 @@ alter table characters add column if not exists companion_open boolean not null 
 -- After Dark's agent cast (lib/adult/agent-cast.ts): the show's own agent-made characters, in every person's After Dark
 -- like the house cast once their sheet and their portrait have passed its checks. Never an outside agent's character.
 alter table characters add column if not exists after_dark_open boolean not null default false;
+-- Held out of After Dark and Studio until the automated age check passes (lib/catalog-import.ts; David, 2026-11-29: the
+-- GPU catalog's characters go on the PG show on his own review, with no automated age check first). Nothing adult reads
+-- a held character: eligibleIds leaves it out, its owner can't switch it on, and only the agent cast's Hive age check on
+-- its portrait (lib/adult/agent-cast.ts checkPortraits) lifts the hold, as it opens After Dark.
+alter table characters add column if not exists age_hold boolean not null default false;
 create table if not exists adult_cast_checks (
   character_id text primary key references characters(id) on delete cascade,
   sheet_ok boolean,

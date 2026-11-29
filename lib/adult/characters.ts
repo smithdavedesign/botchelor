@@ -54,8 +54,8 @@ export async function isShowsOwn(db: Db, characterId: string): Promise<boolean> 
 /** Everyone who can be in this person's scenes: the house cast, the agent cast that's open, and the characters they've switched on. */
 export async function eligibleIds(db: Db, ownerId: string): Promise<Set<string>> {
   const { rows } = await db.query<{ id: string }>(
-    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id where a.owner_id = $1 and ${notDrawnSql("c")}
-     union select c.id from characters c where c.after_dark_open and c.visibility <> 'private' and ${notDrawnSql("c")}`,
+    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id where a.owner_id = $1 and not c.age_hold and ${notDrawnSql("c")}
+     union select c.id from characters c where c.after_dark_open and not c.age_hold and c.visibility <> 'private' and ${notDrawnSql("c")}`,
     [ownerId],
   );
   return new Set([...afterDarkHouseIds(), ...rows.map((r) => r.id)]);
@@ -168,10 +168,16 @@ export async function franchiseOut(db: Db, characterId: string): Promise<string 
   return c ? sheetRefusal(c, "After Dark") : null;
 }
 
+/** Held out of After Dark until the automated age check passes (characters.age_hold, lib/catalog-import.ts). */
+export async function ageHeld(db: Db, characterId: string): Promise<boolean> {
+  return (await db.query(`select 1 from characters where id = $1 and age_hold`, [characterId])).rows.length > 0;
+}
+
 export async function setAdultSwitch(db: Db, ownerId: string, characterId: string, on: boolean): Promise<boolean> {
   if (on && (await franchiseOut(db, characterId))) return false;
   if (!(await mayFlip(db, ownerId, characterId))) return false;
   if (on && (await drawnStyleOf(db, characterId))) return false;
+  if (on && (await ageHeld(db, characterId))) return false;
   if (on) await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2) on conflict do nothing`, [ownerId, characterId]);
   else await db.query(`delete from adult_switches where owner_id = $1 and character_id = $2`, [ownerId, characterId]);
   return true;
