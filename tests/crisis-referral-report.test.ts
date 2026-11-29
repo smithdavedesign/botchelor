@@ -34,11 +34,12 @@ describe("crisis referrals for the SB 243 report", () => {
   });
 
   it("reports a calendar year by surface", async () => {
-    await countReferral(t.db, "companion", new Date("2026-03-01T12:00:00Z"));
-    await countReferral(t.db, "companion", new Date("2026-07-01T12:00:00Z"));
-    await countReferral(t.db, "text_hint", new Date("2026-12-31T23:00:00Z"));
-    await countReferral(t.db, "text_hint", new Date("2027-01-01T01:00:00Z"));
-    expect(await referralReport(t.db, 2026)).toEqual({ year: 2026, total: 3, by_surface: { companion: 2, text_hint: 1 }, protocol: "/safety" });
+    // A past year, so no date here is still ahead (tests/clock-pins.test.ts).
+    await countReferral(t.db, "companion", new Date("2025-03-01T12:00:00Z"));
+    await countReferral(t.db, "companion", new Date("2025-07-01T12:00:00Z"));
+    await countReferral(t.db, "text_hint", new Date("2025-12-31T23:00:00Z"));
+    await countReferral(t.db, "text_hint", new Date("2026-01-01T01:00:00Z"));
+    expect(await referralReport(t.db, 2025)).toEqual({ year: 2025, total: 3, by_surface: { companion: 2, text_hint: 1 }, protocol: "/safety" });
   });
 
   it("is admin only", async () => {

@@ -1,0 +1,71 @@
+# The unit suite as if it were 14, 45 and 90 days later (tests/setup-clock-ahead.ts moves the wall clock, and so the
+# test database's now(), ahead; timers stay real). A test that passes today and fails here hard-codes a date the real
+# clock will pass: on 2026-11-28 a fixed premiere start would have failed every CI run from 2026-12-06 on, and since all
+# four test shards are required checks, nothing could merge until someone fixed it. A red run here says "this breaks
+# within N days" while there is still time: fix the test to pin its clock (vi.useFakeTimers({ now, toFake: ["Date"] }))
+# or to build its dates from now.
+#
+# Not a required check. Weekly, by hand (workflow_dispatch), and on a pull request that changes this file or the clock
+# setup. A red scheduled run opens (or comments on) the issue "Tests fail with the clock moved ahead", which GitHub emails
+# to the owner.
+name: Clock ahead
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/clock-ahead.yml
+      - tests/setup-clock-ahead.ts
+
+concurrency:
+  group: clock-ahead-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ahead:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [14, 45, 90]
+        shard: [1, 2, 3, 4]
+    name: ahead ${{ matrix.days }}d (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # zsh for tests/crowd-run.test.ts, as in ci.yml (and the same apt guard).
+      - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends zsh > /dev/null
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
+        env:
+          CLOCK_AHEAD_DAYS: ${{ matrix.days }}
+
+  alert:
+    needs: [ahead]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(printf 'With the clock moved ahead, some tests fail: they will fail on every CI run once the real date gets there.\n\nRun: %s/%s/actions/runs/%s\n\nThe job names say how many days ahead. Pin the test'"'"'s clock or build its dates from now.\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          bash .github/scripts/alert-issue.sh open "Tests fail with the clock moved ahead" "$body"
