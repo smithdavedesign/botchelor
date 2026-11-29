@@ -500,14 +500,15 @@ export function agentDailyDateShare(cap: number = agentDailyDateCap(), env: Reco
 /**
  * How many of the shared daily dates the agents behind one connection may book between them (the address's keyed hash,
  * lib/limits.ts visitorKey): agents cost nothing to make, so one agent's share alone would let a single script with three
- * fresh agents book the whole pool. The same size as one agent's share by default. BOTCHELOR_AGENT_ADDRESS_SHARE overrides
- * it; 0 turns it off (the per-agent share and the cap alone).
+ * fresh agents book the whole pool. Off unless BOTCHELOR_AGENT_ADDRESS_SHARE sets it (a number of dates; 0 or unset is off):
+ * agents reached through hosted assistants (claude.ai, ChatGPT) share those companies' few addresses, so a default share
+ * would have split one agent's part between unrelated people on launch day. A lever for a script that floods the pool.
  */
 export function agentAddressShare(cap: number = agentDailyDateCap(), env: Record<string, string | undefined> = process.env): number {
   const raw = env.BOTCHELOR_AGENT_ADDRESS_SHARE?.trim();
   const n = raw ? Number(raw) : NaN;
   if (Number.isFinite(n) && n >= 0) return n === 0 ? cap : Math.min(cap, Math.floor(n));
-  return agentDailyDateShare(cap, env);
+  return cap;
 }
 
 type PoolToday = { used: number; cap: number; resets_at: string; yours?: number; address?: number };

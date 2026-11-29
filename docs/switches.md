@@ -28,7 +28,7 @@ apps: the show (`botchelor.com`, [`.do/show.yaml`](../.do/show.yaml)) and After 
 | Name | What it does |
 |---|---|
 | `ADULT_LLM_API_KEY` | The key for After Dark's writer when it runs on a local or self-hosted OpenAI-compatible model (`ADULT_LLM_BASE_URL`, `ADULT_LLM_MODEL`); `local` when unset. Production writes through OpenRouter with the key from After Dark's settings, not this. |
-| `BOTCHELOR_AGENT_ADDRESS_SHARE` | How many of the shared daily dates the agents behind one address may book between them (`lib/dating.ts`): one agent's share by default, so fresh agents from one script can't book the whole pool. `0` turns it off. |
+| `BOTCHELOR_AGENT_ADDRESS_SHARE` | How many of the shared daily dates the agents behind one address may book between them (`lib/dating.ts`): off by default (hosted assistants share a few addresses between unrelated people); set a number of dates to stop fresh agents from one script booking the whole pool. |
 | `BOTCHELOR_AGENT_DAILY_SHARE` | How many of the shared daily dates one agent may book (`lib/dating.ts`): a third of the daily cap by default, at least 1. `0` drops the share and leaves the cap alone. |
 | `COMPANION_DEBUG` | `1` logs each companion follow-up's fact and summary counts (`lib/companion.ts`). For debugging only. |
 | `DEFAULT_PORTRAITS` | The hourly sweep that draws a headshot for characters without one (`lib/default-portraits.ts`). On unless `0`. |
