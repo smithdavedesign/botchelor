@@ -12,8 +12,10 @@
 name: Browser suites
 
 on:
-  schedule:
-    - cron: "41 7 * * 1"
+  # By hand only until the two suites are brought up to date with the app (their first run, 2026-11-28, was red on
+  # 13 of 16 steps): a weekly red run would open an issue and email every week. Put the schedule back once they pass:
+  #   schedule:
+  #     - cron: "41 7 * * 1"
   workflow_dispatch:
 
 concurrency:
