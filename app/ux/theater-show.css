@@ -392,6 +392,50 @@
   .theater-transport .theater-sound .sound-toggle-word {
     display: none;
   }
+
+  /* The confessional takes the whole screen on a phone (2026-11-29, David: a 16:9 strip in the mood banner was hard to
+     see). Their shot fills it, the line sits large over the bottom, the way back under it. */
+  .theater-cutaway {
+    position: fixed;
+    z-index: 60;
+    /* A button's own margin and hover lift would leave a strip of the stage showing above it. */
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    justify-content: stretch;
+  }
+  .theater-cutaway,
+  .theater-cutaway:hover:not(:disabled) {
+    transform: none;
+  }
+  .theater-cutaway-frame {
+    flex: 1;
+    width: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .theater-cutaway .booth-shot {
+    position: absolute;
+    inset: 0;
+    object-position: center 20%;
+  }
+  .theater-cutaway .booth-caption {
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: calc(var(--space-6) + var(--space-5) + env(safe-area-inset-bottom, 0px));
+  }
+  .theater-cutaway .booth-line {
+    font-size: var(--text-lg);
+    line-height: 1.55;
+  }
+  .theater-cutaway-kicker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    color: var(--booth-ink);
+    text-shadow: 0 1px 3px var(--booth-scrim);
+  }
 }
 
 /* ---------------- What moves ---------------- */
