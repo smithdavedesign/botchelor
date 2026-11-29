@@ -97,8 +97,8 @@ async function creator(opts: { dates?: number; via?: "web" | "mcp"; account?: bo
   const name = `${["Ines", "Tavi", "Bram", "Odile", "Cass", "Wren"][n % 6]} Varga ${n}`;
   if (opts.account !== false) await t.db.query(`insert into accounts (user_id, google_sub, email) values ($1, $2, $3)`, [owner, `g-${owner}`, `${owner}@example.test`]);
   await t.db.query(
-    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via)
-     values ($1, $2, false, $3, 30, 'A lighthouse keeper who collects storms.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', $4, true, $5)`,
+    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via, pronouns)
+     values ($1, $2, false, $3, 30, 'A lighthouse keeper who collects storms.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', $4, true, $5, 'he/him')`,
     [id, owner, name, opts.visibility ?? "public", opts.via ?? "web"],
   );
   if (opts.portrait !== false) {
@@ -252,8 +252,8 @@ describe("applying with a code", () => {
     const busy = await creator({ dates: 3 });
     expect((await auditionPost(jsonRequest(`/api/characters/${busy.id}/audition`, { consent: true }, { cookie: busy.cookie }), { params: Promise.resolve({ id: busy.id }) })).status).toBe(201);
     await t.db.query(
-      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via)
-       values ('inv-second', $1, false, 'Second Act', 30, 'b', '["a","b","c"]'::jsonb, 'w', 'd', 'public', true, 'web')`,
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via, pronouns)
+       values ('inv-second', $1, false, 'Second Act', 30, 'b', '["a","b","c"]'::jsonb, 'w', 'd', 'public', true, 'web', 'he/him')`,
       [busy.owner],
     );
     await t.db.query(
@@ -521,7 +521,7 @@ describe("the invite page (/casting/invite/[code])", () => {
     // The season's name as a name, not "December's The Botchelor" (the 2026-11-22 audit).
     expect(html).toContain(`You're invited to The Botchelor in ${new Date(`${NEXT}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}`);
     expect(html).toContain(lead.name);
-    expect(html).toContain("five suitors, a rose ceremony every Sunday, and the audience votes");
+    expect(html).toContain("seven suitors, a rose ceremony every Sunday, and the audience votes");
     expect(html).toContain(`skips the usual three-date wait and goes straight on an audition date with ${first}`);
     expect(html).toContain(INVITE_TERMS);
     expect(html).toContain('href="/terms"');

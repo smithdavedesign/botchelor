@@ -36,7 +36,7 @@ import { markDay7Returns } from "@/lib/agent-funnel";
 import { DAILY_PARTS, isDailyPart, nextDailyPart, notePart, type DailyPart } from "@/lib/daily-parts";
 import { dailyMatchmakerPicks } from "@/lib/house-matchmaker";
 import { houseTextsSweep, houseWordUpkeep } from "@/lib/house-texts";
-import { pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
+import { pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
 import { deleteDueMedia } from "@/lib/media-deletions";
 import { pruneExports } from "@/lib/media-tools/export";
 import { getModel } from "@/lib/model";
@@ -82,6 +82,8 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   // The data plan's retention (lib/retention.ts), first, so a run that runs out of time later never skips it.
   await step("retention", () => pruneKeptData(db).catch(soft("retention")));
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
+  // The address hashes kept beside the rate limits: two days, as the privacy page says (lib/retention.ts).
+  await step("address_hashes", () => pruneAddressHashes(db).catch(soft("address_hashes")));
   // Exports past their day (lib/media-tools/export.ts): their files in the bucket, then their rows.
   await step("exports", () => pruneExports(db).catch(soft("exports")));
   // Files of deleted accounts, characters and pictures, a week after they were queued, if nothing names them

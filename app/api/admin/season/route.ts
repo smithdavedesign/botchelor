@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { authFromRequest, handle, json, parseBody, readJson } from "@/lib/http";
 import { frontierAuthorized } from "@/lib/model";
-import { ensureSeasonCast, leadOverride, setLeadOverride } from "@/lib/season-cast";
+import { ensureSeasonCast, leadOverride, leadSuitorPronouns, setLeadOverride, setSuitorPicks, SUITOR_PICKS_MAX } from "@/lib/season-cast";
 import { ceremonySummary, houseOf } from "@/lib/ceremony";
 import { castingLead, openCasting } from "@/lib/casting";
 import { premiereAdminView } from "@/lib/sunday-premiere";
@@ -78,7 +78,7 @@ async function view() {
       suitors: cast.filter((c) => c.source === "suitor").map((c) => ({ id: c.character_id, name: names.get(c.character_id) ?? c.character_id, in: thisHouse.suitors.includes(c.character_id) })),
       ceremonies: ceremonies?.ceremonies ?? [],
     },
-    next_season: { runs: Boolean(seasonFormat(nextFormat).lead), override: nextLead, override_name: nextLead ? leadNames.get(nextLead) ?? nextLead : null },
+    next_season: { runs: Boolean(seasonFormat(nextFormat).lead), override: nextLead, override_name: nextLead ? leadNames.get(nextLead) ?? nextLead : null, ...(await suitorPanel(db, nextId, nextLead, candidates.filter((c) => c.status === "approved").map((c) => c.character_id))) },
     // Open casting (lib/casting.ts): who a new character's first date goes to right now, or why nobody. In the preseason it
     // opens the moment next season's format AND lead are both picked here; the OPEN_CASTING=0 switch closes it.
     casting: { switched_on: openCasting(), now: casting ? { phase: casting.phase, month: casting.month, lead: { id: casting.lead.id, name: casting.lead.name }, roses_at: casting.roses_at } : null },
@@ -107,6 +107,28 @@ async function view() {
   };
 }
 
+/**
+ * The producers' picks of next season's suitors (lib/season-cast.ts suitorPicks) and who can be picked: the house cast
+ * and next month's approved newcomers, public, the lead's opposite (lib/season-format.ts suitorPronouns), never the lead.
+ */
+async function suitorPanel(db: Awaited<ReturnType<typeof getDb>>, season: string, lead: string | null, newcomers: string[]) {
+  const pronouns = lead ? await leadSuitorPronouns(db, lead) : null;
+  const picked = (await db.query<{ character_id: string }>(`select character_id from season_suitors where season_id = $1 order by slot, character_id`, [season])).rows.map((r) => r.character_id);
+  const pool = [...new Set([...HOUSE_CHARACTERS.map((c) => c.id), ...newcomers, ...picked])].filter((id) => id !== lead);
+  const rows = (
+    await db.query<{ id: string; name: string; pronouns: string | null; visibility: string }>(`select id, name, pronouns, visibility from characters where id = any($1::text[]) and premium_sku is null`, [pool])
+  ).rows;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return {
+    suitor_pronouns: pronouns,
+    suitor_picks: picked.map((id) => ({ id, name: byId.get(id)?.name ?? id })),
+    suitor_options: pool
+      .map((id) => byId.get(id))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r && r.visibility === "public" && (!pronouns || r.pronouns === pronouns)))
+      .map((r) => ({ id: r.id, name: r.name })),
+  };
+}
+
 export const GET = handle(async (req: Request) => {
   if (!(await authorized(req))) return json(NOT_AUTHORIZED, 403);
   return json(await view());
@@ -122,6 +144,7 @@ const Input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("recoupling") }),
   z.object({ action: z.literal("audition"), character_id: z.string().min(1).max(80), verdict: z.enum(["approved", "rejected"]) }),
   z.object({ action: z.literal("lead"), season_id: z.string().min(4).max(10), character_id: z.string().min(1).max(80).nullable() }),
+  z.object({ action: z.literal("suitors"), season_id: z.string().min(4).max(10), character_ids: z.array(z.string().min(1).max(80)).max(SUITOR_PICKS_MAX) }),
 ]);
 
 /** Approve or reject a candidate or an audition, redo a portrait, write next month's candidates, put up a shortlisted one, or pick a season's format. */
@@ -155,6 +178,26 @@ export const POST = handle(async (req: Request) => {
       forgetLoadedSeasonCast();
     }
     note = input.character_id ? `${seasonLabel(input.season_id)}'s lead: ${HOUSE_CHARACTERS.find((c) => c.id === input.character_id)?.name}.` : `${seasonLabel(input.season_id)}'s lead is back to the default (last season's most reviewed survivor).`;
+  } else if (input.action === "suitors") {
+    // The producers' picks of next season's suitors (lib/season-cast.ts suitorPicks), read when its cast is chosen on the
+    // 1st. Only next season's: a running season's suitors are its stored cast, and the ceremonies send them home.
+    const nextId = seasonIdOf(nextSeasonStart(new Date()));
+    if (input.season_id !== nextId) return json({ error: "season_closed", message: "Only next season's suitors can be picked." }, 400);
+    const lead = await leadOverride(db, nextId);
+    if (!lead && input.character_ids.length) return json({ error: "no_lead", message: "Pick next season's lead first: the suitors are the lead's opposite." }, 400);
+    const pronouns = lead ? await leadSuitorPronouns(db, lead) : null;
+    const ok = new Set(
+      (
+        await db.query<{ id: string }>(
+          `select id from characters where id = any($1::text[]) and visibility = 'public' and premium_sku is null and coalesce(owner_id, '') <> 'deleted' and ($2::text is null or pronouns = $2)`,
+          [input.character_ids, pronouns],
+        )
+      ).rows.map((r) => r.id),
+    );
+    const bad = input.character_ids.filter((id) => id === lead || !ok.has(id));
+    if (bad.length) return json({ error: "not_a_suitor", message: `Not a suitor for this lead (public, not premium, ${pronouns ?? "any pronouns"}): ${bad.join(", ")}.` }, 400);
+    await setSuitorPicks(db, nextId, input.character_ids);
+    note = input.character_ids.length ? `${seasonLabel(nextId)}'s suitors picked: ${input.character_ids.length}.` : `${seasonLabel(nextId)}'s suitor picks cleared.`;
   } else if (input.action === "recoupling") {
     // Stage the recoupling night now, off-cycle (lib/recoupling.ts): the same run the season's last night gets.
     const r = await stageRecouplingNight(db);

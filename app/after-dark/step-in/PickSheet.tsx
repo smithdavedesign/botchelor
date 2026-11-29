@@ -74,9 +74,10 @@ export default function PickSheet({
           </div>
         )}
         {kinds && kinds.options.length > 1 && (
-          <div className="ad-scenes-cats" role="radiogroup" aria-label={kinds.label}>
+          // Toggle buttons in a group, each its own tab stop (a radio group would promise arrow keys it doesn't have).
+          <div className="ad-scenes-cats" role="group" aria-label={kinds.label}>
             {kinds.options.map((k) => (
-              <button key={k.id} type="button" role="radio" aria-checked={kinds.on === k.id} className={kinds.on === k.id ? "on" : undefined} onClick={() => kinds.onPick(k.id)} data-step-in-sheet-kind={k.id}>
+              <button key={k.id} type="button" aria-pressed={kinds.on === k.id} className={kinds.on === k.id ? "on" : undefined} onClick={() => kinds.onPick(k.id)} data-step-in-sheet-kind={k.id}>
                 {k.label}
                 {k.count !== undefined && <span className="ad-scenes-count">{k.count}</span>}
               </button>

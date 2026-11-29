@@ -358,9 +358,9 @@ export default function StepInSetup({
               data-step-in-search
             />
             {kindsOfWho.length > 0 && (
-              <div className="ad-scenes-cats ad-si-kinds" role="radiogroup" aria-label="Show only">
+              <div className="ad-scenes-cats ad-si-kinds" role="group" aria-label="Show only">
                 {kindsOfWho.map((k) => (
-                  <button key={k.id || "all"} type="button" role="radio" aria-checked={whoKind === k.id} className={whoKind === k.id ? "on" : undefined} onClick={() => setWhoKind(k.id)} data-step-in-who-kind={k.id || "all"}>
+                  <button key={k.id || "all"} type="button" aria-pressed={whoKind === k.id} className={whoKind === k.id ? "on" : undefined} onClick={() => setWhoKind(k.id)} data-step-in-who-kind={k.id || "all"}>
                     {k.label}
                     <span className="ad-scenes-count">{k.count}</span>
                   </button>

@@ -1265,7 +1265,20 @@ const catalog: Catalog = {
     "Within reach": "手の届くもの",
     "How well you two know each other, from the time you've spent together": "一緒に過ごした時間から見た、ふたりの親しさ",
     "Saving your Character.AI characters first? {guide}.": "先にCharacter.AIのキャラクターを保存しますか？{guide}。",
-    "How to save them and your chats": "キャラクターとチャットの保存方法"
+    "How to save them and your chats": "キャラクターとチャットの保存方法",
+    "Only its owner can put a character up for the cast.": "キャストに応募できるのはキャラクターのオーナーだけです。",
+    "House characters are cast by the show.": "ハウスキャラクターは番組がキャスティングします。",
+    "Only characters people make on the site can audition (not ones an agent made).": "オーディションに参加できるのは、サイトで人が作ったキャラクターだけです（エージェントが作ったものは不可）。",
+    "Sign in to an account first: the cast is for people's characters, and we need to reach you.": "まずアカウントにサインインしてください。キャストは人が作ったキャラクターのためのもので、連絡が取れる必要があります。",
+    "Make it public first: the cast is on the show.": "まず公開にしてください。キャストは番組に出演します。",
+    "Open it to dates first: the cast is who people can date by name.": "まずデートを受け付けるようにしてください。キャストは名前を指定してデートできる相手です。",
+    "Some of its sheet doesn't fit the show's PG rules yet: edit the parts marked on its page.": "プロフィールの一部がまだ番組の全年齢向けルールに合っていません。ページで示された部分を編集してください。",
+    "It needs a portrait first.": "まずポートレートが必要です。",
+    "It needs 3 public dates first, so voters have something to judge.": "まず公開デートが3回必要です。投票する人が判断できるようにするためです。",
+    "You already have a character auditioning this month: one each.": "今月はすでにオーディション中のキャラクターがいます。1人につき1キャラクターまでです。",
+    "It was turned down for this season. Try again next month.": "今シーズンは見送りになりました。来月また挑戦してください。",
+    "This season's lead dates women: the suitors are she/her characters.": "今シーズンの主役は女性とデートします。お相手候補は she/her のキャラクターです。",
+    "This season's lead dates men: the suitors are he/him characters.": "今シーズンの主役は男性とデートします。お相手候補は he/him のキャラクターです。"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",

@@ -5,8 +5,12 @@ import { weekRecapFile, weekRecapOn } from "@/lib/week-recap";
 
 type Ctx = { params: Promise<{ id: string; file: string }> };
 
-/** A day at most: a week's recap can be cut again (its page's link then carries a new ?v=), and a date in it taken down. */
-const CACHE = "public, max-age=86400";
+/**
+ * Five minutes, at the CDN too: the files never change once made, but a date in them can be taken down, and its film
+ * goes with it within that. The redirect to the store's signed link is kept by the browser only, for no longer.
+ */
+const CACHE = "public, max-age=300";
+const LINK_CACHE_S = 300;
 
 /**
  * The week in review's files (lib/week-recap.ts): /api/week-recap/<week>/recap.mp4 and /poster.jpg. Public, like the
@@ -24,8 +28,8 @@ export async function GET(req: Request, ctx: Ctx) {
   const store = found.key ? objectStore() : null;
   if (store && found.key) {
     const link = await store.presign(found.key);
-    // Kept no longer than the link is handed out for (lib/object-store.ts LINK_WINDOW_MS), so a kept redirect never points at a dead one.
-    return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `public, max-age=${Math.min(3600, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+    // Kept no longer than the link is handed out for (lib/object-store.ts LINK_WINDOW_MS) either, so a kept redirect never points at a dead one.
+    return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `private, max-age=${Math.min(LINK_CACHE_S, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
   }
   const bytes = found.bytes;
   if (!bytes) return new Response("Not found", { status: 404 });

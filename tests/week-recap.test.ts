@@ -252,7 +252,7 @@ describe("POST /api/admin/week-recap", () => {
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("video/mp4");
     expect(whole.headers.get("accept-ranges")).toBe("bytes");
-    expect(whole.headers.get("cache-control")).toContain("public");
+    expect(whole.headers.get("cache-control")).toBe("public, max-age=300");
     const bytes = Buffer.from(await whole.arrayBuffer());
     expect(bytes).toEqual(MP4);
     // Safari asks for the first two bytes before it plays anything.
@@ -296,6 +296,8 @@ describe("POST /api/admin/week-recap", () => {
     const res = await file(THIS_WEEK(), "recap.mp4");
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`https://media.example/${row.mp4_key}?signed=1`);
+    // Kept by the browser alone, five minutes at most: a date in the recap taken down takes it with it soon after.
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
     // Sent again, the week's old files leave the store.
     await new Promise((r) => setTimeout(r, 5));
     await send(form([d.id]));
@@ -365,7 +367,9 @@ describe("the pages", () => {
       expect(html.match(/How it ended<\/span> <strong>Watch it to see<\/strong>/g)).toHaveLength(2);
       expect(html).toContain("we won't spoil the show");
       expect(html).not.toContain("Its report card");
-      expect(html.match(/class="button"/g)).toHaveLength(2);
+      // Quiet links, one a date: the week's video is the page's one loud thing, so no gradient button under it.
+      expect(html.match(/class="button"/g)).toBeNull();
+      expect(html.match(/<a class="button-ghost small" href="\/episodes\/[^"]+\?play=1">Watch the date<\/a>/g)).toHaveLength(2);
       expect(html).toContain(`href="/episodes/${a.id}?play=1"`);
       expect(html.match(/>Watch the date</g)).toHaveLength(2);
       expect(html).toContain("2 dates from the week of");

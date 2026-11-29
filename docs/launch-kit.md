@@ -112,7 +112,7 @@ bug reports, which is the point.
 his name anyway). The three posts above were never posted; these replace them for the December window. Same ground
 rules: post as yourself, read each subreddit's self-promotion rules first and ask a moderator where they're unclear,
 one post per subreddit, reply to every comment, nothing about Character.AI's affairs beyond what people there already
-know (no dates, no predictions). What's new since 11-14: December's season ("The Botchelor", Nell Abiodun as the lead,
+know (no dates, no predictions). What's new since 11-14: December's season ("The Botchelor": Teo Brandt as the lead and seven women as his suitors,
 the pilot on Sunday 29 November at 3 pm PT), the site in eight languages, and a character's texts arriving after its
 date. Links carry `_dec` so December's visits show apart under `cai_rescue` on `/admin/analytics`:
 

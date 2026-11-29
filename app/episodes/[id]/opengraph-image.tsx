@@ -24,6 +24,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   try {
     const db = await getDb();
     episode = await getEpisodeView(db, id, null);
+    // A date hidden after reports shows on no page but its creators' (app/episodes/[id]/page.tsx), so it has no card either.
+    if (episode?.hidden) episode = null;
     if (episode) portraits = await Promise.all(episode.characters.map((c) => approvedPortraitDataUrl(db, c.id)));
   } catch {
     episode = null;
