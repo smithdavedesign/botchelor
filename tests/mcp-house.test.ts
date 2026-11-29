@@ -30,18 +30,23 @@ const data = async (name: string, args: Any = {}): Promise<Any> => {
 const CAST = HOUSE_CHARACTERS.slice(0, 5);
 const [RAFE, JUNIPER, DEX, MARISOL, TEO] = CAST.map((c) => c.id);
 const first = (id: string) => HOUSE_CHARACTERS.find((c) => c.id === id)?.name.split(" ")[0] ?? "Lexi";
-const DAY = new Date().toISOString().slice(0, 10);
-const YESTERDAY = new Date(Date.now() - 24 * 3600_000).toISOString().slice(0, 10);
+// The file runs on a pinned clock (from beforeAll, running on in real time; PGlite's now() follows it): with DAY read from
+// the real clock at import, a CI shard that crossed 00:00 UTC had the code's "today" a day past the scenes'.
+const NOW = new Date("2026-11-20T12:00:00Z");
+const DAY = "2026-11-20";
+const YESTERDAY = "2026-11-19";
 const OWNER = "0f0e0d0c-0b0a-4a09-8807-060504030201";
 const STRANGER = "1f1e1d1c-1b1a-4a19-8817-161514131211";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
   t = await startTestDb();
 });
 afterAll(async () => {
   setSeasonCastForTests(null);
   await t.close();
+  vi.useRealTimers();
 });
 beforeEach(async () => {
   await t.reset();

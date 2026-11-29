@@ -204,7 +204,7 @@ async function leadSeasonCastIds(db: Db, now: Date = new Date()): Promise<string
 
 /** Who gets shots first: the house cast, then a lead season's cast (this month's and next's), then whoever aired the most
  * dates in the last two weeks (with a portrait). */
-async function queue(db: Db, limit: number): Promise<string[]> {
+async function queue(db: Db, limit: number, now: Date): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `select c.id
        from characters c
@@ -216,7 +216,7 @@ async function queue(db: Db, limit: number): Promise<string[]> {
       limit $1`,
     [limit],
   );
-  const season = await leadSeasonCastIds(db).catch(() => [] as string[]);
+  const season = await leadSeasonCastIds(db, now).catch(() => [] as string[]);
   return [...new Set([...HOUSE_PORTRAIT_IDS, ...season, ...rows.map((r) => r.id)])];
 }
 
@@ -241,7 +241,7 @@ export async function drawShowShots(db: Db, opts: RunOpts = {}): Promise<ShotsRu
     return Boolean(b && b.left - SHOT_NEURONS >= SHOTS_RESERVE_NEURONS);
   };
 
-  const ids = opts.characterId ? [opts.characterId] : await queue(db, 40);
+  const ids = opts.characterId ? [opts.characterId] : await queue(db, 40, now);
   for (const characterId of ids) {
     if (run.drawn + run.refused + run.failed >= max) break;
     const source = await shotSource(db, characterId, baseUrl);
