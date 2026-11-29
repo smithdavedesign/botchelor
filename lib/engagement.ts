@@ -119,12 +119,29 @@ const SOURCES: [RegExp, string][] = [
 const REF_SOURCES: Readonly<Record<string, string>> = { share: "share_link", invite: "date_link", double: "double_link", owner: "owner_share", casting_invite: "invite", report: "report_share", next: "next_share" };
 
 /**
+ * Tagged links spelled another way than the referrer's name for the same site, so one launch doesn't land in two
+ * buckets (2026-11-28: PRODUCTHUNT.md tags `utm_source=producthunt` while Product Hunt's referrer reads `product_hunt`;
+ * `hn` vs `hacker_news`; `chatgpt.com` vs `chatgpt`). Applied to the cleaned, lower-cased tag; anything else stays as
+ * written.
+ */
+const UTM_ALIASES: Readonly<Record<string, string>> = {
+  hn: "hacker_news", hackernews: "hacker_news", "hacker-news": "hacker_news", ycombinator: "hacker_news", "news.ycombinator.com": "hacker_news",
+  producthunt: "product_hunt", "product-hunt": "product_hunt", ph: "product_hunt", "producthunt.com": "product_hunt",
+  "chatgpt.com": "chatgpt", openai: "chatgpt",
+  "reddit.com": "reddit", twitter: "x", "x.com": "x", "twitter.com": "x",
+  bsky: "bluesky", "bsky.app": "bluesky",
+};
+
+/**
  * Where a visit came from, in one word: utm_source when the link was tagged, a share link's ref, our name for the
  * referring site, "other" for a site we don't name, "direct" for none. Our own hosts are never a source.
  */
 export function sourceOf(src: BeaconSource | undefined): string {
   const utm = clean(src?.utm_source, UTM)?.toLowerCase();
-  if (utm) return utm.replace(/\s+/g, "_").slice(0, 40);
+  if (utm) {
+    const tag = utm.replace(/\s+/g, "_").slice(0, 40);
+    return Object.hasOwn(UTM_ALIASES, tag) ? UTM_ALIASES[tag] : tag;
+  }
   if (src?.ref && Object.hasOwn(REF_SOURCES, src.ref)) return REF_SOURCES[src.ref];
   const host = String(src?.ref_host ?? "").toLowerCase().replace(/^www\./, "").slice(0, 100);
   if (!host || /(^|\.)botchelor\.com$/.test(host) || host === "localhost") return "direct";
