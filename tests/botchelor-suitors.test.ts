@@ -95,6 +95,22 @@ describe("the producers' agendas (lib/cast-secrets.ts PRODUCER_SECRETS)", () => 
     expect(withAgenda(["a", "b", "c"], "house-nobody", SEASON)).toEqual(["a", "b", "c"]);
   });
 
+  it("a suitor who isn't house cast keeps secrets only when the producers wrote them an agenda", async () => {
+    const { secretCastIds, PRODUCER_SECRETS } = await import("@/lib/cast-secrets");
+    const { setSeasonCastForTests } = await import("@/lib/season-cast");
+    const withAgenda = Object.keys(PRODUCER_SECRETS[SEASON]).find((id) => !id.startsWith("house-"))!;
+    expect(withAgenda).toBeTruthy();
+    try {
+      setSeasonCastForTests(["house-teo"], [withAgenda, "someones-own-character", "house-nell"], "house-teo");
+      const ids = secretCastIds(new Date(Date.UTC(2026, 11, 3, 12)));
+      expect(ids).toContain(withAgenda);
+      expect(ids).toContain("house-nell");
+      expect(ids).not.toContain("someones-own-character");
+    } finally {
+      setSeasonCastForTests(null);
+    }
+  });
+
   it("a house character with no owner on file can be picked (house rows carry a null owner_id)", async () => {
     await char("lead-teo", "he/him", { house: true });
     await char("house-no-owner", "she/her", { house: true });
