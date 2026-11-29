@@ -18,8 +18,6 @@ import { fileURLToPath } from "node:url";
 export const EXT_BRANCH = /^loop\/ext-/;
 export const CHARACTER_REQUEST_LABEL = "character-request";
 export const APPROVED_LABEL = "david-approved";
-/** At most this many referenced issues are looked up (a PR naming more is read for its first ones). */
-const MAX_LOOKUPS = 30;
 
 const insideFence = (p) =>
   /^lib\/persona-ext\/[a-z][a-z0-9_]{2,31}\/[^/]+(\/[^/]+)*\.ts$/.test(p) || p === "lib/persona-ext/index.ts" || /^tests\/persona-ext\/[a-z][a-z0-9_]{2,31}\.test\.ts$/.test(p);
@@ -56,15 +54,25 @@ export function fenceVerdict({ branch, paths, issues }) {
   };
 }
 
-/** One issue's labels from GitHub, or [] when there's no such issue. Throws when GitHub can't be read. */
-function labelsOf(repo, number) {
-  try {
-    return JSON.parse(execFileSync("gh", ["api", `repos/${repo}/issues/${number}`, "--jq", "[.labels[].name]"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
-  } catch (err) {
-    const text = `${err?.stderr ?? ""}${err?.message ?? ""}`;
-    if (/Not Found|HTTP 404|HTTP 410/.test(text)) return [];
-    throw new Error(`couldn't read issue #${number}'s labels: ${text.split("\n")[0].slice(0, 200)}`);
+/**
+ * Every issue labelled character-request, open or closed, with its labels: one paged call (two tries), not one per number
+ * a PR names (PR bodies here name dozens of PRs, and the typecheck job is a required check). Throws when GitHub can't be read.
+ */
+function characterRequests(repo) {
+  let last = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const out = execFileSync(
+        "gh",
+        ["api", "--paginate", `repos/${repo}/issues?labels=${CHARACTER_REQUEST_LABEL}&state=all&per_page=100`, "--jq", ".[] | {number, labels: [.labels[].name]}"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+      return new Map(out.split("\n").filter(Boolean).map((line) => { const i = JSON.parse(line); return [i.number, i.labels]; }));
+    } catch (err) {
+      last = `${err?.stderr ?? ""}${err?.message ?? ""}`.split("\n")[0].slice(0, 200);
+    }
   }
+  throw new Error(`couldn't read the character-request issues: ${last}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -78,12 +86,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   };
   const text = `${process.env.PR_TEXT ?? ""}\n${git(["log", "-1", "--format=%B", "HEAD^2"])}`;
-  const numbers = referencedIssues(branch, text).slice(0, MAX_LOOKUPS);
+  const numbers = referencedIssues(branch, text);
   const repo = process.env.GITHUB_REPOSITORY ?? "";
   let issues = [];
   if (numbers.length && repo) {
     try {
-      issues = numbers.map((number) => ({ number, labels: labelsOf(repo, number) }));
+      const requests = characterRequests(repo);
+      issues = numbers.map((number) => ({ number, labels: requests.get(number) ?? [] }));
     } catch (err) {
       console.error(`persona-ext fence: ${err instanceof Error ? err.message : err}. Re-run the check.`);
       process.exit(1);
