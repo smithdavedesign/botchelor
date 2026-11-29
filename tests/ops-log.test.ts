@@ -5,6 +5,7 @@ import { GET as getOps } from "@/app/api/admin/ops/route";
 import { pgliteDb, prepareDb, type Db } from "@/lib/db";
 import { commitSha } from "@/lib/deploy";
 import { bootFacts, containerMemoryLimitMb, keepOps, opsDetail, opsHost, opsSummary, pruneOpsLog, recordBoot, trackEpisodeCostKept, trackKept } from "@/lib/ops-log";
+import { summarizeUsage } from "@/lib/pricing";
 import { databaseReachable, forgetDatabaseCheckForTests } from "@/lib/public-health";
 import { BASE_URL, startTestDb } from "./helpers";
 
@@ -99,6 +100,24 @@ describe("the servers' own log (lib/ops-log.ts)", () => {
     expect(row.event).toBe("episode_generated");
     expect(row.props).toMatchObject({ episode_id: "e-2", where: "job", model: "frontier", model_calls: 12, ms: 58_000, cost_usd: 0.0123, models: "m-1,m-2" });
     expect(opsDetail(row.event, row.props)).toBe("job · frontier · 12 calls · 58 s · $0.0123");
+  });
+
+  it("keeps a date the paid model answered as frontier with its cost, though it was booked on the free default", async () => {
+    quiet();
+    vi.stubEnv("FRONTIER_LLM_MODEL", "anthropic/claude-haiku-5.5");
+    trackEpisodeCostKept({
+      episode_id: "e-3",
+      where: "job",
+      model: "free",
+      model_calls: 20,
+      ms: 50_000,
+      transcript_turns: 6,
+      usage: summarizeUsage(Array.from({ length: 20 }, () => ({ model: "anthropic/claude-haiku-5.5", input: 4_750, cachedInput: 0, output: 800, thinking: 0 })), 20),
+    });
+    await vi.waitFor(async () => expect(await rows()).toHaveLength(1));
+    const [row] = await rows();
+    expect(row.props).toMatchObject({ episode_id: "e-3", model: "frontier", models: "anthropic/claude-haiku-5.5" });
+    expect(row.props.cost_usd).toBeCloseTo(0.0175, 6);
   });
 
   it("a write that fails is a line in the container's log, never the caller's error", async () => {

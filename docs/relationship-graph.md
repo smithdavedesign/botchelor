@@ -530,7 +530,7 @@ decides an overnight date like any other, and no prompt is told it is one.
   - **One click out.** Every email has a signed unsubscribe link plus the List-Unsubscribe and
     List-Unsubscribe-Post headers (RFC 8058). The unsubscribe page skips the 18+ gate and uses a button, so mail
     scanners can't unsubscribe anyone.
-  - **Capped and switchable.** `EMAIL_DAILY_CAP` (80) applies show-wide. It's off without `RESEND_API_KEY`, and
+  - **Capped and switchable.** `EMAIL_DAILY_CAP` (75) applies show-wide. It's off without `RESEND_API_KEY`, and
     `EMAIL_FROM` defaults to `Botchelor <notifications@botchelor.com>`.
 
 ## Their texts: one thread, on a phone (`lib/text-chain.ts`)

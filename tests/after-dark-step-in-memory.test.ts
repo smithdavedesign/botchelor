@@ -273,6 +273,8 @@ describe("theirs to see and change", () => {
     expect(await addFact(t.db, a.id, WHO, "I want to kill myself.")).toMatchObject({ ok: false, error: "crisis", crisis_resources: expect.any(Object) });
     // Said the way a fact is written, it's the same answer: the resources, never the lines' message.
     expect(await addFact(t.db, a.id, WHO, "They want to hurt themselves.")).toMatchObject({ ok: false, error: "crisis", crisis_resources: expect.any(Object) });
+    // Each time the resources are shown, it's a referral counted for the yearly report (the day and Step in, nothing else).
+    expect((await t.db.query(`select surface, n from crisis_referrals`)).rows).toEqual([{ surface: "after_dark_step_in", n: 2 }]);
     expect(await addFact(t.db, a.id, WHO, "x".repeat(FACT_MAX + 50))).toMatchObject({ ok: true, fact: { text: "x".repeat(FACT_MAX) } });
     expect(factOk("They like being asked first.")).toBe(true);
     expect(factOk("They are seventeen.")).toBe(false);
