@@ -87,6 +87,19 @@ describe("report alerts past the daily email cap", () => {
     expect(sent.length).toBe(before + 1);
   });
 
+  it("an urgent report is sent whatever its user agent says; an everyday one from our own checks still emails no one", async () => {
+    // A person reporting from a script, or a browser that names itself like our checks.
+    for (const userAgent of ["curl/8.4.0", "botchelor-live-check", "e2e-runner"]) {
+      sent = [];
+      await saveContentReport(t.db, urgent, { userId: randomUUID(), account: false, userAgent });
+      expect(sent, userAgent).toHaveLength(1);
+      expect(sent[0].subject.startsWith("[48 hours] ")).toBe(true);
+      sent = [];
+      await saveContentReport(t.db, { category: "other", target: "/episodes/y", details: "a check", email: null }, { userId: randomUUID(), account: false, userAgent });
+      expect(sent, userAgent).toHaveLength(0);
+    }
+  });
+
   it("posts to REPORT_ALERT_WEBHOOK with the reason and the link, never the report's words", async () => {
     const posts: string[] = [];
     const doFetch = (async (_url: string, init: RequestInit) => {

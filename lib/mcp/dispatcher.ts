@@ -5067,6 +5067,12 @@ function resolveIdentity(args: Record<string, unknown>, session: Session | null,
   return mint ? { id: crypto.randomUUID(), given: false, minted: true } : null;
 }
 
+/**
+ * last_seen moves at most once a minute: its readers ask in minutes or hours ("on now" is under ten), and an update that
+ * leaves every indexed column as it was is a HOT update, with no index writes. calls still counts every call.
+ */
+const SEEN_NOW = `last_seen = case when mcp_sessions.last_seen < now() - interval '1 minute' then now() else mcp_sessions.last_seen end`;
+
 /** Record the call: bump the session, follow a switched identity, or keep a row for a session-less agent. */
 async function recordCall(db: Db, session: Session | null, identity: Identity | null, ctx: McpContext): Promise<void> {
   // Back after a while (lib/away.ts): the show stops playing its characters, and it hears what they did meanwhile.
@@ -5074,7 +5080,7 @@ async function recordCall(db: Db, session: Session | null, identity: Identity | 
   if (agent) await welcomeBack(db, agent).catch(() => {});
   if (session) {
     await db.query(
-      `update mcp_sessions set calls = calls + 1, last_seen = now(), agent_id = coalesce($2, agent_id) where id = $1`,
+      `update mcp_sessions set calls = calls + 1, ${SEEN_NOW}, agent_id = coalesce($2, agent_id) where id = $1`,
       [session.id, identity?.given ? identity.id : null],
     );
     return;
@@ -5082,7 +5088,7 @@ async function recordCall(db: Db, session: Session | null, identity: Identity | 
   if (!identity) return;
   await db.query(
     `insert into mcp_sessions (id, agent_id, client_name, user_agent, calls) values ($1, $2, $3, $4, 1)
-     on conflict (id) do update set calls = mcp_sessions.calls + 1, last_seen = now()`,
+     on conflict (id) do update set calls = mcp_sessions.calls + 1, ${SEEN_NOW}`,
     [`agent:${identity.id}`, identity.id, detectBot(ctx.userAgent)?.name ?? null, clip(ctx.userAgent, 200)],
   );
 }
