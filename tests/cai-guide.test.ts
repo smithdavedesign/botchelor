@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const unescape = (html: string) =>
-  html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); // &amp; last, so "&amp;lt;" stays "&lt;"
 const render = (now: Date, history = true) => unescape(renderToStaticMarkup(createElement(CaiGuide, { now, history })));
 /** What a reader sees: the markup without the structured data, tags or runs of space. */
 const visible = (html: string) =>
