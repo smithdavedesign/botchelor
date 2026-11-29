@@ -233,7 +233,7 @@ export function companionPicturePrompt(c: Character, m: PictureMoment, o: { hasF
   return [
     lead,
     found ? `The moment, and the point of the picture: ${withSubject(found, s.noun)}.` : "",
-    pose ? `How they are posed: ${pose}.` : "",
+    pose ? `How they are posed: ${pose}. Both hands exactly as described, each doing its own thing.` : "",
     "Caught in the middle of doing it: their body, hands and gaze are posed for that action, not standing still for a portrait, framed wide enough (waist up or more) to see what they are doing.",
     where,
     view,
@@ -246,7 +246,7 @@ export function companionPicturePrompt(c: Character, m: PictureMoment, o: { hasF
 /* ------------------------------------------------ the pose, read ------------------------------------------------ */
 
 /** The longest a pose may be in the prompt: a sentence or two. */
-export const POSE_MAX = 320;
+export const POSE_MAX = 400;
 /** The pose read gives up after this long, and the picture is drawn from the reply's words alone. */
 export const POSE_TIMEOUT_MS = 12_000;
 const POSE_REPLY_TOKENS = 220;
@@ -265,7 +265,7 @@ export function companionPoseMessages(input: { name: string; pronouns: string | 
       role: "system",
       content: [
         `You read one line of a friendly, everyday scene and describe, for an illustrator, how ${name} is posed at that moment, so a single picture of ${name} alone can show it.`,
-        `In one or two short sentences, concrete and physical: what ${name}'s body is doing, where each of their hands is and what it holds or touches, which way they're turned, the look on their face and where they're looking. Show the action in the middle of happening, and keep what they hold, point at or look at as the line has it (the view, a menu, a glass). Make each gesture big enough to read in a still picture: an arm stretched out toward what they show, not a small movement of a hand.`,
+        `Write it in this shape, each part short, concrete and physical: "<what ${name}'s body is doing and which way they're turned>. Left hand: <where it is and what it holds, touches or points at>. Right hand: <the same>. Face: <the look on it, and where they're looking>." Show the action in the middle of happening, and keep what they hold, point at or look at as the line has it (the view, a menu, a glass). When the line has two things they do at once (pulls out a chair, gesturing to the view), give one to each hand. Make each gesture big enough to read in a still picture: an arm stretched out toward what they show, not a small movement of a hand.`,
         'Only what the line says or plainly implies: add no new act, no other person and nothing that isn\'t everyday and safe for work. Never "likely" or "maybe".',
         `The other person in the scene is where the camera is and is never in the picture: never describe them or anything of theirs, never name them and never write "you". Only where ${name} reaches for or looks at them, say "toward the camera".`,
         `Never write ${name}'s name: say ${input.pronouns?.startsWith("she") ? '"she"' : input.pronouns?.startsWith("he") ? '"he"' : '"they"'}.`,

@@ -4045,6 +4045,15 @@ create table if not exists season_leads (
   character_id text not null,
   created_at timestamptz not null default now()
 );
+-- The producers' picks of a season's suitors (/admin/season, lib/season-cast.ts suitorPicks), in slot order; read when
+-- a lead season picks its cast, after the approved auditions and before the house's fill.
+create table if not exists season_suitors (
+  season_id text not null,
+  character_id text not null,
+  slot int not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (season_id, character_id)
+);
 -- Rose ceremonies (lib/ceremony.ts): one row a ceremony Sunday (held_on). The row opens the audience's vote with a frozen
 -- ballot (choices: the suitors still in); held_at is set when the hourly job runs it at CEREMONY_HOUR_UTC. The audience's
 -- pick and the lead's go home (eliminated_by_vote, eliminated_by_lead); remaining is who is left; on the finale final_rose

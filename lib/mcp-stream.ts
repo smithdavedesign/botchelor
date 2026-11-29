@@ -58,10 +58,48 @@ export function attachStream(sessionId: SessionId, writer: (msg: OutgoingMessage
   };
 }
 
+/** How many streams one address (lib/limits.ts visitorKey) may hold open at once. */
+export const MAX_STREAMS_PER_VISITOR = 5;
+/** The address each open session stream came from (null: no address, a local run). */
+const STREAM_VISITOR: Map<SessionId, string | null> = new Map();
+/** Open streams per address, each counted until its connection closes (a replaced one too, while it's still open). */
+const OPEN_BY_VISITOR: Map<string, number> = new Map();
+
+export type StreamRefusal = "too_many_streams";
+
+/**
+ * Open a session's stream for the address `visitor`: attachStream (a newer stream for the session replaces the older,
+ * from any address, as a reconnecting client needs), unless that address already holds MAX_STREAMS_PER_VISITOR open.
+ * Returns the detach function (safe to call more than once), or why it was refused.
+ */
+export function openStream(sessionId: SessionId, visitor: string | null, writer: (msg: OutgoingMessage) => void): { detach: () => void } | { refused: StreamRefusal } {
+  if (visitor && (OPEN_BY_VISITOR.get(visitor) ?? 0) >= MAX_STREAMS_PER_VISITOR) return { refused: "too_many_streams" };
+  const detachWriter = attachStream(sessionId, writer);
+  STREAM_VISITOR.set(sessionId, visitor);
+  if (visitor) OPEN_BY_VISITOR.set(visitor, (OPEN_BY_VISITOR.get(visitor) ?? 0) + 1);
+  let open = true;
+  return {
+    detach: () => {
+      if (!open) return;
+      open = false;
+      const mine = WRITERS.get(sessionId) === writer;
+      detachWriter();
+      if (mine) STREAM_VISITOR.delete(sessionId);
+      if (visitor) {
+        const left = (OPEN_BY_VISITOR.get(visitor) ?? 1) - 1;
+        if (left > 0) OPEN_BY_VISITOR.set(visitor, left);
+        else OPEN_BY_VISITOR.delete(visitor);
+      }
+    },
+  };
+}
+
 /** For tests: forget every queue and writer. */
 export function resetStreamsForTests(): void {
   QUEUES.clear();
   WRITERS.clear();
+  STREAM_VISITOR.clear();
+  OPEN_BY_VISITOR.clear();
 }
 
 /** Build an SSE wire message for one JSON-RPC frame. */

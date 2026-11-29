@@ -22,7 +22,7 @@
  *    (lib/adult/profile-data.ts).
  */
 import { randomUUID } from "node:crypto";
-import { CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "../crisis";
+import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "../crisis";
 import type { Db } from "../db";
 import type { Model } from "../model";
 import { narrationGuard } from "../narration";
@@ -129,6 +129,13 @@ function refusal(text: string): MemoryFail | null {
   return null;
 }
 
+/** refusal(), with a crisis answer counted as a referral (crisis_referrals, lib/crisis.ts: the day and Step in's surface). */
+async function refused(db: Db, text: string): Promise<MemoryFail | null> {
+  const no = refusal(text);
+  if (no?.crisis_resources) await countReferral(db, "after_dark_step_in");
+  return no;
+}
+
 /** Makes room for one more: the least used fact the viewer didn't write or pin goes when a character's list is full. */
 async function makeRoom(db: Db, viewer: string, characterId: string): Promise<boolean> {
   if ((await countFacts(db, viewer, characterId)) < FACTS_PER_CHARACTER) return true;
@@ -144,7 +151,7 @@ export async function addFact(db: Db, viewer: string, characterId: string, input
   if (!(await memoryOn(db, viewer))) return fail(409, "memory_off", "Turn memory on first.");
   const text = tidy(input);
   if (!text) return fail(400, "empty", "Write what they should remember first.");
-  const no = refusal(text);
+  const no = await refused(db, text);
   if (no) return no;
   const have = await listFacts(db, viewer, characterId);
   if (have.some((f) => same(f.text, text))) return fail(409, "known", "They already remember that.");
@@ -163,7 +170,7 @@ export async function editFact(db: Db, viewer: string, factId: string, change: {
   if (change.text !== undefined) {
     text = tidy(change.text);
     if (!text) return fail(400, "empty", "Write what they should remember, or forget it instead.");
-    const no = refusal(text);
+    const no = await refused(db, text);
     if (no) return no;
   }
   const after = (

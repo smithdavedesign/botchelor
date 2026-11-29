@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
+import { useT } from "@/app/I18nProvider";
 import Sheet from "@/app/Sheet";
 import { requestJson } from "@/app/request";
 // Types and the block sentences only: the picks are worked out on the server (lib/auditions.ts auditionPicks).
@@ -23,6 +24,7 @@ const first = (name: string) => name.split(/\s+/)[0];
  * once they close the sheet.
  */
 export default function OpenSlots({ count, picks, noun, label }: { count: number; picks: AuditionPick[] | null; noun: string | null; label: string }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
                   <Avatar seed={p.id} name={p.name} hue={p.hue ?? 0} portraitSrc={p.portrait} size={48} decorative />
                   <span className="casting-pick-text">
                     <strong>{p.name}</strong>
-                    {p.blocks.length > 0 && <span className="muted small">{AUDITION_BLOCKS[p.blocks[0]]}</span>}
+                    {p.blocks.length > 0 && <span className="muted small">{t(AUDITION_BLOCKS[p.blocks[0]])}</span>}
                   </span>
                   {p.blocks.length === 0 ? (
                     <button type="button" className="primary small" disabled={busy !== null} onClick={() => void apply(p)} data-track="audition" data-track-from="casting-slot">

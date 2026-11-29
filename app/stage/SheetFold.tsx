@@ -118,7 +118,7 @@ export default function SheetFold<F extends string>({
         {sheet === undefined && !error && <p className="muted small">{t("Loading…")}</p>}
         {sheet !== undefined && (
           <>
-            <p className="muted small">
+            <p className={`muted small ${c}-memory-intro`}>
               {t("Kept so the scene stays consistent.")} {live ? t("Correct anything that's wrong.") : t("It was kept as the scene went.")}
             </p>
             {sheet === null && <p className="muted small">{t("Nothing noted yet. It fills in after the first reply.")}</p>}

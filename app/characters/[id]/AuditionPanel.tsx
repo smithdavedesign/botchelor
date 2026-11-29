@@ -6,12 +6,14 @@ import { useAction } from "@/app/useAction";
 import { AUDITION_BLOCKS } from "@/lib/audition-words";
 import type { MyAudition } from "@/lib/auditions";
 import Icon from "@/app/Icon";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The owner's audition for next month's cast (lib/auditions.ts): what stands in the way, the button with what being
  * cast means, or how the audition's going and a way out.
  */
 export default function AuditionPanel({ id, name, audition: a }: { id: string; name: string; audition: MyAudition }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const url = `/api/characters/${id}/audition`;
   const live = a.status === "open" || a.status === "approved";
@@ -63,7 +65,7 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
           <p className="muted small">People&apos;s characters can audition for next month&apos;s cast. Before {name} can:</p>
           <ul className="small">
             {a.blocks.map((b) => (
-              <li key={b}>{AUDITION_BLOCKS[b]}</li>
+              <li key={b}>{t(AUDITION_BLOCKS[b])}</li>
             ))}
           </ul>
         </>
