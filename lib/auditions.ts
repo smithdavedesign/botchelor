@@ -36,6 +36,7 @@ type Row = {
   created_via: string;
   visibility: string;
   open_to_dates: boolean;
+  pronouns: string | null;
   bio: string | null;
   want: string | null;
   dealbreaker: string | null;
@@ -53,7 +54,7 @@ const AIRED_SQL = (alias: string) =>
      where (e.character_a = ${alias}.id or e.character_b = ${alias}.id)
        and e.status = 'ready' and e.revealed_at is not null and e.visibility = 'public')`;
 
-const SELECT_ROW = `select c.id, c.owner_id, c.is_house, c.created_via, c.visibility, c.open_to_dates, c.bio, c.want, c.dealbreaker,
+const SELECT_ROW = `select c.id, c.owner_id, c.is_house, c.created_via, c.visibility, c.open_to_dates, c.pronouns, c.bio, c.want, c.dealbreaker,
             c.appearance, c.voice, c.traits, c.extras,
             ${portraitPathSql("c")} as portrait,
             ${AIRED_SQL("c")} as aired
@@ -75,7 +76,19 @@ async function theirAuditions(db: Db, userId: string, season: string): Promise<{
 }
 
 /** The rules themselves (pure): what stands between one loaded character and an audition, for this person. */
-function blocksOf(c: Row | null, userId: string, signedIn: boolean, theirs: readonly { character_id: string; status: AuditionStatus }[]): AuditionBlock[] {
+/**
+ * The pronouns next season's suitors must have (lib/season-cast.ts leadSuitorPronouns): on a lead format with its lead
+ * picked, the lead's opposite; null (anyone) otherwise.
+ */
+async function auditionSuitorPronouns(db: Db, now: Date): Promise<string | null> {
+  const season = auditionSeasonId(now);
+  const [{ seasonFormatSlug }, { seasonFormat }, { leadOverride, leadSuitorPronouns }] = await Promise.all([import("./season-format-store"), import("./season-format"), import("./season-cast")]);
+  if (!seasonFormat(await seasonFormatSlug(db, season)).lead) return null;
+  const lead = await leadOverride(db, season);
+  return lead ? leadSuitorPronouns(db, lead) : null;
+}
+
+function blocksOf(c: Row | null, userId: string, signedIn: boolean, theirs: readonly { character_id: string; status: AuditionStatus }[], suitors: string | null = null): AuditionBlock[] {
   if (!c || c.owner_id !== userId || c.owner_id === DELETED_OWNER) return ["not_yours"];
   if (c.is_house) return ["house"];
   if (c.created_via !== "web") return ["agent_made"];
@@ -86,6 +99,7 @@ function blocksOf(c: Row | null, userId: string, signedIn: boolean, theirs: read
   if (pgFlags(c).length) out.push("pg");
   if (!c.portrait) out.push("portrait");
   if (c.aired < AUDITION_MIN_DATES) out.push("dates");
+  if (suitors && c.pronouns !== suitors) out.push(suitors === "she/her" ? "suitors_women" : "suitors_men");
   if (theirs.some((a) => a.character_id === c.id && a.status === "rejected")) out.push("rejected");
   else if (theirs.some((a) => a.character_id !== c.id)) out.push("one_each");
   return out;
@@ -101,7 +115,7 @@ export async function auditionBlocks(
   const c = await load(db, characterId);
   if (!c || c.owner_id !== auth.userId || c.owner_id === DELETED_OWNER || c.is_house || c.created_via !== "web") return blocksOf(c, auth.userId, false, []);
   const signedIn = auth.authenticated && (await hasAccount(db, auth.userId));
-  return blocksOf(c, auth.userId, signedIn, await theirAuditions(db, auth.userId, auditionSeasonId(now)));
+  return blocksOf(c, auth.userId, signedIn, await theirAuditions(db, auth.userId, auditionSeasonId(now)), await auditionSuitorPronouns(db, now).catch(() => null));
 }
 
 /** One of a person's characters as /casting's slot picker shows it: who, and what stands in its way (none: it can apply). */
@@ -113,7 +127,7 @@ export type AuditionPick = { id: string; name: string; hue: number | null; portr
  * newest first; house and agent-made characters are left out (they can never audition).
  */
 export async function auditionPicks(db: Db, auth: { userId: string; authenticated: boolean }, limit = 24, now: Date = new Date()): Promise<AuditionPick[]> {
-  const [{ rows }, signedIn, theirs] = await Promise.all([
+  const [{ rows }, signedIn, theirs, suitors] = await Promise.all([
     db.query<Row & { name: string; avatar_hue: number | null }>(
       `${SELECT_ROW.replace("select c.id,", "select c.id, c.name, c.avatar_hue,")} where c.owner_id = $1 and not c.is_house and c.created_via = 'web'
         order by c.created_at desc, c.id limit $2`,
@@ -121,8 +135,9 @@ export async function auditionPicks(db: Db, auth: { userId: string; authenticate
     ),
     auth.authenticated ? hasAccount(db, auth.userId) : Promise.resolve(false),
     theirAuditions(db, auth.userId, auditionSeasonId(now)),
+    auditionSuitorPronouns(db, now).catch(() => null),
   ]);
-  return rows.map((c) => ({ id: c.id, name: c.name, hue: c.avatar_hue, portrait: c.portrait, blocks: blocksOf(c, auth.userId, signedIn, theirs) }));
+  return rows.map((c) => ({ id: c.id, name: c.name, hue: c.avatar_hue, portrait: c.portrait, blocks: blocksOf(c, auth.userId, signedIn, theirs, suitors) }));
 }
 
 export type AuditionResult = { ok: true; season_id: string } | { ok: false; status: number; error: string; message: string; blocks?: AuditionBlock[] };

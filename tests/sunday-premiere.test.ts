@@ -55,8 +55,8 @@ const ENV = { BOTCHELOR_AIR_WINDOW_MINUTES: "0" };
 /** A person's character, public and open to dates. */
 async function person(id: string, name: string, owner: string, extra: { createdVia?: string } = {}) {
   await t.db.query(
-    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via)
-     values ($1, $2, false, $3, 30, 'A suitor with a story.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', true, $4)`,
+    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via, pronouns)
+     values ($1, $2, false, $3, 30, 'A suitor with a story.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', true, $4, 'she/her')`,
     [id, owner, name, extra.createdVia ?? "web"],
   );
 }

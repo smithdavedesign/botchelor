@@ -81,7 +81,7 @@ async function dated(id: string, suitorId: string, day: number, ending: "second_
 
 describe("the format (lib/season-format.ts 'botchelor')", () => {
   it("is a lead format with six places, four suitors at least, a ceremony every Sunday and no recoupling night", () => {
-    expect(BOTCHELOR.lead).toEqual({ places: 6, suitorsMin: 4, ceremony: "weekly", auditionVerb: "Apply to be a suitor", auditionNoun: "suitor" });
+    expect(BOTCHELOR.lead).toEqual({ places: 8, suitorsMin: 4, suitors: "opposite", ceremony: "weekly", auditionVerb: "Apply to be a suitor", auditionNoun: "suitor" });
     expect(BOTCHELOR.title).toBe("The Botchelor");
     expect(recouplingNightDays(BOTCHELOR, DEC(10))).toEqual([]);
     expect(ceremonySundays(BOTCHELOR, DEC(10))).toEqual(["2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27"]);
