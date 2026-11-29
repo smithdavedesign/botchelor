@@ -138,7 +138,7 @@ describe("connecting to the address that was checked", () => {
     const hello: Buffer[] = [];
     const server = createServer((socket) => {
       socket.once("data", (d) => {
-        hello.push(d);
+        hello.push(Buffer.from(d));
         socket.destroy();
       });
     });
