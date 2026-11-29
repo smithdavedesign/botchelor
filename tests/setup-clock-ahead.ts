@@ -17,8 +17,10 @@ if (days && !g.__clockAhead) {
     return args.length === 0 ? new Real(realNow() + ahead) : new Real(...(args as [number]));
   } as unknown as DateConstructor;
   Object.setPrototypeOf(Ahead, Real);
-  Object.defineProperty(Ahead, "prototype", { value: Real.prototype });
-  Object.defineProperty(Ahead, "now", { value: () => realNow() + ahead });
+  // Writable, as Date's own are: vi.useFakeTimers' clock extends this Date and sets its own `now`.
+  Object.defineProperty(Ahead, "prototype", { value: Real.prototype, writable: false });
+  Object.defineProperty(Ahead, "now", { value: () => realNow() + ahead, writable: true, configurable: true });
+  for (const k of ["UTC", "parse"] as const) Object.defineProperty(Ahead, k, { value: Real[k], writable: true, configurable: true });
   g.Date = Ahead;
   g.__clockAhead = true;
 }

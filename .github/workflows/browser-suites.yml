@@ -3,20 +3,18 @@
 # browser with a local stub for the model, as `npm run e2e` does: no keys, nothing paid, no network beyond the runner.
 # Until 2026-11-28 they ran only by hand, so nobody knew whether they still passed after a week of changes.
 #
-# Not a required check. Weekly, by hand (workflow_dispatch), and on a pull request that changes this file or one of the
-# two suites. A red scheduled run opens (or comments on) the issue "A browser suite is red", which GitHub emails to the
-# owner. Once it has been green for a while, the same jobs can move into ci.yml and become required.
+# Not a required check, and not on pull requests: weekly and by hand (workflow_dispatch). A red scheduled run opens (or
+# comments on) the issue "A browser suite is red", which GitHub emails to the owner. Their first run here (2026-11-28)
+# was red: 6 of 6 Companion Plan steps and 7 of 10 After Dark steps failed (timeouts waiting for elements, and
+# /after-dark no longer answering not-found to a stranger), so each suite needs its steps brought up to date with the
+# app first, as scripts/e2e.mjs was on 2026-11-21. Once they are green for a while, the same jobs can move into ci.yml
+# and become required.
 name: Browser suites
 
 on:
   schedule:
     - cron: "41 7 * * 1"
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/browser-suites.yml
-      - scripts/e2e-companion-plan.mjs
-      - scripts/e2e-after-dark.mjs
 
 concurrency:
   group: browser-suites-${{ github.ref }}
