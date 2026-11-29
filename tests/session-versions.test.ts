@@ -117,6 +117,19 @@ describe("a session token", () => {
     await refreshSessionVersions(t.db, now + 122_000);
     expect(knownSessionVersion(id)).toBe(3);
   });
+
+  it("tries again on the next request when a load fails, instead of trusting nothing for a minute", async () => {
+    const id = crypto.randomUUID();
+    const old = token(sess(id));
+    await t.db.query(`insert into session_versions (user_id, version) values ($1, 2)`, [id]);
+    const now = Date.now();
+    const broken = { ...t.db, query: async () => { throw new Error("connection refused"); } } as unknown as typeof t.db;
+    await expect(refreshSessionVersions(broken, now)).rejects.toThrow("connection refused");
+    expect(verifySession(old)).not.toBeNull(); // nothing loaded yet
+    await refreshSessionVersions(t.db, now + 1_000); // a second later, not a minute
+    expect(knownSessionVersion(id)).toBe(2);
+    expect(verifySession(old)).toBeNull();
+  });
 });
 
 describe("ending sessions", () => {
