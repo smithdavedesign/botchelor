@@ -16912,14 +16912,14 @@ button.tn-side:hover:not(:disabled), .tn-side.mine { border-color: currentColor;
 }
 .badge-flair-winner,
 .badge-flair-golden {
-  background: color-mix(in srgb, #d4a017 22%, var(--card));
-  color: var(--ink);
+  background: var(--medal-gold);
+  color: var(--medal-gold-ink);
   font-weight: 600;
 }
 .badge-flair-finalist,
 .badge-flair-peoples_rose {
-  background: color-mix(in srgb, #9aa4b2 24%, var(--card));
-  color: var(--ink);
+  background: var(--medal-silver);
+  color: var(--medal-silver-ink);
 }
 .badge-flair-lead {
   background: color-mix(in srgb, var(--accent) 18%, var(--card));
