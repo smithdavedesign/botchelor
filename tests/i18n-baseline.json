@@ -237,7 +237,7 @@
   "app/seasons/[slug]/FantasyLeague.tsx": 19,
   "app/seasons/[slug]/SeasonLive.tsx": 39,
   "app/seasons/[slug]/page.tsx": 37,
-  "app/seasons/page.tsx": 16,
+  "app/seasons/page.tsx": 7,
   "app/seasons/season-poster.tsx": 4,
   "app/ship/ShipForm.tsx": 4,
   "app/ship/[a]/[b]/page.tsx": 20,

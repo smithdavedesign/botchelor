@@ -16904,3 +16904,36 @@ button.tn-side:hover:not(:disabled), .tn-side.mine { border-color: currentColor;
 .market-claims, .market-tips { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .club-form label { display: grid; gap: 0.25rem; }
 .club-members { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+
+/* Show flair (app/CastFlair.tsx, lib/show-flair.ts): what a character did on a closed season. Winners and golden
+   couples in gold, finalists in silver, the rest the quiet badge. */
+.badge-flair {
+  white-space: nowrap;
+}
+.badge-flair-winner,
+.badge-flair-golden {
+  background: color-mix(in srgb, #d4a017 22%, var(--card));
+  color: var(--ink);
+  font-weight: 600;
+}
+.badge-flair-finalist,
+.badge-flair-peoples_rose {
+  background: color-mix(in srgb, #9aa4b2 24%, var(--card));
+  color: var(--ink);
+}
+.badge-flair-lead {
+  background: color-mix(in srgb, var(--accent) 18%, var(--card));
+  color: var(--accent-text);
+}
+a.badge-flair {
+  text-decoration: none;
+}
+.season-live-flair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+}
+.season-live-flair .badge {
+  margin-left: 0;
+}

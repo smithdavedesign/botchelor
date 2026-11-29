@@ -14,6 +14,19 @@ import PremiereCountdown from "../PremiereCountdown";
 import SeasonLeadFace from "../SeasonLeadFace";
 import FantasyLeague from "./FantasyLeague";
 import { premiereLabel } from "../season-visuals";
+import CastFlair from "@/app/CastFlair";
+import type { Flair } from "@/lib/show-flair";
+
+/** A returning character's flair, in the viewer's language (app/CastFlair.tsx). */
+async function Flairs({ flair }: { flair: Flair[] | undefined }) {
+  if (!flair?.length) return null;
+  const t = await getT();
+  return (
+    <span className="season-live-flair">
+      <CastFlair flair={flair} t={t} />
+    </span>
+  );
+}
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
@@ -60,7 +73,7 @@ function suitorLine(s: SuitorCard, lead: string): string {
 }
 
 /** Preseason once the producers have picked the suitors (lib/season-cast.ts suitorQueue): who the 1st will cast. */
-async function PickedSuitors({ cast, leadShort }: { cast: SuitorCard[]; leadShort: string }) {
+async function PickedSuitors({ cast, leadShort, flair }: { cast: SuitorCard[]; leadShort: string; flair: ReadonlyMap<string, Flair[]> }) {
   const t = await getT();
   return (
     <>
@@ -74,6 +87,7 @@ async function PickedSuitors({ cast, leadShort }: { cast: SuitorCard[]; leadShor
                 <strong>{s.name}</strong>
               </Link>
               <span className="muted small">{t("Dates {name} from the 1st", { name: leadShort })}</span>
+              <Flairs flair={flair.get(s.id)} />
             </span>
           </li>
         ))}
@@ -107,7 +121,7 @@ function ScheduleWhen({ line }: { line: ScheduleLine }) {
  * line on how the month differs from the others. Phone first: the hero is short, so the first date is on the first
  * screen at 390 px. Every part with nothing to show is left out, never an empty box.
  */
-export default function SeasonLive({ data }: { data: SeasonLiveData }) {
+export default function SeasonLive({ data, flair = new Map() }: { data: SeasonLiveData; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]> }) {
   const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea } = data;
   const leadShort = lead?.short ?? "the lead";
   return (
@@ -196,6 +210,7 @@ export default function SeasonLive({ data }: { data: SeasonLiveData }) {
                 <h2 id="season-lead-head">
                   <Link href={`/characters/${lead.id}`}>{lead.name}</Link>
                 </h2>
+                <Flairs flair={flair.get(lead.id)} />
                 <p>{lead.bio}</p>
                 {lead.wants && (
                   <p className="small">
@@ -218,7 +233,7 @@ export default function SeasonLive({ data }: { data: SeasonLiveData }) {
         <section className="card season-live-suitors" aria-labelledby="season-suitors-head">
           <p className="kicker">The suitors</p>
           {casting && casting.cast.length > 0 ? (
-            <PickedSuitors cast={casting.cast} leadShort={leadShort} />
+            <PickedSuitors cast={casting.cast} leadShort={leadShort} flair={flair} />
           ) : casting ? (
             <>
               <h2 id="season-suitors-head">Casting is open: {countWord(casting.places)} places, the audience votes</h2>
@@ -261,6 +276,7 @@ export default function SeasonLive({ data }: { data: SeasonLiveData }) {
                           <strong>{s.name}</strong>
                         </Link>
                         <span className="muted small">{suitorLine(s, leadShort)}</span>
+                        <Flairs flair={flair.get(s.id)} />
                       </span>
                     </li>
                   ))}

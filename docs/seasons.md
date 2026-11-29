@@ -586,3 +586,18 @@ neither has two dates in November: November's finale names nobody.
 **Tests.** `tests/season-finale.test.ts`: the rule (who qualifies, the order, the seeded draw, taken characters), a
 finale with nobody, the row written once, the stage and the notice after it, a wedding only at a later finale, and the
 switch.
+
+## Flair and the round-up (2026-11-29)
+
+Before Season 3, so a visitor knows who's who (David: "tags and flair for previous winners, contenders, which season").
+
+- **Flair** (`lib/show-flair.ts`, `app/CastFlair.tsx`): chips like "🌹 Season 2 winner", "🥈 Season 2 finalist", "🏆 Season 1
+  golden couple", "Season 2 contender", "Season 1 cast" and "2 seasons on the show", derived from the credits read
+  (`lib/profile/credits.ts`), so there's no new state. They show on the `/characters` cards (two at most, one per
+  season), the character page header (four, each linked to its season, standing in for the old closed-season suitor
+  badges) and the lead and suitors on a live season page. **Only closed seasons give flair**: a running season's
+  roses, runner-up or awards never become a chip, so nothing spoils the season on air. `CHARACTER_CREDITS=0` hides it.
+- **The round-up** (`/seasons`, `lib/season-roundup.ts`): each closed season shows its lead, its cast's faces, its
+  numbers and "Start here" (three of the finale's dates to rewatch, by who and where). The ending (the final rose, the
+  golden couple, the other awards and the "Previously on" narrative, which names the couple) sits in a
+  "Reveal the ending" fold. Everything comes from the frozen finale, so there's no read of its own.

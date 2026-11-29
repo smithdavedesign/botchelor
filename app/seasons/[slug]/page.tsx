@@ -22,6 +22,9 @@ import { PoolBoardList } from "@/app/SeasonPool";
 import { freezeSeasonPool, poolBoard } from "@/lib/season-pool";
 import { heroVenue, venueIdForPlace } from "../season-visuals";
 import SeasonLive from "./SeasonLive";
+import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
+import { flairById, type Flair } from "@/lib/show-flair";
+import { soft } from "@/lib/soft";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +77,13 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   const db = await getDb();
   const live = await liveSeasonFormat(db, id).catch(() => null);
   if (live) {
-    if (seasonPageLiveOn()) return <SeasonLive data={await loadSeasonLive(db, id, live.phase, live.def)} />;
+    if (seasonPageLiveOn()) {
+      const data = await loadSeasonLive(db, id, live.phase, live.def);
+      // Who's back from an earlier season, and what they won there (lib/show-flair.ts): closed seasons only, never this one.
+      const ids = [data.lead?.id, ...(data.suitors ?? []).map((s) => s.id), ...(data.casting?.cast ?? []).map((s) => s.id)].filter((x): x is string => !!x);
+      const flair = ids.length && characterCreditsOn() ? flairById(await characterCredits(db, ids).catch(soft("season-page:flair", new Map()))) : new Map<string, Flair[]>();
+      return <SeasonLive data={data} flair={flair} />;
+    }
     if (live.phase === "preseason") redirect(`/casting${await queryOf(searchParams)}`);
   }
   const result = await getSeasonRecap(db, id);

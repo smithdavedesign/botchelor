@@ -1408,3 +1408,59 @@ main:has(> .week-recap) {
     top: 5.5rem;
   }
 }
+/* The round-up (app/seasons/page.tsx RoundUp, lib/season-roundup.ts): a season to catch up on, its ending folded. */
+.season-roundup-lede {
+  margin-top: calc(-1 * var(--space-2));
+}
+.season-roundup-list {
+  gap: var(--space-4);
+}
+.season-roundup-lead {
+  margin: 0;
+  font-weight: 600;
+}
+.season-roundup-faces {
+  margin: var(--space-1) 0 0;
+}
+.season-roundup-start .season-index-eyebrow {
+  margin-bottom: 0.2rem;
+}
+.season-roundup-dates {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.season-roundup-dates li {
+  margin: 0.15rem 0;
+}
+.season-roundup-ending {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.season-roundup-ending > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.season-roundup-ending[open] > summary {
+  margin-bottom: var(--space-2);
+}
+.season-roundup-awards {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.season-roundup-awards li {
+  margin: 0.2rem 0;
+}
+.season-roundup-previously {
+  margin: var(--space-2) 0 0;
+  font-style: italic;
+}
+.season-roundup-cta {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .season-roundup-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
