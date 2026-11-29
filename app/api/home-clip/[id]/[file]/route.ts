@@ -22,12 +22,16 @@ export async function GET(req: Request, ctx: Ctx) {
   const found = await homeClipFile(await getDb(), id, which);
   if (!found) return new Response("Not found", { status: 404 });
   const store = found.key ? objectStore() : null;
-  if (store && found.key) {
+  // The loop and its poster play on nearly every first visit, so they're sent from here, where the CDN in front of the
+  // app keeps them (as it does /api/assets): a redirect sent every browser to the store, whose free plan caps a month's
+  // transfer at 4.5 GB, and a launch-day crowd would have spent it (2026-11-29). The whole cut stays a redirect.
+  let bytes = found.bytes;
+  if (store && found.key && which !== "cut") bytes = (await store.get(found.key).catch(() => null)) ?? null;
+  if (store && found.key && !bytes) {
     const link = await store.presign(found.key);
     // Kept no longer than the link is handed out for (lib/object-store.ts LINK_WINDOW_MS), so a kept redirect never points at a dead one.
     return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `public, max-age=${Math.min(3600, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
   }
-  const bytes = found.bytes;
   if (!bytes) return new Response("Not found", { status: 404 });
   const base = { "content-type": found.mime, "cache-control": CACHE, "accept-ranges": "bytes", "x-robots-tag": "noindex", ...AI_HEADERS };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
