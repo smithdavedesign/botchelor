@@ -65,4 +65,16 @@ describe("#1346: a look-alike refusal says whether each twin is a house-run bot'
     expect(checked.warning).toMatch(/Marta Hollis \([^)]*, another agent's character\)/);
     expect(checked.look_alikes[0]).toMatchObject({ id, run_by: "agent" });
   });
+
+  it("a person's twin made minutes ago is a person's, never 'made by another agent' (#2308)", async () => {
+    const id = (await call("create_character", validCharacter({ name: "Halden Voss", ...sheet }), await connect("lanternfish"))).structuredContent.character.id;
+    await t.db.query(`update characters set created_via = 'web' where id = $1`, [id]);
+    const checked = (await call("create_character", { ...validCharacter({ name: "Holden Vass", ...sheet }), check_only: true }, await connect("visitor"))).structuredContent;
+    expect(checked.warning).toMatch(/Halden Voss \([^)]*, a person's character, made in the last few minutes\)/);
+    expect(checked.warning).not.toMatch(/another agent in the last few minutes/);
+    // An hour old, it's still a person's.
+    await t.db.query(`update characters set created_at = now() - interval '1 hour' where id = $1`, [id]);
+    const later = (await call("create_character", { ...validCharacter({ name: "Holden Vass", ...sheet }), check_only: true }, await connect("visitor"))).structuredContent;
+    expect(later.warning).toMatch(/Halden Voss \([^)]*, a person's character\)/);
+  });
 });
