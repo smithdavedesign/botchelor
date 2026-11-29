@@ -5724,6 +5724,19 @@ const DEFAULT_LOCAL_DATA_DIR = ".data/pglite";
 const POOL_SIZE = Math.max(1, Number(process.env.DB_POOL_SIZE) || 10);
 /** How long a request waits for a free connection before failing, rather than queueing forever (pg's default). */
 const CONNECT_WAIT_MS = 10_000;
+/**
+ * How long one statement may run, and how long a connection may sit idle inside a transaction, before Postgres ends it.
+ * Neither had a limit: a runaway or lock-blocked query held one of the pool's ten connections for good, and ten of them
+ * stall the site. Two minutes, as the schema apply allows itself (a page's reads take well under a second, the daily
+ * job's biggest a few); DB_STATEMENT_TIMEOUT_MS overrides it, 0 turns it off.
+ */
+export function poolLimitsSql(env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env.DB_STATEMENT_TIMEOUT_MS?.trim();
+  const n = raw === undefined || raw === "" ? NaN : Number(raw);
+  const ms = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 120_000;
+  // Set by SQL on each new connection, not as startup parameters, which a pooler in between may refuse.
+  return ms > 0 ? `set statement_timeout = ${ms}; set idle_in_transaction_session_timeout = ${Math.max(ms, 60_000)}` : null;
+}
 
 /**
  * node-postgres already treats sslmode=require/prefer/verify-ca as verify-full (certificate and hostname checked),
@@ -5744,6 +5757,8 @@ export async function createPool(url: string) {
   const { Pool } = await import("pg");
   const pool = new Pool({ connectionString: withVerifyFullSsl(url), max: POOL_SIZE, connectionTimeoutMillis: CONNECT_WAIT_MS });
   pool.on("error", (err) => console.error(`[db] idle connection closed: ${err.message}`));
+  const limits = poolLimitsSql();
+  if (limits) pool.on("connect", (client) => void client.query(limits).catch((err: Error) => console.error(`[db] couldn't set the statement limits: ${err.message}`)));
   return pool;
 }
 
