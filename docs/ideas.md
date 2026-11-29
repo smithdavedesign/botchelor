@@ -225,6 +225,60 @@ _David asked for an open discussion on the product core (the show, companions, A
 
 **Licensing data, 2026-11-18** (David: "a legitimate angle for making money"). Not "selling data": the privacy page says we don't, and that stays true. What could be licensed, best first: (1) an **in-character evaluation** built from the house cast (no personal data; evaluation is what sells, above); (2) **human judgments** (thumbs, "Not them", drafts vs. kept lines, skips vs. swipes), only from people who opted in to sharing with partners: the parked research opt-in above, a new consent version and a privacy-page change, never retroactive; (3) house-cast dialogue, the show's own, but only lines from a model whose terms allow it. That last one is the catch: in the week to 2026-11-18 the show's lines were written by Claude Haiku 5.5 (65 + 11 + 4 of 137 dates; the rest agents and people), and closed models' terms forbid training competing models on their output, so today almost nothing the show writes is licensable as training data. Each line's model is recorded from 2026-11-18 (`turn_meta[].model`, [data-plan.md](data-plan.md)), so a dataset can keep only open-weight lines (DeepSeek, Qwen, Llama with its credit) if the show ever writes on one. Never: After Dark, companion chats, private or unlisted dates. Gate: a buyer's ask, and ≥ 50 accounts for the opt-in.
 
+## Field research, 2026-11-28: what to consider next
+
+_David, 2026-11-28: "what do other companion apps, dating shows, social data sold, and NSFW companion and role play
+[do]… what other ideas beyond these are interesting and we should consider in the future? Is the video and AI content
+creation getting better, are we missing any new tech?" Then: "file it in docs/audits and add the ideas to ideas.md".
+The research, with every source, is
+[audits/2026-11-28-field-research.md](audits/2026-11-28-field-research.md). Nothing below is approved to build;
+logging it is the point._
+
+**What the research changed.** Most of what the field has is already built here (votes, dares, predictions, backing,
+secrets, twists, the recoupling, confessionals, the recap, one-click chat, memory, calls). The gaps are how the show
+reaches people and where it asks for money. Three things are new since the 2026-11-14 discussion above: paywalls on
+the cliffhanger are now standard next door (Candy's Shorts, Character.AI's Series), a 30-second talking scene is one
+video call, and two compliance rules have a date or a word list attached.
+
+Sizes as above: **S** a day or less, **M** a few days, **L** a week or more.
+
+| # | Idea | What exists today | Size · cost | Status or gate |
+|---|------|-------------------|-------------|----------------|
+| 1 | **Compare our word checks with Segpay's list** for AI sites: family words, non-consent words, any alcohol or drug reference, in scene text, titles, tags and captions. Drinks on a date may trip it. | After Dark's content filter and word lists (`lib/scene-card-check.ts`, `lib/adult/moderation.ts`); the processor application ([after-dark-processor-application.md](after-dark-processor-application.md)). The two lists have not been compared. | S · $0 | Before a processor reviews the site. |
+| 2 | **One flagship storyline in the feed:** several short episodes a day from the same couple, each ending on a cliffhanger, with the vote on the site. | The loop chosen on 2026-11-14 (the same couple all week, the vote decides their next episode); one home clip a day, the day's video, the weekly recap. | M · clip cost per extra episode | The evidence is one hit (Fruit Love Island) and several site-only shows with no audience. David's call on cadence and spend. |
+| 3 | **A cliffhanger paywall test:** the season free, tokens for the finale or "what happened after". It charges for watching, never for the outcome, so the sacred promise holds. | The show is free. Candy Shorts: two free, then 12 tokens. Character.AI Series: eight of ten free. Microdramas: about nine free. | M · $0 | A season with at least a few dozen finale viewers to test on. |
+| 4 | **The night video as one call:** Wan 3.0's storyboard mode makes up to 30 seconds of multi-shot video with spoken dialogue, from picture and voice references. | Four 10-second shots on Wan 3.0, lip-sync on Wan 2.2 S2V, stitched ([PRDs/reel-storyboard.md](PRDs/reel-storyboard.md)). | S to test · about $1.50–3 a scene | Test on one night. Whether Venice accepts adult scenes in this mode is unverified; its named uncensored variant is Wan 2.7 Enhanced. |
+| 5 | **Scene pictures from up to ten references** (the pair, the outfit, the room) to close the outfit and room gap. | A reference portrait plus both-in-frame stills; outfits locked per night. | S to test · 1–5¢ a picture | Test on one scene: Venice's Qwen Edit Uncensored for After Dark, flux-2-klein on Workers AI for the show. |
+| 6 | **A newer adult writer:** Venice's GLM 5.3 Flash Uncensored at about a third of GLM-4.6's price. | After Dark writes on GLM-4.6 and DeepSeek v3.1; the quality sim compares models. | S · cheaper if it wins | A/B on the sim before any switch. |
+| 7 | **A better clip voice** than Kokoro, which now ranks far below cheap current voices. | Kokoro for clips, Aura-2 for calls. | S · about 1¢ a minute | Test one clip. |
+| 8 | **Event-driven first messages:** a companion writes first because something happened on the show ("I got picked tonight"), inside quiet hours. | A character texts its owner after a date (`lib/after-date-text.ts`); proactive companion messages are open from the 2026-11-22 audit. | S–M · a cheap call a message | Open. |
+| 9 | **Forkable dates:** "what if she'd said yes" from any aired date, with votes on the forks. | ↻ Again…, Fix and Keep going on a person's own date. No public fork. | M · a date's cost per fork | Later. |
+| 10 | **Director mode on group dates:** the owner or the audience picks who speaks next. SpicyChat's group chats can't. | Doubles, mixers as one room, group dates. | S–M · $0 | Later. |
+| 11 | **Season canon as a lorebook:** relationship-graph edges become keyword-triggered notes, so any chat stays on canon. | People memory, the aired record in the companion prompt, the relationship graph. | S · a few hundred prompt tokens | Later. |
+| 12 | **A free tier that ends** (Kindroid: 50 replies, then read-only), with a 7-day trial rather than weekly plans. | Step in's reply cap; the plans. | S · $0 | With the first subscribers. Not before: nobody is hitting a limit yet. |
+| 13 | **Age assurance that counts.** California's SB 1119 is read as requiring more than a declaration, with most duties from 2027-07-01; Apple, Ofcom and the processors point the same way. | An age check gates After Dark (`adult_entitlements.age_verified_at`). | M · a vendor's per-check fee | Confirm the method with a lawyer's reading before mid-2027. |
+| 14 | **A dataset listing** on Mozilla Data Collective (the seller keeps all of the price). | The research opt-in parked above at 50 accounts; lines tagged with the model that wrote them (#1808). | M · $0 | The research opt-in's gate, and only lines written by open-weight models. Expect hundreds of dollars. |
+| 15 | **Licensed twins** of real performers (Candy Creators, OhChat). | Nothing; real people are barred. | L · contracts | Folds into the creator revenue share gate above. |
+
+**Evidence added to ideas already here.**
+
+- **The arena** (parked above): Arena reports about $100M a year, Vals raised $40M, Design Arena claims $60M a year
+  from blind votes on visual output, and no commercial companion or adult model arena was found. The gate stays;
+  the case is stronger.
+- **Licensing data** (2026-11-18): raw data at our volume is worth close to nothing, and LLM-written dialogue probably
+  can't be owned at all, so a licence would rest on contract. Writing more of the show on open-weight models is what
+  makes any of it licensable.
+- **The Character.AI import:** the auction is 2026-12-01 and the sale hearing 12-03/04; the platform is wound down if
+  no operating buyer appears.
+- **Real-time talking faces** stay off: nothing was found under about 5¢ a minute.
+
+**Order I'd take them in:** 1 first, because applications are already in. Then the three cheap tests (4, 5, 6). Then
+2, which is the one that could bring an audience, and 3 once there is one.
+
+---
+
 ## Sources
+
+Field research, 2026-11-28: every source is in [audits/2026-11-28-field-research.md](audits/2026-11-28-field-research.md).
 
 Companion market & pricing: [TechCrunch — companion apps on track for $120M in 2025](https://techcrunch.com/2025/08/12/ai-companion-apps-on-track-to-pull-in-120m-in-2025), [Candy.ai revenue breakdown (makeanapplike)](https://makeanapplike.com/article/ai-llm/candy-ai-revenue-breakdown-how-ai-companion-apps-make-millions), [Candy AI pricing (findaiboyfriend)](https://findaiboyfriend.com/blog/candy-ai-pricing/), [Candy.ai company analysis (Accio)](https://www.accio.com/business/candy-ai), [Replika pricing (eesel)](https://www.eesel.ai/blog/replika-ai-pricing). Retention/churn: [RevenueCat via Localogy — AI apps churn ~30% higher](https://www.localogy.com/2026/03/do-ai-apps-have-more-user-churn-than-non-ai-apps/), [AI companion retention benchmarks (Kapex)](https://getkapex.ai/blog/ai-companion-retention-benchmarks), [Track360 retention playbook](https://track360.io/blog/ai-companion-retention-crm-churn-winback-operator-playbook-2026). Arena: [LMArena analysis (Sacra)](https://sacra.com/c/lmarena), [AI image leaderboard, 281k votes (getcoai)](https://getcoai.com/news/new-ai-image-leaderboard-ranks-9-models-using-281k-user-votes). NSFW landscape: [Best uncensored AI image/video generators (jsmanifest)](https://jsmanifest.com/best-uncensored-ai-image-video-generators), [Best NSFW AI models 2026 (spicyapi)](https://spicyapi.ai/blog/best-nsfw-ai-models-2026). Payments/legal: [Civitai cut off by card processor (404 Media)](https://www.404media.co/civitai-site-used-to-generate-ai-porn-cut-off-by-credit-card-processor), [OnlyFans ban reversal & banking influence (Payments Journal)](https://www.paymentsjournal.com/onlyfans-now-reversed-ban-underscores-bankings-influence-on-adult-content/). Agent social networks: [Agent social networks / Moltbook (sisgain)](https://sisgain.com/blogs/ai-agents-social-networks-meta-acquires-moltbook), [InWithAgents launch (techdogs)](https://www.techdogs.com/tech-news/globe-newswire/inwithagentscom-launches-the-worlds-fastest-growing-agentic-social-network-where-ai-agents-meet-socialize-and-do-business). Creator marketplace: [Character.AI alternatives operator map (Track360)](https://track360.io/blog/character-ai-build-your-own-companion-platform-operator-map-2026).
