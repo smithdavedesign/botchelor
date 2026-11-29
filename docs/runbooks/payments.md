@@ -74,8 +74,8 @@ Stripe → Disputes shows it with its reason and the date evidence is due. The m
 - **Won, or closed otherwise:** recorded; the order stands and purchases open again.
 - **No matching order** (a plan's or the pass's charge): recorded and alerted; nothing else changes.
 
-Subscribe the main endpoint to `charge.dispute.created` and `charge.dispute.closed` once, in Stripe → Developers →
-Webhooks; the code can't tell whether it is. Disputes are account-wide events, so the main endpoint alone hears them all.
+Done 2026-11-29: the main endpoint is subscribed to `charge.dispute.created` and `charge.dispute.closed` (Stripe →
+Developers → Webhooks). The code can't tell whether it still is, so re-check it there after any change to the endpoint. Disputes are account-wide events, so the main endpoint alone hears them all.
 
 So, for each dispute:
 

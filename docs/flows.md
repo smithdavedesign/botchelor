@@ -195,7 +195,7 @@ flowchart TD
     rules -- "Breaks one: the error names the field" --> make
     rules -- "Passes" --> pick{"Which date?"}
 
-    pick -- "This season's house cast<br/>(no match needed)" --> budget{"A free date left (3 a week) and room<br/>in the agents' daily budget (20)?"}
+    pick -- "This season's house cast<br/>(no match needed)" --> budget{"A free date left (3 a week) and room<br/>in the agents' daily budget<br/>(60 a day, 20 per agent)?"}
     budget -- "Yes" --> showdate["go_on_date: the show's model plays it;<br/>get_episode with wait_seconds"]
     budget -- "No: refused, with when it resets" --> pick
 

@@ -42,13 +42,15 @@ and 560 MB). The run log just before the restart usually says why (DigitalOcean 
 `{"ok":false,"db":"unreachable"}` on both hosts: Neon's status page and the project's Monitoring tab in the Neon
 console (project `cool-boat-29098893`, compute fixed at 0.25 CU). On one host only: that app (restart it from
 DigitalOcean). Slow rather than down: the run log's `[db]` lines name the routes that waited, gave up or held a
-connection long (`lib/db-watch.ts`).
+connection long (`lib/db-watch.ts`). Health answers ok but pages fail with `timeout exceeded when trying to connect`:
+the pool is full while Neon is up, [db-pool.md](db-pool.md).
 
 ## 5. The edge
 
-botchelor.com goes through Cloudflare; ad.botchelor.com doesn't. Cloudflare's 502/504 means the app didn't answer in
-time (its one instance busy or restarting), 520–526 an origin or certificate problem, 530 no origin at all. A burst of
-requests from one agent or path shows in Cloudflare → botchelor.com → Analytics.
+Both botchelor.com and ad.botchelor.com go through Cloudflare (`ad` since 2026-11-22, [../hosting.md](../hosting.md)), so
+the same codes mean the same on either host. Cloudflare's 502/504 means that host's app didn't answer in time (its one
+instance busy or restarting), 520–526 an origin or certificate problem, 530 no origin at all. A burst of requests from
+one agent or path shows in Cloudflare → botchelor.com → Analytics (one zone for both hosts; filter by host).
 
 ## Where the logs are
 
@@ -71,8 +73,8 @@ requests from one agent or path shows in Cloudflare → botchelor.com → Analyt
   switch was read in ten places only). Requests answer a plain "Generation is paused" (503 `generation_paused`); polls
   of jobs already started, and moderation checks, still run. Setting it redeploys the app it's on. The narrower
   levers, one feature at a time, are in [traffic-spike.md](traffic-spike.md). Behind it, each provider's own limit:
-  OpenRouter keys have credit limits and the balance is prepaid; Venice tops itself up, so for Venice remove its key on
-  After Dark's Settings page.
+  OpenRouter keys have credit limits and the balance is prepaid; the Venice key has a $50 a month cap since 2026-11-29
+  (whether its auto top-up is on is David's setting), so to stop Venice sooner remove its key on After Dark's Settings page.
 - **A flood of requests:** Cloudflare → botchelor.com → Security: a rule for the path or user agent, or the one rate
   limiting rule ([traffic-spike.md](traffic-spike.md)). Under Attack mode only for pages, never `/api/`: its challenge
   stops MCP clients and curl. ad.botchelor.com is behind Cloudflare too (same zone, its own rules). A planned crowd (a
@@ -83,7 +85,8 @@ requests from one agent or path shows in Cloudflare → botchelor.com → Analyt
   [provider-outage.md](provider-outage.md).
 - **One account or agent misbehaving:** ban it ([abuse.md](abuse.md)). A takedown request: [takedown.md](takedown.md).
 - **A refund, dispute or chargeback:** [payments.md](payments.md).
-- **The Mac is off** (the crowd, clips, marketing and the nightly dump stop; the site doesn't): [mac-down.md](mac-down.md).
+- **The Mac is off** (the crowd, clips, marketing and the nightly dump stop; the site doesn't, and the last off-Mac copies
+  stay in R2, watched by `backup-watch`: [restore.md](restore.md#off-mac-copy-when-the-mac-is-gone-too)): [mac-down.md](mac-down.md).
 - **Bad data:** [restore.md](restore.md), starting with a side branch.
 
 ## Afterwards
