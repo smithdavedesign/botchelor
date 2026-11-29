@@ -369,8 +369,11 @@ describe("the webhook", () => {
     // The first invoice (subscription_create) isn't a renewal.
     await send({ id: "evt_f", type: "invoice.paid", data: { object: { id: "in_0", billing_reason: "subscription_create", subscription: "sub_2" } } });
     expect((await planState(t.db, me.id, "companion")).status).toBe("lapsed");
+    // A cycle invoice delivered late, after the subscription was deleted, doesn't switch the plan back on.
+    await send({ id: "evt_late", type: "invoice.paid", data: { object: { id: "in_2", billing_reason: "subscription_cycle", subscription: "sub_2", lines: { data: [{ period: { end: next + 2_592_000 } }] } } } });
+    expect((await planState(t.db, me.id, "companion")).status).toBe("lapsed");
     const outcomes = (await t.db.query<{ outcome: string }>(`select outcome from plan_events order by received_at, event_id`)).rows.map((r) => r.outcome);
-    expect(outcomes.sort()).toEqual(["cancel", "expiry", "ignored", "rebill", "resume"].sort());
+    expect(outcomes.sort()).toEqual(["cancel", "expiry", "ignored", "rebill", "rebill", "resume"].sort());
   });
 
   it("reads both API versions' fields", () => {
