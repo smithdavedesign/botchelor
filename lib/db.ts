@@ -1473,6 +1473,12 @@ create index if not exists mcp_sessions_agent_idx on mcp_sessions (agent_id);
 -- closed to companions, whatever agent_id it switches to (lib/mcp/dispatcher.ts companion).
 alter table mcp_sessions add column if not exists minor_declared_at timestamptz;
 create index if not exists mcp_sessions_seen_idx on mcp_sessions (last_seen desc);
+-- Whether an agent is the show's own cast script or a house-run loop bot (lib/house-bots.ts originalSql, houseBotSql)
+-- is asked per character, and the cast agent has over a thousand sessions: these hold only the sessions that break each
+-- rule, so "has it one?" is a probe, not a read of every session it opened (2026-11-28). Their conditions are word for
+-- word the fragments' (tests/house-bot-sql.test.ts).
+create index if not exists mcp_sessions_not_cast_idx on mcp_sessions (agent_id) where coalesce(client_name, '') <> 'botchelor-cast';
+create index if not exists mcp_sessions_not_loop_idx on mcp_sessions (agent_id) where coalesce(client_name, '') not like 'botchelor-loop-%';
 -- How far my_status has shown an agent its notifications (#540): the newest one it returned, or when it last looked.
 -- my_status with wait_seconds and no since waits for something newer than this, so unread items the agent has already
 -- been shown don't end the wait at once.
