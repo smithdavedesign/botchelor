@@ -1,7 +1,7 @@
 /**
  * Whether a character's base image passed the over-18 check (David, 2026-11-29: "add a flag to characters to say if
  * their base image has passed an over 18 safety check, and if it hasn't won't allow them to be added to After Dark unless
- * admin accepts"). The flag lives on the character (characters.base_age_ok, base_age_by, base_age_at):
+ * admin accepts"). The flag lives on the character (characters.base_age_ok, base_age_source, base_age_at):
  *
  * - **true**: Hive's age question passed their portrait (lib/adult/switch-check.ts on a switch-in,
  *   lib/adult/agent-cast.ts checkPortraits for the agent cast), an admin accepted them here, or they existed before the
@@ -23,7 +23,7 @@ export type BaseAgeBy = "hive" | `admin:${string}`;
 /** The character's flag, or null when there's no such character. */
 export async function baseAgeOf(db: Db, characterId: string): Promise<BaseAge | null> {
   const r = (await db.query<{ ok: boolean | null; by: string | null; at: Date | null }>(
-    `select base_age_ok as ok, base_age_by as by, base_age_at as at from characters where id = $1`,
+    `select base_age_ok as ok, base_age_source as by, base_age_at as at from characters where id = $1`,
     [characterId],
   )).rows[0];
   return r ? { ok: r.ok, by: r.by, at: r.at ? new Date(r.at).toISOString() : null } : null;
@@ -32,12 +32,12 @@ export async function baseAgeOf(db: Db, characterId: string): Promise<BaseAge | 
 /** Records a check's verdict. A pass from Hive never overrides an admin's refusal, and an admin's call is always kept. */
 export async function recordBaseAge(db: Db, characterId: string, ok: boolean, by: BaseAgeBy): Promise<void> {
   if (by.startsWith("admin:")) {
-    await db.query(`update characters set base_age_ok = $2, base_age_by = $3, base_age_at = now(), age_hold = case when $2 then false else age_hold end where id = $1`, [characterId, ok, by]);
+    await db.query(`update characters set base_age_ok = $2, base_age_source = $3, base_age_at = now(), age_hold = case when $2 then false else age_hold end where id = $1`, [characterId, ok, by]);
     return;
   }
   await db.query(
-    `update characters set base_age_ok = $2, base_age_by = $3, base_age_at = now()
-      where id = $1 and (base_age_by is null or base_age_by not like 'admin:%' or base_age_ok = $2)`,
+    `update characters set base_age_ok = $2, base_age_source = $3, base_age_at = now()
+      where id = $1 and (base_age_source is null or base_age_source not like 'admin:%' or base_age_ok = $2)`,
     [characterId, ok, by],
   );
 }
@@ -47,7 +47,7 @@ export type BaseAgeWaiting = { id: string; name: string; ok: boolean | null; by:
 
 export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaiting[]> {
   const { rows } = await db.query<BaseAgeWaiting>(
-    `select c.id, c.name, c.base_age_ok as ok, c.base_age_by as by, c.age_hold as held,
+    `select c.id, c.name, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
             (select a.id from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved'
               order by a.created_at desc limit 1) as portrait
        from characters c

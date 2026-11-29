@@ -135,7 +135,7 @@ describe("switching a character into After Dark", () => {
     expect((await t.db.query(`select 1 from adult_switch_checks where character_id = $1`, [c])).rows).toHaveLength(0);
     expect((await post(c)).status).toBe(200);
     // A portrait that passed Hive is the base image's over-18 pass (lib/adult/base-age.ts).
-    expect((await t.db.query(`select base_age_ok, base_age_by from characters where id = $1`, [c])).rows[0]).toEqual({ base_age_ok: true, base_age_by: "hive" });
+    expect((await t.db.query(`select base_age_ok, base_age_source from characters where id = $1`, [c])).rows[0]).toEqual({ base_age_ok: true, base_age_source: "hive" });
     // No portrait, so no base image passed the over-18 check: an admin has to accept them (David, 2026-11-29).
     const bare = await character(owner, "Tam Ochre", { portrait: false });
     const waits = await post(bare);

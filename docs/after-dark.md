@@ -4936,7 +4936,7 @@ child or a teen are never imported.
 ## The base image's over-18 flag (2026-11-29)
 
 David: "add a flag to characters to say if their base image has passed an over 18 safety check, and if it hasn't won't
-allow them to be added to After Dark unless admin accepts." `characters.base_age_ok` (with `base_age_by`, `base_age_at`;
+allow them to be added to After Dark unless admin accepts." `characters.base_age_ok` (with `base_age_source`, `base_age_at`;
 `lib/adult/base-age.ts`): true when Hive's age question passed their portrait (the switch-in check, the agent cast's
 `checkPortraits`), when an admin accepted them, or `backfill` for characters made before the flag (David: "the existing
 characters should all have a pass already"); false when the check said they could be under 18; null when never checked.

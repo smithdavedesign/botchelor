@@ -87,7 +87,7 @@ describe("the base image's over-18 flag", () => {
   it("a refused base image keeps them out of After Dark, until an admin accepts them, who and when on record", async () => {
     const { GET, POST: accept } = await import("@/app/api/admin/after-dark/base-age/route");
     const c = await agentCharacter("Wren Hollis");
-    await t.db.query(`update characters set after_dark_open = true, base_age_ok = false, base_age_by = 'hive' where id = $1`, [c.id]);
+    await t.db.query(`update characters set after_dark_open = true, base_age_ok = false, base_age_source = 'hive' where id = $1`, [c.id]);
     expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(false);
     const req = (method: string, body?: unknown) =>
       new Request(`${BASE_URL}/api/admin/after-dark/base-age`, { method, headers: { "content-type": "application/json", "x-frontier-key": PW }, body: body ? JSON.stringify(body) : undefined });
