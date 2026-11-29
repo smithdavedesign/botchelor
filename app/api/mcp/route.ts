@@ -1,5 +1,5 @@
 import { agentBan } from "@/lib/bans";
-import { ApiError, readBodyText, readUserId } from "@/lib/http";
+import { ApiError, platformHostRefusal, readBodyText, readUserId } from "@/lib/http";
 import { handleMcpPost, toolsListResult, type McpContext } from "@/lib/mcp";
 import { attachStream, sseFrame } from "@/lib/mcp-stream";
 import { visitorKey } from "@/lib/limits";
@@ -57,6 +57,9 @@ function tooManySessions(body: unknown, visitor: string | null): Response | null
 }
 
 export async function POST(req: Request): Promise<Response> {
+  // The platform's own address answers only on the real domain, as handle()'s routes do (lib/http.ts).
+  const wrongHost = platformHostRefusal(req);
+  if (wrongHost) return wrongHost;
   let body: unknown;
   try {
     // Read as it streams in, and no further than MAX_BODY_BYTES (lib/http.ts readBodyText).
