@@ -6,7 +6,9 @@
  *
  * English, and text too short to name whose letters are all plain ASCII, costs nothing: the filter alone, as before.
  */
+import { getDb, type Db } from "./db";
 import { detectLanguage, languageName } from "./language";
+import { atLimit, countHit } from "./limits";
 import { getModel, type Model } from "./model";
 import { checkFields, type SafetyResult } from "./safety";
 
@@ -80,8 +82,8 @@ export function faithful(source: string, english: string): boolean {
  * What translating may spend (2026-11-28 audit, SEC-2): each translation is a call to the show's paid model, and nothing
  * capped them, so a script re-saving its own character in Spanish paid one per request, out of the OpenRouter credit the
  * show shares with OpenClaw and LiteLLM. Counted per model call (a cached translation is free): per person where the
- * caller says who (`who`: the character routes, own dates, texts), and across everyone in this process (the show runs
- * one instance; a deploy starts the counts again, so the hour is the cap that holds). Past either, the text is refused
+ * caller says who (`who`: the character routes, own dates, texts), and across everyone. Both are counted in the database
+ * (lib/limits.ts rate_hits), so a deploy or a second instance never starts them again. Past either, the text is refused
  * as unread, the same try-again as a model that's down: nothing unread ever reaches the show.
  * TRANSLATE_PER_HOUR / TRANSLATE_PER_DAY and TRANSLATE_ALL_PER_HOUR / TRANSLATE_ALL_PER_DAY change them.
  */
@@ -105,43 +107,28 @@ export function translateAllLimits(env: Record<string, string | undefined> = pro
   };
 }
 
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-/** When each recent translation was paid for, by key ("all", or the person). */
-const spent = new Map<string, number[]>();
-const SPENT_KEYS_MAX = 5000;
+/** rate_hits buckets: one across everyone (key "all"), one per person. */
+const TRANSLATE_ALL_BUCKET = "translate:all";
+const TRANSLATE_WHO_BUCKET = "translate:who";
 
-function used(key: string, now: number): number[] {
-  const times = (spent.get(key) ?? []).filter((t) => t > now - DAY_MS);
-  // Moved to the end, so the map runs from the person who translated longest ago to the latest.
-  spent.delete(key);
-  spent.set(key, times);
-  return times;
-}
-const over = (times: number[], limits: { perHour: number; perDay: number }, now: number): boolean =>
-  times.length >= limits.perDay || times.filter((t) => t > now - HOUR_MS).length >= limits.perHour;
-
-/** Whether one more translation fits, for `who` and for everyone; when it does, it's counted. */
-export function takeTranslation(who: string | undefined, now = Date.now()): boolean {
-  const all = used("all", now);
-  if (over(all, translateAllLimits(), now)) return false;
-  const mine = who ? used(`who:${who}`, now) : null;
-  if (mine && over(mine, translateLimits(), now)) return false;
-  all.push(now);
-  mine?.push(now);
-  if (spent.size > SPENT_KEYS_MAX) {
-    // The people who haven't translated for longest go first ("all" is never dropped).
-    for (const key of spent.keys()) {
-      if (spent.size <= SPENT_KEYS_MAX) break;
-      if (key !== "all") spent.delete(key);
-    }
+/**
+ * Whether one more translation fits, for `who` and for everyone; when it does, it's counted for both. A person held at
+ * their cap doesn't use up the site's. Only ever in front of a paid model call, so its round trips cost nothing that
+ * matters; a database that can't answer refuses (the text comes back unread), never lets the call through.
+ */
+export async function takeTranslation(who: string | undefined, now = Date.now(), db?: Db): Promise<boolean> {
+  try {
+    const store = db ?? (await getDb());
+    const at = new Date(now);
+    if (await atLimit(store, TRANSLATE_ALL_BUCKET, "all", translateAllLimits(), at)) return false;
+    if (who && (await atLimit(store, TRANSLATE_WHO_BUCKET, who, translateLimits(), at))) return false;
+    await countHit(store, TRANSLATE_ALL_BUCKET, "all", at);
+    if (who) await countHit(store, TRANSLATE_WHO_BUCKET, who, at);
+    return true;
+  } catch (err) {
+    console.error("[translate] budget unreadable:", err instanceof Error ? err.message : "unknown");
+    return false;
   }
-  return true;
-}
-
-/** Tests: start the counts again. */
-export function resetTranslationBudgetForTests(): void {
-  spent.clear();
 }
 
 /** A few hundred recent translations, so an unchanged sheet saved twice costs one call. */
@@ -168,7 +155,7 @@ export async function inEnglish(texts: Record<string, string>, model?: Model, wh
     else todo[k] = v;
   }
   if (Object.keys(todo).length === 0) return out;
-  if (!takeTranslation(who)) return null;
+  if (!(await takeTranslation(who))) return null;
   try {
     const raw = await (model ?? modelForTests ?? getModel()).complete(
       [

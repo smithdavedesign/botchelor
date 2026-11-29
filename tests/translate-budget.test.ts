@@ -2,17 +2,17 @@
 // and nothing capped them (the OpenRouter credit is shared with OpenClaw and LiteLLM). lib/language-check.ts
 // takeTranslation: per person where the caller says who, and across everyone; a cached translation is free; past either,
 // the text is refused as unread, never let through.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkFieldsAnyLanguage,
   DEFAULT_TRANSLATE_ALL_LIMITS,
   DEFAULT_TRANSLATE_LIMITS,
-  resetTranslationBudgetForTests,
   takeTranslation,
   translateAllLimits,
   translateLimits,
 } from "@/lib/language-check";
 import type { Model } from "@/lib/model";
+import { startTestDb } from "./helpers";
 
 /** A translator that answers every key with a plain English line, counting its calls. */
 function translator() {
@@ -31,7 +31,17 @@ function translator() {
 /** A different Spanish sheet each time, so no translation comes from the cache. */
 const spanish = (i: number) => `Una panadera adulta y amable que ama el mar y los paseos largos por la tarde, número ${i}.`;
 
-beforeEach(() => resetTranslationBudgetForTests());
+// The counts live in the database (lib/limits.ts rate_hits), so each test starts from an empty one.
+let t: Awaited<ReturnType<typeof startTestDb>>;
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+beforeEach(async () => {
+  await t.reset();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("the translation budget", () => {
@@ -60,19 +70,37 @@ describe("the translation budget", () => {
     expect(await checkFieldsAnyLanguage({ text: "A kind adult baker who loves the sea." }, { model })).toMatchObject({ ok: true });
   });
 
-  it("counts by the hour and the day, and a person held doesn't use up the site's budget", () => {
+  it("counts by the hour and the day, and a person held doesn't use up the site's budget", async () => {
     vi.stubEnv("TRANSLATE_PER_HOUR", "1");
     vi.stubEnv("TRANSLATE_ALL_PER_DAY", "3");
     const t0 = Date.UTC(2026, 11, 1, 8, 0);
-    expect(takeTranslation("a", t0)).toBe(true);
-    expect(takeTranslation("a", t0 + 1000)).toBe(false);
+    expect(await takeTranslation("a", t0)).toBe(true);
+    expect(await takeTranslation("a", t0 + 1000)).toBe(false);
     // An hour on, the person may again.
-    expect(takeTranslation("a", t0 + 61 * 60 * 1000)).toBe(true);
+    expect(await takeTranslation("a", t0 + 61 * 60 * 1000)).toBe(true);
     // a's two count against the site's three for the day, the refused one doesn't: b takes the third.
-    expect(takeTranslation("b", t0 + 62 * 60 * 1000)).toBe(true);
-    expect(takeTranslation("c", t0 + 63 * 60 * 1000)).toBe(false);
+    expect(await takeTranslation("b", t0 + 62 * 60 * 1000)).toBe(true);
+    expect(await takeTranslation("c", t0 + 63 * 60 * 1000)).toBe(false);
     // The day over, everyone may.
-    expect(takeTranslation("c", t0 + 25 * 60 * 60 * 1000)).toBe(true);
+    expect(await takeTranslation("c", t0 + 25 * 60 * 60 * 1000)).toBe(true);
+  });
+
+  it("keeps counting across a deploy: a fresh module instance still sees the earlier translations", async () => {
+    vi.stubEnv("TRANSLATE_PER_HOUR", "2");
+    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    expect(await takeTranslation("a", t0, t.db)).toBe(true);
+    expect(await takeTranslation("a", t0 + 1, t.db)).toBe(true);
+    vi.resetModules();
+    const fresh = await import("@/lib/language-check");
+    expect(await fresh.takeTranslation("a", t0 + 2, t.db)).toBe(false);
+    expect(await fresh.takeTranslation("b", t0 + 3, t.db)).toBe(true);
+  });
+
+  it("refuses when the count can't be read, never lets the call through", async () => {
+    const broken = { query: async () => Promise.reject(new Error("down")) } as unknown as typeof t.db;
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await takeTranslation("a", Date.now(), broken)).toBe(false);
+    quiet.mockRestore();
   });
 
   it("reads its sizes from the environment, and keeps the defaults for nonsense", () => {

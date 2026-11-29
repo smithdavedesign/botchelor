@@ -208,6 +208,25 @@ export async function countHit(db: Db, bucket: string, key: string, now = new Da
   await db.query("insert into rate_hits (bucket, key, at) values ($1, $2, $3)", [bucket, key, now.toISOString()]);
 }
 
+/** Gives back one use of `bucket` for `key` counted at `at` (a call refused after it was counted). */
+export async function uncountHit(db: Db, bucket: string, key: string, at: Date): Promise<void> {
+  await db.query("delete from rate_hits where ctid = (select ctid from rate_hits where bucket = $1 and key = $2 and at = $3 limit 1)", [
+    bucket,
+    key,
+    at.toISOString(),
+  ]);
+}
+
+/** How many uses of `bucket` `key` has had since `since`, and when the oldest of them was (null: none). */
+export async function hitsSince(db: Db, bucket: string, key: string, since: Date): Promise<{ used: number; oldest: Date | null }> {
+  const { rows } = await db.query<{ used: number; oldest: string | Date | null }>(
+    "select count(*)::int as used, min(at) as oldest from rate_hits where bucket = $1 and key = $2 and at > $3",
+    [bucket, key, since.toISOString()],
+  );
+  const row = rows[0];
+  return { used: row?.used ?? 0, oldest: row?.oldest ? new Date(row.oldest) : null };
+}
+
 /**
  * Shared networks (the 40-visitor rerun, 2026-11-28: an office, a campus or a phone carrier puts many people behind one
  * address, and an address cap sized for one person stopped the second and third of them). A limit keyed per person
