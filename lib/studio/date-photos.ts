@@ -13,7 +13,10 @@
  *  - when the maker's own character was on the date and they turned its texts on, that character sends it to them
  *    once (`realPhotoText`: postFromCharacter, tagged `date_photo:<episode id>`); a snapshot already in that thread
  *    for the date shows the real one from then on (lib/companion.ts getThread);
- *  - both faces are already public (a house portrait, or the newest approved pg portrait), and a pg rating only.
+ *  - both faces are already public (a house portrait, or the newest approved pg portrait), and a pg rating only;
+ *  - shown full size on the date and on both characters' pages (`episodeDatePhotos`, `characterDatePhotos`, 2026-11-29,
+ *    Dave: "Need to surface it and use those date created asset better") to the same people who see it in the texts:
+ *    anyone once the date aired publicly between two public characters, else only the two characters' owners.
  *
  * Priced like a shoot (`studio.pg.price`), refunded when nothing passes; free for admins. Open to whoever the PG Studio
  * is open to (`studio.pg.open_to`).
@@ -58,7 +61,18 @@ export type DatePhotoThread = {
   /** The date aired publicly between two public characters: anyone sees the photo on the couple's page. */
   public: boolean;
 };
-export type DatePhotoState = { mine: string; partner: string; price: number; free: boolean; tokens_note: string; photos: DatePhoto[]; /** Null with DATE_PHOTO_IN_CHAIN=0. */ thread: DatePhotoThread | null };
+export type DatePhotoState = {
+  mine: string;
+  partner: string;
+  price: number;
+  free: boolean;
+  tokens_note: string;
+  photos: DatePhoto[];
+  /** The date aired publicly between two public characters: its photos show on the date and on both their pages. */
+  public: boolean;
+  /** Null with DATE_PHOTO_IN_CHAIN=0. */
+  thread: DatePhotoThread | null;
+};
 
 type Pair = { episode: { id: string; setting: string; venue: string | null; created_at: Date | string; public: boolean }; mine: Character; partner: Character };
 
@@ -104,6 +118,7 @@ export async function datePhotoState(db: Db, viewer: string | null, episodeId: s
     free: p.admin,
     tokens_note: p.admin ? "free for admins" : `${p.config.price} token${p.config.price === 1 ? "" : "s"}`,
     photos: rows.map((r) => ({ asset_id: r.asset_id, url: `/api/assets/${r.asset_id}`, style: r.style, created_at: new Date(r.created_at).toISOString() })),
+    public: p.pair.episode.public,
     thread: threadOf(viewer!, p.pair),
   };
 }
@@ -228,4 +243,54 @@ export async function makeDatePhoto(db: Db, viewer: string | null, episodeId: st
     texted,
     message: kept.length ? null : `Nothing came through${lastError ? ` (${lastError})` : ""}.${refunded ? " Your tokens are back." : ""}`,
   };
+}
+
+/** A date photo where it's shown away from the maker's panel: with the date it's from and who the other one was. */
+export type ShownDatePhoto = DatePhoto & { episode_id: string; with_id: string; with_name: string };
+
+/**
+ * Who may see a date's photos (`e` an episodes row, `$viewer` the viewer's id or null): the people who see it in the
+ * pair's texts (the header). Anyone once the date aired publicly between two public characters; else the owner of
+ * either character.
+ */
+const seenBy = (viewer: string) => `(
+  (${publicDateSql("e")} and not exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.visibility <> 'public'))
+  or (${viewer}::text is not null and exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = ${viewer}::text)))`;
+
+const SHOWN_COLUMNS = `d.asset_id, d.style, d.created_at, e.id as episode_id`;
+const SHOWN_JOIN = `from date_photos d
+  join character_assets a on a.id = d.asset_id and a.review_status = 'approved' and a.content_rating = 'pg'
+  join episodes e on e.id = d.episode_id and e.status = 'ready'`;
+type ShownRow = { asset_id: string; style: DatePhotoStyle; created_at: Date | string; episode_id: string; with_id: string; with_name: string };
+const shown = (r: ShownRow): ShownDatePhoto => ({
+  asset_id: r.asset_id,
+  url: `/api/assets/${r.asset_id}`,
+  style: r.style,
+  created_at: new Date(r.created_at).toISOString(),
+  episode_id: r.episode_id,
+  with_id: r.with_id,
+  with_name: r.with_name,
+});
+
+/** A date's photos, oldest first, for whoever may see them (`seenBy`); none for anyone else. `with` is character b. */
+export async function episodeDatePhotos(db: Db, episodeId: string, viewer: string | null): Promise<ShownDatePhoto[]> {
+  const { rows } = await db.query<ShownRow>(
+    `select ${SHOWN_COLUMNS}, e.character_b as with_id, '' as with_name ${SHOWN_JOIN}
+      where d.episode_id = $1 and ${seenBy("$2")}
+      order by d.created_at, d.asset_id limit 24`,
+    [episodeId, viewer],
+  );
+  return rows.map(shown);
+}
+
+/** The photos from one character's dates, newest first, with who each was with, for whoever may see each date (`seenBy`). */
+export async function characterDatePhotos(db: Db, characterId: string, viewer: string | null, limit = 12): Promise<ShownDatePhoto[]> {
+  const { rows } = await db.query<ShownRow>(
+    `select ${SHOWN_COLUMNS}, w.id as with_id, w.name as with_name ${SHOWN_JOIN}
+       join characters w on w.id = case when e.character_a = $1 then e.character_b else e.character_a end
+      where (e.character_a = $1 or e.character_b = $1) and ${seenBy("$2")}
+      order by d.created_at desc, d.asset_id desc limit $3`,
+    [characterId, viewer, limit],
+  );
+  return rows.map(shown);
 }

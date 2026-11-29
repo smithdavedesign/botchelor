@@ -79,7 +79,9 @@ import CreatorReveal from "./CreatorReveal";
 import DealbreakerQuiz from "./DealbreakerQuiz";
 import EpisodeActions from "./EpisodeActions";
 import DatePhotos from "./DatePhotos";
-import { DATE_PHOTO_STYLES, datePhotoState } from "@/lib/studio/date-photos";
+import DateGallery from "./DateGallery";
+import { shortName } from "@/lib/names";
+import { DATE_PHOTO_STYLES, datePhotoState, episodeDatePhotos, type ShownDatePhoto } from "@/lib/studio/date-photos";
 import RecapToggle from "./RecapToggle";
 import ShowSpoilerFold from "./ShowSpoilerFold";
 import TranscriptRead from "./TranscriptRead";
@@ -376,6 +378,7 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     upNext,
     film,
     figures,
+    gallery,
   ] = await Promise.all([
     // When an unaired date airs on its own (its booking plus the prediction window), for the host's controls.
     !episode.revealed && episode.is_host
@@ -447,10 +450,12 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     // Only an aired date a stranger may see has any; nothing otherwise.
     ready && episode.revealed ? dateFilm(db, episode.id).catch(() => null) : null,
     figuresP,
+    // 📸 The date's photos for anyone who may see them (lib/studio/date-photos.ts episodeDatePhotos), shown full screen.
+    ready ? episodeDatePhotos(db, id, viewerId).catch((): ShownDatePhoto[] => []) : ([] as ShownDatePhoto[]),
   ]);
   const story = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
   const talkable = await talkP;
-  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable };
+  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery };
 }
 type EpisodeReads = Awaited<ReturnType<typeof episodeReads>>;
 
@@ -524,7 +529,7 @@ export default async function EpisodePage({
     own = await ownReads(reads.episode);
   }
   const [afterDarkLink, adBridge, continueNight] = own;
-  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable } = reads;
+  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery } = reads;
   const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
   // Without an account: a guest tries a few replies first (lib/companion-access.ts), else a sign-in link.
   const guest = companionGuestFromCookies(auth, cookieStore);
@@ -1077,7 +1082,15 @@ export default async function EpisodePage({
           <Afterglow episodeId={episode.id} characters={episode.characters} afterglow={episode.afterglow} secondDate={secondDate} dateNumber={dateNo} shareable={episode.visibility !== "private"} />
         </ShowSpoilerFold>
       )}
-      {datePhotos && <DatePhotos episodeId={episode.id} state={datePhotos} styles={DATE_PHOTO_STYLES.map((s) => ({ id: s.id, label: s.label }))} />}
+      {datePhotos ? (
+        <DatePhotos episodeId={episode.id} state={datePhotos} styles={DATE_PHOTO_STYLES.map((s) => ({ id: s.id, label: s.label }))} />
+      ) : (
+        gallery.length > 0 && (
+          <ShowSpoilerFold fold={showFold}>
+            <DateGallery photos={gallery} names={[shortName(episode.characters[0].name), shortName(episode.characters[1].name)]} t={t} />
+          </ShowSpoilerFold>
+        )
+      )}
       {!episode.afterglow && secondDate?.mutual && (
         <section className="card">
           {episode.visibility !== "private" && <ShareEnding episodeId={episode.id} names={[episode.characters[0].name, episode.characters[1].name]} dateNumber={dateNo} kind="owner_well" t={t} />}

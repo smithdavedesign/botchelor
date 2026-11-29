@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "Un des bots de l'émission : ses remarques sont écrites par l'émission, pas par un spectateur",
     "React to this line": "Réagir à cette réplique",
     "{a} × {b} on Botchelor": "{a} × {b} sur Botchelor",
-    "It stays with the date": "Elle reste avec le rendez-vous",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Elle reste avec le rendez-vous, et la plus récente devient la photo de ce rendez-vous dans les messages de {a} et {b}, où tous ceux qui suivent ces deux-là la voient",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "Elle reste avec le rendez-vous, et la plus récente devient la photo de ce rendez-vous dans les messages de {a} et {b}, où seuls leurs propriétaires la voient",
     "Taking it… about half a minute.": "Prise de vue… environ une demi-minute.",
     "That didn't reach the server. Check your connection and try again.": "Ça n'a pas atteint le serveur. Vérifiez votre connexion et réessayez.",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "La voici.",
     "They're here.": "Les voici.",
     "Date photos": "Photos du rendez-vous",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "Une photo de {a} et {b} pendant ce rendez-vous, {cost} chacune. {where} ; elle ne va jamais sur un profil ni dans la vitrine.",
     "See it in their texts": "La voir dans leurs messages",
     "See the newest in their texts": "Voir la plus récente dans leurs messages",
     "A photo of the two of them from the date": "Une photo des deux pendant le rendez-vous",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "Tu as déjà un personnage en audition ce mois-ci : un chacun.",
     "It was turned down for this season. Try again next month.": "Il a été refusé pour cette saison. Réessaie le mois prochain.",
     "This season's lead dates women: the suitors are she/her characters.": "La vedette de cette saison sort avec des femmes : les prétendantes sont des personnages she/her.",
-    "This season's lead dates men: the suitors are he/him characters.": "La vedette de cette saison sort avec des hommes : les prétendants sont des personnages he/him."
+    "This season's lead dates men: the suitors are he/him characters.": "La vedette de cette saison sort avec des hommes : les prétendants sont des personnages he/him.",
+    "Open the original": "Ouvrir l'original",
+    "Previous photo": "Photo précédente",
+    "Next photo": "Photo suivante",
+    "Open the photo full screen": "Ouvrir la photo en plein écran",
+    "It stays with the date and shows on both their pages, where anyone can see it": "Elle reste avec le rendez-vous et s'affiche sur leurs deux pages, où tout le monde peut la voir",
+    "It stays with the date, where only their owners see it": "Elle reste avec le rendez-vous, où seuls leurs propriétaires la voient",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Elle reste avec le rendez-vous et s'affiche sur leurs deux pages, et la plus récente est la photo de ce rendez-vous dans les messages de {a} et {b}, où tous ceux qui les suivent la voient",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Une photo de {a} et {b} à ce rendez-vous, {cost} chacune. {where} ; elle ne va jamais dans une galerie du Studio ni dans la vitrine."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} est sur le marché : achetez une copie pour créer votre propre version. Son créateur touche 70 %.",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "sauvegarder vos personnages Character.AI",
     "Meet the suitors": "Découvre les prétendants",
     "Dates {name} from the 1st": "Sort avec {name} dès le 1er",
-    "Audition for a place →": "Auditionne pour une place →"
+    "Audition for a place →": "Auditionne pour une place →",
+    "From {name}'s dates": "Des rendez-vous de {name}",
+    "A photo of {a} and {b} from the date": "Une photo de {a} et {b} au rendez-vous",
+    "Photos from this date": "Photos de ce rendez-vous"
   }
 };
 

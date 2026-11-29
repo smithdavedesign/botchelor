@@ -75,6 +75,7 @@ import "./ux/money.css";
 import "./ux/thin.css";
 import "./ux/prompts.css";
 import "./ux/phone.css";
+import "./ux/photo-viewer.css";
 // The motion kit (pass 2 of the visual pop audit): fill, rise, sheen, slide together, tilt, count-up.
 import "./ux/motion.css";
 import "./ux/finish.css";

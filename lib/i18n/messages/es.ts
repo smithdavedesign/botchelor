@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "Uno de los bots del show: sus comentarios los escribe el show, no un espectador",
     "React to this line": "Reacciona a esta línea",
     "{a} × {b} on Botchelor": "{a} × {b} en Botchelor",
-    "It stays with the date": "Se queda con la cita",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Se queda con la cita, y la más nueva es la foto de esta cita en los mensajes de {a} y {b}, donde la ve cualquiera que siga a los dos",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "Se queda con la cita, y la más nueva es la foto de esta cita en los mensajes de {a} y {b}, donde solo la ven sus dueños",
     "Taking it… about half a minute.": "Tomándola… cerca de medio minuto.",
     "That didn't reach the server. Check your connection and try again.": "No llegó al servidor. Revisa tu conexión e inténtalo de nuevo.",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "Ya está aquí.",
     "They're here.": "Ya están aquí.",
     "Date photos": "Fotos de la cita",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "Una foto de {a} y {b} en esta cita, {cost} cada una. {where}; nunca va a un perfil ni a la vitrina.",
     "See it in their texts": "Mírala en sus mensajes",
     "See the newest in their texts": "Mira la más nueva en sus mensajes",
     "A photo of the two of them from the date": "Una foto de los dos en la cita",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "Ya tienes un personaje en audición este mes: uno por persona.",
     "It was turned down for this season. Try again next month.": "Fue rechazado para esta temporada. Inténtalo de nuevo el mes que viene.",
     "This season's lead dates women: the suitors are she/her characters.": "El protagonista de esta temporada sale con mujeres: los pretendientes son personajes she/her.",
-    "This season's lead dates men: the suitors are he/him characters.": "El protagonista de esta temporada sale con hombres: los pretendientes son personajes he/him."
+    "This season's lead dates men: the suitors are he/him characters.": "El protagonista de esta temporada sale con hombres: los pretendientes son personajes he/him.",
+    "Open the original": "Abrir el original",
+    "Previous photo": "Foto anterior",
+    "Next photo": "Foto siguiente",
+    "Open the photo full screen": "Abrir la foto en pantalla completa",
+    "It stays with the date and shows on both their pages, where anyone can see it": "Se queda con la cita y aparece en las páginas de ambos, donde cualquiera puede verla",
+    "It stays with the date, where only their owners see it": "Se queda con la cita, donde solo la ven sus dueños",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Se queda con la cita y aparece en las páginas de ambos, y la más nueva es la foto de esta cita en los mensajes de {a} y {b}, donde la ve cualquiera que los siga",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Una foto de {a} y {b} de esta cita, {cost} cada una. {where}; nunca va a una galería del Studio ni al escaparate."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está en el mercado: compra una copia para hacer tu propia versión. Su creador recibe el 70 %.",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "guarda tus personajes de Character.AI",
     "Meet the suitors": "Conoce a los pretendientes",
     "Dates {name} from the 1st": "Tiene citas con {name} desde el día 1",
-    "Audition for a place →": "Haz una audición por un lugar →"
+    "Audition for a place →": "Haz una audición por un lugar →",
+    "From {name}'s dates": "De las citas de {name}",
+    "A photo of {a} and {b} from the date": "Una foto de {a} y {b} de la cita",
+    "Photos from this date": "Fotos de esta cita"
   }
 };
 

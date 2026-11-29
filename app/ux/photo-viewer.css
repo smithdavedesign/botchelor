@@ -1,0 +1,135 @@
+/* A photo full screen (app/PhotoViewer.tsx, 2026-11-29): the date photos in texts, on a date and on a character's page.
+   The picture as big as the screen allows, on near black, the controls along the top and its line and the way to the
+   date along the foot. Tokens only (docs/brand.md). */
+.photo-viewer {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--photo-bg) 94%, transparent);
+  color: var(--on-photo);
+  overflow: hidden;
+}
+.photo-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.photo-viewer::backdrop {
+  background: rgba(10, 4, 14, 0.85);
+}
+html:has(.photo-viewer[open]) {
+  overflow: hidden;
+}
+html:has(.photo-viewer[open]) body {
+  overflow: clip;
+}
+.photo-viewer-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
+}
+.photo-viewer-count {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.photo-viewer-open {
+  color: var(--on-photo);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+.photo-viewer-x,
+.photo-viewer-nav {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--on-photo) 14%, transparent);
+  color: var(--on-photo);
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.photo-viewer-x:hover,
+.photo-viewer-nav:hover {
+  background: color-mix(in srgb, var(--on-photo) 26%, transparent);
+}
+.photo-viewer-x:focus-visible,
+.photo-viewer-nav:focus-visible,
+.photo-viewer-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.photo-viewer-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0 var(--space-3);
+}
+.photo-viewer-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+.photo-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.photo-viewer-nav.is-prev {
+  left: var(--space-3);
+}
+.photo-viewer-nav.is-next {
+  right: var(--space-3);
+}
+.photo-viewer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* A picture that opens full screen: a plain button around it, the pointer saying it zooms. */
+.photo-zoom {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+.photo-zoom:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.photo-grid li {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+.photo-grid-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

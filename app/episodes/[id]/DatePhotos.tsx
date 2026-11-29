@@ -5,13 +5,14 @@ import { useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 import { AiTag } from "@/app/AiLabel";
+import { PhotoGrid } from "@/app/PhotoViewer";
 import type { DatePhoto, DatePhotoState } from "@/lib/studio/date-photos";
 
 /**
  * 📸 Date photos (lib/studio/date-photos.ts): a PG picture of the two of them from this date, for the owner of one of
  * them. Kept with the date; the newest is the date's photo in their texts (lib/text-chain.ts), and the panel says where
  * that is and who sees it (David, 2026-11-16: "I took an image of the post date, I think it should show in the text
- * messages").
+ * messages"). Each opens full screen (app/PhotoViewer.tsx, 2026-11-29).
  */
 export default function DatePhotos({ episodeId, state, styles }: { episodeId: string; state: DatePhotoState; styles: readonly { id: string; label: string }[] }) {
   const t = useT();
@@ -20,12 +21,15 @@ export default function DatePhotos({ episodeId, state, styles }: { episodeId: st
   const [note, setNote] = useState<{ text: string; error?: boolean; made?: boolean } | null>(null);
   const first = (name: string) => name.split(/\s+/)[0];
   const thread = state.thread;
-  // Where the newest photo shows, in words: their texts, and who reads them there.
+  // Where the photos show, in words: the date and both their pages when it aired publicly, their texts, and who sees them.
+  const names = { a: first(state.mine), b: first(state.partner) };
   const where = !thread
-    ? t("It stays with the date")
+    ? state.public
+      ? t("It stays with the date and shows on both their pages, where anyone can see it")
+      : t("It stays with the date, where only their owners see it")
     : thread.public
-      ? t("It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it", { a: first(state.mine), b: first(state.partner) })
-      : t("It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it", { a: first(state.mine), b: first(state.partner) });
+      ? t("It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it", names)
+      : t("It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it", names);
 
   async function make(style: string) {
     setBusy(true);
@@ -49,10 +53,10 @@ export default function DatePhotos({ episodeId, state, styles }: { episodeId: st
   }
 
   return (
-    <section className="card date-photos" aria-label={t("Date photos")}>
+    <section id="photos" className="card date-photos" aria-label={t("Date photos")}>
       <h2>📸 {t("Date photos")}</h2>
       <p className="muted">
-        {t("A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.", { a: first(state.mine), b: first(state.partner), cost: state.tokens_note, where })}
+        {t("A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.", { ...names, cost: state.tokens_note, where })}
       </p>
       <div className="date-photo-styles">
         {styles.map((s) => (
@@ -77,16 +81,7 @@ export default function DatePhotos({ episodeId, state, styles }: { episodeId: st
           <Link href={thread.href}>📷 {t("See the newest in their texts")}</Link>
         </p>
       )}
-      {photos.length > 0 && (
-        <ul className="profile-photos-grid">
-          {photos.map((p) => (
-            <li key={p.asset_id}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a pg asset from its own route */}
-              <img src={p.url} alt={t("A photo of the two of them from the date")} loading="lazy" />
-            </li>
-          ))}
-        </ul>
-      )}
+      {photos.length > 0 && <PhotoGrid photos={photos.map((p) => ({ src: p.url, alt: t("A photo of the two of them from the date") }))} />}
       {photos.length > 0 && <AiTag />}
     </section>
   );

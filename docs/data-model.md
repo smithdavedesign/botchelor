@@ -115,8 +115,10 @@ Rule three: **privacy is inside the read.** Each takes who is looking and applie
 - Companion conversations never enter a public read or a dataset (`docs/companions.md`, `docs/data-plan.md`).
 - The show does not read After Dark. `tests/adult-imports.test.ts` pins every import of `lib/adult` from show code
   that exists today; a new one fails until it is added to the baseline on purpose.
-- A date photo never goes on a profile or the Gallery (the promise on the date's page): only the show's own clips of
-  aired public dates are listed there.
+- A date photo never goes in a Studio gallery or on the Gallery (the promise on the date's page): only the show's own
+  clips of aired public dates are listed there. Since 2026-11-29 it shows on the date and in "From {name}'s dates" on
+  both characters' pages (`episodeDatePhotos`, `characterDatePhotos`), to the same people who see it in the pair's
+  texts: anyone for a date aired publicly between two public characters, else only the two owners.
 
 ## The person
 

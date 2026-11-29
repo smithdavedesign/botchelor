@@ -264,7 +264,9 @@ The PG Studio plan's last two steps. All of it follows the PG Studio's `open_to`
   shoot and refunded when nothing passes. Never in a Studio gallery (so never on a profile or the showcase with the other
   owner's character in it): kept with the date, and the newest is the date's photo in the pair's texts (2026-11-16:
   `lib/text-chain.ts`, where the composed snapshot was; seen by whoever may see that date there, which for a date that
-  aired publicly between public characters is anyone on the couple's page).
+  aired publicly between public characters is anyone on the couple's page). Since 2026-11-29 the same people see it
+  full screen on the date (`#photos`) and in "From {name}'s dates" on both characters' pages; the photo in the texts
+  opens full screen (`app/PhotoViewer.tsx`), its pill opens the date.
 - **After Dark teasers in normal mode** (`app/characters/[id]/AfterDarkPhotos.tsx`): on the owner's own character page,
   "🌙 N After Dark photos" as server-blurred teasers (`/api/teasers`), never to bots or where After Dark is blocked, with
   the way in or to subscribe.

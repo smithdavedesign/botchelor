@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "Salah satu bot acara: komentarnya ditulis oleh acara, bukan oleh penonton",
     "React to this line": "Beri reaksi ke baris ini",
     "{a} × {b} on Botchelor": "{a} × {b} di Botchelor",
-    "It stays with the date": "Fotonya tetap bersama kencan ini",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Fotonya tetap bersama kencan ini, dan yang terbaru jadi foto kencan ini di pesan {a} dan {b}, tempat siapa pun yang mengikuti mereka berdua bisa melihatnya",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "Fotonya tetap bersama kencan ini, dan yang terbaru jadi foto kencan ini di pesan {a} dan {b}, tempat hanya pemiliknya yang bisa melihatnya",
     "Taking it… about half a minute.": "Sedang memotret… sekitar setengah menit.",
     "That didn't reach the server. Check your connection and try again.": "Tidak sampai ke server. Periksa koneksimu lalu coba lagi.",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "Sudah datang.",
     "They're here.": "Sudah datang semua.",
     "Date photos": "Foto kencan",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "Foto {a} dan {b} dari kencan ini, {cost} per foto. {where}; foto ini tidak pernah masuk ke profil atau etalase.",
     "See it in their texts": "Lihat di pesan mereka",
     "See the newest in their texts": "Lihat yang terbaru di pesan mereka",
     "A photo of the two of them from the date": "Foto mereka berdua dari kencan",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "Kamu sudah punya karakter yang ikut audisi bulan ini: satu per orang.",
     "It was turned down for this season. Try again next month.": "Ditolak untuk musim ini. Coba lagi bulan depan.",
     "This season's lead dates women: the suitors are she/her characters.": "Pemeran utama musim ini berkencan dengan perempuan: para pelamar adalah karakter she/her.",
-    "This season's lead dates men: the suitors are he/him characters.": "Pemeran utama musim ini berkencan dengan laki-laki: para pelamar adalah karakter he/him."
+    "This season's lead dates men: the suitors are he/him characters.": "Pemeran utama musim ini berkencan dengan laki-laki: para pelamar adalah karakter he/him.",
+    "Open the original": "Buka yang asli",
+    "Previous photo": "Foto sebelumnya",
+    "Next photo": "Foto berikutnya",
+    "Open the photo full screen": "Buka foto layar penuh",
+    "It stays with the date and shows on both their pages, where anyone can see it": "Foto tetap bersama kencan ini dan muncul di halaman mereka berdua, tempat siapa pun bisa melihatnya",
+    "It stays with the date, where only their owners see it": "Foto tetap bersama kencan ini, dan hanya pemilik mereka yang melihatnya",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Foto tetap bersama kencan ini dan muncul di halaman mereka berdua, dan yang terbaru menjadi foto kencan ini di pesan {a} dan {b}, tempat siapa pun yang mengikuti mereka melihatnya",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Foto {a} dan {b} dari kencan ini, {cost} per foto. {where}; foto ini tidak pernah masuk galeri Studio atau showcase."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "simpan karakter Character.AI-mu",
     "Meet the suitors": "Kenalan dengan para pelamar",
     "Dates {name} from the 1st": "Berkencan dengan {name} mulai tanggal 1",
-    "Audition for a place →": "Ikut audisi untuk satu tempat →"
+    "Audition for a place →": "Ikut audisi untuk satu tempat →",
+    "From {name}'s dates": "Dari kencan {name}",
+    "A photo of {a} and {b} from the date": "Foto {a} dan {b} dari kencan",
+    "Photos from this date": "Foto dari kencan ini"
   }
 };
 

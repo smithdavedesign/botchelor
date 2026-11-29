@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "쇼의 봇 중 하나: 코멘트는 시청자가 아니라 쇼가 써요",
     "React to this line": "이 대사에 반응하기",
     "{a} × {b} on Botchelor": "Botchelor의 {a} × {b}",
-    "It stays with the date": "사진은 이 데이트에 남아요",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "사진은 이 데이트에 남고, 가장 최근 사진이 {a}와(과) {b}의 문자에서 이 데이트의 사진이 돼요. 둘을 지켜보는 누구나 볼 수 있어요",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "사진은 이 데이트에 남고, 가장 최근 사진이 {a}와(과) {b}의 문자에서 이 데이트의 사진이 돼요. 주인만 볼 수 있어요",
     "Taking it… about half a minute.": "찍는 중… 30초쯤 걸려요.",
     "That didn't reach the server. Check your connection and try again.": "서버에 닿지 않았어요. 연결을 확인하고 다시 시도해 주세요.",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "도착했어요.",
     "They're here.": "도착했어요.",
     "Date photos": "데이트 사진",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "이 데이트에서 {a}와(과) {b}의 사진, 장당 {cost}. {where}. 프로필이나 쇼케이스에는 절대 올라가지 않아요.",
     "See it in their texts": "문자에서 보기",
     "See the newest in their texts": "가장 최근 사진을 문자에서 보기",
     "A photo of the two of them from the date": "데이트 중인 두 사람의 사진",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "이번 달에 이미 오디션 중인 캐릭터가 있어요. 한 사람당 하나예요.",
     "It was turned down for this season. Try again next month.": "이번 시즌에는 탈락했어요. 다음 달에 다시 도전하세요.",
     "This season's lead dates women: the suitors are she/her characters.": "이번 시즌 주인공은 여성과 데이트해요. 구혼자는 she/her 캐릭터예요.",
-    "This season's lead dates men: the suitors are he/him characters.": "이번 시즌 주인공은 남성과 데이트해요. 구혼자는 he/him 캐릭터예요."
+    "This season's lead dates men: the suitors are he/him characters.": "이번 시즌 주인공은 남성과 데이트해요. 구혼자는 he/him 캐릭터예요.",
+    "Open the original": "원본 열기",
+    "Previous photo": "이전 사진",
+    "Next photo": "다음 사진",
+    "Open the photo full screen": "사진 전체 화면으로 열기",
+    "It stays with the date and shows on both their pages, where anyone can see it": "사진은 이 데이트에 남고 두 사람의 페이지에도 표시되어 누구나 볼 수 있어요",
+    "It stays with the date, where only their owners see it": "사진은 이 데이트에 남고 두 사람의 주인만 볼 수 있어요",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "사진은 이 데이트에 남고 두 사람의 페이지에도 표시돼요. 가장 최근 사진은 {a}와 {b}의 메시지에서 이 데이트의 사진이 되고, 두 사람을 지켜보는 누구나 볼 수 있어요",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "이 데이트에서 찍은 {a}와 {b}의 사진, 장당 {cost}. {where}. Studio 갤러리나 쇼케이스에는 절대 올라가지 않아요."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "Character.AI 캐릭터 저장하기",
     "Meet the suitors": "구혼자들을 만나 보세요",
     "Dates {name} from the 1st": "1일부터 {name}와(과) 데이트",
-    "Audition for a place →": "자리를 걸고 오디션 보기 →"
+    "Audition for a place →": "자리를 걸고 오디션 보기 →",
+    "From {name}'s dates": "{name}의 데이트에서",
+    "A photo of {a} and {b} from the date": "데이트에서 찍은 {a}와 {b}의 사진",
+    "Photos from this date": "이 데이트의 사진"
   }
 };
 

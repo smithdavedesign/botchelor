@@ -92,7 +92,10 @@ describe("swipes and texts", () => {
 
   it("a date's photo shows a light 'Developing…' placeholder under the picture while it's composed", () => {
     const html = renderToStaticMarkup(createElement(DatePhoto, { src: "/api/og/date-photo/ep-1", alt: "Ira and Nell at the pier", href: "/episodes/ep-1" }));
-    expect(html).toMatch(/<a class="date-photo-link"[^>]*><span class="sk date-photo-wait" aria-hidden="true">📸 Developing…<\/span><img /);
+    expect(html).toMatch(/<div class="date-photo-link"><button type="button" class="photo-zoom"[^>]*><span class="sk date-photo-wait" aria-hidden="true">📸 Developing…<\/span><img /);
+    // A tap on the photo opens it full screen (app/PhotoViewer.tsx, 2026-11-29); the pill on it opens the date.
+    expect(html).toContain('aria-label="Open the photo full screen"');
+    expect(html).toMatch(/<figcaption><a data-track="companion-date-photo" href="\/episodes\/ep-1">/);
     const css = read("app/ux/phone.css");
     expect(css).toMatch(/\.date-photo-link \.date-photo-wait \{\s*position: absolute;\s*inset: 0;/);
     expect(css).toMatch(/\.date-photo-link img \{\s*position: relative;\s*\}/);
