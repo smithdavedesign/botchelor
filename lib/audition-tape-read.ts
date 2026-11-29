@@ -8,6 +8,7 @@ import { TAPE_MAX_CHARS, TAPE_MIN_CHARS, TAPE_TOKENS, tapeUrl, type TapeSeconds,
 import { type Character, loadCharacter } from "./character";
 import type { Db } from "./db";
 import { readBytes } from "./object-store";
+import { shortName } from "./names";
 import { pgFlags } from "./pg-public";
 import { characterPortrait } from "./portraits";
 import { checkPgPictureText } from "./safety";
@@ -79,7 +80,8 @@ const sentence = (s: string): string => {
  * The longest version that fits the take is used, down to their name alone; a version the PG check turns down is skipped.
  */
 export function tapeLineFor(c: Pick<Character, "name" | "persona">, seconds: TapeSeconds): string {
-  const first = oneLine(c.name).split(" ")[0] || "me";
+  // As the pages name them (lib/names.ts): "Teo" of "Teo Brandt", "The Duke" of "The Duke of Ash".
+  const first = shortName(c.name) || "me";
   const traits = c.persona.traits.map((t) => oneLine(t).replace(/[.!?,;:]+$/, "").toLowerCase()).filter((t) => t && t.length <= 24).slice(0, 3);
   const hello = `Hi, I'm ${first}.`;
   const words = traits.length >= 2 ? `${traits.length === 3 ? "Three" : "Two"} words for me: ${traits.join(", ")}.` : "";

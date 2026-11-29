@@ -21,6 +21,7 @@ import { emoFor } from "../live-face-shared";
 import { CHAIN_EXP_SCALE, CHAIN_FADE_IN, CHAIN_FADE_OUT, CHAIN_TAIL_SILENCE_MS, dittoConfig, speakDitto } from "./ditto";
 import { MUSETALK_STREAM_PX, runpodConfig, speakClip } from "./musetalk";
 import { assertGenerating } from "../compute";
+import { soft } from "../soft";
 
 type Env = Record<string, string | undefined>;
 type Fetch = typeof fetch;
@@ -274,7 +275,7 @@ const onFalQueue = (url: string): boolean => url.startsWith(`${FAL_QUEUE}/`);
 export async function falSubmit(apiKey: string, model: string, input: Record<string, unknown>, opts: { signal?: AbortSignal } = {}): Promise<FalJob> {
   assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
   const submitted = await doFetch(`${FAL_QUEUE}/${model}`, { method: "POST", headers: { Authorization: `Key ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify(input), signal: opts.signal });
-  if (!submitted.ok) throw new RendererError(`fal.ai ${submitted.status}: ${(await submitted.text().catch(() => "")).slice(0, 300)}`);
+  if (!submitted.ok) throw new RendererError(`fal.ai ${submitted.status}: ${(await submitted.text().catch(soft("fal: submit error body", ""))).slice(0, 300)}`);
   const q = (await submitted.json()) as FalQueued;
   if (!q.request_id) throw new RendererError("fal.ai queued nothing");
   // As in falRun: the links come back with the job and are not always the model's own path.
@@ -300,14 +301,14 @@ export async function falCheck(apiKey: string, job: Pick<FalJob, "status_url" | 
   const s = (await st.json()) as FalStatus;
   if (s.status !== "COMPLETED") return { done: false };
   const res = await doFetch(job.response_url, { headers, signal: opts.signal });
-  if (!res.ok) throw new RendererError(`fal.ai result ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  if (!res.ok) throw new RendererError(`fal.ai result ${res.status}: ${(await res.text().catch(soft("fal: result error body", ""))).slice(0, 300)}`);
   return { done: true, output: (await res.json()) as Record<string, unknown> };
 }
 
 /** Asks fal to stop a job nobody is waiting for any more. Never throws. */
 export async function falCancel(apiKey: string, job: Pick<FalJob, "status_url">): Promise<void> {
   if (!onFalQueue(job.status_url)) return;
-  await doFetch(job.status_url.replace(/\/status$/, "/cancel"), { method: "PUT", headers: { Authorization: `Key ${apiKey}` } }).catch(() => null);
+  await doFetch(job.status_url.replace(/\/status$/, "/cancel"), { method: "PUT", headers: { Authorization: `Key ${apiKey}` } }).catch(soft("fal: cancel", null));
 }
 
 /** The video a fal.ai job answered with (`video.url`, or the first url in `video`/`output`), downloaded. */

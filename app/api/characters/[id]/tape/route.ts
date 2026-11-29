@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
+import { soft } from "@/lib/soft";
 import { requestBase } from "@/lib/site";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -28,7 +29,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   let state = await tapeState(db, sess.userId, id);
   if (!state) return json({ error: "character_not_found" }, 404, sess);
   if (state.making) {
-    await collectTape(db, state.making.id).catch(() => null);
+    await collectTape(db, state.making.id).catch(soft("audition tape: collect", null));
     state = (await tapeState(db, sess.userId, id)) ?? state;
   }
   return json(state, 200, sess);

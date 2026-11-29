@@ -19,6 +19,7 @@
  * what the audience sees and plays with: the cast cards, the lobby's dates, backing and the group chat.
  */
 import { portraitPathSql } from "./assets";
+import { soft } from "./soft";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
@@ -388,7 +389,7 @@ export async function ensureSeasonCast(db: Db, now: Date = new Date(), env: Reco
   const { tellCastOwners } = await import("./auditions");
   await tellCastOwners(db, season, picks).catch(() => {});
   // Voting for this season closed when it started: its casting prize, if it has one, is decided here, once (lib/casting-prize.ts).
-  await import("./casting-prize").then((m) => m.settleCastingPrize(db, season, env)).catch(() => {});
+  await import("./casting-prize").then((m) => m.settleCastingPrize(db, season, env)).catch(soft("season cast: casting prize"));
   // The social network (lib/social/derive.ts): housemates, and who lives in the house this season. Best effort.
   await socialHook("season", (d, deadline) => d.deriveSeasonCasts(db, { deadline }), { key: "season" });
   return picks;

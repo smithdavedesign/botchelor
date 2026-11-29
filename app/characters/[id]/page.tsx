@@ -385,8 +385,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const playsP = loadedP.then((l) => l?.signals ?? null);
   // Their audition tapes (lib/audition-tape-read.ts): the owner's panel, from the character loaded above (one more round
   // trip beside the rest), and for anyone who may see the character its newest tape.
-  const tapePanelP = loadedP.then((l) => (l && viewerId ? tapeStateFor(db, viewerId, l).catch(() => null) : null));
-  const tapeNowP = c.private && !isOwner ? Promise.resolve(null) : newestTape(db, id).catch(() => null);
+  const tapePanelP = loadedP.then((l) => (l && viewerId ? tapeStateFor(db, viewerId, l).catch(soft("character page: tape panel", null)) : null));
+  const tapeNowP = c.private && !isOwner ? Promise.resolve(null) : newestTape(db, id).catch(soft("character page: tape", null));
   // Owner only: what it's been told to forget.
   const forgottenP = isOwner && !c.house ? loadForgets(db, id).then((f) => describeForgets(db, id, f)) : Promise.resolve(null);
   // Owner only: what it has learned about itself lately (lib/character-lessons.ts), each line forgettable.

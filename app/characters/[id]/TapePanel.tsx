@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 import { TAPE_LENGTHS, tapeDownloadUrl, tapePrice, type TapeSeconds, type TapeState } from "@/lib/audition-tape-shared";
+import { okJson } from "@/lib/ok-json";
 
 /** How often the panel asks after a tape that's being filmed. Each ask is also what lands it (the route collects). */
 const ASK_EVERY_MS = 6000;
@@ -29,8 +30,8 @@ export default function TapePanel({ id, initial }: { id: string; initial: TapeSt
 
   const ask = useCallback(async () => {
     try {
-      const res = await fetch(url, { headers: { accept: "application/json" } });
-      if (res.ok && alive.current) setState((await res.json()) as TapeState);
+      const next = (await fetch(url, { headers: { accept: "application/json" } }).then(okJson)) as TapeState | null;
+      if (next && alive.current) setState(next);
     } catch {
       // Offline for a moment: the next ask tries again.
     }

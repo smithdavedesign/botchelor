@@ -48,6 +48,7 @@ beforeEach(async () => {
   checkSays("CLOTHED");
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   setRendererFetchForTests(null);
@@ -191,7 +192,9 @@ describe("what the model is told", () => {
 
 describe("the ceilings", () => {
   it("hold a pool's day and month, and settle to what was spent", async () => {
-    const now = new Date("2026-12-03T10:00:00Z");
+    // Fixed days, so the clock is pinned to the first of them (tests/clock-pins.test.ts).
+    vi.useFakeTimers({ now: new Date("2026-12-03T10:00:00Z"), toFake: ["Date"] });
+    const now = new Date();
     const env = { AUDITION_TAPE_FREE_DAY_USD: "1", AUDITION_TAPE_FREE_MONTH_USD: "1.5" };
     const a = await holdTapeBudget(t.db, "free", 0.5, now, env);
     const b = await holdTapeBudget(t.db, "free", 0.5, now, env);

@@ -60,6 +60,7 @@ import { frameAt, overlayVideo, videoDuration } from "./media-tools/ffmpeg";
 import { notify } from "./notifications";
 import { keepBytes } from "./object-store";
 import { checkPgPictureText } from "./safety";
+import { soft } from "./soft";
 import { faceReference, pgSubject } from "./studio/pg";
 
 type Env = Record<string, string | undefined>;
@@ -188,9 +189,9 @@ async function endTape(db: Db, r: TapeRow, status: "failed" | "refused", why: st
     [r.id, status, why.slice(0, 300), round6(spent)],
   );
   if (!rows.length) return;
-  if (r.tokens > 0) await refundBoughtTokens(db, r.owner_id, r.tokens).catch(() => {});
+  if (r.tokens > 0) await refundBoughtTokens(db, r.owner_id, r.tokens).catch(soft("audition tape: refund"));
   const hold = holdOf(r);
-  if (hold) await settleTapeBudget(db, hold, spent).catch(() => {});
+  if (hold) await settleTapeBudget(db, hold, spent).catch(soft("audition tape: settle"));
   track("tape_failed", { why: status });
 }
 
@@ -254,7 +255,7 @@ export async function startTape(
   }
   const face = await faceReference(db, c, baseUrl);
   if (!face) return fail(409, "no_portrait", tapeNeedsFace(c.name));
-  const apiKey = (await adultKeys(db, env).catch(() => ({ fal: null as string | null }))).fal;
+  const apiKey = (await adultKeys(db, env).catch(soft("audition tape: keys", { fal: null as string | null }))).fal;
   if (!apiKey) return fail(409, "not_set_up", "Audition tapes aren't set up on this server yet.");
   // One at a time a character. A take that has landed since is collected by the panel's own asking (collectTape) before
   // its owner can press the button again.
@@ -278,8 +279,8 @@ export async function startTape(
     return fail(402, "needs_tokens", `A ${seconds}-second tape is ${tokens} tokens. Get more on the shop page.`);
   }
   const undo = async () => {
-    if (tokens > 0) await refundBoughtTokens(db, who.userId, tokens).catch(() => {});
-    await settleTapeBudget(db, hold, 0).catch(() => {});
+    if (tokens > 0) await refundBoughtTokens(db, who.userId, tokens).catch(soft("audition tape: refund"));
+    await settleTapeBudget(db, hold, 0).catch(soft("audition tape: settle"));
   };
 
   const id = randomUUID();
@@ -360,7 +361,7 @@ export async function collectTape(db: Db, id: string, env: Env = process.env, no
   }
   const r = claimed;
   const asItIs = async () => tapeView((await read()) ?? r);
-  const release = () => db.query(`update audition_tapes set collecting_at = null where id = $1 and status = 'making'`, [id]).catch(() => {});
+  const release = () => db.query(`update audition_tapes set collecting_at = null where id = $1 and status = 'making'`, [id]).catch(soft("audition tape: release"));
   const age = now.getTime() - new Date(r.created_at).getTime();
   const late = age > TAPE_TIMEOUT_MS;
   try {
@@ -369,7 +370,7 @@ export async function collectTape(db: Db, id: string, env: Env = process.env, no
       else await release();
       return asItIs();
     }
-    const apiKey = (await adultKeys(db, env).catch(() => ({ fal: null as string | null }))).fal;
+    const apiKey = (await adultKeys(db, env).catch(soft("audition tape: keys", { fal: null as string | null }))).fal;
     if (!apiKey) {
       if (late) await endTape(db, r, "failed", "no key to collect it with");
       else await release();
@@ -421,7 +422,7 @@ export async function collectTape(db: Db, id: string, env: Env = process.env, no
     );
     if (kept.rows.length) {
       const hold = holdOf(r);
-      if (hold) await settleTapeBudget(db, hold, spent).catch(() => {});
+      if (hold) await settleTapeBudget(db, hold, spent).catch(soft("audition tape: settle"));
       track("tape_ready", { seconds: r.seconds, free: r.free });
       const name = (await db.query<{ name: string }>(`select name from characters where id = $1`, [r.character_id])).rows[0]?.name ?? "Your character";
       await notify(db, r.owner_id, { kind: "audition", title: `🎬 ${name}'s audition tape is ready`, body: "Watch it, download it and post it to get votes.", link: `/characters/${r.character_id}#tape` });
@@ -442,7 +443,7 @@ export async function followTape(db: Db, id: string, env: Env = process.env, opt
   const until = Date.now() + TAPE_TIMEOUT_MS + 60_000;
   for (;;) {
     await new Promise((ok) => setTimeout(ok, opts.everyMs ?? 6000));
-    const t = await collectTape(db, id, env, new Date(), opts.tools).catch(() => null);
+    const t = await collectTape(db, id, env, new Date(), opts.tools).catch(soft("audition tape: follow", null));
     if (!t || t.status !== "making" || Date.now() > until) return;
   }
 }
