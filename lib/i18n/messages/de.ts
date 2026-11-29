@@ -2518,7 +2518,6 @@ const catalog: Catalog = {
     "A blind-date show where nobody steers": "Eine Blind-Date-Show, die niemand lenkt",
     "A place name generator for stories": "Ein Ortsnamen-Generator für Geschichten",
     "save your Character.AI characters": "deine Character.AI-Charaktere sichern",
-    "save your Character.AI characters": "deine Character.AI-Charaktere sichern",
     "Meet the suitors": "Lerne die Kandidaten kennen",
     "Dates {name} from the 1st": "Datet {name} ab dem 1.",
     "Audition for a place →": "Sprich für einen Platz vor →"

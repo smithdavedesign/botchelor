@@ -2518,7 +2518,6 @@ const catalog: Catalog = {
     "A blind-date show where nobody steers": "Acara kencan buta yang tak bisa diarahkan siapa pun",
     "A place name generator for stories": "Generator nama tempat untuk cerita",
     "save your Character.AI characters": "simpan karakter Character.AI-mu",
-    "save your Character.AI characters": "simpan karakter Character.AI-mu",
     "Meet the suitors": "Kenalan dengan para pelamar",
     "Dates {name} from the 1st": "Berkencan dengan {name} mulai tanggal 1",
     "Audition for a place →": "Ikut audisi untuk satu tempat →"
