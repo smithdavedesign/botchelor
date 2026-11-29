@@ -9,6 +9,7 @@ import { castingLead, type Casting } from "@/lib/casting";
 import { INVITE_TERMS, invitePath } from "@/lib/casting-invite-shared";
 import { castingDateWith, creditOf, inviteBlocks, inviteView, loadInvite, type InviteView } from "@/lib/casting-invites";
 import { getDb, type Db } from "@/lib/db";
+import { getT } from "@/lib/i18n/server";
 import { authFromCookieStore, type Auth } from "@/lib/http";
 import { shortName } from "@/lib/names";
 import { seasonMonth } from "@/lib/season-cast";
@@ -171,6 +172,7 @@ async function yours(db: Db, code: string, view: Extract<InviteView, { state: "y
 export default async function CastingInvitePage({ params }: Props) {
   const { code } = await params;
   const db = await getDb();
+  const t = await getT();
   const auth = authFromCookieStore(await cookies());
   // Whose it is (and its retry) only on a signed-in session: an account applied it.
   const read = await loadInvite(db, code).then((row) => ({ row }), () => null);
@@ -258,7 +260,7 @@ export default async function CastingInvitePage({ params }: Props) {
               <ul className="small casting-invite-blocks">
                 {notYet.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/characters/${c.id}`}>{c.name}</Link>: {AUDITION_BLOCKS[c.blocks[0]]}
+                    <Link href={`/characters/${c.id}`}>{c.name}</Link>: {t(AUDITION_BLOCKS[c.blocks[0]])}
                   </li>
                 ))}
               </ul>
