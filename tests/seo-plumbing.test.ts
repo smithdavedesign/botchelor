@@ -8,7 +8,7 @@ import { GET as feed } from "@/app/feed.xml/route";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { recentPublicUrls } from "@/lib/indexnow";
 import { rssXml } from "@/lib/rss";
-import { contentSitemap, staticSitemap } from "@/lib/seo";
+import { contentSitemap, episodeVideosJsonLd, isoDuration, staticSitemap } from "@/lib/seo";
 import { proxy as middleware, UNGATED_PREFIXES } from "@/proxy";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
@@ -71,12 +71,40 @@ describe("RSS", () => {
 });
 
 describe("episodes are TV episodes, and the seasons have a page", () => {
-  it("marks an aired episode as a TVEpisode of the series and its season, with no VideoObject", () => {
+  it("marks an aired episode as a TVEpisode of the series and its season, its videos as VideoObjects", () => {
     const src = readFileSync("app/episodes/[id]/page.tsx", "utf8");
     expect(src).toContain('"@type": ["CreativeWork", "TVEpisode"]');
     expect(src).toContain('partOfSeries: { "@type": "TVSeries", name: "Botchelor"');
     expect(src).toContain('"@type": "TVSeason"');
-    expect(src).not.toContain('"@type": "VideoObject"');
+    // The page's VideoObjects (the cut and the confessionals) come from lib/seo.ts; tests/home-clip.test.ts renders one.
+    expect(src).toContain("episodeVideosJsonLd(episodeVideos");
+    expect(src).not.toContain("no VideoObject");
+  });
+
+  it("writes an episode's videos as VideoObjects, with an ISO 8601 duration, and none without a date", () => {
+    const opts = { base: "https://b.example", pageUrl: "https://b.example/episodes/e1", fallbackThumb: "/episodes/e1/opengraph-image", airedAt: "2026-11-20T18:00:00.000Z" };
+    expect(episodeVideosJsonLd([], opts)).toEqual([]);
+    const [confessional] = episodeVideosJsonLd(
+      [{ name: "Nell's confessional: Nell × Teo", description: "He folded the napkin into a swan.", src: "/api/date-film/f1/clip.mp4", poster: null, seconds: 6.4, madeAt: null }],
+      opts,
+    );
+    expect(confessional).toEqual({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: "Nell's confessional: Nell × Teo",
+      description: "He folded the napkin into a swan.",
+      thumbnailUrl: "https://b.example/episodes/e1/opengraph-image",
+      contentUrl: "https://b.example/api/date-film/f1/clip.mp4",
+      uploadDate: "2026-11-20T18:00:00.000Z",
+      duration: "PT6S",
+      isFamilyFriendly: true,
+      url: "https://b.example/episodes/e1",
+      publisher: { "@id": "https://b.example/#org" },
+    });
+    // No upload date at all: left out (Google drops a VideoObject without one). No length: no duration.
+    expect(episodeVideosJsonLd([{ name: "x", description: "y", src: "/v.mp4", poster: "/p.jpg", seconds: null, madeAt: null }], { ...opts, airedAt: null })).toEqual([]);
+    expect(episodeVideosJsonLd([{ name: "x", description: "y", src: "/v.mp4", poster: "/p.jpg", seconds: null, madeAt: "2026-11-21T00:00:00.000Z" }], opts)[0]).not.toHaveProperty("duration");
+    expect([isoDuration(64.5), isoDuration(3725), isoDuration(0), isoDuration(Number.NaN), isoDuration(0.2)]).toEqual(["PT1M5S", "PT1H2M5S", null, null, "PT1S"]);
   });
 
   it("lists every closed season and points at the Reunion for the one running", async () => {

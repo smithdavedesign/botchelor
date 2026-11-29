@@ -98,3 +98,20 @@ export function cardToCreateArgs(d: ImportedDraft): Record<string, unknown> {
   };
   return out;
 }
+
+/** Where a downloaded card links back to: the character's public page, tagged so a visit from a shared card counts as one. */
+export function cardLink(id: string, base: string): string {
+  return `${base}/characters/${id}?utm_source=card&utm_medium=export`;
+}
+
+/**
+ * The download's content-disposition: `<name>.json`. The plain filename is ASCII (a header value must be), and
+ * filename* carries the name as written for browsers that read it (all current ones).
+ */
+export function cardDisposition(name: string): string {
+  // Control characters go first (by code point: a regex range of them is a lint error), then what a path trips on.
+  const visible = [...name].filter((ch) => ch.charCodeAt(0) >= 0x20).join("");
+  const clean = visible.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "character";
+  const ascii = clean.normalize("NFKD").replace(/[^\x20-\x7e]/g, "").trim() || "character";
+  return `attachment; filename="${ascii}.json"; filename*=UTF-8''${encodeURIComponent(`${clean}.json`)}`;
+}

@@ -20,7 +20,7 @@ import TalkButton from "@/app/companion/TalkButton";
 import CharactersTabs from "@/app/characters/CharactersTabs";
 import ViewSwitch from "@/app/characters/ViewSwitch";
 import { companionOpen } from "@/lib/companion-shared";
-import { DIRECTORY_QUERY_MAX, DIRECTORY_SEARCH_LIMIT, directoryEntries, listTab, offSeasonHouse, ownCharacterIds, parseDirectoryQuery, privateAmong, searchDirectory, tabCounts, type DirectoryEntry } from "@/lib/directory";
+import { castListItems, DIRECTORY_QUERY_MAX, DIRECTORY_SEARCH_LIMIT, directoryEntries, mostDatedCharacters, listTab, offSeasonHouse, ownCharacterIds, parseDirectoryQuery, privateAmong, searchDirectory, tabCounts, type DirectoryEntry } from "@/lib/directory";
 import { authFromCookieStore } from "@/lib/http";
 import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import { actionsFor, type CardActions, cardVerbLabel, type TextAccess, textVerb, type VerbViewer, viewerCharacter } from "@/lib/character-verb";
@@ -435,12 +435,14 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
   const everyones = shared(`characters:cast:${nextId}:${castIds.join(",")}`, async () => {
     const candidates = (await listCandidates(db, nextId)).filter((c) => c.status !== "rejected");
     const candidateIds = candidates.map((c) => c.character_id);
-    const [upcoming, earlier, cast, edges, boards] = await Promise.all([
+    const [upcoming, earlier, cast, edges, boards, mostDated] = await Promise.all([
       directoryEntries(db, candidateIds),
       offSeasonHouse(db, [...castIds, ...candidateIds]),
       listCast(db),
       listRelationshipEdges(db),
       Promise.all(RATING_CATEGORIES.map((c) => topRatedCharacters(db, c.id))),
+      // The ItemList's names (JSON-LD only): one grouped read, in this shared copy, so not once a visitor.
+      mostDatedCharacters(db).catch(soft("characters:most-dated", [] as { id: string; name: string; dates: number }[])),
     ]);
     // The matchmaker picks from public characters only: a private one stays its creator's.
     // The leaderboard and the relationship graph show a private one by name only (#509's rule).
@@ -449,11 +451,11 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
       privateAmong(db, [...cast.map((c) => c.id), ...boards.flat().map((t) => t.id), ...edges.flatMap((e) => [e.a_id, e.b_id])]),
       characterCreditsOn() && earlier.length ? characterCredits(db, earlier.map((e) => e.id)).then((m) => [...flairById(m)], soft("characters:earlier-flair", [] as [string, Flair[]][])) : Promise.resolve([] as [string, Flair[]][]),
     ]);
-    return { candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair };
+    return { candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair, mostDated };
   });
   // The verbs are the season cast's (their ids are known already, so this waits on nothing): next season's candidates
   // and the off-season house aren't taking dates, so their cards have none, only Talk where they're companions.
-  const [{ candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair }, proposals, castDateWin, verbs, teaser, seasonFlair] = await Promise.all([
+  const [{ candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair, mostDated }, proposals, castDateWin, verbs, teaser, seasonFlair] = await Promise.all([
     everyones,
     viewerId ? listMyProposals(db, viewerId) : Promise.resolve([]),
     castDatePrize(db, viewerId).catch(() => null),
@@ -473,7 +475,8 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
 
   return (
     <>
-      <JsonLd data={itemListJsonLd("The Botchelor cast", season.map((e) => ({ name: e.name, path: `/characters/${e.id}` })))} />
+      {/* The season's cast, then the most-dated public characters (2026-11-29: it named only the season's four). */}
+      <JsonLd data={itemListJsonLd("The Botchelor cast", castListItems(season, mostDated))} />
       {/* The weekly earned slot's winner (lib/cast-date.ts): their prize, a date with the cast to book here. */}
       {castDateWin && <CastDatePrize prize={castDateWin} />}
       <section>

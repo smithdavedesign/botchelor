@@ -47,6 +47,8 @@ export type FilmConfessional = {
   seconds: number;
   /** The words said (the diary line, or its opening when the line ran long). */
   line: string;
+  /** When the clip was made (ISO): an episode's VideoObject uploadDate. */
+  made_at?: string;
 };
 
 /** A date's film as a page or a clip script reads it: only what's ready. */

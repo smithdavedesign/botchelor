@@ -187,7 +187,8 @@ export async function episodeClip(db: Db, episodeId: string): Promise<Pick<HomeC
 }
 
 /** A date's cut, for its page: the whole clip with its voices, its poster, and how long it runs. */
-export type EpisodeCut = { id: string; src: string; poster_src: string; seconds: number };
+/** `made_at`: when the cut was kept (ISO), for an episode's VideoObject uploadDate. */
+export type EpisodeCut = { id: string; src: string; poster_src: string; seconds: number; made_at?: string };
 
 /**
  * The cut kept for one date, while the date is still public and featurable, or null: the episode page's "60-second
@@ -195,8 +196,8 @@ export type EpisodeCut = { id: string; src: string; poster_src: string; seconds:
  */
 export async function episodeCut(db: Db, episodeId: string): Promise<EpisodeCut | null> {
   const row = (
-    await db.query<{ id: string; cut_seconds: string }>(
-      `select c.id, c.cut_seconds
+    await db.query<{ id: string; cut_seconds: string; created_at: Date | string | null }>(
+      `select c.id, c.cut_seconds, c.created_at
          from home_clips c
          join episodes e on e.id = c.episode_id
          join characters a on a.id = e.character_a
@@ -208,7 +209,15 @@ export async function episodeCut(db: Db, episodeId: string): Promise<EpisodeCut 
       [REPORT_HIDE_THRESHOLD, episodeId],
     )
   ).rows[0];
-  return row ? { id: row.id, src: `/api/home-clip/${row.id}/cut.mp4`, poster_src: `/api/home-clip/${row.id}/poster.jpg`, seconds: Number(row.cut_seconds) } : null;
+  return row
+    ? {
+        id: row.id,
+        src: `/api/home-clip/${row.id}/cut.mp4`,
+        poster_src: `/api/home-clip/${row.id}/poster.jpg`,
+        seconds: Number(row.cut_seconds),
+        ...(row.created_at ? { made_at: new Date(row.created_at).toISOString() } : {}),
+      }
+    : null;
 }
 
 /**

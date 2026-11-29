@@ -14,7 +14,7 @@ vi.mock("next/navigation", async (original) => ({
 import { renderToStaticMarkup } from "react-dom/server";
 import CharactersPage from "@/app/characters/(list)/page";
 import CastPage from "@/app/cast/page";
-import { DIRECTORY_PAGE, DIRECTORY_QUERY_MAX, directoryEntries, likeWord, listTab, offSeasonHouse, parseDirectoryQuery, searchDirectory, tabCounts } from "@/lib/directory";
+import { CAST_LIST_MAX, castListItems, DIRECTORY_PAGE, DIRECTORY_QUERY_MAX, directoryEntries, mostDatedCharacters, likeWord, listTab, offSeasonHouse, parseDirectoryQuery, searchDirectory, tabCounts } from "@/lib/directory";
 import { claimAdmin } from "@/lib/admins";
 import { ALL_HOUSE_CHARACTERS, HOUSE_CHARACTERS } from "@/lib/house";
 import { originsOf, parseTab, tabHref, tabOf } from "@/lib/origin";
@@ -290,6 +290,50 @@ describe("the cast tab's leaderboard and relationship graph", () => {
     expect(html).not.toContain(`/characters/${hidden.id}`);
     expect(html).not.toMatch(/\/couples\/[^"]*/);
     expect(html.match(/Quiet Type/g)?.length).toBeGreaterThanOrEqual(2); // the board and the graph, by name
+  });
+});
+
+// 2026-11-29: the cast tab's ItemList said numberOfItems 4 (the season's cast) while hundreds of characters date.
+describe("the cast tab's ItemList", () => {
+  type Item = { "@type": string; position: number; name: string; url: string };
+  const itemList = (html: string) =>
+    [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)]
+      .flatMap((m) => [JSON.parse(m[1])].flat())
+      .find((n: { "@type"?: unknown }) => n["@type"] === "ItemList") as { name: string; numberOfItems: number; itemListElement: Item[] };
+
+  it("names the season's cast, then the most-dated public characters, numberOfItems its length", async () => {
+    setSeasonCastForTests([HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id]);
+    const dated = await made("Often Out");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const res = await api.createEpisode({ character_id: dated.id, partner_id: HOUSE_CHARACTERS[0].id }, dated.cookie);
+    expect(res.status).toBe(200);
+    expect((await api.reveal((await res.json()).id, dated.cookie)).status).toBeLessThan(300);
+    const top = await mostDatedCharacters(t.db);
+    expect(top.map((r) => r.id)).toContain(dated.id);
+    expect(top.find((r) => r.id === dated.id)?.dates).toBeGreaterThanOrEqual(1);
+
+    const list = itemList(await render());
+    expect(list.name).toBe("The Botchelor cast");
+    expect(list.numberOfItems).toBe(list.itemListElement.length);
+    expect(list.itemListElement.slice(0, 2).map((i) => i.url)).toEqual(HOUSE_CHARACTERS.slice(0, 2).map((c) => expect.stringMatching(new RegExp(`/characters/${c.id}$`))));
+    expect(list.itemListElement.map((i) => i.position)).toEqual(list.itemListElement.map((_, n) => n + 1));
+    expect(list.itemListElement.find((i) => i.url.endsWith(`/characters/${dated.id}`))).toMatchObject({ "@type": "ListItem", name: "Often Out" });
+
+    // Private: out of the list (and out of the most-dated read).
+    await api.editCharacter(dated.id, { visibility: "private" }, dated.cookie);
+    expect((await mostDatedCharacters(t.db)).map((r) => r.id)).not.toContain(dated.id);
+    expect(JSON.stringify(itemList(await render()))).not.toContain(dated.id);
+  });
+
+  it("caps at CAST_LIST_MAX, each character once, never a private one", () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: `C ${i}` }));
+    const items = castListItems([{ id: "c3", name: "C 3" }, { id: "p", name: "Hidden", private: true }], many);
+    expect(items).toHaveLength(CAST_LIST_MAX);
+    expect(items[0]).toEqual({ name: "C 3", path: "/characters/c3" });
+    expect(new Set(items.map((i) => i.path)).size).toBe(items.length);
+    expect(items.map((i) => i.name)).not.toContain("Hidden");
+    expect(castListItems([], [])).toEqual([]);
   });
 });
 

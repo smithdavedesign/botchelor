@@ -74,7 +74,7 @@ another name shows up as a value: its doc says how it defaults.
 | `CASTING_INVITES` | `lib/casting-invites.ts` | show.yaml | docs/casting-invites.md, docs/seasons.md |
 | `CEREMONY_REVEAL` | `lib/ceremony-night.ts` | - | docs/show-nights.md |
 | `CHALLENGES` | `lib/house-conflict.ts` | show.yaml | docs/hosting.md, docs/seasons.md |
-| `CHARACTER_CREDITS` | `lib/profile/credits.ts` | show.yaml | docs/data-model.md, docs/hosting.md |
+| `CHARACTER_CREDITS` | `lib/profile/credits.ts` | show.yaml | docs/data-model.md, docs/hosting.md +1 |
 | `CHARACTER_FOLLOW` | `lib/character-follows.ts` | show.yaml | docs/character-depth.md, docs/hosting.md |
 | `CHARACTER_GIFTS` | `lib/gift-catalog.ts` | show.yaml | docs/companions.md, docs/hosting.md +1 |
 | `CHARACTER_LESSONS` | `lib/character-lessons.ts` | show.yaml | docs/character-depth.md, docs/hosting.md |
@@ -330,7 +330,7 @@ another name shows up as a value: its doc says how it defaults.
 | `PGLITE_DIR` | `lib/db.ts` | - | BUILD.md |
 | `PREMIERE_HOUR_UTC` | `lib/premiere-clock.ts` | show.yaml | docs/season-page.md, docs/seasons.md +1 |
 | `REPLICATE_API_TOKEN` | `lib/adult/settings.ts` | show.yaml | docs/after-dark-costs.md, docs/after-dark-hosting.md +2 |
-| `REPORT_ALERT_WEBHOOK` | `lib/content-reports.ts` | - | docs/launch-readiness.md, docs/runbooks/provider-outage.md +1 |
+| `REPORT_ALERT_WEBHOOK` | `lib/content-reports.ts` | - | docs/launch-readiness.md, docs/runbooks/payments.md +2 |
 | `RESEND_API_KEY` | `lib/email.ts` | show.yaml, app.yaml | BUILD.md, README.md +6 |
 | `RUNPOD_API_KEY` | `lib/live-face/ditto.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `SEGPAY_PACKAGE_ID` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |

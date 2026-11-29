@@ -376,6 +376,13 @@ export default function OwnerControls(props: Props) {
       </details>
       {/* Out of Settings (2026-11-22 audit: it was two folds deep, under Manage and then Settings): one fold, at the foot
           of the owner's card, apart from everything else; the confirm still asks first. */}
+      {/* Their PG sheet as a SillyTavern card file (app/api/characters/[id]/card): it links back here when shared. */}
+      <p className="muted small owner-card-download">
+        <a href={`/api/characters/${props.id}/card`} download data-track="card-download">
+          Download as character card
+        </a>{" "}
+        · a SillyTavern .json of {shortName(props.name)}&apos;s sheet
+      </p>
       <div className="owner-danger">
         <button type="button" className="link-button danger" onClick={remove} disabled={busy}>
           Delete {shortName(props.name)}

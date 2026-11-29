@@ -8,7 +8,7 @@ import { STILL_PUBLIC } from "./home-clip";
 import { dataColumn, readBytes } from "./object-store";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 
-type ReadRow = { id: string; kind: "scene" | "confessional"; slot: number; character_id: string | null; line: string | null; line_at: number | null; seconds: string | number | null; poster_src: string | null };
+type ReadRow = { id: string; kind: "scene" | "confessional"; slot: number; character_id: string | null; line: string | null; line_at: number | null; seconds: string | number | null; poster_src: string | null; made_at: Date | string | null };
 
 /**
  * A date's film as its page and its JSON carry it: what's ready, scenes in the date's order. Only while the date is one
@@ -18,7 +18,7 @@ export async function dateFilm(db: Db, episodeId: string): Promise<DateFilm | nu
   const rows = (
     await db
       .query<ReadRow>(
-        `select f.id, f.kind, f.slot, f.character_id, f.line, f.line_at, f.seconds, f.poster_src
+        `select f.id, f.kind, f.slot, f.character_id, f.line, f.line_at, f.seconds, f.poster_src, f.updated_at as made_at
            from date_film f
            join episodes e on e.id = f.episode_id
            join characters a on a.id = e.character_a
@@ -34,7 +34,7 @@ export async function dateFilm(db: Db, episodeId: string): Promise<DateFilm | nu
     scenes: rows.filter((r) => r.kind === "scene").map((r) => ({ id: r.id, src: `/api/date-film/${r.id}/scene.webp`, line_at: r.line_at ?? 0, caption: r.line ?? "" })),
     confessionals: rows
       .filter((r) => r.kind === "confessional" && r.character_id)
-      .map((r) => ({ id: r.id, character_id: r.character_id!, src: `/api/date-film/${r.id}/clip.mp4`, poster: r.poster_src, seconds: Number(r.seconds ?? 0), line: r.line ?? "" })),
+      .map((r) => ({ id: r.id, character_id: r.character_id!, src: `/api/date-film/${r.id}/clip.mp4`, poster: r.poster_src, seconds: Number(r.seconds ?? 0), line: r.line ?? "", ...(r.made_at ? { made_at: new Date(r.made_at).toISOString() } : {}) })),
   };
 }
 
