@@ -15,6 +15,7 @@ import { useTagDemand } from "@/app/useTagDemand";
 import { queueEvent } from "@/app/engagement";
 import { useT } from "@/app/I18nProvider";
 import { clientMsg } from "@/lib/i18n/translate";
+import { BondMarkTag } from "@/app/stage/Bond";
 import TalkButton from "./TalkButton";
 
 const first = (name: string) => name.split(/\s+/)[0] || name;
@@ -113,9 +114,13 @@ function ThreadRow({ c }: { c: CompanionListItem }) {
       <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={52} />
       <div className="companion-card-body">
         <span className="companion-thread-top">
-          <Link className="stretch" href={`/companion/${c.thread_id}`}>
-            <strong>{c.name}</strong>
-          </Link>
+          <span className="companion-thread-who">
+            <Link className="stretch" href={`/companion/${c.thread_id}`}>
+              <strong>{c.name}</strong>
+            </Link>
+            {/* How well the two know each other (lib/companion-bond.ts), as Step in's lists show it: nothing for strangers. */}
+            <BondMarkTag mark={c.bond} className="stage-bond-mark" />
+          </span>
           {c.last_at && (
             <span className="muted small">
               <When iso={c.last_at} />

@@ -92,7 +92,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
   // signed identity (or none yet: their first Talk makes a signed one), then a free account keeps it going.
   if (!auth?.authenticated && companionGuestsOpen() && (auth ? signedIdentityFromCookieStore(store) : sessionsSignable())) {
     const [{ threads, yours, cast }, allowance, preview] = await Promise.all([
-      listCompanions(db, auth?.userId ?? ""),
+      listCompanions(db, auth?.userId ?? "", new Date(), { bonds: true }),
       auth ? companionAllowance(db, auth.userId, new Date(), process.env, { guest: true }) : null,
       phonePreview(db),
     ]);
@@ -222,7 +222,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
       </NotOpenYet>
     );
   }
-  const [{ threads, yours, cast }, allowance, preview] = await Promise.all([listCompanions(db, auth!.userId), companionAllowance(db, auth!.userId), phonePreview(db)]);
+  const [{ threads, yours, cast }, allowance, preview] = await Promise.all([listCompanions(db, auth!.userId, new Date(), { bonds: true }), companionAllowance(db, auth!.userId), phonePreview(db)]);
   return (
     <article className="companion-page page-wide">
       <CharactersTabs current="companions" companions />

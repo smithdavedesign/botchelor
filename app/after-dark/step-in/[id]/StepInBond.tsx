@@ -1,5 +1,5 @@
 import type { BondMark, StepInBond } from "@/lib/adult/step-in-bond";
-import { BondChip as StageBondChip, BondReached as StageBondReached } from "@/app/stage/Bond";
+import { BondChip as StageBondChip, BondMarkTag as StageBondMarkTag, BondReached as StageBondReached } from "@/app/stage/Bond";
 
 /**
  * How well the viewer and this character know each other (lib/adult/step-in-bond.ts), in the scene's header: the shared
@@ -15,12 +15,7 @@ export function BondReached({ bond, name }: { bond: StepInBond; name: string }) 
   return <StageBondReached bond={bond} name={name} attr="step-in-bond" className="ad-si-bond-up" />;
 }
 
-/** The small mark a list shows beside a character the viewer has stepped in with: the level's name. Nothing for strangers. */
+/** The small mark a list shows beside a character the viewer has stepped in with: the level's name (app/stage/Bond.tsx, the same as the show's companions list). Nothing for strangers. */
 export function BondMarkTag({ mark, className = "" }: { mark: BondMark | null | undefined; className?: string }) {
-  if (!mark) return null;
-  return (
-    <span className={`ad-bond-mark ${className}`.trim()} data-bond-level={mark.level} title="How well you two know each other, from the time you've spent together">
-      {mark.name}
-    </span>
-  );
+  return <StageBondMarkTag mark={mark} className={`ad-bond-mark ${className}`.trim()} />;
 }

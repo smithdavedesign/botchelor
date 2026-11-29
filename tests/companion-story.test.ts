@@ -96,12 +96,28 @@ describe("where things stand, the show's sheet", () => {
     const base = { ...NO_SHOW_SHEET, where: "a rooftop bar", said: "came on a dare; chose the seat; ink from work" };
     const ask = showSheetMessages({ name: "Barnaby", base, lines: lines(["them", "I only moved here last month."], ["character", "Then next time you pick the place, and I bring the snacks."]) }).at(-1)!.content;
     expect(ask).toContain('("said" is the exception: these lines add to it)');
-    expect(ask).toContain("the newest first. Add every new one these lines give");
+    expect(ask).toContain("Add each new one these lines give");
     expect(ask).toContain("how the scene began (how they got there, which seat) goes first");
     expect(SAID_MAX).toBe(4);
     // A read that adds two and keeps the rest: the newest are kept, the oldest go.
     const read = { ...base, said: "next time you pick the place, I bring snacks; just moved here; came on a dare; chose the seat; ink from work" };
     expect(settleShowSheet(read, { name: "Barnaby", base, lines: lines(["them", "I only moved here last month."]) }).said).toBe("next time you pick the place, I bring snacks; just moved here; came on a dare; chose the seat");
+  });
+
+  it("keeps under said only what one of them told the other, never the scenery (the live sheet of 2026-11-28)", () => {
+    // Live, the line filled with what was seen, not said: "lamp flickering old wiring", "my cards speak winding
+    // hallways", "city lights reflecting on water". The read is told what said is, with the scene's own as
+    // counter-examples, and code drops an item that's the scenery with nobody in it.
+    const ask = showSheetMessages({ name: "Barnaby", base: null, lines: lines(["them", "The lamp keeps flickering. Is that part of the act?"]) }).at(-1)!.content;
+    expect(ask).toContain('"said": only what one of them has told the other about themselves (just moved here), or a plan, a deal, a promise, a name or a secret between them');
+    expect(ask).toContain(`Never what's seen, heard, described or happening: "the lamp flickering" or "lights reflecting on the water" is the scene, not something said`);
+    expect(ask).toContain("neither is the imagery of a reading, a story or a toast");
+    const read = { ...NO_SHOW_SHEET, said: "lamp flickering old wiring; city lights reflecting on water; I just moved here; Barnaby's lamp glows when he lies; next time you pick the place", around: "a lamp on the table" };
+    const sheet = settleShowSheet(read, { name: "Barnaby", base: null, lines: lines(["them", "The lamp keeps flickering, and look at the city lights on the water. I just moved here, you know."], ["character", "Next time you pick the place."]) });
+    expect(sheet.said).toBe("I just moved here; Barnaby's lamp glows when he lies; next time you pick the place");
+    // A sheet that already held scenery doesn't keep it when the answer leaves the line empty.
+    const kept = settleShowSheet({ ...NO_SHOW_SHEET }, { name: "Barnaby", base: { ...NO_SHOW_SHEET, said: "candles flickering; the reading is free" }, lines: lines(["them", "Go on."]) });
+    expect(kept.said).toBe("the reading is free");
   });
 
   it("holds the answer to what the lines and the sheet so far mention, and keeps what no line touched", () => {

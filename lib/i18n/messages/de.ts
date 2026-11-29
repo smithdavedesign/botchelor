@@ -1262,7 +1262,8 @@ const catalog: Catalog = {
     "Where you are": "Wo ihr seid",
     "Who else is here": "Wer sonst noch da ist",
     "Said and agreed": "Gesagt und vereinbart",
-    "Within reach": "In Reichweite"
+    "Within reach": "In Reichweite",
+    "How well you two know each other, from the time you've spent together": "Wie gut ihr euch kennt, aus der Zeit, die ihr zusammen verbracht habt"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",

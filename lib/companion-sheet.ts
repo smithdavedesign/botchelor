@@ -110,7 +110,7 @@ export function showSheetMessages(input: ShowSheetInput): ChatMessage[] {
           '- "where": the place and the spot in it (the bakery, by the window). Only the place: nobody\'s name, and nobody sitting or standing in it.',
           '- "when": the time of day or the moment, only when the lines say it (late evening; just before closing). "" until they do.',
           `- "who": anyone in the scene besides the person and ${name}, by name or by role (the barista; a dog called Biscuit). Someone stays until a line has them leave. "" when it's just the two of them.`,
-          `- "said": what the two of them have told each other or agreed that the scene should remember: something one of them says about themselves (just moved here), a plan, a deal or a promise (next time you pick the place), a name, a secret told. Each a few words, ${SAID_MAX} at most, separated by semicolons, the newest first. Add every new one these lines give; to make room, drop the oldest that matters least, and how the scene began (how they got there, which seat) goes first.`,
+          `- "said": only what one of them has told the other about themselves (just moved here), or a plan, a deal, a promise, a name or a secret between them (next time you pick the place). Never what's seen, heard, described or happening: "the lamp flickering" or "lights reflecting on the water" is the scene, not something said (leave it out; a thing in play goes under "around"), and neither is the imagery of a reading, a story or a toast. Each a few words, ${SAID_MAX} at most, separated by semicolons, the newest first; "" until something like that is said. Add each new one these lines give; to make room, drop the oldest that matters least, and how the scene began (how they got there, which seat) goes first.`,
           `- "around": the things in play, each with where it is (a map on the table; a lantern in ${name}'s hand), ${AROUND_MAX} at most, separated by semicolons.`,
           "Rules:",
           "- Never clothes, bodies, looks or moods: only the place, the time, people, what's been said and objects.",
@@ -152,6 +152,14 @@ export function parseShowSheet(raw: string): ShowSheet | null {
 /** Clothes, bodies, looks and moods: never on the show's sheet, whatever the answer put there. */
 const NOT_ON_SHOW_SHEET =
   /\b(?:clothes|clothing|dress|shirt|top|blouse|jeans|trousers|pants|skirt|sweater|jumper|cardigan|bra|underwear|lingerie|socks?|shoes?|boots?|heels|jacket|coat|tee|t-shirt|robe|towel|shorts|stockings|tights|vest|naked|nude|undress\w*|topless|shirtless|body|skin|lips?|kiss\w*|hair|blush\w*|mood|smile|grin|look|gaze|eyes?|bed|bedroom)\b/i;
+/**
+ * What's seen or heard rather than said: the scene going on around them (a lamp flickering, lights on the water). An
+ * item of "said" that reads like this and has nobody in it ("lamp flickering old wiring", "city lights reflecting on
+ * water", both kept live on 2026-11-28) is narration, never something one of them told the other.
+ */
+const SCENERY = /\b(?:flicker|glow|shimmer|shin(?:e|es|ing)\b|sparkl|reflect|twinkl|glitter|gleam|glint|hum(?:s|ming)?\b|buzz|creak|rustl|drip|echo|crackl|rippl)\w*/i;
+/** Somebody in an item: one of the two of them, or someone they name. */
+const SOMEBODY = /\b(?:i|i'm|i’m|me|my|mine|you|you're|you’re|your|yours|we|we're|we’re|us|our|ours|he|she|him|her|his|hers|they|them|their|both|each other|name|named|called)\b/i;
 /** A part of a "where" that's about someone, not the place. */
 const POSTURE = /\b(?:sitting|seated|sat|sits|standing|stood|stands|leaning|leans|leaned|lying|lies|kneeling|kneels|perched|crouched|curled|waiting|facing|watching|looking|holding|wearing)\b/i;
 
@@ -169,6 +177,7 @@ export type ShowSettleContext = {
  * answered (Step in's lesson: a new small-model read is held by code, never trusted as it comes):
  *
  *  - nothing about clothes, bodies, looks or moods on any line, and nobody in "where";
+ *  - nothing under "said" that's only the scenery (a lamp flickering) with nobody in it: that's narration;
  *  - nobody and nothing new that neither the lines nor the sheet so far mention (a model's guess, or a word from the
  *    prompt's examples), and never the two of them under "who";
  *  - someone or something the sheet had that no line mentions is still there, whatever the answer did with it;
@@ -201,7 +210,10 @@ export function settleShowSheet(read: ShowSheet, ctx: ShowSettleContext): ShowSh
       .split(/\s*;\s*/)
       .map(cleanThing)
       .filter((t) => t && !NOT_A_THING.test(t) && pg(t));
-  const saidNow = items(read.said);
+  // Only what was said or agreed: an item that's the scenery with nobody in it is narration (SCENERY).
+  const named = new RegExp(`\\b${esc(name)}\\b`, "i");
+  const spoken = (t: string) => !SCENERY.test(t) || SOMEBODY.test(t) || named.test(t);
+  const saidNow = items(read.said).filter(spoken);
 
   // Things in play: only what the lines or the sheet so far mention, and what the sheet had stays unless a line moved it.
   const aroundBefore = items(base.around);
@@ -217,7 +229,7 @@ export function settleShowSheet(read: ShowSheet, ctx: ShowSettleContext): ShowSh
     where: sheetLine(where) || base.where,
     when: (pg(read.when) ? sheetLine(read.when) : "") || base.when,
     who: sheetLine(once(who).slice(0, WHO_MAX).join("; ")),
-    said: sheetLine((saidNow.length ? saidNow : items(base.said)).slice(0, SAID_MAX).join("; ")),
+    said: sheetLine((saidNow.length ? saidNow : items(base.said).filter(spoken)).slice(0, SAID_MAX).join("; ")),
     around: sheetLine(once(around).slice(0, AROUND_MAX).join("; ")),
   };
 }

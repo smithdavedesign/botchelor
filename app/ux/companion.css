@@ -784,6 +784,14 @@ body:has(.companion-fullscreen) .site-footer {
   justify-content: space-between;
   gap: var(--space-2);
 }
+/* The name and, for someone they know, the level's mark beside it (app/stage/Bond.tsx BondMarkTag). */
+.companion-thread-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
 .companion-grid {
   list-style: none;
   margin: var(--space-2) 0 var(--space-5);
@@ -995,6 +1003,42 @@ body:has(.companion-fullscreen) .site-footer {
   .companion-scene-notes .stage-memory-body {
     max-height: 30vh;
     max-height: 30dvh;
+  }
+  /* Open on a phone, the conversation keeps at least a third of the screen whatever else is showing (with the story's
+     ending card above the composer it had about 24px, measured live 2026-11-28). The place's banner steps aside while
+     the fold is open (its place is the fold's first line and the roleplay's line), the goal keeps to one line (pressing
+     the dots under the reply says it whole), and the notes give the rest way: they scroll as one box (their own cap
+     moves to it, so there's one scroller, not two), and the roleplay's line above them keeps its row. */
+  .companion-main:has(.companion-scene-notes .stage-memory[open]) .companion-stage {
+    display: none;
+  }
+  .companion-main:has(.companion-scene-notes .stage-memory[open]) .companion-scroll {
+    min-height: 35vh;
+    min-height: 35dvh;
+  }
+  .companion-scene-notes:has(.stage-memory[open]) .stage-story {
+    flex-wrap: nowrap;
+  }
+  .companion-scene-notes:has(.stage-memory[open]) .stage-story-goal {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .companion-roleplay-line {
+    flex-shrink: 0;
+  }
+  .companion-scene-notes:has(.stage-memory[open]) {
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    max-height: 30vh;
+    max-height: 30dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .companion-scene-notes:has(.stage-memory[open]) .stage-memory-body {
+    max-height: none;
+    overflow: visible;
   }
 }
 

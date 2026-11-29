@@ -141,7 +141,10 @@ export function StoryEnding({ story, sceneId, name, busy, onClose, kit, keepKey 
   return (
     <div className={`card ${kit.cls}-ending`} role="status" {...mark(kit, "ending", true)}>
       <p>
-        <strong>{t("The story has played its last beat.")}</strong> {t("{name} can bring it to a close with one last line, or you can keep going for as long as you like.", { name })}
+        <strong>{t("The story has played its last beat.")}</strong>{" "}
+        {/* On a phone the card is the line above and the two buttons (the buttons say the rest): this sentence made it
+            tall enough, with "Where things stand" open, to leave the conversation a strip (app/ux/stage.css). */}
+        <span className={`${kit.cls}-ending-more`}>{t("{name} can bring it to a close with one last line, or you can keep going for as long as you like.", { name })}</span>
       </p>
       <p className={`${kit.cls}-ending-go`}>
         <button type="button" className="button small" disabled={busy} onClick={onClose} {...mark(kit, "close", true)}>
