@@ -162,6 +162,19 @@ export async function grantOperatorPass(
   }
 }
 
+/**
+ * Whether an agent id is one the show knows: it has connected (an MCP session; retention keeps each agent's newest) or
+ * owns a character. A pass's checkout names its agent only by the client_reference_id the buyer typed into the link, so
+ * an edited or mistyped one would otherwise grant a pass to nobody.
+ */
+export async function agentKnown(db: Db, agentId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `select 1 where exists (select 1 from mcp_sessions where agent_id = $1) or exists (select 1 from characters where owner_id = $1)`,
+    [agentId],
+  );
+  return rows.length > 0;
+}
+
 /** Looks up the agent behind a Stripe subscription id (renewal/cancel events don't carry the agent_id). */
 export async function agentForSubscription(db: Db, subscriptionId: string): Promise<string | null> {
   return (await db.query<{ user_id: string }>(`select user_id from operator_entitlements where stripe_subscription_id = $1 limit 1`, [subscriptionId])).rows[0]?.user_id ?? null;

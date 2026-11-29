@@ -4,8 +4,9 @@ Phase 4 of the cross-mode memory plan ([PRDs/cross-mode-memory.md](PRDs/cross-mo
 It is Tier B of the self-improvement loop. Tier A is a new life record field, which needs no code
 (`character_life propose_field`). Tier B is a real feature, written as code by the show's own agents, inside a fence.
 
-David decided this on 2026-11-26: no human approval. The governance agent decides, and the fence, CI, auto-revert and
-the kill switch keep it safe.
+David decided on 2026-11-26 that the governance agent decides which asks to build. Since 2026-11-28 David also approves
+each one before the loop builds it (the `david-approved` label), because the fixer that builds it runs on his Mac with
+every tool. The fence, CI, auto-revert and the kill switch still keep it safe.
 
 ## How an ask becomes a feature
 
@@ -31,11 +32,14 @@ the kill switch keep it safe.
 5. **Filing.** Each morning the self-improving loop ([self-improving-loop.md](self-improving-loop.md), step 4c) reads
    `GET /api/admin/feature-requests`. That returns the approved asks with no issue yet and at least
    `FEATURE_MIN_BACKERS` owners, most-backed first, within `FEATURE_BUILDS_PER_WEEK`.
-   - The loop files each one as an `agent-feedback` + `character-request` issue. The issue carries the request id, the
-     slug, governance's plan, and the ask quoted as untrusted data. It never carries a person's id or name.
+   - The loop files each one as an `agent-feedback` + `character-request` + `needs-david` issue
+     (`scripts/loop/fix-queue.mjs`). The issue carries the request id, the slug, and governance's plan and the ask,
+     both quoted as untrusted data. It never carries a person's id or name.
+   - **David approves it**: he labels the issue `david-approved` and removes `needs-david`. Until then the loop never
+     hands it to the fixer (the daily nudge lists it in #team-agents), and CI fails any PR that names it.
    - The loop then posts the issue number back to the show, and the ask reads as "being built".
-6. **Building.** The loop's fixer ([fix-prompt.md](../scripts/loop/fix-prompt.md)) builds at most one character
-   request a run, on a branch named `loop/ext-<issue>-<slug>`, inside the fence below. It merges the PR itself once
+6. **Building.** The loop's fixer ([fix-prompt.md](../scripts/loop/fix-prompt.md)) builds at most one approved
+   character request a run, on a branch named `loop/ext-<issue>-<slug>`, inside the fence below. It merges the PR itself once
    every check is green, like every loop fix.
    - If the feature can't be built within the fence, the fixer closes the issue as not planned. The next run tells the
      show, and the ask reads as "couldn't be built".
@@ -85,8 +89,9 @@ export default bucketList;
 
 - An extension may change only `lib/persona-ext/<slug>/`, one entry in `lib/persona-ext/index.ts`, and
   `tests/persona-ext/<slug>.test.ts`.
-  - The CI path fence (`scripts/persona-ext-fence.mjs`, in the typecheck job) fails a `loop/ext-*` branch that changes
-    anything else, including the contract (`types.ts`).
+  - The CI path fence (`scripts/persona-ext-fence.mjs`, in the typecheck job) fails a `loop/ext-*` branch, or any PR
+    whose title, body or head commit names a `character-request` issue, that changes anything else, including the
+    contract (`types.ts`). It also fails such a PR while the issue isn't labelled `david-approved`.
 - `tests/persona-ext-fence.test.ts` runs on every PR. It checks the following:
   - Extension files are `.ts` and import only from inside `lib/persona-ext/`.
   - Extension code doesn't use `fetch`, the network, `process`, `require`, dynamic imports, `eval`, globals, timers,
@@ -105,7 +110,7 @@ export default bucketList;
 | `FEATURE_BUILDS_PER_WEEK` | 2 | How many asks the loop files in 7 days. |
 | `PERSONA_EXT` | on | `0` turns every extension off. They leave prompts, the page and MCP, and their data stays. |
 | `PERSONA_EXT_OFF` | (none) | Slugs to turn off, comma-separated. This is the kill switch for one feature. |
-| `LOOP_EXT_PER_RUN` | 0 | In the loop's launchd job: how many asks a loop run files. Off since the 2026-11-28 audit (SEC-3): the fixer runs with every tool on the Mac. |
+| `LOOP_EXT_PER_RUN` | 0 | In the loop's launchd job: how many asks a loop run files. Off since 2026-11-28: the fixer runs with every tool on the Mac. Filed or not, each waits for David's `david-approved`. |
 
 ## Data
 

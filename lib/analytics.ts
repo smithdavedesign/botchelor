@@ -43,6 +43,8 @@ export type AnalyticsEvent =
   | "money_action" // a money feature used: a tip started, a template listed or bought (lib/money/*, all off by default)
   | "purchase_completed"
   | "purchase_refunded" // a full refund made in Stripe took the pack's unused dates back
+  | "purchase_disputed" // Stripe opened a dispute on a payment (lib/payment-disputes.ts)
+  | "purchase_dispute_closed" // and closed it: won, lost (the order refunded) or otherwise
   | "content_reported"
   | "generation_failed"
   | "conversation_failed" // the best-effort two-agent conversation gave up (the date still airs, with no thread)

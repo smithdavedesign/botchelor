@@ -8,7 +8,7 @@
  *  - a tip goes to its creator after Stripe's fees;
  *  - a template sale pays its creator 70% of the price (CREATOR_SHARE); the show's 30% covers Stripe's fee.
  * Stripe's fee is estimated at its standard card rate (2.9% + 30¢), since the order rows don't carry the real one.
- * Only paid orders count; a refunded one stops counting, as everywhere else (lib/payments.ts).
+ * Only paid orders count; a refunded one stops counting, as everywhere else (lib/payments.ts), and a disputed one waits.
  */
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db";
@@ -42,19 +42,25 @@ export type Earnings = {
 
 type Row = { kind: "tip" | "sale"; user_id: string; character_id: string | null; name: string | null; amount_cents: number; note: string; paid_at: Date | string };
 
-/** Every paid tip and sale, for one creator or for all (newest first). */
+/**
+ * A paid order with a dispute open on it doesn't count until the dispute closes (lib/payment-disputes.ts): won, it counts
+ * again; lost, the order is refunded and never does.
+ */
+const UNDISPUTED = `not exists (select 1 from payment_disputes d where d.order_id = o.id and d.status = 'open')`;
+
+/** Every paid tip and sale, for one creator or for all (newest first), less any under an open dispute. */
 async function lines(db: Db, userId: string | null): Promise<Row[]> {
   const who = userId === null ? "" : "and t.to_user = $1";
   const whoSale = userId === null ? "" : "and p.seller_user = $1";
   const { rows } = await db.query<Row>(
     `select 'tip' as kind, t.to_user as user_id, t.character_id, c.name, o.amount_cents, t.message as note, o.paid_at
        from tips t join orders o on o.id = t.order_id left join characters c on c.id = t.character_id
-      where o.status = 'paid' ${who}
+      where o.status = 'paid' and ${UNDISPUTED} ${who}
      union all
      select 'sale' as kind, p.seller_user as user_id, l.character_id, c.name, o.amount_cents, '' as note, o.paid_at
        from market_purchases p join orders o on o.id = p.order_id
        left join market_listings l on l.id = p.listing_id left join characters c on c.id = l.character_id
-      where o.status = 'paid' ${whoSale}
+      where o.status = 'paid' and ${UNDISPUTED} ${whoSale}
      order by paid_at desc`,
     userId === null ? [] : [userId],
   );

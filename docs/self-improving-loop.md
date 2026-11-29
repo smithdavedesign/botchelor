@@ -149,7 +149,8 @@ reinstall with `LOOP_HOUR` and `LOOP_MINUTE`.
    approved by the show's governance agent.
    - It reads the next ones to build from botchelor.com (owner-only `GET /api/admin/feature-requests`, within the
      show's weekly budget, most-backed first, with no person's id or name), up to `LOOP_EXT_PER_RUN` a run.
-   - It files each as an `agent-feedback` + `character-request` issue and tells the show the issue number.
+   - It files each as an `agent-feedback` + `character-request` + `needs-david` issue and tells the show the issue
+     number. The fixer is handed one only once David labels it `david-approved` and takes `needs-david` off.
    - Issues the fixer closed as not planned in the last 14 days go back to the show as declined.
    - The fixer builds these only as persona extensions, on a `loop/ext-<n>-<slug>` branch that CI fences to
      `lib/persona-ext/`.
@@ -160,7 +161,9 @@ reinstall with `LOOP_HOUR` and `LOOP_MINUTE`.
    - **A daily nudge.** When any `needs-david` issue is open, it posts the list to #team-agents, at most once a day.
      It uses the system-events Slack bot, whose token is read from the keychain at runtime.
 7. **The fixer** (`claude -p`, [fix-prompt.md](../scripts/loop/fix-prompt.md)). The only session that fixes
-   agent feedback. Up to 3 issues a run, one at a time:
+   agent feedback. The loop hands it the issues it may work (`scripts/loop/fix-queue.mjs`): open `agent-feedback`
+   issues active in the last 14 days, none `needs-david` or `in-progress`, and no `character-request` without David's
+   `david-approved`. With none, the fixer doesn't run. Up to 3 issues a run, one at a time:
    - claim it with the `in-progress` label;
    - branch, fix it with a test, and pass the type check and every test;
    - open a PR, wait for every check (GitGuardian; CI runs by hand only since #575; the Vercel project skips every build

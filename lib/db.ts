@@ -5555,6 +5555,36 @@ create table if not exists companion_prefs (
 -- wrote is in story; tracker's lines are theirs to correct. They go with the thread.
 alter table companion_threads add column if not exists story jsonb;
 alter table companion_threads add column if not exists tracker jsonb;
+-- Disputes (chargebacks) Stripe opened on the show's payments (lib/payment-disputes.ts, the main Stripe webhook): one row
+-- each, matched to its order by the PaymentIntent (null when none matches: a plan's or the pass's charge). status is
+-- ours (open, won, lost, closed); stripe_status Stripe's last word. While one is open, the order's buyer can't start
+-- another purchase, and the order doesn't count toward a creator's earnings; a lost one refunds the order. No person's
+-- id: the order names the buyer.
+create table if not exists payment_disputes (
+  dispute_id text primary key,
+  order_id text,
+  payment_intent text,
+  charge_id text,
+  status text not null,
+  stripe_status text,
+  reason text,
+  amount_cents integer,
+  currency text,
+  evidence_due_at timestamptz,
+  opened_at timestamptz not null default now(),
+  closed_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create index if not exists payment_disputes_order_idx on payment_disputes (order_id);
+-- Each refund or dispute event the main Stripe webhook acted on, applied (and alerted) once: claimed 'received', then
+-- marked with what it did.
+create table if not exists payment_events (
+  event_id text primary key,
+  type text not null,
+  order_id text,
+  outcome text not null,
+  received_at timestamptz not null default now()
+);
 `;
 
 /**

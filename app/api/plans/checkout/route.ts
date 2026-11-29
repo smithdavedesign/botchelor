@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { PLAN_IDS, startPlanCheckout } from "@/lib/paid-plans";
+import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { passedAgeGate } from "../../step-in/access";
 
 const CheckoutInput = z.object({
@@ -23,7 +24,10 @@ export const POST = handle(async (req) => {
     return json({ error: "account_required", message: "Sign in or create an account first, so your plan follows you to any device. Nothing was charged.", signin: "/account?next=%2Fcompanion%2Fplan" }, 401, sess);
   }
   if (!passedAgeGate(req)) return json({ error: "age_gate", message: "Botchelor is 18+. Confirm your age first." }, 403, sess);
-  const url = await startPlanCheckout(await getDb(), sess.userId, input.plan);
+  const db = await getDb();
+  // A dispute open on one of their payments: new purchases wait until Stripe closes it (lib/payment-disputes.ts).
+  if (await paymentsHeld(db, sess.userId)) return json(PAYMENT_HELD, 403, sess);
+  const url = await startPlanCheckout(db, sess.userId, input.plan);
   if (!url) return json({ error: "payments_unavailable", message: "The plan isn't on sale right now. Nothing was charged." }, 503, sess);
   return json({ url }, 200, sess);
 });

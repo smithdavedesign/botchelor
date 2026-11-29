@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as operatorWebhook } from "@/app/api/webhooks/stripe-operator/route";
 import {
@@ -12,6 +13,7 @@ import {
   reserveOperatorDate,
   RESERVED_PER_MONTH,
 } from "@/lib/operator-pass";
+import { getDb } from "@/lib/db";
 import { RENEWAL_GRACE_MS } from "@/lib/stripe";
 import { FAKE_WEBHOOK_SECRET, startTestDb, stripeSignature } from "./helpers";
 
@@ -122,6 +124,11 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
       }),
     );
 
+  /** An agent the show knows: it has connected over MCP (the pass is granted only to one). */
+  const known = async (agentId: string) => {
+    await (await getDb()).query(`insert into mcp_sessions (id, agent_id) values ($1, $2)`, [randomUUID(), agentId]);
+  };
+
   it("404s when the pass is off", async () => {
     await startTestDb();
     expect((await post("{}", "t=1,v1=00")).status).toBe(404);
@@ -131,6 +138,7 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     const { db } = await startTestDb();
     vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
     vi.stubEnv("OPERATOR_PASS_WEBHOOK_SECRET", FAKE_WEBHOOK_SECRET);
+    await known("agent:9");
     const event = JSON.stringify({
       id: "evt_pass_1",
       type: "checkout.session.completed",
@@ -143,12 +151,44 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     expect((await post(event, await stripeSignature(event))).status).toBe(200);
   });
 
+  it("grants no pass to an agent the show doesn't know, records unknown_agent and tells the house", async () => {
+    const { db } = await startTestDb();
+    vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
+    vi.stubEnv("OPERATOR_PASS_WEBHOOK_SECRET", FAKE_WEBHOOK_SECRET);
+    vi.stubEnv("REPORT_ALERT_WEBHOOK", "https://hooks.example.test/alert");
+    const posted: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      posted.push(JSON.parse(String(init.body)).text);
+      return new Response("ok");
+    });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const event = JSON.stringify({
+        id: "evt_pass_nobody",
+        type: "checkout.session.completed",
+        data: { object: { id: "cs_nobody", mode: "subscription", payment_status: "paid", amount_total: 900, currency: "usd", client_reference_id: "agent:nobody", subscription: "sub_nobody" } },
+      });
+      expect((await post(event, await stripeSignature(event))).status).toBe(200);
+      expect((await db.query<{ outcome: string }>(`select outcome from operator_pass_events where event_id = 'evt_pass_nobody'`)).rows[0]?.outcome).toBe("unknown_agent");
+      expect(await operatorPassActive(db, "agent:nobody", new Date(), { OPERATOR_PASS_ENABLED: "1" })).toBe(false);
+      expect((await db.query(`select 1 from operator_entitlements where user_id = 'agent:nobody'`)).rows).toEqual([]);
+      expect(posted).toEqual([expect.stringContaining("unknown agent: $9.00, checkout cs_nobody")]);
+      // Stripe's retry of the same event alerts nobody twice.
+      expect((await post(event, await stripeSignature(event))).status).toBe(200);
+      expect(posted).toHaveLength(1);
+    } finally {
+      errors.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("grants no pass on a checkout that paid less than the pass's price, another currency, or no amount", async () => {
     // 2026-11-22 audit: any Payment Link in the account carries an agent's id, so a cheaper one could grant the pass.
     const { db } = await startTestDb();
     vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
     vi.stubEnv("OPERATOR_PASS_WEBHOOK_SECRET", FAKE_WEBHOOK_SECRET);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await known("agent:7");
     const deliver = async (id: string, paid: Record<string, unknown>) => {
       const event = JSON.stringify({
         id,
@@ -183,6 +223,7 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
     vi.stubEnv("OPERATOR_PASS_WEBHOOK_SECRET", FAKE_WEBHOOK_SECRET);
     vi.spyOn(console, "error").mockImplementation(() => {});
+    await known("agent:8");
     const event = JSON.stringify({
       id: "evt_pass_fail",
       type: "checkout.session.completed",
@@ -219,12 +260,14 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     const body = JSON.stringify(event);
     return post(body, await stripeSignature(body));
   };
-  const bought = (n: number) =>
-    send({
+  const bought = async (n: number) => {
+    await known(`agent:${n}`);
+    return send({
       id: `evt_buy_${n}`,
       type: "checkout.session.completed",
       data: { object: { id: `cs_${n}`, mode: "subscription", payment_status: "paid", amount_total: 900, currency: "usd", client_reference_id: `agent:${n}`, subscription: `sub_${n}` } },
     });
+  };
 
   it("renews on a paid cycle invoice, to the period it paid for, in the shape the account's API version sends", async () => {
     const { db } = await startTestDb();
