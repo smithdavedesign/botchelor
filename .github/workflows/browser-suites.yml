@@ -5,17 +5,15 @@
 #
 # Not a required check, and not on pull requests: weekly and by hand (workflow_dispatch). A red scheduled run opens (or
 # comments on) the issue "A browser suite is red", which GitHub emails to the owner. Their first run here (2026-11-28)
-# was red: 6 of 6 Companion Plan steps and 7 of 10 After Dark steps failed (timeouts waiting for elements, and
-# /after-dark no longer answering not-found to a stranger), so each suite needs its steps brought up to date with the
-# app first, as scripts/e2e.mjs was on 2026-11-21. Once they are green for a while, the same jobs can move into ci.yml
-# and become required.
+# was red on 13 of 16 steps (the steps had drifted from the app: timeouts waiting for elements, and /after-dark sending
+# a stranger to its subscribe page instead of a not-found); the steps were brought up to date with the app the same
+# day, as scripts/e2e.mjs was on 2026-11-21. Once they are green for a while, the same jobs can move into ci.yml and
+# become required.
 name: Browser suites
 
 on:
-  # By hand only until the two suites are brought up to date with the app (their first run, 2026-11-28, was red on
-  # 13 of 16 steps): a weekly red run would open an issue and email every week. Put the schedule back once they pass:
-  #   schedule:
-  #     - cron: "41 7 * * 1"
+  schedule:
+    - cron: "41 7 * * 1"
   workflow_dispatch:
 
 concurrency:
