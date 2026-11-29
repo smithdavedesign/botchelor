@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, readJson, session, userIdFromRequest } from "@/lib/http";
 import { DEFAULT_PORTRAIT_STYLE, imageModelFor, isPortraitStyle, PROMPT_VERSION, generatePortrait } from "@/lib/image";
 import { IMAGE_PROVIDERS, userImageKey } from "@/lib/keys";
+import { ownKeyPortraitCheck } from "@/lib/looks-draw";
 import { withPortraits } from "@/lib/portrait-sql";
 import { ownsCharacter } from "@/lib/souls";
 
@@ -29,9 +30,10 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 /**
  * Generate a portrait for your own character on your own image key (BYOK, M16). Owner-only. Needs a saved
  * image key for a provider that generates (OpenAI). The provider moderates the image, and the prompt is built
- * only from the character's already content-filtered sheet, so nothing unsafe can be steered in. The result
- * is recorded in the asset ledger and approved (provider-moderated); it renders as the character's avatar and
- * stays reportable like everything else. The user pays, so it costs us nothing.
+ * only from the character's already content-filtered sheet. The picture then gets the same check as the show's
+ * own pictures (lib/looks-draw.ts ownKeyPortraitCheck) before it's approved: refused, or with no verdict (the check
+ * down), it isn't kept, and with the check paused nothing is drawn on the person's key at all. An approved one
+ * renders as the character's avatar and stays reportable like everything else. The user pays, so it costs us nothing.
  */
 export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
@@ -54,6 +56,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     );
   }
 
+  // The picture check is paused or not set up: nothing is drawn on their key, since nothing unchecked is kept.
+  const gate = await ownKeyPortraitCheck.gate(db);
+  if (!gate.ok) return json({ error: "check_paused", message: gate.message }, 503, sess);
+
   const character = (await db.query<Row>(`select name, age, bio, traits, appearance, pronouns from characters where id = $1`, [id])).rows[0];
   if (!character) return json({ error: "character_not_found" }, 404, sess);
 
@@ -72,6 +78,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   }
   await recordJobSpend(db, sess.userId, "image", key.provider, PORTRAIT_ESTIMATE_USD);
 
+  const screened = await ownKeyPortraitCheck.screen(db, portrait.dataUrl);
+  if ("refused" in screened) return json({ error: "portrait_refused", message: "The picture didn't pass our check, so it wasn't kept. Try again, or change their look." }, 422, sess);
+  if ("unchecked" in screened) return json({ error: "check_unavailable", message: "The picture couldn't be checked right now, so it wasn't kept. Try again in a bit." }, 503, sess);
+
   const assetId = await recordAsset(db, {
     character_id: id,
     kind: "portrait",
@@ -83,7 +93,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     // OpenAI's own moderation refuses explicit pictures.
     content_rating: "pg",
   });
-  // Provider-moderated generation from already-filtered text: approve so the owner sees it. Reportable as ever.
-  await reviewAsset(db, assetId, "approved", "byok: provider-moderated generation from filtered sheet text");
+  // Provider-moderated generation from already-filtered text, passed by the show's picture check: approved. Reportable as ever.
+  await reviewAsset(db, assetId, "approved", "byok: provider-moderated generation from filtered sheet text, PG-checked");
   return json({ asset_id: assetId, portrait_path: `/api/assets/${assetId}` }, 201, sess);
 });

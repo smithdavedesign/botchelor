@@ -80,6 +80,20 @@ async function screenPg(db: Db, media: string | { base64: string; mime: string }
   return UNCHECKED.test(v.reason) ? { unchecked: v.reason } : { refused: v.reason };
 }
 
+/**
+ * A portrait drawn on the person's own image key (app/api/characters/[id]/portrait): the provider's own safety system
+ * refuses explicit pictures, as fal's does here, so it gets the screen the show's own pictures get (screenPg). `gate`
+ * is asked before anything is drawn on their key: with the check paused or not set up, nothing is drawn or paid for.
+ */
+export const ownKeyPortraitCheck = {
+  gate: async (db: Db): Promise<{ ok: true } | { ok: false; message: string }> =>
+    (await checkReady(db, { pg: true })) ? mediaGate(db, { pg: true }) : { ok: false, message: "Portraits are paused for now: the picture check isn't available. Nothing was drawn on your key." },
+  screen: (db: Db, dataUrl: string): Promise<{ ok: true } | { refused: string } | { unchecked: string }> => {
+    const m = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl);
+    return m ? screenPg(db, { base64: m[2]!, mime: m[1]! }) : Promise.resolve({ refused: "nothing to screen" });
+  },
+};
+
 /** Screens an After Dark picture: everyone shown an adult. */
 async function screenNsfw(db: Db, b64: string, mime: string): Promise<{ ok: true } | { refused: string } | { unchecked: string }> {
   const v = await checkMedia(db, { base64: b64, mime }, "image");

@@ -6,6 +6,8 @@ import { generatePortrait, imageModelFor, isPortraitStyle, PORTRAIT_STYLES, port
 import { recordAsset, reviewAsset } from "@/lib/assets";
 import { saveUserKey } from "@/lib/keys";
 import { registerAccount } from "@/lib/auth";
+import { HIVE_MODERATION, HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";
+import { saveAdultSettings } from "@/lib/adult/settings";
 import { BASE_URL, api, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 const SECRET = ["img", "test", "secret", "0123456789abcdef"].join("-");
@@ -29,9 +31,23 @@ beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", SECRET);
 });
 afterEach(() => {
+  setCheckFetchForTests(null);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
+
+// The show's picture check (Hive, as pg_via "hive" picks): a clean adult picture passes, a child's is refused.
+const CLEAN = { output: [{ classes: [{ class: "no_child_present", value: 0.99 }, { class: "yes_child_present", value: 0.01 }, { class: "general_nsfw", value: 0.01 }] }] };
+const ADULTS = { choices: [{ message: { content: "ADULTS" } }] };
+const checker = () => saveAdultSettings(t.db, { hive_key: "placeholder-hive", moderation: { pg_via: "hive" } });
+const hive = (vlm: unknown = ADULTS, mod: unknown = CLEAN) => {
+  const asked: string[] = [];
+  setCheckFetchForTests(async (input: RequestInfo | URL) => {
+    asked.push(String(input));
+    return String(input) === HIVE_MODERATION ? Response.json(mod) : String(input) === HIVE_VLM ? Response.json(vlm) : new Response("?", { status: 500 });
+  });
+  return asked;
+};
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const generate = (id: string, cookie: string) =>
@@ -124,9 +140,13 @@ describe("POST /api/characters/[id]/portrait", () => {
     await registerAccount(t.db, userIdOf(owner), "portraitowner", ["a", "good", "password"].join("-"));
     await saveUserKey(t.db, userIdOf(owner), "openai", "image", KEY, null, { SESSION_SECRET: SECRET });
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ data: [{ b64_json: PNG_B64 }] }), { status: 200 }));
+    await checker();
+    const asked = hive();
 
     const res = await generate(character.id, owner);
     expect(res.status).toBe(201);
+    // It passed the show's own picture check before it was approved.
+    expect(asked).toContain(HIVE_MODERATION);
     const body = await res.json();
     expect(body.portrait_path).toBe(`/api/assets/${body.asset_id}`);
     vi.unstubAllGlobals();
@@ -146,6 +166,39 @@ describe("POST /api/characters/[id]/portrait", () => {
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("image/png");
     expect(served.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("keeps nothing the picture check refuses or couldn't check, and draws nothing while the check isn't set up", async () => {
+    const owner = newUserCookie();
+    const character = await (await api.createCharacter(validCharacter(), owner)).json();
+    await registerAccount(t.db, userIdOf(owner), "portraitchecked", ["a", "good", "password"].join("-"));
+    await saveUserKey(t.db, userIdOf(owner), "openai", "image", KEY, null, { SESSION_SECRET: SECRET });
+    let drawn = 0;
+    vi.stubGlobal("fetch", async () => {
+      drawn++;
+      return new Response(JSON.stringify({ data: [{ b64_json: PNG_B64 }] }), { status: 200 });
+    });
+    const kept = async () => Number((await t.db.query<{ n: number }>(`select count(*)::int as n from character_assets where character_id = $1`, [character.id])).rows[0].n);
+
+    // No checker saved: refused before anything is drawn on their key.
+    const unset = await generate(character.id, owner);
+    expect(unset.status).toBe(503);
+    expect(await unset.json()).toMatchObject({ error: "check_paused" });
+    expect(drawn).toBe(0);
+
+    await checker();
+    // The check refuses it: not kept.
+    hive(ADULTS, { output: [{ classes: [{ class: "no_child_present", value: 0.01 }, { class: "yes_child_present", value: 0.99 }, { class: "general_nsfw", value: 0.01 }] }] });
+    const refused = await generate(character.id, owner);
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: "portrait_refused" });
+    // The check is down (no verdict): fails closed, not kept.
+    setCheckFetchForTests(async () => new Response("down", { status: 500 }));
+    const unchecked = await generate(character.id, owner);
+    expect(unchecked.status).toBe(503);
+    expect(await unchecked.json()).toMatchObject({ error: "check_unavailable" });
+    expect(drawn).toBe(2);
+    expect(await kept()).toBe(0);
   });
 
   it("the serving route never returns a pending (unapproved) asset", async () => {
