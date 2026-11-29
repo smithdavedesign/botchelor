@@ -32,13 +32,16 @@ import { seasonIdOf, seasonWindow } from "./season-window";
 
 /**
  * Who keeps secrets this season: the house cast (seasonCastIds) and, on a lead season (The Botchelor), its house suitors
- * still in (David 2026-11-29, "make this season the blockbuster": the lead's suitors are house characters picked by the
+ * (and any suitor the producers wrote an agenda for) still in (David 2026-11-29, "make this season the blockbuster": the lead's suitors are house characters picked by the
  * producers, and a suitor with nothing to hide makes a dull rose ceremony). People's own characters keep only what their
  * creator says they're hiding (OWN_SEASON): the show never writes secrets about a person's character.
  */
 export function secretCastIds(now: Date = new Date()): string[] {
   const house = new Set(ALL_HOUSE_CHARACTERS.map((c) => c.id));
-  const suitors = (leadAndSuitors(now)?.suitors ?? []).filter((id) => house.has(id));
+  // A suitor who isn't house cast keeps secrets only when the producers wrote them an agenda (PRODUCER_SECRETS): one of
+  // our own agent-made characters they cast by hand (David 2026-11-29: Larissa for Perpetua), never a person's.
+  const agendas = PRODUCER_SECRETS[seasonIdOf(now)] ?? {};
+  const suitors = (leadAndSuitors(now)?.suitors ?? []).filter((id) => house.has(id) || id in agendas);
   return [...new Set([...seasonCastIds(now), ...suitors])];
 }
 
@@ -53,7 +56,8 @@ export const PRODUCER_SECRETS: Readonly<Record<string, Readonly<Record<string, s
     "house-teo": "Keeps a fifth ring box, the only one bought, not given, and nobody knows who it was meant for",
     "house-juniper": "Is secretly recording every date for a true-romance special of the ghost-story podcast",
     "house-nell": "Once watched the lead get proposed to on the museum's security cameras, and has never said so",
-    "house-perpetua": "Signed up to make this season the comeback storyline, and has already rehearsed an exit line",
+    // Larissa Moraes (one of our agent-made cast), in Perpetua's place: David 2026-11-29, "hot younger characters".
+    "957fcb62-a02a-410d-9335-a1e3a1a21453": "Was hired by a magazine to shoot the season, and is quietly casting herself as its cover",
     "house-marisol": "Has already written a love-story obituary for every other woman in the house",
     "house-sable": "Is planning a surprise party for the lead in week two, whether the producers allow it or not",
     "house-kaz": "Only applied to the show because of a lost bet",
