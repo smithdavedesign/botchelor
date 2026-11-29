@@ -76,3 +76,22 @@ describe("a lead's suitors are the lead's opposite", () => {
     expect(await auditionBlocks(t.db, { userId: "me", authenticated: false }, "mine-she", now)).not.toContain("suitors_women");
   });
 });
+
+describe("the producers' agendas (lib/cast-secrets.ts PRODUCER_SECRETS)", () => {
+  it("are short, pass the show's checks, and take a cast member's last secret", async () => {
+    const { PRODUCER_SECRETS, SECRET_MAX, SECRETS_PER_CAST, withAgenda, dealtSecrets } = await import("@/lib/cast-secrets");
+    const { checkShowText } = await import("@/lib/safety");
+    const { suggestiveIn } = await import("@/lib/roleplays");
+    for (const [season, bySeason] of Object.entries(PRODUCER_SECRETS)) {
+      for (const [id, agenda] of Object.entries(bySeason)) {
+        expect(agenda.length, id).toBeLessThanOrEqual(SECRET_MAX);
+        expect(checkShowText({ secret: agenda }).ok, `${id}: ${agenda}`).toBe(true);
+        expect(suggestiveIn(agenda), id).toBeFalsy();
+        const list = withAgenda(dealtSecrets(id, season), id, season);
+        expect(list).toHaveLength(SECRETS_PER_CAST);
+        expect(list[SECRETS_PER_CAST - 1]).toBe(agenda);
+      }
+    }
+    expect(withAgenda(["a", "b", "c"], "house-nobody", SEASON)).toEqual(["a", "b", "c"]);
+  });
+});
