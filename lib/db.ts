@@ -2370,6 +2370,9 @@ alter table characters add column if not exists visibility text not null default
   check (visibility in ('public', 'private'));
 -- 2.4.3: the originality check compares a new sheet with every character made in the last 48 hours (lib/originality.ts).
 create index if not exists characters_created_idx on characters (created_at desc);
+-- 2026-11-29: the name check (lib/name-check.ts nameCheck) and the draft's twin look a name up trimmed and case-blind;
+-- without this each one read the whole table. profiles has its own (profiles_name_lower).
+create index if not exists characters_name_lower_idx on characters (lower(trim(name)));
 -- 2.4.3: when my_status last sent this session its static blocks (the house cast): compact: true leaves them out after.
 alter table mcp_sessions add column if not exists status_static_at timestamptz;
 -- 2.13.0 (#751): when this session's replies first named its agent_id (agent_id_note), so the note isn't on every reply.
