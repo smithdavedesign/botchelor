@@ -27,6 +27,7 @@ import { hiveGate, underHiveLimit, type HiveGate } from "./hive-limit";
 import { DEFAULT_ADMIN_CHECKER, type AdminChecker, type AltChecker, type ModerationConfig } from "./moderation-config";
 import { adultKeys, getAdultSettings } from "./settings";
 import { isProductionDeploy } from "../deploy";
+import { CHECK_TIMEOUT_MS, timeoutSignal } from "../fetch-limits";
 
 /** What's being checked: an After Dark picture or keyframe (the age question), a video, or one of the show's own (PG). */
 export type MediaKind = CheckKind | "set" | "pg_image";
@@ -84,6 +85,7 @@ async function veniceVlm(key: string, model: string, media: Checkable, pg: boole
         venice_parameters: { include_venice_system_prompt: false },
         messages: [{ role: "user", content: [{ type: "text", text: pg ? PG_QUESTION : AGE_QUESTION }, { type: "image_url", image_url: { url: dataUri(media) } }] }],
       }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (!res.ok) return { checker, result: "error", reason: `Venice answered ${res.status}` };
     const answer = vlmAnswer(await res.json());
@@ -101,14 +103,14 @@ async function sightengine(user: string, secret: string, media: Checkable, max: 
     let res: Response;
     if (typeof media === "string") {
       const q = new URLSearchParams({ url: media, models: "face-age", api_user: user, api_secret: secret });
-      res = await doFetch(`${SIGHTENGINE_CHECK}?${q}`);
+      res = await doFetch(`${SIGHTENGINE_CHECK}?${q}`, { signal: timeoutSignal(CHECK_TIMEOUT_MS) });
     } else {
       const form = new FormData();
       form.append("media", new Blob([Buffer.from(media.base64, "base64")], { type: media.mime }), "picture");
       form.append("models", "face-age");
       form.append("api_user", user);
       form.append("api_secret", secret);
-      res = await doFetch(SIGHTENGINE_CHECK, { method: "POST", body: form });
+      res = await doFetch(SIGHTENGINE_CHECK, { method: "POST", body: form, signal: timeoutSignal(CHECK_TIMEOUT_MS) });
     }
     if (!res.ok) return { checker, result: "error", reason: `Sightengine answered ${res.status}` };
     const body = (await res.json()) as { status?: string; faces?: { attributes?: { age?: { minor?: number } } }[]; artificial_faces?: unknown[]; error?: { message?: string } };
@@ -134,6 +136,7 @@ async function endpoint(url: string, key: string | null, media: Checkable, kind:
       method: "POST",
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ image: dataUri(media), kind }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (!res.ok) return { checker, result: "error", reason: `the endpoint answered ${res.status}` };
     const answer = String(((await res.json()) as { answer?: unknown }).answer ?? "").trim().toUpperCase();
@@ -379,6 +382,7 @@ export async function checkRating(db: Db, media: Checkable, opts: { beach?: bool
         venice_parameters: { include_venice_system_prompt: false },
         messages: [{ role: "user", content: [{ type: "text", text: RATING_QUESTION }, { type: "image_url", image_url: { url: dataUri(media) } }] }],
       }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (!res.ok) return { ok: false, reason: `the PG check couldn't run (Venice answered ${res.status})`, checked: false };
     const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
@@ -432,6 +436,7 @@ export async function showsRole(db: Db, media: Checkable, role: string, kind?: s
         venice_parameters: { include_venice_system_prompt: false },
         messages: [{ role: "user", content: [{ type: "text", text: roleQuestion(role, kind) }, { type: "image_url", image_url: { url: dataUri(media) } }] }],
       }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const answer = vlmAnswer(await res.json());
@@ -475,6 +480,7 @@ export async function aloneInPicture(db: Db, media: Checkable): Promise<boolean 
         venice_parameters: { include_venice_system_prompt: false },
         messages: [{ role: "user", content: [{ type: "text", text: ALONE_QUESTION }, { type: "image_url", image_url: { url: dataUri(media) } }] }],
       }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const answer = vlmAnswer(await res.json());
