@@ -4,7 +4,7 @@ import { exchangeGoogleCode, googleAccountExists, googleConfigured, loginWithGoo
 import { getDb } from "@/lib/db";
 import { authFromRequest, handle, sessionCookies } from "@/lib/http";
 import { welcome } from "@/lib/notifications";
-import { freshSessionVersion } from "@/lib/session-versions";
+import { bumpSessionVersion, freshSessionVersion } from "@/lib/session-versions";
 import { soft } from "@/lib/soft";
 
 function redirect(path: string, cookies: string[] = []): Response {
@@ -60,8 +60,10 @@ export const GET = handle(async (req) => {
     // Signing in to an account that already exists leaves what this browser made behind: offer to bring it in
     // (lib/account-claim.ts). A new or newly linked account adopted this browser's id, so there is nothing to offer.
     const claim = isNew ? claimCookie(null) : await offerAtSignIn(db, req, userId);
-    // Signed with the account's session version as it is now (lib/session-versions.ts), not this process's copy.
-    await freshSessionVersion(db, userId);
+    // Signed with the account's session version as it is now (lib/session-versions.ts), not this process's copy. A new
+    // account that took over this browser's anonymous id ends any other session signed for that id, as a sign-up does.
+    if (isNew && userId === current) await bumpSessionVersion(db, userId);
+    else await freshSessionVersion(db, userId);
     return redirect(next ?? "/account?signed_in=1", [...sessionCookies({ userId, authenticated: true }), ...signup, claim]);
   } catch {
     return failed("google_failed");

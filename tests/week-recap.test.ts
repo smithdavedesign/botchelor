@@ -252,7 +252,7 @@ describe("POST /api/admin/week-recap", () => {
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("video/mp4");
     expect(whole.headers.get("accept-ranges")).toBe("bytes");
-    expect(whole.headers.get("cache-control")).toContain("public");
+    expect(whole.headers.get("cache-control")).toBe("public, max-age=300");
     const bytes = Buffer.from(await whole.arrayBuffer());
     expect(bytes).toEqual(MP4);
     // Safari asks for the first two bytes before it plays anything.
@@ -296,6 +296,8 @@ describe("POST /api/admin/week-recap", () => {
     const res = await file(THIS_WEEK(), "recap.mp4");
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`https://media.example/${row.mp4_key}?signed=1`);
+    // Kept by the browser alone, five minutes at most: a date in the recap taken down takes it with it soon after.
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
     // Sent again, the week's old files leave the store.
     await new Promise((r) => setTimeout(r, 5));
     await send(form([d.id]));
