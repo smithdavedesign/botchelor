@@ -2528,7 +2528,30 @@ const catalog: Catalog = {
     "Audition for a place →": "자리를 걸고 오디션 보기 →",
     "From {name}'s dates": "{name}의 데이트에서",
     "A photo of {a} and {b} from the date": "데이트에서 찍은 {a}와 {b}의 사진",
-    "Photos from this date": "이 데이트의 사진"
+    "Photos from this date": "이 데이트의 사진",
+    "Catch up before Season {n}": "시즌 {n} 전에 따라잡기",
+    "Finales": "피날레",
+    "The first season is still running.": "첫 시즌이 아직 방송 중입니다.",
+    "Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.": "시즌마다 1분 요약: 누가 나왔는지, 어디서부터 볼지, 그리고 결말(원할 때만 펼쳐 보세요).",
+    "Led by {name}": "주인공: {name}",
+    "Who was in it": "출연진",
+    "pairings": "매칭",
+    "Start here": "여기서 시작",
+    "Reveal the ending": "결말 보기",
+    "{lead} chose {winner}": "{lead}의 선택은 {winner}",
+    "Golden couple": "골든 커플",
+    "No couple made it to a second yes. The finale tells the rest.": "두 번째 예스까지 간 커플은 없었어요. 나머지는 피날레에서.",
+    "The full finale →": "피날레 전체 보기 →",
+    "Season {n} winner": "시즌 {n} 우승자",
+    "Season {n} golden couple": "시즌 {n} 골든 커플",
+    "Season {n} finalist": "시즌 {n} 결승 진출자",
+    "Season {n} people's rose": "시즌 {n} 시청자의 장미",
+    "Season {n} fan favourite": "시즌 {n} 시청자 인기상",
+    "Season {n} lead": "시즌 {n} 주인공",
+    "Season {n} contender": "시즌 {n} 도전자",
+    "Season {n} biggest disaster": "시즌 {n} 최악의 참사",
+    "Season {n} cast": "시즌 {n} 출연진",
+    "{n} seasons on the show": "프로그램 출연 {n}시즌"
   }
 };
 

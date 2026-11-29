@@ -181,15 +181,21 @@ describe("the season pages", () => {
     expect(faces).toContain('href="/characters/');
     expect(now).toContain('class="button" href="/reunion"');
     expect(now).toContain('class="button-ghost" href="/watch"');
-    const list = section(index, '<ol class="season-index"', "</ol>");
-    const card = section(list, '<li class="card tap-card season-index-card"><p class="kicker">Season 1</p>', "</li>");
-    expect(card).toContain('class="stretch" href="/seasons/october-2026">October 2026</a>');
-    expect(card).toContain('class="pair-faces"');
-    expect(card.match(/width="44"/g)).toHaveLength(2);
-    expect(card).toContain("🏆 Golden couple");
+    // The round-up (lib/season-roundup.ts): who was in it and the numbers in the open, the ending folded away.
+    const list = section(index, '<ol class="season-index season-roundup-list"', "</section>");
+    const card = section(list, '<li class="card season-index-card season-roundup" data-season="2026-10-19"><p class="kicker">Season 1</p>', "The full finale →");
+    expect(card).toContain('href="/seasons/october-2026">October 2026</a>');
+    expect(card).toContain('class="season-faces season-roundup-faces"');
     expect(card).toContain("<dt>dates aired</dt><dd>2</dd>");
     expect(card).toContain("<dt>pairings</dt><dd>2</dd>");
     expect(card).toContain("<dt>second dates</dt><dd>1</dd>");
-    expect(card).toContain("The finale →");
+    const ending = section(card, '<details class="season-roundup-ending">', "</details>");
+    expect(ending).toContain("Reveal the ending");
+    expect(ending).toContain('class="pair-faces"');
+    expect(ending.match(/width="44"/g)).toHaveLength(2);
+    expect(ending).toContain("🏆 Golden couple");
+    // The couple is named only inside the fold: nothing above it spoils the ending.
+    expect(card.slice(0, card.indexOf("<details"))).not.toContain("Golden couple");
+    expect(list).toContain("The full finale →");
   });
 });

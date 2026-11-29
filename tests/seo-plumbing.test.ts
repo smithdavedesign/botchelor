@@ -12,6 +12,12 @@ import { contentSitemap, staticSitemap } from "@/lib/seo";
 import { proxy as middleware, UNGATED_PREFIXES } from "@/proxy";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
+// The seasons index translates (getT reads the language cookie).
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
+  headers: async () => new Headers(),
+}));
+
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const page = (path: string) => middleware(new NextRequest(`https://botchelor.com${path}`, { headers: { "user-agent": CHROME } }));
 

@@ -2528,7 +2528,30 @@ const catalog: Catalog = {
     "Audition for a place →": "Sprich für einen Platz vor →",
     "From {name}'s dates": "Von {name}s Dates",
     "A photo of {a} and {b} from the date": "Ein Foto von {a} und {b} vom Date",
-    "Photos from this date": "Fotos von diesem Date"
+    "Photos from this date": "Fotos von diesem Date",
+    "Catch up before Season {n}": "Aufholen vor Staffel {n}",
+    "Finales": "Finale",
+    "The first season is still running.": "Die erste Staffel läuft noch.",
+    "Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.": "Jede Staffel in einer Minute: wer dabei war, wo man anfängt und das Ende, eingeklappt, bis du danach fragst.",
+    "Led by {name}": "Mit {name} in der Hauptrolle",
+    "Who was in it": "Wer dabei war",
+    "pairings": "Paarungen",
+    "Start here": "Hier anfangen",
+    "Reveal the ending": "Ende aufdecken",
+    "{lead} chose {winner}": "{lead} hat {winner} gewählt",
+    "Golden couple": "Goldenes Paar",
+    "No couple made it to a second yes. The finale tells the rest.": "Kein Paar kam zu einem zweiten Ja. Das Finale erzählt den Rest.",
+    "The full finale →": "Das ganze Finale →",
+    "Season {n} winner": "Gewinner von Staffel {n}",
+    "Season {n} golden couple": "Goldenes Paar von Staffel {n}",
+    "Season {n} finalist": "Finalist von Staffel {n}",
+    "Season {n} people's rose": "Publikumsrose von Staffel {n}",
+    "Season {n} fan favourite": "Publikumsliebling von Staffel {n}",
+    "Season {n} lead": "Hauptrolle von Staffel {n}",
+    "Season {n} contender": "Kandidat von Staffel {n}",
+    "Season {n} biggest disaster": "Größtes Desaster von Staffel {n}",
+    "Season {n} cast": "Besetzung von Staffel {n}",
+    "{n} seasons on the show": "{n} Staffeln in der Show"
   }
 };
 

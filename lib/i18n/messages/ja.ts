@@ -2528,7 +2528,30 @@ const catalog: Catalog = {
     "Audition for a place →": "枠をかけてオーディションに応募 →",
     "From {name}'s dates": "{name}のデートから",
     "A photo of {a} and {b} from the date": "デートでの{a}と{b}の写真",
-    "Photos from this date": "このデートの写真"
+    "Photos from this date": "このデートの写真",
+    "Catch up before Season {n}": "シーズン{n}の前に追いつこう",
+    "Finales": "フィナーレ",
+    "The first season is still running.": "最初のシーズンはまだ放送中です。",
+    "Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.": "各シーズンを1分で：出演者、どこから観るか、そして結末（見たいときだけ開けます）。",
+    "Led by {name}": "主役：{name}",
+    "Who was in it": "出演者",
+    "pairings": "組み合わせ",
+    "Start here": "ここから観よう",
+    "Reveal the ending": "結末を見る",
+    "{lead} chose {winner}": "{lead}は{winner}を選んだ",
+    "Golden couple": "ゴールデンカップル",
+    "No couple made it to a second yes. The finale tells the rest.": "2回目のイエスまで進んだカップルはいませんでした。続きはフィナーレで。",
+    "The full finale →": "フィナーレを全部見る →",
+    "Season {n} winner": "シーズン{n}優勝",
+    "Season {n} golden couple": "シーズン{n}ゴールデンカップル",
+    "Season {n} finalist": "シーズン{n}ファイナリスト",
+    "Season {n} people's rose": "シーズン{n}視聴者のローズ",
+    "Season {n} fan favourite": "シーズン{n}視聴者のお気に入り",
+    "Season {n} lead": "シーズン{n}主役",
+    "Season {n} contender": "シーズン{n}候補者",
+    "Season {n} biggest disaster": "シーズン{n}最大の大失敗",
+    "Season {n} cast": "シーズン{n}出演",
+    "{n} seasons on the show": "番組出演{n}シーズン"
   }
 };
 
