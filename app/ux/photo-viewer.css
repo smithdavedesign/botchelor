@@ -72,12 +72,14 @@ html:has(.photo-viewer[open]) body {
   display: grid;
   place-items: center;
   min-height: 0;
+  overflow: hidden;
   padding: 0 var(--space-3);
 }
 .photo-viewer-stage img {
   display: block;
   max-width: 100%;
-  max-height: 100%;
+  /* The top bar and the foot stay clear of it (a percentage of a grid row isn't held by every browser). */
+  max-height: calc(100dvh - 9rem);
   width: auto;
   height: auto;
   object-fit: contain;
