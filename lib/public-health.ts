@@ -40,3 +40,25 @@ export function forgetDatabaseCheckForTests(): void {
   last = null;
   running = null;
 }
+
+/**
+ * The public job heartbeat (GET /api/health?jobs=1): minutes since the hourly lobby and the daily job last finished
+ * well, nothing else, read at most once a minute per instance. No secret: the Worker watching from off the Mac
+ * (ai-stack workers/backup-watch) holds none of the app's, and ages say nothing a visitor could use.
+ */
+const HEARTBEAT_TTL_MS = 60_000;
+let beat: { at: number; value: Promise<{ lobby_min: number | null; daily_min: number | null }> } | null = null;
+
+export function publicJobHeartbeat(read: () => Promise<{ lobby_min: number | null; daily_min: number | null }>, now = Date.now()) {
+  if (beat && now - beat.at < HEARTBEAT_TTL_MS) return beat.value;
+  const entry = { at: now, value: read() };
+  beat = entry;
+  entry.value.catch(() => {
+    if (beat === entry) beat = null;
+  });
+  return entry.value;
+}
+
+export function forgetJobHeartbeatForTests(): void {
+  beat = null;
+}

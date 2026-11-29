@@ -427,7 +427,7 @@ async function run(req: Request): Promise<Response> {
       if (resume) Object.assign(body, { resumed: parts[0], why: again.resumed });
     } finally {
       // What the run cost the instance, kept even when a step throws: the next outage says which step it was.
-      const report = meter.finish();
+      const report = { ...meter.finish(), ok: body.ok === true };
       await recordJobRun(db, "daily", label, report);
       track("daily_job_load", {
         part: label,
