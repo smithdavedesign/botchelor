@@ -975,9 +975,27 @@ body:has(.companion-fullscreen) .site-footer {
 .companion-scene-notes .stage-story {
   font-size: var(--text-xs);
 }
+/* Open, it scrolls in its own box, held low enough that the conversation under it keeps room on a phone (the live
+   proof of #2260: at 45vh it pushed the thread to nothing and its last line ran under what follows). Each line's
+   Change sits beside it, not under it, so a line is one row. */
 .companion-scene-notes .stage-memory-body {
-  max-height: 45vh;
+  max-height: min(45vh, 24rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.companion-scene-notes .stage-facts > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+}
+.companion-scene-notes .stage-facts > li > .stage-fact-edit {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .companion-scene-notes .stage-memory-body {
+    max-height: 30vh;
+    max-height: 30dvh;
+  }
 }
 
 /* A call (app/companion/[id]/CompanionCall.tsx): the whole screen, their face in the middle, the words under it. */

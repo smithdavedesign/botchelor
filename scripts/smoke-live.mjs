@@ -16,6 +16,7 @@
  * for the page. A failed target is tried once more after a pause (a deploy can be swapping instances), then reported.
  * Exit code 0 when every target passes, 1 otherwise; one line per target either way.
  */
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const UA = "botchelor-live-check/1.0 (smoke; Claude)";
@@ -106,7 +107,9 @@ export async function run(show = "https://botchelor.com", ad = "https://ad.botch
   return failed;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Real paths on both sides: run from a symlinked folder (macOS /var → /private/var) the two differ, and the check would
+// skip itself and exit 0, a silent pass (2026-11-28, the first run from bz-wait-deploy.sh).
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const failed = await run(process.argv[2], process.argv[3]);
   process.exit(failed.length ? 1 : 0);
 }

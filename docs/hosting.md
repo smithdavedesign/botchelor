@@ -61,7 +61,9 @@ suite) and GitGuardian, then watch the deploy and check `https://botchelor.com/a
 Servers shows the commit each host runs ([switches.md](switches.md), "What's live right now").
 
 When something goes wrong: [runbooks/incident.md](runbooks/incident.md), [runbooks/traffic-spike.md](runbooks/traffic-spike.md), [runbooks/rollback.md](runbooks/rollback.md),
-[runbooks/restore.md](runbooks/restore.md), [runbooks/rotate-keys.md](runbooks/rotate-keys.md).
+[runbooks/restore.md](runbooks/restore.md), [runbooks/rotate-keys.md](runbooks/rotate-keys.md), [runbooks/provider-outage.md](runbooks/provider-outage.md),
+[runbooks/mac-down.md](runbooks/mac-down.md), [runbooks/abuse.md](runbooks/abuse.md), [runbooks/takedown.md](runbooks/takedown.md),
+[runbooks/data-breach.md](runbooks/data-breach.md), [runbooks/payments.md](runbooks/payments.md).
 
 **Each deploy restarts both apps** (one instance each): about 36 deploys a day in mid-November, 70–82 on busy days later in the month. Before a launch, hold them for the window ([runbooks/traffic-spike.md](runbooks/traffic-spike.md)). What a restart used to
 cost, and what keeps it small now: the schema is applied before the first request (`instrumentation.ts`), the daily
