@@ -235,6 +235,7 @@ export async function startTestDb() {
         "premieres",
         "suitor_badges",
         "season_leads",
+        "season_suitors",
         // The season page's pinned starters (lib/season-page.ts): keyed by season.
         "season_starters",
         // Open casting (lib/casting.ts): Sunday's roses for the walk-ons.

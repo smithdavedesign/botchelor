@@ -95,3 +95,21 @@ describe("the producers' agendas (lib/cast-secrets.ts PRODUCER_SECRETS)", () => 
     expect(withAgenda(["a", "b", "c"], "house-nobody", SEASON)).toEqual(["a", "b", "c"]);
   });
 });
+
+describe("the poster before the 1st (lib/season-page.ts loadSeasonPoster)", () => {
+  it("shows the producers' picks as the suitors once there are any", async () => {
+    const { loadSeasonPoster } = await import("@/lib/season-page");
+    const { seasonFormat } = await import("@/lib/season-format");
+    await setSeasonFormat(t.db, SEASON, "botchelor");
+    await char("house-teo", "he/him", { house: true });
+    await setLeadOverride(t.db, SEASON, "house-teo");
+    await char("nell", "she/her", { house: true });
+    await char("marisol", "she/her", { house: true });
+    const now = new Date(Date.UTC(2026, 10, 29, 12));
+    expect((await loadSeasonPoster(t.db, SEASON, "preseason", seasonFormat("botchelor"), now)).facesAre).toBe("auditions");
+    await setSuitorPicks(t.db, SEASON, ["marisol", "nell"]);
+    const d = await loadSeasonPoster(t.db, SEASON, "preseason", seasonFormat("botchelor"), now);
+    expect(d.facesAre).toBe("suitors");
+    expect(d.faces.map((f) => f.id)).toEqual(["marisol", "nell"]);
+  });
+});
