@@ -2569,7 +2569,30 @@ const catalog: Catalog = {
     "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak saat {month} dimulai pada {day} menang.",
     "Free to enter, 18 and over.": "Gratis untuk ikut, 18 tahun ke atas.",
     "Read the rules": "Baca aturannya",
-    "{name} on camera": "{name} di depan kamera"
+    "{name} on camera": "{name} di depan kamera",
+    "Catch up before Season {n}": "Kejar ketinggalan sebelum Musim {n}",
+    "Finales": "Final",
+    "The first season is still running.": "Musim pertama masih tayang.",
+    "Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.": "Setiap musim dalam semenit: siapa saja pesertanya, mulai menonton dari mana, dan akhirnya, terlipat sampai kamu memintanya.",
+    "Led by {name}": "Dibintangi {name}",
+    "Who was in it": "Siapa saja pesertanya",
+    "pairings": "pasangan",
+    "Start here": "Mulai di sini",
+    "Reveal the ending": "Ungkap akhirnya",
+    "{lead} chose {winner}": "{lead} memilih {winner}",
+    "Golden couple": "Pasangan emas",
+    "No couple made it to a second yes. The finale tells the rest.": "Tidak ada pasangan yang sampai ke ya kedua. Finalnya menceritakan sisanya.",
+    "The full finale →": "Final lengkapnya →",
+    "Season {n} winner": "Pemenang Musim {n}",
+    "Season {n} golden couple": "Pasangan emas Musim {n}",
+    "Season {n} finalist": "Finalis Musim {n}",
+    "Season {n} people's rose": "Mawar penonton Musim {n}",
+    "Season {n} fan favourite": "Favorit penonton Musim {n}",
+    "Season {n} lead": "Pemeran utama Musim {n}",
+    "Season {n} contender": "Penantang Musim {n}",
+    "Season {n} biggest disaster": "Bencana terbesar Musim {n}",
+    "Season {n} cast": "Pemeran Musim {n}",
+    "{n} seasons on the show": "{n} musim di acara ini"
   }
 };
 

@@ -4921,3 +4921,14 @@ form again. Now (`lib/adult/lapsed.ts`):
 - `scripts/after-dark/funnel.sql` (read-only) counts the waitlist, invite requests and passes, and prints the launch
   list for the day billing opens ([after-dark-processor-application.md](after-dark-processor-application.md) "Go
   live", step 6).
+
+## The GPU catalog's characters (2026-11-29)
+
+David: "This is for the PG show and I will review myself, if someone looks young I will personally remove them." The
+bulk import (`~/.botchelor-daily/import_catalog.py` on the Mac) makes each catalog character through the botchelor-cast
+MCP client as the daily job does, then sends the GPU picture itself as the portrait: `POST /api/admin/recast`
+`{action: "catalog_portrait", character_id, image, source}` (`lib/catalog-import.ts`), an approved PG asset with
+`source_model` `runpod-catalog`, and no automated age check first. Every one is put on `characters.age_hold`: held
+characters are in nothing adult (`eligibleIds` leaves them out, `setAdultSwitch` refuses them), and only the agent cast's
+Hive age check on that portrait (`checkPortraits`) lifts the hold as it opens After Dark. Sources the catalog tagged a
+child or a teen are never imported.

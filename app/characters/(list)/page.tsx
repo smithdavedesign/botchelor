@@ -50,6 +50,10 @@ import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId 
 import FilterSeen from "@/app/characters/FilterSeen";
 import { getT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
+import CastFlair from "@/app/CastFlair";
+import { soft } from "@/lib/soft";
+import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
+import { flairById, type Flair } from "@/lib/show-flair";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +108,7 @@ const EAGER_CARDS = 4;
  * it, each its own target.
  * `origin={false}` on the cast tab, where every card is the show's own and a "Cast" chip on each says nothing.
  */
-function Entry({ e, badge, origin = true, talk = false, eager = false, actions, own = false, t = english }: { e: DirectoryEntry; badge?: string; origin?: boolean; talk?: boolean; eager?: boolean; actions?: CardActions; /** The viewer's own, on the Yours tab: its doors, not a date verb. */ own?: boolean; t?: T }) {
+function Entry({ e, badge, origin = true, talk = false, eager = false, actions, own = false, flair, t = english }: { e: DirectoryEntry; badge?: string; origin?: boolean; talk?: boolean; eager?: boolean; actions?: CardActions; /** The viewer's own, on the Yours tab: its doors, not a date verb. */ own?: boolean; /** What it did on the show's closed seasons (lib/show-flair.ts). */ flair?: Flair[]; t?: T }) {
   if (e.private && !own) {
     return (
       <li className="card dir-card is-private">
@@ -142,10 +146,11 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
       </div>
       <div className="dir-card-body">
         <CharacterName character={e} avatar={false} strong className="stretch dir-name" />
-        {(origin || badge) && (
+        {(origin || badge || flair?.length) && (
           <p className="dir-badges">
             {origin && <OriginBadge origin={e.origin} />}
             {badge && <span className="badge">{badge}</span>}
+            <CastFlair flair={flair} t={t} />
           </p>
         )}
         {/* The basics: age and pronouns, the audience's stars, then what they do and where they're from (only what's filled in). */}
@@ -389,6 +394,17 @@ const cardVerbs = async (viewer: Viewer, ids: string[]): Promise<Map<string, Car
 };
 
 /**
+ * Each card's show flair (lib/show-flair.ts): the public record of closed seasons, the same for everyone, so one shared
+ * copy. Private characters get none (the credits read leaves them out without a viewer). Never fails a page.
+ */
+const cardFlair = async (ids: string[]): Promise<Map<string, Flair[]>> => {
+  if (!ids.length || !characterCreditsOn()) return new Map();
+  const db = await getDb();
+  const rows = await shared(`characters:flair:${ids.join(",")}`, async () => [...flairById(await characterCredits(db, ids))]).catch(soft("characters:flair", null));
+  return new Map(rows ?? []);
+};
+
+/**
  * The tab's group as a small sky (app/graph/teaser.ts), from the Constellation's own cached build: the same for everyone,
  * so one shared copy. Null when nobody in the group has a public date yet, or the graph can't be read (never fails a page).
  */
@@ -428,18 +444,24 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
     ]);
     // The matchmaker picks from public characters only: a private one stays its creator's.
     // The leaderboard and the relationship graph show a private one by name only (#509's rule).
-    const hidden = await privateAmong(db, [...cast.map((c) => c.id), ...boards.flat().map((t) => t.id), ...edges.flatMap((e) => [e.a_id, e.b_id])]);
-    return { candidates, upcoming, earlier, cast, edges, boards, hidden };
+    // The off-season house's flair goes with the privacy read: Season 1's cast wears what it won (lib/show-flair.ts).
+    const [hidden, earlierFlair] = await Promise.all([
+      privateAmong(db, [...cast.map((c) => c.id), ...boards.flat().map((t) => t.id), ...edges.flatMap((e) => [e.a_id, e.b_id])]),
+      characterCreditsOn() && earlier.length ? characterCredits(db, earlier.map((e) => e.id)).then((m) => [...flairById(m)], soft("characters:earlier-flair", [] as [string, Flair[]][])) : Promise.resolve([] as [string, Flair[]][]),
+    ]);
+    return { candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair };
   });
   // The verbs are the season cast's (their ids are known already, so this waits on nothing): next season's candidates
   // and the off-season house aren't taking dates, so their cards have none, only Talk where they're companions.
-  const [{ candidates, upcoming, earlier, cast, edges, boards, hidden }, proposals, castDateWin, verbs, teaser] = await Promise.all([
+  const [{ candidates, upcoming, earlier, cast, edges, boards, hidden, earlierFlair }, proposals, castDateWin, verbs, teaser, seasonFlair] = await Promise.all([
     everyones,
     viewerId ? listMyProposals(db, viewerId) : Promise.resolve([]),
     castDatePrize(db, viewerId).catch(() => null),
     cardVerbs(viewer, season.map((e) => e.id)),
     teaserFor("cast"),
+    cardFlair(season.map((e) => e.id)),
   ]);
+  const flair = new Map([...earlierFlair, ...seasonFlair]);
   const statusOf = new Map(candidates.map((c) => [c.character_id, c.status]));
   const matchable = cast.filter((c) => !hidden.has(c.id));
   const pairs = pageSlice(edges, pairsPage, PAIRS_PAGE);
@@ -461,7 +483,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
             right, a screen and a half of scrolling. A short last row beats that. */}
         <ul className="gallery grid-balanced" style={{ "--cols": Math.min(4, Math.max(1, season.length)) } as CSSProperties}>
           {season.map((e, i) => (
-            <Entry key={e.id} e={e} origin={false} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} t={t} />
+            <Entry key={e.id} e={e} origin={false} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} flair={flair.get(e.id)} t={t} />
           ))}
         </ul>
       </section>
@@ -622,7 +644,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
           <p className="muted small">{t("House characters from earlier seasons, and the premium ones. Their cards and dates stay up.")}</p>
           <ul className="gallery">
             {earlier.map((e) => (
-              <Entry key={e.id} e={e} origin={false} talk={talk} t={t} />
+              <Entry key={e.id} e={e} origin={false} talk={talk} flair={flair.get(e.id)} t={t} />
             ))}
           </ul>
         </details>
@@ -637,7 +659,8 @@ async function madeByTab({ tab, page, privateCount, viewer, insider }: { tab: "p
   const [db, t] = await Promise.all([getDb(), getT()]);
   const group: OriginGroup = tab === "people" ? "person" : tab === "originals" ? "cast" : "agent";
   const [list, teaser] = await Promise.all([forViewer(viewer.userId, `characters:${tab}:${page}`, () => listTab(db, tab, page)), teaserFor(group)]);
-  const verbs = await cardVerbs(viewer, list.entries.filter((e) => !e.private).map((e) => e.id));
+  const publicIds = list.entries.filter((e) => !e.private).map((e) => e.id);
+  const [verbs, flair] = await Promise.all([cardVerbs(viewer, publicIds), cardFlair(publicIds)]);
   const what = tab === "people" ? "characters made by people" : tab === "originals" ? "the show's original characters" : "characters made by AI agents";
   // How many people's characters, said here and not on the tab; to a stranger only from CROWD_MIN up (the empty-room
   // rule, lib/crowd-threshold.ts: "2 characters" is a sign saying nobody's here).
@@ -674,7 +697,7 @@ async function madeByTab({ tab, page, privateCount, viewer, insider }: { tab: "p
             </summary>
             <ul className="gallery">
               {list.entries.map((e, i) => (
-                <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} t={t} />
+                <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} flair={flair.get(e.id)} t={t} />
               ))}
             </ul>
             <Pager page={list.page} pages={list.pages} label={t("{list} pages", { list: t(TAB_LABEL[tab]) })} href={(n) => tabHref(tab, n)} prev={t("Newer")} next={t("Older")} />
@@ -683,7 +706,7 @@ async function madeByTab({ tab, page, privateCount, viewer, insider }: { tab: "p
           <>
             <ul className="gallery">
               {list.entries.map((e, i) => (
-                <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} t={t} />
+                <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} flair={flair.get(e.id)} t={t} />
               ))}
             </ul>
             <Pager page={list.page} pages={list.pages} label={t("{list} pages", { list: t(TAB_LABEL[tab]) })} href={(n) => tabHref(tab, n)} prev={t("Newer")} next={t("Older")} />
@@ -734,7 +757,7 @@ async function searchResults(q: string, find: Find, viewer: Viewer) {
   const talk = companionOpen();
   const t = await getT();
   const { entries, more } = await searchDirectory(await getDb(), q, DIRECTORY_SEARCH_LIMIT, find);
-  const verbs = await cardVerbs(viewer, entries.map((e) => e.id));
+  const [verbs, flair] = await Promise.all([cardVerbs(viewer, entries.map((e) => e.id)), cardFlair(entries.filter((e) => !e.private).map((e) => e.id))]);
   const n = entries.length;
   // What was asked, in words: “dry” · Grump · Single.
   const asked = [q && `“${q}”`, find.type && tagById(find.type)?.label, find.status && STATUSES.find((s) => s.id === find.status)?.label, find.style && ART_STYLE_LABEL[find.style]]
@@ -764,7 +787,7 @@ async function searchResults(q: string, find: Find, viewer: Viewer) {
       {n ? (
         <ul className="gallery">
           {entries.map((e, i) => (
-            <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} t={t} />
+            <Entry key={e.id} e={e} talk={talk} eager={i < EAGER_CARDS} actions={verbs.get(e.id)} flair={flair.get(e.id)} t={t} />
           ))}
         </ul>
       ) : (

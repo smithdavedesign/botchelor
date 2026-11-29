@@ -2569,7 +2569,30 @@ const catalog: Catalog = {
     "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Gana la audición preseleccionada con más votos cuando empiece {month}, el {day}.",
     "Free to enter, 18 and over.": "Participar es gratis, para mayores de 18.",
     "Read the rules": "Leer las reglas",
-    "{name} on camera": "{name} ante la cámara"
+    "{name} on camera": "{name} ante la cámara",
+    "Catch up before Season {n}": "Ponte al día antes de la temporada {n}",
+    "Finales": "Finales",
+    "The first season is still running.": "La primera temporada sigue en emisión.",
+    "Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.": "Cada temporada en un minuto: quién estuvo, por dónde empezar a verla y el final, guardado hasta que lo pidas.",
+    "Led by {name}": "Protagonizada por {name}",
+    "Who was in it": "Quién estuvo",
+    "pairings": "parejas",
+    "Start here": "Empieza aquí",
+    "Reveal the ending": "Mostrar el final",
+    "{lead} chose {winner}": "{lead} eligió a {winner}",
+    "Golden couple": "Pareja de oro",
+    "No couple made it to a second yes. The finale tells the rest.": "Ninguna pareja llegó a un segundo sí. La final cuenta el resto.",
+    "The full finale →": "La final completa →",
+    "Season {n} winner": "Ganador de la temporada {n}",
+    "Season {n} golden couple": "Pareja de oro de la temporada {n}",
+    "Season {n} finalist": "Finalista de la temporada {n}",
+    "Season {n} people's rose": "Rosa del público de la temporada {n}",
+    "Season {n} fan favourite": "Favorito del público de la temporada {n}",
+    "Season {n} lead": "Protagonista de la temporada {n}",
+    "Season {n} contender": "Aspirante de la temporada {n}",
+    "Season {n} biggest disaster": "Mayor desastre de la temporada {n}",
+    "Season {n} cast": "Reparto de la temporada {n}",
+    "{n} seasons on the show": "{n} temporadas en el programa"
   }
 };
 

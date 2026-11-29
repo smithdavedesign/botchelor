@@ -1,0 +1,84 @@
+import sharp from "sharp";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/admin/recast/route";
+import { eligibleIds, setAdultSwitch } from "@/lib/adult/characters";
+import { looksLikeImage } from "@/lib/catalog-import";
+import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+
+// The GPU catalog's pictures as portraits (lib/catalog-import.ts; David, 2026-11-29): PG show only, held out of After Dark
+// and Studio until the automated age check passes.
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+const PW = ["catalog", "pw", "tests"].join("-");
+beforeEach(async () => {
+  await t.reset();
+  vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
+  vi.stubEnv("FRONTIER_PASSWORD", PW);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+const call = (body: unknown) =>
+  POST(new Request(`${BASE_URL}/api/admin/recast`, { method: "POST", headers: { "content-type": "application/json", "x-frontier-key": PW }, body: JSON.stringify(body) }));
+
+async function agentCharacter(name: string) {
+  const cookie = newUserCookie();
+  const id = (await (await api.createCharacter(validCharacter({ name }), cookie)).json()).id as string;
+  await t.db.query(`update characters set created_via = 'mcp' where id = $1`, [id]);
+  return { id, owner: userIdOf(cookie) };
+}
+
+const webp = async () =>
+  (await sharp({ create: { width: 96, height: 128, channels: 3, background: { r: 200, g: 120, b: 90 } } }).webp().toBuffer()).toString("base64");
+
+describe("catalog_portrait", () => {
+  it("keeps the picture as an approved PG portrait and holds them out of After Dark", async () => {
+    const c = await agentCharacter("Ines Calloway");
+    const res = await call({ action: "catalog_portrait", character_id: c.id, image: await webp(), source: "T035-005.webp" });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, held: true });
+    const a = (await t.db.query(`select review_status, content_rating, source_model, url from character_assets where id = $1`, [body.asset_id])).rows[0];
+    expect(a).toMatchObject({ review_status: "approved", content_rating: "pg", source_model: "runpod-catalog" });
+    expect(String(a.url)).toMatch(/^data:image\/jpeg;base64,/);
+    expect((await t.db.query(`select age_hold from characters where id = $1`, [c.id])).rows[0].age_hold).toBe(true);
+
+    // Its owner can't switch it on, and even an open flag doesn't bring it in while it's held.
+    expect(await setAdultSwitch(t.db, c.owner, c.id, true)).toBe(false);
+    await t.db.query(`update characters set after_dark_open = true where id = $1`, [c.id]);
+    expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(false);
+    // The age check's pass lifts the hold (lib/adult/agent-cast.ts checkPortraits sets both).
+    await t.db.query(`update characters set after_dark_open = true, age_hold = false where id = $1`, [c.id]);
+    expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(true);
+  });
+
+  it("refuses a second portrait and anything that isn't a picture", async () => {
+    const c = await agentCharacter("Odile Farrant");
+    expect((await call({ action: "catalog_portrait", character_id: c.id, image: await webp(), source: "a.webp" })).status).toBe(200);
+    expect((await call({ action: "catalog_portrait", character_id: c.id, image: await webp(), source: "b.webp" })).status).toBe(409);
+    const d = await agentCharacter("Petra Lund");
+    expect((await call({ action: "catalog_portrait", character_id: d.id, image: Buffer.from("not a picture at all").toString("base64"), source: "c.webp" })).status).toBe(415);
+  });
+
+  it("only for the show's own agent-made characters", async () => {
+    const cookie = newUserCookie();
+    const id = (await (await api.createCharacter(validCharacter({ name: "Someone Else" }), cookie)).json()).id as string;
+    expect((await call({ action: "catalog_portrait", character_id: id, image: await webp(), source: "d.webp" })).status).toBe(404);
+  });
+});
+
+describe("looksLikeImage", () => {
+  it("knows WebP, PNG and JPEG", async () => {
+    expect(looksLikeImage(Buffer.from(await webp(), "base64"))).toBe(true);
+    expect(looksLikeImage(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]))).toBe(true);
+    expect(looksLikeImage(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(true);
+    expect(looksLikeImage(Buffer.from("hello there, world"))).toBe(false);
+  });
+});

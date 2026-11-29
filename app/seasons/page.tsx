@@ -18,6 +18,10 @@ import { nextPremiere, premiereEndsAt } from "@/lib/sunday-premiere";
 import PremiereCountdown from "./PremiereCountdown";
 import SeasonLeadFace from "./SeasonLeadFace";
 import { daysLeftLabel, premiereLabel } from "./season-visuals";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
+import { roundUpChars, roundUpOf } from "@/lib/season-roundup";
+import type { SeasonRef } from "@/lib/season-ref";
 
 export const revalidate = 3600;
 
@@ -38,6 +42,7 @@ const FACES_SHOWN = 10;
  */
 export default async function SeasonsPage() {
   const now = new Date();
+  const t = await getT();
   const running = seasonRef(seasonIdOf(now));
   const closed = closedSeasons(now);
 
@@ -64,7 +69,7 @@ export default async function SeasonsPage() {
       if (r?.status === "closed") recaps.set(closed[i].id, r.recap);
     });
     // A golden couple frozen before their portrait was drawn: their face as it is now (lib/portrait-sql.ts).
-    const faceless: RecapChar[] = [...recaps.values()].flatMap((r) => (r.data.golden ? [r.data.golden.a, r.data.golden.b] : [])).filter((c) => !c.portrait);
+    const faceless: RecapChar[] = [...recaps.values()].flatMap((r) => roundUpChars(roundUpOf(r))).filter((c) => !c.portrait);
     if (faceless.length) for (const c of await withPortraits(db, faceless)) portraits.set(c.id, c.portrait);
   } catch {
     // No database here (a build, an outage): the page still lists every season by name.
@@ -136,64 +141,145 @@ export default async function SeasonsPage() {
       )}
       <section aria-labelledby="season-list">
         <h2 id="season-list" className="section">
-          Finales
+          {closed.length ? t("Catch up before Season {n}", { n: running.number || closed[0].number + 1 }) : t("Finales")}
         </h2>
         {closed.length === 0 ? (
-          <p className="muted">The first season is still running.</p>
+          <p className="muted">{t("The first season is still running.")}</p>
         ) : (
-          <ol className="season-index" reversed>
-            {closed.map((s) => {
-              const recap = recaps.get(s.id);
-              const golden = recap?.data.golden ?? null;
-              const n = recap?.data.numbers;
-              return (
-                <li key={s.id} className="card tap-card season-index-card">
-                  <p className="kicker">Season {s.number}</p>
-                  <h3>
-                    <Link className="stretch" href={s.path}>
-                      {s.label}
-                    </Link>
-                  </h3>
-                  {golden ? (
-                    <div className="season-index-golden">
-                      <span className="pair-faces" aria-hidden="true">
-                        <Avatar seed={golden.a.id} name={golden.a.name} hue={golden.a.hue} house={golden.a.house} portraitSrc={face(golden.a)} size={44} decorative />
-                        <Avatar seed={golden.b.id} name={golden.b.name} hue={golden.b.hue} house={golden.b.house} portraitSrc={face(golden.b)} size={44} decorative />
-                      </span>
-                      <div className="season-index-golden-copy">
-                        <p className="season-index-eyebrow">🏆 Golden couple</p>
-                        <p className="season-index-names">
-                          {golden.a.name} × {golden.b.name}
-                        </p>
-                        <p className="muted small season-index-line">{golden.line}</p>
-                      </div>
-                    </div>
-                  ) : recap ? (
-                    <p className="muted small season-index-line">No couple made it to a second yes. The finale tells the rest.</p>
-                  ) : null}
-                  {n && (
-                    <dl className="season-mini-numbers">
-                      <div>
-                        <dt>dates aired</dt>
-                        <dd>{n.aired}</dd>
-                      </div>
-                      <div>
-                        <dt>pairings</dt>
-                        <dd>{n.couples}</dd>
-                      </div>
-                      <div>
-                        <dt>second dates</dt>
-                        <dd>{n.second_dates}</dd>
-                      </div>
-                    </dl>
-                  )}
-                  <p className="season-index-cta small">The finale →</p>
-                </li>
-              );
-            })}
-          </ol>
+          <>
+            <p className="muted season-roundup-lede">
+              {t("Each season in a minute: who was in it, where to start watching, and the ending, folded away until you ask for it.")}
+            </p>
+            <ol className="season-index season-roundup-list" reversed>
+              {closed.map((s) => {
+                const recap = recaps.get(s.id);
+                return <RoundUp key={s.id} season={s} recap={recap ?? null} face={face} t={t} />;
+              })}
+            </ol>
+          </>
         )}
       </section>
     </article>
+  );
+}
+
+/** Faces in a row, each its character's link: who was in a season, or who it named. */
+function Faces({ chars, face, size = 40, label }: { chars: RecapChar[]; face: (c: RecapChar) => string | null; size?: number; label: string }) {
+  if (!chars.length) return null;
+  return (
+    <ul className="season-faces season-roundup-faces" aria-label={label}>
+      {chars.map((c) => (
+        <li key={c.id}>
+          <Link href={`/characters/${c.id}`} title={c.name}>
+            <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={face(c)} size={size} decorative />
+            <span className="sr-only">{c.name}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One closed season, rounded up (David 2026-11-29: "a season round up with highlights of the previous season"): who was
+ * in it, its numbers, where to start watching, then THE ENDING folded away (who got the final rose, the golden couple,
+ * the awards, the "Previously on"), because the show is never spoiled for someone who hasn't watched it
+ * (lib/show-spoilers.ts). All from the frozen finale (lib/season-recap.ts): no read of its own.
+ */
+function RoundUp({ season, recap, face, t }: { season: SeasonRef; recap: SeasonRecap | null; face: (c: RecapChar) => string | null; t: T }) {
+  const r = recap ? roundUpOf(recap) : null;
+  const n = recap?.data.numbers;
+  return (
+    <li className="card season-index-card season-roundup" data-season={season.id}>
+      <p className="kicker">{t("Season {n}", { n: season.number })}</p>
+      <h3>
+        <Link href={season.path}>{season.label}</Link>
+      </h3>
+      {r?.lead && (
+        <p className="season-roundup-lead">
+          {t("Led by {name}", { name: r.lead.name })}
+        </p>
+      )}
+      {r && <Faces chars={r.cast} face={face} label={t("Who was in it")} />}
+      {n && (
+        <dl className="season-mini-numbers">
+          <div>
+            <dt>{t("dates aired")}</dt>
+            <dd>{n.aired}</dd>
+          </div>
+          <div>
+            <dt>{t("pairings")}</dt>
+            <dd>{n.couples}</dd>
+          </div>
+          <div>
+            <dt>{t("second dates")}</dt>
+            <dd>{n.second_dates}</dd>
+          </div>
+        </dl>
+      )}
+      {r && r.start_here.length > 0 && (
+        <div className="season-roundup-start">
+          <p className="season-index-eyebrow">{t("Start here")}</p>
+          <ol className="season-roundup-dates">
+            {r.start_here.map((e) => (
+              <li key={e.id}>
+                <Link href={`/episodes/${e.id}`} data-track="roundup-date">
+                  {e.a.name} × {e.b.name}
+                </Link>
+                {e.place && <span className="muted small"> · {e.place}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {r && r.has_ending && (
+        <details className="season-roundup-ending">
+          <summary data-track="roundup-reveal">{t("Reveal the ending")}</summary>
+          {r.final_rose && (
+            <div className="season-index-golden">
+              <span className="pair-faces" aria-hidden="true">
+                <Avatar seed={r.final_rose.lead.id} name={r.final_rose.lead.name} hue={r.final_rose.lead.hue} house={r.final_rose.lead.house} portraitSrc={face(r.final_rose.lead)} size={44} decorative />
+                <Avatar seed={r.final_rose.winner.id} name={r.final_rose.winner.name} hue={r.final_rose.winner.hue} house={r.final_rose.winner.house} portraitSrc={face(r.final_rose.winner)} size={44} decorative />
+              </span>
+              <div className="season-index-golden-copy">
+                <p className="season-index-eyebrow">🌹 {t("The final rose")}</p>
+                <p className="season-index-names">{t("{lead} chose {winner}", { lead: r.final_rose.lead.name, winner: r.final_rose.winner.name })}</p>
+              </div>
+            </div>
+          )}
+          {r.golden && (
+            <div className="season-index-golden">
+              <span className="pair-faces" aria-hidden="true">
+                <Avatar seed={r.golden.a.id} name={r.golden.a.name} hue={r.golden.a.hue} house={r.golden.a.house} portraitSrc={face(r.golden.a)} size={44} decorative />
+                <Avatar seed={r.golden.b.id} name={r.golden.b.name} hue={r.golden.b.hue} house={r.golden.b.house} portraitSrc={face(r.golden.b)} size={44} decorative />
+              </span>
+              <div className="season-index-golden-copy">
+                <p className="season-index-eyebrow">🏆 {t("Golden couple")}</p>
+                <p className="season-index-names">
+                  {r.golden.a.name} × {r.golden.b.name}
+                </p>
+                <p className="muted small season-index-line">{r.golden.line}</p>
+              </div>
+            </div>
+          )}
+          {!r.final_rose && !r.golden && <p className="muted small season-index-line">{t("No couple made it to a second yes. The finale tells the rest.")}</p>}
+          {r.awards.length > 0 && (
+            <ul className="season-roundup-awards">
+              {r.awards.map((a) => (
+                <li key={a.title}>
+                  <strong>{a.title}</strong> <span className="muted">· {a.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.previously && <p className="season-roundup-previously">{r.previously}</p>}
+        </details>
+      )}
+      <p className="season-roundup-cta small">
+        <Link href={season.path} data-track="roundup-finale">
+          {t("The full finale →")}
+        </Link>
+      </p>
+    </li>
   );
 }

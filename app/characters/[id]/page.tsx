@@ -15,6 +15,8 @@ import CharacterName from "@/app/CharacterName";
 import { introOf } from "@/lib/cast-intros";
 import Credits from "./Credits";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
+import CastFlair from "@/app/CastFlair";
+import { flairOf, flairShown, PAGE_FLAIR } from "@/lib/show-flair";
 import { castingBadgesOf, castingLead, type Casting } from "@/lib/casting";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
@@ -856,7 +858,10 @@ export default async function CharacterPage({ params, searchParams }: Props) {
                 <Icon name="rose" /> {leadWords}
               </Link>
             )}
-            {castingBadges.map((b) => (
+            {/* What it did on closed seasons (lib/show-flair.ts): each chip links to its season. A closed season's suitor
+                badge is said by its flair; the running season's (and a walk-on's rose) stay as they were. */}
+            <CastFlair flair={flairOf(credits, PAGE_FLAIR)} links t={t} />
+            {castingBadges.filter((b) => !flairShown(credits, b.key)).map((b) => (
               <span key={b.key} className="badge" title={b.title} data-casting-badge={b.key}>
                 <Icon name="rose" /> {b.label}
               </span>

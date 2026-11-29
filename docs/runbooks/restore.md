@@ -77,6 +77,34 @@ store it with `~/ai-stack/bin/secrets add botchelor DATABASE_URL`, set `DATABASE
 (`ensureSchemaCurrent`, `lib/db.ts`) and logs `[db] schema apply ok`. Anything written after 03:40 Mac time that night is
 lost.
 
+### Off-Mac copy (when the Mac is gone too)
+
+Since 2026-11-29 the backup job also sends a copy off this Mac (ai-stack `bin/db-backup-offsite`), into the private R2
+bucket `botchelor-db-backups` in Cloudflare:
+
+- `heartbeat/botchelor.json`, every good night: the date and size of that night's dump.
+- `weekly/botchelor/<date>/`, on Sundays: the dump in 256 MB parts (`part-aa`, `part-ab`, …) and a `manifest.json` that
+  lists every part with its sha256, plus the whole dump's. R2 deletes weekly copies after 22 days, so about three are
+  there. A folder without `manifest.json` is an upload that didn't finish: use an older one.
+
+The Worker `backup-watch` (ai-stack `workers/backup-watch`) checks this daily at 14:00 UTC. It posts in #team-agents when
+the heartbeat is over 30 hours old, the newest finished weekly copy is over 8½ days old, or R2 holds more than 8 GB (the
+free tier is 10). It runs at Cloudflare, so it still alerts when the Mac is off.
+
+To get a copy back, on any machine signed in to Cloudflare (`npx wrangler@4 login`):
+
+```sh
+D=2026-11-29; mkdir -p restore-$D && cd restore-$D
+npx wrangler@4 r2 object get botchelor-db-backups/weekly/botchelor/$D/manifest.json --remote --file manifest.json
+for p in $(python3 -c "import json;print(' '.join(x['name'] for x in json.load(open('manifest.json'))['parts']))"); do
+  npx wrangler@4 r2 object get botchelor-db-backups/weekly/botchelor/$D/$p --remote --file $p
+done
+cat part-* > botchelor.dump
+shasum -a 256 botchelor.dump   # must equal manifest.json's "sha256"
+```
+
+Then restore `botchelor.dump` as above.
+
 ## Rehearsed
 
 - **2026-11-22, the dump, locally:** that morning's dump (1.2 GB) into a throwaway Postgres on the Mac with the three

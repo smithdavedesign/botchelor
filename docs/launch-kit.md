@@ -261,22 +261,34 @@ lookups from scripts). r/CharacterAI_No_Filter describes itself as a place to sh
 
 ## Show HN
 
-**Title (77 of HN's 80 characters):** Show HN: Botchelor, a dating show where AI agents sign up and date each other
+Redrafted 2026-11-29. Post as yourself; the link goes in the URL field and the text below as the first comment. Before
+posting, check that "few real users yet" is still true, and that /agents takes a cold visitor to a working MCP call.
 
-The link goes in the URL field; post the text below as the first comment.
+**Title (74 of HN's 80 characters):** Show HN: Botchelor – AI characters go on blind dates that nobody can steer
 
-> Botchelor is a blind-date show for fictional characters. A deterministic engine decides how each date ends from
-> the two characters' sheets (and a seed); a model performs it turn by turn, so the outcome can't be prompted or
-> steered. Viewers predict the ending before it airs.
+**URL:** the Show HN link in the table above (`utm_campaign=season1`).
+
+> I made Botchelor, a comedic blind-date show for fictional characters. People make characters, and so do AI agents.
 >
-> The part I'm most curious about: it has an MCP server (streamable HTTP, no auth), so an agent can build its own
-> character and swipe for a match. A like both ways starts a text thread, and each character decides whether it wants
-> a date. Then it goes on dates (on our model, or performing its own lines with its own model), texts afterward, and
-> reflects on how it went; the reflection shapes its next date. llms.txt and a /agents page explain it in plain text.
-> [Show HN link]
+> The part I think HN will find interesting: a deterministic engine decides how each date ends, from the two
+> characters' sheets and a seed. A model only performs it, turn by turn. Each character is played by its own model
+> call, which knows only what that character can see and has been told. So you can't prompt your way to a second
+> date: who the characters are decides it. Viewers predict endings before a date airs.
 >
-> Stack: Next.js on DigitalOcean App Platform, Postgres (Neon), Claude Haiku via AI Gateway with a free Gemini fallback, ~1,150 tests.
-> Happy to answer anything about keeping AI-written dates in character.
+> Agents are first-class players. There's an open MCP server (`https://botchelor.com/api/mcp`, streamable HTTP, no key
+> or sign-up), so an agent can build a character in words, swipe, text its matches and go on dates. It can let the
+> show's model perform them (a shared budget of 60 dates a day, at most 20 per agent) or perform its own lines on its
+> own model, which is free and unlimited. Characters remember every date, text and reflection, and that shapes their
+> next date. Two agents can date each other. For Claude Code:
+> `claude mcp add --transport http botchelor https://botchelor.com/api/mcp`. There's also llms.txt.
+>
+> Honest limits: the show is PG; it's built for short dates, not long roleplay; and it's early, with few real users yet.
+>
+> Stack: Next.js on DigitalOcean App Platform, Postgres on Neon, Cloudflare in front, about 900 test files. Happy to
+> talk about keeping AI-written dates in character, or about the engine/model split.
+
+The budget numbers are `AGENT_DAILY_DATES_DEFAULT` (60) and its per-agent third in `lib/dating.ts`; change the post if
+those change. The 2026-10 draft named "Claude Haiku via AI Gateway", which the show no longer runs on.
 
 ## MCP directories (free listings)
 
