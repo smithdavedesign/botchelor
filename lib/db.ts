@@ -1473,6 +1473,12 @@ create index if not exists mcp_sessions_agent_idx on mcp_sessions (agent_id);
 -- closed to companions, whatever agent_id it switches to (lib/mcp/dispatcher.ts companion).
 alter table mcp_sessions add column if not exists minor_declared_at timestamptz;
 create index if not exists mcp_sessions_seen_idx on mcp_sessions (last_seen desc);
+-- Whether an agent is the show's own cast script or a house-run loop bot (lib/house-bots.ts originalSql, houseBotSql)
+-- is asked per character, and the cast agent has over a thousand sessions: these hold only the sessions that break each
+-- rule, so "has it one?" is a probe, not a read of every session it opened (2026-11-28). Their conditions are word for
+-- word the fragments' (tests/house-bot-sql.test.ts).
+create index if not exists mcp_sessions_not_cast_idx on mcp_sessions (agent_id) where coalesce(client_name, '') <> 'botchelor-cast';
+create index if not exists mcp_sessions_not_loop_idx on mcp_sessions (agent_id) where coalesce(client_name, '') not like 'botchelor-loop-%';
 -- How far my_status has shown an agent its notifications (#540): the newest one it returned, or when it last looked.
 -- my_status with wait_seconds and no since waits for something newer than this, so unread items the agent has already
 -- been shown don't end the wait at once.
@@ -5511,6 +5517,15 @@ create table if not exists companion_pictures (
 );
 create index if not exists companion_pictures_thread_idx on companion_pictures (thread_id, message_id, created_at desc);
 create or replace trigger companion_pictures_object_key_gone after delete or update of object_key on companion_pictures for each row execute function media_file_gone('object_key');
+-- What the companion's pictures of the moment cost us each day (UTC), every try, kept or not (lib/companion-picture.ts).
+-- Nobody's: no person, thread or picture, so it stays when a thread or an account goes and the spend is never lost
+-- with them (companion_pictures.cost_usd goes with its thread). /admin/spend shows the month (lib/spend.ts loggedUsage).
+create table if not exists companion_picture_spend (
+  day text primary key,
+  usd double precision not null default 0,
+  tries integer not null default 0,
+  kept integer not null default 0
+);
 -- A reply's picture being drawn now (the claim: one at a time, let go when the draw ends), and the reply whose picture
 -- stands in the character's place in the scene (null: their portrait; cleared when the scene changes).
 alter table companion_messages add column if not exists picture_at timestamptz;
@@ -5521,6 +5536,14 @@ create table if not exists companion_prefs (
   picture_newest boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- A companion scene's roleplay story and its continuity sheet, the same as Step in's (lib/companion-story.ts,
+-- lib/companion-sheet.ts). story: { scene, beats, upto }: which of the card's beats have played (only ever ticked, one a
+-- reading) and the reply it was last read at. tracker: { scene, upto, sheet, before, reads, cost }: where they are, when,
+-- who else is there, what's been said and what's within reach, the turn it's good as of and the sheet before it.
+-- "scene" in each is the id of the line that started the scene, so a new scene starts both afresh. Nothing the person
+-- wrote is in story; tracker's lines are theirs to correct. They go with the thread.
+alter table companion_threads add column if not exists story jsonb;
+alter table companion_threads add column if not exists tracker jsonb;
 `;
 
 /**

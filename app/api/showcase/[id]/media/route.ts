@@ -1,5 +1,5 @@
 import { AI_HEADERS, aiBody } from "@/lib/ai-mark";
-import { afterDarkElsewhere } from "@/lib/after-dark-host";
+import { afterDarkElsewhere, afterDarkOnly } from "@/lib/after-dark-host";
 import { PUBLIC_CACHE, PRIVATE_CACHE } from "@/lib/asset-gate";
 import { verifyMediaGrant } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -23,7 +23,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const db = await getDb();
   const { id } = await params;
   const url = new URL(req.url);
-  const m = await postMedia(db, await showcaseViewer(db, req), id, { granted: verifyMediaGrant(url.searchParams.get("g"), id) });
+  // A grant counts only on After Dark's own host, which can't tell who's watching. The show knows its viewer and checks
+  // them itself: trusting a grant here too let one be traded for a fresh one on every redirect, so it never ran out.
+  const granted = afterDarkOnly() && verifyMediaGrant(url.searchParams.get("g"), id);
+  const m = await postMedia(db, await showcaseViewer(db, req), id, { granted });
   if (!m) return new Response("Not found", { status: 404 });
   const elsewhere = m.source === "after_dark" ? afterDarkElsewhere() : null;
   if (elsewhere) {

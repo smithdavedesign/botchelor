@@ -228,7 +228,7 @@ describe("the privacy notice", () => {
 
   it("is dated 28 November 2026, with what changed (and the earlier changes kept under it)", () => {
     expect(render(PrivacyPage)).toMatch(/Last updated 28 November 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 November\): a second, separate opt-in on your account page lets us license your publicly aired dates/);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 November\): the list of who processes data now names Cloudflare Workers AI[\s\S]*Also: a second, separate opt-in on your account page lets us license your publicly aired dates/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(26 November\): a companion finds what you told it by meaning/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(24 November\): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site \(toolradar\.com\), as it does LaunchNest's\./);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(23 November\): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent/);

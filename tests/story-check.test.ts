@@ -570,7 +570,7 @@ describe("the sweep", () => {
 
   it("runs from the hourly lobby job, best-effort, its result in the job's answer", () => {
     const route = readFileSync(new URL("../app/api/jobs/lobby/route.ts", import.meta.url), "utf8");
-    expect(route).toMatch(/await storyCheckSweep\(db\)\.catch\(\(\) => null\)/);
+    expect(route).toMatch(/await storyCheckSweep\(db\)\.catch\(failures\.soft\("story_check", null\)\)/);
     expect(route).toMatch(/story_check: storyCheck/);
   });
 });

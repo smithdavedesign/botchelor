@@ -158,8 +158,11 @@ export function verifyCarry(token: string | null | undefined, env: Record<string
   }
 }
 
-/** How long a media grant lasts: a page left open a while still plays; its redirect is kept for less (app/api/showcase/[id]/media). */
-export const MEDIA_GRANT_TTL_SECONDS = 3600;
+/**
+ * How long a media grant lasts: a page left open a while still plays; its redirect is kept for less (app/api/showcase/[id]/media).
+ * Half an hour since 2026-11-28 (was an hour): a grant is a bearer link, so a copied one should stop working soon.
+ */
+export const MEDIA_GRANT_TTL_SECONDS = 1800;
 
 /**
  * The show's OK for one showcase post's file, for After Dark's host to serve it (David, 2026-11-01: a character's clip

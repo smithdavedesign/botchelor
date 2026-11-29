@@ -371,6 +371,7 @@ export async function startTestDb() {
         "adult_memories",
         "adult_facts",
         "adult_eval_spend",
+        "companion_picture_spend",
         "adult_settings",
         "adult_settings_history",
         "adult_media_cooldowns",

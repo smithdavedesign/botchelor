@@ -26,33 +26,17 @@
  * the example it's shown).
  */
 import type { ChatMessage } from "../model";
+import { cleanThing as clean, head, saidIn, sameThing, things } from "../scene-sheet";
 import { escapeRegExp as esc } from "../text";
 import { NO_SHEET, NOT_A_THING, sheetLine, TRACKER_FIELD_MAX, TRACKER_LINE_CHARS, TRACKER_REPLY_CHARS, type SceneSheet, type TrackerLine } from "./step-in-tracker";
+
+/** A line's things and the word each is known by: shared with the show's companion (lib/scene-sheet.ts). */
+export { head, things };
 
 /** The most things kept as in play around them. */
 export const AROUND_MAX = 4;
 /** What a line says once every piece has come off, by the lines' own account (never from silence). */
 export const BARE_LINE = "nothing left on";
-
-const clean = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().replace(/^["“]+|["”]+$/g, "").replace(/[\s.]+$/, "").trim() : "");
-
-/** How a thing is now, said after it ("a coat, wet from the rain"): part of the thing before it, not a thing of its own. */
-const DESCRIBES = /^(?:wet|damp|soaked|dry|open|unbuttoned|undone|unzipped|rolled|torn|still|slightly|half|now|freshly|pushed|hung|hanging|draped|left|lying|tied|wrapped|with|from|in|on|over|under|by|at|against|beside|across)\b/i;
-
-/**
- * A line's things: split at its commas and semicolons, each tidied, the ones that only say "nothing" left out. A part
- * that only says how or where the thing before it is ("a coat, wet from the rain") stays with that thing; `parts`
- * keeps every part apart (a place and the spot in it: "the living room, on the sofa").
- */
-export function things(line: unknown, parts = false): string[] {
-  const out: string[] = [];
-  for (const part of clean(line).split(/\s*[;,]\s*/).map(clean)) {
-    if (!part) continue;
-    if (!parts && out.length && DESCRIBES.test(part)) out[out.length - 1] = `${out[out.length - 1]} ${part}`;
-    else out.push(part);
-  }
-  return out.filter((t) => !NOT_A_THING.test(t));
-}
 
 const HELD_AT = /(?:^|[;,]\s*|\s)(?:and\s+)?(?:holding|carrying)\b/i;
 /** What's in someone's hands, as things ("a mug of tea and a parcel" is two). */
@@ -185,24 +169,6 @@ export function parseSheet(raw: string): SheetRead | null {
 }
 
 /* ------------------------------------------------ the answer, settled ------------------------------------------------ */
-
-function stem(w: string): string {
-  if (w.length <= 3 || /(?:ss|us|is)$/.test(w)) return w;
-  if (w.endsWith("ies")) return `${w.slice(0, -3)}y`;
-  if (/(?:[sxz]|ch|sh)es$/.test(w)) return w.slice(0, -2);
-  return w.endsWith("s") ? w.slice(0, -1) : w;
-}
-const LEAD = /^(?:(?:a|an|the|some|my|your|her|his|their|its|two|three|four|both|this|that)\s+|(?:a\s+)?(?:pair|couple) of\s+)+/;
-const TAIL =
-  /\s+(?:on|onto|over|by|in|into|inside|with|of|from|for|at|under|behind|beside|against|across|around|near|atop|tied|wrapped|filled|full|hung|hanging|draped|folded|left|lying|taken|put|set|propped|resting|wet|damp|soaked|dry|open|unbuttoned|undone|unzipped|rolled|torn|still|now)\b.*$|\s*\(.*$/;
-/** The word a thing is known by: its noun, without what it's made of, where it is or how it is ("a small paper parcel tied with string" → "parcel"). */
-export function head(item: string): string {
-  const words = item.toLowerCase().trim().replace(LEAD, "").replace(TAIL, "").match(/[a-z][a-z'’-]*/g) ?? [];
-  return stem((words[words.length - 1] ?? "").replace(/['’]s$/, ""));
-}
-const sameThing = (a: string, b: string): boolean => head(a).length > 1 && head(a) === head(b);
-/** Whether a text mentions a thing, by the word it's known by. */
-const saidIn = (text: string, item: string): boolean => head(item).length > 2 && new RegExp(`\\b${esc(head(item))}`, "i").test(text);
 
 /** Not something worn or held: a mark on the skin, hair, a look, a mood (by the word the "thing" is known by). */
 const NOT_WORN = new Set(

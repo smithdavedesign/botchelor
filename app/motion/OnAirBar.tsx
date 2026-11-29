@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { okJson } from "@/lib/ok-json";
 
 type Premiere = { at: string; state: "scheduled" | "built" | "live"; kind: "pilot" | "weekly"; finale: boolean; lead: string; suitor: string | null; room_path: string | null };
@@ -32,7 +32,8 @@ const when = (iso: string) => {
  * bar counting down; the rest of the week, a small countdown chip. Reads /api/on-air once (kept a minute at the edge),
  * so it costs a page nothing on the server; nothing shows until it answers, and nothing at all with no premiere ahead.
  * Not inside the live room itself, where it would only point at the page it's on. It hangs under the sticky header
- * (absolutely placed), so it never pushes the page down when it arrives, and stays in view as the page scrolls; ✕ puts
+ * (absolutely placed), below the season strip while that's in view, so it never pushes the page or the nav when it
+ * arrives, never covers the strip, and stays in view as the page scrolls; ✕ puts
  * it away for that premiere, in this tab. Styles: app/ux/broadcast.css.
  */
 export default function OnAirBar() {
@@ -40,6 +41,29 @@ export default function OnAirBar() {
   const [p, setP] = useState<Premiere | null>(null);
   const [now, setNow] = useState(0);
   const [hidden, setHidden] = useState<string | null>(null);
+  // How far below the header the bar hangs: past the season strip while it's on screen (David 2026-11-28: the chip sat
+  // on the strip, and in the header's row it shifted the nav), then up under the header as the strip scrolls away.
+  const [drop, setDrop] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const strip = document.querySelector<HTMLElement>(".season-strip");
+      const header = document.querySelector<HTMLElement>(".site-header");
+      setDrop(strip && header ? Math.max(0, Math.round(strip.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom)) : 0);
+    };
+    const queue = () => {
+      if (!raf) raf = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [path, p]);
   useEffect(() => {
     let gone = false;
     fetch("/api/on-air")
@@ -64,6 +88,7 @@ export default function OnAirBar() {
   if (live && p.room_path && path === p.room_path) return null;
   const mode = live ? "live" : at - now <= 24 * HOUR ? "soon" : "week";
   const key = `${p.at}:${mode}`;
+  const style = { "--on-air-drop": `${drop}px` } as CSSProperties;
   if (hidden === key) return null;
   const close = (
     <button
@@ -86,7 +111,7 @@ export default function OnAirBar() {
   const what = p.kind === "pilot" ? `${p.lead}'s first night` : p.suitor ? `${p.lead}'s last-chance date with ${p.suitor}` : `${p.lead}'s last-chance date`;
   if (live) {
     return (
-      <div className="on-air-bar is-live" data-on-air="live">
+      <div className="on-air-bar is-live" data-on-air="live" style={style}>
         <span className="on-air-dot" aria-hidden="true" />
         <strong>Live now</strong>
         <span className="on-air-what">
@@ -103,7 +128,7 @@ export default function OnAirBar() {
   }
   if (mode === "soon") {
     return (
-      <div className="on-air-bar is-soon" data-on-air="soon">
+      <div className="on-air-bar is-soon" data-on-air="soon" style={style}>
         <strong>Tonight</strong>
         <span className="on-air-what">
           {name}: {what}, {when(p.at)}
@@ -114,7 +139,7 @@ export default function OnAirBar() {
     );
   }
   return (
-    <div className="on-air-bar is-week" data-on-air="week">
+    <div className="on-air-bar is-week" data-on-air="week" style={style}>
       <Link href="/watch#rose-ceremony" className="on-air-chip" data-track="on-air-chip">
         <span className="on-air-dot" aria-hidden="true" />
         {name} · {when(p.at)} · <span className="on-air-left">{left(at - now)}</span>

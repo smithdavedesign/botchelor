@@ -763,3 +763,140 @@ body:has(.set-hero) {
   max-width: 18rem;
 }
 
+/* ---------------- A roleplay's story (app/stage/Story.tsx): the show's companion, as in After Dark's Step in ----------------
+   What their side wants, then a dot a beat, filled as the story plays; the dots again at the end of the row under the
+   newest reply; and the ending it offers once the last one has. Step in draws the same pieces under its own ad-si-…
+   classes in its night palette (app/ux/after-dark.css); these are the show's, in the show's tokens. */
+.stage-story {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+.stage-story-goal {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.stage-story-beats {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.stage-story-beats > span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-pill);
+}
+.stage-story-beats > span.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+/* Under the newest reply: a quiet text button at the end of the row (the row's others are actions; this one only tells). */
+.stage-under .stage-story-here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  margin: 0 0 0 auto;
+  padding: 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.stage-under .stage-story-here:hover:not(:disabled),
+.stage-under .stage-story-here[aria-expanded="true"],
+.stage-under .stage-story-here[data-companion-story-here="fresh"] {
+  color: var(--accent-text);
+}
+.stage-story-said {
+  flex-basis: 100%;
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-story-beats > span.new {
+    animation: stage-beat 0.9s ease-out 2;
+  }
+}
+@keyframes stage-beat {
+  from {
+    box-shadow: 0 0 0 0 var(--accent);
+    transform: scale(1.6);
+  }
+  to {
+    box-shadow: 0 0 0 0.45rem transparent;
+    transform: scale(1);
+  }
+}
+.stage-ending {
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  border-color: var(--accent);
+}
+.stage-ending p {
+  margin: 0;
+}
+.stage-ending .stage-ending-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.stage-ending-go > button {
+  margin: 0;
+}
+
+/* ---------------- Where things stand (app/stage/SheetFold.tsx): a fold, a line a row ---------------- */
+.stage-memory {
+  width: 100%;
+}
+.stage-memory > summary {
+  cursor: pointer;
+  padding-block: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stage-memory-body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.stage-memory-body p {
+  margin: 0;
+}
+.stage-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-facts > li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.stage-fact-text {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.stage-fact-tools,
+.stage-fact-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.stage-fact-tools > button,
+.stage-fact-edit > button {
+  margin: 0;
+}
+.stage-fact-edit > input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+.stage-tracker .stage-fact-edit > label {
+  flex-basis: 100%;
+}

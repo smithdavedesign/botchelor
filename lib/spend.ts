@@ -185,12 +185,28 @@ export function summarize(month: Month, entries: MoneyEntry[], recorded: IncomeL
   };
 }
 
-/** Our own model spend the app logs itself: the After Dark eval runs (adult_eval_spend). */
-export async function loggedUsage(db: Db, month: Month): Promise<{ eval_usd: number; eval_runs: number }> {
-  const r = (
-    await db.query<{ usd: number | null; runs: string | number | null }>(`select sum(usd) as usd, sum(runs) as runs from adult_eval_spend where day like $1`, [`${month}-%`])
-  ).rows[0];
-  return { eval_usd: round(Number(r?.usd ?? 0)), eval_runs: Number(r?.runs ?? 0) };
+/**
+ * Our own model spend the app logs itself: the After Dark eval runs (adult_eval_spend) and the companion's pictures of
+ * the moment (companion_picture_spend: every try, kept or not, and still there after the thread is deleted).
+ */
+export type LoggedUsage = { eval_usd: number; eval_runs: number; picture_usd: number; picture_tries: number; picture_kept: number };
+export async function loggedUsage(db: Db, month: Month): Promise<LoggedUsage> {
+  const [r, p] = await Promise.all([
+    db.query<{ usd: number | null; runs: string | number | null }>(`select sum(usd) as usd, sum(runs) as runs from adult_eval_spend where day like $1`, [`${month}-%`]),
+    db.query<{ usd: number | null; tries: string | number | null; kept: string | number | null }>(
+      `select sum(usd) as usd, sum(tries) as tries, sum(kept) as kept from companion_picture_spend where day like $1`,
+      [`${month}-%`],
+    ),
+  ]);
+  const e = r.rows[0];
+  const pic = p.rows[0];
+  return {
+    eval_usd: round(Number(e?.usd ?? 0)),
+    eval_runs: Number(e?.runs ?? 0),
+    picture_usd: round(Number(pic?.usd ?? 0)),
+    picture_tries: Number(pic?.tries ?? 0),
+    picture_kept: Number(pic?.kept ?? 0),
+  };
 }
 
 /* ----------------------------------------------- what the providers report ----------------------------------------------- */
@@ -401,7 +417,7 @@ export type SpendView = {
   month_entries: Array<MoneyEntry & { in_month: number }>;
   entries: MoneyEntry[];
   history: MonthSummary[];
-  usage: { eval_usd: number; eval_runs: number };
+  usage: LoggedUsage;
   known_missing: number;
   /** The "Botchelor Plus" intent tile's count (lib/plus-interest.ts): people, how many left an email, every tap. */
   plus_interest: PlusInterestCount;

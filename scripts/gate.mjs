@@ -4,8 +4,8 @@
  *
  *   1. tsc --noEmit over the whole project (about a minute)
  *   2. oxlint over the changed files, as CI's typecheck job does (`npm run lint` checks the whole project)
- *   3. the test files this branch changed against origin/main (committed or not), and the tests that import a changed
- *      module directly, plus the CSS checks (css-tokens, css-balance) when a .css file changed
+ *   3. the test files this branch changed against origin/main (committed or not), the tests that import a changed
+ *      module directly, the tests whose source names a changed file's path, and the ratchets (ALWAYS below) every time
  *
  * The full suite, the typecheck and the lint run on GitHub's free runners for every PR and every push to main
  * (.github/workflows/ci.yml, sharded), so this script doesn't repeat them. Merge once every PR check is green.
@@ -39,7 +39,24 @@ for (const m of modules) {
   const re = new RegExp(`["']${spec.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`);
   for (const [f, src] of sources) if (re.test(src)) picked.add(f);
 }
-if (changed.some((f) => f.endsWith(".css"))) ["tests/css-tokens.test.ts", "tests/css-balance.test.ts"].forEach((f) => picked.add(f));
+// Tests that read a file as text (a ratchet pinning app/layout.tsx, a doc check reading docs/switches.md) name its path
+// rather than import it: run those too.
+for (const f of changed) for (const [t, src] of sources) if (src.includes(f)) picked.add(t);
+// The ratchets that read the whole tree as text: no import names the change, so the rules above never pick them, and
+// they caused 15 of 40 failed CI jobs in three days (2026-11-25 → 11-28): a dead export, an undocumented switch, a copied
+// helper, each found 10+ minutes later on CI. Together they take seconds. tests/gate-always.test.ts checks each exists.
+const ALWAYS = [
+  "tests/dead-exports.test.ts",
+  "tests/switches-doc.test.ts",
+  "tests/text.test.ts",
+  "tests/adult-imports.test.ts",
+  "tests/person-columns.test.ts",
+  "tests/legacy-bare-ids.test.ts",
+  "tests/css-tokens.test.ts",
+  "tests/css-balance.test.ts",
+  "tests/followups-okjson-icons.test.ts",
+];
+if (changed.length) ALWAYS.forEach((f) => picked.add(f));
 const targets = [...picked].sort();
 
 function step(name, cmd, args) {

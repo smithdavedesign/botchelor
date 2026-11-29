@@ -14,7 +14,8 @@ The block above is Next.js's own and `next dev` rewrites it; everything below is
 
 **Read first:** [BUILD.md](BUILD.md) (run, test, deploy), [docs/architecture.md](docs/architecture.md),
 [docs/hosting.md](docs/hosting.md), [docs/switches.md](docs/switches.md) (every environment name and what's live) and
-[docs/runbooks/](docs/runbooks/) (incident, rollback, restore, key rotation). Dated sections say when they were true.
+[docs/runbooks/](docs/runbooks/) (incident, rollback, restore, key rotation, traffic spikes, provider outages, the Mac
+off, abuse, takedowns, data breaches, payments). Dated sections say when they were true.
 
 - **The repo is public.** No key, password, token, cookie or personal data in code, commits, pull requests or issues.
   Keys live in the macOS keychain (`vault/botchelor/<NAME>`, through `~/ai-stack/bin/secrets`) and in DigitalOcean's

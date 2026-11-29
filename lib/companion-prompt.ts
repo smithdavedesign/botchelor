@@ -8,6 +8,7 @@ import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration
 import { personaForScene, type ScenePersona } from "./persona";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
+import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { escapeRegExp } from "./text";
 
@@ -419,6 +420,14 @@ export const SHOW_BOND_VOICE: BondVoice = {
  */
 export const companionBondLine = (bond: Pick<Bond, "level" | "since" | "kept">, o: { roleplay?: boolean } = {}): string | null => bondPromptLineFor(SHOW_BOND_VOICE, bond, o);
 
+/**
+ * The user turn that has the character bring a scene to a close (lib/companion.ts closeScene): its roleplay's story has
+ * played its last beat (lib/companion-story.ts), and the person asked for an ending. One last reply, then back to
+ * texting. Step in's is its own (lib/adult/step-in-prompt.ts CLOSE_CUE).
+ */
+export const SHOW_CLOSE_CUE =
+  "(They've asked you to bring the scene to a close. Write its last moment: what you do and say as it ends, and where it leaves the two of you. Land what the scene has been about. Don't start anything new, and don't ask them a question. Keep it PG and kind.)";
+
 /** The most of the reply being changed that its cue quotes. */
 export const REDRAW_REPLY_MAX = 600;
 
@@ -494,6 +503,12 @@ export function companionMessages(args: {
   redraw?: { direction: string; reply: string } | null;
   /** Playing a scene at one of the show's places, face to face, instead of texting. */
   scene?: PromptScene | null;
+  /**
+   * The scene's continuity sheet as it stood before this reply (lib/companion-sheet.ts): where they are, when, who else
+   * is there, what's been said, what's within reach. Said once, in the turn the reply answers (showTrackerCue), never
+   * in the system prompt, so the system prompt stays the same from reply to reply (the provider's cache holds).
+   */
+  tracker?: ShowSheet | null;
   /**
    * Story mode (lib/narration.ts; only in a scene): the reply is written as prose in one go, third person for the
    * character and "you" for the person, speech in double quotes, answered as {"story": [...]}. Everything else in the
@@ -762,6 +777,9 @@ export function companionMessages(args: {
   // The model answers a user turn: the opener, or a thread whose last word was the character's, gets one.
   if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", content: args.cue ?? "(They're waiting for your reply.)" });
   if (reached.length && listed.length) messages[messages.length - 1].content += `\n\n${WORLD_REST_NOTE}`;
+  // How things stood before this reply, beside it (the system prompt above never changes with the sheet).
+  const stands = scene ? showTrackerCue(args.tracker) : null;
+  if (stands) messages[messages.length - 1].content += `\n\n${stands}`;
   if (args.redraw) messages[messages.length - 1].content += `\n\n${companionRedrawCue(args.redraw.direction, args.redraw.reply)}`;
   return messages;
 }

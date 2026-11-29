@@ -13,6 +13,8 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { besideOf, besidePicture, bringsInViewer } from "@/lib/moment-picture";
 import { grantPlan } from "@/lib/paid-plans";
 import { characterPortrait, venueBackdrop } from "@/lib/portraits";
+import { loggedUsage } from "@/lib/spend";
+import { monthOf } from "@/lib/spend-shared";
 import { setPgStudioFetchForTests } from "@/lib/studio/pg";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
@@ -126,8 +128,16 @@ describe("the picture's prompt", () => {
     const c = (await loadCharacter(t.db, CAST.id))!;
     const p = companionPicturePrompt(c, { scene: PLACE, action: `${FIRST} leans on the railing`, text: "", form: null }, { hasFace: true, hasPlace: true });
     expect(p).toMatch(/^A (photograph|.*illustration) of the person in the first reference picture \(a \d+-year-old/);
+    // From the portrait only the face, hair and clothes: its pose is what the first live picture copied.
+    expect(p).toContain("keep their face, hair and clothes exactly, but not that picture's pose, angle or framing.");
     expect(p).toContain("At a rooftop bar at golden hour, the place in the second reference picture.");
-    expect(p).toMatch(/The moment: the (man|woman|person) leans on the railing\./);
+    // The moment first, as the point of the picture, with the body posed for it.
+    expect(p).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing\./);
+    expect(p.indexOf("The moment")).toBeLessThan(p.indexOf("At a rooftop bar"));
+    expect(p).toContain("Caught in the middle of doing it: their body, hands and gaze are posed for that action");
+    // A scene line's action has no subject: it's given one.
+    const chair = companionPicturePrompt(c, { scene: PLACE, action: "Pulls out a chair at the small table near the railing", text: "", form: null }, { hasFace: true, hasPlace: true });
+    expect(chair).toMatch(/The moment, and the point of the picture: the (man|woman|person) pulls out a chair at the small table near the railing\./);
     expect(p).not.toContain(FIRST);
     expect(p).toContain("Only them in the picture: nobody else, not even a hand.");
     expect(p).toContain("Everyone shown is an adult.");
@@ -135,9 +145,10 @@ describe("the picture's prompt", () => {
     const you = companionPicturePrompt(c, { scene: PLACE, action: "takes your hand", text: "", form: null }, { hasFace: true, hasPlace: false });
     expect(you).not.toMatch(/\byour?\b/i);
     expect(you).toContain("The moment: turned toward the camera, at ease, looking straight into it.");
+    expect(you).not.toContain("Caught in the middle");
     // A story reply: the first sentence of its narration that may be used, never what's said out loud.
     const story = companionPicturePrompt(c, { scene: PLACE, action: null, text: 'You hand over the menu. He sets down his glass and laughs at the sunset. "Order the fries."', form: "story" }, { hasFace: false, hasPlace: false });
-    expect(story).toContain("The moment: He sets down his glass and laughs at the sunset.");
+    expect(story).toContain("The moment, and the point of the picture: He sets down his glass and laughs at the sunset.");
     expect(story).not.toContain("fries");
     // Texted: a selfie as they text.
     expect(companionPicturePrompt(c, { scene: null, action: null, text: "hey", form: null }, { hasFace: true, hasPlace: false })).toContain("A casual phone selfie at arm's length");
@@ -156,7 +167,7 @@ describe("a picture of the moment", () => {
     expect(drawn[0].url).toMatch(/\/image\/multi-edit$/);
     expect(drawn[0].body).toMatchObject({ safe_mode: true });
     expect(drawn[0].body.images).toEqual([new URL(characterPortrait(CAST.id)!, BASE_URL).toString(), new URL(venueBackdrop(PLACE)!, BASE_URL).toString()]);
-    expect(String(drawn[0].body.prompt)).toContain("The moment: leans on the railing, grinning.");
+    expect(String(drawn[0].body.prompt)).toMatch(/The moment, and the point of the picture: the (man|woman|person) leans on the railing, grinning\./);
     // In the thread: the reply's picture, nothing drawing, nothing in the scene yet; one of the plan's 20 taken.
     expect(r.body.view.pictures).toEqual({ can: true, pictures: { [s.reply]: r.body.picture.id }, drawing: [], beside: null, newest: false });
     expect(r.body.extras.picture).toMatchObject({ included_left: COMPANION_EXTRAS.picture.included - 1 });
@@ -299,12 +310,20 @@ describe("the scene's picture, in their place", () => {
     expect((await act(me.cookie, t2, { action: "picture_newest", on: false })).body.view.pictures).toMatchObject({ newest: false, beside: reply });
   });
 
-  it("goes with the thread when it's deleted", async () => {
+  it("goes with the thread when it's deleted, and what it cost us stays in the day's total, nobody's", async () => {
     const me = await person({ plan: true });
     const s = await scene(me.cookie);
     await picture(me.cookie, s.id, s.reply);
+    clothing = "REVEALING";
+    await picture(me.cookie, s.id, s.reply);
     expect((await deleteRoute(req(`/api/companion/${s.id}`, null, me.cookie, "DELETE"), ctx(s.id))).status).toBe(200);
     expect(await rows(s.id)).toEqual([]);
+    // Both tries, the one kept and the one refused, are still counted, with no person or thread on them.
+    const spend = await t.db.query<{ usd: number; tries: number; kept: number }>(`select usd, tries, kept from companion_picture_spend`);
+    expect(spend.rows).toHaveLength(1);
+    expect(spend.rows[0]).toMatchObject({ tries: 2, kept: 1 });
+    expect(spend.rows[0].usd).toBeCloseTo(0.06, 6);
+    expect(await loggedUsage(t.db, monthOf(new Date()))).toMatchObject({ picture_tries: 2, picture_kept: 1, picture_usd: 0.06 });
   });
 });
 
