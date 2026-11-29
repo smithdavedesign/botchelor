@@ -49,19 +49,31 @@
   position: absolute;
   right: var(--space-2);
   top: var(--space-2);
+  margin: 0;
+}
+/* The pill over the photo opens the date; the photo itself opens full screen (app/PhotoViewer.tsx, 2026-11-29). */
+.date-photo-link figcaption a {
+  display: inline-block;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--photo-bg) 78%, transparent);
   color: var(--on-photo);
   font-size: var(--text-2xs);
   font-weight: 700;
+  text-decoration: none;
 }
-.date-photo-link:hover figcaption,
-.date-photo-link:focus-visible figcaption {
+.date-photo-link figcaption a:hover,
+.date-photo-link figcaption a:focus-visible {
   background: var(--accent-btn);
   color: var(--accent-ink);
 }
-.date-photo-link:focus-visible {
+.date-photo-link .photo-zoom {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.date-photo-link .photo-zoom:focus-visible,
+.date-photo-link figcaption a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

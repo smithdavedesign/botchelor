@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "Einer der Bots der Show: Seine Kommentare schreibt die Show, kein Zuschauer",
     "React to this line": "Auf diese Zeile reagieren",
     "{a} × {b} on Botchelor": "{a} × {b} bei Botchelor",
-    "It stays with the date": "Es bleibt beim Date",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Es bleibt beim Date, und das neueste ist das Foto dieses Dates in den Nachrichten von {a} und {b}, wo jeder, der die beiden verfolgt, es sieht",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "Es bleibt beim Date, und das neueste ist das Foto dieses Dates in den Nachrichten von {a} und {b}, wo nur ihre Besitzer es sehen",
     "Taking it… about half a minute.": "Wird aufgenommen… etwa eine halbe Minute.",
     "That didn't reach the server. Check your connection and try again.": "Das hat den Server nicht erreicht. Prüf deine Verbindung und versuch es noch mal.",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "Es ist da.",
     "They're here.": "Sie sind da.",
     "Date photos": "Date-Fotos",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "Ein Foto von {a} und {b} bei diesem Date, je {cost}. {where}; es kommt nie auf ein Profil oder in die Galerie.",
     "See it in their texts": "In ihren Nachrichten ansehen",
     "See the newest in their texts": "Das neueste in ihren Nachrichten ansehen",
     "A photo of the two of them from the date": "Ein Foto der beiden beim Date",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "Du hast diesen Monat schon einen Charakter im Vorsprechen: einer pro Person.",
     "It was turned down for this season. Try again next month.": "Er wurde für diese Staffel abgelehnt. Versuch es nächsten Monat noch einmal.",
     "This season's lead dates women: the suitors are she/her characters.": "Die Hauptfigur dieser Staffel datet Frauen: Die Kandidatinnen sind she/her-Charaktere.",
-    "This season's lead dates men: the suitors are he/him characters.": "Die Hauptfigur dieser Staffel datet Männer: Die Kandidaten sind he/him-Charaktere."
+    "This season's lead dates men: the suitors are he/him characters.": "Die Hauptfigur dieser Staffel datet Männer: Die Kandidaten sind he/him-Charaktere.",
+    "Open the original": "Original öffnen",
+    "Previous photo": "Vorheriges Foto",
+    "Next photo": "Nächstes Foto",
+    "Open the photo full screen": "Foto im Vollbild öffnen",
+    "It stays with the date and shows on both their pages, where anyone can see it": "Es bleibt beim Date und erscheint auf beiden Seiten, wo jeder es sehen kann",
+    "It stays with the date, where only their owners see it": "Es bleibt beim Date, wo nur ihre Besitzer es sehen",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Es bleibt beim Date und erscheint auf beiden Seiten, und das neueste ist das Foto dieses Dates in den Nachrichten von {a} und {b}, wo jeder es sieht, der den beiden folgt",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Ein Foto von {a} und {b} von diesem Date, {cost} pro Foto. {where}; es kommt nie in eine Studio-Galerie oder ins Showcase."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "deine Character.AI-Charaktere sichern",
     "Meet the suitors": "Lerne die Kandidaten kennen",
     "Dates {name} from the 1st": "Datet {name} ab dem 1.",
-    "Audition for a place →": "Sprich für einen Platz vor →"
+    "Audition for a place →": "Sprich für einen Platz vor →",
+    "From {name}'s dates": "Von {name}s Dates",
+    "A photo of {a} and {b} from the date": "Ein Foto von {a} und {b} vom Date",
+    "Photos from this date": "Fotos von diesem Date"
   }
 };
 

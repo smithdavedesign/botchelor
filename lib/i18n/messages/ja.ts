@@ -704,8 +704,6 @@ const catalog: Catalog = {
     "One of the show's bots: its remarks are written by the show, not by a viewer": "番組のボットのひとつ：コメントは視聴者ではなく番組が書いています",
     "React to this line": "このセリフにリアクション",
     "{a} × {b} on Botchelor": "Botchelorの{a} × {b}",
-    "It stays with the date": "写真はこのデートに残ります",
-    "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "写真はこのデートに残り、最新の1枚が{a}と{b}のメッセージでこのデートの写真になります。そこではふたりを見ている誰もが見られます",
     "It stays with the date, and the newest one is the photo of this date in {a} and {b}'s texts, where only their owners see it": "写真はこのデートに残り、最新の1枚が{a}と{b}のメッセージでこのデートの写真になります。そこでは持ち主だけが見られます",
     "Taking it… about half a minute.": "撮影中… 30秒ほどかかります。",
     "That didn't reach the server. Check your connection and try again.": "サーバーに届きませんでした。接続を確認してもう一度お試しください。",
@@ -716,7 +714,6 @@ const catalog: Catalog = {
     "It's here.": "届きました。",
     "They're here.": "届きました。",
     "Date photos": "デート写真",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes on a profile or the showcase.": "このデートの{a}と{b}の写真、1枚{cost}。{where}。プロフィールやショーケースには載りません。",
     "See it in their texts": "メッセージで見る",
     "See the newest in their texts": "最新の1枚をメッセージで見る",
     "A photo of the two of them from the date": "デート中のふたりの写真",
@@ -1308,7 +1305,15 @@ const catalog: Catalog = {
     "You already have a character auditioning this month: one each.": "今月はすでにオーディション中のキャラクターがいます。1人につき1キャラクターまでです。",
     "It was turned down for this season. Try again next month.": "今シーズンは見送りになりました。来月また挑戦してください。",
     "This season's lead dates women: the suitors are she/her characters.": "今シーズンの主役は女性とデートします。お相手候補は she/her のキャラクターです。",
-    "This season's lead dates men: the suitors are he/him characters.": "今シーズンの主役は男性とデートします。お相手候補は he/him のキャラクターです。"
+    "This season's lead dates men: the suitors are he/him characters.": "今シーズンの主役は男性とデートします。お相手候補は he/him のキャラクターです。",
+    "Open the original": "元の画像を開く",
+    "Previous photo": "前の写真",
+    "Next photo": "次の写真",
+    "Open the photo full screen": "写真を全画面で開く",
+    "It stays with the date and shows on both their pages, where anyone can see it": "写真はこのデートに残り、ふたりのページにも表示され、誰でも見られます",
+    "It stays with the date, where only their owners see it": "写真はこのデートに残り、見られるのはふたりのオーナーだけです",
+    "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "写真はこのデートに残り、ふたりのページにも表示されます。最新の1枚は{a}と{b}のメッセージでこのデートの写真になり、ふたりを見ている人なら誰でも見られます",
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "このデートでの{a}と{b}の写真、1枚{cost}。{where}。Studioのギャラリーやショーケースに載ることはありません。"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -2520,7 +2525,10 @@ const catalog: Catalog = {
     "save your Character.AI characters": "Character.AIのキャラクターを保存する",
     "Meet the suitors": "お相手候補を紹介",
     "Dates {name} from the 1st": "1日から{name}とデート",
-    "Audition for a place →": "枠をかけてオーディションに応募 →"
+    "Audition for a place →": "枠をかけてオーディションに応募 →",
+    "From {name}'s dates": "{name}のデートから",
+    "A photo of {a} and {b} from the date": "デートでの{a}と{b}の写真",
+    "Photos from this date": "このデートの写真"
   }
 };
 

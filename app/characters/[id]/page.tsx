@@ -120,6 +120,8 @@ import { pgAccess } from "@/lib/studio/pg";
 import { profilePhotos } from "@/lib/studio/profile-photos";
 import { shotsFor } from "@/lib/show-shots-sql";
 import { boothLines } from "@/lib/booth";
+import { characterDatePhotos, type ShownDatePhoto } from "@/lib/studio/date-photos";
+import DatePhotoWall from "./DatePhotoWall";
 import { Booth } from "./Booth";
 import { SHOT_LABELS, SHOT_ORDER } from "@/lib/show-shots-shared";
 import { mediaAllowed } from "@/lib/jurisdiction";
@@ -366,6 +368,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       : Promise.resolve(null);
   // Their profile photos: PG Studio pictures their owner pinned (lib/studio/profile-photos.ts).
   const photosP = profilePhotos(db, id);
+  // The photos from their dates (lib/studio/date-photos.ts characterDatePhotos, 2026-11-29): for whoever may see each date.
+  const datePhotosP = characterDatePhotos(db, id, viewerId).catch((): ShownDatePhoto[] => []);
   // Their published Studio pictures anyone may see (lib/studio-strip.ts; the 2026-11-28 showcase pass): the strip.
   // Their hello clip (lib/cast-intros.ts), read beside the rest rather than after it.
   const introP = introOf(db, c.id);
@@ -485,6 +489,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     lifeP,
   ]);
   const stripPictures = await stripP;
+  const datePhotoWall = await datePhotosP;
   const week = thisWeek(c.id, c.this_week);
   // The People tab: for their owner always (to add to it), for anyone else when there's someone in it.
   const peopleTab = Boolean(
@@ -1116,6 +1121,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           <AiTag />
         </section>
       )}
+      <DatePhotoWall photos={datePhotoWall} name={shortName(c.name)} t={t} />
       <StudioStrip pictures={stripPictures} name={shortName(c.name)} t={t} />
       {booth.length > 0 && <Booth name={shortName(c.name)} shot={shots?.confessional ?? null} lines={booth} />}
       {/* Their show kit (lib/show-shots.ts): the premiere reveal, the rose, the confessional and the faces a date shows. */}

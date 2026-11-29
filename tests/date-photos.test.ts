@@ -3,7 +3,7 @@ import { GET as photosGet, POST as photosPost } from "@/app/api/episodes/[id]/ph
 import { setModerationFetchForTests } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { recordAsset, reviewAsset } from "@/lib/assets";
-import { datePhotoPrompt, placeWordsOf } from "@/lib/studio/date-photos";
+import { characterDatePhotos, datePhotoPrompt, episodeDatePhotos, placeWordsOf } from "@/lib/studio/date-photos";
 import { setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
 import { loadCharacter } from "@/lib/character";
 import { getThread, openThread } from "@/lib/companion";
@@ -109,6 +109,30 @@ describe("a date photo", () => {
     // The panel is told where it went: the owner's thread, and that anyone sees it there (an aired public date).
     const [lo, hi] = pairKey(me.id, HOUSE_CHARACTERS[0].id);
     expect(listed.thread).toEqual({ href: `/messages/${lo}/${hi}`, public: true });
+  });
+
+  it("shows on the date and on both their pages to whoever sees the date in their texts (2026-11-29)", async () => {
+    const me = await dated();
+    await tokens(me.uid, 1);
+    venice(["CLOTHED"]);
+    const r = await (await post(me.ep, { style: "booth" }, me.cookie)).json();
+    const made = r.photos.map((p: { asset_id: string }) => p.asset_id);
+    const stranger = crypto.randomUUID();
+    // An aired public date between two public characters: anyone, signed in or not.
+    for (const viewer of [null, stranger, me.uid]) {
+      expect((await episodeDatePhotos(t.db, me.ep, viewer)).map((p) => p.asset_id)).toEqual(made);
+      expect((await characterDatePhotos(t.db, me.id, viewer)).map((p) => [p.asset_id, p.episode_id, p.with_id])).toEqual(made.map((a: string) => [a, me.ep, HOUSE_CHARACTERS[0].id]).reverse());
+      expect((await characterDatePhotos(t.db, HOUSE_CHARACTERS[0].id, viewer)).map((p) => p.with_id)).toEqual(made.map(() => me.id));
+    }
+    // Their character goes private: only its owner still sees them, on the date and on its page.
+    await t.db.query(`update characters set visibility = 'private' where id = $1`, [me.id]);
+    expect(await episodeDatePhotos(t.db, me.ep, stranger)).toEqual([]);
+    expect(await episodeDatePhotos(t.db, me.ep, null)).toEqual([]);
+    expect(await characterDatePhotos(t.db, HOUSE_CHARACTERS[0].id, stranger)).toEqual([]);
+    expect((await episodeDatePhotos(t.db, me.ep, me.uid)).map((p) => p.asset_id)).toEqual(made);
+    // A photo the check turned down is never shown.
+    await t.db.query(`update character_assets set review_status = 'rejected' where id = $1`, [made[0]]);
+    expect((await episodeDatePhotos(t.db, me.ep, me.uid)).map((p) => p.asset_id)).toEqual(made.slice(1));
   });
 
   it("DATE_PHOTO_IN_CHAIN=0: the first goes into their texts as a 📷 text, as it did, and the panel names no thread", async () => {
