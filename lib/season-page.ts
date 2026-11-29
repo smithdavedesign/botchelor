@@ -572,9 +572,14 @@ export async function loadSeasonPoster(db: Db, seasonId: string, phase: SeasonPa
     phase === "season" ? seasonSuitors(db, seasonId).catch(() => [] as SuitorCard[]) : null,
     phase === "preseason" ? castingBoard(db, null, now).catch(() => null) : null,
   ]);
+  // Preseason with the producers' picks in (lib/season-cast.ts suitorQueue): the suitors as the 1st will cast them, so the
+  // poster and the cast reveal video show the real line-up before the season starts (David 2026-11-29).
+  const queued = !suitors && lead ? await preseasonSuitors(db, seasonId, lead.id, places).catch(() => [] as PosterFace[]) : [];
   const faces: PosterFace[] = suitors
     ? suitors.filter((s) => s.state !== "left").map((s) => ({ id: s.id, name: s.name, hue: s.hue, portrait: s.portrait, house: s.house }))
-    : board && board.season_id === seasonId
+    : queued.length
+      ? queued
+      : board && board.season_id === seasonId
       ? board.auditions
           .filter((a) => a.character_id !== lead?.id)
           .slice(0, places)
@@ -588,8 +593,24 @@ export async function loadSeasonPoster(db: Db, seasonId: string, phase: SeasonPa
     arc: phase === "season" ? seasonArc(now, def) : null,
     lead,
     faces,
-    facesAre: suitors ? "suitors" : "auditions",
+    facesAre: suitors || queued.length ? "suitors" : "auditions",
     places,
   };
+}
+
+/** Preseason: the suitors the 1st will cast (suitorQueue), as faces, when the producers have picked any; else none. */
+async function preseasonSuitors(db: Db, seasonId: string, lead: string, places: number): Promise<PosterFace[]> {
+  const { suitorPicks, suitorQueue } = await import("./season-cast");
+  if (!(await suitorPicks(db, seasonId)).length) return [];
+  const ids = await suitorQueue(db, seasonId, lead, places);
+  const { rows } = await db.query<{ id: string; name: string; avatar_hue: number | null; portrait: string | null; is_house: boolean }>(
+    `select c.id, c.name, c.avatar_hue, ${portraitPathSql("c")} as portrait, c.is_house from characters c where c.id = any($1::text[])`,
+    [ids],
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const r = byId.get(id);
+    return r ? [{ id, name: r.name, hue: r.avatar_hue, portrait: r.portrait, house: r.is_house }] : [];
+  });
 }
 

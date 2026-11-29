@@ -6,7 +6,8 @@ import type { T } from "@/lib/i18n/translate";
 /**
  * The Companion Plan, said on the companions' own page (2026-11-28 design audit, item 2: the main paid product's page
  * named it in half a sentence, and only once its link was set). A night band under the list's header: the price, what it
- * adds, and one button to its page (app/companion/plan), which takes the payment or says it isn't on sale yet.
+ * adds, and a quiet outline button to its page (app/companion/plan), which takes the payment or says it isn't on sale
+ * yet. Quiet: "Talk to …" above it is the page's one loud button, and on wide screens the band shares its first screen.
  */
 export default function PlanBand({ t, lang }: { t: T; lang: string }) {
   const onSale = planLink("companion") !== null;
@@ -23,7 +24,7 @@ export default function PlanBand({ t, lang }: { t: T; lang: string }) {
           <li>{t("Cancel any time: it runs to the end of the month you paid for")}</li>
         </ul>
       </div>
-      <Link className="button" href="/companion/plan" data-track="companion-plan-band">
+      <Link className="button-ghost" href="/companion/plan" data-track="companion-plan-band">
         {t("See the plan")}
       </Link>
     </aside>

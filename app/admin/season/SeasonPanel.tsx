@@ -14,7 +14,14 @@ type Botchelor = {
     suitors: { id: string; name: string; in: boolean }[];
     ceremonies: { week: number; held_on: string; finale: boolean; eliminated_by_vote: { name: string } | null; eliminated_by_lead: { name: string } | null; final_rose: { name: string } | null; votes: number; total: number }[];
   };
-  next_season: { runs: boolean; override: string | null; override_name: string | null };
+  next_season: {
+    runs: boolean;
+    override: string | null;
+    override_name: string | null;
+    suitor_pronouns?: string | null;
+    suitor_picks?: { id: string; name: string }[];
+    suitor_options?: { id: string; name: string }[];
+  };
   casting?: { switched_on: boolean; now: { phase: "season" | "preseason"; month: string; lead: { id: string; name: string }; roses_at: string } | null };
   premiere?: {
     switched_on: boolean;
@@ -77,6 +84,35 @@ function PremiereStatus({ p }: { p: NonNullable<Botchelor["premiere"]> }) {
       )}
       {last && !last.built && last.note ? ` Last: ${last.sunday} not built (${last.note}, ${last.tries} ${last.tries === 1 ? "try" : "tries"}).` : ""}
     </p>
+  );
+}
+
+/**
+ * The producers' picks of next season's suitors (lib/season-cast.ts suitorPicks): ticked in order, saved as a list. They
+ * take the places approved auditions leave, before the house's fill; each is the lead's opposite.
+ */
+function SuitorPicks({ season, next, busy, save }: { season: { label: string }; next: Botchelor["next_season"]; busy: boolean; save: (ids: string[]) => void }) {
+  const [ids, setIds] = useState<string[]>(() => (next.suitor_picks ?? []).map((p) => p.id));
+  const saved = (next.suitor_picks ?? []).map((p) => p.id).join(",");
+  const toggle = (id: string) => setIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  return (
+    <fieldset className="small" data-suitor-picks>
+      <legend>
+        <strong>Next season&apos;s suitors</strong> ({season.label}): the producers&apos; picks, after approved auditions and before the fill.{" "}
+        {next.override ? `The lead's suitors are ${next.suitor_pronouns ?? "anyone"}.` : "Pick the lead first."}
+      </legend>
+      {(next.suitor_options ?? []).map((o) => (
+        <label key={o.id} style={{ marginRight: "1em", whiteSpace: "nowrap" }}>
+          <input type="checkbox" checked={ids.includes(o.id)} disabled={busy || !next.override} onChange={() => toggle(o.id)} /> {o.name}
+          {ids.includes(o.id) ? ` (${ids.indexOf(o.id) + 1})` : ""}
+        </label>
+      ))}
+      <p>
+        <button type="button" className="button" disabled={busy || ids.join(",") === saved} onClick={() => save(ids)}>
+          Save {ids.length} {ids.length === 1 ? "suitor" : "suitors"}
+        </button>
+      </p>
+    </fieldset>
   );
 }
 
@@ -294,8 +330,9 @@ export default function SeasonPanel() {
           <h2>The Botchelor: the lead and the suitors</h2>
           <p className="muted small">
             One lead from the house cast dates people&apos;s characters; a rose ceremony every Sunday sends two home (lib/ceremony.ts). By default
-            the lead is last season&apos;s most reviewed survivor, picked with the cast on the 1st; a pick here overrides it. Suitors: approved
-            auditions by votes, then the house&apos;s own agent-made characters with the most public dates.
+            the lead is last season&apos;s most reviewed survivor, picked with the cast on the 1st; a pick here overrides it. Suitors, all the lead&apos;s
+            opposite: approved auditions by votes, then the producers&apos; picks below, then the house&apos;s own agent-made characters with the most
+            public dates.
           </p>
           {([
             ["This season", view.this_season, view.botchelor.this_season.override],
@@ -318,6 +355,14 @@ export default function SeasonPanel() {
               </select>
             </p>
           ))}
+          {view.botchelor.next_season.suitor_options && (
+            <SuitorPicks
+              season={view.next_season}
+              next={view.botchelor.next_season}
+              busy={busy !== null}
+              save={(ids) => act(`suitors-${view.next_season.id}`, { action: "suitors", season_id: view.next_season.id, character_ids: ids })}
+            />
+          )}
           {view.botchelor.casting && (
             <p className="small" data-casting-status>
               <strong>Open casting</strong> (lib/casting.ts):{" "}

@@ -26,8 +26,47 @@ import { getModel, type ChatMessage, type Model } from "./model";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { suggestiveIn } from "./roleplays";
 import { checkShowText } from "./safety";
-import { seasonCastIds } from "./season-cast";
+import { ALL_HOUSE_CHARACTERS } from "./house";
+import { leadAndSuitors, seasonCastIds } from "./season-cast";
 import { seasonIdOf, seasonWindow } from "./season-window";
+
+/**
+ * Who keeps secrets this season: the house cast (seasonCastIds) and, on a lead season (The Botchelor), its house suitors
+ * still in (David 2026-11-29, "make this season the blockbuster": the lead's suitors are house characters picked by the
+ * producers, and a suitor with nothing to hide makes a dull rose ceremony). People's own characters keep only what their
+ * creator says they're hiding (OWN_SEASON): the show never writes secrets about a person's character.
+ */
+export function secretCastIds(now: Date = new Date()): string[] {
+  const house = new Set(ALL_HOUSE_CHARACTERS.map((c) => c.id));
+  const suitors = (leadAndSuitors(now)?.suitors ?? []).filter((id) => house.has(id));
+  return [...new Set([...seasonCastIds(now), ...suitors])];
+}
+
+/**
+ * The producers' agendas (David 2026-11-29: "give Juniper and Nell secret agendas … go all out"): one hand-written
+ * secret a cast member keeps for a season, stored as their LAST secret, so it is the big late reveal unless a date lets
+ * it slip or the audience votes it out first. Written like the pool (no subject), PG, about what they're up to, never
+ * how the season ends.
+ */
+export const PRODUCER_SECRETS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "2026-12-01": {
+    "house-teo": "Keeps a fifth ring box, the only one bought, not given, and nobody knows who it was meant for",
+    "house-juniper": "Is secretly recording every date for a true-romance special of the ghost-story podcast",
+    "house-nell": "Once watched the lead get proposed to on the museum's security cameras, and has never said so",
+    "house-perpetua": "Signed up to make this season the comeback storyline, and has already rehearsed an exit line",
+    "house-marisol": "Has already written a love-story obituary for every other woman in the house",
+    "house-sable": "Is planning a surprise party for the lead in week two, whether the producers allow it or not",
+    "house-kaz": "Only applied to the show because of a lost bet",
+    "house-ines": "Planted a tree outside the house on the first night without asking anyone",
+  },
+};
+
+/** A season's secrets for one cast member, the producers' agenda (if any) taking the last place. */
+export function withAgenda(list: readonly string[], characterId: string, seasonId: string): string[] {
+  const agenda = PRODUCER_SECRETS[seasonId]?.[characterId];
+  if (!agenda) return [...list];
+  return [...list.filter((s) => s.toLowerCase() !== agenda.toLowerCase()).slice(0, SECRETS_PER_CAST - 1), agenda];
+}
 
 export const SECRETS_PER_CAST = 3;
 /** One secret comes out for every this many public dates of theirs that aired this season. */
@@ -149,7 +188,7 @@ async function secretsFor(db: Db, characterId: string, seasonId: string, now: Da
   const iso = (d: string | Date | null) => (d ? new Date(d).toISOString() : null);
   return r.rows.length >= SECRETS_PER_CAST
     ? r.rows.map((x) => ({ secret: x.secret, slipped_at: iso(x.slipped_at), voted_at: iso(x.voted_at) }))
-    : dealtSecrets(characterId, seasonId).map((secret) => ({ secret, slipped_at: null, voted_at: null }));
+    : withAgenda(dealtSecrets(characterId, seasonId), characterId, seasonId).map((secret) => ({ secret, slipped_at: null, voted_at: null }));
 }
 
 export type CastSecrets = {
@@ -162,7 +201,7 @@ export type CastSecrets = {
 
 /** A cast member's secrets this season, or null for anyone not on this season's cast. */
 export async function castSecrets(db: Db, characterId: string, now: Date = new Date()): Promise<CastSecrets | null> {
-  if (!seasonCastIds(now).includes(characterId)) return null;
+  if (!secretCastIds(now).includes(characterId)) return null;
   const season = seasonIdOf(now);
   const [secrets, aired] = await Promise.all([secretsFor(db, characterId, season, now), airedThisSeason(db, characterId, now)]);
   // Those that slipped out on an aired date are out, and those the audience voted out on a Sunday (lib/weekly-reveal.ts);
@@ -185,7 +224,7 @@ export async function castSecrets(db: Db, characterId: string, now: Date = new D
  * the show writes about them in public (the cast group chat, lib/cast-chat.ts) must never give away.
  */
 export async function hiddenCastSecrets(db: Db, characterId: string, now: Date = new Date()): Promise<string[]> {
-  if (!seasonCastIds(now).includes(characterId)) return [];
+  if (!secretCastIds(now).includes(characterId)) return [];
   const [all, status] = await Promise.all([secretsFor(db, characterId, seasonIdOf(now), now), castSecrets(db, characterId, now)]);
   const out = new Set((status?.out ?? []).map((o) => o.secret));
   return all.map((s) => s.secret).filter((s) => !out.has(s));
@@ -206,7 +245,7 @@ export async function secretsForDate(db: Db, characterId: string, now: Date = ne
 }
 
 async function castSecretsForDate(db: Db, characterId: string, now: Date): Promise<DateSecret[]> {
-  if (!seasonCastIds(now).includes(characterId)) return [];
+  if (!secretCastIds(now).includes(characterId)) return [];
   const season = seasonIdOf(now);
   const r = await db.query<{ idx: number; secret: string }>(
     `select idx, secret from cast_secrets where character_id = $1 and season_id = $2 and revealed_episode is null order by idx`,
@@ -372,7 +411,7 @@ export async function newestOwnSlip(db: Db, since: Date, viewerId: string | null
 
 /** The newest secret that came out after `since` across this season's cast, or null. For "Since you were here". */
 export async function newestSecretOut(db: Db, since: Date, now: Date = new Date()): Promise<SecretOut | null> {
-  const ids = seasonCastIds(now);
+  const ids = secretCastIds(now);
   if (!ids.length) return null;
   const names = await db.query<{ id: string; name: string }>(
     `select id, name from characters where id = any($1) and visibility = 'public'`,
@@ -395,7 +434,7 @@ export async function newestSecretOut(db: Db, since: Date, now: Date = new Date(
  */
 export async function ensureCastSecrets(db: Db, now: Date = new Date(), model: Model = getModel(undefined, false)): Promise<{ model: number; pool: number }> {
   const season = seasonIdOf(now);
-  const ids = seasonCastIds(now);
+  const ids = secretCastIds(now);
   const have = await db.query<{ character_id: string }>(
     `select distinct character_id from cast_secrets where season_id = $1 and character_id = any($2)`,
     [season, ids],
@@ -414,7 +453,7 @@ export async function ensureCastSecrets(db: Db, now: Date = new Date(), model: M
       secrets = parseSecrets(raw);
     }
     const source = secrets ? "model" : "pool";
-    const list = secrets ?? dealtSecrets(id, season);
+    const list = withAgenda(secrets ?? dealtSecrets(id, season), id, season);
     for (const [idx, secret] of list.entries()) {
       await db.query(
         `insert into cast_secrets (character_id, season_id, idx, secret, source) values ($1, $2, $3, $4, $5) on conflict do nothing`,

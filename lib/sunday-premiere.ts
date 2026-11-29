@@ -8,8 +8,8 @@
  *    the window the ceremony itself reads), a tie going to whoever the lead saw least. The ceremony is held on the same
  *    hour's :20 pass (lib/ceremony.ts ceremonyHourUtc), after the premiere's decision at :04, so it counts that date.
  *  - PILOT. The Sunday before a lead season starts, "Meet the lead": the coming season's lead (the admin's pick,
- *    season_leads, as open casting reads the preseason) dates the top of its casting shortlist (lib/auditions.ts), else
- *    the house's first suitor (lib/season-cast.ts houseSuitorFill). Same room, same path, no ceremony. PREMIERE_PILOT=0
+ *    season_leads, as open casting reads the preseason) dates its first suitor (lib/season-cast.ts suitorQueue: the
+ *    approved auditions, the producers' picks, then the house's fill). Same room, same path, no ceremony. PREMIERE_PILOT=0
  *    leaves it out. Back-to-back lead seasons: the finale's premiere is that Sunday's, and there is no pilot.
  *  - HOW. The hourly lobby job's pass the hour before (22:20 for 23:00) claims the Sunday's row, picks the suitor and
  *    builds the date through the path template rooms take (lib/watch.ts createTemplateParty: engine, pipeline, PG
@@ -226,16 +226,14 @@ export function pickInDanger(verdicts: readonly Verdict[]): Verdict | null {
 
 /**
  * Who the lead dates on a Sunday's premiere at `now`. Weekly: the suitor in most danger among those still in (a person's
- * character closed to dates since it was cast sits it out: no consent is assumed back). The pilot: the top of the
- * coming season's shortlist, else the house's first suitor. Null when there is nobody. Reads only.
+ * character closed to dates since it was cast sits it out: no consent is assumed back). The pilot: the first of the
+ * coming season's suitors (lib/season-cast.ts suitorQueue). Null when there is nobody. Reads only.
  */
 export async function premiereSuitor(db: Db, slot: PremiereSlot, now: Date = new Date()): Promise<string | null> {
   if (slot.kind === "pilot") {
-    const { shortlist } = await import("./auditions");
-    const fans = (await shortlist(db, slot.season_id)).filter((id) => id !== slot.lead.id);
-    if (fans[0]) return fans[0];
-    const { houseSuitorFill } = await import("./season-cast");
-    return (await houseSuitorFill(db, [slot.lead.id], 1))[0] ?? null;
+    // The cast's own order (lib/season-cast.ts suitorQueue): auditions, the producers' picks, then the house's fill.
+    const { suitorQueue } = await import("./season-cast");
+    return (await suitorQueue(db, slot.season_id, slot.lead.id, 1))[0] ?? null;
   }
   const { suitors } = await houseOf(db, slot.season_id);
   if (!suitors.length) return null;

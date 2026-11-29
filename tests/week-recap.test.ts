@@ -365,7 +365,9 @@ describe("the pages", () => {
       expect(html.match(/How it ended<\/span> <strong>Watch it to see<\/strong>/g)).toHaveLength(2);
       expect(html).toContain("we won't spoil the show");
       expect(html).not.toContain("Its report card");
-      expect(html.match(/class="button"/g)).toHaveLength(2);
+      // Quiet links, one a date: the week's video is the page's one loud thing, so no gradient button under it.
+      expect(html.match(/class="button"/g)).toBeNull();
+      expect(html.match(/<a class="button-ghost small" href="\/episodes\/[^"]+\?play=1">Watch the date<\/a>/g)).toHaveLength(2);
       expect(html).toContain(`href="/episodes/${a.id}?play=1"`);
       expect(html.match(/>Watch the date</g)).toHaveLength(2);
       expect(html).toContain("2 dates from the week of");

@@ -156,7 +156,10 @@ describe("the set-up, made of pictures", () => {
     expect(build).toMatch(/<span class="ad-si-face-pic"><img[^>]*width="240" height="240"[^>]*class="avatar avatar-portrait avatar-house avatar-fill"/);
     expect(build).toContain("data-step-in-search");
     // Under the search, the chips that narrow who shows: Everyone (on), Women, Men.
-    expect(build).toMatch(/data-step-in-search="true" value=""\/><div class="ad-scenes-cats ad-si-kinds" role="radiogroup" aria-label="Show only"><button type="button" role="radio" aria-checked="true" class="on" data-step-in-who-kind="all">Everyone<span class="ad-scenes-count">15<\/span>/);
+    // Toggle buttons in a group (aria-pressed), each its own tab stop: not radios, which promise arrow keys.
+    expect(build).toMatch(/data-step-in-search="true" value=""\/><div class="ad-scenes-cats ad-si-kinds" role="group" aria-label="Show only"><button type="button" aria-pressed="true" class="on" data-step-in-who-kind="all">Everyone<span class="ad-scenes-count">15<\/span>/);
+    expect(build).toMatch(/<button type="button" aria-pressed="false" data-step-in-who-kind="she">/);
+    expect(build).not.toMatch(/role="radio"[^>]*data-step-in-who-kind/);
     expect(build).toMatch(/data-step-in-who-kind="she">Women<span class="ad-scenes-count">\d+<\/span>/);
     expect(build).toMatch(/data-step-in-who-kind="he">Men<span class="ad-scenes-count">\d+<\/span>/);
     expect(build).not.toContain("ad-pp-panel");
@@ -228,8 +231,10 @@ describe("the sheets", () => {
     expect(women).toBeGreaterThan(0);
     expect(men).toBeGreaterThan(0);
     expect((await stepInCast(t.db, a)).filter((c) => c.kind === "she")).toHaveLength(women);
-    const cats = who.slice(who.indexOf('<div class="ad-scenes-cats" role="radiogroup" aria-label="Show only">'));
-    expect(cats).toMatch(/^<div class="ad-scenes-cats" role="radiogroup" aria-label="Show only"><button type="button" role="radio" aria-checked="true" class="on" data-step-in-sheet-kind="all">Everyone<span class="ad-scenes-count">15<\/span><\/button>/);
+    const cats = who.slice(who.indexOf('<div class="ad-scenes-cats" role="group" aria-label="Show only">'));
+    expect(cats).toMatch(/^<div class="ad-scenes-cats" role="group" aria-label="Show only"><button type="button" aria-pressed="true" class="on" data-step-in-sheet-kind="all">Everyone<span class="ad-scenes-count">15<\/span><\/button>/);
+    expect(cats).toMatch(/<button type="button" aria-pressed="false" data-step-in-sheet-kind="she">/);
+    expect(who).not.toMatch(/role="radio"[^>]*data-step-in-sheet-kind/);
     expect(cats).toContain(`data-step-in-sheet-kind="she">Women<span class="ad-scenes-count">${women}</span>`);
     expect(cats).toContain(`data-step-in-sheet-kind="he">Men<span class="ad-scenes-count">${men}</span>`);
     expect(cats).not.toContain('data-step-in-sheet-kind="they"');
@@ -247,7 +252,7 @@ describe("the sheets", () => {
     expect(picks[0]).toBe("");
     expect(picks.slice(1).sort()).toEqual(ROLEPLAYS.map((r) => r.id).sort());
     // The kinds are chips: all of them first, and no "Yours" for someone with none.
-    expect(story).toMatch(/<button type="button" role="radio" aria-checked="true" class="on" data-step-in-sheet-kind="">✨ All<span class="ad-scenes-count">45<\/span>/);
+    expect(story).toMatch(/<button type="button" aria-pressed="true" class="on" data-step-in-sheet-kind="">✨ All<span class="ad-scenes-count">45<\/span>/);
     expect(story).not.toContain('data-step-in-sheet-kind="yours"');
     expect(story.match(/data-step-in-sheet-kind="/g)!.length).toBeGreaterThan(5);
     // Each of the show's has its poster, and the story told to "you" with whoever is picked.
