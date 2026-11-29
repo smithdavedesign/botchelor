@@ -156,6 +156,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // Fitted to a search result at a sentence or a word (it was cut at 200 characters, mid-word).
     description: fitDescription(`${c.name}, a contestant on Botchelor: ${c.bio} Wants: ${c.want}`),
     alternates: { canonical: `/characters/${c.id}` },
+    // og:url names the same address. Setting openGraph replaces the root layout's whole, so the site's fields are said
+    // again; no images, so ./opengraph-image stays the card, and the title and description still fill og:title and
+    // og:description.
+    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: `/characters/${c.id}` },
     ...(indexable ? {} : { robots: { index: false, follow: true } }),
   };
 }

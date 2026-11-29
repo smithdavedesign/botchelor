@@ -1264,6 +1264,8 @@ const catalog: Catalog = {
     "Said and agreed": "O que foi dito e combinado",
     "Within reach": "Ao alcance",
     "How well you two know each other, from the time you've spent together": "O quanto vocês se conhecem, pelo tempo que passaram juntos",
+    "Saving your Character.AI characters first? {guide}.": "Quer salvar seus personagens do Character.AI antes? {guide}.",
+    "How to save them and your chats": "Como salvá-los junto com seus chats",
     "Only its owner can put a character up for the cast.": "Só o dono pode inscrever um personagem para o elenco.",
     "House characters are cast by the show.": "Os personagens da casa são escolhidos pelo programa.",
     "Only characters people make on the site can audition (not ones an agent made).": "Só personagens que as pessoas criam no site podem fazer teste (não os criados por um agente).",
@@ -2276,7 +2278,8 @@ const catalog: Catalog = {
     "How it ended": "Como terminou",
     "{n} pictures of the moment a month": "{n} fotos do momento por mês",
     "Pictures of the moment": "Fotos do momento",
-    "tap 📷 under their newest reply for a picture of them right then": "toque em 📷 sob a última resposta para uma foto naquele instante"
+    "tap 📷 under their newest reply for a picture of them right then": "toque em 📷 sob a última resposta para uma foto naquele instante",
+    "save your Character.AI characters": "salve seus personagens do Character.AI"
   }
 };
 

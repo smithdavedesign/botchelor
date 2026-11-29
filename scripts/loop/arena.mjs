@@ -44,6 +44,8 @@ Object.assign(env, {
         LLM_MODEL: process.env.LOOP_LLM_MODEL || "anthropic/claude-haiku-5.5",
       }),
   BOTCHELOR_AGENT_DAILY_DATES: process.env.LOOP_AGENT_DATES || "12", // a hard ceiling on our-model dates per run
+  // Every visitor in a run connects from this one machine: the per-address share would stop all of them at one agent's.
+  BOTCHELOR_AGENT_ADDRESS_SHARE: "0",
   // So the loop can read the visitors' feedback back (/api/admin/feedback): a throwaway password for a throwaway server.
   FRONTIER_PASSWORD: process.env.LOOP_ADMIN_PASSWORD || "",
 });

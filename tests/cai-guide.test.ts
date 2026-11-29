@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const unescape = (html: string) =>
-  html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); // &amp; last, so "&amp;lt;" stays "&lt;"
 const render = (now: Date, history = true) => unescape(renderToStaticMarkup(createElement(CaiGuide, { now, history })));
 /** What a reader sees: the markup without the structured data, tags or runs of space. */
 const visible = (html: string) =>
@@ -177,6 +177,7 @@ describe("CAI_GUIDE", () => {
   // The /alternatives note shows until its own `until` day; render it while it's up.
   const altPage = () => unescape(renderToStaticMarkup(createElement(AlternativePage, { alt, now: new Date("2026-11-24T12:00:00Z") })));
   const importCai = async () => unescape(renderToStaticMarkup(await ImportPage({ searchParams: Promise.resolve({ from: CAI_SOURCE }) })));
+  const importPlain = async () => unescape(renderToStaticMarkup(await ImportPage({ searchParams: Promise.resolve({}) })));
 
   it("is on by default: the page renders, the two quiet links point to it, and it's in the sitemap and llms.txt", async () => {
     expect(caiGuideOn({})).toBe(true);
@@ -185,6 +186,11 @@ describe("CAI_GUIDE", () => {
     expect(altPage()).toContain(`<a href="${CAI_GUIDE_PATH}">How to save your characters and chats first</a>`);
     const imp = await importCai();
     expect(imp).toContain(`href="${CAI_GUIDE_PATH}"`);
+    // Plain /import (no ?from=cai) has one quiet line to it too, under the page; the Character.AI view keeps just its own.
+    const plain = await importPlain();
+    expect(plain).toContain(`Saving your Character.AI characters first? <a href="${CAI_GUIDE_PATH}">How to save them and your chats</a>.`);
+    expect(imp.split(`href="${CAI_GUIDE_PATH}"`)).toHaveLength(2);
+    expect([...plain.matchAll(/class="button"/g)].length).toBeLessThanOrEqual(1);
     // Both pages keep their one loud button.
     expect([...imp.matchAll(/class="button"/g)].length).toBeLessThanOrEqual(1);
     expect(landingPaths()).toContain(CAI_GUIDE_PATH);
@@ -204,6 +210,7 @@ describe("CAI_GUIDE", () => {
     expect(alternatives).toContain("alt-note");
     expect(alternatives).not.toContain(CAI_GUIDE_PATH);
     expect(await importCai()).not.toContain(CAI_GUIDE_PATH);
+    expect(await importPlain()).not.toContain(CAI_GUIDE_PATH);
     expect(landingPaths()).not.toContain(CAI_GUIDE_PATH);
     expect(staticSitemap("https://botchelor.com").some((e) => e.url.endsWith(CAI_GUIDE_PATH))).toBe(false);
     expect(llmsText("https://botchelor.com")).not.toContain(CAI_GUIDE_PATH);

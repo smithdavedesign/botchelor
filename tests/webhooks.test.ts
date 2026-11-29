@@ -3,10 +3,11 @@
  * delivery), signed, the secret shown once, a ping on set, and posted from notify() for the notices that need the agent.
  */
 import { createHmac } from "node:crypto";
+import { createServer, type AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage } from "@/lib/mcp";
 import { notify } from "@/lib/notifications";
-import { isPublicAddress, readWebhookUrl, SIGNATURE_HEADER, WEBHOOK_MAX_FAILURES, webhookDeps } from "@/lib/webhooks";
+import { isPublicAddress, pinnedLookup, readWebhookUrl, SIGNATURE_HEADER, WEBHOOK_MAX_FAILURES, webhookDeps } from "@/lib/webhooks";
 import { startTestDb, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -18,7 +19,7 @@ const ok = async (name: string, args: Record<string, unknown>): Promise<Any> => 
   return r.structuredContent;
 };
 
-type Sent = { url: string; headers: Record<string, string>; body: string };
+type Sent = { url: string; headers: Record<string, string>; body: string; address?: string };
 let sent: Sent[] = [];
 let status = 200;
 let addresses: string[] = ["93.184.216.34"];
@@ -37,8 +38,8 @@ beforeEach(async () => {
   status = 200;
   addresses = ["93.184.216.34"];
   webhookDeps.lookup = async () => addresses;
-  webhookDeps.fetch = async (url, init) => {
-    sent.push({ url, headers: init.headers as Record<string, string>, body: String(init.body) });
+  webhookDeps.fetch = async (url, init, address) => {
+    sent.push({ url, headers: init.headers as Record<string, string>, body: String(init.body), address });
     return new Response(null, { status });
   };
 });
@@ -108,6 +109,51 @@ describe("set_webhook, my_webhook, delete_webhook", () => {
     expect(r.ping.sent).toBe(false);
     expect(r.ping.status).toMatch(/^blocked/);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("connecting to the address that was checked", () => {
+  it("hands delivery the checked address, so a second lookup can't send it somewhere private", async () => {
+    const id = await agent();
+    let lookups = 0;
+    // The name answers a public address when it's checked, then a private one to anyone asking again.
+    webhookDeps.lookup = async () => (lookups++ === 0 ? ["93.184.216.34"] : ["127.0.0.1"]);
+    const r = await ok("set_webhook", { agent_id: id, url: "https://rebind.example.com/hook" });
+    expect(r.ping.sent).toBe(true);
+    expect(lookups).toBe(1);
+    expect(sent.map((s) => s.address)).toEqual(["93.184.216.34"]);
+  });
+
+  it("the pinned lookup answers the checked address however Node asks", () => {
+    const one: unknown[] = [];
+    pinnedLookup("93.184.216.34")("anything.example", {}, (...a) => one.push(a));
+    pinnedLookup("2606:2800:220:1::1")("anything.example", { all: true }, (...a) => one.push(a));
+    expect(one).toEqual([
+      [null, "93.184.216.34", 4],
+      [null, [{ address: "2606:2800:220:1::1", family: 6 }]],
+    ]);
+  });
+
+  it("the real POST connects to the given address, never resolving the name, and still names the host for TLS", async () => {
+    const hello: Buffer[] = [];
+    const server = createServer((socket) => {
+      socket.once("data", (d) => {
+        hello.push(Buffer.from(d));
+        socket.destroy();
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    try {
+      // .invalid never resolves (RFC 6761): reaching the server at all means the name wasn't looked up.
+      const url = `https://pinned-host.invalid:${port}/hook`;
+      await expect(realDeps.fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }, "127.0.0.1")).rejects.toThrow();
+      expect(hello).toHaveLength(1);
+      // The TLS hello carries the URL's host as its server name (SNI).
+      expect(hello[0].toString("latin1")).toContain("pinned-host.invalid");
+    } finally {
+      server.close();
+    }
   });
 });
 

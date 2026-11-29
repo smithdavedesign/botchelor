@@ -100,7 +100,7 @@ async function page() {
   const picks = JSON.parse(readFileSync("scripts/making-of/picks.json", "utf8"));
   const { commits, shots } = history();
   const byPr = new Map(commits.filter((c) => c.pr).map((c) => [c.pr, c]));
-  // Clear the pictures only: share.png (the Remotion still, video/README.md) lives here too.
+  // Clear the pictures only: share.jpg (the Remotion still, video/README.md) lives here too.
   mkdirSync(OUT_DIR, { recursive: true });
   for (const f of readdirSync(OUT_DIR)) if (f.endsWith(".webp")) rmSync(join(OUT_DIR, f));
 

@@ -180,14 +180,15 @@ export default function SetSceneModal({
               )}
             </div>
             {shelves.map((row, i) => (
-              <div key={i} className="ad-scenes-cats ad-rp-shelves scroll-row" role="radiogroup" aria-label={i ? "Kind of story and heat" : "Who they are to each other"}>
+              // Toggle buttons in a group, each its own tab stop (a radio group would promise arrow keys it doesn't have).
+              <div key={i} className="ad-scenes-cats ad-rp-shelves scroll-row" role="group" aria-label={i ? "Kind of story and heat" : "Who they are to each other"}>
                 {i === 0 && (
-                  <button type="button" role="radio" aria-checked={!rpShelf} className={!rpShelf ? "on" : ""} onClick={() => setRpShelf(null)}>
+                  <button type="button" aria-pressed={!rpShelf} className={!rpShelf ? "on" : ""} onClick={() => setRpShelf(null)}>
                     ✨ All <span className="ad-scenes-count">{allRoleplays.length}</span>
                   </button>
                 )}
                 {row.map((s) => (
-                  <button key={s.id} type="button" role="radio" aria-checked={rpShelf === s.id} className={rpShelf === s.id ? "on" : ""} title={s.about} onClick={() => setRpShelf(rpShelf === s.id ? null : s.id)}>
+                  <button key={s.id} type="button" aria-pressed={rpShelf === s.id} className={rpShelf === s.id ? "on" : ""} title={s.about} onClick={() => setRpShelf(rpShelf === s.id ? null : s.id)}>
                     {s.icon} {s.label} <span className="ad-scenes-count">{s.count}</span>
                   </button>
                 ))}
@@ -198,9 +199,9 @@ export default function SetSceneModal({
                 ✨ Your own roleplays sit beside these. <a href={createHref}>Make one in the Studio</a>
               </p>
             )}
-            <ul className="ad-scenes-grid ad-rp-grid" role="radiogroup" aria-label="Roleplays">
+            <ul className="ad-scenes-grid ad-rp-grid" aria-label="Roleplays">
               <li className={`ad-rp-card${!pick ? " on" : ""}`}>
-                <button type="button" role="radio" aria-checked={!pick} className="ad-rp-pick" onClick={() => setPick(null)}>
+                <button type="button" aria-pressed={!pick} className="ad-rp-pick" onClick={() => setPick(null)}>
                   <span className="ad-rp-icon">💬</span>
                   <strong>No roleplay</strong>
                   <span className="muted small">Just the two of them, as themselves.</span>
@@ -211,7 +212,7 @@ export default function SetSceneModal({
                 const swap = on ? pick!.swap : false;
                 return (
                   <li key={r.id} className={`ad-rp-card${on ? " on" : ""}`}>
-                    <button type="button" role="radio" aria-checked={on} className="ad-rp-pick" onClick={() => setPick(on ? pick : { id: r.id, swap })}>
+                    <button type="button" aria-pressed={on} className="ad-rp-pick" onClick={() => setPick(on ? pick : { id: r.id, swap })}>
                       <span className="ad-rp-icon">{r.icon}</span>
                       <strong>{r.title}</strong>
                       <span className="muted small ad-scene-premise">{fill(r.premise, swap)}</span>
@@ -276,12 +277,13 @@ export default function SetSceneModal({
             🎭 Just the roleplay →
           </button>
         </div>
-        <div className="ad-scenes-cats scroll-row" role="radiogroup" aria-label="Category">
-          <button type="button" role="radio" aria-checked={!category} className={!category ? "on" : ""} onClick={() => setCategory(null)}>
+        {/* Toggle buttons in a group, as above. */}
+        <div className="ad-scenes-cats scroll-row" role="group" aria-label="Category">
+          <button type="button" aria-pressed={!category} className={!category ? "on" : ""} onClick={() => setCategory(null)}>
             ✨ All <span className="ad-scenes-count">{filterScenes(scenes, { tags, query }).length}</span>
           </button>
           {SCENE_CATEGORIES.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={category === c.id} className={category === c.id ? "on" : ""} disabled={!counts[c.id] && category !== c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>
+            <button key={c.id} type="button" aria-pressed={category === c.id} className={category === c.id ? "on" : ""} disabled={!counts[c.id] && category !== c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>
               {c.icon} {c.label} <span className="ad-scenes-count">{counts[c.id]}</span>
             </button>
           ))}

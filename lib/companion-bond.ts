@@ -40,18 +40,9 @@ export type CompanionBondRow = {
 
 const of = (cte: string, expr: string) => `coalesce((select ${expr} from ${cte} where ${cte}.character_id = ids.character_id), 0)::int`;
 
-/**
- * Every companion of this person's (or the one with `$2`), a row each: the real totals, the totals held to their day's
- * caps (BOND_WORTH), and what's kept. `scenes` is the scenes started (what a person would count); what's counted also
- * has the conversation itself, on its first line's day, in the same daily cap. A deleted message is a tombstone
- * (replaced_by = its own id) and counts for nothing; a reply drawn again still had its call or voice note.
- *
- * Its parameters: $1 the person, $2 one character or null, $3 the lines a day that count, $4 the scenes a day (CAPS).
- * After Dark's Step in runs it inside its own one statement (lib/adult/step-in-bond-data.ts), whose parameters are the
- * same four in the same places.
- */
-export const COMPANION_BONDS_SQL = `
-with th as (
+/** The show's rows a character and a day at a time, the start of both statements below ($1 the person, $2 one character or null). */
+const DAY_CTES = `
+th as (
   select id, character_id from companion_threads where user_id = $1 and ($2::text is null or character_id = $2)
 ),
 ul as (
@@ -88,7 +79,20 @@ vo as (
     from companion_messages m join th on th.id = m.thread_id
    where m.role = 'character' and m.voice_key is not null and not m.on_call
    group by 1, 2
-),
+)`;
+
+/**
+ * Every companion of this person's (or the one with `$2`), a row each: the real totals, the totals held to their day's
+ * caps (BOND_WORTH), and what's kept. `scenes` is the scenes started (what a person would count); what's counted also
+ * has the conversation itself, on its first line's day, in the same daily cap. A deleted message is a tombstone
+ * (replaced_by = its own id) and counts for nothing; a reply drawn again still had its call or voice note.
+ *
+ * Its parameters: $1 the person, $2 one character or null, $3 the lines a day that count, $4 the scenes a day (CAPS).
+ * After Dark's Step in runs it inside its own one statement (lib/adult/step-in-bond-data.ts), whose parameters are the
+ * same four in the same places.
+ */
+export const COMPANION_BONDS_SQL = `
+with ${DAY_CTES},
 fa as (
   select th.character_id, count(*)::int as n from companion_facts f join th on th.id = f.thread_id group by 1
 ),
@@ -111,6 +115,23 @@ select ids.character_id,
        b.shown_level as shown
   from ids
   left join companion_bonds b on b.user_id = $1 and b.character_id = ids.character_id`;
+
+/**
+ * The show's time with each character a day at a time, uncapped: their lines, the scenes (the conversation's first line
+ * and each scene started, as COMPANION_BONDS_SQL counts them), the replies on a call and the voice notes. After Dark's
+ * Step in merges these with its own days before the day's caps (lib/adult/step-in-bond-data.ts), so a day spent in both
+ * is one day there, held to one day's worth (David, 2026-11-28: "cap it"). Parameters $1 and $2 as above.
+ */
+export const COMPANION_BOND_DAYS_SQL = `
+with ${DAY_CTES}
+select character_id, day, sum(lines)::int as lines, sum(scenes)::int as scenes, sum(calls)::int as calls, sum(voices)::int as voices
+  from (
+    select character_id, day, n as lines, 0 as scenes, 0 as calls, 0 as voices from ul
+    union all select character_id, day, 0, n, 0, 0 from sc
+    union all select character_id, day, 0, 0, n, 0 from ca
+    union all select character_id, day, 0, 0, 0, n from vo
+  ) show_days
+ group by 1, 2`;
 
 /** $3 and $4: the lines and the scenes a day that count. */
 export const COMPANION_BOND_CAPS = [BOND_WORTH.linesADay, BOND_WORTH.scenesADay] as const;

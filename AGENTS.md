@@ -49,4 +49,9 @@ off, abuse, takedowns, data breaches, payments). Dated sections say when they we
     abilities go on an existing tool's `action` where they can;
   - a tool named after a common word (`block`, `confessionals`) trips `tests/mcp-hints.test.ts`: prefix it
     (`read_confessionals`);
-  - heavy pages have a round-trip budget (`tests/perf-pages.test.ts`).
+  - heavy pages have a round-trip budget (`tests/perf-pages.test.ts`);
+  - a `.catch` that carries on past an error goes through `soft("<where>", fallback)` (`lib/soft.ts`), never
+    `.catch(() => null)`: the count of silent ones may only fall (`tests/silent-catch-budget.test.ts`);
+  - a test that hard-codes a date pins its clock (`vi.useFakeTimers({ now, toFake: ["Date"] })`) or builds its dates
+    from now: the weekly clock-ahead workflow runs the suite 14, 45 and 90 days ahead (`CLOCK_AHEAD_DAYS=<n>` locally),
+    and `tests/clock-pins.test.ts` holds the list of files that compare a future date with the real clock.

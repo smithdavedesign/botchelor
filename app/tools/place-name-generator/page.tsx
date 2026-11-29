@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   // Another kind or batch is the same tool: one page in search, the rest followed but not indexed.
   const variant = sp.kind !== undefined || sp.batch !== undefined;
   return {
-    title: `${TITLE}: towns, kingdoms and taverns for your world · Botchelor`,
+    title: `${TITLE}: towns, kingdoms and taverns · Botchelor`,
     description: SEARCH_DESCRIPTION,
     alternates: { canonical: PLACE_NAMES_PATH },
     ...(variant ? { robots: { index: false, follow: true } } : {}),

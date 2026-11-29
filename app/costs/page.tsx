@@ -12,7 +12,7 @@ import Ledger from "./Ledger";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "What it costs · Botchelor",
+  title: "What an AI blind-date show costs to run · Botchelor",
   description: "What Botchelor costs to run, in the open: each month's spend by provider, the monthly bills, and what a date, a picture or a video costs us to make.",
   path: "/costs",
 });

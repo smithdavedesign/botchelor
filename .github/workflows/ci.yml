@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit before this change too: the lint step lints the files it changes.
+          # The commit before this change too: the persona-ext fence below lists the files it changes.
           fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -47,12 +47,10 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      # oxlint (.oxlintrc.json) on the files this change touches: hooks, <img>, `any` and a few always-a-bug rules, and a
-      # stale eslint-disable fails it too. Only those files, so one that merged unlinted (its run started before this
-      # step existed) can't fail every other PR. `npm run lint` checks the whole project.
-      - run: >-
-          git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.ts' '*.tsx' '*.mts' '*.mjs' '*.js' '*.cjs' |
-          xargs -r -d '\n' npx oxlint --report-unused-disable-directives-severity=error --no-error-on-unmatched-pattern
+      # oxlint (.oxlintrc.json) over the whole project: hooks, <img>, `any` and a few always-a-bug rules, and a stale
+      # eslint-disable fails it too. The whole tree, not only the files this change touches, so a rule added to
+      # .oxlintrc.json is checked everywhere at once (until 2026-11-28 only changed files were); it takes under a second.
+      - run: npm run lint
       # The persona-ext fence (docs/persona-ext.md): a PR for a character's feature request (a loop/ext-<issue>-<slug>
       # branch, or any PR naming a character-request issue) may change only lib/persona-ext/<slug>/, its registry line
       # and its test, and only once David has labelled the issue david-approved. The PR's text goes in through env, never
@@ -121,7 +119,19 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      # Turbopack keeps its build cache in .next/cache (on by default since Next 16.3; node_modules/next/dist/docs, "CI
+      # Build Caching"): restored from main's newest, saved only by main's own runs so PRs don't churn the repo's 10 GB.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
 
   # The main browser suite (scripts/e2e.mjs, `npm run e2e`): it builds the app, starts it with `next start` on a local
   # database of its own (PGlite, fresh each run) and a stub model, and drives the product through a real browser. No keys,
@@ -140,7 +150,19 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: echo "CHROMIUM_PATH=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
+      # The suite's own build (scripts/harness.mjs) warm from main's cache, as in the build job; a key of its own, since
+      # it builds with other settings than the production build above.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run e2e
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
 
   # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
   # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which

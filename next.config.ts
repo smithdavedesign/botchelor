@@ -19,6 +19,21 @@ const afterDark = afterDarkNextConfig(process.env, siteUrl(process.env));
  */
 const CAST_CACHE = "public, max-age=604800, stale-while-revalidate=86400";
 
+/**
+ * sitemap.xml: an hour in a browser and at the edge. Next sends a metadata route out with max-age=0, so Cloudflare expired
+ * it at once and every crawler's fetch rebuilt about 130 KB on the server. The characters and dates in it are kept an
+ * hour on the server already (lib/seo.ts cachedContentSitemap), so an hour more at the edge loses nothing worth having.
+ * A Cache-Control set here is the one that goes out: Next leaves a route's own alone when one is already set.
+ */
+const SITEMAP_CACHE = "public, max-age=3600, s-maxage=3600";
+
+/**
+ * /making-of's share picture, kept like the site's own card (app/share-card.png/route.tsx): a day in a browser, a week at
+ * the edge. Next's default for public/ is max-age=0, which sent every link preview of the page to the server. A new
+ * picture needs a new name (or a purge) to show at once.
+ */
+const SHARE_PICTURE_CACHE = "public, max-age=86400, s-maxage=604800";
+
 const nextConfig: NextConfig = {
   // PGlite (local fallback database) ships WASM files and must be loaded by Node, not bundled. ffmpeg-static is a path to
   // a binary (lib/media-tools/ffmpeg.ts), loaded by Node too.
@@ -54,6 +69,8 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: "/:path*", headers: [...SECURITY_HEADERS] },
     { source: "/cast/:file*", headers: [...Object.entries(AI_HEADERS).map(([key, value]) => ({ key, value })), { key: "Cache-Control", value: CAST_CACHE }] },
+    { source: "/sitemap.xml", headers: [{ key: "Cache-Control", value: SITEMAP_CACHE }] },
+    { source: "/making-of/share.jpg", headers: [{ key: "Cache-Control", value: SHARE_PICTURE_CACHE }] },
   ],
   // No "X-Powered-By: Next.js": it tells a scanner what to try and tells a visitor nothing.
   poweredByHeader: false,

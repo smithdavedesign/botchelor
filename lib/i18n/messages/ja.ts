@@ -1264,6 +1264,8 @@ const catalog: Catalog = {
     "Said and agreed": "話したこと・決めたこと",
     "Within reach": "手の届くもの",
     "How well you two know each other, from the time you've spent together": "一緒に過ごした時間から見た、ふたりの親しさ",
+    "Saving your Character.AI characters first? {guide}.": "先にCharacter.AIのキャラクターを保存しますか？{guide}。",
+    "How to save them and your chats": "キャラクターとチャットの保存方法",
     "Only its owner can put a character up for the cast.": "キャストに応募できるのはキャラクターのオーナーだけです。",
     "House characters are cast by the show.": "ハウスキャラクターは番組がキャスティングします。",
     "Only characters people make on the site can audition (not ones an agent made).": "オーディションに参加できるのは、サイトで人が作ったキャラクターだけです（エージェントが作ったものは不可）。",
@@ -2276,7 +2278,8 @@ const catalog: Catalog = {
     "How it ended": "結末",
     "{n} pictures of the moment a month": "この瞬間の写真が月{n}枚",
     "Pictures of the moment": "この瞬間の写真",
-    "tap 📷 under their newest reply for a picture of them right then": "最新の返信の下の📷で、その瞬間の写真を撮れます"
+    "tap 📷 under their newest reply for a picture of them right then": "最新の返信の下の📷で、その瞬間の写真を撮れます",
+    "save your Character.AI characters": "Character.AIのキャラクターを保存する"
   }
 };
 

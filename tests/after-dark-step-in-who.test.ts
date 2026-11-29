@@ -190,7 +190,7 @@ describe("the carousel", () => {
     expect(out.match(/data-step-in-slide="/g)).toHaveLength(3);
     expect(out).toMatch(/<span class="ad-si-carousel-at" aria-live="polite">1 \/ 3<\/span>/);
     expect(out).toMatch(/<button type="button" class="ad-si-carousel-go ad-si-carousel-prev" aria-label="Previous picture" disabled="">/);
-    expect(out).toContain(`<a class="ad-si-locked" href="${WHO_SUBSCRIBE.replace("&", "&amp;")}" data-step-in-locked="true"><img src="/api/after-dark/preview/p" alt=""`);
+    expect(out).toContain(`<a class="ad-si-locked" href="${WHO_SUBSCRIBE.replaceAll("&", "&amp;")}" data-step-in-locked="true"><img src="/api/after-dark/preview/p" alt=""`);
     expect(out).toContain("With the subscription");
     // One picture: just it, no carousel.
     const one = await html(createElement(WhoCarousel, { slides: slides.slice(0, 1), name: "A", lockedHref: null, first: createElement("img", { src: "/cast/a.webp" }) }));

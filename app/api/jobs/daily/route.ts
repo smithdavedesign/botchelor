@@ -2,7 +2,7 @@ import { dayAfterTexts } from "@/lib/after-date-text";
 import { notifyWentWell } from "@/lib/air";
 import { track } from "@/lib/analytics";
 import { nudgeQuietWeek } from "@/lib/reengage";
-import { backfillTranscripts } from "@/lib/backfill";
+import { backfillTranscripts, type BackfillResult } from "@/lib/backfill";
 import { resolveExpiredArcs } from "@/lib/arcs";
 import { settleDueBackings } from "@/lib/backing";
 import { pickWeeklyCastDate } from "@/lib/cast-date";
@@ -20,7 +20,7 @@ import { prunePlanCheckouts, sendPlanReminders } from "@/lib/paid-plans";
 import { pruneCompanionUsage } from "@/lib/companion-plan";
 import { pruneExtrasUsage } from "@/lib/companion-extras";
 import { pruneLiveCalls } from "@/lib/companion-live";
-import { forgetUnusedVoices } from "@/lib/companion-voice";
+import { deleteUnusedVoices } from "@/lib/companion-voice";
 import { nudgeLikesWaiting } from "@/lib/away";
 import { getDb, type Db } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
@@ -100,7 +100,7 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   // The plan's monthly voice notes past this month, and any voice file no reply points at (lib/companion-voice.ts).
   await step("extras_usage", () => pruneExtrasUsage(db).catch(soft("extras_usage")));
   await step("live_calls", () => pruneLiveCalls(db).catch(soft("live_calls")));
-  await step("voices", () => forgetUnusedVoices(db));
+  await step("voices", () => deleteUnusedVoices(db).catch(soft("voices", 0)));
   await step("plan_checkouts", () => prunePlanCheckouts(db).catch(soft("plan_checkouts")));
   await step("server_errors", () => pruneServerErrors(db).catch(soft("server_errors")));
   // The servers' own log (lib/ops-log.ts): 30 days.
@@ -119,8 +119,8 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
 
 async function show({ db, step, soft, backfillLimit }: Ctx): Promise<PartResult> {
   const lobby = await step("lobby", () => refreshLobby(db).catch(soft("lobby", { created: null, reason: "error" })));
-  const backfill = await step("backfill", () => backfillTranscripts(db, backfillLimit));
-  const jobsRan = await step("queued_jobs", () => runQueuedJobs(db, new Date(), 3));
+  const backfill = await step("backfill", () => backfillTranscripts(db, backfillLimit).catch(soft<BackfillResult>("backfill", { filled: [], failed: [] })));
+  const jobsRan = await step("queued_jobs", () => runQueuedJobs(db, new Date(), 3).catch(soft("queued_jobs", 0)));
   // Arc predictions whose deadline passed (lib/arcs.ts).
   const arcsSettled = await step("arcs", () => resolveExpiredArcs(db).catch(soft("arcs", 0)));
   // Cast backings of a season that closed without its recap being read yet (lib/backing.ts): the backstop settle.

@@ -12,7 +12,7 @@ const DESCRIPTION =
   "A free ship name generator for original characters: type two names and get the ship names that blend them, best first, on a link you can share. No sign-up.";
 
 export const metadata: Metadata = {
-  title: `${TITLE}: blend two names into a ship name · Botchelor`,
+  title: `${TITLE}: blend two names into one · Botchelor`,
   description: DESCRIPTION,
   alternates: { canonical: PATH },
   openGraph: { type: "website", siteName: "Botchelor", title: TITLE, description: DESCRIPTION, url: PATH },

@@ -23,7 +23,45 @@ vi.mock("@/lib/air", async (orig) => ({
     throw new Error("air broke");
   },
 }));
-vi.mock("@/lib/watch", async (orig) => ({ ...(await orig<typeof import("@/lib/watch")>()), refreshLobby: async () => ({ created: null, reason: "test" }) }));
+// Steps a test breaks on purpose (reset before each): the lobby's refresh, the daily job's backfill, queued jobs and voices.
+const broken = vi.hoisted(() => ({ lobby: false, backfill: false, jobs: false, voices: false }));
+vi.mock("@/lib/watch", async (orig) => ({
+  ...(await orig<typeof import("@/lib/watch")>()),
+  refreshLobby: async () => {
+    if (broken.lobby) throw new Error("lobby broke");
+    return { created: null, reason: "test" };
+  },
+}));
+vi.mock("@/lib/backfill", async (orig) => {
+  const real = await orig<typeof import("@/lib/backfill")>();
+  return {
+    ...real,
+    backfillTranscripts: async (...args: Parameters<typeof real.backfillTranscripts>) => {
+      if (broken.backfill) throw new Error("backfill broke");
+      return real.backfillTranscripts(...args);
+    },
+  };
+});
+vi.mock("@/lib/jobs", async (orig) => {
+  const real = await orig<typeof import("@/lib/jobs")>();
+  return {
+    ...real,
+    runQueuedJobs: async (...args: Parameters<typeof real.runQueuedJobs>) => {
+      if (broken.jobs) throw new Error("queue broke");
+      return real.runQueuedJobs(...args);
+    },
+  };
+});
+vi.mock("@/lib/companion-voice", async (orig) => {
+  const real = await orig<typeof import("@/lib/companion-voice")>();
+  return {
+    ...real,
+    deleteUnusedVoices: async (...args: Parameters<typeof real.deleteUnusedVoices>) => {
+      if (broken.voices) throw new Error("voices broke");
+      return real.deleteUnusedVoices(...args);
+    },
+  };
+});
 vi.mock("@/lib/adult/overnight", async (orig) => ({
   ...(await orig<typeof import("@/lib/adult/overnight")>()),
   tellShowNightsOver: async () => {
@@ -51,6 +89,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await t.reset();
+  Object.assign(broken, { lobby: false, backfill: false, jobs: false, voices: false });
   vi.stubEnv("CRON_SECRET", secret);
   // No model reaches the network: anything that asks one fails, and is carried on past like any other failed step.
   setModelForTests({
@@ -114,6 +153,39 @@ describe("the scheduled routes name the steps that failed, and still answer ok: 
     expect(kept).toHaveLength(1);
     expect(kept[0].report.steps.filter((s) => s.failed).map((s) => s.step)).toEqual(["rate_hits"]);
     expect(logged).toContain("[soft] daily: rate_hits: Error: rate_hits is gone");
+  });
+
+  it("the daily job's voices step, which used to log its error and report nothing", async () => {
+    broken.voices = true;
+    const body = await (await dailyJob(authed("/api/jobs/daily?backfill=0&part=upkeep"))).json();
+    expect(body.ok).toBe(true);
+    expect(body.failed_steps).toEqual(["rate_hits", "voices"]);
+    expect(body.load.steps.find((s: { step: string }) => s.step === "voices")).toMatchObject({ failed: true });
+    expect(body.load.steps.map((s: { step: string }) => s.step)).toContain("metrics_digest");
+    expect(logged).toContain("[soft] daily: voices: Error: voices broke");
+  });
+
+  it("the daily job's backfill and queued jobs, which used to end the show part", async () => {
+    broken.backfill = true;
+    broken.jobs = true;
+    const body = await (await dailyJob(authed("/api/jobs/daily?backfill=0&part=show"))).json();
+    expect(body.ok).toBe(true);
+    expect(body.failed_steps).toEqual(expect.arrayContaining(["backfill", "queued_jobs"]));
+    expect(body.backfill).toEqual({ filled: [], failed: [] });
+    expect(body.jobs_ran).toBe(0);
+    // The steps after them still ran.
+    expect(body.load.steps.map((s: { step: string }) => s.step)).toEqual(expect.arrayContaining(["arcs", "bench_scorecards"]));
+    expect(logged).toContain("[soft] daily: backfill: Error: backfill broke");
+    expect(logged).toContain("[soft] daily: queued_jobs: Error: queue broke");
+  });
+
+  it("the hourly lobby pass's refresh, which used to fail the whole pass", async () => {
+    broken.lobby = true;
+    const body = await (await lobbyJob(authed("/api/jobs/lobby"))).json();
+    expect(body.ok).toBe(true);
+    expect(body.failed_steps).toContain("lobby");
+    expect(body).toMatchObject({ created: null, reason: "error" });
+    expect(logged).toContain("[soft] lobby: lobby: Error: lobby broke");
   });
 
   it("the hourly lobby pass", async () => {

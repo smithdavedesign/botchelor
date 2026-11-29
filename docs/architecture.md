@@ -151,7 +151,7 @@ is a product decision, not a refactor.
 
 ## The data model
 
-One database, no joins across services. `lib/db.ts` creates about 285 tables (283 in production on 2026-11-22); [data-model.md](data-model.md) is the map
+One database, no joins across services. `lib/db.ts` creates about 330 tables (331 on 2026-11-28; 283 in production on 2026-11-22); [data-model.md](data-model.md) is the map
 of how they connect (character, show, season, date, asset, person). The ones this page's flows touch:
 
 | Table | What it holds | Owner module |
@@ -261,7 +261,7 @@ Secrets come from the keychain, never from a file in the repo.
 
 | Layer | Command | What it proves |
 | --- | --- | --- |
-| Unit + integration | `npm test` (vitest) | the engine, the rules, the filter, and most API routes (313 of the 330 route files under `app/api` are imported by a test, 2026-11-22) against a real in-memory Postgres (PGlite) with a scripted model and a forced engine |
+| Unit + integration | `npm test` (vitest) | the engine, the rules, the filter, and most API routes (344 of the 375 route files under `app/api` are imported by a test, 2026-11-28) against a real in-memory Postgres (PGlite) with a scripted model and a forced engine |
 | Type safety | `npm run typecheck` | — |
 | End to end | `npm run e2e` (Playwright, needs `CHROMIUM_PATH`) | the production build in a real browser: build a character, send a date, predict, air the finale, buy a pack through a signed webhook |
 | Demo data | `npm run seed` | a believable season, driven over HTTP exactly as the UI would |

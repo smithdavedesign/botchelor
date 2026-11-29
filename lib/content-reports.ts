@@ -81,14 +81,16 @@ export async function saveContentReport(db: Db, input: NewContentReport, ctx: Re
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [id, ctx.userId, ctx.account, input.category, input.target, episodeId, input.details, input.email, userAgent, flag !== null, flag],
   );
-  // Our own checks never email anyone. Past the site's report-email limit an everyday report waits on the list; an urgent
-  // one (a minor, an intimate image: 48 hours) is always sent, inside the house alerts' own email reserve (lib/email.ts).
-  if (!isOurs(null, userAgent)) {
-    const urgent = isUrgent(input.category);
+  // An urgent report (a minor, an intimate image: 48 hours) is always sent, whatever its user agent says: a person can
+  // report from a script or a browser that names itself like our checks (curl), and a missed one costs far more than a
+  // stray alert from our own tests. Inside the house alerts' own email reserve (lib/email.ts). Everyday reports from
+  // our own checks email no one, and past the site's report-email limit an everyday report waits on the list.
+  const urgent = isUrgent(input.category);
+  if (urgent || !isOurs(null, userAgent)) {
     const held = !urgent && (await overLimit(db, "content_report_email", "all", REPORT_EMAIL_LIMITS).catch(() => false));
     if (!held) await alertAdmins(db, { id, ...input, flag }).catch(() => {});
   }
-  return { id, flagged: flag !== null, urgent: isUrgent(input.category), promise: responsePromise(input.category) };
+  return { id, flagged: flag !== null, urgent, promise: responsePromise(input.category) };
 }
 
 /** Who hears about a new report: the contact address and every admin account with a confirmed email, once each. */

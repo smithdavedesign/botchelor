@@ -134,15 +134,23 @@ export async function voiceFile(db: Db, threadId: string, messageId: string, use
 /** The bytes of a voice file kept in Postgres, or from the store when it's there (the route redirects instead). */
 export const voiceBytes = (f: { data: Buffer | null; object_key: string | null }) => readBytes(f);
 
+/**
+ * forgetUnusedVoices' work, throwing when the delete fails: the daily job runs this one, so a failure is named in its
+ * failed_steps (lib/job-meter.ts jobFailures) instead of a log line only. A file the bucket won't remove stays best effort.
+ */
+export async function deleteUnusedVoices(db: Db): Promise<number> {
+  const { rows } = await db.query<{ object_key: string | null }>(
+    `delete from companion_voice v where v.key not like 'sample:%' and not exists (select 1 from companion_messages m where m.voice_key = v.key) returning v.object_key`,
+  );
+  const store = rows.some((r) => r.object_key) ? objectStore() : null;
+  for (const r of rows) if (r.object_key && store) await store.remove(r.object_key).catch(() => {});
+  return rows.length;
+}
+
 /** Voice notes no reply points at any more (a thread or an account deleted): gone, file and all. Never throws. */
 export async function forgetUnusedVoices(db: Db): Promise<number> {
   try {
-    const { rows } = await db.query<{ object_key: string | null }>(
-      `delete from companion_voice v where v.key not like 'sample:%' and not exists (select 1 from companion_messages m where m.voice_key = v.key) returning v.object_key`,
-    );
-    const store = rows.some((r) => r.object_key) ? objectStore() : null;
-    for (const r of rows) if (r.object_key && store) await store.remove(r.object_key).catch(() => {});
-    return rows.length;
+    return await deleteUnusedVoices(db);
   } catch (err) {
     console.error(`[companion] forgetting voice notes failed: ${err instanceof Error ? err.message : "error"}`);
     return 0;

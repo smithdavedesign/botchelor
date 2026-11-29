@@ -12,7 +12,7 @@ import { FREE_TOOLS, RANDOM_OC_TOOL_PATH, SHIP_TOOL_PATH, TOOLS_PATH } from "@/l
 const LIST_NAME = "Free tools for original characters";
 
 export const metadata = pageMetadata({
-  title: "Free OC tools: random OCs, names, places, questions, ships and chemistry · Botchelor",
+  title: "Free OC tools: names, ships and chemistry · Botchelor",
   description:
     "Free tools for original characters: random OCs, names, places, questions, ship names, random ships, tropes and a " +
     "compatibility test. No sign-up, no AI.",

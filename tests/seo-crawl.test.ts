@@ -68,9 +68,11 @@ describe("robots.txt and the framework's prefetch requests", () => {
       }
       // The show's PG media on public pages (2026-11-22 audit: Google rendered them blank): character photos, the home
       // video and its poster, a cast intro, an episode's scene picture.
-      for (const url of ["/api/date-film/abc/scene.webp", "/api/shots/abc.webp", "/api/home-clip/abc/poster.jpg", "/api/home-clip/abc/loop.mp4", "/api/week-recap/2026-11-16/recap.mp4", "/api/cast-intro/abc/intro-1795213677.mp4"]) {
+      for (const url of ["/api/date-film/abc/scene.webp", "/api/shots/abc.webp", "/api/home-clip/abc/poster.jpg", "/api/home-clip/abc/loop.mp4", "/api/week-recap/2026-11-16/recap.mp4", "/api/cast-intro/abc/intro-1795213677.mp4", "/api/showcase/abc/media?size=tile"]) {
         expect(crawlable(url, allow, disallow), url).toBe(true);
       }
+      // Only the showcase's pictures: its other endpoints (likes, lists) stay out.
+      for (const url of ["/api/showcase", "/api/showcase/abc/like"]) expect(crawlable(url, allow, disallow), url).toBe(false);
     }
   });
 
