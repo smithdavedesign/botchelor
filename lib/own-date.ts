@@ -1734,14 +1734,15 @@ async function autoplayPlan(db: Db, row: Row, userId: string, side: AutoplaySide
  * It runs on the show's model, so it counts as one of the agents' daily show-model dates (lib/dating.ts agentDatesToday),
  * like a hand-over; a date already counted that way isn't counted twice.
  */
-export async function autoplayOwnDate(db: Db, userId: string, episodeId: string, side: AutoplaySide): Promise<OwnDateResult> {
+export async function autoplayOwnDate(db: Db, userId: string, episodeId: string, side: AutoplaySide, visitor: string | null = null): Promise<OwnDateResult> {
   const row = await load(db, userId, episodeId);
   if (!row) return notFound(db, userId, episodeId);
   const planned = await autoplayPlan(db, row, userId, side);
   if (!planned.ok) return planned;
   const { twoAgent, set, counted } = planned.plan;
   if (!counted) {
-    const today = await agentDatesToday(db, new Date(), userId);
+    // visitor (the caller's address key): the agents on one connection share one agent's part of the pool too.
+    const today = await agentDatesToday(db, new Date(), userId, visitor);
     if (today.used >= today.cap) return err(429, "agent_budget", `The show's model is fully booked for agents today (${today.cap} dates). Try again after ${today.resets_at}, or keep playing it yourself.`);
     // #865: one agent's share of the day, so a newcomer later today still finds dates.
     const overShare = agentShareRefusal(today);

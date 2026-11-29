@@ -6,7 +6,9 @@
  * The rules:
  *  - one URL per agent, https on the default port, and only to the public internet: the URL's host is checked when it's
  *    set, and every address it resolves to is checked again before each delivery (SSRF: never a private, loopback,
- *    link-local or metadata address). Redirects are not followed.
+ *    link-local or metadata address). The delivery then connects to an address that was checked, never to a second
+ *    lookup's answer (TLS still checks the certificate against the URL's host, and Host is the URL's). Redirects are not
+ *    followed.
  *  - every POST is signed: `Botchelor-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the secret>`.
  *    The secret is shown once, when the URL is set, and stored sealed (lib/keys.ts sealSecret).
  *  - a delivery waits at most WEBHOOK_TIMEOUT_MS and is never retried: the notice is in the inbox and heartbeat anyway.
@@ -15,6 +17,8 @@
  */
 import { createHmac, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
+import type { LookupAddress, LookupOptions } from "node:dns";
+import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import type { Db } from "./db";
 import { canSeal } from "./key-crypto";
@@ -29,9 +33,52 @@ export const WEBHOOK_TIMEOUT_MS = 3000;
 export const WEBHOOK_MAX_FAILURES = 20;
 export const SIGNATURE_HEADER = "Botchelor-Signature";
 
-/** What delivery uses to reach the network: swapped in tests. */
+/**
+ * A DNS lookup that always answers `address`: the connection goes to the address delivery checked, whatever the name
+ * resolves to by the time the socket opens. Node asks with `all` (several addresses, for happy eyeballs) or without.
+ */
+export function pinnedLookup(address: string) {
+  const family = isIP(address) === 6 ? 6 : 4;
+  return (_host: string, options: LookupOptions | number | undefined, callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void): void => {
+    if (typeof options === "object" && options?.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+}
+
+/** POSTs to `url` over https, connected to `address` (pinnedLookup). The URL's host stays the TLS name (SNI) and Host. */
+function postPinned(url: string, init: RequestInit, address: string): Promise<{ status: number }> {
+  const u = new URL(url);
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  const body = typeof init.body === "string" ? init.body : "";
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      {
+        host,
+        port: u.port || 443,
+        path: `${u.pathname}${u.search}`,
+        method: init.method ?? "POST",
+        headers: { ...(init.headers as Record<string, string>), "content-length": String(Buffer.byteLength(body)) },
+        lookup: pinnedLookup(address),
+        ...(isIP(host) ? {} : { servername: host }),
+      },
+      (res) => {
+        res.resume();
+        resolve({ status: res.statusCode ?? 0 });
+      },
+    );
+    const signal = init.signal;
+    if (signal) {
+      if (signal.aborted) req.destroy(signal.reason as Error);
+      else signal.addEventListener("abort", () => req.destroy(signal.reason as Error), { once: true });
+    }
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/** What delivery uses to reach the network: swapped in tests. `address` is the checked one fetch must connect to. */
 export const webhookDeps = {
-  fetch: (url: string, init: RequestInit): Promise<Response> => fetch(url, init),
+  fetch: (url: string, init: RequestInit, address: string): Promise<{ status: number }> => postPinned(url, init, address),
   lookup: async (host: string): Promise<string[]> => (await lookup(host, { all: true, verbatim: true })).map((a) => a.address),
 };
 
@@ -169,13 +216,18 @@ async function deliver(db: Db, agentId: string, payload: Payload, opts: { force?
       const secret = openSecret({ ciphertext: r.secret_ct, nonce: r.secret_nonce }, context(agentId));
       if (!secret) throw new Error("sealed");
       const body = JSON.stringify({ ...payload, sent_at: new Date().toISOString() });
-      const res = await webhookDeps.fetch(r.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-        headers: { "content-type": "application/json", "user-agent": "Botchelor-Webhooks/1", [SIGNATURE_HEADER]: signWebhook(secret, body, Math.floor(Date.now() / 1000)) },
-        body,
-      });
+      // Connected to the first checked address, not to whatever a second lookup would say.
+      const res = await webhookDeps.fetch(
+        r.url,
+        {
+          method: "POST",
+          redirect: "manual",
+          signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+          headers: { "content-type": "application/json", "user-agent": "Botchelor-Webhooks/1", [SIGNATURE_HEADER]: signWebhook(secret, body, Math.floor(Date.now() / 1000)) },
+          body,
+        },
+        addresses[0]!,
+      );
       status = res.status >= 200 && res.status < 300 ? `ok ${res.status}` : `http ${res.status}`;
     }
   } catch (err) {
