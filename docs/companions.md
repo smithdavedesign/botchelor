@@ -812,6 +812,9 @@ in finds the same six levels, the same chip in the same place and the same once-
   "Messages you've since deleted still count."). Deleting the conversation (`deleteThread`) or the account removes it;
   it's in the account export (`companion_levels`) and follows a claimed identity like its thread
   (`lib/person-columns.ts`). Nothing a person wrote is in it.
+- **On the companions list** (since 2026-11-28, as Step in's lists have it): the level's name in a small pill beside
+  the name of each one they know (`BondMarkTag` in `app/stage/Bond.tsx`, which Step in's lists use too; nothing below
+  Acquainted), from one statement for the whole list (`companionBondMarks`, `listCompanions(..., { bonds: true })`).
 - **Where they see it:** under the chat's header, a quiet fold with the level's name and a thin bar toward the next;
   opened, what it's made of ("4 days · 8 lines. Next: Familiar.") and that it only ever goes up. When the reply to a
   message, a redraw, Continue or a scene's opening crosses into a level, one line under the thread says so once ("You
@@ -916,14 +919,21 @@ the same ending and the same fold in the same places.
   as it has beats. The beats themselves are never shown. **The writer's prompt is unchanged by the story.**
 - **The dots under the newest reply** (`StoryHere`, at the end of the row with ‹ › · Continue · ↻ Again…), the new
   one marked for five seconds and said to a screen reader; pressed, the goal and the count in words.
-- **The ending:** once every beat has played, a card above the composer: **Bring it to a close** (one last reply on
+- **The ending:** once every beat has played, a card above the composer (on a phone, since 2026-11-28, one short line
+  and the two buttons on one row; Step in's the same): **Bring it to a close** (one last reply on
   `SHOW_CLOSE_CUE`: land it, nothing new, no question, PG; then back to texting, as 📱 Text goes) or **Keep going**
   (remembered for that scene on this device, `bz_companion_keep_going`). `POST /api/companion/:id {action: "close"}`
   is one reply, counted like Continue; with no model, nothing is written and the scene stays.
 - **Where things stand** (`lib/companion-sheet.ts`, `lib/companion-scene-reads.ts`): in any scene, a fold under the
-  roleplay's line, "🧭 Where things stand", closed until it's opened (then `GET /api/companion/:id/tracker`). The
+  roleplay's line, "🧭 Where things stand", closed until it's opened (then `GET /api/companion/:id/tracker`). Open on
+  a phone, the conversation keeps at least 35% of the screen (`.companion-scroll` min-height, app/ux/companion.css):
+  the place's banner steps aside, the goal keeps to one line and the notes scroll in what's left (measured live
+  2026-11-28: with the ending card showing, the thread had been 24px). The
   show's lines are its own and PG: **Where you are** (the place and the spot in it), **When**, **Who else is here**,
-  **Said and agreed** (a plan, a promise, a name), **Within reach** (things, each with where it is). Never clothes,
+  **Said and agreed** (only what one of them told the other about themselves, a plan, a deal, a promise, a name, a
+  secret; never what's seen or happening: since 2026-11-28 the read is given "the lamp flickering" as a counter-example
+  and code drops an item that's scenery with nobody in it, `SCENERY`), **Within reach** (things, each with where it
+  is). Never clothes,
   bodies, looks or moods: that's Step in's sheet.
   - **Read after every reply** (`companionTrack`, the first thing `companionAfterReply` does past the response,
     before the thread's memory): one small call, shown the sheet so far and only the lines since it was read. The

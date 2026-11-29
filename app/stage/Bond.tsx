@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/app/I18nProvider";
-import { bondLevelName, bondReachedLine, bondSinceWords, type Bond } from "@/lib/bond";
+import { bondLevelName, bondReachedLine, bondSinceWords, type Bond, type BondMark } from "@/lib/bond";
 
 /**
  * How well the person and this character know each other (lib/bond.ts), the same in the show's companion and in After
@@ -42,5 +42,20 @@ export function BondReached({ bond, name, attr, className }: { bond: Bond | null
     <p className={`stage-bond-up${className ? ` ${className}` : ""}`} role="status" {...{ [`data-${attr}-reached`]: bond.level }}>
       {bondReachedLine(name, bond.level, t)}
     </p>
+  );
+}
+
+/**
+ * The small mark a list shows beside a character the person knows: the level's name, nothing for strangers (lib/bond.ts
+ * bondMark). The same on the show's companions list and Step in's lists; each names its own class (`.stage-bond-mark`
+ * on the show, `.ad-bond-mark` in After Dark's palette).
+ */
+export function BondMarkTag({ mark, className }: { mark: BondMark | null | undefined; className: string }) {
+  const t = useT();
+  if (!mark) return null;
+  return (
+    <span className={className} data-bond-level={mark.level} title={t("How well you two know each other, from the time you've spent together")}>
+      {bondLevelName(mark.level, t)}
+    </span>
   );
 }

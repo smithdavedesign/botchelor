@@ -1262,7 +1262,8 @@ const catalog: Catalog = {
     "Where you are": "Tempat kalian",
     "Who else is here": "Siapa lagi yang ada",
     "Said and agreed": "Yang dikatakan dan disepakati",
-    "Within reach": "Dalam jangkauan"
+    "Within reach": "Dalam jangkauan",
+    "How well you two know each other, from the time you've spent together": "Seberapa dekat kalian berdua, dari waktu yang kalian habiskan bersama"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",

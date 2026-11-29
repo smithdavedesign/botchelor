@@ -1262,7 +1262,8 @@ const catalog: Catalog = {
     "Where you are": "있는 곳",
     "Who else is here": "함께 있는 사람",
     "Said and agreed": "말한 것과 정한 것",
-    "Within reach": "손 닿는 곳"
+    "Within reach": "손 닿는 곳",
+    "How well you two know each other, from the time you've spent together": "함께 보낸 시간으로 본 두 사람의 친밀도"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",

@@ -16,7 +16,7 @@ import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
-import { companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
+import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
 import { companionPictures } from "./companion-picture";
@@ -46,6 +46,7 @@ import {
 import { CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "./crisis";
 import { resolveTerms, type TermsInput } from "./date-roleplays";
 import type { Db } from "./db";
+import type { BondMark } from "./bond";
 import { activeNudge } from "./between-dates";
 import { nextTimeFor, openOffers, type StoredOffers } from "./companion-offers";
 import { castOpenerLines, castOpenerTag } from "./cast-opener";
@@ -746,6 +747,8 @@ export type CompanionListItem = CompanionCharacterRef & {
   tags: TagId[];
   /** Their love life on the show, from the relationship graph's public layer (lib/character-tags.ts statusSql). */
   status: Status;
+  /** How well the two know each other (lib/companion-bond.ts), the list's small mark: only with `bonds`, never below level 2. */
+  bond?: BondMark;
 };
 
 export type CompanionStyle = ArtStyle;
@@ -766,8 +769,12 @@ export async function listCompanions(
   db: Db,
   userId: string,
   now: Date = new Date(),
-  /** `others: false`: only the threads (the Chat inbox, lib/chat-inbox.ts, lists no one new), so the directory isn't read. */
-  opts: { others?: boolean } = {},
+  /**
+   * `others: false`: only the threads (the Chat inbox, lib/chat-inbox.ts, lists no one new), so the directory isn't read.
+   * `bonds`: each one's level mark too (the companions page, as Step in's lists have): one more statement for the whole
+   * list, beside the others, never one a row.
+   */
+  opts: { others?: boolean; bonds?: boolean } = {},
 ): Promise<{ threads: CompanionListItem[]; yours: CompanionListItem[]; cast: CompanionListItem[] }> {
   type Row = {
     id: string;
@@ -814,7 +821,7 @@ export async function listCompanions(
   });
   const cols = `c.id, c.name, c.bio, ${portraitPathSql("c")} as portrait, c.avatar_hue, c.is_house, c.owner_id, c.age, c.pronouns, c.traits, c.created_via, c.created_at, c.extras->'looks'->>'style' as style,
                 (select array_agg(t.tag order by t.tag) from character_tags t where t.character_id = c.id) as tags, ${statusSql("c.id")} as status`;
-  const [threads, others] = await Promise.all([
+  const [threads, others, marks] = await Promise.all([
     db.query<Row>(
       `select ${cols}, t.id as thread_id, t.last_at,
               (select m.text from companion_messages m where m.thread_id = t.id and m.role <> 'system' and m.replaced_by is null order by m.created_at desc limit 1) as last
@@ -834,9 +841,15 @@ export async function listCompanions(
         limit ${COMPANIONS_LISTED}`,
       [userId, DELETED_OWNER],
     ),
+    // A failed read costs the marks, never the page.
+    opts.bonds && userId ? companionBondMarks(db, userId).catch(() => null) : null,
   ]);
-  const rest = others.rows.map(item);
-  return { threads: threads.rows.map(item), yours: rest.filter((r) => r.yours), cast: rest.filter((r) => !r.yours) };
+  const marked = (c: CompanionListItem): CompanionListItem => {
+    const bond = marks?.get(c.id);
+    return bond ? { ...c, bond } : c;
+  };
+  const rest = others.rows.map(item).map(marked);
+  return { threads: threads.rows.map(item).map(marked), yours: rest.filter((r) => r.yours), cast: rest.filter((r) => !r.yours) };
 }
 
 /* ------------------------------------------------ the replies ------------------------------------------------ */

@@ -20,7 +20,7 @@
  * way, as it carries the show's facts in.
  */
 import type { Db } from "./db";
-import { BOND_WORTH, bondDaySql, bondPoints, bondView, NO_BOND_SINCE, type Bond, type BondSince } from "./bond";
+import { BOND_WORTH, bondDaySql, bondMark, bondPoints, bondView, NO_BOND_SINCE, type Bond, type BondMark, type BondSince } from "./bond";
 
 export type CompanionBondRow = {
   character_id: string;
@@ -191,6 +191,22 @@ export async function companionBondSaid(db: Db, userId: string, characterId: str
  */
 export function companionShown(r: CompanionBondRow | null | undefined): { points: number; days: number } {
   return r ? { points: Math.max(derivedOf(r), Number(r.stored ?? 0)), days: Number(r.days) } : { points: 0, days: 0 };
+}
+
+/**
+ * Every companion this person has a level with, as the small mark the companions list shows beside them (the same as
+ * Step in's lists, lib/adult/step-in-bond-data.ts bondMarks): one statement for all of them, nothing written. Strangers
+ * have no mark, so a character they've done nothing with isn't in it.
+ */
+export async function companionBondMarks(db: Db, userId: string): Promise<Map<string, BondMark>> {
+  const marks = new Map<string, BondMark>();
+  if (!userId) return marks;
+  const { rows } = await db.query<CompanionBondRow>(COMPANION_BONDS_SQL, [userId, null, ...CAPS]);
+  for (const r of rows) {
+    const mark = bondMark(companionShown(r).points);
+    if (mark) marks.set(r.character_id, mark);
+  }
+  return marks;
 }
 
 /** For the account export (lib/account.ts): every companion's level as it's shown, and what it's made of. */

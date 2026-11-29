@@ -4452,6 +4452,20 @@ button.ad-si-pick.on {
 .ad-si-ending-go > button {
   margin: 0;
 }
+/* On a phone: one short line and the two buttons on one row, the same as the show's (app/ux/stage.css .stage-ending). */
+@media (max-width: 640px) {
+  .ad-si-ending {
+    margin-block: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+  .ad-si-ending-more {
+    display: none;
+  }
+  .ad-si-ending .ad-si-ending-go {
+    flex-wrap: nowrap;
+    margin-top: var(--space-2);
+  }
+}
 .ad-si-played {
   margin: 0 0 var(--space-2);
 }

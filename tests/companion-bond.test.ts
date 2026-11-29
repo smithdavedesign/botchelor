@@ -7,12 +7,15 @@ import { readFileSync } from "node:fs";
 import { prerender } from "react-dom/static";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BondChip, BondReached } from "@/app/stage/Bond";
+import { BondChip, BondMarkTag, BondReached } from "@/app/stage/Bond";
+import CompanionBrowser from "@/app/companion/CompanionBrowser";
+import { BondMarkTag as StepInBondMarkTag } from "@/app/after-dark/step-in/[id]/StepInBond";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import { bondMarks, bondOf } from "@/lib/adult/step-in-bond-data";
 import { BOND_LEVELS, BOND_WORTH, NO_BOND_SINCE } from "@/lib/bond";
-import { deleteThread, getThread, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
-import { companionBondOf } from "@/lib/companion-bond";
+import { deleteThread, getThread, listCompanions, openThread, sendMessage, setCompanionModelForTests } from "@/lib/companion";
+import { COMPANION_BONDS_SQL, companionBondOf } from "@/lib/companion-bond";
+import type { Db } from "@/lib/db";
 import { SHOW_BOND_NEVER_FASTER } from "@/lib/companion-prompt";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage } from "@/lib/model";
@@ -188,6 +191,43 @@ describe("in the conversation", () => {
     expect(chip).not.toMatch(/streak|unlock|tokens|buy|daily|evening/i);
     expect(await html(createElement(BondReached, { bond, name: first, attr: "companion-bond" }))).toBe("");
     expect(await html(createElement(BondReached, { bond: { ...bond, reached: true }, name: first, attr: "companion-bond" }))).toContain(`You and ${first} are now acquainted.`);
+  });
+});
+
+describe("on the companions list, as Step in's lists have it", () => {
+  it("marks each one they know with one statement for the whole list, nothing below acquainted, and reads like Step in's", async () => {
+    const me = await admin();
+    // Acquainted with one (a first line), familiar with another (six days), and a third opened but never written to.
+    await put(await thread(me, CAST.id), lines(1, day(2)));
+    const th2 = await thread(me, OTHER.id);
+    for (let d = 2; d <= 7; d++) await put(th2, lines(2, day(d)));
+    await thread(me, HOUSE_CHARACTERS[2].id);
+    // Every statement the list sends, counted: the marks are one, never one a row.
+    const sent: string[] = [];
+    const counting = { ...t.db, query: (sql: string, params?: unknown[]) => (sent.push(sql), t.db.query(sql, params as never)) } as unknown as Db;
+    const { threads, cast } = await listCompanions(counting, me, new Date(), { bonds: true });
+    expect(sent.filter((q) => q === COMPANION_BONDS_SQL)).toHaveLength(1);
+    expect(sent).toHaveLength(3);
+    const markOf = (id: string) => threads.find((c) => c.id === id)?.bond;
+    expect(markOf(CAST.id)).toEqual({ level: 2, name: "Acquainted" });
+    expect(markOf(OTHER.id)).toEqual({ level: 3, name: "Familiar" });
+    expect(markOf(HOUSE_CHARACTERS[2].id)).toBeUndefined();
+    expect(cast.every((c) => !c.bond)).toBe(true);
+    // Without asking (the Chat inbox, the API, MCP), no marks and no extra statement; a guest with no identity, none.
+    sent.length = 0;
+    expect((await listCompanions(counting, me)).threads.every((c) => !c.bond)).toBe(true);
+    expect(sent.includes(COMPANION_BONDS_SQL)).toBe(false);
+    expect((await listCompanions(counting, "", new Date(), { bonds: true })).threads).toEqual([]);
+    expect(sent.includes(COMPANION_BONDS_SQL)).toBe(false);
+    // On the page: the level's name beside theirs in the thread's row, the show's class; Step in's mark is the same one.
+    const page = await html(createElement(CompanionBrowser, { threads, others: [], initial: {} }));
+    expect(page).toContain('<span class="stage-bond-mark" data-bond-level="2" title="How well you two know each other, from the time you&#x27;ve spent together">Acquainted</span>');
+    expect(page).toContain('data-bond-level="3"');
+    expect((page.match(/stage-bond-mark/g) ?? []).length).toBe(2);
+    expect(await html(createElement(BondMarkTag, { mark: null, className: "stage-bond-mark" }))).toBe("");
+    expect(await html(createElement(StepInBondMarkTag, { mark: { level: 2, name: "Acquainted" }, className: "ad-si-face-bond" }))).toBe(
+      '<span class="ad-bond-mark ad-si-face-bond" data-bond-level="2" title="How well you two know each other, from the time you&#x27;ve spent together">Acquainted</span>',
+    );
   });
 });
 
