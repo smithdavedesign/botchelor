@@ -48,6 +48,14 @@ arrives ends with its tokens back.
   any character, the house cast included.
 - Three frames of every clip pass the PG picture check before anything is kept. A check that can't run keeps nothing:
   the take waits, and after fifteen minutes it ends as failed.
+- The model is paid before that check, so the checker is asked first, about the portrait the take is filmed from,
+  before anything is held, charged or queued. Nothing is spent either way:
+  - If it can't answer (its Venice key out of credit or over its spend limit, the service down), no take starts: the
+    owner reads "Audition tapes are paused for the moment…" (`check_down`, 503). Found on 2026-11-29, when the house
+    Venice key was over its limit and a take cost 50¢ and kept nothing.
+  - If it doesn't read the portrait as PG, or as an adult, no take starts and the owner is told to give the character
+    a new portrait (`portrait_not_pg`, 409). A clip of that same picture wouldn't pass, and nothing is filmed from a
+    picture the show's own check turns down.
 - One take at a time a character.
 - The clip shows on the character's page to whoever may see the character, and on the casting board while the character
   is auditioning.
@@ -58,7 +66,7 @@ arrives ends with its tokens back.
 |---|---|
 | The model | 5¢ a second at 480p: **50¢ for ten seconds, $1 for twenty** |
 | The voice sample | under half a cent |
-| The picture check | three calls to the vision model, a fraction of a cent |
+| The picture check | four calls to the vision model (one about the portrait before filming, three about the clip), a fraction of a cent |
 | To the person | their **first tape free** (ten seconds); after that **2 tokens** for ten seconds and **4 tokens** for twenty (a pack is 5 tokens for $4, so $1.60 and $3.20) |
 
 Two ceilings in dollars for each pool, held before a take is queued and settled to what it cost:

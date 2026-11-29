@@ -340,6 +340,48 @@ describe("filming a tape", () => {
     expect((await tapeState(t.db, me.uid, me.id))?.free).toBe(true);
   });
 
+  it("isn't filmed while the picture check can't answer: nothing is queued, held or charged", async () => {
+    const me = await creator();
+    const job = fal();
+    await tokens(me.uid, 5);
+    checkSays("CLOTHED", { down: true });
+    for (const seconds of [10, 20] as const) {
+      const r = await start(me, { seconds });
+      expect(r).toMatchObject({ ok: false, status: 503, error: "check_down" });
+      expect(!r.ok && r.message).toContain("Nothing was charged");
+    }
+    expect(job.submitted).toHaveLength(0);
+    expect((await t.db.query(`select 1 from audition_tapes`)).rows).toHaveLength(0);
+    const spent = await tapeSpent(t.db);
+    expect(spent.free).toMatchObject({ today: 0, items: 0 });
+    expect(spent.paid).toMatchObject({ today: 0, items: 0 });
+    expect(await tokensUsed(me.uid)).toBe(0);
+    expect((await tapeState(t.db, me.uid, me.id))?.free).toBe(true);
+    // Nor does it count against the connection's free takes: that limit isn't even asked.
+    let asked = 0;
+    const limited = { userId: me.uid, overFreeLimit: async () => (asked += 1) > 0 };
+    expect(await startTape(t.db, limited, me.id, { seconds: 10 }, BASE_URL)).toMatchObject({ ok: false, error: "check_down" });
+    expect(asked).toBe(0);
+    // The check is back: it films.
+    checkSays("CLOTHED");
+    expect((await start(me)).ok).toBe(true);
+    expect(job.submitted).toHaveLength(1);
+  });
+
+  it("isn't filmed from a portrait the picture check doesn't read as PG, or as an adult", async () => {
+    const me = await creator();
+    const job = fal();
+    for (const [clothing, age] of [["REVEALING", "ADULTS"], ["SWIMWEAR", "ADULTS"], ["NUDITY", "ADULTS"], ["CLOTHED", "MINOR"], ["CLOTHED", "UNSURE"]] as const) {
+      checkSays(clothing, { age });
+      const r = await start(me);
+      expect(r).toMatchObject({ ok: false, status: 409, error: "portrait_not_pg" });
+      expect(!r.ok && r.message).toContain("Give them a new portrait");
+    }
+    expect(job.submitted).toHaveLength(0);
+    expect((await tapeSpent(t.db)).free).toMatchObject({ today: 0, items: 0 });
+    expect((await tapeState(t.db, me.uid, me.id))?.free).toBe(true);
+  });
+
   it("cancels a take the model never finishes", async () => {
     const me = await creator();
     const job = fal();

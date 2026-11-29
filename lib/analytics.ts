@@ -33,7 +33,7 @@ export type AnalyticsEvent =
   | "audition_posted" // an owner pasted where they posted their audition tape (lib/auditions.ts setAuditionPost)
   | "tape_started" // an owner asked for an audition tape of their character: `seconds`, `free`, `own_words` (lib/audition-tape.ts)
   | "tape_ready" // an audition tape came through and was kept: `seconds`, `free` (lib/audition-tape.ts)
-  | "tape_failed" // an audition tape didn't come through: `why` is failed or refused (lib/audition-tape.ts)
+  | "tape_failed" // an audition tape didn't come through: `why` is failed, refused, or check_down (never started: the picture check couldn't answer) (lib/audition-tape.ts)
   | "cast_date_booked" // the weekly earned slot was spent on a date with a season cast member (lib/cast-date.ts)
   | "life_date_booked" // the house took an owned character out with a cast member, house-paid (lib/character-life.ts)
   | "casting_date" // a person's new character walked on: its first date went to the season's lead (lib/casting.ts)

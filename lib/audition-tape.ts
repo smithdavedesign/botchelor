@@ -261,6 +261,22 @@ export async function startTape(
   // its owner can press the button again.
   const going = (await db.query<{ id: string }>(`select id from audition_tapes where character_id = $1 and status = 'making'`, [characterId])).rows[0];
   if (going) return fail(409, "tape_in_progress", `${c.name}'s tape is still being filmed. It takes a few minutes.`);
+  // Every take ends at the picture check (collectTape), and the model is paid before it. So the checker is asked first,
+  // about the portrait the take is filmed from, before anything is held, charged or queued:
+  // - it can't answer (its key out of credit or over its limit, the service down): a take would cost its price and keep
+  //   nothing, so none starts until it's back;
+  // - it doesn't read the portrait as PG (or as an adult): a clip of that same picture wouldn't pass either, and nothing
+  //   is filmed from a picture the show's own check turns down.
+  const portrait = await checkRating(db, face);
+  if (!portrait.ok && !portrait.checked) {
+    console.error(`[audition-tape] not filming ${characterId}: ${portrait.reason}`);
+    track("tape_failed", { why: "check_down" });
+    return fail(503, "check_down", "Audition tapes are paused for the moment: the picture check every tape goes through isn't answering. Nothing was charged. Try again later.");
+  }
+  if (!portrait.ok || portrait.rating !== "pg") {
+    console.error(`[audition-tape] not filming ${characterId}: its portrait, ${portrait.ok ? `rated ${portrait.rating}` : portrait.reason}`);
+    return fail(409, "portrait_not_pg", `${c.name}'s portrait didn't pass the picture check every tape goes through, and a tape is filmed from that portrait. Give them a new portrait, then film it. Nothing was charged.`);
+  }
 
   const free = !admin && seconds === 10 && !(await freeTapeUsed(db, who.userId));
   const tokens = admin || free ? 0 : TAPE_TOKENS[seconds];
