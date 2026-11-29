@@ -54,7 +54,7 @@ html:has(.photo-viewer[open]) body {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--on-photo) 14%, transparent);
   color: var(--on-photo);
-  font-size: 1.75rem;
+  font-size: var(--text-2xl);
   line-height: 1;
   cursor: pointer;
 }
