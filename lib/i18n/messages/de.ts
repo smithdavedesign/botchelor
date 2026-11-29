@@ -2279,7 +2279,10 @@ const catalog: Catalog = {
     "{n} pictures of the moment a month": "{n} Bilder vom Moment im Monat",
     "Pictures of the moment": "Bilder vom Moment",
     "tap 📷 under their newest reply for a picture of them right then": "tippe auf 📷 unter der neuesten Antwort für ein Bild von genau diesem Moment",
-    "save your Character.AI characters": "deine Character.AI-Charaktere sichern"
+    "save your Character.AI characters": "deine Character.AI-Charaktere sichern",
+    "Meet the suitors": "Lerne die Kandidaten kennen",
+    "Dates {name} from the 1st": "Datet {name} ab dem 1.",
+    "Audition for a place →": "Sprich für einen Platz vor →"
   }
 };
 

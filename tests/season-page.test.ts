@@ -284,6 +284,23 @@ describe("the page (app/seasons/[slug])", () => {
     expect(html).not.toMatch(/\d (AM|PM) [A-Z]{2,4}\b/);
   });
 
+  it("preseason with the producers' picks in: the suitors by name, not the open call", async () => {
+    await botchelorDecember();
+    const { setSuitorPicks } = await import("@/lib/season-cast");
+    const { suitorPronouns } = await import("@/lib/season-format");
+    const theirs = suitorPronouns(HOUSE_CHARACTERS[0].pronouns ?? null);
+    for (const [id, name] of [["pick-ana", "Ana Pick"], ["pick-bo", "Bo Pick"]]) {
+      await person(id, name);
+      await t.db.query(`update characters set pronouns = $2 where id = $1`, [id, theirs]);
+    }
+    await setSuitorPicks(t.db, SEASON, ["pick-ana", "pick-bo"]);
+    const html = htmlOf(await page("december-2026", NOV(20)));
+    expect(html).toContain("Meet the suitors");
+    expect(html).toContain("Ana Pick");
+    expect(html).toContain("Bo Pick");
+    expect(html).not.toContain("Casting is open");
+  });
+
   it("hides the starters' box when nothing qualifies", async () => {
     await botchelorDecember();
     const html = htmlOf(await page("december-2026", NOV(20)));

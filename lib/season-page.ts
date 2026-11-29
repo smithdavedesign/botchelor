@@ -355,6 +355,8 @@ export type SeasonCasting = {
   auditions: AuditionCard[] | null;
   /** How many have applied in all. */
   total: number;
+  /** The suitors the 1st will cast once the producers have picked any (lib/season-cast.ts suitorQueue), else []. */
+  cast: SuitorCard[];
 };
 
 export type SeasonLiveData = {
@@ -389,14 +391,21 @@ export type SeasonLiveData = {
  * stored cast). A part that fails to load is left out, never the page.
  */
 export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPagePhase, def: SeasonFormatDef, now: Date = new Date(), env: Env = process.env): Promise<SeasonLiveData> {
-  const [lead, pool, board, suitors, next, previously, tea] = await Promise.all([
-    seasonLead(db, seasonId).catch(() => null),
+  const leadRead = seasonLead(db, seasonId).catch(() => null);
+  // Preseason with the producers' picks in: the suitors as the 1st will cast them, read once the lead is known.
+  const castRead =
+    phase === "preseason"
+      ? leadRead.then((l) => (l ? preseasonSuitors(db, seasonId, l.id, suitorPlaces(def)) : [])).catch(() => [] as PosterFace[])
+      : Promise.resolve([] as PosterFace[]);
+  const [lead, pool, board, suitors, next, previously, tea, cast] = await Promise.all([
+    leadRead,
     starterPool(db, seasonId).catch(() => [] as Starter[]),
     phase === "preseason" ? castingBoard(db, null, now).catch(() => null) : null,
     phase === "season" ? seasonSuitors(db, seasonId).catch(() => [] as SuitorCard[]) : null,
     nextPremiere(db, now, env).catch(() => null),
     phase === "season" ? seasonPreviously(db, seasonId, now, env).catch(() => null) : null,
     phase === "season" ? teaBoard(db, seasonId, now, env).catch(() => [] as TeaItem[]) : ([] as TeaItem[]),
+    castRead,
   ]);
   const premiere = next && next.season_id === seasonId ? next : null;
   const places = suitorPlaces(def);
@@ -411,7 +420,15 @@ export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPage
     arc: phase === "season" ? seasonArc(now, def) : null,
     lead,
     starters: pickStarters(pool),
-    casting: phase === "preseason" ? { places, auditions: auditions ? auditions.slice(0, places) : null, total: auditions?.length ?? 0 } : null,
+    casting:
+      phase === "preseason"
+        ? {
+            places,
+            auditions: auditions ? auditions.slice(0, places) : null,
+            total: auditions?.length ?? 0,
+            cast: cast.map((f) => ({ ...f, state: "in" as const, went_home_on: null, by: null })),
+          }
+        : null,
     suitors,
     schedule: seasonSchedule(def, seasonId, phase, lead?.short ?? null, now, env, premiere),
     contrast: formatContrast(def, month),
