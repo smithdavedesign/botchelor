@@ -229,8 +229,11 @@ async function pickLeadCast(db: Db, season: string, rule: { places: number; suit
 /** The pronouns `lead`'s suitors must have (lib/season-format.ts suitorPronouns), from the lead's sheet. */
 export async function leadSuitorPronouns(db: Db, lead: string): Promise<"she/her" | "he/him" | null> {
   const { suitorPronouns } = await import("./season-format");
+  // A house lead's pronouns are curated with the roster (lib/house.ts): no query for those.
+  const house = HOUSE_CHARACTERS.find((c) => c.id === lead)?.pronouns;
+  if (house) return suitorPronouns(house);
   const row = (await db.query<{ pronouns: string | null }>(`select pronouns from characters where id = $1`, [lead])).rows[0];
-  return suitorPronouns(row?.pronouns ?? HOUSE_CHARACTERS.find((c) => c.id === lead)?.pronouns ?? null);
+  return suitorPronouns(row?.pronouns ?? null);
 }
 
 /**

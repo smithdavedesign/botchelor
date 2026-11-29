@@ -83,9 +83,8 @@ async function theirAuditions(db: Db, userId: string, season: string): Promise<{
 async function auditionSuitorPronouns(db: Db, now: Date): Promise<string | null> {
   const season = auditionSeasonId(now);
   const [{ seasonFormatSlug }, { seasonFormat }, { leadOverride, leadSuitorPronouns }] = await Promise.all([import("./season-format-store"), import("./season-format"), import("./season-cast")]);
-  if (!seasonFormat(await seasonFormatSlug(db, season)).lead) return null;
-  const lead = await leadOverride(db, season);
-  return lead ? leadSuitorPronouns(db, lead) : null;
+  const [slug, lead] = await Promise.all([seasonFormatSlug(db, season), leadOverride(db, season)]);
+  return seasonFormat(slug).lead && lead ? leadSuitorPronouns(db, lead) : null;
 }
 
 function blocksOf(c: Row | null, userId: string, signedIn: boolean, theirs: readonly { character_id: string; status: AuditionStatus }[], suitors: string | null = null): AuditionBlock[] {
@@ -112,10 +111,17 @@ export async function auditionBlocks(
   characterId: string,
   now: Date = new Date(),
 ): Promise<AuditionBlock[]> {
+  // Next season's suitors' side starts now and runs beside the character's reads, so it adds no round trip
+  // (tests/perf-pages.test.ts).
+  const suitorSide = auditionSuitorPronouns(db, now).catch(() => null);
   const c = await load(db, characterId);
   if (!c || c.owner_id !== auth.userId || c.owner_id === DELETED_OWNER || c.is_house || c.created_via !== "web") return blocksOf(c, auth.userId, false, []);
-  const signedIn = auth.authenticated && (await hasAccount(db, auth.userId));
-  return blocksOf(c, auth.userId, signedIn, await theirAuditions(db, auth.userId, auditionSeasonId(now)), await auditionSuitorPronouns(db, now).catch(() => null));
+  const [signedIn, theirs, suitors] = await Promise.all([
+    auth.authenticated ? hasAccount(db, auth.userId) : Promise.resolve(false),
+    theirAuditions(db, auth.userId, auditionSeasonId(now)),
+    suitorSide,
+  ]);
+  return blocksOf(c, auth.userId, signedIn, theirs, suitors);
 }
 
 /** One of a person's characters as /casting's slot picker shows it: who, and what stands in its way (none: it can apply). */
