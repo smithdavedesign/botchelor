@@ -22,6 +22,7 @@ vi.mock("next/navigation", async (original) => ({
 import { renderToStaticMarkup } from "react-dom/server";
 import RootLayout, { metadata as rootMetadata } from "@/app/layout";
 import ShipPage, { generateMetadata as shipMetadata } from "@/app/ship/[a]/[b]/page";
+import { generateMetadata as characterMetadata } from "@/app/characters/[id]/page";
 import { ALTERNATIVES } from "@/lib/alternatives";
 import { shareDescription } from "@/lib/episode-share";
 import { characterJsonLd, DESCRIPTION_MAX, fitDescription, pageMetadata, SITE_FEEDS, SITE_TITLE, toolJsonLd } from "@/lib/seo";
@@ -126,6 +127,18 @@ describe("titles that say what people search for", () => {
     const date = shareDescription(["Mira Quell", "Rafe Calloway"], `A night market ${"with one more lantern ".repeat(8)}and a fortune teller.`, false, DESCRIPTION_MAX);
     expect(date.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     expect(date).toMatch(/^Mira Quell meets Rafe Calloway\. A night market .*… Guess how it ends before the finale airs, for free points\.$/);
+  });
+});
+
+describe("a character's share tags", () => {
+  it("name the canonical address as og:url, and keep the card drawn beside the page", async () => {
+    const m = await characterMetadata({ params: Promise.resolve({ id: "house-sable" }) } as never);
+    expect(m.alternates?.canonical).toBe("/characters/house-sable");
+    const og = m.openGraph as { url?: string; siteName?: string; images?: unknown };
+    expect(og.url).toBe(m.alternates?.canonical);
+    expect(og.siteName).toBe("Botchelor");
+    // No image named here: Next uses ./opengraph-image only when the page's openGraph has no images key.
+    expect(Object.hasOwn(og, "images")).toBe(false);
   });
 });
 

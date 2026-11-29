@@ -1264,6 +1264,8 @@ const catalog: Catalog = {
     "Said and agreed": "Yang dikatakan dan disepakati",
     "Within reach": "Dalam jangkauan",
     "How well you two know each other, from the time you've spent together": "Seberapa dekat kalian berdua, dari waktu yang kalian habiskan bersama",
+    "Saving your Character.AI characters first? {guide}.": "Mau menyimpan karakter Character.AI-mu dulu? {guide}.",
+    "How to save them and your chats": "Cara menyimpannya beserta obrolanmu",
     "Only its owner can put a character up for the cast.": "Hanya pemiliknya yang bisa mengajukan karakter untuk pemeran.",
     "House characters are cast by the show.": "Karakter rumah dipilih oleh acara.",
     "Only characters people make on the site can audition (not ones an agent made).": "Hanya karakter buatan orang di situs yang bisa ikut audisi (bukan buatan agen).",
@@ -2276,7 +2278,8 @@ const catalog: Catalog = {
     "How it ended": "Bagaimana akhirnya",
     "{n} pictures of the moment a month": "{n} foto momen sebulan",
     "Pictures of the moment": "Foto momen",
-    "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu"
+    "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu",
+    "save your Character.AI characters": "simpan karakter Character.AI-mu"
   }
 };
 

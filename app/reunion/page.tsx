@@ -31,7 +31,7 @@ import { forViewer, shared } from "@/lib/shared-cache";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "The season so far: this season's awards, couples and confessionals · Botchelor",
+  title: "The season so far: awards, couples and confessionals · Botchelor",
   description: "The cast back under the lights: this season's awards, where every couple stands, and the confessionals their creators chose to share.",
   path: "/reunion",
 });
