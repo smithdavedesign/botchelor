@@ -125,6 +125,8 @@ import { IDENTITY_VIEW_IDS, identityPrice, identityViewPrompt, pickView, type Id
 import { askRatio, ratioOf, ratiosFor, type FormatId } from "../studio/formats";
 import { fitRatio } from "../media-tools/image";
 import { escapeRegExp } from "../text";
+import { soft } from "../soft";
+import { ensurePortraitFace } from "./portrait-face";
 
 /* ------------------------------------------------- who may ------------------------------------------------- */
 
@@ -633,6 +635,8 @@ export async function collectShoots(db: Db, viewer: string): Promise<void> {
 
 /** The face they keep, made first if they have none (a baseline, as everywhere), as a link the edit model can fetch. */
 async function faceLink(db: Db, viewer: string, c: Character, baseUrl: string): Promise<string | StudioFail> {
+  // Their show portrait, as it is, is the face they keep unless they picked another (lib/adult/portrait-face.ts).
+  await ensurePortraitFace(db, viewer, c).catch(soft("portrait_face_failed"));
   let face = await faceReferenceId(db, viewer, c.id);
   if (!face) {
     try {
@@ -2079,6 +2083,8 @@ export async function studioState(db: Db, viewer: string, characterId: string): 
   await collectShoots(db, viewer).catch((err) => console.log(JSON.stringify({ event: "studio_shoot_collect_failed", detail: err instanceof Error ? err.message.slice(0, 200) : "error" })));
   const keys = await adultKeys(db);
   const checker = await checkReady(db);
+  // Their show portrait as the face (lib/adult/portrait-face.ts): kept, and picked when none is, before the face is read.
+  await ensurePortraitFace(db, viewer, c).catch(soft("portrait_face_failed"));
   const identity = await identityOf(db, viewer, c.id);
   const mine = c.ownerId === viewer || (admin && (c.house || (await isShowsOwn(db, c.id))));
   const [places, gallery, shootRows, tokens, left, upscalesLeft, partners, shareTo, ownRow, usable] = await Promise.all([

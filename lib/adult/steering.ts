@@ -186,10 +186,14 @@ export async function faceReferenceId(db: Db, viewerId: string, characterId: str
     `select i.id from adult_images i
       left join adult_media_thumbs r on r.media_id = i.id and r.owner_id = $1
       where i.character_id = $2 and i.character_b is null and i.kind = 'baseline' and i.status = 'ready'${onlyNude}
+        and not (coalesce(i.provider, '') = 'portrait' and i.superseded_by is not null)
       order by (coalesce(r.rating, 0) < 0),
                ${nudeSql("i")},
+               -- Their show portrait itself, the viewer's copy (lib/adult/portrait-face.ts): the face they have (2026-11-29).
+               ((i.owner_id = $1) and coalesce(i.provider, '') = 'portrait') desc,
                ((i.owner_id = $1) and coalesce(r.rating, 0) > 0) desc,
                (i.owner_id = $1) desc,
+               (coalesce(i.provider, '') = 'portrait') desc,
                exists (select 1 from admins a where a.user_id = i.owner_id) desc,
                i.created_at desc
       limit 1`,
