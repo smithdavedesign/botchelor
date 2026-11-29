@@ -1294,6 +1294,8 @@ const catalog: Catalog = {
     "{n} PR": "{n} PR",
     "{n} PRs": "{n} PR",
     "Ep {n}": "Ep {n}",
+    "Saving your Character.AI characters first? {guide}.": "Mau menyimpan karakter Character.AI-mu dulu? {guide}.",
+    "How to save them and your chats": "Cara menyimpannya beserta obrolanmu",
     "Only its owner can put a character up for the cast.": "Hanya pemiliknya yang bisa mengajukan karakter untuk pemeran.",
     "House characters are cast by the show.": "Karakter rumah dipilih oleh acara.",
     "Only characters people make on the site can audition (not ones an agent made).": "Hanya karakter buatan orang di situs yang bisa ikut audisi (bukan buatan agen).",
@@ -2514,7 +2516,8 @@ const catalog: Catalog = {
     "Every season, with a countdown": "Setiap musim, dengan hitung mundur",
     "One character's whole social world": "Seluruh dunia sosial satu karakter",
     "A blind-date show where nobody steers": "Acara kencan buta yang tak bisa diarahkan siapa pun",
-    "A place name generator for stories": "Generator nama tempat untuk cerita"
+    "A place name generator for stories": "Generator nama tempat untuk cerita",
+    "save your Character.AI characters": "simpan karakter Character.AI-mu"
   }
 };
 

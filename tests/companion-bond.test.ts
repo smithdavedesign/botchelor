@@ -257,4 +257,31 @@ describe("Step in adds the show's time with the same character, one way", () => 
     const code = (f: string) => readFileSync(`${__dirname}/../${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     for (const f of ["lib/companion-bond.ts", "lib/bond.ts", "app/stage/Bond.tsx"]) expect(code(f), f).not.toMatch(/adult_|lib\/adult|\.\/adult/);
   });
+
+  it("a day spent in both is one day in Step in, held to one day's worth: one evening never adds two levels there (David, 2026-11-28: \"cap it\")", async () => {
+    const me = await admin();
+    const th = await thread(me);
+    // A full evening on the show: a day (10), its 24 lines (6), the conversation and a scene started (2 + 2).
+    await put(th, [...lines(30, day(2)), { role: "system", at: day(2), marker: "scene" }]);
+    expect((await companionBondOf(t.db, me, CAST.id, { lift: false })).bond.points).toBe(20);
+    // The same evening in Step in too: another 30 lines in two scenes.
+    for (const n of [15, 15]) {
+      const scene = randomUUID();
+      await t.db.query(`insert into adult_step_in_scenes (id, owner_id, character_id, place) values ($1, $2, $3, 'venue:home')`, [scene, me, CAST.id]);
+      for (let i = 0; i < n; i++) {
+        await t.db.query(`insert into adult_step_in_messages (id, scene_id, owner_id, role, text, created_at) values ($1, $2, $3, 'viewer', 'hello', $4)`, [randomUUID(), scene, me, new Date(day(2, 21).getTime() + i * 1000).toISOString()]);
+      }
+    }
+    // Added whole that was 40, two days' worth; merged it's one day, the 24 lines and two scenes shared: still 20.
+    const one = (await bondOf(t.db, me, CAST.id, { lift: false })).bond;
+    expect(one.points).toBe(BOND_WORTH.day + BOND_WORTH.linesADay / BOND_WORTH.linesToAPoint + BOND_WORTH.scene * BOND_WORTH.scenesADay);
+    expect(one.since).toMatchObject({ days: 1, lines: 30, scenes: 2, showDays: 1 });
+    // The next evening in Step in alone adds a day of its own.
+    const scene = randomUUID();
+    await t.db.query(`insert into adult_step_in_scenes (id, owner_id, character_id, place) values ($1, $2, $3, 'venue:home')`, [scene, me, CAST.id]);
+    await t.db.query(`insert into adult_step_in_messages (id, scene_id, owner_id, role, text, created_at) values ($1, $2, $3, 'viewer', 'hello', $4)`, [randomUUID(), scene, me, day(3).toISOString()]);
+    expect((await bondOf(t.db, me, CAST.id, { lift: false })).bond.points).toBe(20 + BOND_WORTH.day + BOND_WORTH.scene);
+    // And the show's own level is never more than Step in's.
+    expect((await companionBondOf(t.db, me, CAST.id, { lift: false })).bond.points).toBe(20);
+  });
 });

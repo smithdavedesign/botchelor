@@ -2372,6 +2372,8 @@ alter table mcp_sessions add column if not exists id_noted_at timestamptz;
 -- #437: a keyed hash of the address a session's initialize came from (lib/limits.ts visitorKey, never the address), so a
 -- probe initialize and the real one from the same client can share one agent_id (lib/mcp.ts reusableAgent).
 alter table mcp_sessions add column if not exists visitor text;
+-- The agents behind one address, for that address's share of the agents' daily dates (lib/dating.ts agentDatesToday).
+create index if not exists mcp_sessions_visitor_idx on mcp_sessions (visitor) where visitor is not null;
 -- Simulated-visitor ratings (lib/real-metrics.ts), next to the real numbers on /admin/analytics. The loop runs on the
 -- developer's Mac, so scripts/loop/post-ratings.mjs posts each run's averages here (POST /api/admin/sim-ratings).
 create table if not exists sim_ratings (

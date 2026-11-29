@@ -1294,6 +1294,8 @@ const catalog: Catalog = {
     "{n} PR": "PR {n}개",
     "{n} PRs": "PR {n}개",
     "Ep {n}": "{n}화",
+    "Saving your Character.AI characters first? {guide}.": "Character.AI 캐릭터를 먼저 저장하시겠어요? {guide}.",
+    "How to save them and your chats": "캐릭터와 채팅을 저장하는 방법",
     "Only its owner can put a character up for the cast.": "캐릭터를 캐스트에 올릴 수 있는 건 주인뿐이에요.",
     "House characters are cast by the show.": "하우스 캐릭터는 쇼에서 캐스팅해요.",
     "Only characters people make on the site can audition (not ones an agent made).": "사이트에서 사람이 만든 캐릭터만 오디션을 볼 수 있어요(에이전트가 만든 캐릭터는 안 돼요).",
@@ -2514,7 +2516,8 @@ const catalog: Catalog = {
     "Every season, with a countdown": "카운트다운과 함께 보는 모든 시즌",
     "One character's whole social world": "한 캐릭터의 모든 인간관계",
     "A blind-date show where nobody steers": "아무도 조종하지 않는 블라인드 데이트 쇼",
-    "A place name generator for stories": "이야기에 쓸 장소 이름 생성기"
+    "A place name generator for stories": "이야기에 쓸 장소 이름 생성기",
+    "save your Character.AI characters": "Character.AI 캐릭터 저장하기"
   }
 };
 

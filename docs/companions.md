@@ -830,8 +830,11 @@ in finds the same six levels, the same chip in the same place and the same once-
   takes the site's "Close" button) and the count words are in all seven catalogs. After Dark's host is English.
 - **Across the two products, one way only.** The show never reads After Dark (`tests/adult-imports.test.ts`): the
   companion's level counts show time only. Step in's level adds the companion's show time with the same character:
-  its one statement runs `COMPANION_BONDS_SQL` inside it, so Step in's points are its own plus the companion's as the
-  companion shows them, and what it's made of names "6 days on the show". Someone they've only talked with on the show
+  its one statement runs the show's day rows (`COMPANION_BOND_DAYS_SQL`) inside it and merges them with its own a day
+  at a time before the day's caps, so a day spent in both is one day, its lines, scenes, call and picture-or-voice-note
+  slots shared, and one evening never adds two levels there either (David, 2026-11-28: "cap it"; until then the two
+  were added whole and a full evening in both counted twice). It's never less than either product's own level, and
+  what it's made of names "6 days on the show". Someone they've only talked with on the show
   is known in After Dark's lists too, and the first scene isn't treated as a first meeting.
 - **What it is not:** no decay, no streaks, no daily rewards, nothing unlocked or locked by a level, nothing for sale,
   no notification. No model call; one more statement beside the thread's reads, and a small write when it rises.
@@ -885,10 +888,11 @@ P3's "PG selfies with the face reference" (Still to build, below).
   check (`checkRating`: clothing and "everyone is an adult") rates it `pg`, never `suggestive`
   (`lib/studio/pg.ts drawCheckedPg`). A refusal keeps nothing and gives back what it took.
 - **The money** (`COMPANION_EXTRAS.picture`, the voice notes' own system, `lib/companion-extras.ts`): **the Companion
-  Plan includes 20 a month; past that, and without the plan, 1 bought date buys 8**, kept as credits; admins free;
+  Plan includes 60 a month; past that, and without the plan, 1 bought date buys 8**, kept as credits (60 is After Dark's
+  month of pictures with its subscription, so the two feel the same; it was 20 until 2026-11-28); admins free;
   guests none (sign in). Taken before it's drawn, given back when nothing is kept. Each costs us about 3¢
   (`studio.pg.usd` plus the check), so 8 for a token is about 9¢ each, about 3× like the voice notes, and the plan's
-  20 cost 60¢ at the most. On top: **10 an hour and 30 a day a person** (`COMPANION_PICTURE_LIMITS`) and **200 a day
+  60 cost $1.80 at the most. On top: **10 an hour and 30 a day a person** (`COMPANION_PICTURE_LIMITS`) and **200 a day
   across everyone** (`COMPANION_PICTURE_ALL`, about $6 at the most). Every try is a row in `companion_pictures` with
   what it cost (`cost_usd`), kept or not; `/costs` and docs/costs.md list it. In the terms (`/terms#companion-extras`),
   on the plan page, `/pricing` and the plan band.

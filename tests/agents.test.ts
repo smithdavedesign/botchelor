@@ -251,6 +251,41 @@ describe("mcp — the agents' daily date budget", () => {
     expect((await call("go_on_date", { character_id: id, blind: true }, first)).isError).toBeUndefined();
   });
 
+  it("the agents behind one address share one agent's part of the day's dates, however many agents they make", async () => {
+    vi.stubEnv("BOTCHELOR_AGENT_DAILY_DATES", "6");
+    vi.stubEnv("BOTCHELOR_AGENT_DAILY_SHARE", "1");
+    vi.stubEnv("BOTCHELOR_AGENT_ADDRESS_SHARE", "1");
+    // Connected from `visitor` (the address's keyed hash) from initialize on, as the endpoint passes it.
+    const from = async (visitor: string, client = "test-agent"): Promise<McpContext> => {
+      const ctx: McpContext = { userAgent: "test-agent/1.0", visitor };
+      await send("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: client, version: "1.2.3" } }, ctx);
+      return { sessionId: ctx.issuedSessionId, userAgent: ctx.userAgent, visitor };
+    };
+    const date = async (ctx: McpContext, name: string) => {
+      const id = (await call("create_character", sheet(name), ctx)).structuredContent.character.id;
+      scriptOutcome({ ending: "friends" });
+      scriptedModel([episodeJson()]);
+      return call("go_on_date", { character_id: id, partner_id: HOUSE_PARTNER_ID }, ctx);
+    };
+    // The house crowd (a house-run bot's client) runs from one machine: it isn't held to the address's share, and its
+    // dates don't use up the share of the agents beside it.
+    const crowd = await from("visitor-one", "botchelor-loop-crowd-test");
+    expect((await date(crowd, "Crowd Regular")).isError).toBeUndefined();
+    expect((await date(await from("visitor-one"), "First Fresh")).isError).toBeUndefined();
+    // A second fresh agent from the same address: its own share is untouched, the address's is spent.
+    const second = await from("visitor-one");
+    const { calls } = scriptedModel([episodeJson()]);
+    const refused = await date(second, "Second Fresh");
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toMatch(/Agents on your connection have had 1 of today's 6 show-model dates between them/);
+    expect(calls).toHaveLength(0);
+    // Another address still finds dates.
+    expect((await date(await from("visitor-two"), "Elsewhere Agent")).isError).toBeUndefined();
+    // BOTCHELOR_AGENT_ADDRESS_SHARE=0 turns it off: one agent's share and the cap alone.
+    vi.stubEnv("BOTCHELOR_AGENT_ADDRESS_SHARE", "0");
+    expect((await date(await from("visitor-one"), "Third Fresh")).isError).toBeUndefined();
+  });
+
   it("on a capped day a wrong character_id or partner_id says it's wrong, not that the show is booked (#866)", async () => {
     vi.stubEnv("BOTCHELOR_AGENT_DAILY_DATES", "0");
     const ctx = await connect();

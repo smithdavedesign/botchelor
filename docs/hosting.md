@@ -414,6 +414,12 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
   "[email protected]" instead of the address).
 - Always Use HTTPS is off: DigitalOcean's edge already moves `http://` to `https://`, and the www rule handles both.
 
+**The apps' own platform addresses** (`*.ondigitalocean.app`) reach them with no Cloudflare in front. Their pages move to
+the real domain (proxy.ts), and their API answers `421 wrong_host` there, naming the real address (lib/http.ts
+`platformHostRefusal`), except `/api/health` (DigitalOcean's health check) and the admin's `/api/admin/request-ip`.
+`PLATFORM_HOST_API=1` lets the API answer there again. `staging` is DNS only, so it reaches the show without Cloudflare
+too: proxying it (or removing it) is a DNS change in Cloudflare's dashboard.
+
 At DigitalOcean the show app lists `botchelor.com` (primary), `www.botchelor.com` and `staging.botchelor.com`, all as
 "you manage your domain" (no zone): DigitalOcean's own DNS zone for botchelor.com is no longer used. The `edge` test name
 was removed from the app on 2026-10-31.

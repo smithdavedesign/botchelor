@@ -35,6 +35,7 @@ import { userIdFromCookieStore } from "@/lib/http";
 import { ownedSkus } from "@/lib/payments";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { cleanRef } from "@/lib/waitlist";
+import { CAI_GUIDE_PATH, caiGuideOn } from "@/lib/cai-guide";
 import { IMPORT_CAI_PATH } from "@/lib/import-character";
 import { ALTERNATIVES, alternativePath } from "@/lib/alternatives";
 import { FREE_TOOLS } from "@/lib/tools";
@@ -637,6 +638,12 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               <li>
                 <IntentLink href="/import">{t("import your character")}</IntentLink>
               </li>
+              {/* The Character.AI guide (lib/cai-guide.ts), a search landing linked from one other page until this one. */}
+              {caiGuideOn() && (
+                <li>
+                  <IntentLink href={CAI_GUIDE_PATH}>{t("save your Character.AI characters")}</IntentLink>
+                </li>
+              )}
             </ul>
           </div>
           <div className="home-more-group">

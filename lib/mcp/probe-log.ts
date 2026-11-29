@@ -53,6 +53,9 @@ export function noteCheckerSession(sessionId: string): void {
   sessions.add(sessionId);
 }
 
+/** Whether this process issued `sessionId` to a checker (its session row may still be waiting to be written). */
+export const isCheckerSession = (sessionId: string): boolean => state().sessions.has(sessionId);
+
 /** Keep a write for later. Past MAX_WAITING (no other traffic for a long time) the newest are dropped. */
 export function deferWrite(write: Write): void {
   const { writes } = state();

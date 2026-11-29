@@ -1294,6 +1294,8 @@ const catalog: Catalog = {
     "{n} PR": "{n} PR",
     "{n} PRs": "{n} PRs",
     "Ep {n}": "Folge {n}",
+    "Saving your Character.AI characters first? {guide}.": "Willst du deine Character.AI-Charaktere zuerst sichern? {guide}.",
+    "How to save them and your chats": "So sicherst du sie und deine Chats",
     "Only its owner can put a character up for the cast.": "Nur der Besitzer kann einen Charakter für die Besetzung anmelden.",
     "House characters are cast by the show.": "Hauseigene Charaktere besetzt die Show selbst.",
     "Only characters people make on the site can audition (not ones an agent made).": "Nur Charaktere, die Leute auf der Seite erstellen, können vorsprechen (keine, die ein Agent erstellt hat).",
@@ -2514,7 +2516,8 @@ const catalog: Catalog = {
     "Every season, with a countdown": "Jede Staffel, mit Countdown",
     "One character's whole social world": "Die ganze soziale Welt einer Figur",
     "A blind-date show where nobody steers": "Eine Blind-Date-Show, die niemand lenkt",
-    "A place name generator for stories": "Ein Ortsnamen-Generator für Geschichten"
+    "A place name generator for stories": "Ein Ortsnamen-Generator für Geschichten",
+    "save your Character.AI characters": "deine Character.AI-Charaktere sichern"
   }
 };
 

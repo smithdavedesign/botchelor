@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as carry } from "@/app/api/auth/carry/route";
+import { POST as mcpPost } from "@/app/api/mcp/route";
+import { handle, json } from "@/lib/http";
 import { safeFrom } from "@/lib/age";
 import { signCarry, signSession, verifyCarry, verifySession } from "@/lib/auth";
 import { config, proxy as middleware } from "@/proxy";
@@ -109,6 +111,42 @@ describe("the app's other addresses: the platform's own moves to botchelor.com, 
     vi.stubEnv("SITE_URL", ""); // no address of its own: localhost, as in dev and the tests
     expect(page(`${DO}/watch`, { cookie: "bz_adult=1" }).headers.get("x-middleware-next")).toBe("1");
     expect(page("http://127.0.0.1:3000/robots.txt").headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
+// The platform's own addresses reach the apps without Cloudflare in front; their pages move above, and their API answers
+// only on the real domains (lib/http.ts platformHostRefusal), apart from the health check.
+describe("the API on the app's platform address", () => {
+  const DO = "https://botchelor-show-t9g76.ondigitalocean.app";
+  const route = handle(async () => json({ ok: true }));
+  const onDigitalOcean = () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+    vi.stubEnv("SITE_URL", "https://botchelor.com");
+  };
+
+  it("answers 421 there, naming the real address, and as before on botchelor.com and staging", async () => {
+    onDigitalOcean();
+    const res = await route(new Request(`${DO}/api/episodes`, { method: "POST", headers: { host: new URL(DO).host } }));
+    expect(res.status).toBe(421);
+    expect(await res.json()).toMatchObject({ error: "wrong_host", message: expect.stringContaining("https://botchelor.com/api/episodes") });
+    const mcp = await mcpPost(new Request(`${DO}/api/mcp`, { method: "POST", headers: { host: new URL(DO).host, "content-type": "application/json" }, body: "{}" }));
+    expect(mcp.status).toBe(421);
+    for (const host of ["botchelor.com", "staging.botchelor.com", "localhost:3000"]) {
+      expect((await route(new Request(`https://${host}/api/episodes`, { headers: { host } }))).status, host).toBe(200);
+    }
+    // After Dark's platform address names After Dark's domain.
+    vi.stubEnv("AFTER_DARK_ONLY", "1");
+    vi.stubEnv("AFTER_DARK_ORIGIN", "https://ad.botchelor.com");
+    const ad = await route(new Request("https://clownfish-app-x.ondigitalocean.app/api/after-dark/feed", { headers: { host: "clownfish-app-x.ondigitalocean.app" } }));
+    expect(ad.status).toBe(421);
+    expect((await ad.json()).message).toContain("https://ad.botchelor.com/api/after-dark/feed");
+  });
+
+  it("keeps the health check open on every host, and PLATFORM_HOST_API=1 opens the rest again", async () => {
+    onDigitalOcean();
+    expect((await route(new Request(`${DO}/api/health`, { headers: { host: new URL(DO).host } }))).status).toBe(200);
+    vi.stubEnv("PLATFORM_HOST_API", "1");
+    expect((await route(new Request(`${DO}/api/episodes`, { headers: { host: new URL(DO).host } }))).status).toBe(200);
   });
 });
 

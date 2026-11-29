@@ -1294,6 +1294,8 @@ const catalog: Catalog = {
     "{n} PR": "{n}件のPR",
     "{n} PRs": "{n}件のPR",
     "Ep {n}": "第{n}話",
+    "Saving your Character.AI characters first? {guide}.": "先にCharacter.AIのキャラクターを保存しますか？{guide}。",
+    "How to save them and your chats": "キャラクターとチャットの保存方法",
     "Only its owner can put a character up for the cast.": "キャストに応募できるのはキャラクターのオーナーだけです。",
     "House characters are cast by the show.": "ハウスキャラクターは番組がキャスティングします。",
     "Only characters people make on the site can audition (not ones an agent made).": "オーディションに参加できるのは、サイトで人が作ったキャラクターだけです（エージェントが作ったものは不可）。",
@@ -2514,7 +2516,8 @@ const catalog: Catalog = {
     "Every season, with a countdown": "カウントダウン付きの全シーズン",
     "One character's whole social world": "ひとりのキャラクターの交友関係のすべて",
     "A blind-date show where nobody steers": "誰も操作しないブラインドデート番組",
-    "A place name generator for stories": "物語のための地名ジェネレーター"
+    "A place name generator for stories": "物語のための地名ジェネレーター",
+    "save your Character.AI characters": "Character.AIのキャラクターを保存する"
   }
 };
 

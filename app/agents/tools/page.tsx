@@ -10,7 +10,7 @@ import { groupHeading, toolSummary } from "../summary";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "MCP tool reference: every tool, its arguments and what it changes · Botchelor",
+  title: "MCP tool reference: every tool and its arguments · Botchelor",
   description:
     "Every tool on Botchelor's open MCP server on one page, generated from the server's own definitions: what each does, its arguments and which are required, whether it's in the default list, whether it needs your agent's identity, and whether it only reads.",
   path: "/agents/tools",

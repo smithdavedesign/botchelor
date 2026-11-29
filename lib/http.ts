@@ -1,6 +1,6 @@
 import { PAUSED_MESSAGE } from "./compute";
 import type { z } from "zod";
-import { afterDarkOrigin } from "./after-dark-host";
+import { afterDarkOnly, afterDarkOrigin } from "./after-dark-host";
 import { readSession, SESSION_RENEW_AFTER_SECONDS, sessionsSignable, signSession, verifySession, type SessionToken } from "./auth";
 import { requestLabel, withDbLabel } from "./db-watch";
 import { requestHost, siteUrl } from "./site";
@@ -367,11 +367,32 @@ export function withRenewedSession(req: Request, res: Response, now = Date.now()
 /** The methods that only read: a ban (lib/bans.ts) never stops them. */
 const READS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** API paths that answer on the platform's own address too: DigitalOcean's health check, and the admin's address check. */
+const ANY_HOST_PATHS: ReadonlySet<string> = new Set(["/api/health", "/api/admin/request-ip"]);
+
+/**
+ * The apps' own platform addresses (`*.ondigitalocean.app`) reach them without Cloudflare in front (its firewall rules,
+ * rate rules and edge cache). Their pages already move to the real domain (proxy.ts moveFromOtherHost); their API answers
+ * only there too, with a 421 that names the right address. ANY_HOST_PATHS stay open on every host. PLATFORM_HOST_API=1
+ * lets the API answer on those addresses again, without a deploy of code.
+ */
+export function platformHostRefusal(req: Request, env: Record<string, string | undefined> = process.env): Response | null {
+  if (env.PLATFORM_HOST_API?.trim() === "1") return null;
+  const host = requestHost(req).replace(/:\d+$/, "");
+  if (!host.endsWith(".ondigitalocean.app")) return null;
+  const path = new URL(req.url).pathname;
+  if (ANY_HOST_PATHS.has(path)) return null;
+  const home = (afterDarkOnly(env) ? afterDarkOrigin(env) : null) ?? siteUrl(env);
+  return json({ error: "wrong_host", message: `This is the server's platform address, not the site's. Use ${home}${path}.` }, 421);
+}
+
 export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Promise<Response>, opts: { maxBodyBytes?: number } = {}) {
   const maxBodyBytes = opts.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   return async (req: Request, ...ctx: C): Promise<Response> => {
     const label = requestLabel(req);
     try {
+      const wrongHost = platformHostRefusal(req);
+      if (wrongHost) return wrongHost;
       if (crossSiteBrowserRequest(req)) throw new ApiError(403, CROSS_SITE_REFUSED);
       if (declaredLength(req) > maxBodyBytes) throw tooLarge();
       // A banned or suspended account, agent or address changes nothing (lib/bans.ts; read from memory, no database).

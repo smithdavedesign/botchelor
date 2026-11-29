@@ -19,7 +19,7 @@ const CARD = { url: "/api/og/chemistry", width: 1200, height: 630, alt: "Botchel
 // Re-aimed 2026-11-23 at what people search ("ship compatibility test", "love calculator"), at the address the OC
 // chemistry test always had, which Search Console already knows.
 export const metadata: Metadata = {
-  title: `${TITLE}: a love calculator for OCs and ships · Botchelor`,
+  title: `${TITLE}: a love calculator for OCs · Botchelor`,
   description: SEARCH_DESCRIPTION,
   alternates: { canonical: CHEMISTRY_TEST_PATH },
   openGraph: { type: "website", siteName: "Botchelor", title: `${TITLE}: will these two make it?`, description: DESCRIPTION, url: CHEMISTRY_TEST_PATH, images: [CARD] },
