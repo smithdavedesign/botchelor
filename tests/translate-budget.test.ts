@@ -73,7 +73,7 @@ describe("the translation budget", () => {
   it("counts by the hour and the day, and a person held doesn't use up the site's budget", async () => {
     vi.stubEnv("TRANSLATE_PER_HOUR", "1");
     vi.stubEnv("TRANSLATE_ALL_PER_DAY", "3");
-    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    const t0 = Date.UTC(2026, 9, 1, 8, 0);
     expect(await takeTranslation("a", t0)).toBe(true);
     expect(await takeTranslation("a", t0 + 1000)).toBe(false);
     // An hour on, the person may again.
@@ -87,7 +87,7 @@ describe("the translation budget", () => {
 
   it("keeps counting across a deploy: a fresh module instance still sees the earlier translations", async () => {
     vi.stubEnv("TRANSLATE_PER_HOUR", "2");
-    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    const t0 = Date.UTC(2026, 9, 1, 8, 0);
     expect(await takeTranslation("a", t0, t.db)).toBe(true);
     expect(await takeTranslation("a", t0 + 1, t.db)).toBe(true);
     vi.resetModules();

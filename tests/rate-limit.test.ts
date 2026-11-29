@@ -95,7 +95,7 @@ describe("the hour and day buckets are counted in the database", () => {
   });
 
   it("a fresh module instance (a deploy) still sees the earlier uses", async () => {
-    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    const t0 = Date.UTC(2026, 9, 1, 8, 0);
     for (let i = 0; i < 6; i++) expect((await checkRateLimitDb(t.db, "hook", "set_webhook", t0 + i)).ok).toBe(true);
     expect((await checkRateLimitDb(t.db, "hook", "set_webhook", t0 + 10)).ok).toBe(false);
     vi.resetModules();
@@ -111,7 +111,7 @@ describe("the hour and day buckets are counted in the database", () => {
   });
 
   it("counts a day bucket by the day", async () => {
-    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    const t0 = Date.UTC(2026, 9, 1, 8, 0);
     const { max } = rateLimitInfo("mcp_initialize_day");
     await t.db.query("insert into rate_hits (bucket, key, at) select 'rl:mcp_initialize_day', 'addr', $1::timestamptz from generate_series(1, $2::int)", [new Date(t0).toISOString(), max]);
     expect((await checkRateLimitDb(t.db, "addr", "mcp_initialize_day", t0 + 5 * 3_600_000)).ok).toBe(false);
@@ -119,7 +119,7 @@ describe("the hour and day buckets are counted in the database", () => {
   });
 
   it("gives back a refused call's use in the database too", async () => {
-    const t0 = Date.UTC(2026, 11, 1, 8, 0);
+    const t0 = Date.UTC(2026, 9, 1, 8, 0);
     await checkRateLimitDb(t.db, "fb2", "feedback", t0);
     await checkRateLimitDb(t.db, "fb2", "feedback", t0 + 1);
     await refundRateLimit("fb2", "feedback", t0 + 1, t.db);
