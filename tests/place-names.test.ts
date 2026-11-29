@@ -90,7 +90,7 @@ describe("place name generator pages (app/tools/place-name-generator)", () => {
     expect(hometowns.length).toBeGreaterThan(0);
     expect(hometowns.length).toBeLessThan(places.length);
     expect(html.match(/Make a character from here/g)).toHaveLength(hometowns.length);
-    for (const p of hometowns) expect(html).toContain(`href="${createFromPlace(p.name).replace(/&/g, "&")}"`);
+    for (const p of hometowns) expect(html).toContain(`href="${createFromPlace(p.name).replace(/&/g, "&amp;")}"`);
     for (const s of PLACE_STYLES) expect(html).toContain(`href="${placeNamesHref(s)}"`);
     expect(html).toContain(`href="${placeNamesHref(null, "any", 2)}"`);
     expect(html).toContain('"@type":"WebApplication"');
