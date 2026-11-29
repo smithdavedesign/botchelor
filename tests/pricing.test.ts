@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { trackEpisodeCost } from "@/lib/analytics";
+import { episodeCostProps, trackEpisodeCost } from "@/lib/analytics";
 import { fixedEngine } from "@/lib/engine";
 import { buildEvalDate, EVAL_CASES } from "@/lib/eval";
 import type { Model, Usage } from "@/lib/model";
@@ -81,5 +81,34 @@ describe("a date's usage, end to end", () => {
     const event = JSON.parse(String(log.mock.calls[0][0]));
     expect(event).toMatchObject({ event: "episode_generated", where: "job", model_calls: 15, input_tokens: 25_800, output_tokens: 2_175, thinking_tokens: 600, models: "gemini-3.5-flash-lite" });
     expect(event.cost_usd).toBeCloseTo(0.013178, 5);
+  });
+});
+
+describe("the paid model's dates (Claude Haiku 5.5 through OpenRouter)", () => {
+  const HAIKU = "anthropic/claude-haiku-5.5";
+  const haiku = (input: number, output: number, cost?: number): Usage => ({ model: HAIKU, input, cachedInput: 0, output, thinking: 0, ...(cost !== undefined ? { cost } : {}) });
+
+  it("prices Haiku 5.5 at Anthropic's list price, the long-prompt rate past 100K tokens a call", () => {
+    expect(priceFor(HAIKU)).toEqual({ input: 0.1, output: 0.5 });
+    // A measured job date: ~95k tokens in, ~16k out over 20 calls (~1.75 cents), no longer a date with no cost.
+    const u = summarizeUsage(Array.from({ length: 20 }, () => haiku(4_750, 800)), 20);
+    expect(u.cost_usd).toBeCloseTo((95_000 * 0.1 + 16_000 * 0.5) / 1e6, 6);
+    expect(summarizeUsage([haiku(120_000, 1_000)], 1).cost_usd).toBeCloseTo((120_000 * 0.5 + 1_000 * 2.5) / 1e6, 6);
+  });
+
+  it("counts what the provider billed when it says, and the list price for the rest", () => {
+    expect(summarizeUsage([haiku(32_360, 4_490, 0.005482)], 1).cost_usd).toBe(0.005482);
+    expect(summarizeUsage([haiku(1_000, 100, 0.01), lite(1_000, 100)], 2).cost_usd).toBeCloseTo(0.01 + (1_000 * 0.3 + 100 * 2.5) / 1e6, 6);
+    // A model with no price is still counted when its provider billed it.
+    expect(summarizeUsage([{ ...lite(100, 10), model: "mystery", cost: 0.002 }], 1).cost_usd).toBe(0.002);
+  });
+
+  it("logs a date the paid model answered as frontier, and one it didn't as free", () => {
+    const env = { FRONTIER_LLM_MODEL: HAIKU };
+    const paid = summarizeUsage([haiku(5_000, 800)], 1);
+    expect(episodeCostProps({ episode_id: "e", where: "job", model: "free", model_calls: 1, ms: 1, transcript_turns: 6, usage: paid }, env)).toMatchObject({ model: "frontier", models: HAIKU, cost_usd: expect.any(Number) });
+    const free = summarizeUsage([lite(5_000, 800)], 1);
+    expect(episodeCostProps({ episode_id: "e", where: "job", model: "free", model_calls: 1, ms: 1, transcript_turns: 6, usage: free }, env)).toMatchObject({ model: "free" });
+    expect(episodeCostProps({ episode_id: "e", where: "job", model: "frontier", model_calls: 1, ms: 1, transcript_turns: 6 }, {})).toMatchObject({ model: "frontier" });
   });
 });

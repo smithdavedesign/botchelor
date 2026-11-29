@@ -9,6 +9,7 @@ import { contentReportSummary } from "@/lib/content-reports";
 import { companionReportSummary } from "@/lib/companion-reports";
 import { latestJobRuns, processMemory } from "@/lib/job-meter";
 import { databaseReachable } from "@/lib/public-health";
+import { referralsRecently } from "@/lib/crisis";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,8 @@ const STUCK_AFTER_MINUTES = 15;
  * The system monitor (RepoHQ's collector, hourly) sends the cron secret (Authorization: Bearer $CRON_SECRET): it gets
  * 200 when the app can reach its database, 503 when it can't, and what needs the owner: episodes with open reports,
  * complaints and takedown requests waiting (/report), companion replies reported (lib/companion-reports.ts), dates stuck
- * generating, and today's paid-model dates against the cap.
+ * generating, today's paid-model dates against the cap, and the crisis referrals counted in the last 30 days (California
+ * SB 243's yearly count: lib/crisis.ts), so a counter that stops counting shows.
  */
 export const GET = handle(async (req: Request) => {
   if (!internalJobAuthorized(req)) {
@@ -45,7 +47,7 @@ export const GET = handle(async (req: Request) => {
   const db = await getDb();
   // The MCP checkers' rows wait for the database to be awake for something else (lib/mcp/probe-log.ts): at least hourly.
   await flushCheckerLog(db).catch(() => 0);
-  const [reports, takedowns, companionReports, stuck, paidToday, errors, daily] = await Promise.all([
+  const [reports, takedowns, companionReports, stuck, paidToday, errors, daily, crisis] = await Promise.all([
     openReportSummary(db),
     contentReportSummary(db),
     companionReportSummary(db),
@@ -57,6 +59,7 @@ export const GET = handle(async (req: Request) => {
     serverErrorSummary(db),
     // The daily job's parts in the last day: what each cost this instance (lib/job-meter.ts, after the 2026-11-11 504s).
     latestJobRuns(db, "daily").catch(() => []),
+    referralsRecently(db).catch(() => null),
   ]);
   return json({
     ok: true,
@@ -69,5 +72,6 @@ export const GET = handle(async (req: Request) => {
     // This instance's memory: a slow climb toward heap_limit_mb shows here before it becomes an outage.
     process: processMemory(),
     daily_job: daily,
+    crisis_referrals_30d: crisis,
   });
 });

@@ -159,7 +159,10 @@ export function crisisCheck(surface: CrisisSurface, ...texts: (string | null | u
   if (!texts.some(crisisIntent)) return null;
   track("crisis_notice_shown", { surface });
   // The yearly count SB 243 asks for (crisis_referrals). Best effort, never in the way of the reply.
-  void import("./db").then(({ getDb }) => getDb()).then((db) => countReferral(db, surface)).catch(() => {});
+  void import("./db")
+    .then(({ getDb }) => getDb())
+    .then((db) => countReferral(db, surface))
+    .catch((err) => console.error(`[crisis] a ${surface} referral wasn't counted:`, err instanceof Error ? err.message : "unknown"));
   return CRISIS_RESOURCES;
 }
 
@@ -170,7 +173,20 @@ export function crisisCheck(surface: CrisisSurface, ...texts: (string | null | u
 export async function countReferral(db: Db, surface: CrisisSurface, now: Date = new Date()): Promise<void> {
   await db
     .query(`insert into crisis_referrals as r (day, surface, n) values ($1, $2, 1) on conflict (day, surface) do update set n = r.n + 1`, [now.toISOString().slice(0, 10), surface])
-    .catch(() => {});
+    .catch(async (err) => {
+      // Never silent: a count that didn't land is a hole in the yearly report, so it's logged and kept as a server error
+      // (GET /api/health counts those), with the surface and nothing else.
+      const why = err instanceof Error ? err.message : "unknown";
+      console.error(`[crisis] a ${surface} referral wasn't counted:`, why);
+      await import("./errors").then(({ recordServerError }) => recordServerError("crisis_count", "/crisis", `${surface}: ${why}`, db)).catch(() => {});
+    });
+}
+
+/** Referrals counted in the last `days` days, every surface (GET /api/health shows it, so a counter that stops is seen). */
+export async function referralsRecently(db: Db, days = 30, now: Date = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  const { rows } = await db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from crisis_referrals where day >= $1`, [since]);
+  return rows[0]?.n ?? 0;
 }
 
 /** A year's referrals for the SB 243 report: the total and each surface's, from crisis_referrals. */
