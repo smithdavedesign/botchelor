@@ -18,6 +18,9 @@
   "app/api/admin/showcase/route.ts": [
     "place"
   ],
+  "app/api/characters/[id]/route.ts": [
+    "switch-check"
+  ],
   "app/api/invites/review/route.ts": [
     "invites"
   ],

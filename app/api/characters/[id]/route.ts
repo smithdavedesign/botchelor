@@ -22,6 +22,7 @@ import { ExtrasInput, extrasFields, normaliseExtras, type ExtrasInputType } from
 import { socialHook } from "@/lib/social/hook";
 import { scheduleConceptEmbedding, scheduleOriginalityRecord } from "@/lib/originality-concept";
 import { stampThisWeek, THIS_WEEK_MAX } from "@/lib/life";
+import { clearSwitchesIfSheetChanged, switchSignatureOf } from "@/lib/adult/switch-check";
 import { assertSafeSoul, clearSignals, isEmptySoul, loadSoul, normaliseSoul, ownsCharacter, saveSignals, saveSoul, SOUL_FIELDS, SoulInput, unknownSoulKeys } from "@/lib/souls";
 import { WHILE_AWAY_MODES } from "@/lib/activity";
 import { HidingInput, ownSecrets, setOwnSecrets } from "@/lib/cast-secrets";
@@ -140,6 +141,8 @@ const JSONB_COLUMNS = new Set(["traits", "extras", "this_week"]);
 /** Edit your own character. Owner-only; a character you don't own (or a house one) is "not found". */
 /** What a fan pick on the cast can't change until the month ends (its switches it can). */
 const SHEET_LOCKED = ["name", "age", "bio", "traits", "want", "dealbreaker", "appearance", "pronouns", "voice", "soul", "extras", "hiding"] as const;
+/** The columns After Dark's switch check reads (lib/adult/switch-check.ts switchSignature). */
+const SWITCH_READS = new Set(["name", "age", "bio", "traits", "want", "dealbreaker", "appearance", "voice", "extras"]);
 
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
@@ -245,6 +248,9 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (tagCheck && !tagCheck.ok) return json({ error: "invalid_character", field: "tags", message: tagCheck.error }, 400, sess);
 
   const columns = Object.keys(COLUMN).filter((c) => c in input);
+  // After Dark's switch was let in on the sheet as it was (lib/adult/switch-check.ts): an edit to what that check read
+  // switches the character out, and switching them back in asks again.
+  const switchSigBefore = columns.some((c) => SWITCH_READS.has(c)) ? await switchSignatureOf(db, id) : null;
   if (columns.length) {
     const sets = columns.map((c, i) => `${c} = $${i + 3}${JSONB_COLUMNS.has(c) ? "::jsonb" : ""}`);
     await db.query(
@@ -254,6 +260,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     // The Constellation shows a character's name, kind and look, and hides a private one: rebuild it now (lib/graph-cache.ts).
     invalidateGraph();
   }
+  const afterDarkOff = await clearSwitchesIfSheetChanged(db, id, switchSigBefore);
   // Set to one partner while already with someone: off the market now, like when they first got together.
   if (input.partner_style !== undefined) {
     await db.query(`update characters c set open_to_dates = false where c.id = $1 and c.open_to_dates and ${takenSql("c")}`, [id]);
@@ -302,7 +309,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (!tagsSet && ["bio", "traits"].some((k) => k in input)) await refreshAutoTags(db, id);
 
   const updated = [...columns, ...(hidingChanged ? ["hiding"] : []), ...(tagsSet ? ["tags"] : [])];
-  return json({ id, updated, ...(hidingChanged ? { hiding: (await ownSecrets(db, id)).map((s) => s.secret) } : {}), ...(tagsSet?.ok ? { tags: tagsSet.tags } : {}), soul_changed: input.soul !== undefined && (await soulWords()) !== soulBefore, signals_changed: signalsChanged, ...(soulKeys.unknown.length ? { ignored_soul_keys: soulKeys.unknown } : {}) }, 200, sess);
+  return json({ id, updated, ...(hidingChanged ? { hiding: (await ownSecrets(db, id)).map((s) => s.secret) } : {}), ...(tagsSet?.ok ? { tags: tagsSet.tags } : {}), soul_changed: input.soul !== undefined && (await soulWords()) !== soulBefore, signals_changed: signalsChanged, ...(afterDarkOff ? { after_dark_switched_off: true } : {}), ...(soulKeys.unknown.length ? { ignored_soul_keys: soulKeys.unknown } : {}) }, 200, sess);
 });
 
 /** Delete your own character (PRD privacy). Owner-only; kept as a tombstone if it already aired in an episode. */

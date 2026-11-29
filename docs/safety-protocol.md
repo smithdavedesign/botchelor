@@ -45,6 +45,10 @@ call your local emergency number.
 - The phrase list is deliberately small (first-person "kill myself", "want to die", "end my life", "suicide",
   "self harm", "hurt myself", "don't want to live" and close variants), with figures of speech let go ("suicide
   mission", "die of embarrassment"). A miss is covered by the crisis links in every page's footer.
+- The same kind of phrase is listed in every language the site speaks (Spanish, Portuguese, French, German,
+  Indonesian, Japanese, Korean) and Russian (`CRISIS_PHRASES` in `lib/crisis.ts`): "quiero morir", "je veux mourir",
+  "ich will sterben", "я хочу умереть" and the like, read on accent-free Unicode text. Their figures of speech ("me
+  muero de risa", "je meurs de faim") aren't listed.
 - Nothing about the person is stored: `track("crisis_notice_shown", { surface })` is the only record, with no user id
   and no words.
 

@@ -17,6 +17,7 @@
  */
 import { characterSheet, loadCharacter, type Character } from "./character";
 import type { Turn } from "./conversation";
+import { generationPaused } from "./compute";
 import type { Db } from "./db";
 import { deterministicEngine } from "./engine";
 import { evalCharacter } from "./eval";
@@ -58,6 +59,24 @@ export const benchScenario = (id: string): BenchScenario | undefined => BENCH_SC
 
 /** Runs a week per owner (an agent or a person), across all their characters. */
 export const BENCH_RUNS_PER_WEEK = 3;
+
+/**
+ * Bench runs across everyone, per hour and per day (2026-11-28). The weekly allowance is per owner, and an owner can be a
+ * fresh agent, so without these the only bound was how fast new characters can be made. Each run is a full date plus a
+ * judge on the free models, the quota the show falls back on. BENCH_ALL_PER_HOUR / BENCH_ALL_PER_DAY tune them.
+ */
+export function benchSiteLimits(env: Record<string, string | undefined> = process.env): { perHour: number; perDay: number } {
+  const n = (v: string | undefined, d: number) => (v && /^\d+$/.test(v.trim()) ? Number(v.trim()) : d);
+  return { perHour: n(env.BENCH_ALL_PER_HOUR, 20), perDay: n(env.BENCH_ALL_PER_DAY, 100) };
+}
+
+async function siteRunsRecent(db: Db): Promise<{ hour: number; day: number }> {
+  const { rows } = await db.query<{ hour: number; day: number }>(
+    `select count(*) filter (where created_at > now() - interval '1 hour')::int as hour, count(*)::int as day
+       from bench_runs where created_at > now() - interval '1 day'`,
+  );
+  return { hour: rows[0]?.hour ?? 0, day: rows[0]?.day ?? 0 };
+}
 /** A run still 'running' after this long is taken to have died, and can be claimed again. */
 const STALE_RUN_MINUTES = 10;
 /** A run is tried at most this many times. */
@@ -139,6 +158,7 @@ async function runsThisWeek(db: Db, ownerId: string): Promise<number> {
  */
 export async function startBenchRun(db: Db, ownerId: string, characterId: string, scenarioId: string, opts: { publish?: boolean; inline?: boolean } = {}): Promise<StartResult> {
   if (!benchOn()) return { ok: false, status: 404, error: "bench_off", message: "Bench is switched off right now." };
+  if (generationPaused()) return { ok: false, status: 503, error: "paused", message: "The show is paused for a moment: try again later." };
   const scenario = benchScenario(scenarioId);
   if (!scenario) return { ok: false, status: 400, error: "unknown_scenario", message: `Pick one of: ${BENCH_SCENARIO_IDS.join(", ")}.` };
   const owned = (await db.query<{ id: string }>(`select id from characters where id = $1 and owner_id = $2 and not is_house`, [characterId, ownerId])).rows[0];
@@ -146,6 +166,11 @@ export async function startBenchRun(db: Db, ownerId: string, characterId: string
   const used = await runsThisWeek(db, ownerId);
   if (used >= BENCH_RUNS_PER_WEEK) {
     return { ok: false, status: 429, error: "bench_limit", message: `That's ${BENCH_RUNS_PER_WEEK} bench runs in the last 7 days, the weekly allowance. The oldest drops off a week after it started.` };
+  }
+  const site = await siteRunsRecent(db);
+  const limits = benchSiteLimits();
+  if (site.hour >= limits.perHour || site.day >= limits.perDay) {
+    return { ok: false, status: 429, error: "bench_busy", message: "Bench is at its limit across everyone for now: try again in an hour." };
   }
   const row = (
     await db.query<RunRow>(
