@@ -61,7 +61,7 @@ Asking beats a webhook here: nothing new to set up or keep secret. A webhook (Re
 - **`NEWSLETTER_DAILY_CAP`** (default 40): the letter's emails in any 24 hours, confirmations included. Letters stop a
   quarter short of it (30 of 40), so a sign-up's confirmation always has room; a confirmation that couldn't go at once
   goes from the hourly job.
-- **The show's `EMAIL_DAILY_CAP`** (80, `lib/email.ts`): the letter's emails are logged in `email_sends` (as
+- **The show's `EMAIL_DAILY_CAP`** (75, `lib/email.ts`): the letter's emails are logged in `email_sends` (as
   `newsletter_confirm` and `newsletter_letter`), so they count toward it, and the letter only uses what's left of it.
 - At 30 letters a day over six days, one letter reaches about **180 confirmed addresses**. Past that, both caps have to
   rise, and Resend's free plan (100 emails a day, 3,000 a month: docs/costs.md) with them: a paid plan is David's call.

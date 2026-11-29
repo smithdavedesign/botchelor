@@ -1,7 +1,9 @@
 import { agentBan } from "@/lib/bans";
 import { ApiError, readBodyText, readUserId } from "@/lib/http";
 import { handleMcpPost, toolsListResult, type McpContext } from "@/lib/mcp";
-import { attachStream, sseFrame } from "@/lib/mcp-stream";
+import { getDb } from "@/lib/db";
+import { isCheckerSession } from "@/lib/mcp/probe-log";
+import { MAX_STREAMS_PER_VISITOR, openStream, sseFrame } from "@/lib/mcp-stream";
 import { visitorKey } from "@/lib/limits";
 import { frontierAuthorized } from "@/lib/model";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -113,14 +115,34 @@ export function OPTIONS(): Response {
 }
 
 /**
+ * Whether a stream may open on `sessionId` from `visitor`: a session this server issued at initialize (its mcp_sessions
+ * row, or a checker's, which is only written later: lib/mcp/probe-log.ts). Not tied to the address that opened it: hosted
+ * clients can send from more than one, and the id itself is a random secret. Null when it may; else the reply that says why not.
+ */
+async function streamSessionRefusal(sessionId: string, visitor: string | null): Promise<Response | null> {
+  const refuse = (status: number, error: string, message: string) => new Response(JSON.stringify({ error, message }), { status, headers: JSON_HEADERS });
+  if (sessionId.length > 64) return refuse(404, "unknown_session", "No such session: initialize first, and open the stream with the mcp-session-id it gave you.");
+  if (isCheckerSession(sessionId)) return null;
+  let row: { visitor: string | null } | undefined;
+  try {
+    row = (await (await getDb()).query<{ visitor: string | null }>(`select visitor from mcp_sessions where id = $1`, [sessionId])).rows[0];
+  } catch {
+    return refuse(503, "try_again", "Couldn't check the session just now: try again in a moment.");
+  }
+  if (!row) return refuse(404, "unknown_session", "No such session: initialize first, and open the stream with the mcp-session-id it gave you.");
+  return null;
+}
+
+/**
  * GET /api/mcp:
  *  - with Accept: text/event-stream and a session id, opens a server-sent-events stream so the server can push
  *    notifications/resources/updated, notifications/progress, sampling/createMessage and elicitation/create to
- *    the client. Needs an initialized session (mcp-session-id header or ?session=id query).
+ *    the client. Needs a session this server initialized (mcp-session-id header or ?session=id query), and an address
+ *    holds at most MAX_STREAMS_PER_VISITOR streams open (lib/mcp-stream.ts).
  *  - with ?tools=all or ?tools=core, returns the same list tools/list gives (quickstart convenience).
  *  - otherwise, 405 with a hint.
  */
-export function GET(req: Request): Response {
+export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const toolset = url.searchParams.get("tools");
   const wantsStream = (req.headers.get("accept") ?? "").includes("text/event-stream");
@@ -129,29 +151,45 @@ export function GET(req: Request): Response {
     if (!sessionId) {
       return new Response(JSON.stringify({ error: "need_session", message: "Open a GET stream with mcp-session-id (or ?session=<id>) from your initialize." }), { status: 400, headers: JSON_HEADERS });
     }
+    const visitor = visitorKey(req.headers);
+    const refused = await streamSessionRefusal(sessionId, visitor);
+    if (refused) return refused;
     const encoder = new TextEncoder();
-    let detach: (() => void) | null = null;
     let eventId = 0;
-    const stream = new ReadableStream({
+    // Opened here, before the response, so a refusal is a plain reply and not a stream that closes at once.
+    let ready: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const early: Uint8Array[] = [];
+    const send = (bytes: Uint8Array) => {
+      if (ready) ready.enqueue(bytes);
+      else early.push(bytes);
+    };
+    const opened = openStream(sessionId, visitor, (msg) => {
+      eventId += 1;
+      send(encoder.encode(sseFrame(msg, eventId)));
+    });
+    if ("refused" in opened) {
+      const message = `This address already has ${MAX_STREAMS_PER_VISITOR} streams open: close one first.`;
+      return new Response(JSON.stringify({ error: opened.refused, message }), { status: 429, headers: JSON_HEADERS });
+    }
+    const detach = opened.detach;
+    const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        // Opening frame so clients get something right away.
+        // Opening frame so clients get something right away, then anything queued before the stream opened.
         controller.enqueue(encoder.encode(`:ok\n\n`));
-        detach = attachStream(sessionId, (msg) => {
-          eventId += 1;
-          controller.enqueue(encoder.encode(sseFrame(msg, eventId)));
-        });
+        for (const bytes of early.splice(0)) controller.enqueue(bytes);
+        ready = controller;
         // Keep-alive comment every 25 s (under most proxies' 30 s idle cutoff).
         const keepAlive = setInterval(() => {
           try { controller.enqueue(encoder.encode(`:ka\n\n`)); } catch { /* already closed */ }
         }, 25_000);
         req.signal.addEventListener("abort", () => {
           clearInterval(keepAlive);
-          if (detach) detach();
+          detach();
           try { controller.close(); } catch { /* already closed */ }
         });
       },
       cancel() {
-        if (detach) detach();
+        detach();
       },
     });
     return new Response(stream, {

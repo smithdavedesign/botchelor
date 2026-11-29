@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { PrivacySections } from "@/app/legal/sections";
 import { deleteAccount, deleteCharacter, exportAccount, TRACE_SOUL_PATHS } from "@/lib/account";
 import { setLineVote } from "@/lib/line-feedback";
-import { pruneKeptData, RETENTION_DAYS } from "@/lib/retention";
+import { deleteInBatches, pruneAddressHashes, pruneKeptData, RETENTION_DAYS } from "@/lib/retention";
 import { slidingDoors } from "@/lib/simulation";
 import { logTurnDraft } from "@/lib/turn-drafts";
 import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -162,6 +162,10 @@ describe("retention (lib/retention.ts)", () => {
     for (const [id, agent, when] of [["s-old", "agent-a", old], ["s-new", "agent-a", recent], ["s-lone", "agent-b", old]]) {
       await t.db.query(`insert into mcp_sessions (id, agent_id, created_at, last_seen) values ($1, $2, $3, $3)`, [id, agent, when]);
     }
+    // The email log goes at 400 days (the caps read its last day).
+    await t.db.query(`insert into watch_parties (id, episode_id, kind) values ('room-1', $1, 'premiere')`, [d.episode]);
+    await t.db.query(`insert into watch_presence (party_id, user_id, last_seen) values ('room-1', 'fan', $1), ('room-1', 'fan-2', $2)`, [old, recent]);
+    await t.db.query(`insert into email_sends (id, user_id, kind, created_at) values ('e-old', 'fan', 'digest', $1), ('e-new', 'fan', 'digest', $2)`, [old, recent]);
     const monday = new Date(old);
     while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() - 1);
     const tuesday = new Date(monday.getTime() - 6 * 86_400_000);
@@ -180,7 +184,11 @@ describe("retention (lib/retention.ts)", () => {
       social_suggestion_log: 1,
       social_metrics: 1,
       mcp_sessions: 1,
+      email_sends: 1,
+      watch_presence: 1,
     });
+    expect((await t.db.query(`select id from email_sends`)).rows).toEqual([{ id: "e-new" }]);
+    expect((await t.db.query(`select user_id from watch_presence`)).rows).toEqual([{ user_id: "fan-2" }]);
     expect((await t.db.query(`select id from mcp_sessions order by id`)).rows.map((r) => r.id)).toEqual(["s-lone", "s-new"]);
     expect((await t.db.query(`select to_char(day, 'YYYY-MM-DD') as day from social_metrics order by day`)).rows.map((r) => r.day)).toEqual([
       monday.toISOString().slice(0, 10),
@@ -194,5 +202,44 @@ describe("retention (lib/retention.ts)", () => {
     expect((await t.db.query(`select variation from episode_variations`)).rows).toEqual([{ variation: "long_game" }]);
     // A second run has nothing left to do.
     expect(Object.values(await pruneKeptData(t.db, now)).every((n) => n === 0)).toBe(true);
+  });
+});
+
+describe("address hashes (lib/retention.ts pruneAddressHashes): two days, as the privacy page says", () => {
+  it("clears an MCP session's address hash two days after it was last used, and drops an address ban two days after it ended", async () => {
+    const now = new Date();
+    const days = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
+    for (const [id, when] of [["s-idle", days(3)], ["s-live", days(1)]]) {
+      await t.db.query(`insert into mcp_sessions (id, agent_id, visitor, created_at, last_seen) values ($1, 'agent-x', 'hash-1', $2, $2)`, [id, when]);
+    }
+    const ban = (target: string, until: string | null) =>
+      t.db.query(`insert into bans (kind, target, until, banned_by) values ($1, $2, $3, 'admin')`, [target.startsWith("acct") ? "account" : "address", target, until]);
+    await ban("addr-ended", days(3));
+    await ban("addr-just-ended", days(1));
+    await ban("addr-forever", null);
+    await ban("acct-ended", days(30));
+    const htmlSays = renderToStaticMarkup(createElement(PrivacySections));
+    expect(htmlSays).toMatch(/keyed hash of your IP address[^<]*two days/);
+
+    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 1, bans: 1 });
+    // The session stays (it says the identity is an agent's); only the hash goes.
+    expect((await t.db.query(`select id, visitor from mcp_sessions order by id`)).rows).toEqual([
+      { id: "s-idle", visitor: null },
+      { id: "s-live", visitor: "hash-1" },
+    ]);
+    expect((await t.db.query(`select target from bans order by target`)).rows.map((r) => r.target)).toEqual(["acct-ended", "addr-forever", "addr-just-ended"]);
+    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 0, bans: 0 });
+  });
+});
+
+describe("pruning in batches (lib/retention.ts deleteInBatches)", () => {
+  it("deletes a backlog a few rows a statement until none are left, and stops at its batch limit", async () => {
+    for (let i = 0; i < 7; i++) await t.db.query(`insert into web_events (visitor, session, event, path, at) values ('v', 's', 'page_view', '/', now() - interval '500 days')`);
+    await t.db.query(`insert into web_events (visitor, session, event, path, at) values ('v', 's', 'page_view', '/', now())`);
+    const cutoff = new Date(Date.now() - 400 * 86_400_000).toISOString();
+    // Two batches of 2 at most: 4 go now, the rest on the next run.
+    expect(await deleteInBatches(t.db, "web_events", `from web_events where at < $1`, [cutoff], 2, 2)).toBe(4);
+    expect(await deleteInBatches(t.db, "web_events", `from web_events where at < $1`, [cutoff], 2)).toBe(3);
+    expect(await count(`select 1 from web_events`, [])).toBe(1);
   });
 });

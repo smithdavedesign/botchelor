@@ -62,6 +62,9 @@ describe("the terms", () => {
     expect(html).toMatch(/refund you in full/);
     expect(html).toMatch(/Points are free/);
     expect(html).toMatch(/no prizes/);
+    // The operator is already a company (Botchelor LLC since 19 November): the transfer line no longer imagines one.
+    expect(html).toMatch(/We may transfer these terms to a company that takes over Botchelor; you may not transfer them/);
+    expect(html).not.toMatch(/one the operator forms/);
   });
 
   it("list the banned themes, the licence, AI disclosure and no originality promise", () => {

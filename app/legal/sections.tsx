@@ -729,8 +729,7 @@ export function TermsSections() {
         </li>
         <li>If we don&apos;t enforce a right straight away, we haven&apos;t given it up.</li>
         <li>
-          We may transfer these terms to a company that takes over Botchelor (for example, one the operator forms); you may
-          not transfer them.
+          We may transfer these terms to a company that takes over Botchelor; you may not transfer them.
         </li>
         <li>We aren&apos;t responsible for delays or failures caused by things outside our reasonable control.</li>
       </ul>

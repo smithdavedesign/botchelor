@@ -99,6 +99,7 @@ export type AnalyticsEvent =
   | "step_in_timing" // one move on a step-in date (lib/request-timing.ts): its wall time and how much of it waited on the database and on the model, with counts; never the words
   | "data_pruned" // the daily job's retention prune (lib/retention.ts): rows removed per table
   | "house_bot_logs_pruned" // the daily job's prune of the house crowd's own impressions and MCP calls (lib/retention.ts)
+  | "address_hashes_pruned" // the daily job's clearing of address hashes past two days (lib/retention.ts pruneAddressHashes)
   | "story_check" // one pass of the story check (lib/story-check.ts): verdict counts, repairs, tokens and cost; never a date or its words
   | "plus_interest" // a tap on the "Botchelor Plus" intent tile (lib/plus-interest.ts): where, and whether an email was left
   | "identity_claimed"; // someone brought what they made before signing in into their account (lib/account-claim.ts): counts only, never who
@@ -132,11 +133,23 @@ export type EpisodeCost = {
   usage?: DateUsage;
 };
 
+/**
+ * Which model answered: "frontier" when the date asked for the paid model, or when the paid model (FRONTIER_LLM_MODEL)
+ * answered any of its calls, as it does for every date while the paid default is on (lib/model.ts getModel), with the
+ * free model only behind it.
+ */
+export function answeredBy(props: Pick<EpisodeCost, "model" | "usage">, env: Record<string, string | undefined> = process.env): EpisodeCost["model"] {
+  if (props.model === "frontier") return "frontier";
+  const paid = env.FRONTIER_LLM_MODEL?.trim();
+  return paid && props.usage?.models.includes(paid) ? "frontier" : "free";
+}
+
 /** The episode_generated line's fields, flat: also what the servers' own log keeps (lib/ops-log.ts). */
-export function episodeCostProps(props: EpisodeCost): Props {
+export function episodeCostProps(props: EpisodeCost, env: Record<string, string | undefined> = process.env): Props {
   const { usage, ...rest } = props;
   return {
     ...rest,
+    model: answeredBy(props, env),
     ...(usage
       ? {
           input_tokens: usage.input_tokens,

@@ -168,6 +168,8 @@ describe("the picture's prompt", () => {
     // After the moment, before the framing; the character's name never reaches the prompt.
     expect(posed).toMatch(/How they are posed: the (man|woman|person) pulls out a chair with one hand and stretches the other arm toward the skyline, smiling\./);
     expect(posed.indexOf("The moment, and the point")).toBeLessThan(posed.indexOf("How they are posed"));
+    // Each hand named, so the second gesture isn't lost (the live picture of #2278 drew the chair and dropped "gesturing to the view").
+    expect(posed).toContain("Both hands exactly as described, each doing its own thing.");
     expect(posed.indexOf("How they are posed")).toBeLessThan(posed.indexOf("Caught in the middle"));
     expect(posed).not.toContain(FIRST);
     // A pose with the person in it, or over the PG line, is dropped; the reply's words still stand.
@@ -188,6 +190,9 @@ describe("the picture's prompt", () => {
     expect(msgs[0].content).toContain("how Barnaby is posed at that moment");
     expect(msgs[0].content).toContain('never write "you"');
     expect(msgs[0].content).toContain('say "he"');
+    // Each hand on its own, and two things done at once split between them.
+    expect(msgs[0].content).toContain("Left hand: <where it is and what it holds, touches or points at>. Right hand: <the same>.");
+    expect(msgs[0].content).toContain("When the line has two things they do at once (pulls out a chair, gesturing to the view), give one to each hand.");
     expect(msgs[1].content).toContain("What Barnaby does: pulls out a chair, gesturing to the view");
     expect(msgs[1].content).toContain("What they say: Evening. Sit, the view's better from here.");
     expect(parseCompanionPose('Sure: {"pose": "He pulls out a chair, one arm stretched toward the skyline."}')).toBe("He pulls out a chair, one arm stretched toward the skyline.");
