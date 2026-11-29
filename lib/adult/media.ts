@@ -43,6 +43,7 @@ import { sizeFor } from "../studio/formats";
 import { madeInSql, type MadeIn } from "../made-in";
 import { soft } from "../soft";
 import { assertGenerating } from "../compute";
+import { CHECK_TIMEOUT_MS, DOWNLOAD_TIMEOUT_MS, GENERATE_TIMEOUT_MS, readCapped, timeoutSignal } from "../fetch-limits";
 
 /** `clip`: the picture can be made to move (it's on fal; Venice's explicit pictures can't be). */
 export type Media = {
@@ -172,6 +173,7 @@ export async function venicePicture(db: Db, prompt: string, opts: { safe?: boole
     method: "POST",
     headers: { authorization: `Bearer ${venice}`, "content-type": "application/json" },
     body: JSON.stringify(request),
+    signal: timeoutSignal(GENERATE_TIMEOUT_MS),
   });
   if (!res.ok) throw await providerError(res, (status, text) => `Venice refused the picture (${status}): ${text.slice(0, 200)}`);
   if (res.headers.get("x-venice-is-content-violation") === "true") throw new Error("Venice flagged the picture as against its terms.");
@@ -423,10 +425,10 @@ async function falKey(db: Db): Promise<string> {
 }
 
 async function download(url: string): Promise<{ bytes: Buffer; mime: string }> {
-  const res = await doFetch(url);
+  const res = await doFetch(url, { signal: timeoutSignal(DOWNLOAD_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`download failed (${res.status})`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length > MAX_BYTES) throw new Error("file too large");
+  // Counted as it streams in: a file over MAX_BYTES is refused before it's all held (After Dark runs in 1 GiB).
+  const bytes = await readCapped(res, MAX_BYTES);
   return { bytes, mime: res.headers.get("content-type") ?? "application/octet-stream" };
 }
 
@@ -509,7 +511,7 @@ async function makePictureLogged(db: Db, ownerId: string, opts: PictureOpts): Pr
     const body = { prompt: opts.prompt, negative_prompt: negative, enable_safety_checker: false, ...input };
     logRequest(`${FAL_RUN}/${model}`, body);
     assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
-    return doFetch(`${FAL_RUN}/${model}`, { method: "POST", headers: { authorization: `Key ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    return doFetch(`${FAL_RUN}/${model}`, { method: "POST", headers: { authorization: `Key ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: timeoutSignal(GENERATE_TIMEOUT_MS) });
   };
   const face = opts.face_of ? await baselineFace(db, opts.face_of, ownerId) : null;
   let res: Response | null = null;
@@ -821,6 +823,7 @@ export async function startClip(db: Db, ownerId: string, imageId: string, motion
     method: "POST",
     headers: { authorization: `Key ${key}`, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: timeoutSignal(GENERATE_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`fal.ai refused the clip (${res.status}): ${(await res.text()).slice(0, 200)}`);
   const { request_id } = (await res.json()) as { request_id?: string };
@@ -850,10 +853,10 @@ export async function pollClip(db: Db, id: string, viewerId: string): Promise<st
   const { video_model } = await getAdultSettings(db);
   // fal's queue URLs use the model's app id (its first two path parts).
   const app = video_model.split("/").slice(0, 2).join("/");
-  const status = await doFetch(`${FAL_QUEUE}/${app}/requests/${row.request_id}/status`, { headers: { authorization: `Key ${key}` } });
+  const status = await doFetch(`${FAL_QUEUE}/${app}/requests/${row.request_id}/status`, { headers: { authorization: `Key ${key}` }, signal: timeoutSignal(CHECK_TIMEOUT_MS) });
   const s = (await status.json().catch(() => ({}))) as { status?: string };
   if (s.status !== "COMPLETED") return "pending";
-  const done = await doFetch(`${FAL_QUEUE}/${app}/requests/${row.request_id}`, { headers: { authorization: `Key ${key}` } });
+  const done = await doFetch(`${FAL_QUEUE}/${app}/requests/${row.request_id}`, { headers: { authorization: `Key ${key}` }, signal: timeoutSignal(CHECK_TIMEOUT_MS) });
   const body = (await done.json().catch(() => ({}))) as { video?: { url?: string } };
   if (!body.video?.url) {
     await db.query(`update adult_images set status = 'failed' where id = $1`, [id]);

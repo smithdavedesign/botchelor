@@ -26,6 +26,7 @@ import { looksPortraitPrompt, tileSpecs, type Looks, type TileSpec, type TileVar
 import { studioTileSpecs } from "./adult/studio-tiles";
 import { drawWithWorkersAi } from "./workers-ai";
 import { assertGenerating } from "./compute";
+import { DOWNLOAD_TIMEOUT_MS, GENERATE_TIMEOUT_MS, readCapped, TooLargeError, timeoutSignal } from "./fetch-limits";
 
 /** FLUX [dev] on fal: faces and fabric good enough to choose from, about 1.3¢ for a tile this size. */
 export const LOOKS_PG_MODEL = "fal-ai/flux/dev";
@@ -120,16 +121,18 @@ async function drawPg(db: Db, keys: Keys, prompt: string, seed: number | null, s
     method: "POST",
     headers: { authorization: `Key ${keys.fal}`, "content-type": "application/json" },
     body: JSON.stringify({ prompt, image_size: size, num_images: 1, num_inference_steps: 28, output_format: "jpeg", enable_safety_checker: true, ...(seed === null ? {} : { seed }) }),
+    signal: timeoutSignal(GENERATE_TIMEOUT_MS),
   });
   if (!res.ok) return res.status === 422 ? { refused: `fal.ai 422` } : { failed: `fal.ai ${res.status}: ${(await res.text()).slice(0, 200)}` };
   const body = (await res.json()) as { images?: { url?: string }[]; has_nsfw_concepts?: boolean[] };
   const url = body.images?.[0]?.url;
   if (!url) return { failed: "fal.ai returned no picture" };
   if (body.has_nsfw_concepts?.[0]) return { refused: "fal.ai flagged it as explicit" };
-  const file = await doFetch(url);
+  const file = await doFetch(url, { signal: timeoutSignal(DOWNLOAD_TIMEOUT_MS) });
   if (!file.ok) return { failed: `download ${file.status}` };
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (bytes.length > MAX_BYTES) return { failed: "file too large" };
+  // Counted as it streams in: a file over MAX_BYTES is refused before it's all held.
+  const bytes = await readCapped(file, MAX_BYTES).catch((err: unknown) => (err instanceof TooLargeError ? null : Promise.reject(err)));
+  if (!bytes) return { failed: "file too large" };
   const pic = { bytes, mime: file.headers.get("content-type") ?? "image/jpeg", url, model: LOOKS_PG_MODEL };
   const v = await screenPg(db, url);
   return "ok" in v ? pic : "refused" in v ? v : { ...pic, unchecked: v.unchecked };
@@ -144,6 +147,7 @@ async function drawNsfw(db: Db, keys: Keys, prompt: string, seed: number): Promi
     method: "POST",
     headers: { authorization: `Bearer ${keys.venice}`, "content-type": "application/json" },
     body: JSON.stringify({ model: venice_image_model, prompt, negative_prompt: NEGATIVE_PROMPT, ...veniceSize(venice_image_model, 768, 960, "4:5"), seed, format: "webp", safe_mode: false, hide_watermark: true }),
+    signal: timeoutSignal(GENERATE_TIMEOUT_MS),
   });
   if (!res.ok) return { failed: `Venice ${res.status}: ${(await res.text()).slice(0, 200)}` };
   if (res.headers.get("x-venice-is-content-violation") === "true") return { refused: "Venice flagged it as against its terms" };
