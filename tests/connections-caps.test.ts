@@ -343,6 +343,8 @@ describe("whether a job can run (jobUsability), and the waits", () => {
     await saveConnection(t.db, owner, "openai", fakeKey("img"), { env });
     await assignJob(t.db, owner, "image", "openai", null, {}, { cap_usd: 0.3 });
     vi.stubGlobal("fetch", async () => jsonRes({ data: [{ b64_json: Buffer.from("png").toString("base64") }] }));
+    // The picture check is tests/image.test.ts's subject: off here (dev only), so these are about the cap.
+    vi.stubEnv("MODERATION_DEV_OFF", "1");
     const make = () => portraitRoute.POST(new Request(`${BASE_URL}/api/characters/${character.id}/portrait`, { method: "POST", headers: { cookie } }), { params: Promise.resolve({ id: character.id }) });
     expect((await make()).status).toBe(201);
     expect((await currentUsage(t.db, owner)).image).toMatchObject({ cost_usd: PORTRAIT_ESTIMATE_USD, calls: 1, estimated_calls: 1 });

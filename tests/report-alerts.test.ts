@@ -5,7 +5,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { alertAdmins, REPORT_EMAIL_LIMITS, saveContentReport } from "@/lib/content-reports";
-import { emailAlertReserve, emailDailyCap, everydaySendsToday, sendAccountEmail, setEmailSenderForTests, type EmailMessage } from "@/lib/email";
+import { RECOVERY_KINDS } from "@/lib/account-recovery";
+import { RESET_KIND } from "@/lib/adult/privacy";
+import { ACCOUNT_EMAIL_KINDS, emailAccountReserve, emailAlertReserve, emailDailyCap, everydaySendsToday, sendAccountEmail, setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { newsletterBudget } from "@/lib/newsletter";
 import { startTestDb } from "./helpers";
 
@@ -47,7 +49,7 @@ const errors = async () => (await t.db.query<{ kind: string; message: string }>(
 describe("report alerts past the daily email cap", () => {
   it("an urgent report is still emailed with everyday mail at the cap, and everyday mail stays held", async () => {
     await fillTheCap();
-    expect(await sendAccountEmail(t.db, "u1", "pin_reset", "a@example.test", { subject: "s", text: "t", html: "h" })).toBe("capped");
+    expect(await sendAccountEmail(t.db, "u1", "ad_invite_welcome", "a@example.test", { subject: "s", text: "t", html: "h" })).toBe("capped");
     await saveContentReport(t.db, urgent, { userId: randomUUID(), account: false, userAgent: "Mozilla/5.0" });
     expect(sent).toHaveLength(1);
     expect(sent[0].subject.startsWith("[48 hours] ")).toBe(true);
@@ -115,5 +117,32 @@ describe("report alerts past the daily email cap", () => {
     // Off when unset: no post.
     expect((await alertAdmins(t.db, r, process.env, doFetch)).posted).toBe(false);
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe("sign-in mail past the daily email cap", () => {
+  const reset = (to: string) => sendAccountEmail(t.db, randomUUID(), RECOVERY_KINDS.reset, to, { subject: "Reset your Botchelor password", text: "t", html: "h" });
+
+  it("covers every reset, recovery and PIN email the account code sends", () => {
+    for (const kind of [...Object.values(RECOVERY_KINDS), RESET_KIND]) expect(ACCOUNT_EMAIL_KINDS, kind).toContain(kind);
+  });
+
+  it("a password reset still goes with newsletter sign-ups and notifications at the cap, up to its own reserve", async () => {
+    await fillTheCap();
+    for (let i = 0; i < emailAccountReserve(); i++) expect(await reset(`r${i}@example.test`)).toBe("sent");
+    expect(sent).toHaveLength(emailAccountReserve());
+    // Past the reserve, with no everyday room left, it waits like the rest.
+    expect(await reset("late@example.test")).toBe("capped");
+    // The resets took their reserve, not the everyday room: everyday mail is still held at the cap, no more.
+    expect(await everydaySendsToday(t.db)).toBe(emailDailyCap());
+    expect((await newsletterBudget(t.db)).confirms).toBe(0);
+  });
+
+  it("inside its reserve it never eats the everyday cap, and past it it uses the everyday room like any mail", async () => {
+    vi.stubEnv("EMAIL_ACCOUNT_RESERVE", "1");
+    expect(await reset("a@example.test")).toBe("sent");
+    expect(await everydaySendsToday(t.db)).toBe(0);
+    expect(await reset("b@example.test")).toBe("sent");
+    expect(await everydaySendsToday(t.db)).toBe(1);
   });
 });

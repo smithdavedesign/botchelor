@@ -4,7 +4,8 @@ import CharacterOg from "@/app/characters/[id]/opengraph-image";
 import StaticOg from "@/app/opengraph-image";
 import { recordAsset, reviewAsset } from "@/lib/assets";
 import { SHARE_IMAGE } from "@/lib/seo";
-import { api, setupEpisode, startTestDb } from "./helpers";
+import { REPORT_HIDE_THRESHOLD } from "@/lib/rules";
+import { api, newUserCookie, setupEpisode, startTestDb } from "./helpers";
 
 // The 8-byte PNG signature. ImageResponse renders lazily, so reading the body is what actually runs Satori
 // — the exact step that crashed the episode card ("Expected <div> to have display: flex ... >1 child").
@@ -30,6 +31,16 @@ describe("opengraph images render to PNG (next/og / Satori)", () => {
   it("the episode card renders BEFORE the finale (the teaser branch)", async () => {
     const { episode } = await setupEpisode("friends");
     await renderPng(await EpisodeOg({ params: Promise.resolve({ id: episode.id }) }));
+  });
+
+  it("a date hidden after reports gets the plain card, with neither names nor box score", async () => {
+    const { creator, episode } = await setupEpisode("second_date");
+    await api.reveal(episode.id, creator);
+    const bytes = async (id: string) => Buffer.from(await (await EpisodeOg({ params: Promise.resolve({ id }) })).arrayBuffer());
+    const plain = await bytes("no-such-date");
+    expect((await bytes(episode.id)).equals(plain)).toBe(false);
+    for (let i = 0; i < REPORT_HIDE_THRESHOLD; i++) await api.report({ episode_id: episode.id }, newUserCookie());
+    expect((await bytes(episode.id)).equals(plain)).toBe(true);
   });
 
   it("the character card renders", async () => {

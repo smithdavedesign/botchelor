@@ -376,6 +376,7 @@ describe("GET /api/jobs/daily", () => {
     expect(upkeep.load.steps.map((s: { step: string }) => s.step)).toEqual([
       "retention",
       "house_bot_logs",
+      "address_hashes",
       "exports",
       "media_deletions",
       "own_dates",

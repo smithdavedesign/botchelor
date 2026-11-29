@@ -591,7 +591,8 @@ describe("the files", () => {
     const scene = await serve(sceneId, "scene.webp");
     expect(scene.status).toBe(200);
     expect(scene.headers.get("content-type")).toBe("image/webp");
-    expect(scene.headers.get("cache-control")).toBe("public, max-age=86400");
+    // Five minutes at most, at the CDN too, so a date taken down takes its film with it soon after.
+    expect(scene.headers.get("cache-control")).toBe("public, max-age=300");
     expect((await sharp(Buffer.from(await scene.arrayBuffer())).metadata()).format).toBe("webp");
 
     const clip = await serve(clipId, "clip.mp4");
@@ -613,6 +614,15 @@ describe("the files", () => {
     const json = await (await episodeGet(new Request(`${BASE_URL}/api/episodes/${d.id}`), { params: Promise.resolve({ id: d.id }) })).json();
     expect(json.film.scenes).toHaveLength(3);
     expect(json.film.confessionals[0]).toMatchObject({ src: `/api/date-film/${clipId}/clip.mp4`, line: "I came for a map-reader and left thinking about the candlelight." });
+
+    // From the store: a redirect to its signed link, kept by the browser alone and for five minutes at most.
+    await t.db.query(`update date_film set object_key = 'clips/film-test.mp4' where id = $1`, [clipId]);
+    setObjectStoreForTests({ put: async () => {}, get: async () => null, remove: async () => {}, presign: async (key) => ({ url: `https://media.example/${key}?signed=1`, maxAge: 900 }) });
+    const moved = await serve(clipId, "clip.mp4");
+    expect(moved.status).toBe(302);
+    expect(moved.headers.get("location")).toBe("https://media.example/clips/film-test.mp4?signed=1");
+    expect(moved.headers.get("cache-control")).toBe("private, max-age=300");
+    setObjectStoreForTests(null);
 
     // Taken down: the files go, and so does every mention of them.
     await t.db.query(`update episodes set visibility = 'private' where id = $1`, [d.id]);

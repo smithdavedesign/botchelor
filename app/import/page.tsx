@@ -8,6 +8,7 @@ import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { WRITE_TIME_SPEED } from "@/lib/rules";
 import FaceRibbon from "@/app/FaceRibbon";
 import SetHero from "@/app/SetHero";
+import CaiGuideLine from "./CaiGuideLine";
 import ImportForm from "./ImportForm";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -179,6 +180,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         <p className="muted small">
           Moving from a chat app? <Link href="/alternatives/character-ai">What Botchelor is, for someone moving their characters</Link>.
         </p>
+        {!cai && caiGuideOn() && <CaiGuideLine />}
       </section>
     </>
   );

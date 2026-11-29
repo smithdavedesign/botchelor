@@ -171,9 +171,10 @@ export const COMPANION_EXTRAS = {
   /**
    * A picture of the moment (lib/companion-picture.ts, 2026-11-28): one PG picture drawn in the PG Studio's safe mode
    * from their portrait and checked before it's kept, about 3¢ (Venice's edit, `studio.pg.usd`, and its PG check). 8 for
-   * a token sells near 9¢, about 3×, like the voice notes; the plan's 20 a month cost us 60¢ at the most.
+   * a token sells near 9¢, about 3×, like the voice notes. The plan includes 60 a month, After Dark's own month of
+   * pictures with its subscription (lib/adult/usage.ts DEFAULT_CAPS.pictures), so the two feel the same: $1.80 at the most.
    */
-  picture: { included: 20, bundle: 8, tokens: 1, one: "picture", many: "pictures" },
+  picture: { included: 60, bundle: 8, tokens: 1, one: "picture", many: "pictures" },
 } as const;
 export type CompanionExtraKind = keyof typeof COMPANION_EXTRAS;
 

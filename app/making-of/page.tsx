@@ -18,7 +18,8 @@ export const metadata: Metadata = pageMetadata({
   title: `The making of Botchelor: ${totals.days} days, built in public · Botchelor`,
   description: `How one person and a crew of AI agents built Botchelor: ${n(totals.prs)} pull requests in ${totals.days} days, day by day, in ${n(totals.screenshots)} screenshots and a time-lapse.`,
   path: MAKING_OF_PATH,
-  image: { url: "/making-of/share.png", width: 1200, height: 630, alt: "The making of Botchelor: the site on a laptop and a phone, day by day", type: "image/png" },
+  // A JPEG (about 70 KB; the PNG was 840 KB), kept a week at the edge by next.config.ts.
+  image: { url: "/making-of/share.jpg", width: 1200, height: 630, alt: "The making of Botchelor: the site on a laptop and a phone, day by day", type: "image/jpeg" },
 });
 
 /** How many of day one's commits the page lists before "and N more". */

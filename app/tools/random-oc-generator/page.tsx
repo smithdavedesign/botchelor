@@ -31,7 +31,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const variant = sp.genre !== undefined || sp.kind !== undefined || sp.batch !== undefined;
   return {
     ...pageMetadata({
-      title: "Random OC generator: a whole original character in one click · Botchelor",
+      title: "Random OC generator: a whole character in one click · Botchelor",
       description:
         "A free random OC generator: a name, age, role, three traits, what they want in love, a dealbreaker and a " +
         "secret. Fantasy, modern, sci-fi, gothic or cozy.",
