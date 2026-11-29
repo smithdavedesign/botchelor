@@ -250,7 +250,7 @@ async function pass(): Promise<Record<string, unknown>> {
   } catch {
     void film(); // outside a request (a test): just run it
   }
-  const lobby = await refreshLobby(db, new Date(), { ensureFresh: true });
+  const lobby = await refreshLobby(db, new Date(), { ensureFresh: true }).catch(failures.soft("lobby", { created: null, reason: "error" }));
   // Every character has a headshot (lib/default-portraits.ts): a few of those still without one are drawn each hour,
   // unless the run is already long (a template date above takes most of the 300 s).
   const portraits = Date.now() - started > LONG_RUN_MS ? { drawn: 0, failed: 0, left: -1 } : await portraitSweep(db).catch(failures.soft("portraits", { drawn: 0, failed: 0, left: -1 }));
