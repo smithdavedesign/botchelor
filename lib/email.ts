@@ -9,7 +9,7 @@
  *    second date was booked"), at most 3 a day per person; everything else waits for one daily digest.
  *  - **One click out.** Every email carries a signed unsubscribe link and the List-Unsubscribe headers (RFC 8058),
  *    so mail apps show their own unsubscribe button.
- *  - **Capped.** EMAIL_DAILY_CAP (80) across the show keeps it inside the free plan. Off entirely without
+ *  - **Capped.** EMAIL_DAILY_CAP (75) across the show keeps it inside the free plan. Off entirely without
  *    RESEND_API_KEY.
  */
 import { createHmac } from "node:crypto";
@@ -49,7 +49,7 @@ export const CONFIRMS_PER_USER_PER_DAY = 3;
 export const DIGEST_ITEMS = 8;
 
 export function emailDailyCap(env: Record<string, string | undefined> = process.env): number {
-  const n = Number(env.EMAIL_DAILY_CAP?.trim() || 80);
+  const n = Number(env.EMAIL_DAILY_CAP?.trim() || 75);
   return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 80;
 }
 
@@ -70,7 +70,7 @@ export function emailAlertReserve(env: Record<string, string | undefined> = proc
  * confirm, the notice that the password or that address changed (lib/account-recovery.ts RECOVERY_KINDS), After Dark's
  * PIN reset code (lib/adult/privacy.ts). It has its own reserve beside the cap, as the alerts do, so newsletter
  * sign-ups, confirmations and notifications can never use up the day and lock someone out: it takes the reserve first,
- * then any everyday room left. Cap + alerts + this stay within cap + both reserves: 80 + 15 + 5, Resend's free 100 a day.
+ * then any everyday room left. Cap + alerts + this stay within cap + both reserves: 75 + 15 + 5 = 95, under Resend's free 100 a day.
  */
 export const ACCOUNT_EMAIL_KINDS: readonly string[] = ["password_reset", "recovery_confirm", "password_changed", "recovery_changed", "pin_reset"];
 
