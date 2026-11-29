@@ -47,6 +47,7 @@ const KNOWN = new Set<string>([
   "tests/after-dark-billing.test.ts",
   "tests/after-dark-invites.test.ts",
   "tests/after-dark-lapsed.test.ts",
+  "tests/botchelor-suitors.test.ts",
   "tests/casting.test.ts",
   "tests/character-credits.test.ts",
   "tests/character-lessons.test.ts",
