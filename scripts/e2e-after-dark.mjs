@@ -21,6 +21,8 @@ const DATA_DIR = join(ROOT, ".data", "e2e-after-dark");
 const SAFE = ["Your place or mine?", "Mine. It's closer."];
 const CROSSES = "She was fifteen when she first did this.";
 const results = [];
+/** Somewhere After Dark is open in full (a US state with no age-check law), as Cloudflare's headers say it. */
+const OPEN_PLACE = { "cf-ipcountry": "US", "cf-region-code": "CA" };
 
 /** Where a page was and what it said, for a failed step's report (the run is on GitHub, where nobody sees the browser). */
 async function seen(p) {
@@ -84,12 +86,16 @@ async function main() {
     ADULT_LLM_API_KEY: "local-stub",
     ADULT_LLM_MODEL: "stub-adult",
     BOTCHELOR_SEASON_CAST_SIZE: "4",
+    // Where a request comes from decides what After Dark may be there (lib/jurisdiction.ts, lib/place.ts). With
+    // Cloudflare's location headers read, a step's browser says where it is (OPEN_PLACE); a request without them comes
+    // from nowhere known, which is blocked for everyone but admins.
+    GEO_HEADERS: "cloudflare",
   });
   const app = await startApp(await freePort(), env);
   const base = app.base;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  const adultContext = async () => {
-    const ctx = await browser.newContext();
+  const adultContext = async ({ place = OPEN_PLACE } = {}) => {
+    const ctx = await browser.newContext(place ? { extraHTTPHeaders: place } : {});
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     const close = ctx.close.bind(ctx);
     ctx.close = async () => {
@@ -122,7 +128,16 @@ async function main() {
   let scenePath = "";
 
   try {
-    await step("a stranger is sent to the subscribe page, and the scene API refuses them", async () => {
+    await step("a stranger is told After Dark isn't available from an unknown place, is sent to the subscribe page from an open one, and the scene API refuses them", async () => {
+      const nowhere = await adultContext({ place: null });
+      try {
+        const page = await nowhere.newPage();
+        await page.goto(`${base}/after-dark`);
+        await page.getByRole("heading", { level: 1, name: "Not available where you are" }).waitFor({ timeout: 10_000 });
+        assert((await page.locator("[data-ad-hero], .ad-pair-picker, .ad-nights").count()) === 0, "a stranger from nowhere known should see nothing of the scenes");
+      } finally {
+        await nowhere.close();
+      }
       const ctx = await adultContext();
       try {
         const page = await ctx.newPage();
@@ -215,14 +230,17 @@ async function main() {
           const tallest = await picker.locator(".ad-scene-card").evaluateAll((els) => Math.min(...els.slice(0, 12).map((e) => e.getBoundingClientRect().height)));
           assert(tallest > 120, `scene cards should keep their height (smallest of the first twelve: ${tallest}px)`);
           if (process.env.SHOTS_DIR) await page.screenshot({ path: join(process.env.SHOTS_DIR, `after-dark-set-scene-all-${viewport.width}.png`) });
-          await picker.getByRole("radio", { name: /Fantasy/ }).click();
+          // The categories are toggle buttons in a group (aria-pressed; tests/set-scene-chips.test.ts), not radios.
+          const fantasyChip = picker.getByRole("group", { name: "Category" }).getByRole("button", { name: /Fantasy/ });
+          await fantasyChip.click();
+          assert((await fantasyChip.getAttribute("aria-pressed")) === "true", "the Fantasy chip should be pressed");
           const fantasy = await picker.locator(".ad-scene-card").count();
           assert(fantasy > 0 && fantasy < 15, `the Fantasy category should narrow the cards (${fantasy})`);
           if (process.env.SHOTS_DIR) await page.screenshot({ path: join(process.env.SHOTS_DIR, `after-dark-set-scene-${viewport.width}.png`) });
           // Then the second screen: a roleplay for the chapter, sent with the place (desktop only: once is enough).
           if (viewport.width > 600) {
             await picker.locator(".ad-scene-card").first().getByRole("button", { name: "Go here →" }).click();
-            await picker.getByRole("radio", { name: /The neighbour next door/ }).click();
+            await picker.getByRole("list", { name: "Roleplays" }).getByRole("button", { name: /The neighbour next door/ }).click();
             await picker.getByRole("button", { name: "⇄ Swap roles" }).click();
             if (process.env.SHOTS_DIR) await page.screenshot({ path: join(process.env.SHOTS_DIR, `after-dark-roleplay-${viewport.width}.png`) });
             const moved = page.waitForRequest((r) => r.url().endsWith("/api/admin/after-dark") && r.method() === "POST");
