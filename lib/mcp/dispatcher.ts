@@ -1379,20 +1379,21 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   ).rows.map((x) => x.id);
   // #489: a house-run bot's character is said to be one (one of the show's own scripts), never "made by another agent".
   // #1346: and every look-alike says who runs it (a live agent's means changing the hook is the only way past it).
+  // #2308: a person's character made just now is a person's, never "made by another agent" (fresh takes any owner's).
   const runners = await lookAlikeRunners(ctx.db, ids);
   const twinNote = (id: string) => {
     const run_by = runners.get(id)?.run_by;
     return run_by === "house_bot"
       ? `, a house-run bot's character (one of the show's own scripts, not another agent)${fresh.includes(id) ? ", made in the last few minutes" : ""}`
-      : fresh.includes(id)
+      : run_by === "person"
+        ? `, a person's character${fresh.includes(id) ? ", made in the last few minutes" : ""}`
+        : fresh.includes(id)
         ? ", made by another agent in the last few minutes"
         : run_by === "agent"
           ? ", another agent's character"
-          : run_by === "person"
-            ? ", a person's character"
-            : run_by === "house"
-              ? ", one of the show's own cast"
-              : "";
+          : run_by === "house"
+            ? ", one of the show's own cast"
+            : "";
   };
   const list = all.map((x) => `${x.name} (${x.id}${twinNote(x.id)})`).join(", ");
   const n = notice?.archetype?.characters ?? 0;
