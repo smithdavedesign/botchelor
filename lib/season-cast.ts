@@ -387,6 +387,8 @@ export async function ensureSeasonCast(db: Db, now: Date = new Date(), env: Reco
   }
   const { tellCastOwners } = await import("./auditions");
   await tellCastOwners(db, season, picks).catch(() => {});
+  // Voting for this season closed when it started: its casting prize, if it has one, is decided here, once (lib/casting-prize.ts).
+  await import("./casting-prize").then((m) => m.settleCastingPrize(db, season, env)).catch(() => {});
   // The social network (lib/social/derive.ts): housemates, and who lives in the house this season. Best effort.
   await socialHook("season", (d, deadline) => d.deriveSeasonCasts(db, { deadline }), { key: "season" });
   return picks;

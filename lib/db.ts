@@ -1408,6 +1408,54 @@ create table if not exists character_intros (
   updated_at timestamptz not null default now()
 );
 create unique index if not exists character_intros_one on character_intros (character_id);
+-- Audition tapes (lib/audition-tape.ts; David, 2026-11-29: "build the clip and open casting"): a short talking clip of one
+-- of a person's own characters, made in one call to a video model from their portrait and a sample of their voice.
+-- status: making (queued at the model: request_id and the links to ask after it), ready (the clip kept), failed (the
+-- model or the server: any tokens went back), refused (the picture check said no). owner_id: who made it. free: the one
+-- the show gives each person. pool, hold_day and held_usd: what it holds of the day's and the month's ceilings
+-- (audition_tape_spend) until it settles to what it really cost.
+create table if not exists audition_tapes (
+  id text primary key,
+  character_id text not null references characters (id) on delete cascade,
+  owner_id text not null,
+  status text not null check (status in ('making', 'ready', 'failed', 'refused')),
+  seconds integer not null,
+  line text not null,
+  own_words boolean not null default false,
+  voice text,
+  model text not null,
+  prompt text not null,
+  request_id text,
+  status_url text,
+  response_url text,
+  tokens integer not null default 0,
+  free boolean not null default false,
+  pool text not null default 'paid' check (pool in ('free', 'paid')),
+  hold_day text,
+  held_usd double precision not null default 0,
+  cost_usd double precision,
+  mime text,
+  object_key text,
+  data bytea,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  ready_at timestamptz,
+  -- The request that is collecting it right now (lib/audition-tape.ts collectTape): the others leave it alone meanwhile.
+  collecting_at timestamptz
+);
+create index if not exists audition_tapes_character_idx on audition_tapes (character_id, created_at desc);
+create index if not exists audition_tapes_owner_idx on audition_tapes (owner_id, created_at desc);
+create unique index if not exists audition_tapes_one_making on audition_tapes (character_id) where status = 'making';
+-- What tapes have cost, a row a UTC day and pool ('free': the ones the show gives away; 'paid': the ones tokens bought),
+-- held before a tape is made and settled after (lib/audition-tape.ts holdTapeBudget), as date_film_spend is.
+create table if not exists audition_tape_spend (
+  day text not null,
+  pool text not null check (pool in ('free', 'paid')),
+  usd double precision not null default 0,
+  items integer not null default 0,
+  primary key (day, pool)
+);
 -- Subscription plans sold on a Stripe Payment Link (lib/paid-plans.ts): one row per person and plan.
 create table if not exists plan_entitlements (
   user_id text not null,
@@ -3896,6 +3944,19 @@ create table if not exists audition_votes (
   primary key (season_id, voter_id)
 );
 create index if not exists audition_votes_character_idx on audition_votes (season_id, character_id);
+-- Open casting (lib/casting-prize.ts): the public post an owner made of their audition tape, pasted on the audition so
+-- it stands for the season's prize. casting_prizes: a season's prize once decided (who won it, with how many votes) and
+-- when it was paid; character_id null when no audition could win. The owner is the character's, read when it's needed.
+alter table cast_auditions add column if not exists post_url text;
+alter table cast_auditions add column if not exists posted_at timestamptz;
+create table if not exists casting_prizes (
+  season_id text primary key,
+  character_id text references characters (id) on delete set null,
+  votes integer not null default 0,
+  usd double precision not null,
+  decided_at timestamptz not null default now(),
+  paid_at timestamptz
+);
 -- A season's cast can hold people's characters now: 'fan', an audition that won a place (lib/season-cast.ts). Its owner
 -- can take it off the show mid-season: withdrawn_at, and it's off at once (the row stays, for the record).
 -- The list is the whole one ('lead' and 'suitor' came with The Botchelor, below): this statement runs again whenever the
@@ -5290,6 +5351,7 @@ create or replace trigger live_face_renders_mp4_key_gone after delete or update 
 create or replace trigger live_face_clips_object_key_gone after delete or update of object_key on live_face_clips for each row execute function media_file_gone('object_key');
 create or replace trigger character_intros_audio_key_gone after delete or update of audio_key on character_intros for each row execute function media_file_gone('audio_key');
 create or replace trigger character_intros_object_key_gone after delete or update of object_key on character_intros for each row execute function media_file_gone('object_key');
+create or replace trigger audition_tapes_object_key_gone after delete or update of object_key on audition_tapes for each row execute function media_file_gone('object_key');
 create or replace trigger place_sounds_object_key_gone after delete or update of object_key on place_sounds for each row execute function media_file_gone('object_key');
 create or replace trigger home_clips_loop_key_gone after delete or update of loop_key on home_clips for each row execute function media_file_gone('loop_key');
 create or replace trigger home_clips_poster_key_gone after delete or update of poster_key on home_clips for each row execute function media_file_gone('poster_key');

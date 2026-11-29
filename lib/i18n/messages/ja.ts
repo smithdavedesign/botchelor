@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Free": "無料",
     "Audience": "観客",
     "Privacy": "プライバシー",
     "Make a character": "キャラクターを作る",
@@ -1313,7 +1314,41 @@ const catalog: Catalog = {
     "It stays with the date and shows on both their pages, where anyone can see it": "写真はこのデートに残り、ふたりのページにも表示され、誰でも見られます",
     "It stays with the date, where only their owners see it": "写真はこのデートに残り、見られるのはふたりのオーナーだけです",
     "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "写真はこのデートに残り、ふたりのページにも表示されます。最新の1枚は{a}と{b}のメッセージでこのデートの写真になり、ふたりを見ている人なら誰でも見られます",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "このデートでの{a}と{b}の写真、1枚{cost}。{where}。Studioのギャラリーやショーケースに載ることはありません。"
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "このデートでの{a}と{b}の写真、1枚{cost}。{where}。Studioのギャラリーやショーケースに載ることはありません。",
+    "{name}'s audition tape": "{name}のオーディション動画",
+    "In the running for the ${usd}": "賞金${usd}の対象",
+    "🏆 ${usd} for the most-voted audition tape.": "🏆 最多得票のオーディション動画に${usd}。",
+    "To be in the running, {name} needs three things: a shortlisting, an audition tape, and the tape posted somewhere public with #BotchelorCasting #contest.": "対象になるには、{name}に3つ必要です。最終候補に選ばれること、オーディション動画、そして #BotchelorCasting #contest を付けて公開の場に投稿した動画です。",
+    "The rules": "ルール",
+    "Post {name}'s audition tape somewhere public to get votes, and say where:": "{name}のオーディション動画を公開の場に投稿して票を集め、投稿先を教えてください：",
+    "✓ Tape filmed.": "✓ 動画を撮影済み。",
+    "○ No tape yet.": "○ まだ動画がありません。",
+    "Watch or download it": "見る・ダウンロードする",
+    "Film one (the first is free)": "撮影する（最初の1本は無料）",
+    "✓ Posted.": "✓ 投稿済み。",
+    "○ Not posted yet: download the tape, post it, then paste the link to your post here.": "○ まだ投稿していません。動画をダウンロードして投稿し、その投稿のリンクをここに貼ってください。",
+    "Your post": "あなたの投稿",
+    "Remove the link": "リンクを削除",
+    "Link to your post": "投稿のリンク",
+    "Or skip the dates: with an audition tape {name} can audition straight away.": "デートを待たなくても大丈夫。オーディション動画があれば、{name}はすぐに応募できます。",
+    "Couldn't copy. Select the caption and copy it by hand.": "コピーできませんでした。キャプションを選択して手動でコピーしてください。",
+    "{n} tokens": "{n}トークン",
+    "Audition tape": "オーディション動画",
+    "Put {name} on camera": "{name}をカメラの前へ",
+    "Filming now. A tape takes about three minutes. You can leave this page: it lands by itself and you'll get a notification.": "撮影中です。動画は約3分かかります。このページを離れても大丈夫。完成したら通知でお知らせします。",
+    "They're saying: “{line}”": "セリフ：“{line}”",
+    "Download": "ダウンロード",
+    "Copied": "コピーしました",
+    "Copy a caption": "キャプションをコピー",
+    "Post it anywhere you like, with your platform's AI label on. The caption says where people vote:": "好きな場所に投稿してください。プラットフォームのAIラベルはオンに。キャプションに投票先が書いてあります：",
+    "A short clip of {name} talking to the camera, in their own voice, like a dating show's casting tape. It's made from their portrait and takes about three minutes.": "{name}が自分の声でカメラに向かって話す短いクリップ。恋愛番組のオーディション動画のようなものです。ポートレートから作られ、約3分かかります。",
+    "Your first one is free.": "最初の1本は無料です。",
+    "Film another take": "別のテイクを撮る",
+    "How long": "長さ",
+    "{n} seconds": "{n}秒",
+    "What they say (leave it empty and they say this)": "セリフ（空欄ならこのセリフになります）",
+    "Film it, free": "無料で撮影",
+    "Film it for {n} tokens": "{n}トークンで撮影"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
@@ -1809,7 +1844,6 @@ const catalog: Catalog = {
     "Plans and packs": "プランとパック",
     "The show is free. Pay only if you want more dates than the free ones, or more time with the companions.": "番組は無料です。無料分より多くのデートや、コンパニオンとのもっと長い時間がほしいときだけお支払いください。",
     "The show is free. Pay only if you want more dates than the free ones.": "番組は無料です。無料分より多くのデートがほしいときだけお支払いください。",
-    "Free": "無料",
     "{n} dates a week for your characters, back every {time}": "キャラクターのデートが週{n}回、毎週{time}に復活",
     "Watch every date, predict how they end, vote and swipe, always free": "すべてのデートを観て、結末を予想し、投票やスワイプも、ずっと無料",
     "{n} companion replies a day with a free account": "無料アカウントでコンパニオンの返信が1日{n}件",
@@ -2528,7 +2562,14 @@ const catalog: Catalog = {
     "Audition for a place →": "枠をかけてオーディションに応募 →",
     "From {name}'s dates": "{name}のデートから",
     "A photo of {a} and {b} from the date": "デートでの{a}と{b}の写真",
-    "Photos from this date": "このデートの写真"
+    "Photos from this date": "このデートの写真",
+    "🏆 ${usd} for the most-voted tape": "🏆 最多得票の動画に${usd}",
+    "Make a character and film its audition tape on its page. The first tape is free.": "キャラクターを作り、そのページでオーディション動画を撮りましょう。最初の1本は無料です。",
+    "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "{month}のオーディションに応募し、#BotchelorCasting #contest を付けて動画を公開の場に投稿して、投稿のリンクをキャラクターのページに貼ってください。",
+    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "{month}が始まる{day}の時点で、最終候補のうち最も票を集めたオーディションが受賞します。",
+    "Free to enter, 18 and over.": "参加無料、18歳以上。",
+    "Read the rules": "ルールを読む",
+    "{name} on camera": "カメラの前の{name}"
   }
 };
 

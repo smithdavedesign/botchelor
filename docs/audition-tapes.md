@@ -1,0 +1,131 @@
+# Audition tapes and the casting prize
+
+David, 2026-11-29: "build the clip and open casting, $10 prize, start small."
+
+Two things that work together. An **audition tape** is a short clip of one of a person's own characters talking to the
+camera, in their own voice, like a dating show's casting tape. **Open casting** makes the tape the way into next month's
+cast: a tape stands in for the public dates an audition otherwise needs, the casting board plays it, and a season can
+carry a small cash prize for the most-voted tape whose owner posted it in public.
+
+Why: the 2026-11-28 research ([audits/2026-11-28-field-research.md](audits/2026-11-28-field-research.md)) found that
+the features were here and the audience wasn't, that the contests which grew by themselves made entering mean posting,
+and that a talking scene had become one call to a video model. The tape is the thing a creator gets, shares and can pay
+for; the casting call is the reason to post it.
+
+Code: [`lib/audition-tape.ts`](../lib/audition-tape.ts) films, [`lib/audition-tape-read.ts`](../lib/audition-tape-read.ts)
+reads, [`lib/casting-prize.ts`](../lib/casting-prize.ts) is the prize, and [`lib/auditions.ts`](../lib/auditions.ts)
+carries the casting side. Tests: `tests/audition-tape.test.ts`, `tests/casting-prize.test.ts`.
+
+## The tape
+
+**What it is.** Ten or twenty seconds, 480p, nine by sixteen, with sound: the character on a stool in a small casting
+studio, a rose in a vase beside them, saying a line to the camera across two or four shots. A banner near the top reads
+"Vote at botchelor.com/casting" and "AI-made", and the file carries the machine-readable AI mark every generated clip
+here does.
+
+**What they say.** Left alone: their first name, three words for themselves (their traits) and what they want, with
+"So, who's taking me on a date?" when there's room: "Hi, I'm Teo. Three words for me: charming, vain, quick. What I
+want? A partner who leads back." It comes from the public sheet and never includes the dealbreaker, which is the quiz's
+answer. Or the owner writes the words: up to 110 characters for ten seconds, 230 for twenty, held to the PG Studio's word
+check (no sex, no minors, no named real people, no innuendo).
+
+**How it's made.** One call to Wan 3.0's reference-to-video model on fal.ai (`alibaba/wan-3.0/reference-to-video`) with
+the character's approved PG portrait as Image 1 and about seven seconds of their Aura voice as Audio 1 (the voice
+their calls use, saying a fixed sentence). The prompt is in the form Wan's own guide gives: the setting, the person kept
+exactly as in the picture, a shot every five seconds, and the line in quotes after "They say:". The model's own prompt
+rewriting is off, so the words stay as written; its safety checker stays on.
+
+**How it lands.** The job is queued at the model and its links are kept in the row. The owner's panel asks every six
+seconds, and each ask checks on the job; when it's done, that request downloads the clip, cuts three frames for the
+show's PG picture check, lays the banner over it with ffmpeg and keeps it (on Bunny's CDN beside the cast intros). One
+request collects at a time. A deploy mid-render loses nothing: the next ask picks the job up. The owner can leave the
+page; a notification says when it's ready. A take that the model fails, that the check turns down, or that never
+arrives ends with its tokens back.
+
+**What it's held to.**
+
+- Only the owner films one, of a character whose public sheet is PG and whose portrait is approved. An admin can film
+  any character, the house cast included.
+- Three frames of every clip pass the PG picture check before anything is kept. A check that can't run keeps nothing:
+  the take waits, and after fifteen minutes it ends as failed.
+- One take at a time a character.
+- The clip shows on the character's page to whoever may see the character, and on the casting board while the character
+  is auditioning.
+
+## What it costs
+
+| | |
+|---|---|
+| The model | 5¢ a second at 480p: **50¢ for ten seconds, $1 for twenty** |
+| The voice sample | under half a cent |
+| The picture check | three calls to the vision model, a fraction of a cent |
+| To the person | their **first tape free** (ten seconds); after that **2 tokens** for ten seconds and **4 tokens** for twenty (a pack is 5 tokens for $4, so $1.60 and $3.20) |
+
+Two ceilings in dollars for each pool, held before a take is queued and settled to what it cost:
+
+| Pool | A UTC day | A month | Switch |
+|---|---|---|---|
+| Free (what the show gives away, admins' takes included) | $2 | $20 | `AUDITION_TAPE_FREE_DAY_USD`, `AUDITION_TAPE_FREE_MONTH_USD` |
+| Paid (what tokens bought) | $10 | $100 | `AUDITION_TAPE_DAY_USD`, `AUDITION_TAPE_MONTH_USD` |
+
+A free tape is also limited to two an hour and three a day from one connection. `AUDITION_TAPES=0` turns filming off;
+`AUDITION_TAPES=admins` keeps it to admins. An admin reads the spend and the latest takes at
+`GET /api/admin/audition-tapes`.
+
+## Open casting
+
+- **A tape gets a new character in.** An audition needs three public dates "so voters have something to judge"; with a
+  tape they have that, so a character with a tape can audition straight away. Everything else an audition asks for
+  still holds: an account, a public character that's open to dates, a PG sheet, a portrait, one audition a person.
+- **The board plays it.** Each audition's newest tape sits on its card with the portrait as its poster. Nothing loads
+  until it's played.
+- **Saying where it was posted.** On the audition panel the owner pastes the link to their public post of the tape
+  (TikTok, Instagram, YouTube, X, Reddit, Threads, Bluesky and a few more; anything else is refused). The board shows
+  only that the audition has one; the link itself is the owner's and the admins', who check it on `/admin/season`.
+
+## The prize
+
+A season can carry a cash prize ([`CASTING_PRIZES`](../lib/casting-prize.ts)). **January 2027 has the first: $10.**
+
+- **In the running:** an audition the producers shortlisted, with a tape and a post link, of a character still public
+  and still its owner's.
+- **Who wins:** the most votes when voting closes at the season's start; on a tie, the audition entered first.
+- **Decided once**, when the season's cast is picked ([`lib/season-cast.ts`](../lib/season-cast.ts) `ensureSeasonCast`),
+  and kept in `casting_prizes`. The winner's owner gets a notification that says how to claim it: an email from their
+  account's address within 30 days.
+- **Paying it is David's step.** `GET /api/admin/casting-prize` shows the standings and the result;
+  `POST { season, action: "paid" }` marks it paid.
+- **The rules** are written out at [`/casting/rules`](../app/casting/rules/page.tsx): free to enter, no purchase
+  helps, adults only, how the winner is chosen and paid, and that no platform sponsors it. They are plain-language
+  rules written with care; a lawyer has not read them.
+- A post made to enter a contest has to say so, so the caption the tape panel hands out carries `#contest` beside
+  `#BotchelorCasting`.
+
+Votes still never change a date, the odds or anyone's points, and nothing can be bought that changes a vote.
+
+## What was tested first
+
+On 2026-11-29, before any of this was built, two 20-second scenes of Teo and Nell were made with the same model for
+$1 each:
+
+- every scripted line was spoken word for word, in order (checked by transcribing the sound);
+- in shots with both of them, the mouth that moved was the speaker's;
+- faces and outfits matched the cast portraits across every cut;
+- with a seven-second voice sample each, each character's pitch stayed within a few hertz of its sample across shots;
+  without one it drifted;
+- one close-up dropped the scene's room for the portrait's own backdrop.
+
+Then one tape was filmed through the code here, from a portrait sent as data: the line whole, the studio and the rose
+as asked, the banner on it, in three minutes.
+
+## What isn't here yet
+
+- **A film of a date.** The same model makes a two-person scene (the tests above); selling a clip of a person's own
+  date is the natural next thing, with the other character's owner in mind.
+- **720p.** Tapes are 480p, the size that was tested. 720p is twice the price.
+- **The line in their own voice kit.** The words are a template or the owner's; a model-written line in the character's
+  manner would read better.
+- **A sweep for takes nobody comes back for.** A take whose owner never asks again stays "in the making", holding its
+  place under the day's ceiling, until they next open the page.
+- **A nudge at creation.** The free tape is offered on the character's page, not on the screen a new character lands
+  on, which keeps that screen to its one job (the first date).

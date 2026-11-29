@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
   // PGlite (local fallback database) ships WASM files and must be loaded by Node, not bundled. ffmpeg-static is a path to
   // a binary (lib/media-tools/ffmpeg.ts), loaded by Node too.
   serverExternalPackages: ["@electric-sql/pglite", "ffmpeg-static"],
-  // The ffmpeg binary (~75 MB) goes with the three routes that run it: the moments route (lib/adult/moments.ts: a clip's
+  // The ffmpeg binary (~75 MB) goes with the routes that run it: the moments route (lib/adult/moments.ts: a clip's
   // moments, the frame a clip keeps going from) and After Dark's exports (lib/media-tools/export.ts re-encodes clips).
   // lib/media-tools/ffmpeg.ts loads the package by a name made at run time, so the file tracer doesn't follow it into
   // every route (2026-10-26: it was in 236, and production's deploy ran out of disk).
@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
     "/api/jobs/showcase-check": FFMPEG,
     // A face kit's loop (lib/face-kit.ts collectFaceKits): three frames of it, cut for the PG check, as the page polls.
     "/api/face-kit": FFMPEG,
+    // An audition tape as it lands (lib/audition-tape.ts collectTape): three frames of it for the PG check, and the banner
+    // laid over it. The owner's panel asks here until the tape is kept, so this is the route that collects.
+    "/api/characters/[id]/tape": FFMPEG,
     // The share cards' fonts (lib/og-type.tsx reads assets/fonts at run time): only the routes that draw a card.
     "/opengraph-image": OG_FONTS,
     "/share-card.png": OG_FONTS,

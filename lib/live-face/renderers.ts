@@ -260,6 +260,56 @@ export async function falRun(apiKey: string, model: string, input: Record<string
   return { output: (await res.json()) as Record<string, unknown>, ms: Date.now() - t0 };
 }
 
+/** A queued fal.ai job, as its submit answers: enough to ask after it later, from another request (lib/audition-tape.ts). */
+export type FalJob = { request_id: string; status_url: string; response_url: string };
+
+/** fal's own queue addresses only: a job's stored links are fetched with the house key, so they never leave fal's host. */
+const onFalQueue = (url: string): boolean => url.startsWith(`${FAL_QUEUE}/`);
+
+/**
+ * Submits a fal.ai queue job and returns at once with where to ask after it (falRun waits for it instead). For work that
+ * outlives the request that started it: the links are kept in a row, and any later request can collect the result
+ * (falCheck), so a server restart mid-render doesn't lose a clip that was paid for.
+ */
+export async function falSubmit(apiKey: string, model: string, input: Record<string, unknown>, opts: { signal?: AbortSignal } = {}): Promise<FalJob> {
+  assertGenerating(); // BOTCHELOR_PAUSE (lib/compute.ts, SEC-5)
+  const submitted = await doFetch(`${FAL_QUEUE}/${model}`, { method: "POST", headers: { Authorization: `Key ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify(input), signal: opts.signal });
+  if (!submitted.ok) throw new RendererError(`fal.ai ${submitted.status}: ${(await submitted.text().catch(() => "")).slice(0, 300)}`);
+  const q = (await submitted.json()) as FalQueued;
+  if (!q.request_id) throw new RendererError("fal.ai queued nothing");
+  // As in falRun: the links come back with the job and are not always the model's own path.
+  const status_url = q.status_url ?? `${FAL_QUEUE}/${model}/requests/${q.request_id}/status`;
+  const response_url = q.response_url ?? status_url.replace(/\/status$/, "");
+  if (!onFalQueue(status_url) || !onFalQueue(response_url)) throw new RendererError("fal.ai answered with links off its own queue");
+  return { request_id: q.request_id, status_url, response_url };
+}
+
+/**
+ * Where a submitted job is: still going, or done with what it answered. A job that failed at fal is "done" too, and its
+ * result is an error status: that throws, with fal's own words.
+ */
+export async function falCheck(apiKey: string, job: Pick<FalJob, "status_url" | "response_url">, opts: { signal?: AbortSignal } = {}): Promise<{ done: false } | { done: true; output: Record<string, unknown> }> {
+  if (!onFalQueue(job.status_url) || !onFalQueue(job.response_url)) throw new RendererError("not a fal.ai queue job");
+  const headers = { Authorization: `Key ${apiKey}`, "content-type": "application/json" };
+  const st = await doFetch(job.status_url, { headers, signal: opts.signal });
+  if (!st.ok) {
+    // A job not yet listed answers 404 for a moment (falRun): the caller's own deadline ends one that never appears.
+    if (st.status === 404 || st.status === 405) return { done: false };
+    throw new RendererError(`fal.ai status ${st.status}`);
+  }
+  const s = (await st.json()) as FalStatus;
+  if (s.status !== "COMPLETED") return { done: false };
+  const res = await doFetch(job.response_url, { headers, signal: opts.signal });
+  if (!res.ok) throw new RendererError(`fal.ai result ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  return { done: true, output: (await res.json()) as Record<string, unknown> };
+}
+
+/** Asks fal to stop a job nobody is waiting for any more. Never throws. */
+export async function falCancel(apiKey: string, job: Pick<FalJob, "status_url">): Promise<void> {
+  if (!onFalQueue(job.status_url)) return;
+  await doFetch(job.status_url.replace(/\/status$/, "/cancel"), { method: "PUT", headers: { Authorization: `Key ${apiKey}` } }).catch(() => null);
+}
+
 /** The video a fal.ai job answered with (`video.url`, or the first url in `video`/`output`), downloaded. */
 export async function falVideo(output: Record<string, unknown>, signal?: AbortSignal): Promise<Buffer> {
   const v = output.video ?? output.output ?? null;

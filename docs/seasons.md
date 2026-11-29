@@ -141,6 +141,13 @@ but with no portrait.
 - `tests/season-gen.test.ts`: drafts, Venice safe mode, the Hive discard, the 20th, rotation, the admin queue.
 - `tests/directory.test.ts`: the directory and the private card.
 
+## Audition tapes and the casting prize (2026-11-29)
+
+A person can film a short talking clip of their character, its **audition tape**, and with one the character can
+audition without the three public dates. The casting board plays each audition's tape, an owner says where they posted
+it, and a season can carry a cash prize for the most-voted audition that is shortlisted, taped and posted (January
+2027: $10), decided when the season's cast is picked. All of it is in [audition-tapes.md](audition-tapes.md).
+
 ## December: The Botchelor (a lead format)
 
 Live from PR #1621 (David, 2026-11-14: the December format is open, and the product should be original). The show's

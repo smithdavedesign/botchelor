@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { track } from "@/lib/analytics";
-import { audition, myAudition, withdrawAudition } from "@/lib/auditions";
+import { audition, myAudition, setAuditionPost, withdrawAudition } from "@/lib/auditions";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { ownsCharacter } from "@/lib/souls";
@@ -38,5 +38,23 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
   const db = await getDb();
   if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
   await withdrawAudition(db, sess.userId, id);
+  return json(await myAudition(db, sess, id), 200, sess);
+});
+
+const PostInput = z.object({ post_url: z.string().max(600).nullable() }).strict();
+
+/**
+ * Says where the owner posted this audition's tape (null takes it back): the link that puts the audition in the running
+ * for the season's casting prize (lib/casting-prize.ts).
+ */
+export const PATCH = handle(async (req: Request, ctx: Ctx) => {
+  const { id } = await ctx.params;
+  const sess = session(req);
+  const input = parseBody(PostInput, await readJson(req), "invalid_post");
+  const db = await getDb();
+  if (!(await ownsCharacter(db, id, sess.userId))) return json({ error: "character_not_found" }, 404, sess);
+  const r = await setAuditionPost(db, sess.userId, id, input.post_url);
+  if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+  if (input.post_url) track("audition_posted", {});
   return json(await myAudition(db, sess, id), 200, sess);
 });

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Free": "Gratis",
     "Audience": "Penonton",
     "Privacy": "Privasi",
     "Make a character": "Buat karakter",
@@ -1313,7 +1314,41 @@ const catalog: Catalog = {
     "It stays with the date and shows on both their pages, where anyone can see it": "Foto tetap bersama kencan ini dan muncul di halaman mereka berdua, tempat siapa pun bisa melihatnya",
     "It stays with the date, where only their owners see it": "Foto tetap bersama kencan ini, dan hanya pemilik mereka yang melihatnya",
     "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Foto tetap bersama kencan ini dan muncul di halaman mereka berdua, dan yang terbaru menjadi foto kencan ini di pesan {a} dan {b}, tempat siapa pun yang mengikuti mereka melihatnya",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Foto {a} dan {b} dari kencan ini, {cost} per foto. {where}; foto ini tidak pernah masuk galeri Studio atau showcase."
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Foto {a} dan {b} dari kencan ini, {cost} per foto. {where}; foto ini tidak pernah masuk galeri Studio atau showcase.",
+    "{name}'s audition tape": "Video audisi {name}",
+    "In the running for the ${usd}": "Dalam perebutan ${usd}",
+    "🏆 ${usd} for the most-voted audition tape.": "🏆 ${usd} untuk video audisi dengan suara terbanyak.",
+    "To be in the running, {name} needs three things: a shortlisting, an audition tape, and the tape posted somewhere public with #BotchelorCasting #contest.": "Agar ikut dalam perebutan, {name} butuh tiga hal: masuk daftar pilihan, video audisi, dan video itu diunggah di tempat publik dengan #BotchelorCasting #contest.",
+    "The rules": "Aturannya",
+    "Post {name}'s audition tape somewhere public to get votes, and say where:": "Unggah video audisi {name} di tempat publik untuk mendapat suara, dan beri tahu di mana:",
+    "✓ Tape filmed.": "✓ Video sudah direkam.",
+    "○ No tape yet.": "○ Belum ada video.",
+    "Watch or download it": "Tonton atau unduh",
+    "Film one (the first is free)": "Rekam satu (yang pertama gratis)",
+    "✓ Posted.": "✓ Sudah diunggah.",
+    "○ Not posted yet: download the tape, post it, then paste the link to your post here.": "○ Belum diunggah: unduh videonya, unggah, lalu tempel tautan unggahanmu di sini.",
+    "Your post": "Unggahanmu",
+    "Remove the link": "Hapus tautan",
+    "Link to your post": "Tautan unggahanmu",
+    "Or skip the dates: with an audition tape {name} can audition straight away.": "Atau lewati kencannya: dengan video audisi, {name} bisa langsung ikut audisi.",
+    "Couldn't copy. Select the caption and copy it by hand.": "Tidak bisa menyalin. Pilih teksnya dan salin secara manual.",
+    "{n} tokens": "{n} token",
+    "Audition tape": "Video audisi",
+    "Put {name} on camera": "Bawa {name} ke depan kamera",
+    "Filming now. A tape takes about three minutes. You can leave this page: it lands by itself and you'll get a notification.": "Sedang merekam. Satu video butuh sekitar tiga menit. Kamu boleh meninggalkan halaman ini: videonya tiba sendiri dan kamu akan dapat notifikasi.",
+    "They're saying: “{line}”": "Ucapannya: “{line}”",
+    "Download": "Unduh",
+    "Copied": "Tersalin",
+    "Copy a caption": "Salin keterangan",
+    "Post it anywhere you like, with your platform's AI label on. The caption says where people vote:": "Unggah di mana saja, dengan label AI di platformmu dinyalakan. Keterangannya menyebut tempat orang memberi suara:",
+    "A short clip of {name} talking to the camera, in their own voice, like a dating show's casting tape. It's made from their portrait and takes about three minutes.": "Klip pendek {name} berbicara ke kamera dengan suaranya sendiri, seperti video casting acara kencan. Dibuat dari potretnya dan butuh sekitar tiga menit.",
+    "Your first one is free.": "Yang pertama gratis.",
+    "Film another take": "Rekam pengambilan lain",
+    "How long": "Durasi",
+    "{n} seconds": "{n} detik",
+    "What they say (leave it empty and they say this)": "Yang diucapkan (kosongkan dan ini yang diucapkan)",
+    "Film it, free": "Rekam, gratis",
+    "Film it for {n} tokens": "Rekam dengan {n} token"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -1809,7 +1844,6 @@ const catalog: Catalog = {
     "Plans and packs": "Paket dan langganan",
     "The show is free. Pay only if you want more dates than the free ones, or more time with the companions.": "Acaranya gratis. Bayar hanya kalau kamu mau lebih banyak kencan dari yang gratis, atau lebih banyak waktu dengan teman.",
     "The show is free. Pay only if you want more dates than the free ones.": "Acaranya gratis. Bayar hanya kalau kamu mau lebih banyak kencan dari yang gratis.",
-    "Free": "Gratis",
     "{n} dates a week for your characters, back every {time}": "{n} kencan seminggu untuk karaktermu, kembali setiap {time}",
     "Watch every date, predict how they end, vote and swipe, always free": "Tonton setiap kencan, tebak akhirnya, beri suara dan geser, selalu gratis",
     "{n} companion replies a day with a free account": "{n} balasan teman sehari dengan akun gratis",
@@ -2528,7 +2562,14 @@ const catalog: Catalog = {
     "Audition for a place →": "Ikut audisi untuk satu tempat →",
     "From {name}'s dates": "Dari kencan {name}",
     "A photo of {a} and {b} from the date": "Foto {a} dan {b} dari kencan",
-    "Photos from this date": "Foto dari kencan ini"
+    "Photos from this date": "Foto dari kencan ini",
+    "🏆 ${usd} for the most-voted tape": "🏆 ${usd} untuk video dengan suara terbanyak",
+    "Make a character and film its audition tape on its page. The first tape is free.": "Buat karakter dan rekam video audisinya di halamannya. Video pertama gratis.",
+    "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Ikutkan dia di audisi {month}, unggah videonya di tempat publik dengan #BotchelorCasting #contest, lalu tempel tautan unggahanmu di halamannya.",
+    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak saat {month} dimulai pada {day} menang.",
+    "Free to enter, 18 and over.": "Gratis untuk ikut, 18 tahun ke atas.",
+    "Read the rules": "Baca aturannya",
+    "{name} on camera": "{name} di depan kamera"
   }
 };
 

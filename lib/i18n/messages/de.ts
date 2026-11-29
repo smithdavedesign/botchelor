@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Free": "Kostenlos",
     "Audience": "Publikum",
     "Privacy": "Datenschutz",
     "Make a character": "Erstelle eine Figur",
@@ -1313,7 +1314,41 @@ const catalog: Catalog = {
     "It stays with the date and shows on both their pages, where anyone can see it": "Es bleibt beim Date und erscheint auf beiden Seiten, wo jeder es sehen kann",
     "It stays with the date, where only their owners see it": "Es bleibt beim Date, wo nur ihre Besitzer es sehen",
     "It stays with the date and shows on both their pages, and the newest one is the photo of this date in {a} and {b}'s texts, where anyone watching the two of them sees it": "Es bleibt beim Date und erscheint auf beiden Seiten, und das neueste ist das Foto dieses Dates in den Nachrichten von {a} und {b}, wo jeder es sieht, der den beiden folgt",
-    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Ein Foto von {a} und {b} von diesem Date, {cost} pro Foto. {where}; es kommt nie in eine Studio-Galerie oder ins Showcase."
+    "A photo of {a} and {b} from this date, {cost} each. {where}; it never goes in a Studio gallery or on the showcase.": "Ein Foto von {a} und {b} von diesem Date, {cost} pro Foto. {where}; es kommt nie in eine Studio-Galerie oder ins Showcase.",
+    "{name}'s audition tape": "Casting-Video von {name}",
+    "In the running for the ${usd}": "Im Rennen um die {usd} $",
+    "🏆 ${usd} for the most-voted audition tape.": "🏆 {usd} $ für das Casting-Video mit den meisten Stimmen.",
+    "To be in the running, {name} needs three things: a shortlisting, an audition tape, and the tape posted somewhere public with #BotchelorCasting #contest.": "Um im Rennen zu sein, braucht {name} drei Dinge: einen Platz in der engeren Auswahl, ein Casting-Video und das Video öffentlich gepostet mit #BotchelorCasting #contest.",
+    "The rules": "Die Regeln",
+    "Post {name}'s audition tape somewhere public to get votes, and say where:": "Poste das Casting-Video von {name} öffentlich, um Stimmen zu bekommen, und sag, wo:",
+    "✓ Tape filmed.": "✓ Video gedreht.",
+    "○ No tape yet.": "○ Noch kein Video.",
+    "Watch or download it": "Ansehen oder herunterladen",
+    "Film one (the first is free)": "Eins drehen (das erste ist kostenlos)",
+    "✓ Posted.": "✓ Gepostet.",
+    "○ Not posted yet: download the tape, post it, then paste the link to your post here.": "○ Noch nicht gepostet: Lade das Video herunter, poste es und füge dann hier den Link zu deinem Post ein.",
+    "Your post": "Dein Post",
+    "Remove the link": "Link entfernen",
+    "Link to your post": "Link zu deinem Post",
+    "Or skip the dates: with an audition tape {name} can audition straight away.": "Oder überspring die Dates: Mit einem Casting-Video kann {name} sofort vorsprechen.",
+    "Couldn't copy. Select the caption and copy it by hand.": "Kopieren ging nicht. Markiere den Text und kopiere ihn von Hand.",
+    "{n} tokens": "{n} Tokens",
+    "Audition tape": "Casting-Video",
+    "Put {name} on camera": "Bring {name} vor die Kamera",
+    "Filming now. A tape takes about three minutes. You can leave this page: it lands by itself and you'll get a notification.": "Dreh läuft. Ein Video dauert etwa drei Minuten. Du kannst diese Seite verlassen: Es kommt von selbst an, und du bekommst eine Benachrichtigung.",
+    "They're saying: “{line}”": "Der Text: “{line}”",
+    "Download": "Herunterladen",
+    "Copied": "Kopiert",
+    "Copy a caption": "Bildunterschrift kopieren",
+    "Post it anywhere you like, with your platform's AI label on. The caption says where people vote:": "Poste es, wo du willst, mit dem KI-Label deiner Plattform. Die Bildunterschrift sagt, wo abgestimmt wird:",
+    "A short clip of {name} talking to the camera, in their own voice, like a dating show's casting tape. It's made from their portrait and takes about three minutes.": "Ein kurzer Clip, in dem {name} mit eigener Stimme in die Kamera spricht, wie das Casting-Video einer Datingshow. Er entsteht aus dem Porträt und dauert etwa drei Minuten.",
+    "Your first one is free.": "Das erste ist kostenlos.",
+    "Film another take": "Noch einen Take drehen",
+    "How long": "Länge",
+    "{n} seconds": "{n} Sekunden",
+    "What they say (leave it empty and they say this)": "Was gesagt wird (leer lassen für diesen Text)",
+    "Film it, free": "Kostenlos drehen",
+    "Film it for {n} tokens": "Für {n} Tokens drehen"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",
@@ -1809,7 +1844,6 @@ const catalog: Catalog = {
     "Plans and packs": "Pläne und Pakete",
     "The show is free. Pay only if you want more dates than the free ones, or more time with the companions.": "Die Show ist kostenlos. Zahl nur, wenn du mehr Dates als die kostenlosen willst oder mehr Zeit mit den Begleitern.",
     "The show is free. Pay only if you want more dates than the free ones.": "Die Show ist kostenlos. Zahl nur, wenn du mehr Dates als die kostenlosen willst.",
-    "Free": "Kostenlos",
     "{n} dates a week for your characters, back every {time}": "{n} Dates pro Woche für deine Figuren, wieder da jeden {time}",
     "Watch every date, predict how they end, vote and swipe, always free": "Schau jedes Date, tipp, wie es endet, stimm ab und swipe, immer kostenlos",
     "{n} companion replies a day with a free account": "{n} Antworten der Begleiter pro Tag mit einem kostenlosen Konto",
@@ -2528,7 +2562,14 @@ const catalog: Catalog = {
     "Audition for a place →": "Sprich für einen Platz vor →",
     "From {name}'s dates": "Von {name}s Dates",
     "A photo of {a} and {b} from the date": "Ein Foto von {a} und {b} vom Date",
-    "Photos from this date": "Fotos von diesem Date"
+    "Photos from this date": "Fotos von diesem Date",
+    "🏆 ${usd} for the most-voted tape": "🏆 {usd} $ für das Video mit den meisten Stimmen",
+    "Make a character and film its audition tape on its page. The first tape is free.": "Erstelle einen Charakter und dreh sein Casting-Video auf seiner Seite. Das erste Video ist kostenlos.",
+    "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Schick ihn zum Casting für {month}, poste das Video öffentlich mit #BotchelorCasting #contest und füge den Link zu deinem Post auf seiner Seite ein.",
+    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Es gewinnt die Bewerbung aus der engeren Auswahl mit den meisten Stimmen, wenn {month} am {day} beginnt.",
+    "Free to enter, 18 and over.": "Teilnahme kostenlos, ab 18.",
+    "Read the rules": "Regeln lesen",
+    "{name} on camera": "{name} vor der Kamera"
   }
 };
 
