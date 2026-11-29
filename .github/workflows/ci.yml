@@ -31,6 +31,11 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The persona-ext fence reads the labels of the issues a PR names (issues and PRs share numbers).
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,11 +53,15 @@ jobs:
       - run: >-
           git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.ts' '*.tsx' '*.mts' '*.mjs' '*.js' '*.cjs' |
           xargs -r -d '\n' npx oxlint --report-unused-disable-directives-severity=error --no-error-on-unmatched-pattern
-      # The persona-ext fence (docs/persona-ext.md): a branch the loop's fixer opens for a character's feature request
-      # (loop/ext-<issue>-<slug>) may change only lib/persona-ext/<slug>/, its registry line and its test.
+      # The persona-ext fence (docs/persona-ext.md): a PR for a character's feature request (a loop/ext-<issue>-<slug>
+      # branch, or any PR naming a character-request issue) may change only lib/persona-ext/<slug>/, its registry line
+      # and its test, and only once David has labelled the issue david-approved. The PR's text goes in through env, never
+      # into the command line.
       - run: node scripts/persona-ext-fence.mjs
         env:
           HEAD_REF: ${{ github.head_ref }}
+          PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
+          GH_TOKEN: ${{ github.token }}
 
   test:
     runs-on: ubuntu-latest

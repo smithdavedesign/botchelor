@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXTENSIONS } from "@/lib/persona-ext";
 import { manifestProblem } from "@/lib/persona-ext-host";
-import { fencePaths } from "../scripts/persona-ext-fence.mjs";
+import { fencePaths, fenceVerdict, referencedIssues } from "../scripts/persona-ext-fence.mjs";
 
 /**
  * The fence around persona extensions (lib/persona-ext/types.ts, docs/persona-ext.md): code the self-improving loop's
@@ -87,5 +87,32 @@ describe("the persona-ext fence (docs/persona-ext.md)", () => {
     expect(fencePaths("loop/ext-12-bucket-list", ["lib/persona-ext/index.ts", "lib/safety.ts", "lib/persona-ext-host.ts"])).toEqual(["lib/safety.ts", "lib/persona-ext-host.ts"]);
     expect(fencePaths("loop/ext-12-bucket-list", ["lib/persona-ext/types.ts"])).toEqual(["lib/persona-ext/types.ts"]);
     expect(fencePaths("claude/some-branch", ["lib/safety.ts"])).toEqual([]);
+  });
+
+  it("fences any PR that names a character-request issue, whatever its branch, and wants David's approval on it", () => {
+    const request = { number: 41, labels: ["agent-feedback", "character-request"] };
+    // Another branch name doesn't get around it.
+    expect(fenceVerdict({ branch: "fix/x", paths: ["lib/http.ts", "lib/persona-ext/index.ts"], issues: [request] })).toEqual({
+      applies: true,
+      outside: ["lib/http.ts"],
+      unapproved: [41],
+    });
+    // Approved and inside the fence: passes.
+    const approved = { number: 41, labels: ["agent-feedback", "character-request", "david-approved"] };
+    expect(fenceVerdict({ branch: "fix/x", paths: ["lib/persona-ext/bucket_list/index.ts", "lib/persona-ext/index.ts"], issues: [approved] })).toEqual({
+      applies: true,
+      outside: [],
+      unapproved: [],
+    });
+    // A loop/ext branch for an issue David hasn't approved fails even inside the fence.
+    expect(fenceVerdict({ branch: "loop/ext-41-bucket-list", paths: ["lib/persona-ext/bucket_list/index.ts"], issues: [request] }).unapproved).toEqual([41]);
+    // A PR that names only ordinary issues isn't fenced.
+    expect(fenceVerdict({ branch: "fix/x", paths: ["lib/http.ts"], issues: [{ number: 7, labels: ["agent-feedback"] }] })).toEqual({ applies: false, outside: [], unapproved: [] });
+  });
+
+  it("reads the issues a PR names from its branch, #refs and issue links, not HTML entities", () => {
+    expect(referencedIssues("loop/ext-41-bucket-list", "Fixes #12, see https://github.com/o/r/issues/99 and &#38;")).toEqual([41, 12, 99]);
+    expect(referencedIssues("fix/x", "Closes #5\n(#6)")).toEqual([5, 6]);
+    expect(referencedIssues("fix/x", "")).toEqual([]);
   });
 });
