@@ -82,3 +82,30 @@ describe("looksLikeImage", () => {
     expect(looksLikeImage(Buffer.from("hello there, world"))).toBe(false);
   });
 });
+
+describe("the base image's over-18 flag", () => {
+  it("a refused base image keeps them out of After Dark, until an admin accepts them, who and when on record", async () => {
+    const { GET, POST: accept } = await import("@/app/api/admin/after-dark/base-age/route");
+    const c = await agentCharacter("Wren Hollis");
+    await t.db.query(`update characters set after_dark_open = true, base_age_ok = false, base_age_by = 'hive' where id = $1`, [c.id]);
+    expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(false);
+    const req = (method: string, body?: unknown) =>
+      new Request(`${BASE_URL}/api/admin/after-dark/base-age`, { method, headers: { "content-type": "application/json", "x-frontier-key": PW }, body: body ? JSON.stringify(body) : undefined });
+    const list = await (await GET(req("GET"))).json();
+    expect(list.waiting.map((w: { id: string }) => w.id)).toContain(c.id);
+    const res = await accept(req("POST", { character_id: c.id, accept: true }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).base_age).toMatchObject({ ok: true, by: "admin:password" });
+    expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(true);
+    // Hive never overrides an admin's call.
+    const { recordBaseAge } = await import("@/lib/adult/base-age");
+    await recordBaseAge(t.db, c.id, false, "hive");
+    expect((await t.db.query(`select base_age_ok from characters where id = $1`, [c.id])).rows[0].base_age_ok).toBe(true);
+    // Accepting lifts the GPU catalog's hold too.
+    const d = await agentCharacter("Ash Pemberton");
+    await call({ action: "catalog_portrait", character_id: d.id, image: await webp(), source: "e.webp" });
+    await accept(req("POST", { character_id: d.id, accept: true }));
+    expect((await t.db.query(`select age_hold, base_age_ok from characters where id = $1`, [d.id])).rows[0]).toEqual({ age_hold: false, base_age_ok: true });
+    expect((await GET(new Request(`${BASE_URL}/api/admin/after-dark/base-age`))).status).toBe(403);
+  });
+});

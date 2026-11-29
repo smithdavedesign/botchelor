@@ -4932,3 +4932,15 @@ MCP client as the daily job does, then sends the GPU picture itself as the portr
 characters are in nothing adult (`eligibleIds` leaves them out, `setAdultSwitch` refuses them), and only the agent cast's
 Hive age check on that portrait (`checkPortraits`) lifts the hold as it opens After Dark. Sources the catalog tagged a
 child or a teen are never imported.
+
+## The base image's over-18 flag (2026-11-29)
+
+David: "add a flag to characters to say if their base image has passed an over 18 safety check, and if it hasn't won't
+allow them to be added to After Dark unless admin accepts." `characters.base_age_ok` (with `base_age_by`, `base_age_at`;
+`lib/adult/base-age.ts`): true when Hive's age question passed their portrait (the switch-in check, the agent cast's
+`checkPortraits`), when an admin accepted them, or `backfill` for characters made before the flag (David: "the existing
+characters should all have a pass already"); false when the check said they could be under 18; null when never checked.
+A switch-in needs true (`switchAgeCheck` answers `needs_admin` otherwise, e.g. a character with no portrait), false keeps
+one out of `eligibleIds` even if they were in, and the house cast is always in. Admins: `GET /api/admin/after-dark/base-age`
+lists who's waiting, `POST {character_id, accept}` records the call with who and when (an acceptance also lifts the GPU
+catalog's `age_hold`). Hive never overrides an admin's call.

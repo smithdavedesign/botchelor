@@ -14,6 +14,7 @@ vi.mock("@/lib/adult/moderation", async (orig) => ({
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { PATCH as patchCharacter } from "@/app/api/characters/[id]/route";
 import { claimAdmin } from "@/lib/admins";
+import { recordBaseAge } from "@/lib/adult/base-age";
 import { eligibleIds } from "@/lib/adult/characters";
 import { setSwitchCheckModelForTests, SWITCH_CHECK_LIMITS, switchAgeCheck } from "@/lib/adult/switch-check";
 import type { ChatMessage, Model } from "@/lib/model";
@@ -123,7 +124,7 @@ describe("switching a character into After Dark", () => {
     expect(hive.urls).toHaveLength(1);
   });
 
-  it("stays pending, keeping nothing, when a check can't run; and judges one with no portrait on the sheet alone", async () => {
+  it("stays pending, keeping nothing, when a check can't run; and one with no portrait waits for an admin", async () => {
     const { owner, post } = await setup();
     setSwitchCheckModelForTests(judge());
     const c = await character(owner, "Rhea Moss");
@@ -133,7 +134,14 @@ describe("switching a character into After Dark", () => {
     expect(await res.json()).toMatchObject({ error: "pending", message: expect.stringMatching(/Try switching them in again tomorrow/) });
     expect((await t.db.query(`select 1 from adult_switch_checks where character_id = $1`, [c])).rows).toHaveLength(0);
     expect((await post(c)).status).toBe(200);
+    // A portrait that passed Hive is the base image's over-18 pass (lib/adult/base-age.ts).
+    expect((await t.db.query(`select base_age_ok, base_age_by from characters where id = $1`, [c])).rows[0]).toEqual({ base_age_ok: true, base_age_by: "hive" });
+    // No portrait, so no base image passed the over-18 check: an admin has to accept them (David, 2026-11-29).
     const bare = await character(owner, "Tam Ochre", { portrait: false });
+    const waits = await post(bare);
+    expect(waits.status).toBe(409);
+    expect(await waits.json()).toMatchObject({ error: "needs_admin", message: expect.stringMatching(/an admin has to accept them/) });
+    await recordBaseAge(t.db, bare, true, "admin:tests");
     expect((await post(bare)).status).toBe(200);
     expect(hive.urls).toHaveLength(2);
     // A model that can't be read is a retry, never a pass.
