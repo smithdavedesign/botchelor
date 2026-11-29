@@ -25,7 +25,7 @@ import { IMAGE_MIN_AGE, LOOK_STEPS, looksPictureWords, optionPrompt, optionsFor,
 import { crossesTaboo } from "./acts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { dataColumn, keepBytes, objectStore, readBytes } from "../object-store";
-import { checkAdultText } from "../safety";
+import { checkAdultText, withoutLookalikes } from "../safety";
 import { checkMedia, checkReady, mediaGate } from "./moderation";
 import { sharedWith } from "./shares";
 import { fallbackNote, providerError, runMedia, type Ran } from "./fallback";
@@ -224,11 +224,13 @@ const LOOK_WORDS = 24;
 /**
  * How a character looks, for a picture: a house character's `look` (lib/house.ts: written for the portrait generator,
  * physical where `appearance` is a vibe like "always mid-laugh"), else their sheet's appearance line. Never their name
- * (a name can pull a real person's face). Undressed, what they wear is left out ("in a patterned jacket").
+ * (a name can pull a real person's face), and never a likeness to a named person ("a dead ringer for …"). Undressed,
+ * what they wear is left out ("in a patterned jacket").
  */
 export function physicalLook(c: Character, undressed = false): string {
   const house = ALL_HOUSE_CHARACTERS.find((h) => h.id === c.id)?.look ?? c.look.physical;
-  let look = (house || c.look.appearance || "").trim().replace(/[.\s]+$/, "");
+  // "Looks exactly like <a named person>" never reaches a picture, whatever a sheet saved before the check refused it.
+  let look = withoutLookalikes((house || c.look.appearance || "").trim()).replace(/[.\s]+$/, "");
   // "a man in his mid-thirties with…": the person() around it already says who; the age and colouring stay.
   look = withoutLooksNoun(look.replace(/^an?\s+((?:[\w-]+\s+)?)(?:man|woman|person)\b\s*/i, "$1").replace(/^,\s*/, ""));
   // Clothes are "in a…", "wearing…"; never "in his mid-thirties".

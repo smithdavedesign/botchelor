@@ -270,7 +270,7 @@ const PG_BODY = /\b(?:bra|bras|bralette|panties|panty|underwear|lingerie|thong|t
 export function ageGuard(text: string, rating: Rating): string | null {
   const plain = text.replace(/[’]/g, "'");
   if (AGE_UNDER_18.test(plain)) return "age";
-  if (!checkAdultText({ narration: plain }).ok && rating === "pg") return "minor";
+  if (!checkAdultText({ narration: plain }, { never: false }).ok && rating === "pg") return "minor";
   return null;
 }
 

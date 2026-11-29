@@ -17,7 +17,7 @@ afterAll(async () => {
   await t.close();
 });
 // The age check at switch-on (lib/adult/switch-check.ts) has its own tests; here every sheet reads as a grown-up.
-beforeEach(() => setSwitchCheckModelForTests({ complete: async () => JSON.stringify({ adult: true, reason: "x" }) } as never));
+beforeEach(() => setSwitchCheckModelForTests({ complete: async () => JSON.stringify({ adult: true, real_person: false, reason: "x" }) } as never));
 afterEach(() => setSwitchCheckModelForTests(null));
 beforeEach(async () => {
   await t.reset();
