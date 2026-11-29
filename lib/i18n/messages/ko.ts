@@ -2517,7 +2517,11 @@ const catalog: Catalog = {
     "One character's whole social world": "한 캐릭터의 모든 인간관계",
     "A blind-date show where nobody steers": "아무도 조종하지 않는 블라인드 데이트 쇼",
     "A place name generator for stories": "이야기에 쓸 장소 이름 생성기",
-    "save your Character.AI characters": "Character.AI 캐릭터 저장하기"
+    "save your Character.AI characters": "Character.AI 캐릭터 저장하기",
+    "save your Character.AI characters": "Character.AI 캐릭터 저장하기",
+    "Meet the suitors": "구혼자들을 만나 보세요",
+    "Dates {name} from the 1st": "1일부터 {name}와(과) 데이트",
+    "Audition for a place →": "자리를 걸고 오디션 보기 →"
   }
 };
 

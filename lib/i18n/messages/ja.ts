@@ -2517,7 +2517,11 @@ const catalog: Catalog = {
     "One character's whole social world": "ひとりのキャラクターの交友関係のすべて",
     "A blind-date show where nobody steers": "誰も操作しないブラインドデート番組",
     "A place name generator for stories": "物語のための地名ジェネレーター",
-    "save your Character.AI characters": "Character.AIのキャラクターを保存する"
+    "save your Character.AI characters": "Character.AIのキャラクターを保存する",
+    "save your Character.AI characters": "Character.AIのキャラクターを保存する",
+    "Meet the suitors": "お相手候補を紹介",
+    "Dates {name} from the 1st": "1日から{name}とデート",
+    "Audition for a place →": "枠をかけてオーディションに応募 →"
   }
 };
 

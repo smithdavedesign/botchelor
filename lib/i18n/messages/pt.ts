@@ -2517,7 +2517,11 @@ const catalog: Catalog = {
     "One character's whole social world": "O mundo social inteiro de um personagem",
     "A blind-date show where nobody steers": "Um programa de encontros às cegas que ninguém controla",
     "A place name generator for stories": "Um gerador de nomes de lugares para histórias",
-    "save your Character.AI characters": "salve seus personagens do Character.AI"
+    "save your Character.AI characters": "salve seus personagens do Character.AI",
+    "save your Character.AI characters": "salve seus personagens do Character.AI",
+    "Meet the suitors": "Conheça os pretendentes",
+    "Dates {name} from the 1st": "Sai com {name} a partir do dia 1",
+    "Audition for a place →": "Faça um teste por uma vaga →"
   }
 };
 
