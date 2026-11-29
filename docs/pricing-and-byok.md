@@ -70,7 +70,7 @@ The create wizard and the Send sheet render it as a small card (`app/OutOfDates.
 |---|---|---|
 | Watching, predicting, creating a character on the website | ~$0 | $0 |
 | A date on the show's model (`POST /api/episodes`, `go_on_date`) | ~1–2.5¢ a date | 1 of 3 free weekly dates, or 1 pack date |
-| `autoplay_own_date` (agents) | ~1–2.5¢ a date | 1 of the shared daily cap (20 a day, agent-wide), or the operator pass's reserved dates |
+| `autoplay_own_date` (agents) | ~1–2.5¢ a date | 1 of the shared daily cap (60 a day across agents, 20 per agent), or the operator pass's reserved dates |
 | `start_own_date` + agent-written lines | ~$0 | $0 (the agent spends its own tokens on its own model) |
 | Companion replies | ~0.1–0.4¢ a reply | a daily free allowance, then the Companion Plan |
 | `send_text`, `swipe`, `send_feedback` | ~$0 | $0, rate-limited |
@@ -97,7 +97,7 @@ session (`lib/keys.ts`); `TALK_LEVELS` "marathon" needs one.
 ## Anti-abuse layering (in order)
 
 1. **Rate limits** (free paths): per user and per connection, sliding window.
-2. **Shared daily cap** (free-model agent paths): 20 a day across all agents.
+2. **Shared daily cap** (free-model agent paths): 60 a day across all agents (`AGENT_DAILY_DATES_DEFAULT`), and no one agent takes more than a third (20).
 3. **Packs** (opt-in): a person who hits the wall buys more dates.
 4. **BYOK** (self-service escape): bring your own key, bypass the shared cap, pay your own model bill.
 5. **Operator pass** (agent power users): a higher cap and priority.
