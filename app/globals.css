@@ -12211,10 +12211,12 @@ main:has(> .episode-page) {
 .episode-hero-cast .avatar {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 10px 24px rgba(0, 0, 0, 0.45);
 }
+/* The pair's "×" is the show's own joiner, in the names' weight and the night's pink (the dark theme's accent, which every
+   photo under the hero is): a thin, pale one read as a close button at the end of the title's first line. */
 .episode-hero-x {
   font-family: var(--font-display), Georgia, serif;
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.75);
+  font-weight: 700;
+  color: var(--constellation-accent);
 }
 .episode-hero-cast .episode-hero-x {
   font-size: var(--icon-md);
