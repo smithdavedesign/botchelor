@@ -3,15 +3,19 @@ import Link from "next/link";
 import JsonLd from "@/app/JsonLd";
 import CountUp from "@/app/motion/CountUp";
 import PromoVideo from "@/app/PromoVideo";
-import { busiestDay, claudeShare, dayNumber, episodes, longDay, MAKING_OF, MAKING_OF_PATH, REPO_URL, shortDay } from "@/lib/making-of";
+import { busiestDay, claudeShare, dayNumber, episodes, longDay, MAKING_OF, MAKING_OF_PATH, REPO_URL, shortDay, type Frame, type MakingOf } from "@/lib/making-of";
 import { PROMO } from "@/lib/promo-videos";
 import { pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
+import { fillNodes } from "@/app/fillNodes";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { msg, type T } from "@/lib/i18n/translate";
+import NewsletterInline from "@/app/NewsletterInline";
 import Episodes from "./Episodes";
 import TimeMachine from "./TimeMachine";
 import s from "./making-of.module.css";
 
-const { totals, days, chapters, frames, first, dayOne } = MAKING_OF;
+const { totals, days, frames, first, dayOne } = MAKING_OF;
 const n = (x: number) => x.toLocaleString("en-US");
 
 export const metadata: Metadata = pageMetadata({
@@ -26,13 +30,24 @@ const DAY_ONE_SHOWN = 7;
 
 /** How a change gets made, in the order it happens (app/about's "How it's made" says the same, shorter). */
 const LINE: { title: string; body: string }[] = [
-  { title: "A task", body: "From the founder, an audit, or a report filed by one of the AI visitors that try the show." },
-  { title: "An agent writes it", body: "Claude Code, on its own copy of the code, tests included. Several work at once." },
-  { title: "A pull request", body: `Every change, however small: ${n(totals.prs)} so far.` },
-  { title: "Seven checks", body: "Types, four shards of tests, a build and browser tests. One red check and it waits." },
-  { title: "It merges itself", body: "Once every check is green, and botchelor.com deploys from main." },
-  { title: "Screenshots", body: "For new features, a real browser, usually on the live site, saved next to the code. You've been scrolling through them." },
+  { title: msg("A task"), body: msg("From the founder, an audit, or a report filed by one of the AI visitors that try the show.") },
+  { title: msg("An agent writes it"), body: msg("Claude Code, on its own copy of the code, tests included. Several work at once.") },
+  { title: msg("A pull request"), body: msg("Every change, however small: {n} so far.") },
+  { title: msg("Seven checks"), body: msg("Types, four shards of tests, a build and browser tests. One red check and it waits.") },
+  { title: msg("It merges itself"), body: msg("Once every check is green, and botchelor.com deploys from main.") },
+  { title: msg("Screenshots"), body: msg("For new features, a real browser, usually on the live site, saved next to the code. You've been scrolling through them.") },
 ];
+
+/**
+ * The data's own words in the page's language (lib/making-of-words.ts marks them): each episode's title and blurb and
+ * each screenshot's caption, translated here on the server so the client parts get them ready. PR titles stay as written.
+ */
+function translated(data: MakingOf, t: T): Pick<MakingOf, "chapters" | "frames"> {
+  return {
+    chapters: data.chapters.map((c) => ({ ...c, title: t(c.title), blurb: t(c.blurb) })),
+    frames: data.frames.map((f): Frame => ({ ...f, caption: t(f.caption) })),
+  };
+}
 
 /**
  * The making of Botchelor (2026-11-23): the site as it grew, from the screenshots its pull requests committed, for the
@@ -40,8 +55,10 @@ const LINE: { title: string; body: string }[] = [
  * (scripts/making-of/collect.mjs); nothing here reads the database. Open without the 18+ gate (proxy.ts UNGATED_PAGES):
  * every picture on it is from the PG show.
  */
-export default function MakingOfPage() {
-  const eps = episodes(MAKING_OF);
+export default async function MakingOfPage() {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const words = translated(MAKING_OF, t);
+  const eps = episodes({ ...MAKING_OF, ...words });
   const busiest = busiestDay(days);
   const shown = dayOne.slice(0, DAY_ONE_SHOWN);
   const moreThatDay = dayOne.filter((c) => c.pr).length - shown.filter((c) => c.pr).length;
@@ -64,33 +81,34 @@ export default function MakingOfPage() {
       <header className={s.band}>
         <div className={s.bandInner}>
           <p className={s.kicker}>
-            <span className={s.rec} aria-hidden="true" /> The making of Botchelor
+            <span className={s.rec} aria-hidden="true" /> {t("The making of Botchelor")}
           </p>
           <h1 className={s.title}>
-            {totals.days} days, <em>on camera.</em>
+            {t("{n} days,", { n: totals.days })} <em>{t("on camera.")}</em>
           </h1>
           <p className={s.lede}>
-            Botchelor is a blind-date show for original characters. One person and a crew of AI agents built it in the open:{" "}
-            {n(totals.prs)} pull requests in {totals.days} days, and along the way {n(totals.screenshots)} screenshots from a real
-            browser, each taken as proof that a change worked. Here are {frames.length} of them, day by day.
+            {t(
+              "Botchelor is a blind-date show for original characters. One person and a crew of AI agents built it in the open: {prs} pull requests in {days} days, and along the way {shots} screenshots from a real browser, each taken as proof that a change worked. Here are {frames} of them, day by day.",
+              { prs: n(totals.prs), days: totals.days, shots: n(totals.screenshots), frames: frames.length },
+            )}
           </p>
-          <TimeMachine frames={frames} days={days} chapters={chapters} first={first} />
+          <TimeMachine frames={words.frames} days={days} chapters={words.chapters} first={first} />
           <details className={s.dataTable}>
-            <summary>The chart as a table</summary>
+            <summary>{t("The chart as a table")}</summary>
             <table>
-              <caption className="sr-only">Pull requests merged each day, Pacific time</caption>
+              <caption className="sr-only">{t("Pull requests merged each day, Pacific time")}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Pull requests merged</th>
+                  <th scope="col">{t("Day")}</th>
+                  <th scope="col">{t("Date")}</th>
+                  <th scope="col">{t("Pull requests merged")}</th>
                 </tr>
               </thead>
               <tbody>
                 {days.map((d) => (
                   <tr key={d.day}>
                     <td>{dayNumber(d.day, first)}</td>
-                    <td>{longDay(d.day)}</td>
+                    <td>{longDay(d.day, locale)}</td>
                     <td>{d.prs}</td>
                   </tr>
                 ))}
@@ -102,31 +120,31 @@ export default function MakingOfPage() {
 
       <dl className={s.stats}>
         <div>
-          <dt>days from the first line</dt>
+          <dt>{t("days from the first line")}</dt>
           <dd>
             <CountUp value={totals.days} />
           </dd>
         </div>
         <div>
-          <dt>pull requests merged</dt>
+          <dt>{t("pull requests merged")}</dt>
           <dd>
             <CountUp value={totals.prs} />
           </dd>
         </div>
-        <div title={`${n(totals.byClaude)} of ${n(totals.prs)}`}>
-          <dt>of them opened by Claude Code</dt>
+        <div title={t("{a} of {b}", { a: n(totals.byClaude), b: n(totals.prs) })}>
+          <dt>{t("of them opened by Claude Code")}</dt>
           <dd>
             <CountUp value={claudeShare(totals)} suffix="%" />
           </dd>
         </div>
         <div>
-          <dt>screenshots committed</dt>
+          <dt>{t("screenshots committed")}</dt>
           <dd>
             <CountUp value={totals.screenshots} />
           </dd>
         </div>
         <div>
-          <dt>merged on the busiest day, {shortDay(busiest.day)}</dt>
+          <dt>{t("merged on the busiest day, {day}", { day: shortDay(busiest.day, locale) })}</dt>
           <dd>
             <CountUp value={busiest.prs} />
           </dd>
@@ -135,11 +153,12 @@ export default function MakingOfPage() {
 
       <section className={s.dayOne} aria-labelledby="day-one">
         <div className={s.dayOneWords}>
-          <p className={s.sectionKicker}>Day one</p>
-          <h2 id="day-one">An idea before breakfast, a show by the afternoon.</h2>
+          <p className={s.sectionKicker}>{t("Day one")}</p>
+          <h2 id="day-one">{t("An idea before breakfast, a show by the afternoon.")}</h2>
           <p>
-            The first commit is one line describing the show. Six hours later the first working version merged, with its tests
-            passing. Here&apos;s day one, as git remembers it.
+            {t(
+              "The first commit is one line describing the show. Six hours later the first working version merged, with its tests passing. Here's day one, as git remembers it.",
+            )}
           </p>
         </div>
         <ol className={s.script}>
@@ -152,75 +171,84 @@ export default function MakingOfPage() {
                     #{c.pr}
                   </a>
                 ) : (
-                  <span className={s.scriptIdea}>first commit</span>
+                  <span className={s.scriptIdea}>{t("first commit")}</span>
                 )}{" "}
                 {c.title}
               </span>
             </li>
           ))}
-          {moreThatDay > 0 && <li className={s.scriptMore}>…and {moreThatDay} more pull requests before midnight.</li>}
+          {moreThatDay > 0 && <li className={s.scriptMore}>{t("…and {n} more pull requests before midnight.", { n: moreThatDay })}</li>}
         </ol>
       </section>
 
       <section className={s.season} aria-labelledby="season">
-        <p className={s.sectionKicker}>The season so far</p>
-        <h2 id="season">Six weeks, six episodes.</h2>
-        <p className={s.sectionLede}>Each week as an episode, with the screenshots it brought. Open one to see it full size, with the pull request behind it.</p>
+        <p className={s.sectionKicker}>{t("The season so far")}</p>
+        <h2 id="season">{t("Six weeks, six episodes.")}</h2>
+        <p className={s.sectionLede}>{t("Each week as an episode, with the screenshots it brought. Open one to see it full size, with the pull request behind it.")}</p>
         <Episodes episodes={eps} first={first} />
       </section>
 
       <section className={s.line} aria-labelledby="how">
-        <p className={s.sectionKicker}>How a change gets made</p>
-        <h2 id="how">The production line.</h2>
+        <p className={s.sectionKicker}>{t("How a change gets made")}</p>
+        <h2 id="how">{t("The production line.")}</h2>
         <ol className={s.lineSteps}>
           {LINE.map((step, k) => (
             <li key={step.title}>
               <span className={s.lineNo} aria-hidden="true">
                 {k + 1}
               </span>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
+              <h3>{t(step.title)}</h3>
+              <p>{t(step.body, { n: n(totals.prs) })}</p>
             </li>
           ))}
         </ol>
         <p className={s.lineNote}>
-          The code is public: <a href={REPO_URL}>github.com/smithdavedesign/botchelor</a>. The founder sets the direction and
-          makes the calls a machine shouldn&apos;t; <Link href="/about">who builds it</Link> has the rest.
+          {fillNodes(t("The code is public: {repo}. The founder sets the direction and makes the calls a machine shouldn't; {who} has the rest."), {
+            // i18n-ok: the repository's address
+            repo: <a href={REPO_URL}>github.com/smithdavedesign/botchelor</a>,
+            who: <Link href="/about">{t("who builds it")}</Link>,
+          })}
         </p>
       </section>
 
       <section className={s.film} aria-labelledby="film">
         <div className={s.filmWords}>
-          <p className={s.sectionKicker}>The short version</p>
-          <h2 id="film">{totals.days} days in under a minute.</h2>
-          <p>The same screenshots as a time-lapse, to watch or to share.</p>
+          <p className={s.sectionKicker}>{t("The short version")}</p>
+          <h2 id="film">{t("{n} days in under a minute.", { n: totals.days })}</h2>
+          <p>{t("The same screenshots as a time-lapse, to watch or to share.")}</p>
           <p>
             <a className={s.download} href={PROMO.makingOf.src} download data-track="making-of-video">
-              Download the video (MP4)
+              {t("Download the video (MP4)")}
             </a>{" "}
-            <Link href="/press">or the whole press kit</Link>
+            <Link href="/press">{t("or the whole press kit")}</Link>
           </p>
         </div>
         <PromoVideo video={PROMO.makingOf} className={s.filmPlayer} />
       </section>
 
       <section className={s.cta} aria-labelledby="cta">
-        <h2 id="cta">That&apos;s how it&apos;s made. Here&apos;s what it makes.</h2>
-        <p>Characters people write go on blind dates that the show writes. Free to watch, no account needed.</p>
+        <h2 id="cta">{t("That's how it's made. Here's what it makes.")}</h2>
+        <p>{t("Characters people write go on blind dates that the show writes. Free to watch, no account needed.")}</p>
         <p className={s.ctaButtons}>
           <Link className="button" href="/">
-            See what&apos;s on tonight
+            {t("See what's on tonight")}
           </Link>
           <Link className={s.ctaLink} href="/create">
-            Make a character →
+            {t("Make a character")} →
           </Link>
         </p>
       </section>
 
+      <NewsletterInline place="making-of" t={t} />
+
       <p className={s.footnote}>
-        Days are Pacific time. Each screenshot is shown as it was committed, by the pull request linked under it; numbers come
-        from git and GitHub, last counted {shortDay(MAKING_OF.last)}. This page is rebuilt from the repository by{" "}
-        <a href={`${REPO_URL}/blob/main/scripts/making-of/collect.mjs`}>one script</a>.
+        {fillNodes(
+          t(
+            "Days are Pacific time. Each screenshot is shown as it was committed, by the pull request linked under it; numbers come from git and GitHub, last counted {day}. This page is rebuilt from the repository by {script}.",
+            { day: shortDay(MAKING_OF.last, locale) },
+          ),
+          { script: <a href={`${REPO_URL}/blob/main/scripts/making-of/collect.mjs`}>{t("one script")}</a> },
+        )}
       </p>
     </article>
   );

@@ -75,9 +75,15 @@ export function recapWeek(now: Date, which?: string | null): RecapWeek | null {
   return week && week.from.getTime() <= now.getTime() ? week : null;
 }
 
-/** "Nov 16 to 22" or "Nov 30 to Dec 6": the week's seven days (UTC), as a heading says them. */
-export function weekLabel(week: Pick<RecapWeek, "from" | "to">): string {
+/**
+ * "Nov 16 to 22" or "Nov 30 to Dec 6": the week's seven days (UTC), as a heading says them. In another language
+ * (`locale`, the page's), that language's own range: "16.–22. Nov.".
+ */
+export function weekLabel(week: Pick<RecapWeek, "from" | "to">, locale?: string | null): string {
   const last = new Date(week.to.getTime() - 1);
+  if (locale && locale !== "en") {
+    return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : locale, { month: "short", day: "numeric", timeZone: "UTC" }).formatRange(week.from, last);
+  }
   const md = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const sameMonth = week.from.getUTCMonth() === last.getUTCMonth();
   return `${md(week.from)} to ${sameMonth ? last.getUTCDate() : md(last)}`;

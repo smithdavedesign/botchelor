@@ -110,6 +110,19 @@ const SOURCES: [RegExp, string][] = [
   [/(^|\.)news\.ycombinator\.com$/, "hacker_news"],
   [/(^|\.)producthunt\.com$/, "product_hunt"],
   [/(^|\.)github\.com$/, "github"],
+  // The directories and launch boards the show is listed on: each its own source, so a listing that sends people shows
+  // up by name instead of in "other" (2026-11-28: every directory landed as "other").
+  [/(^|\.)toolradar\.com$/, "toolradar"],
+  [/(^|\.)launchnest\.io$/, "launchnest"],
+  [/(^|\.)saashub\.com$/, "saashub"],
+  [/(^|\.)uneed\.best$/, "uneed"],
+  [/(^|\.)peerlist\.io$/, "peerlist"],
+  [/(^|\.)devhunt\.org$/, "devhunt"],
+  [/(^|\.)neuronfeed\.com$/, "neuronfeed"],
+  [/(^|\.)insidr\.ai$/, "insidr"],
+  [/(^|\.)futuretools\.io$/, "futuretools"],
+  [/(^|\.)smithery\.ai$/, "smithery"],
+  [/(^|\.)mcpmarket\.com$/, "mcpmarket"],
 ];
 
 /**

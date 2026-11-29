@@ -1,4 +1,5 @@
 import { fillNodes } from "@/app/fillNodes";
+import NewsletterInline from "@/app/NewsletterInline";
 import { getT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import type { Metadata } from "next";
@@ -1133,6 +1134,8 @@ export default async function EpisodePage({
       )}
 
       <UpNext episodes={next} t={t} />
+      {/* Where a date that aired ends: the Sunday letter asks here too, not only in the footer. */}
+      {episode.revealed && <NewsletterInline place="ending" t={t} />}
         </div>
         <aside className="episode-rail" aria-label={t("Around this date")}>
           {prev && (

@@ -66,7 +66,7 @@ export default function ShareNext({ card, place }: { card: ShareNextCard; place:
       </div>
       <p className="muted">{t(SHARE_NEXT_LINE)}</p>
       <p className="share-next-actions">
-        <button type="button" className="secondary" onClick={() => void send()} data-track={card.event} data-track-where={SHARE_NEXT_WHERE}>
+        <button type="button" className="secondary" onClick={() => void send()} data-track={card.event} data-share={card.event} data-track-where={SHARE_NEXT_WHERE}>
           {copied === "copied" ? t("Copied ✓") : `🔗 ${t(SHARE_NEXT_BUTTON)}`}
         </button>
         {copied === "failed" && (

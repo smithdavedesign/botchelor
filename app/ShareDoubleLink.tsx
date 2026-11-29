@@ -71,7 +71,7 @@ export default function ShareDoubleLink({ characterId, partnerId, first, second 
         <strong>Bring a friend:</strong> share a link. Whoever takes it brings their character (or makes one) with a date from the house, and both
         tables book at once: one of your dates, one of theirs.
       </p>
-      <button type="button" className="secondary small" onClick={() => void share()} disabled={busy} data-track="double-link-share">
+      <button type="button" className="secondary small" onClick={() => void share()} disabled={busy} data-track="double-link-share" data-share="double-link-share">
         {busy ? "…" : url ? "Share it again" : off ? "Make a new link" : "🔗 Share a double-date link"}
       </button>
       {url && (

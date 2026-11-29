@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AI_HEADERS, markAiAudio } from "@/lib/ai-mark";
 import { CALL_VOICE_MAX_MESSAGES, callVoice } from "@/lib/companion-call-voice";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
@@ -31,8 +32,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);
   }
-  return new Response(r.audio, {
+  // Marked AI-generated in the file itself (lib/ai-mark.ts), and in the headers, like every file the site makes.
+  const audio = markAiAudio(Buffer.from(r.audio));
+  return new Response(new Uint8Array(audio), {
     status: 200,
-    headers: { "content-type": "audio/wav", "content-length": String(r.audio.byteLength), "cache-control": "no-store" },
+    headers: { ...AI_HEADERS, "content-type": "audio/wav", "content-length": String(audio.length), "cache-control": "no-store" },
   });
 });

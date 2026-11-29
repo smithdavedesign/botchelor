@@ -10108,6 +10108,9 @@ export function errorCode(message: string): { code: string; field?: string } {
   return named ? { code, field: named } : { code };
 }
 
+/** The `_meta` key on every tool result that worked: what it carries was made by an AI system. */
+export const AI_GENERATED_META = "botchelor/ai_generated";
+
 /** Wrap a tool outcome as an MCP tools/call result (text + structuredContent, or an isError text). */
 /** #1865: said on an error from a call with no session header and no agent_id. */
 export const NO_IDENTITY_ERROR_NOTE =
@@ -11127,6 +11130,9 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         }
       }
       const result = toToolResult(out, session, idNews);
+      // A reply's dates, texts and characters' lines are AI-generated (EU AI Act Art. 50(2)): said where a program reads it,
+      // in _meta beside the content, as the site's files say it in their own metadata (lib/ai-mark.ts).
+      if (!("error" in out)) result._meta = { ...((result._meta ?? {}) as Record<string, unknown>), [AI_GENERATED_META]: true };
       // The 2026-11-28 run: a refused line came back accepted: false without isError, unlike every other refusal. It keeps
       // its step and reply_format (structuredContent), and is flagged as the error it is.
       if (!("error" in out) && name === "submit_own_date_step" && out.data.accepted === false && out.data.ok === false && typeof out.data.rejected === "string") result.isError = true;

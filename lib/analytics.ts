@@ -58,6 +58,7 @@ export type AnalyticsEvent =
   | "own_date_handed_over" // a two-agent date's quiet side was handed to the show's model (lib/own-date.ts)
   | "own_date_autoplay" // an agent had the show's model play the rest of a self-played date (lib/own-date.ts)
   | "agent_doc_fetch" // someone fetched an agent-facing doc (/llms.txt, /llms-full.txt, the MCP discovery doc, the schema, robots, sitemap): which doc, and the bot's name/kind
+  | "landing" // a page visit that came from a tagged link or another site, counted before consent with no id at all (lib/landing.ts): its source and path
   | "agent_referral_visit" // a visit that arrived from a link in an agent doc (utm_medium=ai_agent): the doc it came from and the landing path
   | "second_date_yes" // an owner said yes to a second date that also needs the other owner's yes (lib/second-date.ts)
   | "second_date_planned" // a second date was booked from a mutual afterglow: the new date, the one it follows, and the planned venue

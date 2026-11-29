@@ -90,7 +90,7 @@ export function HeaderMore({ path, title, name, followers }: { path: string; tit
   }
   return (
     <ThreadMenu label={t("More for {name}", { name })}>
-      <button type="button" role="menuitem" className="thread-menu-item" onClick={() => void share()} data-track="character-share">
+      <button type="button" role="menuitem" className="thread-menu-item" onClick={() => void share()} data-track="character-share" data-share="character-share">
         <span aria-hidden="true">🔗</span>
         {done ? `${t("Link copied")} ✓` : canShare ? t("Share") : t("Copy link")}
       </button>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import NewsletterInline from "@/app/NewsletterInline";
 import SetHero from "@/app/SetHero";
 import { callEstimateBasis, callMinuteParts, callMinuteTotals, cents } from "@/lib/call-costs";
 import { agentDailyDateCap } from "@/lib/dating";
@@ -152,6 +153,8 @@ export default async function CostsPage() {
       <p className="muted">
         Where we post, and what marketing has cost, is on <Link href="/marketing">marketing, in the open</Link>.
       </p>
+
+      <NewsletterInline place="costs" />
 
       <p className="muted">
         Something here look wrong, or want a number we don&apos;t show? <Link href="/report">Write to us</Link>.

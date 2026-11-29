@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { notFound } from "next/navigation";
 import { loadWeek, weekMetadata } from "../load";
 import WeekRecapView from "../WeekRecapView";
@@ -21,5 +21,6 @@ export default async function WeekOfPage({ params }: Props) {
   const { id } = await params;
   const found = await loadWeek(id);
   if (!found) notFound();
-  return <WeekRecapView {...found} t={await getT()} />;
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  return <WeekRecapView {...found} t={t} locale={locale} />;
 }

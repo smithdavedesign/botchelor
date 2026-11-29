@@ -1,14 +1,21 @@
 import { needsSignIn } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handle, json, session } from "@/lib/http";
-import { getMlConsent, setMlConsent } from "@/lib/ml-consent";
+import { gpcOn } from "@/lib/gpc";
+import { getMlConsent, honourGpc, setMlConsent } from "@/lib/ml-consent";
 
-/** Your choice on machine-learning use of your data (lib/ml-consent.ts). Opt-in; no choice means no. */
+/**
+ * Your choice on machine-learning use of your data (lib/ml-consent.ts). Opt-in; no choice means no. The account page
+ * reads both choices here: from a browser sending Global Privacy Control (lib/gpc.ts), the research-partner one is
+ * turned off first, and the answer says so (`gpc: true`). Training our own models isn't a sale, so it stays as chosen.
+ */
 export const GET = handle(async (req: Request) => {
   const sess = session(req);
   const db = await getDb();
   if (await needsSignIn(db, sess)) return json({ error: "sign_in_required", message: "This is an account: sign in to do that." }, 401);
-  return json(await getMlConsent(db, sess.userId), 200, sess);
+  const gpc = gpcOn(req.headers);
+  if (gpc && sess.authenticated) await honourGpc(db, sess.userId);
+  return json({ ...(await getMlConsent(db, sess.userId)), ...(gpc ? { gpc: true } : {}) }, 200, sess);
 });
 
 /** Opts in. Signed-in accounts only: an anonymous session can't consent for anyone. */

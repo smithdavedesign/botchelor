@@ -15,6 +15,7 @@ import { exportBonds } from "./step-in-bond-data";
 import { exportMemory, setMemory } from "./step-in-memory";
 import { clearNotePrefs, exportNotes } from "./step-in-notes";
 import { storedTracker, type SceneSheet } from "./step-in-tracker";
+import { AI_TEXT_MARK } from "../ai-mark";
 import type { Db } from "../db";
 import { HAS_HARD_NOS_SQL, PROFILE_CONSENT_TEXT, storedTurnOns, TURN_ONS } from "./profile";
 import { storedHardNos } from "./limits";
@@ -43,6 +44,9 @@ export type StepInSceneExport = {
 
 export type AdultProfileExport = {
   exported_at: string;
+  /** Marked as AI-generated for a program to read (lib/ai-mark.ts AI_TEXT_MARK). */
+  ai_generated: true;
+  ai_generated_note: string;
   about: string;
   consent_text: string;
   turn_ons: { character_id: string; character_name: string; house: boolean; turn_ons: string[]; consented_at: string | null; updated_at: string | null }[];
@@ -73,6 +77,7 @@ export async function exportAdultProfile(db: Db, viewer: string): Promise<AdultP
   );
   return {
     exported_at: new Date().toISOString(),
+    ...AI_TEXT_MARK,
     about: "Your After Dark profile on Botchelor: the turn-ons you saved for characters, your limits for each pair, and your Step in scenes. Only you see this.",
     consent_text: PROFILE_CONSENT_TEXT,
     turn_ons: profiles.rows.map((r) => ({

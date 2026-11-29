@@ -321,3 +321,18 @@ history of them before that day. Both the browser (`app/engagement.ts` `queueEve
 (`lib/engagement.ts` `cleanBeacon`) now pass a name through `eventName`, which stores a hyphen as an underscore:
 `data-track="character-follow"` is the event `character_follow`. `tests/event-names.test.ts` reads every name in the
 source and fails on one the server would not keep, or on two that would collapse into one.
+
+## Landings before consent, and share presses (2026-11-28)
+
+- **Landings**: the engagement log waits for analytics consent, so a visitor in the EEA, the UK or Switzerland who never
+  clicks Allow isn't in it. `proxy.ts` logs one `{"log":"analytics","event":"landing","source":…,"path":…}` line for
+  each page visit that came from a tagged link (`utm_source`, a share link's `?ref`) or another site's Referer
+  (`lib/landing.ts`): no cookie, id, address, device or country, never for bots, prefetches, the 18+ gate's hop or After
+  Dark's host. It lives in the runtime log (DigitalOcean keeps it until the next deploy), so a launch readout counts
+  `"event":"landing"` lines by `source` there; it isn't in `web_events`.
+- **Directories as sources**: Toolradar, LaunchNest, SaaSHub, Uneed, Peerlist, DevHunt, NeuronFeed, Insidr,
+  FutureTools, Smithery and MCP Market each have their own source name (`lib/engagement.ts` SOURCES) instead of `other`.
+- **`share_click {kind}`**: every share control carries `data-share="<kind>"` (the Share button, Copy link and each
+  target, a record's share, date and double links, the "who's next" card, a character's and a couple's, Step in's,
+  the reels'). A press logs `share_click` with that kind (and `target`: copy, bluesky…) beside the control's own event,
+  so "does anyone press Share?" is one event. `tests/landing-and-shares.test.ts` holds every share control to it.

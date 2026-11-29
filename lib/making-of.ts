@@ -48,16 +48,29 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
 
-/** "2026-10-21" → "Oct 21" (the day as written, no time zone in play). */
-export function shortDay(day: string): string {
+/** A day as a UTC date (the day as written, no time zone in play). */
+const utc = (day: string) => {
+  const [y, m, d] = parts(day);
+  return new Date(Date.UTC(y, m - 1, d));
+};
+/** The page's language as `<html lang>` says it, or null for English, which keeps the page's own short forms. */
+const intlLang = (locale?: string | null): string | null => (locale && locale !== "en" ? (locale === "pt" ? "pt-BR" : locale) : null);
+const short = (lang: string) => new Intl.DateTimeFormat(lang, { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** "2026-10-21" → "Oct 21" (in another language, its own short form: "21. Okt."). */
+export function shortDay(day: string, locale?: string | null): string {
+  const lang = intlLang(locale);
+  if (lang) return short(lang).format(utc(day));
   const [, m, d] = parts(day);
   return `${MONTHS[m - 1]} ${d}`;
 }
 
 /** "2026-10-21" → "Tue, Oct 21". */
-export function longDay(day: string): string {
-  const [y, m, d] = parts(day);
-  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${MONTHS[m - 1]} ${d}`;
+export function longDay(day: string, locale?: string | null): string {
+  const lang = intlLang(locale);
+  if (lang) return new Intl.DateTimeFormat(lang, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(utc(day));
+  const [, m, d] = parts(day);
+  return `${WEEKDAYS[utc(day).getUTCDay()]}, ${MONTHS[m - 1]} ${d}`;
 }
 
 /** Day 1 is the first commit's day. */
@@ -67,7 +80,9 @@ export function dayNumber(day: string, first: string = MAKING_OF.first): number 
 }
 
 /** "Oct 13–19", or "Oct 27–Nov 2" across a month. */
-export function dayRange(from: string, to: string): string {
+export function dayRange(from: string, to: string, locale?: string | null): string {
+  const lang = intlLang(locale);
+  if (lang) return short(lang).formatRange(utc(from), utc(to));
   const [, m1] = parts(from);
   const [, m2, d2] = parts(to);
   return m1 === m2 ? `${shortDay(from)}–${d2}` : `${shortDay(from)}–${shortDay(to)}`;

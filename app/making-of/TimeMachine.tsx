@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import Icon from "@/app/Icon";
+import { fillNodes } from "@/app/fillNodes";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { chapterOf, dayNumber, frameForDay, longDay, prUrl, runningTotals, shortDay, stageAt, type Chapter, type Day, type Frame, type Shot } from "@/lib/making-of";
 import s from "./making-of.module.css";
 
@@ -66,6 +68,8 @@ type Props = { frames: Frame[]; days: Day[]; chapters: Chapter[]; first: string 
  * whenever it's touched; arrows, Home and End move it from the keyboard.
  */
 export default function TimeMachine({ frames, days, chapters, first }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [inView, setInView] = useState(false);
@@ -155,7 +159,7 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
 
   const pct = (n: number) => `${((n + 0.5) / days.length) * 100}%`;
   const hovered = hover === null ? null : days[hover];
-  const what = `${longDay(frame.day)}, ${frame.caption}`;
+  const what = `${longDay(frame.day, locale)}, ${frame.caption}`;
 
   return (
     <div className={s.machine} ref={root}>
@@ -166,12 +170,13 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
               <i />
               <i />
               <i />
+              {/* i18n-ok: the address bar shows the domain */}
               <span className={s.url}>botchelor.com</span>
             </div>
-            <Screen shot={stage.desktop} sizes={LAPTOP_SIZES} alt={`Botchelor on a computer, ${what}`} className={s.screen} />
+            <Screen shot={stage.desktop} sizes={LAPTOP_SIZES} alt={t("Botchelor on a computer, {what}", { what })} className={s.screen} />
           </figure>
           <figure className={s.phone}>
-            <Screen shot={stage.phone} sizes={PHONE_SIZES} alt={`Botchelor on a phone, ${what}`} className={s.phoneScreen} />
+            <Screen shot={stage.phone} sizes={PHONE_SIZES} alt={t("Botchelor on a phone, {what}", { what })} className={s.phoneScreen} />
           </figure>
         </div>
 
@@ -179,15 +184,15 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
           <div className={s.clapper} aria-hidden="true" />
           <dl className={s.slateGrid}>
             <div>
-              <dt>Episode</dt>
+              <dt>{t("Episode")}</dt>
               <dd>{episodeNo}</dd>
             </div>
             <div>
-              <dt>Day</dt>
+              <dt>{t("Day")}</dt>
               <dd>{dayNumber(frame.day, first)}</dd>
             </div>
             <div>
-              <dt>PR</dt>
+              <dt>{t("PR")}</dt>
               <dd>
                 <a href={prUrl(frame.pr)} rel="noopener" target="_blank">
                   #{frame.pr}
@@ -195,22 +200,23 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
               </dd>
             </div>
           </dl>
-          <p className={s.slateDate}>{longDay(frame.day)}</p>
+          <p className={s.slateDate}>{longDay(frame.day, locale)}</p>
           <p className={s.slateCaption}>{frame.caption}</p>
           <p className={s.slateTitle}>{frame.title}</p>
           <p className={s.slateCount}>
-            <strong key={frame.day}>{(totals.get(frame.day) ?? 0).toLocaleString("en-US")}</strong> pull requests merged by the end of
-            the day
+            {fillNodes(t("{n} pull requests merged by the end of the day"), {
+              n: <strong key={frame.day}>{(totals.get(frame.day) ?? 0).toLocaleString("en-US")}</strong>,
+            })}
           </p>
           <div className={s.buttons}>
             <button type="button" className={s.play} onClick={toggle} aria-pressed={playing}>
               <Icon name={playing ? "pause" : atEnd ? "undo" : "play"} />
-              {playing ? "Pause" : atEnd ? "Play again" : i === 0 ? "Play" : "Play on"}
+              {playing ? t("Pause") : atEnd ? t("Play again") : i === 0 ? t("Play") : t("Play on")}
             </button>
-            <button type="button" className={s.step} onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous day">
+            <button type="button" className={s.step} onClick={() => go(i - 1)} disabled={i === 0} aria-label={t("Previous day")}>
               <Icon name="chevronLeft" />
             </button>
-            <button type="button" className={s.step} onClick={() => go(i + 1)} disabled={atEnd} aria-label="Next day">
+            <button type="button" className={s.step} onClick={() => go(i + 1)} disabled={atEnd} aria-label={t("Next day")}>
               <Icon name="chevronRight" />
             </button>
           </div>
@@ -219,7 +225,7 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
 
       <div className={s.scrubWrap}>
         <p className={s.scrubLabel} id="making-of-scrub-label">
-          Pull requests merged each day · drag to travel
+          {t("Pull requests merged each day · drag to travel")}
         </p>
         <div
           className={s.scrub}
@@ -229,7 +235,7 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
           aria-valuemin={1}
           aria-valuemax={frames.length}
           aria-valuenow={i + 1}
-          aria-valuetext={`Day ${dayNumber(frame.day, first)}, ${what}`}
+          aria-valuetext={t("Day {n}, {what}", { n: dayNumber(frame.day, first), what })}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -251,7 +257,7 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
           <span className={s.playhead} style={{ "--x": pct(dayIndex) } as CSSProperties} aria-hidden="true" />
           {hovered && (
             <span className={s.tip} style={{ "--x": pct(hover!) } as CSSProperties} aria-hidden="true">
-              {shortDay(hovered.day)} · {hovered.prs} {hovered.prs === 1 ? "PR" : "PRs"}
+              {shortDay(hovered.day, locale)} · {hovered.prs === 1 ? t("{n} PR", { n: hovered.prs }) : t("{n} PRs", { n: hovered.prs })}
             </span>
           )}
         </div>
@@ -260,8 +266,8 @@ export default function TimeMachine({ frames, days, chapters, first }: Props) {
             const at = Math.max(0, days.findIndex((d) => d.day >= c.from));
             return (
               <li key={c.id} style={{ "--x": `${(at / days.length) * 100}%` } as CSSProperties} data-on={episodeNo === k + 1 || undefined}>
-                <span className={s.axisEp}>Ep {k + 1}</span>
-                <span className={s.axisDay}>{shortDay(c.from)}</span>
+                <span className={s.axisEp}>{t("Ep {n}", { n: k + 1 })}</span>
+                <span className={s.axisDay}>{shortDay(c.from, locale)}</span>
               </li>
             );
           })}

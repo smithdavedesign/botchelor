@@ -443,7 +443,7 @@ function Slide({
             </button>
           )}
           <LikeButton postId={p.id} likes={p.likes} liked={p.liked} />
-          <button type="button" onClick={onShare} aria-label="Share">
+          <button type="button" onClick={onShare} aria-label="Share" data-share="reel">
             ↗<span>Share</span>
           </button>
           <button type="button" onClick={onInfo} aria-label="How it was made">
