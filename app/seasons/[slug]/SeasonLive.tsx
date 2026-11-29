@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import Icon from "@/app/Icon";
+import { getT } from "@/lib/i18n/server";
 import SetHero from "@/app/SetHero";
 import VenuePhoto from "@/app/VenuePhoto";
 import { premiereTimeWords } from "@/lib/premiere-clock";
@@ -56,6 +57,34 @@ function suitorLine(s: SuitorCard, lead: string): string {
     return s.went_home_on ? `Went home ${sundayWords(s.went_home_on)}${by}` : "Went home";
   }
   return "Still in";
+}
+
+/** Preseason once the producers have picked the suitors (lib/season-cast.ts suitorQueue): who the 1st will cast. */
+async function PickedSuitors({ cast, leadShort }: { cast: SuitorCard[]; leadShort: string }) {
+  const t = await getT();
+  return (
+    <>
+      <h2 id="season-suitors-head">{t("Meet the suitors")}</h2>
+      <ul className="casting-slots season-live-faces">
+        {cast.map((s) => (
+          <li key={s.id} className="casting-slot is-taken tap-card">
+            <Avatar seed={s.id} name={s.name} hue={s.hue} house={s.house} portraitSrc={s.portrait} size={56} decorative />
+            <span className="casting-slot-text">
+              <Link className="stretch" href={`/characters/${s.id}`}>
+                <strong>{s.name}</strong>
+              </Link>
+              <span className="muted small">{t("Dates {name} from the 1st", { name: leadShort })}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="small">
+        <Link href="/casting" data-track="season-casting">
+          {t("Audition for a place →")}
+        </Link>
+      </p>
+    </>
+  );
 }
 
 /** "Five still in", or, with nobody left in the running (after the final rose), the cast as a whole. */
@@ -188,7 +217,9 @@ export default function SeasonLive({ data }: { data: SeasonLiveData }) {
 
         <section className="card season-live-suitors" aria-labelledby="season-suitors-head">
           <p className="kicker">The suitors</p>
-          {casting ? (
+          {casting && casting.cast.length > 0 ? (
+            <PickedSuitors cast={casting.cast} leadShort={leadShort} />
+          ) : casting ? (
             <>
               <h2 id="season-suitors-head">Casting is open: {countWord(casting.places)} places, the audience votes</h2>
               {casting.auditions && casting.auditions.length > 0 ? (

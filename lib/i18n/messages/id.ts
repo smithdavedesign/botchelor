@@ -2279,7 +2279,10 @@ const catalog: Catalog = {
     "{n} pictures of the moment a month": "{n} foto momen sebulan",
     "Pictures of the moment": "Foto momen",
     "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu",
-    "save your Character.AI characters": "simpan karakter Character.AI-mu"
+    "save your Character.AI characters": "simpan karakter Character.AI-mu",
+    "Meet the suitors": "Kenalan dengan para pelamar",
+    "Dates {name} from the 1st": "Berkencan dengan {name} mulai tanggal 1",
+    "Audition for a place →": "Ikut audisi untuk satu tempat →"
   }
 };
 

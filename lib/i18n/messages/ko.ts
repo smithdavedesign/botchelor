@@ -2279,7 +2279,10 @@ const catalog: Catalog = {
     "{n} pictures of the moment a month": "이 순간의 사진 매달 {n}장",
     "Pictures of the moment": "이 순간의 사진",
     "tap 📷 under their newest reply for a picture of them right then": "최신 답장 아래 📷를 누르면 바로 그 순간의 사진을 받아요",
-    "save your Character.AI characters": "Character.AI 캐릭터 저장하기"
+    "save your Character.AI characters": "Character.AI 캐릭터 저장하기",
+    "Meet the suitors": "구혼자들을 만나 보세요",
+    "Dates {name} from the 1st": "1일부터 {name}와(과) 데이트",
+    "Audition for a place →": "자리를 걸고 오디션 보기 →"
   }
 };
 
