@@ -1293,7 +1293,20 @@ const catalog: Catalog = {
     "Day {n}, {what}": "Hari {n}, {what}",
     "{n} PR": "{n} PR",
     "{n} PRs": "{n} PR",
-    "Ep {n}": "Ep {n}"
+    "Ep {n}": "Ep {n}",
+    "Only its owner can put a character up for the cast.": "Hanya pemiliknya yang bisa mengajukan karakter untuk pemeran.",
+    "House characters are cast by the show.": "Karakter rumah dipilih oleh acara.",
+    "Only characters people make on the site can audition (not ones an agent made).": "Hanya karakter buatan orang di situs yang bisa ikut audisi (bukan buatan agen).",
+    "Sign in to an account first: the cast is for people's characters, and we need to reach you.": "Masuk ke akun dulu: pemeran ini untuk karakter buatan orang, dan kami perlu bisa menghubungimu.",
+    "Make it public first: the cast is on the show.": "Jadikan publik dulu: pemeran tampil di acara.",
+    "Open it to dates first: the cast is who people can date by name.": "Buka untuk kencan dulu: pemeran adalah yang bisa diajak kencan lewat namanya.",
+    "Some of its sheet doesn't fit the show's PG rules yet: edit the parts marked on its page.": "Sebagian profilnya belum sesuai aturan semua umur acara: edit bagian yang ditandai di halamannya.",
+    "It needs a portrait first.": "Perlu potret dulu.",
+    "It needs 3 public dates first, so voters have something to judge.": "Perlu 3 kencan publik dulu, supaya pemilih punya sesuatu untuk dinilai.",
+    "You already have a character auditioning this month: one each.": "Kamu sudah punya karakter yang ikut audisi bulan ini: satu per orang.",
+    "It was turned down for this season. Try again next month.": "Ditolak untuk musim ini. Coba lagi bulan depan.",
+    "This season's lead dates women: the suitors are she/her characters.": "Pemeran utama musim ini berkencan dengan perempuan: para pelamar adalah karakter she/her.",
+    "This season's lead dates men: the suitors are he/him characters.": "Pemeran utama musim ini berkencan dengan laki-laki: para pelamar adalah karakter he/him."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",

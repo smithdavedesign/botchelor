@@ -310,10 +310,11 @@
   gap: 0.45rem;
   min-height: 2.75rem;
   padding: 0 1.15rem;
-  border: 0;
+  /* An outline, not the show's gradient: the player is a control on the page, and reading the days is its job. */
+  border: 1px solid var(--mo-pink-soft);
   border-radius: var(--radius-pill);
-  background: linear-gradient(120deg, var(--mo-pink-soft), var(--mo-pink) 50%, var(--mo-violet));
-  color: var(--mo-night);
+  background: var(--mo-glass);
+  color: var(--mo-white);
   font: inherit;
   font-size: var(--text-btn);
   font-weight: 700;
@@ -343,12 +344,14 @@
   box-shadow: none;
   line-height: 1.2;
 }
+.page button.play:hover:not(:disabled),
 .page button.step:hover:not(:disabled),
 .page button.close:hover:not(:disabled),
 .page button.card:hover:not(:disabled) {
   box-shadow: none;
   transform: none;
 }
+.page button.play:hover:not(:disabled),
 .page button.step:hover:not(:disabled),
 .page button.close:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.14);

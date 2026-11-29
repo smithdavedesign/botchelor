@@ -1,6 +1,6 @@
 # Creator invites for casting
 
-2026-11-15. Fifteen days before December's The Botchelor (lead Nell, five suitors' places, people's characters first),
+2026-11-15. Fifteen days before December's The Botchelor (lead Nell then, five suitors' places, people's characters first; since 2026-11-29 the lead is Teo Brandt with seven women as suitors, docs/seasons.md),
 /casting had one applicant. The cause was friction: an audition asks for three public dates first
 (`AUDITION_MIN_DATES`, lib/audition-words.ts), and a creator the owner invites by hand should not be told to come back
 after three dates. A creator invite is a code that lifts exactly that, for one character. The rules are

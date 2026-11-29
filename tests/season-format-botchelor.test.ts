@@ -50,8 +50,8 @@ async function applicant(votes: number, opts: { via?: "web" | "mcp"; owner?: str
   const id = `app-${++n}`;
   await t.db.query(`insert into accounts (user_id, google_sub, email) values ($1, $2, $3) on conflict do nothing`, [owner, `g-${owner}`, `${owner}@example.test`]);
   await t.db.query(
-    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via)
-     values ($1, $2, false, $3, 30, 'b', '["a","b","c"]'::jsonb, 'w', 'd', 'public', true, $4)`,
+    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, created_via, pronouns)
+     values ($1, $2, false, $3, 30, 'b', '["a","b","c"]'::jsonb, 'w', 'd', 'public', true, $4, 'she/her')`,
     [id, owner, `Applicant ${n}`, opts.via ?? "web"],
   );
   if (opts.via !== "mcp") {
@@ -89,25 +89,27 @@ describe("a Botchelor season's cast (lib/season-cast.ts pickLeadCast)", () => {
       [a1, "suitor"],
       [o7, "suitor"],
       [o2, "suitor"],
+      [o0, "suitor"],
     ]);
-    expect(cast).toHaveLength(seasonFormat("botchelor").lead!.places);
-    expect(cast.map((c) => c.character_id)).not.toContain(o0);
+    // Seven suitors' places (David 2026-11-29: four Sundays, 7 → 5 → 3 → 2 → the final rose); six could fill them here.
+    expect(seasonFormat("botchelor").lead!.places).toBe(8);
     // Decided once.
     expect(await ensureSeasonCast(t.db, DEC_1, {})).toEqual(cast);
 
     // Loaded, the house side is the lead alone, the suitors are the fan side, and the show is both.
     await refreshSeasonCast(t.db, DEC_1);
     expect(seasonCastIds(DEC_1, {})).toEqual([ROSTER[2]]);
-    expect(seasonFanCastIds(DEC_1)).toEqual([a5, a3, a1, o7, o2]);
-    expect(showCastIds(DEC_1)).toHaveLength(6);
-    expect(leadAndSuitors(DEC_1)).toEqual({ lead: ROSTER[2], suitors: [a5, a3, a1, o7, o2] });
+    expect(seasonFanCastIds(DEC_1)).toEqual([a5, a3, a1, o7, o2, o0]);
+    expect(showCastIds(DEC_1)).toHaveLength(7);
+    expect(leadAndSuitors(DEC_1)).toEqual({ lead: ROSTER[2], suitors: [a5, a3, a1, o7, o2, o0] });
   });
 
   it("the admin's pick of a lead wins over the reviews", async () => {
     await november(ROSTER[2]);
     await setSeasonFormat(t.db, DEC, "botchelor");
     await setLeadOverride(t.db, DEC, ROSTER[3]);
-    await applicant(1);
+    // ROSTER[3] is a she/her lead: her suitors are he/him (LeadRule.suitors "opposite").
+    await t.db.query(`update characters set pronouns = 'he/him' where id = $1`, [await applicant(1)]);
     const cast = await ensureSeasonCast(t.db, DEC_1, {});
     expect(cast[0]).toEqual({ character_id: ROSTER[3], slot: 0, source: "lead" });
     expect(cast.filter((c) => c.source === "suitor")).toHaveLength(1);

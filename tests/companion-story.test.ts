@@ -377,6 +377,14 @@ describe("where things stand in a companion scene", () => {
 /* ------------------------------------------------ the page ------------------------------------------------ */
 
 describe("the chat page", () => {
+  it("hides the fold's opening sentence on a phone, where the notes' box is small", () => {
+    const fold = readFileSync("app/stage/SheetFold.tsx", "utf8");
+    expect(fold).toContain("${c}-memory-intro");
+    const css = readFileSync("app/ux/companion.css", "utf8");
+    const phone = css.slice(css.indexOf("@media (max-width: 640px)", css.indexOf(".companion-scene-notes .stage-memory-body")));
+    expect(phone).toMatch(/\.companion-scene-notes \.stage-memory-intro \{\s*display: none;/);
+  });
+
   const allowance = { unlimited: false, left: 12, per_day: 30, resets_at: "2026-11-18T00:00:00Z", guest: false, plan: "none", on_sale: true, price: "$9 a month" } as unknown as CompanionAllowance;
   const message = (over: Record<string, unknown>) => ({ at: "2026-11-17T00:00:00Z", action: null, marker: null, roleplay: null, voice: null, scene: null, reported: false, ...over });
   const view = (story: CompanionThreadView["story"]): CompanionThreadView => ({

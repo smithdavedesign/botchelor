@@ -1293,7 +1293,20 @@ const catalog: Catalog = {
     "Day {n}, {what}": "Jour {n}, {what}",
     "{n} PR": "{n} PR",
     "{n} PRs": "{n} PR",
-    "Ep {n}": "Ép. {n}"
+    "Ep {n}": "Ép. {n}",
+    "Only its owner can put a character up for the cast.": "Seul son propriétaire peut proposer un personnage au casting.",
+    "House characters are cast by the show.": "Les personnages de la maison sont choisis par l'émission.",
+    "Only characters people make on the site can audition (not ones an agent made).": "Seuls les personnages créés par les gens sur le site peuvent auditionner (pas ceux créés par un agent).",
+    "Sign in to an account first: the cast is for people's characters, and we need to reach you.": "Connecte-toi d'abord à un compte : le casting est pour les personnages des gens, et on doit pouvoir te joindre.",
+    "Make it public first: the cast is on the show.": "Rends-le d'abord public : le casting passe dans l'émission.",
+    "Open it to dates first: the cast is who people can date by name.": "Ouvre-le d'abord aux rendez-vous : le casting, ce sont ceux qu'on peut inviter par leur nom.",
+    "Some of its sheet doesn't fit the show's PG rules yet: edit the parts marked on its page.": "Une partie de sa fiche ne respecte pas encore les règles tout public de l'émission : modifie les parties signalées sur sa page.",
+    "It needs a portrait first.": "Il lui faut d'abord un portrait.",
+    "It needs 3 public dates first, so voters have something to judge.": "Il lui faut d'abord 3 rendez-vous publics, pour que les votants aient de quoi juger.",
+    "You already have a character auditioning this month: one each.": "Tu as déjà un personnage en audition ce mois-ci : un chacun.",
+    "It was turned down for this season. Try again next month.": "Il a été refusé pour cette saison. Réessaie le mois prochain.",
+    "This season's lead dates women: the suitors are she/her characters.": "La vedette de cette saison sort avec des femmes : les prétendantes sont des personnages she/her.",
+    "This season's lead dates men: the suitors are he/him characters.": "La vedette de cette saison sort avec des hommes : les prétendants sont des personnages he/him."
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} est sur le marché : achetez une copie pour créer votre propre version. Son créateur touche 70 %.",

@@ -151,15 +151,19 @@ the ceremony only reads them.
 
 **The switch.** On `/admin/season`, Format → **The Botchelor** for the season (this one or the next). Nothing runs it by
 default; a classic season renders byte for byte as before (tests pin that). The format's `lead` block is the config:
-6 places including the lead, at least 4 suitors, a weekly ceremony, and the casting page's words ("Apply to be a
-suitor").
+8 places including the lead (6 until 2026-11-29: seven suitors fit December's four Sundays, 7 → 5 → 3 → 2 → the final
+rose), at least 4 suitors, suitors who are the lead's opposite (`suitors: "opposite"`: David 2026-11-29, "one smoking
+hot guy and a bunch of women"), a weekly ceremony, and the casting page's words ("Apply to be a suitor").
 
 **The cast** (`pickLeadCast` in [`lib/season-cast.ts`](../lib/season-cast.ts)), picked once on the 1st like any cast:
 1. **The lead:** the admin's pick for the season (`season_leads`, the Lead select on `/admin/season`; a house
    character), else the most reviewed of last season's house survivors.
-2. **The suitors** (5 places): the approved auditions by votes first ([`lib/auditions.ts`](../lib/auditions.ts)
-   `shortlist`), then, when fewer than 4 qualify, the house's own agent-made characters (made over MCP by our own
-   agents) with the most public dates, until the places are full. Sources `lead` and `suitor` in `season_casts`.
+2. **The suitors** (7 places, `suitorQueue`), every one the lead's opposite (`suitorPronouns`: she/her for a he/him
+   lead, he/him for a she/her one, anyone for they/them; a character with no pronouns on file isn't cast): the approved
+   auditions by votes first ([`lib/auditions.ts`](../lib/auditions.ts) `shortlist`), then the producers' picks
+   (`season_suitors`, ticked on `/admin/season`; house characters and approved newcomers can be picked), then the
+   house's own agent-made characters (made over MCP by our own agents) with the most public dates, until the places
+   are full. The casting page turns away an application from the wrong side (`suitors_women` / `suitors_men`). Sources `lead` and `suitor` in `season_casts`.
    Loaded, the house side is the lead alone (`seasonCastIds`), the suitors are the fan side (`seasonFanCastIds`), and
    `leadAndSuitors()` names both.
 

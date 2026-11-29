@@ -48,7 +48,7 @@ export function castProps(cast, base) {
     title: s.title,
     sub: /botchelor/i.test(s.title) ? `One lead. ${COUNT[s.places] ?? s.places} suitors. A rose ceremony every Sunday.` : s.pitch,
     lead: cast.lead ? member(cast.lead) : null,
-    suitors: cast.faces.slice(0, 6).map(member),
+    suitors: cast.faces.slice(0, 8).map(member),
     facesAre: cast.faces_are,
     clock: clockOf(s),
     url: s.month === "December" ? `botchelor.com/${short}` : `botchelor.com${s.path}`,

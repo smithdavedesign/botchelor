@@ -95,7 +95,7 @@ export default function WeekRecapView({
                       </p>
                     )}
                     <p className="week-date-links">
-                      <Link className="button" href={`/episodes/${encodeURIComponent(date.id)}?play=1`}>
+                      <Link className="button-ghost small" href={`/episodes/${encodeURIComponent(date.id)}?play=1`}>
                         {t("Watch the date")}
                       </Link>
                       {date.grade && <Link href={reportCardPath(date.id)}>{t("Its report card")}</Link>}
