@@ -58,7 +58,22 @@ describe("a walk-out is remembered for what it walked out over (#1344: blamed th
   it("a disaster it didn't walk out of still learns from the biggest drop", () => {
     const m = computeMemory([disaster(transcript.map((t) => ({ ...t, walked_out: undefined })))], { want: null, dealbreaker: null });
     expect(m.turnoffs).toEqual(["when they said “My dog would hate this place.”"]);
-    expect(m.arc).toMatch(/bristled when they said “My dog/);
+    // #2309: the arc names who said it (never "they"); the stored cue, an owner's forget key, is unchanged.
+    expect(m.arc).toMatch(/bristled when Nell said “My dog/);
+  });
+
+  it("names the one who said it on a liked moment too, and keeps the cue its forget is stored under (#2309)", () => {
+    const went: MemoryEpisode = {
+      ...disaster([line("a", "Hello.", 0.4), line("b", "I keep a lighthouse log for fun.", 0.5), line("a", "Tell me everything.", 0.9)]),
+      id: "ep-log", ending: "second_date", sides: [outcomeSide(), outcomeSide()], other_name: "Perpetua Vane",
+    };
+    const m = computeMemory([went], { want: null, dealbreaker: null });
+    expect(m.likes).toEqual(["when they said “I keep a lighthouse log for fun.”"]);
+    expect(m.arc).toBe("One date in; lit up when Perpetua said “I keep a lighthouse log for fun.”.");
+    expect(m.arc).not.toMatch(/\bthey\b/);
+    const forgot = computeMemory([went], { want: null, dealbreaker: null }, new Set(["like:when they said “I keep a lighthouse log for fun.”"]));
+    expect(forgot.likes).toEqual([]);
+    expect(forgot.arc).toBe("One date in; still chasing a spark that sticks.");
   });
 });
 
