@@ -258,12 +258,23 @@ export async function contentSitemap(db: Db, base: string = siteUrl()): Promise<
   // A lead season's own page while it's this month's or the next's (lib/season-page.ts, docs/season-page.md): it
   // changes every day, and it's where the December clips send people.
   const live = (await liveSeasonPaths(db).catch(() => [])).map((s) => ({ url: `${base}${s.path}`, changeFrequency: "daily" as const, priority: 0.8 }));
+  // The Sunday recaps (lib/week-recap.ts, app/week): /week plays the newest, /week/<id> each one. Indexable pages that no
+  // list named (2026-11-29). Loaded on demand: the recap module pulls in the date renderer, which the sitemap needn't.
+  const recapMod = await import("./week-recap");
+  const recaps = recapMod.weekRecapOn() ? await recapMod.listedRecaps(db).catch(() => []) : [];
+  const weeks = recaps.length
+    ? [
+        { url: `${base}/week`, lastModified: new Date(recaps[0].updated_at), changeFrequency: "weekly" as const, priority: 0.6 },
+        ...recaps.map((r) => ({ url: `${base}/week/${r.id}`, lastModified: new Date(r.updated_at), changeFrequency: "yearly" as const, priority: 0.4 })),
+      ]
+    : [];
   return [
     ...live,
     ...characters.rows.map((r) => ({ url: `${base}/characters/${r.id}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...couples.rows.map((r) => ({ url: `${base}/couples/${r.a}/${r.b}`, ...(r.at ? { lastModified: new Date(r.at) } : {}), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...episodes.rows.map((r) => ({ url: `${base}/episodes/${r.id}`, lastModified: new Date(r.at), changeFrequency: "monthly" as const, priority: 0.6 })),
     ...seasons,
+    ...weeks,
     ...creators.rows.map((r) => ({ url: `${base}/creators/${r.handle}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...ships,
   ];
@@ -317,7 +328,7 @@ export function siteOffers(env: Record<string, string | undefined> = process.env
 }
 
 /**
- * The show as an organization: its logo, its own accounts (`sameAs`, so search engines tie X, Bluesky, TikTok, Discord and GitHub
+ * The show as an organization: its logo, its own accounts (`sameAs`, so search engines tie X, Bluesky, YouTube, Instagram, Threads, TikTok, Discord and GitHub
  * to the brand), the support address once CONTACT_EMAIL is set, and who makes it (lib/company.ts).
  */
 export function organizationJsonLd(base: string = siteUrl(), env: Record<string, string | undefined> = process.env): Record<string, unknown> {
