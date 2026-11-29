@@ -13,6 +13,7 @@
  * real user: real ids are UUIDs (lib/http readUserId).
  */
 import { deleteAdultProfile } from "./adult/profile-data";
+import { AI_TEXT_MARK } from "./ai-mark";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
@@ -26,6 +27,9 @@ export { DELETED_OWNER };
 
 export type AccountExport = {
   exported_at: string;
+  /** Marked as AI-generated for a program to read (lib/ai-mark.ts AI_TEXT_MARK, EU AI Act Art. 50(2)). */
+  ai_generated: true;
+  ai_generated_note: string;
   user_id: string;
   profile: { name: string; attested_adult_at: string } | null;
   /** The sign-in itself: the handle, the email on it (Google's, or the recovery email) and how it signs in. Never the password's hash. */
@@ -322,6 +326,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     : null;
   return {
     exported_at: new Date().toISOString(),
+    ...AI_TEXT_MARK,
     user_id: userId,
     profile,
     account,

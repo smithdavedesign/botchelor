@@ -536,12 +536,14 @@ describe("dueAt", () => {
   });
 });
 
+// /about reads the page's language (lib/i18n/server.ts): no cookie and no Accept-Language is English.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 import AboutPage from "@/app/about/page";
 import { PUBLIC_PATHS } from "@/lib/site";
 
 describe("/about, how it's built", () => {
-  it("names the stack, links home, and is in the sitemap", () => {
-    const html = renderToStaticMarkup(createElement(AboutPage));
+  it("names the stack, links home, and is in the sitemap", async () => {
+    const html = renderToStaticMarkup(await AboutPage());
     for (const name of ["Next.js 16", "DigitalOcean App Platform", "Cloudflare", "Neon Postgres", "Claude Haiku 5.5", "Hive", "Model Context Protocol", "Didit", "Deepgram", "Kokoro"]) expect(html).toContain(name);
     expect(html).toContain('href="/agents"');
     expect(PUBLIC_PATHS).toContain("/about");

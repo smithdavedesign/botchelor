@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import Icon from "@/app/Icon";
+import { useLocale, useT } from "@/app/I18nProvider";
 import { dayNumber, dayRange, longDay, prUrl, shortDay, type Chapter, type Frame } from "@/lib/making-of";
 import s from "./making-of.module.css";
 
@@ -30,6 +31,8 @@ function Thumb({ frame }: { frame: Frame }) {
  * in order, across episodes).
  */
 export default function Episodes({ episodes, first }: { episodes: Episode[]; first: string }) {
+  const t = useT();
+  const locale = useLocale();
   const all = episodes.flatMap((e) => e.frames);
   const [open, setOpen] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -63,11 +66,11 @@ export default function Episodes({ episodes, first }: { episodes: Episode[]; fir
           <li key={ep.id} className={s.episode} id={`episode-${ep.n}`}>
             <div className={s.titleCard}>
               <p className={s.epMeta}>
-                <span className={s.epNo}>Episode {ep.n}</span> · {dayRange(ep.from, ep.to)}
+                <span className={s.epNo}>{t("Episode {n}", { n: ep.n })}</span> · {dayRange(ep.from, ep.to, locale)}
               </p>
               <h3 className={s.epTitle}>{ep.title}</h3>
               <p className={s.epBlurb}>{ep.blurb}</p>
-              <p className={s.epCount}>{ep.prs.toLocaleString("en-US")} pull requests merged</p>
+              <p className={s.epCount}>{t("{n} pull requests merged", { n: ep.prs.toLocaleString("en-US") })}</p>
             </div>
             <ul className={s.strip}>
               {ep.frames.map((f, j) => {
@@ -78,7 +81,7 @@ export default function Episodes({ episodes, first }: { episodes: Episode[]; fir
                       <Thumb frame={f} />
                       <span className={s.cardCaption}>{f.caption}</span>
                       <span className={s.cardMeta}>
-                        Day {dayNumber(f.day, first)} · {shortDay(f.day)} · #{f.pr}
+                        {t("Day {n}", { n: dayNumber(f.day, first) })} · {shortDay(f.day, locale)} · #{f.pr}
                       </span>
                     </button>
                   </li>
@@ -89,45 +92,45 @@ export default function Episodes({ episodes, first }: { episodes: Episode[]; fir
         ))}
       </ol>
 
-      <dialog ref={dialog} className={s.viewer} aria-label={frame ? frame.caption : "Screenshot"} onClose={() => setOpen(null)} onKeyDown={onKey} onClick={onClick}>
+      <dialog ref={dialog} className={s.viewer} aria-label={frame ? frame.caption : t("Screenshot")} onClose={() => setOpen(null)} onKeyDown={onKey} onClick={onClick}>
         {frame && (
           <>
             <div className={s.viewerBody}>
               <div className={frame.desktop && frame.phone ? s.viewerPics : `${s.viewerPics} ${s.viewerOne}`}>
                 {frame.desktop && (
                   // eslint-disable-next-line @next/next/no-img-element -- pre-cut WebP (public/making-of)
-                  <img className={s.viewerDesktop} src={frame.desktop.full.src} width={frame.desktop.full.w} height={frame.desktop.full.h} alt={`On a computer: ${frame.caption}`} />
+                  <img className={s.viewerDesktop} src={frame.desktop.full.src} width={frame.desktop.full.w} height={frame.desktop.full.h} alt={t("On a computer: {caption}", { caption: frame.caption })} />
                 )}
                 {frame.phone && (
                   // eslint-disable-next-line @next/next/no-img-element -- pre-cut WebP (public/making-of)
-                  <img className={s.viewerPhone} src={frame.phone.full.src} width={frame.phone.full.w} height={frame.phone.full.h} alt={`On a phone: ${frame.caption}`} />
+                  <img className={s.viewerPhone} src={frame.phone.full.src} width={frame.phone.full.w} height={frame.phone.full.h} alt={t("On a phone: {caption}", { caption: frame.caption })} />
                 )}
               </div>
               <div className={s.viewerText}>
                 <p className={s.epMeta}>
-                  Day {dayNumber(frame.day, first)} · {longDay(frame.day)}
+                  {t("Day {n}", { n: dayNumber(frame.day, first) })} · {longDay(frame.day, locale)}
                 </p>
                 <h3 className={s.viewerCaption}>{frame.caption}</h3>
                 <p className={s.viewerTitle}>
                   <a href={prUrl(frame.pr)} rel="noopener" target="_blank">
-                    Pull request #{frame.pr}: {frame.title} <Icon name="arrowUpRight" />
+                    {t("Pull request #{n}: {title}", { n: frame.pr, title: frame.title })} <Icon name="arrowUpRight" />
                   </a>
                 </p>
               </div>
             </div>
             {/* Outside the body and pinned to the dialog's bottom edge, so the way on and out is always in view. */}
             <div className={s.viewerNav}>
-              <button type="button" className={s.step} onClick={() => step(-1)} aria-label="Previous screenshot">
+              <button type="button" className={s.step} onClick={() => step(-1)} aria-label={t("Previous screenshot")}>
                 <Icon name="chevronLeft" />
               </button>
               <span className={s.viewerCount}>
-                {(open ?? 0) + 1} of {all.length}
+                {t("{a} of {b}", { a: (open ?? 0) + 1, b: all.length })}
               </span>
-              <button type="button" className={s.step} onClick={() => step(1)} aria-label="Next screenshot">
+              <button type="button" className={s.step} onClick={() => step(1)} aria-label={t("Next screenshot")}>
                 <Icon name="chevronRight" />
               </button>
               <button type="button" className={s.close} onClick={() => setOpen(null)}>
-                <Icon name="x" /> Close
+                <Icon name="x" /> {t("Close")}
               </button>
             </div>
           </>

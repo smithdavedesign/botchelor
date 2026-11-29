@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { weekRecapOn } from "@/lib/week-recap";
@@ -19,22 +19,23 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The newest week in review (lib/week-recap.ts), or, before the first one, where to watch in the meantime. */
 export default async function WeekPage() {
   if (!weekRecapOn()) notFound();
-  const found = await loadLatestWeek();
+  const [found, t, locale] = await Promise.all([loadLatestWeek(), getT(), getLocale()]);
   if (!found) {
     return (
       <article className="week-recap week-recap-empty" data-week-recap="none">
         <header className="week-recap-head">
+          {/* i18n-ok: the show's name */}
           <p className="kicker">Botchelor</p>
-          <h1>The week in review</h1>
-          <p className="lede">The first recap lands Sunday: the week&apos;s best dates in about a minute, and how each one ended.</p>
+          <h1>{t("The week in review")}</h1>
+          <p className="lede">{t("The first recap lands Sunday: the week's best dates in about a minute, and how each one ended.")}</p>
         </header>
         <p>
           <Link className="button" href="/watch">
-            Watch the dates
+            {t("Watch the dates")}
           </Link>
         </p>
       </article>
     );
   }
-  return <WeekRecapView {...found} t={await getT()} />;
+  return <WeekRecapView {...found} t={t} locale={locale} />;
 }

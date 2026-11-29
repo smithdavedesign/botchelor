@@ -115,7 +115,7 @@ export function CopyLink({ path, title }: { path: string; title: string }) {
     setDone(ok);
   }
   return (
-    <button type="button" className="link-button" onClick={() => void share()}>
+    <button type="button" className="link-button" onClick={() => void share()} data-share="copy-link">
       {done ? "Link copied ✓" : canShare ? "🔗 Share" : "🔗 Copy link"}
     </button>
   );

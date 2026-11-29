@@ -4,8 +4,10 @@ import { getDb } from "@/lib/db";
 import { PLANS, planPrice, portalLink, renewingPlans } from "@/lib/paid-plans";
 import { invalidateGraph } from "@/lib/graph-cache";
 import { getPoints } from "@/lib/game";
+import { gpcOn } from "@/lib/gpc";
 import { episodeAllowance } from "@/lib/allowance";
 import { authFromRequest, clearSessionCookies, handle, json, readJson } from "@/lib/http";
+import { honourGpc } from "@/lib/ml-consent";
 import { bumpSessionVersion } from "@/lib/session-versions";
 
 /**
@@ -18,6 +20,9 @@ export const GET = handle(async (req) => {
   if (!auth) return json({ points: 0, authenticated: false, account: null, accounts_available: accountsAvailable, google_available: googleConfigured() });
   const db = await getDb();
   const account = auth.authenticated ? await accountForUser(db, auth.userId) : null;
+  // A signed-in browser sending Global Privacy Control turns the research-partner licence off (lib/gpc.ts): checked
+  // here too, which most signed-in pages call, so it doesn't wait for a visit to the account page.
+  if (account && gpcOn(req.headers)) await honourGpc(db, auth.userId).catch(() => false);
   // The nav meter's numbers (#1005: it refreshes after a spend instead of waiting for the next page load).
   const allowance = await episodeAllowance(db, auth.userId);
   return json({

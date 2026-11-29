@@ -1038,3 +1038,12 @@ body:has(.home-open--arc) .season-strip {
 .home-open-tail + * {
   position: relative;
 }
+
+/* The Sunday letter asked inline (app/NewsletterInline.tsx): the end of /making-of and /costs, and under an aired date. */
+.newsletter-inline {
+  max-width: var(--page-read);
+  margin: var(--space-5) 0;
+}
+.newsletter-inline h2 {
+  margin-top: 0;
+}

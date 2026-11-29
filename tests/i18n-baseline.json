@@ -26,7 +26,6 @@
   "app/LoopClip.tsx": 1,
   "app/MixerJoin.tsx": 13,
   "app/Nav.tsx": 9,
-  "app/NewsletterForm.tsx": 5,
   "app/NewsletterSignup.tsx": 6,
   "app/NotOpenYet.tsx": 2,
   "app/Notices.tsx": 3,
@@ -56,7 +55,6 @@
   "app/WaitlistForm.tsx": 8,
   "app/WeeklyReveal.tsx": 19,
   "app/WritingStylePicker.tsx": 2,
-  "app/about/page.tsx": 10,
   "app/account/AgentLinks.tsx": 1,
   "app/account/ClaimCard.tsx": 7,
   "app/account/DeleteAccount.tsx": 23,
@@ -192,9 +190,6 @@
   "app/letters/page.tsx": 24,
   "app/link/[code]/LinkConfirm.tsx": 2,
   "app/link/[code]/page.tsx": 11,
-  "app/making-of/Episodes.tsx": 11,
-  "app/making-of/TimeMachine.tsx": 17,
-  "app/making-of/page.tsx": 47,
   "app/market/MarketForms.tsx": 13,
   "app/market/page.tsx": 22,
   "app/marketing/page.tsx": 27,
@@ -308,7 +303,5 @@
   "app/watch/WatchActions.tsx": 5,
   "app/watch/[id]/loading.tsx": 1,
   "app/watch/loading.tsx": 1,
-  "app/watch/page.tsx": 4,
-  "app/week/WeekRecapView.tsx": 16,
-  "app/week/page.tsx": 4
+  "app/watch/page.tsx": 4
 }

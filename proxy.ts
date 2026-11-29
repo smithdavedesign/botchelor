@@ -4,6 +4,7 @@ import { ADULT_COOKIE } from "@/lib/age";
 import { PLACE_COOKIE, PLACE_TRIED_COOKIE, placeCookieFresh } from "@/lib/jurisdiction";
 import { track } from "@/lib/analytics";
 import { detectBot } from "@/lib/bots";
+import { landingOf } from "@/lib/landing";
 import { showcaseSideMove } from "@/lib/showcase-paths";
 import { CSP_REPORT_SAMPLE, NONCE_HEADER, newNonce, reportOnlyPolicy } from "@/lib/security-headers";
 import { OLD_HOSTS, requestHost, siteUrl } from "@/lib/site";
@@ -292,6 +293,10 @@ export function proxy(req: NextRequest): NextResponse {
   if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
   const moved = moveToCanonical(req) ?? moveFromOtherHost(req) ?? moveShowcaseSide(req) ?? moveForAfterDark(req) ?? renewPlace(req);
   if (moved) return moved; // the query (?repohq-notrack=1 included) travels with it and is handled on arrival
+  // Where the visit came from, counted with no cookie or id before any consent (lib/landing.ts); bots aren't visits, and
+  // After Dark's own host isn't counted.
+  const landed = afterDarkOnly() ? null : landingOf({ pathname: req.nextUrl.pathname, search: req.nextUrl.searchParams, headers: req.headers, host: requestHost(req) });
+  if (landed && !detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) track("landing", landed);
   const res = route(req);
   // After Dark's own host stays out of search (lib/after-dark-host.ts); its robots.txt says so too.
   if (afterDarkOnly()) res.headers.set("x-robots-tag", "noindex, nofollow");

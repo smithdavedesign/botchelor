@@ -28,7 +28,7 @@ export default function ShareRecord({ share, where }: { share: RecordShare; wher
   };
   return (
     <span className="share-record">
-      <button type="button" className="button-ghost small" onClick={() => void go()} data-track="share-record" data-track-where={where}>
+      <button type="button" className="button-ghost small" onClick={() => void go()} data-track="share-record" data-share="share-record" data-track-where={where}>
         <span aria-hidden="true">{share.recent.slice(-3).map((h) => (h ? "🟩" : "⬛")).join("")}</span> Share my calls
       </button>
       {done && (

@@ -31,7 +31,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import { afterDarkElsewhere } from "./after-dark-host";
-import { markAiImage, markAiVideo } from "./ai-mark";
+import { markAiAudio, markAiImage, markAiVideo } from "./ai-mark";
 import { faststart } from "./mp4-faststart";
 
 export type ObjectStore = {
@@ -338,10 +338,16 @@ export function mediaKey(area: MediaArea, id: string, bytes: Buffer, mime: strin
  */
 export async function keepBytes(area: MediaArea, id: string, original: Buffer, mime: string): Promise<{ data: Buffer | null; object_key: string | null }> {
   // Everything kept here was made by a model (After Dark's pictures, keyframes, clips and voices; the looks tiles): a
-  // picture, and an MP4, gets the machine-readable "AI-generated" mark before it's stored anywhere (lib/ai-mark.ts, EU AI
-  // Act Art. 50). Audio is marked by its routes' headers instead.
+  // picture, an MP4 and a sound file get the machine-readable "AI-generated" mark before they're stored anywhere
+  // (lib/ai-mark.ts, EU AI Act Art. 50).
   // A clip goes in faststart, so it plays from its first bytes (lib/mp4-faststart.ts); the mark is appended after.
-  const bytes = mime.startsWith("image/") ? markAiImage(original) : mime === "video/mp4" ? markAiVideo(faststart(original)) : original;
+  const bytes = mime.startsWith("image/")
+    ? markAiImage(original)
+    : mime === "video/mp4"
+      ? markAiVideo(faststart(original))
+      : mime.startsWith("audio/")
+        ? markAiAudio(original)
+        : original;
   let store: ObjectStore | null;
   try {
     store = objectStore();

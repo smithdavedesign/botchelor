@@ -2,14 +2,21 @@
 // what each does in a fold under the chips, the list at the top and the closing line kept.
 import { readFileSync } from "node:fs";
 import { prerender } from "react-dom/static";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The page reads its language (lib/i18n/server.ts): a request with no cookie and no Accept-Language is English.
+const lang = vi.hoisted(() => ({ accept: null as string | null }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers(lang.accept ? { "accept-language": lang.accept } : {}),
+}));
 import AboutPage from "@/app/about/page";
 
 const LAYERS = ["integrations", "app", "models", "safety", "infra", "built"];
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
 
 async function render(): Promise<string> {
-  const { prelude } = await prerender(AboutPage());
+  const { prelude } = await prerender(await AboutPage());
   return (await new Response(prelude).text()).replace(/<!-- -->/g, "");
 }
 
@@ -30,7 +37,7 @@ describe("/about, the stack as layers", () => {
 
   it("keeps every item: a chip for each, a link where it had one, and what each does in the fold", async () => {
     const source = readFileSync(new URL("../app/about/page.tsx", import.meta.url), "utf8");
-    const names = [...source.matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
+    const names = [...source.matchAll(/name: (?:msg\()?"([^"]+)"/g)].map((m) => m[1]);
     const linked = (source.match(/href: "/g) ?? []).length;
     expect(names.length).toBeGreaterThanOrEqual(40);
     const html = await render();

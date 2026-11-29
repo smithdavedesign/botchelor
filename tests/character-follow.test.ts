@@ -626,7 +626,7 @@ describe("the character page", () => {
     // ⋯ holds the link to share, closed until it is asked for.
     expect(row).toMatch(/aria-haspopup="menu" aria-expanded="false"[^>]*aria-label="More for [^"]+" title="More">⋯<\/button>/);
     expect(row).toMatch(/role="menu"[^>]*hidden=""/);
-    expect(row).toMatch(/<button type="button" role="menuitem" class="thread-menu-item" data-track="character-share">/);
+    expect(row).toMatch(/<button type="button" role="menuitem" class="thread-menu-item" data-track="character-share" data-share="character-share">/);
     expect(top).not.toContain('class="small character-share"');
     expect(top).not.toContain("contestant-text");
     // In the header, before the page's verb.

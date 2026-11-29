@@ -283,6 +283,23 @@ export function clickEvent(target: Element, origin: string, afterDark: boolean):
   return { name: "button_click", props: label ? { label, area } : { area } };
 }
 
+/** What a share control's kind may be: its data-share value, an enum of our own like "share-episode" or "reel". */
+const SHARE_KIND = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * A press on a share control (data-share="<kind>": every Share button, Copy link and share target): `share_click`
+ * with its kind, beside the control's own event, so "does anyone press Share?" is one event to count, whichever share
+ * it was. Its data-track-* props go with it (target: copy, bluesky…; where); never a link or anything typed. Pure but
+ * for the element.
+ */
+export function shareEvent(target: Element): { name: "share_click"; props: Props } | null {
+  if (target.closest("[data-private],input,textarea,select,[contenteditable=true]")) return null;
+  const el = target.closest("[data-share]");
+  const kind = el?.getAttribute("data-share") ?? "";
+  if (!el || !SHARE_KIND.test(kind)) return null;
+  return { name: "share_click", props: { ...trackProps(el), kind, area: areaOf(el) } };
+}
+
 function onClick(e: MouseEvent): void {
   try {
     if (!(e.target instanceof Element)) return;
@@ -290,6 +307,8 @@ function onClick(e: MouseEvent): void {
     const afterDark = afterDarkHost || location.pathname.startsWith("/after-dark");
     const ev = clickEvent(e.target, location.origin, afterDark);
     if (ev) queueEvent(ev.name, ev.props);
+    const shared = afterDark ? null : shareEvent(e.target);
+    if (shared) queueEvent(shared.name, shared.props);
   } catch {
     /* ignore */
   }

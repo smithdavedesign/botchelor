@@ -98,6 +98,18 @@ export async function setPartnerConsent(db: Db, userId: string, granted: boolean
 }
 
 /**
+ * A request from a browser sending Global Privacy Control (lib/gpc.ts), signed in: the research-partner licence is
+ * turned off for that account if it was on, recorded as turned off by the signal. One update, and nothing at all when
+ * it was already off. Returns whether it changed.
+ */
+export async function honourGpc(db: Db, userId: string): Promise<boolean> {
+  const r = await db.query(`update ml_consents set partners = false, partners_decided_at = now() where user_id = $1 and partners returning user_id`, [userId]);
+  if (!r.rows.length) return false;
+  await recordChoice(db, { kind: "ml_consent", userId, value: { scope: "partners", granted: false, version: PARTNER_CONSENT_VERSION, via: "gpc" } });
+  return true;
+}
+
+/**
  * SQL: true when the owner id in `ownerExpr` has consented, for the current wording — their own row, or the account
  * their agent was linked to at `atExpr` (the time of the date or the vote: a link made later covers nothing earlier).
  * The one definition every dataset builder uses (scripts/eval/export-preferences.mjs loads this module, never a copy):

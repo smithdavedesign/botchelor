@@ -313,7 +313,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           )}
           {view.ending.share_path && (
             <p className="cta-row stepin-share">
-              <button type="button" className="button secondary" onClick={() => void share()} data-track="step-in-share" data-track-ending={view.ending.family}>
+              <button type="button" className="button secondary" onClick={() => void share()} data-track="step-in-share" data-share="step-in-share" data-track-ending={view.ending.family}>
                 Share how it went
               </button>
               {shared && (

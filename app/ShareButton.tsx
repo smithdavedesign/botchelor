@@ -25,7 +25,10 @@ export default function ShareButton({
   label?: string;
   /** The link itself in a field to select, with this label (the episode's "Episode link"). */
   field?: string;
-  /** The engagement log's name for this share (data-track); each target is logged with `data-track-target`. */
+  /**
+   * The engagement log's name for this share (data-track); each target is logged with `data-track-target`. Every press
+   * also logs `share_click` with this as its kind (data-share, app/engagement.ts shareEvent).
+   */
   track?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -53,18 +56,18 @@ export default function ShareButton({
 
   return (
     <span className="share-button" ref={box}>
-      <button type="button" className="secondary small" aria-expanded={open} aria-haspopup="true" onClick={() => void share()} data-track={track}>
+      <button type="button" className="secondary small" aria-expanded={open} aria-haspopup="true" onClick={() => void share()} data-track={track} data-share={track ?? "link"}>
         {label}
       </button>
       {/* Rendered hidden rather than not at all, so its links are in the page for crawlers and the share tests. */}
       <span className="share-pop card" role="group" aria-label="Share" hidden={!open}>
           <OverlayClose onClose={() => setOpen(false)} label="Close sharing" className="share-pop-x" />
           {field && <input type="text" readOnly value={shown} aria-label={field} onFocus={(e) => e.currentTarget.select()} />}
-          <button type="button" className="secondary small" onClick={() => void copy()} data-track={track} data-track-target={track ? "copy" : undefined}>
+          <button type="button" className="secondary small" onClick={() => void copy()} data-track={track} data-share={track ?? "link"} data-track-target={track ? "copy" : undefined}>
             {copied ? "Link copied ✓" : "Copy link"}
           </button>
           {targets.map((t) => (
-            <a key={t.label} className="button-ghost small" href={t.href} target="_blank" rel="noopener noreferrer" data-track={track} data-track-target={track ? t.label.toLowerCase() : undefined}>
+            <a key={t.label} className="button-ghost small" href={t.href} target="_blank" rel="noopener noreferrer" data-track={track} data-share={track ?? "link"} data-track-target={track ? t.label.toLowerCase() : undefined}>
               {t.label}
             </a>
           ))}

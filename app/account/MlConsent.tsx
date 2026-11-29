@@ -7,7 +7,11 @@ import { okJson } from "@/lib/ok-json";
 import { useT } from "@/app/I18nProvider";
 
 type Choice = { granted: boolean; version: string | null; decided_at: string | null; outdated?: true };
-type Consent = Choice & { partners?: Choice };
+/** `gpc`: the server saw this browser's Global Privacy Control signal (lib/gpc.ts), so partners stay off. */
+type Consent = Choice & { partners?: Choice; gpc?: true };
+
+/** The same signal as the browser itself reports it (navigator.globalPrivacyControl). */
+const browserGpc = (): boolean => typeof navigator !== "undefined" && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 
 /**
  * Opt-in to machine-learning use of your data (lib/ml-consent.ts). Off unless you turn it on, and you can turn it
@@ -36,6 +40,7 @@ export default function MlConsent() {
   }
 
   if (!c) return null;
+  const gpc = Boolean(c.gpc) || browserGpc();
   return (
     <section className="card">
       <h2>{t("Help train the show")}</h2>
@@ -67,16 +72,21 @@ export default function MlConsent() {
         <label className="ml-consent-toggle">
           <input
             type="checkbox"
-            checked={c.partners?.granted ?? false}
-            disabled={busy}
+            checked={(c.partners?.granted ?? false) && !gpc}
+            disabled={busy || gpc}
             onChange={(e) => void choose(e.target.checked, "/api/me/partner-consent")}
           />{" "}
           {t("Let research partners use my public dates")}
         </label>
       </p>
       <p className="muted small" role="status">
-        {c.partners?.granted ? t("On: partners can get your public dates, without your name.") : t("Off: nothing of yours goes to partners.")}
+        {c.partners?.granted && !gpc ? t("On: partners can get your public dates, without your name.") : t("Off: nothing of yours goes to partners.")}
       </p>
+      {gpc && (
+        <p className="muted" data-gpc>
+          {t("Your browser sends Global Privacy Control, so we take it as a no: nothing of yours goes to research partners while it's on.")}
+        </p>
+      )}
       {c.partners?.outdated && !c.partners.granted && (
         <p className="muted">{t("The wording changed since you turned this on, so it's off until you turn it on again.")}</p>
       )}

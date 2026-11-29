@@ -14,6 +14,8 @@ import { claimAdmin } from "@/lib/admins";
 import { assignJob, recordError, saveConnection } from "@/lib/connections";
 import { loadCharacter } from "@/lib/character";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { hasAiMark, markAiAudio } from "@/lib/ai-mark";
+import { wavSeconds } from "@/lib/adult/wav";
 import { sessionCookies } from "@/lib/http";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { normalizeScene } from "@/lib/venues";
@@ -469,7 +471,8 @@ describe("the video of the night on Replicate", () => {
     const heard = await media(line2.audio_id!, cookie);
     expect(heard.status).toBe(200);
     expect(heard.headers.get("content-type")).toBe("audio/wav");
-    expect(Buffer.from(await heard.arrayBuffer())).toEqual(Buffer.from(WAV));
+    // Kept with the AI-generated mark written into it (lib/ai-mark.ts markAiAudio).
+    expect(Buffer.from(await heard.arrayBuffer())).toEqual(markAiAudio(Buffer.from(WAV)));
     expect((await media(line2.audio_id!)).status).toBe(404);
     const gallery = (await (await GET(new Request(`${BASE_URL}/api/admin/after-dark?a=${CAST_A}&b=${CAST_B}`, { headers: { cookie } }))).json()).gallery as { kind: string }[];
     expect(gallery.some((g) => g.kind === "audio" || g.kind === "frame")).toBe(false);
@@ -607,7 +610,9 @@ describe("the video of the night on Replicate", () => {
     expect((voices[0].body!.input as { text: string }).text).toBe(shot.text);
     const kept = (await t.db.query<{ data: Buffer; mime: string; prompt: string; source_image: string }>(`select data, mime, prompt, source_image from adult_images where id = $1 and kind = 'audio'`, [shot.said_id])).rows[0];
     expect(kept).toMatchObject({ mime: "audio/wav", prompt: `Reel line: ${shot.text}`, source_image: shot.media_id });
-    expect(kept.data.length).toBe(44 + 5 * WAV_RATE * 2);
+    // Five seconds of sound, then the AI-generated mark in chunks after it (lib/ai-mark.ts markAiAudio).
+    expect(wavSeconds(Buffer.from(kept.data))).toBe(5);
+    expect(hasAiMark(kept.data)).toBe(true);
     // The speech model: its keyframe and that voice by signed link, the frames to cover it in one take, the speaker's mouth free.
     const s2v = replicate.creates(S2V);
     expect(s2v).toHaveLength(1);
