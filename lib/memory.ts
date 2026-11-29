@@ -1064,6 +1064,17 @@ export function recentDates(memory: CharacterMemory | null | undefined, excludeI
 }
 
 /**
+ * Whether a pair context (lib/simulation.ts: `Character.pair`) says the two have really met: a date together
+ * (`times_together`, from lib/relationships.ts pairContext) or a night together (the After Dark / overnight note). Never
+ * its mere presence: it also carries what a side remembers of its own life and who they were before the show, which a
+ * first date has too (#2305: a first date after matching and texting was written as "They meet again").
+ */
+export function pairHasMet(pair: Record<string, unknown> | null | undefined): boolean {
+  if (!pair) return false;
+  return (typeof pair.times_together === "number" && pair.times_together > 0) || typeof pair.what_happened_after_your_last_date === "string";
+}
+
+/**
  * One capped block about the person you're meeting again: `metBefore` (aired record) + `char.pair` (relationship
  * graph, which also knows unaired and private dates between you two), merged, with caps so one old joke can't
  * snowball through a whole season (Cass×Dex, 2026-10-18: "knock on wood" and "Gerald" filled 15 lines of 16 by
@@ -1078,7 +1089,8 @@ export function remembered(
 ): (Record<string, unknown> & { times: number; tonight_is_the_plan?: string[] }) | null {
   const met = metBefore(char.memory, otherId); // aired-only, from this side
   const pair = (char.pair ?? null) as (Record<string, unknown> & { times_together?: number }) | null;
-  if (!met && !pair) {
+  // Who they were before the show is history even on a first date here; their own life memories alone are not.
+  if (!met && !pairHasMet(pair) && typeof pair?.before_the_show !== "string") {
     // Never dated — but a double date's table counts as having met (lib/group-dates.ts): one line, nothing private.
     const table = metAtTable(char.memory, otherId);
     return table ? { times: 0, you_met_once: table } : null;

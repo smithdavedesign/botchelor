@@ -25,7 +25,7 @@ import { characterSelfView, type Character } from "./character";
 import { UNREMARKABLE_SIGNALS, type DateInput, type Outcome, type SideSetup, type SoulSignals } from "./engine";
 import { formatNote, type FormatContext, type FormatId } from "./formats";
 import type { ChatMessage, Model } from "./model";
-import { personLabel } from "./memory";
+import { pairHasMet, personLabel } from "./memory";
 import { allTells } from "./personality";
 import { contentWords } from "./quality";
 import { agenda, DATE_ACTS, dateLabel, dramaAnswerLabel, endingLabel, producerEvent, type AgendaId, type ProducerId } from "./rules";
@@ -272,7 +272,7 @@ export function dateFacts(input: DateInput, outcome: Outcome, characters: [Chara
   if (planned?.length) {
     const said = planned.map((l) => l.replace(/^You:/, `${names[0]}:`).replace(/^They:/, `${names[1]}:`)).join(" ");
     facts.push(
-      met || pair
+      met || pairHasMet(characters[0].pair) || pairHasMet(characters[1].pair)
         ? `Tonight is the date they planned in their texts: ${said} Act one opens on that plan.`
         : `Tonight is their first date, and it's the plan they made in their texts: ${said} They've only texted until now. Act one opens on that plan.`,
     );
@@ -400,14 +400,14 @@ export function rulesPlan(
   venueId: PlaceId,
 ): DatePlan {
   const v = venue(venueId);
-  // A rematch (the pair has aired a date before) opens as two people who remember each other, not strangers.
+  // A rematch (the pair has really dated before) opens as two people who remember each other, not strangers. Only a
+  // real date or night together counts, never a pair context that holds just life memories (#2305).
   const before = characters[0].knownBefore ?? characters[1].knownBefore;
-  const pairOnly = (p: Character["pair"]) => Boolean(p && Object.keys(p).some((k) => k !== "before_the_show"));
   const rematch = Boolean(
     characters[0].memory?.people?.some((p) => p.id === characters[1].id) ||
       characters[1].memory?.people?.some((p) => p.id === characters[0].id) ||
-      pairOnly(characters[0].pair) ||
-      pairOnly(characters[1].pair),
+      pairHasMet(characters[0].pair) ||
+      pairHasMet(characters[1].pair),
   );
   // A date they planned by text opens on the plan (lib/plans.ts).
   const planned = Boolean(characters[0].tonightsPlan?.length || characters[1].tonightsPlan?.length);
