@@ -62,6 +62,11 @@ export type LeadRule = {
   places: number;
   /** How many suitors at least: fewer approved auditions than this, and the house's own agent-made characters fill in. */
   suitorsMin: number;
+  /**
+   * Who the suitors are (David 2026-11-29, "one smoking hot guy and a bunch of women"): "opposite", the lead's
+   * opposite (a he/him lead's suitors are she/her, a she/her lead's he/him; a they/them lead's can be anyone).
+   */
+  suitors: "opposite";
   /** The ceremony's cadence: every Sunday of the season at CEREMONY_HOUR_UTC. */
   ceremony: "weekly";
   /** What the casting page calls an audition under this format. */
@@ -286,7 +291,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
       { week: 4, label: "The final rose", tease: "The final two: quiet confessions on every table before the last Sunday's rose.", format: null, producer: "a_quiet_confession", pairing: null },
     ],
     recoupling: { nights: "none", finalVote: "couple_in_trouble" },
-    lead: { places: 6, suitorsMin: 4, ceremony: "weekly", auditionVerb: "Apply to be a suitor", auditionNoun: "suitor" },
+    lead: { places: 8, suitorsMin: 4, suitors: "opposite", ceremony: "weekly", auditionVerb: "Apply to be a suitor", auditionNoun: "suitor" },
   },
 ] as const;
 
@@ -392,6 +397,13 @@ export const countWord = (n: number): string => NUMBER_WORDS[n] ?? String(n);
 
 /** How many suitors a lead format casts (lib/season-cast.ts pickLeadCast): its places but the lead's, at least suitorsMin. */
 export const suitorPlaces = (def: SeasonFormatDef): number => (def.lead ? Math.max(def.lead.suitorsMin, def.lead.places - 1) : 0);
+
+/**
+ * The pronouns a lead's suitors must have (LeadRule.suitors "opposite"): she/her for a he/him lead, he/him for a she/her
+ * one, null (anyone) for a they/them lead or one with none on file.
+ */
+export const suitorPronouns = (leadPronouns: string | null | undefined): "she/her" | "he/him" | null =>
+  leadPronouns === "he/him" ? "she/her" : leadPronouns === "she/her" ? "he/him" : null;
 
 /**
  * One line on Classic vs a lead format (brief E, docs/season-page.md), from SEASON_FORMATS' own titles so it can't

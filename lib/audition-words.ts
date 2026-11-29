@@ -16,6 +16,8 @@ export const AUDITION_BLOCKS = {
   dates: `It needs ${AUDITION_MIN_DATES} public dates first, so voters have something to judge.`,
   one_each: "You already have a character auditioning this month: one each.",
   rejected: "It was turned down for this season. Try again next month.",
+  suitors_women: "This season's lead dates women: the suitors are she/her characters.",
+  suitors_men: "This season's lead dates men: the suitors are he/him characters.",
 } as const;
 export type AuditionBlock = keyof typeof AUDITION_BLOCKS;
 

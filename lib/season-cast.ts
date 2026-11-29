@@ -215,26 +215,81 @@ async function pickCast(db: Db, now: Date, size: number): Promise<CastSlot[]> {
  * A Botchelor season's cast (lib/season-format.ts LeadRule; lib/ceremony.ts): the lead, then the suitors.
  *  - The lead: the admin's pick for the season (season_leads, /admin/season) when it names a public house character;
  *    else the most reviewed of last season's house survivors (`houseRanked`, best first).
- *  - The suitors, up to `places - 1`: the approved auditions by votes (lib/auditions.ts shortlist) first; then, when
- *    fewer than `suitorsMin` qualify, the house's own agent-made characters (made over MCP by our own agents, never an
- *    outside agent's) with the most public dates, until the places are full. The lead is never a suitor.
+ *  - The suitors, up to `places - 1` (suitorQueue): the approved auditions by votes (lib/auditions.ts shortlist) first,
+ *    then the producers' picks (season_suitors, /admin/season), then the house's own agent-made characters (made over
+ *    MCP by our own agents, never an outside agent's) with the most public dates, until the places are full. Every one
+ *    of them is the lead's opposite (LeadRule.suitors, lib/season-format.ts suitorPronouns). The lead is never a suitor.
  */
 async function pickLeadCast(db: Db, season: string, rule: { places: number; suitorsMin: number }, houseRanked: string[]): Promise<CastSlot[]> {
   const lead = (await leadOverride(db, season)) ?? houseRanked[0] ?? dealt(season, 1)[0];
-  const { shortlist } = await import("./auditions");
-  const suitorPlaces = Math.max(rule.suitorsMin, rule.places - 1);
-  const fans = (await shortlist(db, season)).filter((id) => id !== lead).slice(0, suitorPlaces);
-  let suitors = fans;
-  if (suitors.length < suitorPlaces) suitors = [...suitors, ...(await houseSuitorFill(db, [lead, ...suitors], suitorPlaces - suitors.length))];
+  const suitors = await suitorQueue(db, season, lead, Math.max(rule.suitorsMin, rule.places - 1));
   return [{ character_id: lead, slot: 0, source: "lead" as const }, ...suitors.map((character_id, i) => ({ character_id, slot: i + 1, source: "suitor" as const }))];
 }
 
+/** The pronouns `lead`'s suitors must have (lib/season-format.ts suitorPronouns), from the lead's sheet. */
+export async function leadSuitorPronouns(db: Db, lead: string): Promise<"she/her" | "he/him" | null> {
+  const { suitorPronouns } = await import("./season-format");
+  // A house lead's pronouns are curated with the roster (lib/house.ts): no query for those.
+  const house = HOUSE_CHARACTERS.find((c) => c.id === lead)?.pronouns;
+  if (house) return suitorPronouns(house);
+  const row = (await db.query<{ pronouns: string | null }>(`select pronouns from characters where id = $1`, [lead])).rows[0];
+  return suitorPronouns(row?.pronouns ?? null);
+}
+
 /**
- * The house's own suitors, for the places approved auditions leave open: the house's agent-made characters (ours, public,
- * open to dates) with the most aired public dates, `n` of them, never one of `taken`. The Sunday premiere's pilot
- * (lib/sunday-premiere.ts) takes the first when the shortlist is empty, so the pilot's suitor is the cast's first fill.
+ * Who dates `lead` as a suitor in `season`, in order, at most `n`: the approved auditions by votes, then the producers'
+ * picks, then the house's agent-made fill, each the lead's opposite (leadSuitorPronouns). pickLeadCast casts these on
+ * the 1st, and the Sunday premiere's pilot (lib/sunday-premiere.ts) takes the first.
  */
-export async function houseSuitorFill(db: Db, taken: readonly string[], n: number): Promise<string[]> {
+export async function suitorQueue(db: Db, season: string, lead: string, n: number): Promise<string[]> {
+  const pronouns = await leadSuitorPronouns(db, lead);
+  const { shortlist } = await import("./auditions");
+  const fans = await matching(db, (await shortlist(db, season)).filter((id) => id !== lead), pronouns);
+  const picks = (await suitorPicks(db, season, pronouns)).filter((id) => id !== lead && !fans.includes(id));
+  const out = [...fans, ...picks].slice(0, n);
+  return out.length < n ? [...out, ...(await houseSuitorFill(db, [lead, ...out], n - out.length, pronouns))] : out;
+}
+
+/** `ids` kept in order, but only those with `pronouns` (all of them when it's null). */
+async function matching(db: Db, ids: readonly string[], pronouns: string | null): Promise<string[]> {
+  if (!pronouns || !ids.length) return [...ids];
+  const ok = new Set((await db.query<{ id: string }>(`select id from characters where id = any($1::text[]) and pronouns = $2`, [[...ids], pronouns])).rows.map((r) => r.id));
+  return ids.filter((id) => ok.has(id));
+}
+
+/** At most this many producers' picks are kept a season (the cast takes only as many as it has places). */
+export const SUITOR_PICKS_MAX = 12;
+
+/**
+ * The producers' picks of a season's suitors (/admin/season; David 2026-11-29: "choose a cast now, ideally our hottest
+ * characters"), in the order picked: any public character open to dates, house ones included, never a premium one,
+ * and only those with `pronouns` when it's given. They take the places approved auditions leave, before the fill.
+ */
+export async function suitorPicks(db: Db, season: string, pronouns: string | null = null): Promise<string[]> {
+  const { rows } = await db.query<{ character_id: string }>(
+    `select s.character_id from season_suitors s join characters c on c.id = s.character_id
+      where s.season_id = $1 and c.visibility = 'public' and (c.is_house or c.open_to_dates) and c.premium_sku is null
+        and c.owner_id <> 'deleted' and ($2::text is null or c.pronouns = $2)
+      order by s.slot, s.character_id`,
+    [season, pronouns],
+  );
+  return rows.map((r) => r.character_id);
+}
+
+/** Replaces a season's suitor picks with `ids`, in that order (empty clears them). */
+export async function setSuitorPicks(db: Db, season: string, ids: readonly string[]): Promise<void> {
+  await db.query(`delete from season_suitors where season_id = $1`, [season]);
+  for (const [slot, id] of [...new Set(ids)].slice(0, SUITOR_PICKS_MAX).entries()) {
+    await db.query(`insert into season_suitors (season_id, character_id, slot) values ($1, $2, $3) on conflict do nothing`, [season, id, slot]);
+  }
+}
+
+/**
+ * The house's own suitors, for the places approved auditions and the producers' picks leave open: the house's
+ * agent-made characters (ours, public, open to dates, with `pronouns` when given) with the most aired public dates, `n`
+ * of them, never one of `taken`.
+ */
+export async function houseSuitorFill(db: Db, taken: readonly string[], n: number, pronouns: string | null = null): Promise<string[]> {
   if (n <= 0) return [];
   // The show's own agent-made characters only, as the server can prove them (lib/our-traffic.ts loadHouseIds, SEC-4).
   const { loadHouseIds } = await import("./our-traffic");
@@ -242,12 +297,12 @@ export async function houseSuitorFill(db: Db, taken: readonly string[], n: numbe
   const { rows } = await db.query<{ id: string }>(
     `select c.id from characters c
       where c.created_via = 'mcp' and not c.is_house and c.owner_id = any($1::text[]) and c.owner_id <> 'deleted'
-        and c.visibility = 'public' and c.open_to_dates and c.id <> all($2::text[])
+        and c.visibility = 'public' and c.open_to_dates and c.id <> all($2::text[]) and ($4::text is null or c.pronouns = $4)
       order by (select count(*) from episodes e
                  where (e.character_a = c.id or e.character_b = c.id) and e.status = 'ready' and e.visibility = 'public' and e.revealed_at is not null) desc,
                c.created_at, c.id
       limit $3`,
-    [ours, [...taken], n],
+    [ours, [...taken], n, pronouns],
   );
   return rows.map((r) => r.id);
 }

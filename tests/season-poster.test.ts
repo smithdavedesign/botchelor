@@ -35,8 +35,8 @@ const DEC5 = new Date(Date.UTC(2026, 11, 5, 12));
 
 async function person(id: string, name: string) {
   await t.db.query(
-    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates)
-     values ($1, $2, false, $3, 30, 'A suitor with a story.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', true)`,
+    `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, visibility, open_to_dates, pronouns)
+     values ($1, $2, false, $3, 30, 'A suitor with a story.', '["bold","warm","odd"]'::jsonb, 'love', 'rudeness', 'public', true, 'she/her')`,
     [id, `owner-${id}`, name],
   );
 }
@@ -111,7 +111,7 @@ describe("the season's poster", () => {
     const res = await getCast(new Request("https://botchelor.test/api/seasons/december-2026/cast"), { params: Promise.resolve({ slug: "december-2026" }) });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.season).toMatchObject({ month: "December", title: "The Botchelor", phase: "preseason", places: 5 });
+    expect(body.season).toMatchObject({ month: "December", title: "The Botchelor", phase: "preseason", places: 7 });
     expect(body.lead).toMatchObject({ id: LEAD, rose: null });
     expect(body.lead.line.length).toBeGreaterThan(0);
     expect(body.faces.map((f: { id: string; line: string }) => [f.id, f.line])).toEqual([
