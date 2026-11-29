@@ -5,7 +5,7 @@ import { GET as viewRoute } from "@/app/api/companion/[id]/route";
 import { POST as liveRoute } from "@/app/api/companion/[id]/live/route";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { extraState } from "@/lib/companion-extras";
-import {
+import { LIVE_TOKEN_LIMITS,
   auraVoiceFor,
   chargeLiveCall,
   endLiveCall,
@@ -481,6 +481,11 @@ describe("by the minute", () => {
     expect(tick.status).toBe(200);
     const token = await live(me.cookie, id, { action: "token", call_id: s.body.call.id });
     expect(token.body.stt.token).toBe(FAKE_TOKEN);
+    // A call gets so many reconnects' tokens, not one per ask.
+    for (let i = 1; i < LIVE_TOKEN_LIMITS.perHour; i++) expect((await live(me.cookie, id, { action: "token", call_id: s.body.call.id })).status).toBe(200);
+    const spent = await live(me.cookie, id, { action: "token", call_id: s.body.call.id });
+    expect(spent.status).toBe(429);
+    expect(spent.body.stt).toBeUndefined();
     const end = await live(me.cookie, id, { action: "end", call_id: s.body.call.id, seconds: 3 });
     expect(end.body.refunded).toBe(true);
     expect((await live(me.cookie, id, { action: "tick", call_id: s.body.call.id })).status).toBe(409);
