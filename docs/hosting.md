@@ -392,7 +392,7 @@ Cloudflare's 526 for every visitor, which is what botchelor.com did for ~5 minut
 | `www` | **Proxied** (since 2026-11-22) | the show app's `ondigitalocean.app` address; Cloudflare answers most requests with a 301 (below) |
 | `ad` | **Proxied** (since 2026-11-22) | After Dark's app's (`clownfish-app`) `ondigitalocean.app` address |
 | `media` | DNS only | `botchelor-ad-media.b-cdn.net` |
-| `staging` | DNS only | the show app's `ondigitalocean.app` address (reaches the show without www's redirect) |
+| `staging` | Proxied (since 2026-11-29) | the show app's `ondigitalocean.app` address (reaches the show without www's redirect) |
 
 Resend's records (`send`, `rsend`, `resend._domainkey`, `_dmarc`) and Glama's TXT record (`_glama-claim.www`) stay as
 they are. Cloudflare's "Add visitor location headers" managed transform is on (Rules → Settings) and the show app has
@@ -400,7 +400,7 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
 
 **Rules at Cloudflare (2026-11-22).** All free-plan rules, editable in the dashboard:
 - Security → WAF → Custom rules: one rule blocks scanner paths the app never serves (`/wp-*`, `*.php`, `/.env`, `/.git/`
-  and the like) with a 403. It covers `@`, `www` and `ad`; DNS-only names (`media`, `staging`) bypass it.
+  and the like) with a 403. It covers `@`, `www` and `ad`; the DNS-only `media` bypasses it, and `staging` (proxied since 2026-11-29) isn't in its host list.
 - Rules → Redirect Rules: `www.botchelor.com` → `https://botchelor.com<path>` as one 301 with the query string kept, for
   every path except `/api/*`, `/.well-known/*` (DigitalOcean's certificate checks) and paths with a file extension; the
   app's own 308 still moves those.
@@ -417,8 +417,8 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
 **The apps' own platform addresses** (`*.ondigitalocean.app`) reach them with no Cloudflare in front. Their pages move to
 the real domain (proxy.ts), and their API answers `421 wrong_host` there, naming the real address (lib/http.ts
 `platformHostRefusal`), except `/api/health` (DigitalOcean's health check) and the admin's `/api/admin/request-ip`.
-`PLATFORM_HOST_API=1` lets the API answer there again. `staging` is DNS only, so it reaches the show without Cloudflare
-too: proxying it (or removing it) is a DNS change in Cloudflare's dashboard.
+`PLATFORM_HOST_API=1` lets the API answer there again. `staging` was DNS only, reaching the show with no Cloudflare in
+front; since 2026-11-29 it is proxied (orange cloud, SSL strict), so it goes through Cloudflare like `www`.
 
 At DigitalOcean the show app lists `botchelor.com` (primary), `www.botchelor.com` and `staging.botchelor.com`, all as
 "you manage your domain" (no zone): DigitalOcean's own DNS zone for botchelor.com is no longer used. The `edge` test name

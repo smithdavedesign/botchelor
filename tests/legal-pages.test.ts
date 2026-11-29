@@ -140,7 +140,7 @@ describe("the privacy notice", () => {
     expect(html).toMatch(/saying\s+yes to training our own models doesn't count as yes to this/);
     expect(html).toMatch(/Companion conversations, calls, After Dark, private or unlisted dates/);
     expect(html).toMatch(/forbids trying to find out who anyone is/);
-    expect(html).toMatch(/which some laws count as a sale: it happens only if you opt in first/);
+    expect(html).toMatch(/the one thing some laws count as a sale: it happens only if you opt in first[\s\S]*Global Privacy Control,\s+we take it as a no to research partners/);
   });
 
   it("treats turn-ons as sensitive, reads location only for the law, and says it doesn't sell or share", () => {
@@ -149,7 +149,9 @@ describe("the privacy notice", () => {
     expect(html).toMatch(/explicitly opted in/);
     expect(html).toMatch(/never your card number/);
     expect(html).toMatch(/country you're in \(and, for After Dark, the US state\)/);
-    expect(html).toMatch(/We don't sell your personal information, and we don't share it for cross-context behavioural\s+advertising/);
+    expect(html).toMatch(/We don't sell your personal information unless you opt in to research partners, and we don't\s+share it for cross-context behavioural advertising/);
+    // The server-side landing line (where a visit came from) is named, and named as identifying nobody.
+    expect(strip(html)).toMatch(/notes where you came from[\s\S]*no\s+cookie, id, IP address, device or country/);
     expect(html).toMatch(/under 18/);
     expect(html).toContain("bz_sess");
   });
@@ -164,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (28 November)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (29 November)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -196,7 +198,7 @@ describe("the privacy notice", () => {
     expect(terms).toContain("refunded in full if you ask within 14 days");
     expect(terms).toContain("within 30 days of first agreeing to the terms");
     const privacy = strip(render(PrivacyPage)).replace(/<[^>]+>/g, "");
-    expect(privacy).toContain("Botchelor LLC is responsible for your data. We don't sell it or share it for targeted advertising");
+    expect(privacy).toContain("Botchelor LLC is responsible for your data. We don't share it for targeted advertising, there are no ads, and we don't sell it unless you opt in to research partners");
     expect(privacy).toContain("only if you opt in, and even then only dates that aired publicly");
   });
 
@@ -229,9 +231,9 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 28 November 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 28 November 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(28 November\): the list of who processes data now names Cloudflare Workers AI[\s\S]*Also: a second, separate opt-in on your account page lets us license your publicly aired dates/);
+  it("is dated 29 November 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 29 November 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(29 November\): the notice now says plainly that we don't sell your data unless you opt in[\s\S]*Before that \(28 November\): the list of who processes data now names Cloudflare Workers AI[\s\S]*Also: a second, separate opt-in on your account page lets us license your publicly aired dates/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(26 November\): a companion finds what you told it by meaning/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(24 November\): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site \(toolradar\.com\), as it does LaunchNest's\./);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(23 November\): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent/);
@@ -266,7 +268,7 @@ describe("the privacy notice", () => {
     expect(render(PrivacyPage)).toMatch(/Claude, reached through OpenRouter/);
     expect(render(PrivacyPage)).not.toMatch(/Vercel hosts|AI Gateway/);
     expect(render(PrivacyPage)).toMatch(/Before that \(1 November\): Analytics names the three events/);
-    expect(render(TermsPage)).toMatch(/Last updated 28 November 2026\./);
+    expect(render(TermsPage)).toMatch(/Last updated 29 November 2026\./);
     // The home page's third-party badge, named where the other measuring is (2026-11-22 audit).
     expect(strip(render(PrivacyPage))).toMatch(/a picture loaded from LaunchNest's own site\s+\(launchnest\.io\) when you scroll down to it/);
     // Drawn by HomeBadge (2026-11-27): the same link around a lazy img, hidden if the directory's site fails to load it.
