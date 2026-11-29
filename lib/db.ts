@@ -3378,6 +3378,9 @@ alter table adult_studio_shoots add column if not exists drawn integer not null 
 alter table adult_studio_shoots add column if not exists leased_until timestamptz;
 -- SFW twins (lib/adult/sfw-twin.ts): the After Dark picture a safe-for-work one was made from.
 alter table adult_images add column if not exists twin_of text;
+-- A copy of the character's show portrait kept as their face (lib/adult/portrait-face.ts, 2026-11-29): the portrait it
+-- is (showPortrait's path: /api/assets/<id> or a /cast/ file), so a newer portrait replaces it. Null for anything drawn.
+alter table adult_images add column if not exists from_portrait text;
 alter table studio_pg_pictures add column if not exists twin_of text;
 -- What a PG picture shows, written as it's made (lib/studio/pg-catalog.ts pgTagsOf): the shoot's picks by group, and
 -- what made it. The showcase filters by it.
