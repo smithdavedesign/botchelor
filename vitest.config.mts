@@ -31,7 +31,8 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     // Every test starts with the picture checkers' alternatives stubbed to refuse (tests/setup-no-live-checks.ts).
     // CLOCK_AHEAD_DAYS=<n> moves the wall clock n days ahead (tests/setup-clock-ahead.ts, the weekly clock-ahead workflow).
-    setupFiles: ["tests/setup-no-live-checks.ts", "tests/setup-legacy-ids.ts", ...(process.env.CLOCK_AHEAD_DAYS ? ["tests/setup-clock-ahead.ts"] : [])],
+    // First, before the other setup files load any module that keeps a reference to Date.now.
+    setupFiles: [...(process.env.CLOCK_AHEAD_DAYS ? ["tests/setup-clock-ahead.ts"] : []), "tests/setup-no-live-checks.ts", "tests/setup-legacy-ids.ts"],
     sequence: { sequencer: TimedShards },
     // PGlite (WASM Postgres) boots in about a second; leave headroom on slow CI.
     testTimeout: 20_000,
