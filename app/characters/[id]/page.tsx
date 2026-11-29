@@ -29,7 +29,7 @@ import Pager from "@/app/Pager";
 import { pageHref, pageOf as pageSlice, parsePage } from "@/lib/paging";
 import { portraitPathSql, withPortraits } from "@/lib/assets";
 import JsonLd from "@/app/JsonLd";
-import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription } from "@/lib/seo";
+import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription, ogLocale } from "@/lib/seo";
 import { getDatingProfile } from "@/lib/dating";
 import { hasExtras, moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
@@ -163,7 +163,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // og:url names the same address. Setting openGraph replaces the root layout's whole, so the site's fields are said
     // again; no images, so ./opengraph-image stays the card, and the title and description still fill og:title and
     // og:description.
-    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: `/characters/${c.id}` },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), url: `/characters/${c.id}` },
     ...(indexable ? {} : { robots: { index: false, follow: true } }),
   };
 }

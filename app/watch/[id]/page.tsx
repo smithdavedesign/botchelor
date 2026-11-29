@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
-import { SHARE_IMAGE } from "@/lib/seo";
+import { SHARE_IMAGE, ogLocale } from "@/lib/seo";
 import { getRoomState } from "@/lib/watch";
 import WatchRoom from "./WatchRoom";
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: `/episodes/${state.episode_id}` },
     robots: { index: false, follow: true },
     // Setting openGraph replaces the root layout's, share card included, so the card is named here (lib/seo.ts).
-    openGraph: { title, description, type: "video.episode", siteName: "Botchelor", locale: "en_US", images: [SHARE_IMAGE] },
+    openGraph: { title, description, type: "video.episode", siteName: "Botchelor", locale: ogLocale(), images: [SHARE_IMAGE] },
   };
 }
 

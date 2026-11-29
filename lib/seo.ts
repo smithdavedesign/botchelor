@@ -29,6 +29,17 @@ import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
+import { OG_LOCALE, type Locale } from "./i18n/locales";
+
+/**
+ * The language every page's title, description and share tags are written in. The body follows the visitor's pick or
+ * browser (lib/i18n/server.ts), but the metadata isn't translated, and a scraper sends neither the bz_lang cookie nor an
+ * Accept-Language that picks another, so the share tags are English and og:locale says so. Each page has one URL for
+ * all eight languages (docs/i18n.md), so there are no hreflang alternates to name: that needs an address per language.
+ */
+export const METADATA_LOCALE: Locale = "en";
+/** og:locale for metadata written in `locale` (METADATA_LOCALE unless a page translates its own). */
+export const ogLocale = (locale: Locale = METADATA_LOCALE): string => OG_LOCALE[locale];
 
 /**
  * The home page's title and description, and the fallback for any page that doesn't set its own. "AI" is in it: it's the
@@ -87,17 +98,20 @@ export function pageMetadata({
   description,
   path,
   image = SHARE_IMAGE,
+  locale = METADATA_LOCALE,
 }: {
   title: string;
   description: string;
   path: string;
   image?: ShareImage | null;
+  /** The language the title and description are written in, when a page translates them (og:locale follows it). */
+  locale?: Locale;
 }): Metadata {
   return {
     title,
     description: fitDescription(description),
     alternates: { canonical: path },
-    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: path, title, description, ...(image ? { images: [image] } : {}) },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: path, title, description, ...(image ? { images: [image] } : {}) },
     // twitter:image follows og:image when it isn't set here (Next fills it in), the page's own card included.
     twitter: { card: "summary_large_image", title, description },
   };
