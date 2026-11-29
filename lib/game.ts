@@ -369,9 +369,10 @@ export type EpisodeJson = {
    */
   diary?: { character_id: string; line: string }[];
   /**
-   * Living dates (lib/inner-life.ts innerForViewer), once the date has aired and never before (for anyone, the creators
-   * included): each line's private thought, aligned with `transcript` (null where there was none, or the side's are
-   * kept private: the diary cam's rule), and each side's own answer to "see them again?" (its reason under the same rule).
+   * Living dates (lib/inner-life.ts innerForViewer): each line's private thought, aligned with `transcript`, with the
+   * lines this viewer gets (its creator's from the first line; null where there was none, or the side's are kept
+   * private: the diary cam's rule, plus the viewer's own side), and, once it has aired and never before, each side's own
+   * answer to "see them again?" (its reason under the same rule).
    */
   inner?: { thoughts: (string | null)[]; choices: { character_id: string; see_again: SeeAgain; reason: string | null }[] };
   // Only present once every creator of the episode has consented (POST /api/reveal).
@@ -548,9 +549,10 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
       .filter((d, i) => opts.diarySides![i] && d.line);
     if (diary.length) json.diary = diary;
   }
-  // Living dates: the thoughts and the answers, only once it has aired (lib/inner-life.ts innerForViewer).
-  if (opts.full && ep.revealed && ep.inner_life) {
-    const seen = innerForViewer(ep.inner_life, ep.revealed, opts.innerSides ?? opts.diarySides ?? [false, false], ep.transcript);
+  // Living dates: each line's thought with the lines (a full view is the lines this viewer gets: its creator's from the
+  // first line, as it's filmed), and the see-again answers only once it has aired (lib/inner-life.ts innerForViewer).
+  if (opts.full && ep.inner_life) {
+    const seen = innerForViewer(ep.inner_life, ep.revealed, opts.innerSides ?? opts.diarySides ?? [false, false], ep.transcript, true);
     if (seen) json.inner = { thoughts: seen.thoughts, choices: seen.choices.map((c) => ({ character_id: (c.side === "a" ? a : b).id, see_again: c.see_again, reason: c.reason })) };
   }
   if (opts.creators) json.creators = opts.creators;

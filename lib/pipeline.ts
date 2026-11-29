@@ -72,8 +72,11 @@ export type GenerateOptions = {
    * private soul. The plan and recap (which see both souls) always stay on the platform director.
    */
   keyForSide?: (side: "a" | "b") => Model | null;
-  /** Each finished conversation line as it's written, for the live theater (lib/jobs.ts saves them). */
-  onTurn?: (transcript: Turn[], models: (string | null)[]) => void | Promise<void>;
+  /**
+   * Each finished conversation line as it's written, for the live theater (lib/jobs.ts saves them), with the lines'
+   * inner life so far (kept apart from the lines, episodes.inner_life), so each line's thought can show with it.
+   */
+  onTurn?: (transcript: Turn[], models: (string | null)[], inner: StoredInner | null) => void | Promise<void>;
   /** How long the date and the texts after run (lib/talk.ts); the format's own length (or the standard) when absent. */
   talk?: { date: number; texts: number };
   /** The date can move when both characters agree (lib/moves.ts); off unless the booking said so (setup.moves). */
@@ -217,8 +220,9 @@ export async function generateDate(
   const characters: [Character, Character] = built.characters;
   const { producer, venue: venueId } = built.setup;
 
-  // The theater plays each line as it's written, never its inner life (lib/inner-life.ts: it's kept for after the date airs).
-  const onTurn = opts.onTurn ? (lines: Turn[], models: (string | null)[]) => opts.onTurn!(lines.map(outerLine), models) : undefined;
+  // The theater plays each line as it's written, never with its inner life on it: that goes apart (episodes.inner_life),
+  // so its creator's theater can show each line's thought as the line comes (2026-11-29: they all landed at airing).
+  const onTurn = opts.onTurn ? (lines: Turn[], models: (string | null)[]) => opts.onTurn!(lines.map(outerLine), models, innerOf(lines)) : undefined;
   let plan: DatePlan | null = null;
   let transcript: Turn[] = [];
   let conversationError: unknown = null;

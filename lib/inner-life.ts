@@ -6,15 +6,15 @@
  *  - a feeling toward the other (one of FEELINGS, with a strength), which is handed back on its next line as
  *    "how_you_feel_about_them": where it stands and how it moved, so a hurt or a spark carries instead of the old
  *    one-word emotion resetting every line;
- *  - a thought: one short sentence the other never hears, stored and shown only after the date airs (the episode page,
- *    folded, tap to show; the diary cam);
+ *  - a thought: one short sentence the other never hears, shown folded under its line (tap to show): to the date's
+ *    creator as it's filmed, and once it airs to everyone the diary cam's rule lets see that side;
  *  - what the other just claimed about themselves ("they_claimed"), which builds that side's "what_theyve_told_you",
  *    so it can notice a story that doesn't add up and call it out. Its temperament's guard says how slow it is to trust.
  *
  * Privacy (lib/conversation.ts): a side's feeling, thoughts and notes reach only that side's own prompt. The other side's
  * prompt reads the conversation (what was said and done), never another's inner life. None of it is on a stored line:
- * lib/pipeline.ts takes it off every line before anything is saved or played, and keeps it in episodes.inner_life, read
- * only once the date has aired (lib/game.ts). Pure, no server imports.
+ * lib/pipeline.ts takes it off every line before anything is saved or played, and keeps it in episodes.inner_life (saved
+ * line by line as the date is filmed, lib/jobs.ts), read through innerForViewer (lib/game.ts). Pure, no server imports.
  */
 import { tokens } from "./quality";
 import { checkShowText } from "./safety";
@@ -149,7 +149,7 @@ export type Choice = { see_again: SeeAgain; reason: string; /** The model didn't
 
 /**
  * episodes.inner_life: each line's private feeling, thought and note (aligned with the transcript), and each side's
- * own choice at the end. Never on a stored line, never shown before the date airs (lib/game.ts innerForViewer).
+ * own choice at the end. Never on a stored line; who sees what, and when: innerForViewer (lib/game.ts).
  */
 export type StoredInner = {
   v: 1;
@@ -223,22 +223,29 @@ export function freshThoughts(thoughts: readonly (string | null | undefined)[], 
 }
 
 /**
- * The inner life a viewer may see on an aired date: thoughts (and the side's own see-again with its reason) for the
- * sides `shown` allows (house characters, and owners who share their characters' confessionals: the same rule as the diary
- * cam), and nothing at all before the date airs, for anyone, the creators included (a thought can say how it ends).
+ * The inner life a viewer may see: thoughts (and the side's own see-again with its reason) for the sides `shown` allows
+ * (house characters, the viewer's own side, and owners who share their characters' confessionals: the diary cam's rule).
+ *
+ * Each thought comes with its line: `withLines` (the viewer already gets the lines before the date airs, i.e. its
+ * creator, lib/game.ts) shows them from the first line on, as the date is filmed. 2026-11-29, David: the thoughts were
+ * held until it aired, so he watched a date of bare lines and then a thought landed on every line at once. A thought
+ * says no more about the ending than the line it sits on. The see-again answers are the ending's call itself, so they
+ * still wait for it to air, for everyone.
  */
 export function innerForViewer(
   inner: StoredInner | null | undefined,
   revealed: boolean,
   shown: readonly [boolean, boolean],
   transcript: readonly { side: "a" | "b" }[],
+  withLines = false,
 ): { thoughts: (string | null)[]; choices: { side: "a" | "b"; see_again: SeeAgain; reason: string | null }[] } | null {
-  if (!revealed || !inner || !Array.isArray(inner.lines)) return null;
+  if (!(revealed || withLines) || !inner || !Array.isArray(inner.lines)) return null;
   const ok = (side: "a" | "b") => shown[side === "a" ? 0 : 1];
   // A thought that repeats an earlier one of the same side isn't shown (dates written before repeatsThought kept them).
   const fresh = freshThoughts(transcript.map((_, i) => inner.lines[i]?.thought ?? null), transcript.map((t) => t.side));
   const thoughts = transcript.map((t, i) => (ok(t.side) ? fresh[i] : null));
   const choices = (["a", "b"] as const).flatMap((s) => {
+    if (!revealed) return [];
     const c = inner.choices?.[s];
     return c ? [{ side: s, see_again: c.see_again, reason: ok(s) && !c.read ? c.reason : null }] : [];
   });

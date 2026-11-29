@@ -44,8 +44,9 @@ type Props = {
    */
   nameEvery?: boolean;
   /**
-   * Living dates (lib/inner-life.ts): each line's private thought, aligned with `turns`, on an aired date only (the episode
-   * gives none before). Folded under the bubble: a 💭 to tap, so reading along doesn't spoil the next line.
+   * Living dates (lib/inner-life.ts): each line's private thought, aligned with `turns`, from its first line for its
+   * creator (as it's filmed) and once it airs for the sides others may see. Folded under the bubble: a 💭 to tap, so
+   * reading along doesn't spoil the next line.
    */
   thoughts?: readonly (string | null)[] | null;
 };

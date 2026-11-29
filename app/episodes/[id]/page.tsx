@@ -766,6 +766,7 @@ export default async function EpisodePage({
               cutaways={episode.confessionals ?? episode.diary ?? []}
               cards={[nameCardLine(episode.goals, episode.characters[0].id), nameCardLine(episode.goals, episode.characters[1].id)]}
               moments={episode.revealed && episode.visibility === "public" && !episode.hidden}
+              thoughts={episode.inner?.thoughts}
             />
           ) : (
             episode.transcript &&
@@ -1062,7 +1063,7 @@ export default async function EpisodePage({
 
       {/* The diary cam: each side's take to camera, once the date has aired (never before the ending is out). */}
       {/* ...with each side's own answer to "see them again?" (living dates, lib/choices.ts), once it has aired. */}
-      {(episode.diary || episode.inner) && (
+      {(episode.diary || (episode.revealed && episode.inner)) && (
         <DiaryCam
           diary={episode.diary ?? []}
           choices={episode.inner?.choices ?? []}

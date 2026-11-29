@@ -89,6 +89,8 @@ type Props = {
   cards?: [string | null, string | null] | null;
   /** The date is public and has aired: 📸 shares a line as a moment card (app/api/og/moment). */
   moments?: boolean;
+  /** Each line's private thought (lib/inner-life.ts innerForViewer), aligned with `transcript`: a 💭 under its line as it plays. */
+  thoughts?: readonly (string | null)[] | null;
 };
 
 /** How long a confessional cutaway holds between acts, and the entrance before the first line. */
@@ -174,6 +176,7 @@ function Playback({
   cutaways = [],
   cards = null,
   moments = false,
+  thoughts = null,
   onExit,
 }: Props & { onExit: () => void }) {
   // The cold open comes first for anyone starting from the top (never the creator just filmed, nor picking up live).
@@ -385,7 +388,7 @@ function Playback({
           {cutaway && <Cutaway take={cutaway} characters={characters} onDone={() => setCutaway(null)} />}
         </div>
         <div className="theater-convo">
-          <ChatThread characters={characters} turns={shown} typing={replay.typing} tone="dark" follow empty="The conversation appears here, line by line." feedback={{ kind: "episode", refId: episodeId }} />
+          <ChatThread characters={characters} turns={shown} typing={replay.typing} tone="dark" follow empty="The conversation appears here, line by line." feedback={{ kind: "episode", refId: episodeId }} thoughts={thoughts} />
         </div>
 
         {card && coldOpen && (
