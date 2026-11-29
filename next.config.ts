@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { AI_HEADERS } from "./lib/ai-mark";
+import { AI_HEADERS, aiTextPageHeaders } from "./lib/ai-mark";
 import { SECURITY_HEADERS } from "./lib/security-headers";
 import { afterDarkNextConfig } from "./lib/after-dark-host";
 import { siteUrl } from "./lib/site";
@@ -68,6 +68,8 @@ const nextConfig: NextConfig = {
   // Every response carries the security headers (lib/security-headers.ts).
   headers: async () => [
     { source: "/:path*", headers: [...SECURITY_HEADERS] },
+    // Pages that show generated text say so to programs too (lib/ai-mark.ts AI_TEXT_PAGES; /content-policy#ai).
+    ...aiTextPageHeaders(),
     { source: "/cast/:file*", headers: [...Object.entries(AI_HEADERS).map(([key, value]) => ({ key, value })), { key: "Cache-Control", value: CAST_CACHE }] },
     { source: "/sitemap.xml", headers: [{ key: "Cache-Control", value: SITEMAP_CACHE }] },
     { source: "/making-of/share.jpg", headers: [{ key: "Cache-Control", value: SHARE_PICTURE_CACHE }] },

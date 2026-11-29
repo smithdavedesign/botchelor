@@ -42,6 +42,26 @@ export const AI_HEADERS: Readonly<Record<string, string>> = {
   link: `<${AI_POLICY_PATH}>; rel="describedby"`,
 };
 
+/**
+ * Pages that show generated text (dates, texts, scenes, characters' lines): they go out with AI_HEADERS too, so a program
+ * reading the page knows what a person learns from its visible line (app/AiLabel.tsx), as the content policy's "AI-generated
+ * content" says. Web pages have no settled in-text mark, so the response header is the machine-readable one. Legal pages,
+ * pricing, settings and the like show no generated text and stay unmarked. Each prefix covers the page and everything
+ * under it (next.config.ts `/<prefix>/:path*`); "/" is the front page alone.
+ */
+export const AI_TEXT_PAGES = [
+  "/", "after-dark", "calls", "cast", "casting", "characters", "chat", "clubs", "companion", "confessionals", "couples",
+  "date", "double", "doubles", "episodes", "feed", "graph", "hall-of-fame", "house", "leagues", "letters", "market",
+  "matches", "messages", "mixers", "reunion", "reviews", "seasons", "showcase", "shows", "stage", "step-in", "studio",
+  "swipe", "tournaments", "vote", "watch", "week",
+] as const;
+
+/** next.config.ts headers() entries for AI_TEXT_PAGES. */
+export function aiTextPageHeaders(): { source: string; headers: { key: string; value: string }[] }[] {
+  const headers = Object.entries(AI_HEADERS).map(([key, value]) => ({ key, value }));
+  return AI_TEXT_PAGES.map((p) => ({ source: p === "/" ? "/" : `/${p}/:path*`, headers }));
+}
+
 /** The XMP packet: one Description, attributes only where the value is a plain string (what most readers expect). */
 export const AI_XMP = [
   '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',

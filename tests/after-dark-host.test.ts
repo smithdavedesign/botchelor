@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { NextRequest } from "next/server";
+import { aiTextPageHeaders } from "@/lib/ai-mark";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as carry } from "@/app/api/auth/carry/route";
 import { runAdultTool } from "@/lib/adult/mcp";
@@ -133,6 +134,8 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
     expect(await config.headers!()).toEqual([
       // The security headers on every response (lib/security-headers.ts), which don't depend on the switch.
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      // Pages that show generated text carry the "AI-generated" header (lib/ai-mark.ts AI_TEXT_PAGES, 2026-11-29).
+      ...aiTextPageHeaders(),
       // The cast's files, kept a week (a redrawn face gets a new name).
       {
         source: "/cast/:file*",
