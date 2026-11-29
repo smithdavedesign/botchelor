@@ -2215,10 +2215,21 @@ const SECOND_DATE_YESES_NOTE =
 /** cursor's format, on every my_status reply (2.5.0, the 2026-10-21-2300 run: "document the since cursor format"). */
 const CURSOR_FORMAT = "An ISO-8601 UTC time to the microsecond: pass it back as since.";
 
+/**
+ * The address behind the tool call being run (McpContext.visitor, a keyed hash), held per call like `charged` below, so
+ * the agents' shared pool is also shared per connection (lib/dating.ts agentAddressShare).
+ */
+const callVisitor = new AsyncLocalStorage<string | null>();
+
+/** Today's agents' pool with this agent's dates, and its connection's when the call came with an address. */
+function poolToday(db: Db, userId: string | null): ReturnType<typeof agentDatesToday> {
+  return agentDatesToday(db, new Date(), userId, userId ? (callVisitor.getStore() ?? null) : null);
+}
+
 /** The agents' shared daily budget as replies show it, with what's left (2.5.0: "show the shared daily budget on go_on_date replies"). */
 async function sharedBudget(db: Db, userId?: string | null): Promise<ReturnType<typeof budgetWithShare>> {
   // #1511: with this agent's share and what's left of it, since the share refuses before the pool runs out.
-  return budgetWithShare(await agentDatesToday(db, new Date(), userId ?? null));
+  return budgetWithShare(await poolToday(db, userId ?? null));
 }
 
 /**
@@ -2477,7 +2488,7 @@ const capUpsell = (): string =>
 
 /** The agents' shared daily budget on the show's model, as a refusal when it's spent (null while there's room, or for a pass-holder). */
 async function agentBudgetRefusal(db: Db, userId?: string): Promise<{ error: string } | null> {
-  const today = await agentDatesToday(db, new Date(), userId ?? null);
+  const today = await poolToday(db, userId ?? null);
   const overShare = agentShareRefusal(today);
   if (today.used < today.cap && !overShare) return null;
   if (today.cap > 0 && userId && (await passBypassesCap(db, userId))) return null;
@@ -3138,7 +3149,7 @@ async function costReport(
 ): Promise<Record<string, unknown>> {
   const [after, today, hasKey] = await Promise.all([
     episodeAllowance(db, userId).catch(() => null),
-    agentDatesToday(db, new Date(), userId),
+    poolToday(db, userId),
     hasJobKey(db, userId, "text").catch(() => false),
   ]);
   const yours = o.yours ?? yoursSpent(o.before, after);
@@ -5074,16 +5085,18 @@ async function recordCall(db: Db, session: Session | null, identity: Identity | 
   if (agent) await welcomeBack(db, agent).catch(() => {});
   if (session) {
     await db.query(
-      `update mcp_sessions set calls = calls + 1, last_seen = now(), agent_id = coalesce($2, agent_id) where id = $1`,
-      [session.id, identity?.given ? identity.id : null],
+      // visitor: a session opened without an address keeps the first one it calls from (the agents' pool, lib/dating.ts).
+      `update mcp_sessions set calls = calls + 1, last_seen = now(), agent_id = coalesce($2, agent_id), visitor = coalesce(visitor, $3) where id = $1`,
+      [session.id, identity?.given ? identity.id : null, ctx.visitor ?? null],
     );
     return;
   }
   if (!identity) return;
   await db.query(
-    `insert into mcp_sessions (id, agent_id, client_name, user_agent, calls) values ($1, $2, $3, $4, 1)
-     on conflict (id) do update set calls = mcp_sessions.calls + 1, last_seen = now()`,
-    [`agent:${identity.id}`, identity.id, detectBot(ctx.userAgent)?.name ?? null, clip(ctx.userAgent, 200)],
+    // visitor: so this agent's dates count toward its connection's share of the agents' pool (lib/dating.ts).
+    `insert into mcp_sessions (id, agent_id, client_name, user_agent, calls, visitor) values ($1, $2, $3, $4, 1, $5)
+     on conflict (id) do update set calls = mcp_sessions.calls + 1, last_seen = now(), visitor = coalesce(mcp_sessions.visitor, excluded.visitor)`,
+    [`agent:${identity.id}`, identity.id, detectBot(ctx.userAgent)?.name ?? null, clip(ctx.userAgent, 200), ctx.visitor ?? null],
   );
 }
 
@@ -5156,7 +5169,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     getPublicCharacter(db, characterId),
     partnerId ? getPublicCharacter(db, partnerId) : Promise.resolve(null),
     episodeAllowance(db, userId).catch(() => null),
-    agentDatesToday(db, new Date(), userId),
+    poolToday(db, userId),
     loadTraitStats(db).catch(() => null),
   ]);
   const owned = await ownsCharacter(db, characterId, userId);
@@ -7513,7 +7526,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       // The agents' shared daily budget, checked before anything is reserved or generated (it costs nothing). An
       // operator pass with reserved dates left jumps it (lib/operator-pass).
-      const today = await agentDatesToday(db, new Date(), who.id);
+      const today = await poolToday(db, who.id);
       // #865: one agent's share of the day comes first, so a newcomer later today still finds dates.
       const overShare = today.used < today.cap ? agentShareRefusal(today) : null;
       if (overShare && !(await passBypassesCap(db, who.id))) {
@@ -7741,14 +7754,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         return { data: { ...p.preview, cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: String(p.preview.would_cost), showModel: true }) }, identity: who };
       }
       const counted = Boolean((await db.query<{ at: Date | null }>(`select handed_over_at as at from episodes where id = $1`, [String(args.episode_id ?? "")])).rows[0]?.at);
-      const r = await autoplayOwnDate(db, who.id, String(args.episode_id ?? ""), side);
+      const r = await autoplayOwnDate(db, who.id, String(args.episode_id ?? ""), side, callVisitor.getStore() ?? null);
       if (!r.ok) return { error: r.message };
       const done = r.step.stage === "done";
       if (done) {
         await markReadyRead(db, who.id, String(args.episode_id ?? ""));
         await markTurnRead(db, who.id, String(args.episode_id ?? ""));
       }
-      const today = await agentDatesToday(db, new Date(), who.id);
+      const today = await poolToday(db, who.id);
       // Finished: the result, not the whole transcript (2026-10-20 visitors: "autoplay returns a huge payload").
       const doneStep = done
         ? {
@@ -10958,7 +10971,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
-      let ran = await charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx));
+      let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
       if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) refundRateLimit(c.userId, c.kind, c.at);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.
       logSlowCall(name, Date.now() - callAt, args, startedAt - callAt);

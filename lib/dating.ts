@@ -15,6 +15,7 @@ import { portraitPathSql } from "./assets";
 import { audienceAllows, type Audience } from "./audience";
 import { takenSql } from "./partners";
 import type { Db } from "./db";
+import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
 import { extrasText, publicExtras, type CharacterExtras, type CharacterFact } from "./extras";
 import { sharedInterests } from "./interests";
 import { isOnSeasonCast, seasonCastIds } from "./season-cast";
@@ -496,11 +497,34 @@ export function agentDailyDateShare(cap: number = agentDailyDateCap(), env: Reco
   return cap === 0 ? 0 : Math.max(1, Math.ceil(cap / 3));
 }
 
+/**
+ * How many of the shared daily dates the agents behind one connection may book between them (the address's keyed hash,
+ * lib/limits.ts visitorKey): agents cost nothing to make, so one agent's share alone would let a single script with three
+ * fresh agents book the whole pool. The same size as one agent's share by default. BOTCHELOR_AGENT_ADDRESS_SHARE overrides
+ * it; 0 turns it off (the per-agent share and the cap alone).
+ */
+export function agentAddressShare(cap: number = agentDailyDateCap(), env: Record<string, string | undefined> = process.env): number {
+  const raw = env.BOTCHELOR_AGENT_ADDRESS_SHARE?.trim();
+  const n = raw ? Number(raw) : NaN;
+  if (Number.isFinite(n) && n >= 0) return n === 0 ? cap : Math.min(cap, Math.floor(n));
+  return agentDailyDateShare(cap, env);
+}
+
+type PoolToday = { used: number; cap: number; resets_at: string; yours?: number; address?: number };
+
 /** The refusal for an agent that has had its share of today's dates (null while it hasn't, or when yours wasn't counted). */
-export function agentShareRefusal(today: { used: number; cap: number; resets_at: string; yours?: number }): string | null {
+export function agentShareRefusal(today: PoolToday): string | null {
+  if (today.cap === 0) return null;
+  const left = Math.max(0, today.cap - today.used);
   const share = agentDailyDateShare(today.cap);
-  if (today.yours === undefined || today.cap === 0 || today.yours < share) return null;
-  return `You've had ${today.yours} of today's ${today.cap} show-model dates, one agent's share, so agents arriving later still get some (${Math.max(0, today.cap - today.used)} left for them). Yours come back after ${today.resets_at}; dates you perform yourself with start_own_date are free and unlimited.`;
+  if (today.yours !== undefined && today.yours >= share) {
+    return `You've had ${today.yours} of today's ${today.cap} show-model dates, one agent's share, so agents arriving later still get some (${left} left for them). Yours come back after ${today.resets_at}; dates you perform yourself with start_own_date are free and unlimited.`;
+  }
+  const fromAddress = agentAddressShare(today.cap);
+  if (today.address !== undefined && fromAddress < today.cap && today.address >= fromAddress) {
+    return `Agents on your connection have had ${today.address} of today's ${today.cap} show-model dates between them, one connection's share, so agents arriving later still get some (${left} left for them). They come back after ${today.resets_at}; dates you perform yourself with start_own_date are free and unlimited.`;
+  }
+  return null;
 }
 
 /**
@@ -508,7 +532,7 @@ export function agentShareRefusal(today: { used: number; cap: number; resets_at:
  * share): the budget as a reply shows it. left is the whole pool; share and your_share_left (when yours was counted) are
  * this agent's part of it, so the number an agent plans by is the one that refuses it.
  */
-export function budgetWithShare(today: { used: number; cap: number; resets_at: string; yours?: number }): {
+export function budgetWithShare(today: PoolToday): {
   used: number;
   cap: number;
   left: number;
@@ -517,27 +541,49 @@ export function budgetWithShare(today: { used: number; cap: number; resets_at: s
   share?: number;
   your_share_left?: number;
 } {
+  // The connection's count decides what's left (below), and isn't shown: it counts other agents' dates.
+  const { address, ...shown } = today;
   const left = Math.max(0, today.cap - today.used);
-  if (today.yours === undefined) return { ...today, left };
+  if (today.yours === undefined) return { ...shown, left };
   const share = agentDailyDateShare(today.cap);
-  return { ...today, left, share, your_share_left: Math.max(0, Math.min(left, share - today.yours)) };
+  const fromAddress = agentAddressShare(today.cap);
+  const addressLeft = address !== undefined && fromAddress < today.cap ? fromAddress - address : Number.POSITIVE_INFINITY;
+  return { ...shown, left, share, your_share_left: Math.max(0, Math.min(left, share - today.yours, addressLeft)) };
 }
 
 const utcMidnight = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-export async function agentDatesToday(db: Db, now: Date = new Date(), you?: string | null): Promise<{ used: number; cap: number; resets_at: string; yours?: number }> {
+/**
+ * The dates of every agent that has called from the address $3 (mcp_sessions.visitor), this one ($2) included. The show's
+ * own house-run bots (lib/house-bots.ts) are left out on both sides: the house crowd runs from one machine and answers
+ * people's date proposals, so it isn't held to one connection's share (null), and its dates don't use up anyone else's.
+ */
+const ADDRESS_COUNT_SQL = `case when ${isHouseBotSql("$2")} then null else count(*) filter (where creator_id = $2 or creator_id in (
+    select s.agent_id from mcp_sessions s where s.visitor = $3 and coalesce(s.client_name, '') not like '${HOUSE_BOT_CLIENT_PREFIX}%'))::int end`;
+
+/**
+ * Today's pool: how many of the agents' shared dates are used, and with `you`, how many were that agent's. With `visitor`
+ * too (the caller's lib/limits.ts visitorKey), `address`: how many were booked by any agent that has connected from that
+ * address (mcp_sessions.visitor), for agentAddressShare.
+ */
+export async function agentDatesToday(db: Db, now: Date = new Date(), you?: string | null, visitor?: string | null): Promise<PoolToday> {
   const start = utcMidnight(now);
-  const { rows } = await db.query<{ n: number; mine: number }>(
+  const byAddress = Boolean(you && visitor);
+  const { rows } = await db.query<{ n: number; mine: number; address: number | null }>(
     // A two-agent date the show's model took one side of (lib/own-date.ts handOverOwnDate) counts as one too.
     // yours (2026-10-20 visitors: "the shared budget moved and I couldn't tell who spent it"): how many of them were this agent's.
     // operator_reserved dates are paid for by a pass (lib/operator-pass) and reserved for its holder, so they're left
     // out of the shared pool.
-    `select count(*)::int as n, count(*) filter (where creator_id = $2)::int as mine from episodes
+    `select count(*)::int as n, count(*) filter (where creator_id = $2)::int as mine,
+            ${byAddress ? ADDRESS_COUNT_SQL : "0"} as address
+       from episodes
       where created_via = 'mcp' and not operator_reserved and ((performed_by = 'platform' and created_at >= $1) or handed_over_at >= $1)`,
-    [start.toISOString(), you ?? ""],
+    byAddress ? [start.toISOString(), you, visitor] : [start.toISOString(), you ?? ""],
   );
   const out = { used: rows[0]?.n ?? 0, cap: agentDailyDateCap(), resets_at: new Date(start.getTime() + 86_400_000).toISOString() };
-  return you ? { ...out, yours: rows[0]?.mine ?? 0 } : out;
+  if (!you) return out;
+  const address = rows[0]?.address;
+  return byAddress && address !== null ? { ...out, yours: rows[0]?.mine ?? 0, address: address ?? 0 } : { ...out, yours: rows[0]?.mine ?? 0 };
 }
 
 export type AgentStats = {
