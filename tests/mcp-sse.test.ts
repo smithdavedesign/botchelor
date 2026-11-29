@@ -93,10 +93,12 @@ describe("GET /api/mcp SSE", () => {
     await res.body?.cancel();
   });
 
-  it("refuses a session it never issued, and one opened from another address", async () => {
+  it("refuses a session it never issued, and opens one it did from another address (hosted clients move)", async () => {
     expect(await refusal("sid-never-issued", "203.0.113.7")).toEqual({ status: 404, error: "unknown_session" });
     const sid = await initialize("203.0.113.7");
-    expect(await refusal(sid, "198.51.100.9")).toEqual({ status: 403, error: "session_elsewhere" });
+    const moved = await open(sid, "198.51.100.9");
+    expect(moved.status).toBe(200);
+    await moved.body?.cancel();
   });
 
   it("holds an address to a few open streams at once, and frees one when it closes", async () => {
@@ -117,20 +119,16 @@ describe("GET /api/mcp SSE", () => {
 });
 
 describe("openStream", () => {
-  it("lets only the address that holds a session's stream replace it", () => {
+  it("lets a newer stream replace a session's older one, from any address", () => {
     const first: unknown[] = [];
     const mine = openStream("sid-own", "visitor-a", (m) => first.push(m));
     expect("detach" in mine).toBe(true);
-    expect(openStream("sid-own", "visitor-b", () => {})).toEqual({ refused: "session_taken" });
+    const second: unknown[] = [];
+    const moved = openStream("sid-own", "visitor-b", (m) => second.push(m));
+    expect("detach" in moved).toBe(true);
     queueFor("sid-own", { jsonrpc: "2.0", method: "notifications/message" });
-    expect(first).toHaveLength(1);
-    // The same address may reopen it; once it's closed, anyone may.
-    const reopened = openStream("sid-own", "visitor-a", () => {});
-    expect("detach" in reopened).toBe(true);
+    expect([first.length, second.length]).toEqual([0, 1]);
     if ("detach" in mine) mine.detach();
-    if ("detach" in reopened) reopened.detach();
-    const other = openStream("sid-own", "visitor-b", () => {});
-    expect("detach" in other).toBe(true);
-    if ("detach" in other) other.detach();
+    if ("detach" in moved) moved.detach();
   });
 });

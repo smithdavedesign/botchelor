@@ -116,8 +116,8 @@ export function OPTIONS(): Response {
 
 /**
  * Whether a stream may open on `sessionId` from `visitor`: a session this server issued at initialize (its mcp_sessions
- * row, or a checker's, which is only written later: lib/mcp/probe-log.ts), from the address that opened it. Null when it
- * may; else the reply that says why not.
+ * row, or a checker's, which is only written later: lib/mcp/probe-log.ts). Not tied to the address that opened it: hosted
+ * clients can send from more than one, and the id itself is a random secret. Null when it may; else the reply that says why not.
  */
 async function streamSessionRefusal(sessionId: string, visitor: string | null): Promise<Response | null> {
   const refuse = (status: number, error: string, message: string) => new Response(JSON.stringify({ error, message }), { status, headers: JSON_HEADERS });
@@ -130,7 +130,6 @@ async function streamSessionRefusal(sessionId: string, visitor: string | null): 
     return refuse(503, "try_again", "Couldn't check the session just now: try again in a moment.");
   }
   if (!row) return refuse(404, "unknown_session", "No such session: initialize first, and open the stream with the mcp-session-id it gave you.");
-  if (row.visitor && visitor && row.visitor !== visitor) return refuse(403, "session_elsewhere", "This session was opened from another address: initialize again from here, and open the stream with that session id.");
   return null;
 }
 
@@ -138,8 +137,8 @@ async function streamSessionRefusal(sessionId: string, visitor: string | null): 
  * GET /api/mcp:
  *  - with Accept: text/event-stream and a session id, opens a server-sent-events stream so the server can push
  *    notifications/resources/updated, notifications/progress, sampling/createMessage and elicitation/create to
- *    the client. Needs a session this server initialized (mcp-session-id header or ?session=id query), from the address
- *    that initialized it, and an address holds at most MAX_STREAMS_PER_VISITOR streams open (lib/mcp-stream.ts).
+ *    the client. Needs a session this server initialized (mcp-session-id header or ?session=id query), and an address
+ *    holds at most MAX_STREAMS_PER_VISITOR streams open (lib/mcp-stream.ts).
  *  - with ?tools=all or ?tools=core, returns the same list tools/list gives (quickstart convenience).
  *  - otherwise, 405 with a hint.
  */
@@ -169,11 +168,8 @@ export async function GET(req: Request): Promise<Response> {
       send(encoder.encode(sseFrame(msg, eventId)));
     });
     if ("refused" in opened) {
-      const message =
-        opened.refused === "too_many_streams"
-          ? `This address already has ${MAX_STREAMS_PER_VISITOR} streams open: close one first.`
-          : "This session's stream is open from another address.";
-      return new Response(JSON.stringify({ error: opened.refused, message }), { status: opened.refused === "too_many_streams" ? 429 : 409, headers: JSON_HEADERS });
+      const message = `This address already has ${MAX_STREAMS_PER_VISITOR} streams open: close one first.`;
+      return new Response(JSON.stringify({ error: opened.refused, message }), { status: 429, headers: JSON_HEADERS });
     }
     const detach = opened.detach;
     const stream = new ReadableStream<Uint8Array>({

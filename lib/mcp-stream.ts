@@ -65,16 +65,15 @@ const STREAM_VISITOR: Map<SessionId, string | null> = new Map();
 /** Open streams per address, each counted until its connection closes (a replaced one too, while it's still open). */
 const OPEN_BY_VISITOR: Map<string, number> = new Map();
 
-export type StreamRefusal = "too_many_streams" | "session_taken";
+export type StreamRefusal = "too_many_streams";
 
 /**
- * Open a session's stream for the address `visitor`: attachStream, unless that address already holds
- * MAX_STREAMS_PER_VISITOR open, or the session's stream is open from another address (only the same address may
- * replace it). Returns the detach function (safe to call more than once), or why it was refused.
+ * Open a session's stream for the address `visitor`: attachStream (a newer stream for the session replaces the older,
+ * from any address, as a reconnecting client needs), unless that address already holds MAX_STREAMS_PER_VISITOR open.
+ * Returns the detach function (safe to call more than once), or why it was refused.
  */
 export function openStream(sessionId: SessionId, visitor: string | null, writer: (msg: OutgoingMessage) => void): { detach: () => void } | { refused: StreamRefusal } {
   if (visitor && (OPEN_BY_VISITOR.get(visitor) ?? 0) >= MAX_STREAMS_PER_VISITOR) return { refused: "too_many_streams" };
-  if (WRITERS.has(sessionId) && STREAM_VISITOR.get(sessionId) !== visitor) return { refused: "session_taken" };
   const detachWriter = attachStream(sessionId, writer);
   STREAM_VISITOR.set(sessionId, visitor);
   if (visitor) OPEN_BY_VISITOR.set(visitor, (OPEN_BY_VISITOR.get(visitor) ?? 0) + 1);
