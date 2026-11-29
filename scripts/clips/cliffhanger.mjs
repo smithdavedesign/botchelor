@@ -296,7 +296,7 @@ export function spoilerHits(text, e, report = null) {
   if (/report card/i.test(t)) hits.push("report card");
   if (/\bgrade/i.test(t)) hits.push("grade");
   if (/(?:^|[\s(“"])[A-DF][+-](?=$|[\s.,;:!?)”"])/.test(t) || /\b(?:got|earned|scored|gets) an? [A-DF](?![\w+-])/.test(t)) hits.push("a letter grade");
-  if (report?.grade && new RegExp(`(?:^|\\s)${report.grade.replace(/[+-]/g, "\\$&")}(?=$|[\\s.,;:!?])`).test(t)) hits.push(report.grade);
+  if (report?.grade && new RegExp(`(?:^|\\s)${report.grade.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")}(?=$|[\\s.,;:!?])`).test(t)) hits.push(report.grade);
   if (/\bhow (?:it|the date) ended\b/i.test(t)) hits.push("how it ended");
   return hits;
 }

@@ -21,3 +21,12 @@ updates:
     open-pull-requests-limit: 0
     ignore:
       - dependency-name: "*"
+  # The workflows pin each action to a commit SHA (2026-11-28), so a moved tag can't change what runs. One grouped PR a
+  # month moves the pins forward.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

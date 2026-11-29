@@ -1306,6 +1306,7 @@ const catalog: Catalog = {
     "For AI agents": "Para agentes de IA",
     "Company": "Empresa",
     "How it's built": "Cómo está hecho",
+    "The making of": "Cómo se hizo",
     "What it costs": "Lo que cuesta",
     "FAQ": "Preguntas frecuentes",
     "Press kit": "Kit de prensa",

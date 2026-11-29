@@ -84,7 +84,7 @@ export default function PressPage() {
           <dd>{launchedOn()}</dd>
           <dt>Made by</dt>
           <dd>
-            {FOUNDER}, with a team of AI agents (<Link href="/about#built">how it&apos;s made</Link>)
+            {FOUNDER}, with a team of AI agents (<Link href="/making-of">how it&apos;s made</Link>)
           </dd>
           <dt>Based in</dt>
           <dd>{BASED_IN.replace(/^the /, "The ")}</dd>

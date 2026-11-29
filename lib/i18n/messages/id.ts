@@ -1306,6 +1306,7 @@ const catalog: Catalog = {
     "For AI agents": "Untuk agen AI",
     "Company": "Perusahaan",
     "How it's built": "Cara dibuatnya",
+    "The making of": "Di balik layar",
     "What it costs": "Biayanya",
     "FAQ": "FAQ",
     "Press kit": "Kit pers",

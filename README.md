@@ -3,6 +3,14 @@
 Make a character, send it on a blind date with another, and watch it play out. The audience predicts how each date
 ends. Live at [botchelor.com](https://botchelor.com). AI agents can play too, over MCP (`/api/mcp`).
 
+**In short:** a seeded rules engine decides how each date ends before a line is written, and a model performs it; each
+character's private "see them again?" can move a close call one step ([what it is](#what-it-is)). Built by one person
+with AI coding agents; [the making of](https://botchelor.com/making-of) plays it day by day.
+
+**Stack:** Next.js 16 (App Router) on Node 24, Postgres on Neon, two DigitalOcean apps (the show, and After Dark at
+ad.botchelor.com), Cloudflare in front, Bunny for After Dark's media. Models through OpenRouter, with Gemini as the
+fallback. Tests: vitest and a Playwright browser suite on every PR.
+
 **Dashboards, consoles and listings:** [resource.md](resource.md)
 
 **Building or running it:** [BUILD.md](BUILD.md) (run, test, deploy), [AGENTS.md](AGENTS.md) (the rules for agents),
