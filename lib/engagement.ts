@@ -351,6 +351,10 @@ export type Engagement = {
     bounce_rate: number | null;
     /** Page loads never shown (prerender or scripts): left out of every other number. */
     unseen_visitors: number;
+    /** Shown, but under 2 s in all with no scroll and no click (link-preview fetchers, mostly): left out too. */
+    glance_visitors: number;
+    /** Visitors who did anything beyond loading and leaving a page: the headline to read channels by. */
+    engaged_visitors: number;
   };
   previous: { visitors: number; sessions: number; page_views: number };
   /** The range's new visitors who had a row on any later UTC day (the "came back" number, 2026-11-07 review). */
@@ -378,7 +382,18 @@ const OURS_FILTER = `not (coalesce(user_id, '') = any($3::text[]) or visitor in 
  * was a third of November's "visitors", all counted as bounces (2026-11-11 bounce review). They're left out; the
  * client also no longer records a prerendered page until it's shown (app/engagement.ts).
  */
-const SEEN_FILTER = `visitor not in (select visitor from web_events group by visitor having bool_and(event = 'page_view'))`;
+const UNSEEN_SQL = `select visitor from web_events group by visitor having bool_and(event = 'page_view')`;
+/**
+ * And glances (2026-11-28): a visitor who only ever loaded pages, did nothing, spent under 2 seconds on them in all and
+ * never scrolled. In the 14 days to 11-25, 27 of 107 "visitors" (all from facebook and threads, 0 clicks between them,
+ * 0-4.8 s on average, a third placed where Meta runs data centres) were link-preview fetchers with a browser's name, and
+ * channel choices were being made on them. Never-shown loads are glances too; `glance_visitors` counts the rest.
+ */
+const GLANCE_SQL = `select visitor from web_events group by visitor
+  having bool_and(event in ('page_view', 'page_leave'))
+     and coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) < 2
+     and coalesce(max((props->>'scroll')::float) filter (where event = 'page_leave'), 0) = 0`;
+const SEEN_FILTER = `visitor not in (${GLANCE_SQL})`;
 
 export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date()): Promise<Engagement> {
   const ours = q.includeOurs ? [] : await loadOurIds(db);
@@ -398,8 +413,13 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
             count(*) filter (where event = 'page_view')::int as page_views, count(*)::int as events
      from web_events where ${scope}`,
   );
-  const [unseen] = await rows<{ n: number }>(
-    `select count(distinct visitor)::int as n from web_events where at >= $1 and at < $2 and ${OURS_FILTER}${hostFilter} and not (${SEEN_FILTER})`,
+  const [unseen] = await rows<{ n: number; glances: number }>(
+    `select count(distinct visitor) filter (where visitor in (${UNSEEN_SQL}))::int as n,
+            count(distinct visitor) filter (where visitor not in (${UNSEEN_SQL}))::int as glances
+     from web_events where at >= $1 and at < $2 and ${OURS_FILTER}${hostFilter} and not (${SEEN_FILTER})`,
+  );
+  const [engagedRow] = await rows<{ n: number }>(
+    `select count(distinct visitor)::int as n from web_events where ${scope} and event not in ('page_view', 'page_leave')`,
   );
   const [prev] = (
     await db.query<{ visitors: number; sessions: number; page_views: number }>(
@@ -506,6 +526,8 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
       avg_session_seconds: sess?.seconds == null ? null : Math.round(sess.seconds),
       bounce_rate: sess?.bounced == null ? null : Math.round(sess.bounced * 1000) / 10,
       unseen_visitors: n(unseen?.n),
+      glance_visitors: n(unseen?.glances),
+      engaged_visitors: n(engagedRow?.n),
     },
     previous: { visitors: n(prev?.visitors), sessions: n(prev?.sessions), page_views: n(prev?.page_views) },
     returning: {

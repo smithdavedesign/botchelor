@@ -14,6 +14,8 @@ const V1 = "11111111-1111-4111-8111-111111111111";
 const V2 = "22222222-2222-4222-8222-222222222222";
 const S1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const S2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const V3 = "33333333-3333-4333-8333-333333333333";
+const S3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -251,6 +253,15 @@ describe("the Engagement tab", () => {
     expect(e.totals).toMatchObject({ visitors: 1, unseen_visitors: 1, bounce_rate: 0 });
     expect(e.funnel.find((f) => f.key === "visited")?.visitors).toBe(1);
     expect(e.returning.new_visitors).toBe(1);
+  });
+
+  it("leaves out glances, a link preview's under-2-second look, and counts who did something", async () => {
+    await visit(V1, S1, {}, [{ e: "page_view", path: "/" }, { e: "page_leave", path: "/", props: { seconds: 1.1, scroll: 0 } }]);
+    await visit(V2, S2, {}, [{ e: "page_view", path: "/" }, { e: "page_leave", path: "/", props: { seconds: 1.5, scroll: 40 } }]);
+    await visit(V3, S3, {}, [{ e: "page_view", path: "/" }, { e: "button_click", path: "/", props: { label: "Watch", area: "main" } }, { e: "page_leave", path: "/", props: { seconds: 0.8, scroll: 0 } }]);
+    const e = await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" });
+    // V1 glanced (1.1 s, no scroll, no click); V2 scrolled; V3 clicked: both stay, one of them did something.
+    expect(e.totals).toMatchObject({ visitors: 2, glance_visitors: 1, unseen_visitors: 0, engaged_visitors: 1 });
   });
 
   it("counts a new visitor as back once any later day has a row of theirs (2026-11-07 review, the fourth number)", async () => {
