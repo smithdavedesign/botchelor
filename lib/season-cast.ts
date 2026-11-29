@@ -269,7 +269,7 @@ export async function suitorPicks(db: Db, season: string, pronouns: string | nul
   const { rows } = await db.query<{ character_id: string }>(
     `select s.character_id from season_suitors s join characters c on c.id = s.character_id
       where s.season_id = $1 and c.visibility = 'public' and (c.is_house or c.open_to_dates) and c.premium_sku is null
-        and c.owner_id <> 'deleted' and ($2::text is null or c.pronouns = $2)
+        and coalesce(c.owner_id, '') <> 'deleted' and ($2::text is null or c.pronouns = $2)
       order by s.slot, s.character_id`,
     [season, pronouns],
   );
