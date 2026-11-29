@@ -458,16 +458,28 @@ function learnSignalDelta(secondDates: number, disasters: number): Partial<SoulS
   return delta;
 }
 
+/**
+ * A moment cue as the arc tells it: "when Perpetua said “…”" for the one who said it (its most recent date behind the
+ * cue), never a bare "they", which misgendered a she/her partner and could read as the character itself (#2309). Only
+ * the rendering: the stored cue stays "when they said “…”", the key an owner's forget is kept under (forgetKey).
+ */
+function sayer(cue: string, from: readonly Source[] | undefined): string {
+  const who = from?.[0]?.with ? shortName(from[0].with) : "";
+  return who && cue.startsWith("when they said ") ? `when ${who} said ${cue.slice("when they said ".length)}` : cue;
+}
+
 /** A single-sentence arc of who the character has become, from the record. Null before the first date. */
-function buildArc(m: Omit<CharacterMemory, "arc">): string | null {
+function buildArc(m: Omit<CharacterMemory, "arc">, sources?: Pick<MemorySources, "likes" | "turnoffs">): string | null {
   if (m.dates === 0) return null;
   const opener = m.dates === 1 ? "One date in" : `${m.dates} dates in`;
   const clauses: string[] = [];
-  // A moment cue reads as a clause of its own ("when they said “…”"); an engine cue is a phrase to quote.
-  if (m.likes[0]) clauses.push(m.likes[0].startsWith("when ") ? `lit up ${m.likes[0]}` : `warms to “${m.likes[0]}”`);
+  const fromOf = (list: MemorySources["likes"] | undefined, cue: string) => list?.find((x) => x.cue === cue)?.from;
+  // A moment cue reads as a clause of its own ("when Nell said “…”"); an engine cue is a phrase to quote.
+  const like = m.likes[0];
+  if (like) clauses.push(like.startsWith("when ") ? `lit up ${sayer(like, fromOf(sources?.likes, like))}` : `warms to “${like}”`);
   // A walk-out cue is a clause already ("walked out saying “…”"): bristling is what the other cues read as.
   const off = m.turnoffs[0];
-  if (off) clauses.push(off.startsWith("walked out ") ? off : off.startsWith("when ") ? `bristled ${off}` : `keeps clashing over “${off}”`);
+  if (off) clauses.push(off.startsWith("walked out ") ? off : off.startsWith("when ") ? `bristled ${sayer(off, fromOf(sources?.turnoffs, off))}` : `keeps clashing over “${off}”`);
   if (clauses.length === 0) {
     if (m.second_dates > 0) clauses.push("still chasing a spark that sticks");
     else if (m.disasters > 0) clauses.push("licking its wounds and guarded about it");
@@ -580,7 +592,7 @@ export function computeMemory(
   const dated = rows.map(toDated);
   return {
     ...base,
-    arc: buildArc(base),
+    arc: buildArc(base, { likes: likeSources, turnoffs: turnoffSources }),
     people: rememberPeople(dated, forgets),
     chapters: buildChapters(dated),
     milestones: findMilestones(dated),
