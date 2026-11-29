@@ -1027,6 +1027,11 @@ body:has(.companion-fullscreen) .site-footer {
   .companion-roleplay-line {
     flex-shrink: 0;
   }
+  /* The fold's opening sentence ("Kept so the scene stays consistent. Correct anything that's wrong.") took most of the
+     notes' small box on a phone, the lines themselves a scroll away: each line's Change says the same. */
+  .companion-scene-notes .stage-memory-intro {
+    display: none;
+  }
   .companion-scene-notes:has(.stage-memory[open]) {
     flex: 0 1 auto;
     grid-template-columns: minmax(0, 1fr);
