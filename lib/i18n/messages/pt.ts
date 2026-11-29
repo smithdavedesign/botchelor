@@ -1263,7 +1263,9 @@ const catalog: Catalog = {
     "Who else is here": "Quem mais está aqui",
     "Said and agreed": "O que foi dito e combinado",
     "Within reach": "Ao alcance",
-    "How well you two know each other, from the time you've spent together": "O quanto vocês se conhecem, pelo tempo que passaram juntos"
+    "How well you two know each other, from the time you've spent together": "O quanto vocês se conhecem, pelo tempo que passaram juntos",
+    "Saving your Character.AI characters first? {guide}.": "Quer salvar seus personagens do Character.AI antes? {guide}.",
+    "How to save them and your chats": "Como salvá-los junto com seus chats"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está no mercado: compre uma cópia para fazer sua própria versão. Quem criou recebe 70%.",
@@ -2263,7 +2265,8 @@ const catalog: Catalog = {
     "How it ended": "Como terminou",
     "{n} pictures of the moment a month": "{n} fotos do momento por mês",
     "Pictures of the moment": "Fotos do momento",
-    "tap 📷 under their newest reply for a picture of them right then": "toque em 📷 sob a última resposta para uma foto naquele instante"
+    "tap 📷 under their newest reply for a picture of them right then": "toque em 📷 sob a última resposta para uma foto naquele instante",
+    "save your Character.AI characters": "salve seus personagens do Character.AI"
   }
 };
 

@@ -1263,7 +1263,9 @@ const catalog: Catalog = {
     "Who else is here": "함께 있는 사람",
     "Said and agreed": "말한 것과 정한 것",
     "Within reach": "손 닿는 곳",
-    "How well you two know each other, from the time you've spent together": "함께 보낸 시간으로 본 두 사람의 친밀도"
+    "How well you two know each other, from the time you've spent together": "함께 보낸 시간으로 본 두 사람의 친밀도",
+    "Saving your Character.AI characters first? {guide}.": "Character.AI 캐릭터를 먼저 저장하시겠어요? {guide}.",
+    "How to save them and your chats": "캐릭터와 채팅을 저장하는 방법"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
@@ -2263,7 +2265,8 @@ const catalog: Catalog = {
     "How it ended": "결말",
     "{n} pictures of the moment a month": "이 순간의 사진 매달 {n}장",
     "Pictures of the moment": "이 순간의 사진",
-    "tap 📷 under their newest reply for a picture of them right then": "최신 답장 아래 📷를 누르면 바로 그 순간의 사진을 받아요"
+    "tap 📷 under their newest reply for a picture of them right then": "최신 답장 아래 📷를 누르면 바로 그 순간의 사진을 받아요",
+    "save your Character.AI characters": "Character.AI 캐릭터 저장하기"
   }
 };
 

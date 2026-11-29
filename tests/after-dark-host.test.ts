@@ -142,6 +142,9 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
           { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
         ],
       },
+      // The sitemap, an hour; /making-of's share picture, a day in a browser and a week at the edge.
+      { source: "/sitemap.xml", headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=3600" }] },
+      { source: "/making-of/share.jpg", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }] },
     ]);
     expect(afterDarkNextConfig({}, SHOW)).toEqual({});
     expect(afterDarkNextConfig({ AFTER_DARK_ONLY: "1" }, SHOW)).toEqual({}); // only with an origin

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import type { Metadata } from "next";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -24,6 +24,7 @@ import { setDbForTests, type Db } from "@/lib/db";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { DESCRIPTION_MAX, landingPaths, SHARE_IMAGE, siteJsonLd, siteOffers } from "@/lib/seo";
 import { PUBLIC_PATHS } from "@/lib/site";
+import nextConfig from "@/next.config";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -133,6 +134,8 @@ describe("search and sharing: every public page", () => {
       const title = String(m.title ?? "");
       const description = String(m.description ?? "");
       expect(title, path).toMatch(/Botchelor/);
+      // A search result shows about 60 characters of a title; none of these runs far past it (it was 84 on /tools).
+      expect(title.length, `${path} title`).toBeLessThanOrEqual(70);
       expect(description.length, `${path} description`).toBeGreaterThan(50);
       // About what a search result shows (lib/seo.ts fitDescription; 2026-11-22 audit: up to 254 characters, cut mid-word).
       expect(description.length, `${path} description`).toBeLessThanOrEqual(DESCRIPTION_MAX);
@@ -156,6 +159,21 @@ describe("search and sharing: every public page", () => {
         expect(existsSync(own), `${path} has no share image`).toBe(true);
       }
     }
+  });
+
+  it("names /making-of's share picture as a small JPEG, kept at the edge", async () => {
+    const m = await PAGES["/making-of"]();
+    const image = (m.openGraph as Og).images![0] as { url: string; type?: string };
+    expect(image).toMatchObject({ url: "/making-of/share.jpg", type: "image/jpeg" });
+    // Link previews fetch it on every unfurl: under 250 KB (the PNG it replaced was 840 KB).
+    expect(statSync(new URL(`../public${image.url}`, import.meta.url)).size).toBeLessThan(250_000);
+    const rule = (await nextConfig.headers!()).find((r) => r.source === image.url);
+    expect(rule?.headers).toEqual([{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800" }]);
+  });
+
+  it("sends the sitemap out to be kept an hour, not expired at once at the edge", async () => {
+    const rule = (await nextConfig.headers!()).find((r) => r.source === "/sitemap.xml");
+    expect(rule?.headers).toEqual([{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=3600" }]);
   });
 
   it("names the site's 1200×630 card with the card's own size and alt", () => {

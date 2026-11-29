@@ -1263,7 +1263,9 @@ const catalog: Catalog = {
     "Who else is here": "Siapa lagi yang ada",
     "Said and agreed": "Yang dikatakan dan disepakati",
     "Within reach": "Dalam jangkauan",
-    "How well you two know each other, from the time you've spent together": "Seberapa dekat kalian berdua, dari waktu yang kalian habiskan bersama"
+    "How well you two know each other, from the time you've spent together": "Seberapa dekat kalian berdua, dari waktu yang kalian habiskan bersama",
+    "Saving your Character.AI characters first? {guide}.": "Mau menyimpan karakter Character.AI-mu dulu? {guide}.",
+    "How to save them and your chats": "Cara menyimpannya beserta obrolanmu"
   },
   "server": {
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
@@ -2263,7 +2265,8 @@ const catalog: Catalog = {
     "How it ended": "Bagaimana akhirnya",
     "{n} pictures of the moment a month": "{n} foto momen sebulan",
     "Pictures of the moment": "Foto momen",
-    "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu"
+    "tap 📷 under their newest reply for a picture of them right then": "ketuk 📷 di bawah balasan terbarunya untuk foto dirinya saat itu",
+    "save your Character.AI characters": "simpan karakter Character.AI-mu"
   }
 };
 
