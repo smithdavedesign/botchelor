@@ -51,6 +51,17 @@ describe("the public database check (GET /api/health?db=1)", () => {
 
     // The plain check DigitalOcean calls every 10 s is unchanged.
     expect(await (await getHealth(new Request(`${BASE_URL}/api/health`))).json()).toEqual({ ok: true });
+
+    // With the deploy's commit bound, both public answers name it (the smoke workflow waits on it); nothing else is added.
+    vi.stubEnv("COMMIT_SHA", "68dcfc50abc");
+    try {
+      expect(await (await getHealth(new Request(`${BASE_URL}/api/health`))).json()).toEqual({ ok: true, commit: "68dcfc50abc" });
+      forgetDatabaseCheckForTests();
+      await databaseReachable({ ping: () => Promise.resolve() });
+      expect(await (await getHealth(new Request(`${BASE_URL}/api/health?db=1`))).json()).toEqual({ ok: true, db: "ok", commit: "68dcfc50abc" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("asks the database at most once every 30 s per instance, and callers in the meantime share one ask", async () => {
