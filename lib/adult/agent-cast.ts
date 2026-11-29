@@ -146,7 +146,7 @@ export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promi
     }
     await db.query(`update adult_cast_checks set portrait_ok = $2, portrait_reason = $3, portrait_checked_at = now() where character_id = $1`, [r.id, ok, reason]);
     if (ok) {
-      await db.query(`update characters set after_dark_open = true where id = $1`, [r.id]);
+      await db.query(`update characters set after_dark_open = true, age_hold = false where id = $1`, [r.id]);
       opened++;
     } else failed++;
   }

@@ -8,12 +8,15 @@ import { handle, json, parseBody, readJson, sessionCookies } from "@/lib/http";
 import { drawRecastBody, drawRecastPortrait, PROPS_MAX, RECAST_LOOK_MAX, recastOwner, ROLE_MAX, SCENE_MAX, KIND_MAX, type RecastRole } from "@/lib/recast";
 import { changesFilmedName, firstNameOf } from "@/lib/filmed-as";
 import { DELETED_OWNER } from "@/lib/rules";
+import { keepCatalogPortrait, PORTRAIT_MAX_BYTES } from "@/lib/catalog-import";
 import { answerMatch, swipe } from "@/lib/swipes";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const id = z.string().min(1).max(64);
+/** A catalog picture as base64: 3 MB of bytes is about 4.2 million characters. */
+const CATALOG_IMAGE_MAX_CHARS = Math.ceil((PORTRAIT_MAX_BYTES * 4) / 3) + 4;
 const roleFields = {
   role: z.string().trim().min(1).max(ROLE_MAX).optional(),
   props: z.string().trim().max(PROPS_MAX).optional(),
@@ -42,6 +45,9 @@ const Input = z.discriminatedUnion("action", [
   // Taken down, as its owner deletes it (the owner's own delete: kept as a tombstone if it already aired). For an
   // agent-made character that shouldn't be on the show at all (David, 2026-11-18: one whose portrait read as a minor).
   z.object({ action: z.literal("remove"), character_id: id }),
+  // The GPU catalog's own picture as their portrait (lib/catalog-import.ts): PG show only, held out of After Dark until
+  // the age check passes. image: base64 WebP, PNG or JPEG; source: the catalog file's name.
+  z.object({ action: z.literal("catalog_portrait"), character_id: id, image: z.string().min(16).max(CATALOG_IMAGE_MAX_CHARS), source: z.string().trim().min(1).max(120) }),
 ]);
 
 /**
@@ -55,7 +61,7 @@ const roleOf = (i: { role?: string; props?: string; scene?: string; kind?: strin
 
 export const POST = handle(async (req: Request) => {
   if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 403);
-  const input = parseBody(Input, await readJson(req), "invalid_request");
+  const input = parseBody(Input, await readJson(req, CATALOG_IMAGE_MAX_CHARS + 4096), "invalid_request");
   const db = await getDb();
   if (input.action === "owner_like") {
     if (!(await recastOwner(db, input.target_id))) return json({ error: "target_not_recast", message: "The like goes to one of the show's own agent-made characters." }, 404);
@@ -137,6 +143,10 @@ export const POST = handle(async (req: Request) => {
     }
     case "like": {
       const r = await swipe(db, owner, input.character_id, input.target_id, true);
+      return json(r, r.ok ? 200 : r.status);
+    }
+    case "catalog_portrait": {
+      const r = await keepCatalogPortrait(db, input.character_id, Buffer.from(input.image, "base64"), input.source);
       return json(r, r.ok ? 200 : r.status);
     }
     case "answer": {
