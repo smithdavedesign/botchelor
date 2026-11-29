@@ -7,6 +7,20 @@ import { dailyStatus, MAX_TRIES, nextDailyPart, pickResume, STILL_RUNNING_MS, ty
 import { opsDetail } from "@/lib/ops-log";
 import { BASE_URL, startTestDb } from "./helpers";
 
+// A part that throws: every step of the show part catches its own error now (lib/job-meter.ts jobFailures), so one
+// whose call throws before it hands back a promise (which its .catch never sees) stands in for whatever breaks next.
+const broken = vi.hoisted(() => ({ show: false }));
+vi.mock("@/lib/arcs", async (orig) => {
+  const real = await orig<typeof import("@/lib/arcs")>();
+  return {
+    ...real,
+    resolveExpiredArcs: (...args: Parameters<typeof real.resolveExpiredArcs>) => {
+      if (broken.show) throw new Error("the arcs went away");
+      return real.resolveExpiredArcs(...args);
+    },
+  };
+});
+
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();
@@ -115,16 +129,15 @@ describe("the daily job's rows and its resume pass", () => {
   it("a part that throws writes failed with its reason, answers an error, and the resume pass runs it again", async () => {
     vi.stubEnv("CRON_SECRET", secret);
     clock("16:21");
-    // The show part's queued-jobs step has no catch of its own: without its table, the part fails.
-    await t.db.query(`alter table generation_jobs rename to generation_jobs_away`);
+    broken.show = true;
     try {
       expect(await (await call("show")).json()).toEqual({ error: "internal_error" });
     } finally {
-      await t.db.query(`alter table generation_jobs_away rename to generation_jobs`);
+      broken.show = false;
     }
     const failed = (await t.db.query<{ props: Record<string, unknown> }>(`select props from ops_log where event = 'daily_part' and props->>'state' = 'failed'`)).rows;
     expect(failed).toHaveLength(1);
-    expect(failed[0].props).toMatchObject({ part: "show", state: "failed", reason: expect.stringContaining("generation_jobs") });
+    expect(failed[0].props).toMatchObject({ part: "show", state: "failed", reason: expect.stringContaining("the arcs went away") });
     expect(opsDetail("daily_part", failed[0].props)).toMatch(/^show failed after \d+ s: /);
 
     clock("17:20");

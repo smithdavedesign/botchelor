@@ -2,7 +2,7 @@ import { dayAfterTexts } from "@/lib/after-date-text";
 import { notifyWentWell } from "@/lib/air";
 import { track } from "@/lib/analytics";
 import { nudgeQuietWeek } from "@/lib/reengage";
-import { backfillTranscripts } from "@/lib/backfill";
+import { backfillTranscripts, type BackfillResult } from "@/lib/backfill";
 import { resolveExpiredArcs } from "@/lib/arcs";
 import { settleDueBackings } from "@/lib/backing";
 import { pickWeeklyCastDate } from "@/lib/cast-date";
@@ -117,7 +117,7 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
 
 async function show({ db, step, soft, backfillLimit }: Ctx): Promise<PartResult> {
   const lobby = await step("lobby", () => refreshLobby(db).catch(soft("lobby", { created: null, reason: "error" })));
-  const backfill = await step("backfill", () => backfillTranscripts(db, backfillLimit).catch(soft("backfill", { filled: [] as string[], failed: [] as string[] })));
+  const backfill = await step("backfill", () => backfillTranscripts(db, backfillLimit).catch(soft<BackfillResult>("backfill", { filled: [], failed: [] })));
   const jobsRan = await step("queued_jobs", () => runQueuedJobs(db, new Date(), 3).catch(soft("queued_jobs", 0)));
   // Arc predictions whose deadline passed (lib/arcs.ts).
   const arcsSettled = await step("arcs", () => resolveExpiredArcs(db).catch(soft("arcs", 0)));
