@@ -3,8 +3,8 @@
  * npm run e2e:companion-plan: companions open to everyone with the Companion Plan (lib/companion-plan.ts,
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
- *   a signed-out visitor sees the cast, the free count and the price, and signs in first → a signed-in person opens a
- *   companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
+ *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
+ *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
  *   the plan page says the price and the renewal, Subscribe waits for both boxes and goes to the Payment Link with a
  *   random checkout id → Stripe's signed webhook starts the plan: no limit, the plan page and the account page say so →
  *   a cancel keeps it to the period's end. The same on a phone, with no sideways scroll.
@@ -27,7 +27,22 @@ const SECRET = ["whsec", "e2eplan".repeat(5)].join("_");
 const FREE = 3;
 const results = [];
 
+/** Where a page was and what it said, for a failed step's report (the run is on GitHub, where nobody sees the browser). */
+async function seen(p) {
+  try {
+    const text = (await p.locator("body").innerText({ timeout: 2_000 })).replace(/\s+/g, " ").trim();
+    return `${p.url()}: ${text.slice(0, 700)}`;
+  } catch {
+    return null;
+  }
+}
+/** The newest page of a context as it closed (a step's own contexts close before its failure is reported). */
+let lastSeen = null;
+/** Pages still open when a step fails. */
+const openPages = new Set();
+
 async function step(name, fn) {
+  lastSeen = null;
   try {
     await fn();
     results.push(true);
@@ -35,6 +50,9 @@ async function step(name, fn) {
   } catch (err) {
     results.push(false);
     console.log(`  ✗ ${name}\n      ${err instanceof Error ? err.message : err}`);
+    const pages = [...openPages].filter((p) => !p.isClosed());
+    const views = pages.length ? await Promise.all(pages.map(seen)) : [lastSeen];
+    for (const v of views.filter(Boolean)) console.log(`      the page: ${v}`);
   }
 }
 function assert(cond, msg) {
@@ -91,8 +109,21 @@ async function main() {
   const app = await startApp(await freePort(), env);
   const base = app.base;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const watched = (ctx) => {
+    ctx.on("page", (p) => {
+      openPages.add(p);
+      p.on("close", () => openPages.delete(p));
+    });
+    const close = ctx.close.bind(ctx);
+    ctx.close = async () => {
+      const p = ctx.pages().at(-1);
+      if (p) lastSeen = await seen(p);
+      return close();
+    };
+    return ctx;
+  };
   const adultContext = async (opts = {}) => {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...opts });
+    const ctx = watched(await browser.newContext({ viewport: { width: 1280, height: 900 }, ...opts }));
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     return ctx;
   };
@@ -113,17 +144,26 @@ async function main() {
   const replies = () => page.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more" });
 
   try {
-    await step("a signed-out visitor sees the cast, the free count and the price, and signs in first", async () => {
+    // A visitor tries it before making an account (app/companion/(list)/page.tsx, lib/companion-shared.ts: a few free
+    // replies on a signed identity), so the page offers Talk at once and says what an account and the plan add.
+    await step("a signed-out visitor sees the cast, the free counts and the price, and may try it without an account", async () => {
       const ctx = await adultContext();
       try {
         const p = await ctx.newPage();
         const res = await p.goto(`${base}/companion`);
         assert(res.status() === 200, `/companion should open for a visitor (HTTP ${res.status()})`);
-        await p.getByText(`Free: ${FREE} replies a day across every companion.`).waitFor({ timeout: 10_000 });
-        await p.getByText("$9.99 a month").first().waitFor();
-        assert((await p.getByRole("link", { name: "Sign in to start" }).count()) === 1, "a Sign in to start button");
-        assert((await p.locator(".companion-card").count()) > 0, "the cast is shown");
-        assert((await p.locator('nav a[href="/companion"]').count()) > 0, "the Companions nav link shows");
+        const line = p.locator(".companion-plan-line", { hasText: "Try it now, no account needed" });
+        await line.waitFor({ timeout: 10_000 });
+        const said = (await line.innerText()).replace(/\s+/g, " ");
+        assert(/\d+ free replies?\b/.test(said), `the guest's free replies are counted (${said})`);
+        assert(said.includes(`${FREE} replies a day across every companion`), `a free account's ${FREE} a day is said (${said})`);
+        assert(said.includes("The Companion Plan has no daily limit, $9.99 a month."), `the plan's price is said (${said})`);
+        assert((await line.getByRole("link", { name: "A free account" }).count()) === 1, "a link to make a free account");
+        assert((await p.locator("#companion-cta").getByRole("button", { name: /^Talk to / }).count()) === 1, "a Talk to … button to try it now");
+        await p.locator(".companion-plan-band").getByRole("link", { name: "See the plan" }).waitFor();
+        assert((await p.locator(".companion-tile").count()) > 0, "the cast is shown");
+        // The companions are Chat's door in the header (app/Nav.tsx), current on their page.
+        assert((await p.locator('nav a[href="/chat"][aria-current="page"]').count()) > 0, "the Chat door is current on the companions' page");
         await shot(p, "companion-signed-out-desktop");
       } finally {
         await ctx.close();
@@ -137,7 +177,8 @@ async function main() {
       page = await me.newPage();
       await page.goto(`${base}/companion`);
       await page.locator(".companion-plan-line", { hasText: `(${FREE} left today)` }).waitFor({ timeout: 10_000 });
-      await page.locator(".companion-card").first().getByRole("button", { name: "Talk" }).click();
+      // The cast is a grid of tiles (app/companion/CompanionBrowser.tsx), each with its own Talk to … button.
+      await page.locator(".companion-tile").first().getByRole("button", { name: /^Talk to / }).click();
       await page.waitForURL(/\/companion\/[^/]+$/, { timeout: 30_000 });
       threadPath = new URL(page.url()).pathname;
       // The opener is free.
@@ -213,19 +254,19 @@ async function main() {
       await composer().waitFor({ timeout: 10_000 });
     });
 
-    await step("on a phone: the visitor page, the plan page and the chat, with no sideways scroll", async () => {
+    await step("on a phone: the visitor page and the plan page, with no sideways scroll", async () => {
       const phone = await adultContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       try {
         const p = await phone.newPage();
         await p.goto(`${base}/companion`);
-        await p.getByRole("link", { name: "Sign in to start" }).waitFor({ timeout: 10_000 });
+        await p.locator("#companion-cta").getByRole("button", { name: /^Talk to / }).waitFor({ timeout: 10_000 });
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert(wide <= 1, `the visitor page scrolls sideways by ${wide}px`);
         await shot(p, "companion-signed-out-phone");
       } finally {
         await phone.close();
       }
-      const mine = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await me.storageState() });
+      const mine = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await me.storageState() }));
       try {
         const p = await mine.newPage();
         await p.goto(`${base}/companion/plan`);
