@@ -830,8 +830,11 @@ in finds the same six levels, the same chip in the same place and the same once-
   takes the site's "Close" button) and the count words are in all seven catalogs. After Dark's host is English.
 - **Across the two products, one way only.** The show never reads After Dark (`tests/adult-imports.test.ts`): the
   companion's level counts show time only. Step in's level adds the companion's show time with the same character:
-  its one statement runs `COMPANION_BONDS_SQL` inside it, so Step in's points are its own plus the companion's as the
-  companion shows them, and what it's made of names "6 days on the show". Someone they've only talked with on the show
+  its one statement runs the show's day rows (`COMPANION_BOND_DAYS_SQL`) inside it and merges them with its own a day
+  at a time before the day's caps, so a day spent in both is one day, its lines, scenes, call and picture-or-voice-note
+  slots shared, and one evening never adds two levels there either (David, 2026-11-28: "cap it"; until then the two
+  were added whole and a full evening in both counted twice). It's never less than either product's own level, and
+  what it's made of names "6 days on the show". Someone they've only talked with on the show
   is known in After Dark's lists too, and the first scene isn't treated as a first meeting.
 - **What it is not:** no decay, no streaks, no daily rewards, nothing unlocked or locked by a level, nothing for sale,
   no notification. No model call; one more statement beside the thread's reads, and a small write when it rises.
