@@ -64,7 +64,7 @@ have no billing API, so their top-ups are entered by hand.
 | A sale | Stripe 2.9% + 30¢ | **42¢** on a $4 pack |
 | Simulation run (`npm run sim:relationships`, paid mode) | 10 couples × 5 dates on Haiku | ~65¢ a run (stub mode is $0) |
 | Agent visitor loops (`scripts/loop/*`) | David's Claude subscription, stub models in the arena | $0 cash |
-| Nightly database backup (ai-stack `bin/db-backup`, [runbooks/restore.md](runbooks/restore.md)) | `pg_dump` of the whole database: about 1.2–1.3 GB a night in November (it was ~180 MB in October; the show's pictures stored in rows are most of it) | $0: ~38 GB a month of Launch's 500 GB of free transfer |
+| Nightly database backup (ai-stack `bin/db-backup`, [runbooks/restore.md](runbooks/restore.md)) | `pg_dump` of the whole database: about 1.7 GB a night by 2026-11-30, growing about 50 MB a day (it was ~180 MB in October; the show's pictures stored in rows are most of it) | $0: ~50 GB a month of Launch's 500 GB of free transfer |
 
 **Database transfer (the cost behind the 2026-10-20 outage):** After Dark media was served straight from Postgres with
 no caching. A 10 MB video re-downloaded on every view used 10 MB of Neon transfer each time. #499 lets the admin's
