@@ -41,13 +41,23 @@ export const sessionVersionsLoaded = (): boolean => state.loaded;
  */
 export async function refreshSessionVersions(db: Db, now = Date.now()): Promise<void> {
   if (now - state.loadedAt < SESSION_VERSIONS_FRESH_MS) return;
+  // Claimed before the read so requests at once share one load; given back if the read fails, so the next request
+  // tries again rather than this process trusting what it has (nothing, the first time) for a minute: until a load
+  // lands, a session that was ended would pass.
+  const claimed = state.loadedAt;
   state.loadedAt = now;
   const since = state.cursor;
-  const { rows } = await db.query<{ user_id: string; version: number; at: number }>(
-    `select user_id, version, extract(epoch from changed_at)::float8 as at from session_versions` +
-      (since === null ? "" : ` where changed_at > to_timestamp($1::float8) - interval '5 minutes'`),
-    since === null ? [] : [since],
-  );
+  let rows: { user_id: string; version: number; at: number }[];
+  try {
+    ({ rows } = await db.query<{ user_id: string; version: number; at: number }>(
+      `select user_id, version, extract(epoch from changed_at)::float8 as at from session_versions` +
+        (since === null ? "" : ` where changed_at > to_timestamp($1::float8) - interval '5 minutes'`),
+      since === null ? [] : [since],
+    ));
+  } catch (err) {
+    if (state.loadedAt === now) state.loadedAt = claimed;
+    throw err;
+  }
   for (const r of rows) {
     note(r.user_id, Number(r.version));
     state.cursor = Math.max(state.cursor ?? 0, Number(r.at));
