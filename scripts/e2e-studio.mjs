@@ -567,6 +567,7 @@ async function main() {
       await step(`${size}: ↔ Switch opens whose Studio: the originals under their tab, a search, and a face that opens theirs`, async () => {
         await page.locator("[data-studio-switch]").click();
         const sheet = page.getByRole("dialog", { name: "Switch to another character's Studio" });
+        try {
         await sheet.locator(".ad-cast-grid").waitFor({ timeout: 15_000 });
         // Tabs only where there's more than one group (this admin has no characters of their own; the agent cast may be
         // empty here): when there are, it opens on the tab of the character on screen, an original.
@@ -582,9 +583,13 @@ async function main() {
         await sheet.getByRole("searchbox").fill(him.split(" ")[0]);
         await sheet.locator(`[data-studio-cast="${HIM}"]`).click();
         await page.waitForURL(`**/after-dark/studio/${HIM}`, { timeout: 30_000 });
-        await page.locator(".ad-studio-group").first().waitFor({ timeout: 30_000 });
-        await page.goto(studio);
-        await page.locator(".ad-studio-group").first().waitFor({ timeout: 30_000 });
+        await page.locator(".ad-studio-head h1", { hasText: him }).waitFor({ timeout: 30_000 });
+        } finally {
+          // Back to her Studio, the sheet gone, for the steps after this one (it reopens on the tab it was left on).
+          if (await sheet.count()) await page.keyboard.press("Escape");
+          await page.goto(studio);
+          await page.locator(".ad-studio-head h1").waitFor({ timeout: 30_000 });
+        }
       });
       // 🩹 Fix (lib/adult/fix.ts, app/after-dark/FixSheet.tsx): two fixes a size, of the five one picture can have.
       await step(`${size}: Gallery: 🩹 Fix repairs a marked spot, makes a change from that, keeps one, and goes back to the original`, async () => {
