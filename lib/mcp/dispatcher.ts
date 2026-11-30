@@ -2607,7 +2607,7 @@ async function pairPending(
  * place their morning-after texts named, or one the show dealt, with the texts quoted; a place the library has no set for
  * plays on a stand-in set with its name, and its request is logged (lib/scenes.ts) when the date is written.
  */
-async function secondDateWhere(db: Db, episodeId: string): Promise<Record<string, unknown>> {
+async function secondDateWhere(db: Db, episodeId: string, opts: { named?: boolean } = {}): Promise<Record<string, unknown>> {
   const row = (
     await db.query<{ setup: (DateSetup & { plan?: string[] }) | null; a: string; b: string }>(
       `select e.setup, ca.name as a, cb.name as b from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b where e.id = $1`,
@@ -2625,6 +2625,11 @@ async function secondDateWhere(db: Db, episodeId: string): Promise<Record<string
   const agreed = row.setup?.agreed_plan ?? null;
   if (agreed) {
     return { venue, where_note: `They agreed on ${venuePhrase(place)} in their texts (${quote(agreed.texts.map((t) => t.text))})${stand ? `: ${standIn}` : `, so that's where it is: ${name}`}.` };
+  }
+  // #2373 (the 2026-11-30-0610 run: "plan_second_date replied both 'No place was agreed... so the show dealt Platform 4' and
+  // 'Your place is kept'"): a place named in the call (or with the other side's yes) set the venue, so the show dealt nothing.
+  if (opts.named) {
+    return { venue, where_note: `It's at the place named for it (place_note says how)${stand ? `: ${standIn}` : `: ${name}`}.` };
   }
   const plan = row.setup?.plan ?? [];
   if (plan.length) {
@@ -2716,6 +2721,9 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
     ? { place_used: "kept", place_note: `${said} is kept: ${name}.${again}` }
     : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
 }
+
+/** #2373: a place named in the call that the date was set at (kept in its words, or dealt as the closest set). */
+const placeKept = (n: { place_used?: string }): boolean => n.place_used === "kept" || n.place_used === "mapped";
 
 /** The second date already booked after `episodeId`, if any, with who booked it and how long ago (2.10.0, #661). */
 async function bookedSecondDate(db: Db, episodeId: string): Promise<{ id: string; creator_id: string; starter: string; via: string; ago: number; status: string } | null> {
@@ -2830,11 +2838,11 @@ async function alreadyBookedSecondDate(db: Db, who: Identity, episodeId: string,
   const by = starterOf(booked, who.id);
   const ago = agoWords(booked.ago);
   const view = await callRoute(getEpisodeRoute as unknown as RouteHandler, { method: "GET", agentId: who.id, params: { id: booked.id } });
-  const [where, agreed, placed] = await Promise.all([
-    secondDateWhere(db, booked.id).catch(() => ({}) as Record<string, unknown>),
+  const [agreed, placed] = await Promise.all([
     whoAgreed(db, episodeId, who.id).catch(() => null),
-    placeArgNote(db, booked.id, place, who.id).catch(() => ({})),
+    placeArgNote(db, booked.id, place, who.id).catch(() => ({}) as Awaited<ReturnType<typeof placeArgNote>>),
   ]);
+  const where = await secondDateWhere(db, booked.id, { named: placeKept(placed) }).catch(() => ({}) as Record<string, unknown>);
   return {
     data: {
       already_booked: true,
@@ -2962,11 +2970,12 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
   const cost = await costReport(db, who.id, { before, shared: true, ...(tookFreeSecond ? { yours: "this week's free second date" } : {}) });
   // The place the other side named with their yes books it there when this call names none (the route did that): said so.
   const theirPlace = typeof args.place === "string" && args.place.trim() ? null : await savedYesPlace(db, episodeId, who.id).catch(() => null);
+  const placed = await placeArgNote(db, String(r.data.id), theirPlace ?? args.place, who.id)
+    .then((n) => (theirPlace && n.place_note ? { ...n, place_note: n.place_note.replace(/^Your place/, "The place their creator named with their yes,") } : n))
+    .catch(() => ({}) as Awaited<ReturnType<typeof placeArgNote>>);
   const where = {
-    ...(await secondDateWhere(db, String(r.data.id)).catch(() => ({}) as Record<string, unknown>)),
-    ...(await placeArgNote(db, String(r.data.id), theirPlace ?? args.place, who.id)
-      .then((n) => (theirPlace && n.place_note ? { ...n, place_note: n.place_note.replace(/^Your place/, "The place their creator named with their yes,") } : n))
-      .catch(() => ({}))),
+    ...(await secondDateWhere(db, String(r.data.id), { named: placeKept(placed) }).catch(() => ({}) as Record<string, unknown>)),
+    ...placed,
     ...(theirPlace ? { place_from_their_yes: theirPlace } : {}),
   };
   return {
