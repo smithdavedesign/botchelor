@@ -2,9 +2,11 @@
  * A character's face kit (docs/PRDs/digital-human.md, Tier 0; David 2026-11-13): the still portrait on a companion call
  * replaced by a face that's alive, for nothing a minute. Made once per approved safe portrait:
  *
- *  - **The portrait:** them from the collarbones up, mouth closed, looking at the camera (their approved safe portrait as
- *    it is when it reads as one, else an edit of it, lib/adult/presence.ts PORTRAIT_PROMPT's cousin). The base of the
- *    rest, and the still the call shows under the loop.
+ *  - **The portrait:** their approved safe portrait itself, the picture their profile shows, cut square from the top.
+ *    Never redrawn (David 2026-11-30: "make sure the image we see on the profile is the base image used as we go into
+ *    the call"): until then a portrait the re-run PG check didn't pass was redrawn by Qwen from a prompt that didn't
+ *    say who they are, and Akosua's call showed a man. A kit built on such a redraw is thrown away (isRedraw) and
+ *    made again from the portrait. The base of the rest, and the still the call shows under the loop.
  *  - **The loop:** five seconds of them still and natural, from the portrait itself, played the whole call (Replicate's
  *    Wan 2.2 image-to-video at 480p, the showcase's living portraits' model with its safety checker on).
  *  - **The talking still** (TALK_STILL), only while Ditto is the renderer that's set (kitParts): the portrait with the
@@ -15,8 +17,9 @@
  * with the voice while the loop stopped: the "choppy mouth" (lib/face-kit-shared.ts). They're no longer drawn or shown,
  * which takes a kit from about 29 cents to 8 at the most; kits that have them keep the rows.
  *
- * Every still goes through the PG check (lib/adult/moderation.ts checkRating: clothing and age) before it's kept, and the
- * loop by three of its frames (start, middle, end), as the showcase's clips are (lib/showcase-loops.ts). Kept in
+ * The portrait is already approved and PG in the ledger (or a reviewed house file) and public on their profile, so it's
+ * used as it is. Every still drawn from it goes through the PG check (lib/adult/moderation.ts checkRating: clothing and
+ * age) before it's kept, and the loop by three of its frames (start, middle, end), as the showcase's clips are (lib/showcase-loops.ts). Kept in
  * face_kits (bytes in the companion area of the object store), served by /api/face-kit/<id> to anyone: PG, checked, and
  * a character's public face.
  *
@@ -28,6 +31,8 @@
  * their drawing style, never turned into a photograph of a real-looking person (David, 2026-11-13). The style is part of
  * the kit's key (faceSource), so a kit drawn in another style is never shown and is replaced on the next call.
  */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { track } from "./analytics";
 import type { Db } from "./db";
 import { keepBytes, readBytes } from "./object-store";
@@ -46,12 +51,6 @@ import { RETIRED_STILLS, TALK_STILL, type FaceKit, type FacePart, type KitStill 
 export { FACE_PARTS, FACE_STILLS, TALK_STILL, type FaceKit, type FacePart, type FaceStill, type KitStill } from "./face-kit-shared";
 
 const SAME = "Make one photograph of the person in Picture 1: exactly the same person, the same face, features, hair, skin tone, clothes, framing, light and background.";
-
-/** Their portrait, the base of the kit: a plain, fully clothed head-and-shoulders picture with the mouth closed. */
-export const FACE_PORTRAIT_PROMPT =
-  "Make one photograph of the person in Picture 1: exactly the same person, the same face, features, hair and skin tone. " +
-  "A close head-and-shoulders portrait from the collarbones up, centred, facing the camera, looking into the lens with a calm, friendly, relaxed expression, " +
-  "mouth closed, eyes open, in a simple plain top, fully clothed, soft even light, a plain softly blurred background. Photorealistic. An adult, safe for work.";
 
 /** The talking still's edit (Ditto's source): the portrait, with only the mouth changed. */
 export const FACE_PROMPTS: Record<typeof TALK_STILL, string> = {
@@ -89,8 +88,8 @@ export function styledFace(prompt: string, style: ArtStyle): string {
 }
 
 /**
- * What one kit costs, at the most: one Qwen edit for the portrait (nothing when their own approved portrait is used as
- * it is) and one Wan 2.2 clip at 480p (docs/costs.md). Ditto's talking still, where it's drawn, is one more edit.
+ * What one kit costs, at the most: one Wan 2.2 clip at 480p and, where Ditto wants it, one Qwen edit for the talking
+ * still (docs/costs.md). The portrait is their own, so it costs nothing.
  */
 export const FACE_STILL_USD = 0.03;
 export const FACE_LOOP_USD = 0.05;
@@ -146,7 +145,12 @@ const STILL_WIDTH = 512;
 
 export const faceKitUrl = (id: string) => `/api/face-kit/${encodeURIComponent(id)}`;
 
-type Row = { id: string; part: FacePart; status: "making" | "ready" | "failed"; error: string | null; queue_id: string | null; updated_at: Date | string; created_at: Date | string };
+type Row = { id: string; part: FacePart; status: "making" | "ready" | "failed"; error: string | null; queue_id: string | null; model: string | null; updated_at: Date | string; created_at: Date | string };
+
+/** The model a kit's portrait is recorded with when it's their own picture, as it is. */
+const OWN = "base";
+/** A kit portrait that's a redraw (a Qwen edit, before 2026-11-30), not their own picture: the kit built on it isn't them. */
+const isRedraw = (r: Pick<Row, "part" | "status" | "model">): boolean => r.part === "portrait" && r.status === "ready" && r.model != null && r.model !== OWN;
 
 /** Marks a kit drawn in a drawn style in its key (faceSource's id: "#anime", "#semi_real"), so one drawn as a photograph never stands in for it. */
 const styleKey = (id: string, style: ArtStyle): string => (isDrawnStyle(style) ? `${id}#${style}` : id);
@@ -156,7 +160,7 @@ const styleKey = (id: string, style: ArtStyle): string => (isDrawnStyle(style) ?
  * reviewed file. `id` keys the kit (and the live face built from it): the portrait's, plus their style when they're
  * drawn (styleKey), so the kit follows the style as it follows the portrait.
  */
-export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle } | null> {
+export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle; stored: string } | null> {
   const [{ rows }, who] = await Promise.all([
     db.query<{ id: string; url: string }>(
       `select id, url from character_assets where character_id = $1 and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' and url is not null
@@ -168,13 +172,15 @@ export async function faceSource(db: Db, characterId: string, baseUrl: string): 
   ]);
   const style = artStyleFrom(who.rows[0]?.style);
   const a = rows[0];
-  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style };
+  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style, stored: a.url };
   const house = characterPortrait(characterId);
-  return house ? { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style } : null;
+  return house ? { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style, stored: house } : null;
 }
 
 async function rowsFor(db: Db, characterId: string, sourceId: string): Promise<Row[]> {
-  const { rows } = await db.query<Row>(`select id, part, status, error, queue_id, updated_at, created_at from face_kits where character_id = $1 and source_id = $2`, [characterId, sourceId]);
+  const { rows } = await db.query<Row>(`select id, part, status, error, queue_id, model, updated_at, created_at from face_kits where character_id = $1 and source_id = $2`, [characterId, sourceId]);
+  // A kit on a redrawn portrait is no kit: the call shows their portrait until one is made from it (makeFaceKit).
+  if (rows.some(isRedraw)) return [];
   return rows.map((r): Row => {
     if (r.status !== "making") return r;
     const age = Date.now() - new Date(r.updated_at).getTime();
@@ -242,25 +248,28 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
   const editModel = settings.replicate_keyframe_model;
   // `redo`: start over from the portrait as it is now (a kit drawn the old way, or one that lost what makes them them).
   if (opts.redo) await db.query(`delete from face_kits where character_id = $1`, [characterId]);
+  // A kit on a redrawn portrait, and every live face and Ditto clip made from it, goes: new rows, so new links (the files
+  // are cached for a year), all from their own picture.
+  const redrawn = await db.query(`select 1 from face_kits where character_id = $1 and part = 'portrait' and status = 'ready' and model is not null and model <> $2 limit 1`, [characterId, OWN]);
+  if (redrawn.rows.length) {
+    await db.query(`delete from face_kits where character_id = $1`, [characterId]);
+    await db.query(`delete from live_faces where character_id = $1`, [characterId]);
+    await db.query(`delete from live_face_clips where character_id = $1`, [characterId]);
+  }
   let have = await rowsFor(db, characterId, source.id);
   const done = (part: FacePart) => have.some((r) => r.part === part && r.status !== "failed");
   const failed: string[] = [];
   let made = 0;
   const startedAt = Date.now();
 
-  /** The approved portrait itself as the kit's portrait (square from the top, WebP, PG-checked), or null. */
-  const ownPortrait = async (d: Db, character: string, src: { id: string; url: string }): Promise<string | null> => {
+  /** Their approved portrait itself as the kit's portrait (square from the top, WebP), or null when it can't be read. */
+  const ownPortrait = async (src: { id: string; stored: string; url: string }): Promise<string | null> => {
     try {
-      const res = await fetch(src.url, { signal: AbortSignal.timeout(20_000) });
-      const mime = res.headers.get("content-type")?.split(";")[0] ?? "";
-      if (!res.ok || !mime.startsWith("image/")) return null;
-      const bytes = Buffer.from(await res.arrayBuffer());
-      if (bytes.length > 25 * 1024 * 1024) return null;
+      const bytes = await portraitBytes(src);
+      if (!bytes || bytes.length > 25 * 1024 * 1024) return null;
       const small = await resizedWebp(bytes, STILL_WIDTH, { square: true, top: true });
       if (!small) return null;
-      const v = await checkRating(d, { base64: small.toString("base64"), mime: "image/webp" });
-      if (!v.ok || v.rating !== "pg") return null;
-      return await upsert(d, { character, source: src.id, part: "portrait", status: "ready", model: "base", file: { bytes: small, mime: "image/webp" } });
+      return await upsert(db, { character: characterId, source: src.id, part: "portrait", status: "ready", model: OWN, file: { bytes: small, mime: "image/webp" } });
     } catch {
       return null;
     }
@@ -294,11 +303,13 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
   // The portrait, the base of the rest.
   let portrait = have.find((r) => r.part === "portrait" && r.status === "ready")?.id ?? null;
   if (!portrait) {
-    await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "making", model: editModel });
-    // Their own approved portrait, as it is: the edit below strips an outfit and anything not a plain face (ears, tails,
-    // a kimono), so it's only the fallback when the picture can't be read or doesn't pass the PG check by itself.
-    portrait = (await ownPortrait(db, characterId, source)) ?? (await still("portrait", styled(FACE_PORTRAIT_PROMPT), source.url));
+    await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "making", model: OWN });
+    // Their own approved portrait, as it is, never a redraw: the face on the call is the face on their profile.
+    portrait = await ownPortrait(source);
     if (!portrait) {
+      const why = "their portrait couldn't be read";
+      await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "failed", model: OWN, error: why });
+      failed.push(`portrait: ${why}`);
       track("face_kit", { character_id: characterId, made: 0, failed: failed.length, ms: Date.now() - startedAt });
       return { ok: true, made: 0, queued: false, failed };
     }
@@ -459,7 +470,7 @@ export const faceKitBytes = (f: { object_key: string | null; data: Buffer | null
 
 /** Every prompt here holds to the show's own PG word check (tests). */
 export function facePromptsPass(): boolean {
-  const all = [FACE_PORTRAIT_PROMPT, FACE_LOOP_PROMPT, ...Object.values(FACE_PROMPTS)];
+  const all = [FACE_LOOP_PROMPT, ...Object.values(FACE_PROMPTS)];
   return [...all, ...DRAWN_STYLES.flatMap((style) => all.map((p) => styledFace(p, style)))].every((prompt) => checkPgPictureText({ prompt }).ok);
 }
 
@@ -476,4 +487,20 @@ async function upsert(db: Db, p: { character: string; source: string; part: Face
     [id, p.character, p.source, p.part, p.status, p.model ?? null, p.queue ?? null, p.file?.mime ?? null, kept.data, kept.object_key, p.error?.slice(0, 200) ?? null],
   );
   return rows[0].id;
+}
+
+/**
+ * The bytes of the picture a kit starts from, read where they're kept rather than over the site (the server asking its
+ * own public address can fail): a ledger portrait's data URL, a reviewed house file in public/, else its link.
+ */
+async function portraitBytes(src: { stored: string; url: string }): Promise<Buffer | null> {
+  const data = /^data:image\/[\w.+-]+;base64,/.exec(src.stored);
+  if (data) return Buffer.from(src.stored.slice(data[0].length), "base64");
+  if (/^\/cast\/[\w.-]+\.(webp|png|jpe?g)$/.test(src.stored)) {
+    const file = await readFile(join(process.cwd(), "public", src.stored)).catch(() => null);
+    if (file) return file;
+  }
+  const res = await fetch(src.url, { signal: AbortSignal.timeout(20_000) });
+  const mime = res.headers.get("content-type")?.split(";")[0] ?? "";
+  return res.ok && mime.startsWith("image/") ? Buffer.from(await res.arrayBuffer()) : null;
 }

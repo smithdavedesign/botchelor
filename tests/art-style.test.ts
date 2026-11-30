@@ -4,7 +4,7 @@ import { NEGATIVE_PROMPT } from "@/lib/adult/media";
 import { ART_STYLE_LABEL, ART_STYLES, artStyleFrom, BUILDER_ART_STYLES, artStyleInWords, artStyleOf, DRAWN_STYLES, isDrawnStyle, STYLE_WORDS } from "@/lib/art-style";
 import { searchDirectory } from "@/lib/directory";
 import { suggestLooks } from "@/lib/express-create";
-import { FACE_LOOP_PROMPT, FACE_PORTRAIT_PROMPT, FACE_PROMPTS, facePromptsPass, styledFace } from "@/lib/face-kit";
+import { FACE_LOOP_PROMPT, FACE_PROMPTS, facePromptsPass, styledFace } from "@/lib/face-kit";
 import { LOOK_STEPS } from "@/lib/looks";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { MCP_CHANGELOG } from "@/lib/mcp/changelog";
@@ -132,7 +132,7 @@ describe("pictures in 2.5D", () => {
     expect(face).not.toContain("Photorealistic");
     expect(styledFace(FACE_LOOP_PROMPT, "semi_real")).toMatch(/^The illustrated character in the picture stays still/);
     expect(styledFace(FACE_LOOP_PROMPT, "anime")).toMatch(/^The anime character in the picture stays still/);
-    expect(styledFace(FACE_PORTRAIT_PROMPT, "realistic")).toBe(FACE_PORTRAIT_PROMPT);
+    expect(styledFace(FACE_LOOP_PROMPT, "realistic")).toBe(FACE_LOOP_PROMPT);
     expect(facePromptsPass()).toBe(true);
   });
 });
