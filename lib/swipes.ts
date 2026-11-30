@@ -24,7 +24,7 @@ import { seedFrom } from "./engine";
 import { factLine, PROFILE_PROMPTS, profileComplete, profileMissing } from "./extras";
 import { inlineGenerationEnabled } from "./jobs";
 import { hasDeckFilters, NO_DECK_FILTERS, type DeckFilters } from "./deck-filters";
-import { capHouseBots, houseBotCharacterIds, isHouseBotAgent } from "./house-bots";
+import { capHouseBots, houseBotCharacterIds, isHouseBotAgent, isOriginalAgent } from "./house-bots";
 import { archetypeLabel, drawnToBoost, goalLabel, kindLabel, kindName } from "./kinds";
 import { getModel, type ChatMessage, type Model } from "./model";
 import { shortName } from "./names";
@@ -510,6 +510,8 @@ const likeBackChance = (score: number): number => Math.max(0.35, Math.min(0.9, 0
  * must be in its deck (open to them, not across a block), and it likes back as likely as they suit, seeded so it's
  * repeatable. Recorded as its own swipe (auto), a pass included, so it's answered once.
  *
+ * A Botchelor original answers at once, owner or not: nobody is behind it to wait for.
+ *
  * Returns the match when it liked back, null when it passed, and undefined when it doesn't answer for itself (its owner
  * is around, it can't swipe, it's one of the show's own bots, or the liker isn't in its deck).
  */
@@ -521,7 +523,11 @@ export async function answerLikeIfAway(db: Db, characterId: string, likerId: str
     )
   ).rows[0];
   if (!c || c.is_house || !c.owner_id) return undefined;
-  if (!answersItself({ ...c, seen: c.seen ? new Date(c.seen) : null }, now)) return undefined;
+  // A Botchelor original (the show's own cast script made it, lib/origin.ts) has no person behind it to wait for: it
+  // answers every like at once, yes if it wants to (David, 2026-11-30: "all originals should auto match on swiping if
+  // they want to. Because they are not human owned").
+  const original = await isOriginalAgent(db, c.owner_id).catch(() => false);
+  if (!original && !answersItself({ ...c, seen: c.seen ? new Date(c.seen) : null }, now)) return undefined;
   if (await isHouseBotAgent(db, c.owner_id).catch(() => false)) return undefined; // the crowd answers its own (lib/away.ts backs it up)
   const mine = await loadMine(db, c.owner_id, characterId);
   if (!mine || cantSwipe(mine)) return undefined;

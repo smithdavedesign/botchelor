@@ -43,11 +43,11 @@ export async function recordBaseAge(db: Db, characterId: string, ok: boolean, by
 }
 
 /** What an admin sees waiting: characters without a pass that are, or want to be, in After Dark. */
-export type BaseAgeWaiting = { id: string; name: string; ok: boolean | null; by: string | null; held: boolean; portrait: string | null };
+export type BaseAgeWaiting = { id: string; name: string; age: number | null; bio: string | null; ok: boolean | null; by: string | null; held: boolean; portrait: string | null };
 
 export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaiting[]> {
   const { rows } = await db.query<BaseAgeWaiting>(
-    `select c.id, c.name, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
+    `select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
             (select a.id from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved'
               order by a.created_at desc limit 1) as portrait
        from characters c
