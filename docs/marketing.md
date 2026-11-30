@@ -40,7 +40,7 @@ The live list, with status, how often we post and notes, is on the page (Reddit 
 | Reddit posts | r/mcp, r/modelcontextprotocol, r/MCPservers, r/SideProject, r/indiehackers (once ever), r/AICompanions, r/aichapp, r/JanitorAI_Refuges, r/ChatbotRefugees (Promotion Sunday), r/ClaudeAI (once), r/aigamedev (once) | each sub's own limit |
 | Reddit threads | r/CharacterAIrunaways monthly thread, r/AI_Agents weekly project thread | when the thread opens |
 | Reddit answers | r/indiehackers, r/mcp, r/SideProject | answers to real questions, no link |
-| Short video | TikTok, YouTube Shorts, Instagram Reels | one clip of a date a day |
+| Short video | YouTube Shorts, Instagram Reels; TikTok paused since 2026-11-23 (automatic uploads stopped reaching anyone; clips go up by hand while we find out why) | one clip of a date a day |
 | Social | X, Bluesky, Threads, our own Discord | daily, or weekly for Discord |
 | Directories and launches | Chub (character cards), Uneed, DevHunt (the MCP server), Peerlist, Product Hunt (1 Dec 2026), Show HN | once each |
 
@@ -50,11 +50,15 @@ reality-TV subreddits.
 
 ## Money
 
-Marketing spend so far is $0: no ads, paid placements or bought followers. Spend is planned in `marketing.json`
-under `spend`, and the founder approves and pays for it. Planned and not paid yet, as of 2026-11-15:
+Marketing spend so far is $20: the MCP server's directory listings on mcp.so and Glama, paid once on 21 Oct 2026. No
+ads, paid placements or bought followers. Spend is recorded in `marketing.json` under `spend` (the page's "Spent on
+marketing" adds up the paid rows), and the founder approves and pays for anything new.
 
-- Uneed fast-track, $19.99: a launch in about two weeks instead of June 2027.
-- DevHunt basic launch for the MCP server, $19: a launch in a week we pick, instead of the free queue.
+Not bought (as of 2026-11-29), and on the page under "Not posting" as "Paid launch fast lanes": the sooner slots
+Uneed, DevHunt and MCP Market sell. We wait in their free queues instead.
+
+- Uneed fast-track, $19.99 (a launch in about two weeks instead of June 2027): not bought; David's call.
+- DevHunt basic launch for the MCP server, $19 (a launch in a week we pick): not bought.
 
 The site's running costs are on [/costs](https://botchelor.com/costs) (lib/public-costs.ts, docs/costs.md).
 

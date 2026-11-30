@@ -17,7 +17,8 @@ export const dynamic = "force-dynamic";
  * date that aired publicly, lib/home-clip.ts), the week in review (/api/week-recap/…, the same rule for every date in
  * it, lib/week-recap.ts), the cast intros (/api/cast-intro/…, from the approved PG portrait, lib/cast-intros.ts) and
  * an episode's scene pictures (/api/date-film/<id>/scene.webp, served only while its date is aired and public,
- * app/api/date-film/[id]/[file]/route.ts; Search Console still reported them blocked on 2026-11-26), and the showcase's
+ * app/api/date-film/[id]/[file]/route.ts; Search Console still reported them blocked on 2026-11-26) and its confessional
+ * clips (/api/date-film/<id>/clip.mp4, the same rule: an episode's VideoObject contentUrl points at them, 2026-11-29), and the showcase's
  * pictures (/api/showcase/<id>/media: someone signed out only ever gets a pg one, each sent noindex, so the pages
  * render with their tiles and no picture is indexed on its own; 2026-11-28). Account and admin
  * pages are personal. The framework's prefetch requests (`?_rsc=`, lib/bots.ts
@@ -29,7 +30,7 @@ export const dynamic = "force-dynamic";
  */
 export default function robots(): MetadataRoute.Robots {
   const base = siteUrl();
-  const allow = ["/", "/api/mcp", "/api/episodes", "/api/og/", "/api/assets/", "/api/shots/", "/api/home-clip/", "/api/week-recap/", "/api/cast-intro/", "/api/date-film/*/scene.webp", "/api/showcase/*/media"];
+  const allow = ["/", "/api/mcp", "/api/episodes", "/api/og/", "/api/assets/", "/api/shots/", "/api/home-clip/", "/api/week-recap/", "/api/cast-intro/", "/api/date-film/*/scene.webp", "/api/date-film/*/clip.mp4", "/api/showcase/*/media"];
   const disallow = ["/api/", "/api/assets/*/teaser", "/account", "/admin", RSC_PREFETCH, "/create?"];
   return {
     rules: [

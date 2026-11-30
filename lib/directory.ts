@@ -187,3 +187,42 @@ export async function searchDirectory(
   );
   return { entries: rows.slice(0, limit).map(shown), more: rows.length > limit };
 }
+
+/** How many characters /characters' ItemList names (its JSON-LD): enough to show the cast is big, small in the page. */
+export const CAST_LIST_MAX = 30;
+
+/**
+ * The public characters with the most aired public dates, most first: names and ids only, for /characters' ItemList
+ * (2026-11-29: it named the season's four while hundreds date). One grouped read of relationships (a row a pair, the
+ * public count kept on it), not of episodes. Listed only: public, a live account's, never a step-in "you".
+ */
+export async function mostDatedCharacters(db: Db, limit = CAST_LIST_MAX): Promise<{ id: string; name: string; dates: number }[]> {
+  const { rows } = await db.query<{ id: string; name: string; dates: number }>(
+    `select c.id, c.name, sum(x.dates)::int as dates
+       from (select r.character_a as id, r.public_dates as dates from relationships r where r.public_dates > 0
+             union all select r.character_b as id, r.public_dates as dates from relationships r where r.public_dates > 0) x
+       join characters c on c.id = x.id
+      where c.visibility = 'public' and ${LISTED}
+      group by c.id, c.name
+      order by dates desc, c.id
+      limit $2`,
+    [DELETED_OWNER, limit],
+  );
+  return rows;
+}
+
+/**
+ * /characters' ItemList entries: the season's cast first (what the page leads with), then the most-dated public
+ * characters, each once, at most CAST_LIST_MAX. A private one is never in it.
+ */
+export function castListItems(season: { id: string; name: string; private?: boolean }[], mostDated: { id: string; name: string }[], max = CAST_LIST_MAX): { name: string; path: string }[] {
+  const seen = new Set<string>();
+  const out: { name: string; path: string }[] = [];
+  for (const c of [...season.filter((s) => !s.private), ...mostDated]) {
+    if (out.length >= max) break;
+    if (seen.has(c.id)) continue;
+    seen.add(c.id);
+    out.push({ name: c.name, path: `/characters/${c.id}` });
+  }
+  return out;
+}

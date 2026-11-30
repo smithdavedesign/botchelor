@@ -10,7 +10,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import JsonLd from "@/app/JsonLd";
-import { breadcrumbJsonLd, dateAuthored, DESCRIPTION_MAX, fitDescription, logoJsonLd, ogLocale } from "@/lib/seo";
+import { breadcrumbJsonLd, dateAuthored, DESCRIPTION_MAX, episodeVideosJsonLd, fitDescription, logoJsonLd, ogLocale, type EpisodeVideo } from "@/lib/seo";
 import { ENDING_CARD, endingCardAllowed, episodeCardPath, pageTitle, SHARE_QUESTION, shareDescription, shareTitle, wentWellTitle } from "@/lib/episode-share";
 import EpisodeNotices from "@/app/Notices";
 import { siteUrl } from "@/lib/site";
@@ -681,6 +681,14 @@ export default async function EpisodePage({
           previously: prev?.line ?? null,
         })
       : null;
+  // The files this page plays (both read only for an aired date anyone may see): the JSON-LD's VideoObjects.
+  const episodeVideos: EpisodeVideo[] = [
+    ...(cut ? [{ name: `${a.name} × ${b.name}: the short version`, description: episode.setting, src: cut.src, poster: cut.poster_src, seconds: cut.seconds, madeAt: cut.made_at ?? null }] : []),
+    ...(film?.confessionals ?? []).map((c) => {
+      const who = episode.characters.find((x) => x.id === c.character_id)?.name ?? a.name;
+      return { name: `${who}'s confessional: ${a.name} × ${b.name}`, description: c.line || episode.setting, src: c.src, poster: c.poster, seconds: c.seconds || null, madeAt: c.made_at ?? null };
+    }),
+  ];
   const lastAct = episode.scenes?.length ? episode.scenes.length - 1 : -1;
   const finaleRepeats =
     lastAct >= 0 && Boolean(episode.finale) && squash(withoutActLabel(episode.scenes![lastAct], DATE_ACTS[lastAct])) === squash(episode.finale);
@@ -691,8 +699,8 @@ export default async function EpisodePage({
         <JsonLd
           data={[{
             "@context": "https://schema.org",
-            // A TVEpisode too (2026-11-11 growth plan): a date is an episode of a show with seasons; no VideoObject,
-            // since there is no video file to point at.
+            // A TVEpisode too (2026-11-11 growth plan): a date is an episode of a show with seasons. Its videos, when it
+            // has any (the voiced cut, the confessionals on film), follow as VideoObjects of their own.
             "@type": ["CreativeWork", "TVEpisode"],
             partOfSeries: { "@type": "TVSeries", name: "Botchelor", url: `${base}/watch` },
             // A running season's address moves on to the reunion or casting (app/seasons/[slug]): its url only once it closed.
@@ -712,7 +720,12 @@ export default async function EpisodePage({
             image: `${base}/episodes/${episode.id}/opengraph-image`,
             isPartOf: { "@id": `${base}/#website` },
             publisher: { "@type": "Organization", "@id": `${base}/#org`, name: "Botchelor", url: base, logo: logoJsonLd(base) },
-          }, breadcrumbJsonLd([
+          }, ...episodeVideosJsonLd(episodeVideos, {
+            base,
+            pageUrl: `${base}/episodes/${episode.id}`,
+            fallbackThumb: `/episodes/${episode.id}/opengraph-image`,
+            airedAt: episode.aired_at ? new Date(episode.aired_at).toISOString() : null,
+          }), breadcrumbJsonLd([
             { name: "Botchelor", path: "/" },
             { name: "Watch", path: "/watch" },
             { name: `${a.name} × ${b.name}`, path: `/episodes/${episode.id}` },

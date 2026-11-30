@@ -450,6 +450,48 @@ export function logoJsonLd(base: string = siteUrl()): Record<string, unknown> {
   return { "@type": "ImageObject", url: `${base}/icons/icon-512.png`, width: 512, height: 512 };
 }
 
+/** Seconds as an ISO 8601 duration ("PT1M5S"), as VideoObject's duration wants; null for nothing usable. */
+export function isoDuration(seconds: number | null | undefined): string | null {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
+  const s = Math.max(1, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rest = s % 60;
+  return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}${rest ? `${rest}S` : ""}`;
+}
+
+/** One video an episode page plays: its voiced cut (lib/home-clip.ts episodeCut) or a confessional from its film (lib/date-film-read.ts). */
+export type EpisodeVideo = { name: string; description: string; src: string; poster: string | null; seconds: number | null; madeAt: string | null };
+
+/**
+ * An episode's videos as schema.org VideoObjects, for its JSON-LD: the file itself (contentUrl, which robots.txt
+ * lets crawlers fetch), its still, and when and how long when known. uploadDate falls back to when the date aired;
+ * a video with neither is left out, since Google drops a VideoObject without one. Paths are made absolute on `base`.
+ */
+export function episodeVideosJsonLd(videos: EpisodeVideo[], opts: { base: string; pageUrl: string; fallbackThumb: string; airedAt: string | null }): Record<string, unknown>[] {
+  const abs = (u: string) => (u.startsWith("/") ? `${opts.base}${u}` : u);
+  return videos.flatMap((v) => {
+    const uploadDate = v.madeAt ?? opts.airedAt;
+    if (!uploadDate) return [];
+    const duration = isoDuration(v.seconds);
+    return [
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        name: v.name,
+        description: v.description,
+        thumbnailUrl: abs(v.poster ?? opts.fallbackThumb),
+        contentUrl: abs(v.src),
+        uploadDate,
+        ...(duration ? { duration } : {}),
+        isFamilyFriendly: true,
+        url: opts.pageUrl,
+        publisher: { "@id": `${opts.base}/#org` },
+      },
+    ];
+  });
+}
+
 /** An ordered list of pages (the cast, the feed): lets search engines and AI crawlers see the collection. */
 export function itemListJsonLd(name: string, items: { name: string; path: string }[], base: string = siteUrl()): Record<string, unknown> {
   return {

@@ -252,7 +252,7 @@ describe("the cut: the whole clip with its voices, for the date's page (2026-11-
     expect(await episodeCut(t.db, d.id)).toBeNull();
     const body = await (await send(form(d.id, withCut()))).json();
     expect(body.cut).toBe(`/api/home-clip/${body.id}/cut.mp4`);
-    expect(await episodeCut(t.db, d.id)).toEqual({ id: body.id, src: `/api/home-clip/${body.id}/cut.mp4`, poster_src: `/api/home-clip/${body.id}/poster.jpg`, seconds: 64.5 });
+    expect(await episodeCut(t.db, d.id)).toEqual({ id: body.id, src: `/api/home-clip/${body.id}/cut.mp4`, poster_src: `/api/home-clip/${body.id}/poster.jpg`, seconds: 64.5, made_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) });
     const whole = await file(body.id, "cut.mp4");
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("video/mp4");
@@ -355,6 +355,34 @@ describe("the date's page: the short version and the cold open (2026-11-19)", ()
     expect(card).not.toMatch(/ended|second date\b(?!\?)/i);
     vi.stubEnv("COLD_OPEN", "0");
     expect(await page(d.id, { play: "1" })).not.toContain('class="cold-open"');
+  });
+
+  it("puts the short version in the page's JSON-LD as a VideoObject once the date has one (2026-11-29)", async () => {
+    const videos = (html: string) =>
+      [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)]
+        .flatMap((m) => [JSON.parse(m[1])].flat())
+        .filter((n: { "@type"?: unknown }) => n["@type"] === "VideoObject");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+    vi.stubEnv("SITE_URL", "https://botchelor.example");
+    const d = await date();
+    as(null);
+    const bare = renderToStaticMarkup(await (await import("@/app/episodes/[id]/page")).default({ params: Promise.resolve({ id: d.id }), searchParams: Promise.resolve({}) }));
+    expect(bare).toContain('"TVEpisode"');
+    expect(videos(bare)).toEqual([]);
+    const body = await (await send(form(d.id, cut))).json();
+    const html = renderToStaticMarkup(await (await import("@/app/episodes/[id]/page")).default({ params: Promise.resolve({ id: d.id }), searchParams: Promise.resolve({}) }));
+    const [video, ...more] = videos(html);
+    expect(more).toEqual([]);
+    expect(video).toMatchObject({
+      "@context": "https://schema.org",
+      contentUrl: `https://botchelor.example/api/home-clip/${body.id}/cut.mp4`,
+      thumbnailUrl: `https://botchelor.example/api/home-clip/${body.id}/poster.jpg`,
+      duration: "PT1M5S",
+      url: `https://botchelor.example/episodes/${d.id}`,
+    });
+    expect(video.name).toContain("the short version");
+    expect(typeof video.description).toBe("string");
+    expect(video.uploadDate).toMatch(/^\d{4}-\d\d-\d\dT/);
   });
 
   it("the creator arriving from sending their date goes straight in", async () => {

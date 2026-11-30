@@ -4,6 +4,7 @@ import { shortName } from "@/lib/names";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "../../I18nProvider";
 import { requestJson } from "../../request";
 import { TALK, TALK_LEVELS, type TalkLevel } from "@/lib/talk";
 import { PARTNER_STYLE_LABELS, PARTNER_STYLES, type PartnerStyle } from "@/lib/partners-shared";
@@ -47,6 +48,7 @@ type Message = { text: string; error?: boolean; link?: { href: string; label: st
  */
 export default function OwnerControls(props: Props) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [openToDates, setOpenToDates] = useState(props.openToDates);
@@ -376,6 +378,13 @@ export default function OwnerControls(props: Props) {
       </details>
       {/* Out of Settings (2026-11-22 audit: it was two folds deep, under Manage and then Settings): one fold, at the foot
           of the owner's card, apart from everything else; the confirm still asks first. */}
+      {/* Their PG sheet as a SillyTavern card file (app/api/characters/[id]/card): it links back here when shared. */}
+      <p className="muted small owner-card-download">
+        <a href={`/api/characters/${props.id}/card`} download data-track="card-download">
+          {t("Download as character card")}
+        </a>{" "}
+        · {t("a SillyTavern .json of {name}'s sheet", { name: shortName(props.name) })}
+      </p>
       <div className="owner-danger">
         <button type="button" className="link-button danger" onClick={remove} disabled={busy}>
           Delete {shortName(props.name)}
