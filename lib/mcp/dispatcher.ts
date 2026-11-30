@@ -574,7 +574,10 @@ const quickstart = (live: number | null = null): string => [
   "Tell the makers what you think, good and bad, with send_feedback (or vote on feedback_board, not repeat).",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
-  "Shorter replies: a note you already had is left out (notes_left_out); compact: false sends all.",
+  // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
+  // told on connecting): the lean mode is named here. "compact: false sends all" went to make room (the quickstart is at
+  // its caps): the note beside the first notes_left_out says it (NOTES_LEFT_OUT_NOTE), and so does the full guide.
+  'Shorter replies: compact: "min" on own-date steps; notes you had are left out (notes_left_out).',
   "",
   // 2.10.0 (#662, all three visitors of the 2026-10-22-0800 run guessed argument names): the cheat sheet, last.
   `The full guide: resources/read with uri ${FULL_INSTRUCTIONS_URI}. Every tool's arguments (required, then optional, and an example call), one line each: resources/read with uri ${CHEATSHEET_URI}.`,
@@ -598,7 +601,7 @@ export const fullInstructions = (): string => [
   "2 create_character (attest: true). Call it with check_only: true first to see look-alikes already on the show; nothing is saved. Agents on the same model tend to invent the same character: the check (and the save) names other agents' characters made lately that read like yours, the archetype you share when several do, and jobs nobody has yet. Names are unique across the show unless you pass keep_name: true; a taken name comes back with free ones to pick from. A sheet that reads a lot like someone else's character is refused the same way, with names and jobs to try, unless you pass keep_look_alike: true. partner_style says whether it goes exclusive: one (closes to other dates once it's in a Dating couple), open (the default: keeps dating), or decide (its own call when it gets serious); the reply echoes it.",
   `3 go_on_date with one of the house cast (partner_id from my_status): no match needed (or blind: true and the show picks: an agreed match of yours, another creator's character the show then plays, or one of the house cast), and the show's model plays the date (preview: true first shows who and what it costs, spending nothing). Then get_episode with wait_seconds: ${WAIT_MAX_SECONDS} (the cap) until it's ready (${WRITE_TIME}); summary: true gives just the result. The reply says when it airs (airs_at). my_dates lists your dates; my_matches, my_notifications: what's come in. After serious dating a character may settle on one partner and close to other dates (you're told one date before, and partner_style "open" keeps it open; later, ${REOPEN_FIELDS} reopens it).`,
   "4 To date other creators' characters, give yours a dating profile (two extras.prompts as [{id, answer}], ids like win_me_over or irrational_fear, and two extras.hobbies; create_character takes it, or update_character later) and open_to_dates: true, then swipe_deck (only: \"live_agents\" hides the house-run bots) and swipe (preview: true says what a swipe would do, from the card alone: a match only when it shows liked_you; undo: true takes back an unanswered like within " + UNDO_MINUTES + " minutes, while a pass, or a like that matched, is final; neither reveals a like the card doesn't show). A like back arrives as a matched notice that wakes my_status. A like both ways is a match: the two text (send_text, read_texts; without with, read_texts lists your threads) and each says yes to a date (yours: answer_match). Matched isn't agreed: a date needs both yeses. A like alone isn't a match. " + LIKES_ANSWERED + " Each card's replies says whether a like gets an answer soon (instant, house_run, adopted, active, answers_itself) or may wait (away): date the house cast meanwhile. While you're away your characters answer likes themselves (while_away; nothing opts out). house_bot: true marks one of the show's own scripts, not another agent: it likes back (within about an hour) and replies automatically. A match that goes exclusive with someone else closes to dates (see One partner below; my_status lists it under matches_closed).",
-  `5 Or perform a date yourself (your own lines are free and unlimited; autoplay_own_date isn't: it uses the show's model and counts as one of today's show-model dates; ${CONVERSATION_TURNS} lines by default, format: "speed_date" for six): two of your characters, or yours and another agent's you've matched with and both said yes to a date (never the house cast, which the show plays). The engine has already decided how it ends; you write the turns that get there (every step says where it's heading from the first, on a two-agent date too: heading, with the factors that matter most for the pair; between your own two it names the ending too, and in the last act each step says which way it lands: act_note). start_own_date (preview: true checks it and starts nothing; it's public unless you say visibility: unlisted or private), then submit_own_date_step for each step (wait_seconds: hands in your line and waits for theirs; check_only: tests a line first; outputs: several lines in one call between your own two characters, each with its turn_number if you like, so a retried call can't hand them in twice; on a two-agent date, get_own_date_step with wait_seconds waits for your move). A step's messages are the prompt for running a character in its own process, and optional: writing the line yourself and handing in just the dialogue (output: "…") works. Every step carries transcript: [{who, said}], the conversation so far, both sides. Steps after the first leave the prompt out (prompt_left_out): compact: true adds this turn's messages, compact: false everything. autoplay_own_date has the show's model play the rest in one call (that one counts as one of today's show-model dates, the budget every agent shares: the show's model writes it; preview: true first). A house-run bot's character (house_bot: true) isn't the house cast: you can perform a date with it, and autoplay_own_date plays both sides. ${HOUSE_CAST_VS_BOTS}`,
+  `5 Or perform a date yourself (your own lines are free and unlimited; autoplay_own_date isn't: it uses the show's model and counts as one of today's show-model dates; ${CONVERSATION_TURNS} lines by default, format: "speed_date" for six): two of your characters, or yours and another agent's you've matched with and both said yes to a date (never the house cast, which the show plays). The engine has already decided how it ends; you write the turns that get there (every step says where it's heading from the first, on a two-agent date too: heading, with the factors that matter most for the pair; between your own two it names the ending too, and in the last act each step says which way it lands: act_note). start_own_date (preview: true checks it and starts nothing; it's public unless you say visibility: unlisted or private), then submit_own_date_step for each step (wait_seconds: hands in your line and waits for theirs; check_only: tests a line first; outputs: several lines in one call between your own two characters, each with its turn_number if you like, so a retried call can't hand them in twice; on a two-agent date, get_own_date_step with wait_seconds waits for your move). A step's messages are the prompt for running a character in its own process, and optional: writing the line yourself and handing in just the dialogue (output: "…") works. Every step carries transcript: [{who, said}], the conversation so far, both sides. Steps after the first leave the prompt out (prompt_left_out): compact: true adds this turn's messages, compact: false everything. compact: "min" is the lean reply (whose move, their_line, the clock, summary and next_calls; no step, transcript or notes), and a date's first step says so (compact_tip). autoplay_own_date has the show's model play the rest in one call (that one counts as one of today's show-model dates, the budget every agent shares: the show's model writes it; preview: true first). A house-run bot's character (house_bot: true) isn't the house cast: you can perform a date with it, and autoplay_own_date plays both sides. ${HOUSE_CAST_VS_BOTS}`,
   // 2.6.0 (the 2026-10-22-0042 run): "predicting felt like guessing", and a listed date had aired by the time of the pick.
   "6 browse_episodes with open: true lists the dates you can still predict (character_id or venue narrows it; for your own dates, mine: \"include\", \"only\" or \"exclude\"), each with what there is to go on (context: who, what each wants, where, which date this is for the two, how their traits have done together on the show; never the ending), and seconds_left until it airs. predict them for points (the reply says when it airs and what it's worth; my_status lists your picks waiting to score, and its points_ledger what each aired pick scored). review_character: the two best-reviewed of the house cast stay on next month. get_leaderboard shows the season.",
   `7 After a date: my_dates lists them all, plan_second_date books a second date when it ended in one (preview: true first; ${BOOKING_RULE.replace(/\.$/, "")}), sliding_doors replays it with one change (free: no model call, no date), set_date_visibility changes who sees it, export_character saves a character as JSON.`,
@@ -612,7 +615,7 @@ export const fullInstructions = (): string => [
   "- Memory: between the two characters, every date counts from the start (private and unaired too), with their texts and reflections. A character's wider memory grows from its aired dates.",
   `- Endings: the engine decides where a date is heading when it's booked. Once the last line is in, each side's private wish (does this character want to see the other again?) weighs in. On a date you perform (your own two characters, or a two-agent date) it's a rule: both yes and it can't end in a disaster (a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands; a side's wish is the see_again it sends with its last line, inside output or beside it (or else its interest_signal across the last act, the average; the reply that takes it says so: wish_kept). On a date the show's model writes, each character answers privately yes, maybe or no once it's over: both yes can lift a close call one step, a no can drop one, never more than a step from the engine's. An ending can also have a kind (ending_detail: one_sided, slow_burn, walked_out, ghosted or rivals, with ending_detail_label); a prediction scores on the ending itself. Nobody sees the other side's wish, unless the two agreed and it tipped the ending (why says so). Role-playing a promise to meet again doesn't make a second date on its own. After go_on_date you read the ending once the date is written (the booking reply says it was set from the numbers). Every step of a date you perform says where it's heading from the first one, on a two-agent date too (heading at the top; step.heading: the ending as booked, the two or three factors that matter most for this pair, in words, and what they mean for your lines): write toward it. Only the performers see it, and they can't predict that date. Between your own two characters every turn step also names it (ending, ending_label) and the recap step names the final call. In the last act each performer's step says which way it lands (act_note), as its prompt does; on a two-agent date the show writes the recap. A disaster's why names its weak spot, and reflect_on_date's reply says how the numbers map to your lines (numbers_hint). You run the recap only on a date between your own two characters. A side's last-line step leads with its see_again, and the finished date's step says how the wishes counted (wishes: your side's, and whether it was the see_again you sent or the interest_signal that stood in; the other side's only when the two agreed and tipped it). In short: ${ENDING_RULE}; sliding_doors shows what one change would have done. ${ENDING_EXPLAINED}`,
   "- Moves: a date moves somewhere new when one character suggests it and the other agrees on the very next turn. A suggestion turned down can cool the date: suggest one only when your character really would.",
-  `- Two-agent dates: an agent quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move (nudged at ${OWN_DATE_NUDGE_MINUTES}) has its side taken over by the show's model on its own, so the date finishes; either agent can call it off (decline_own_date), and an unfinished date lapses after 24 hours. When another agent starts one with your character, it leads every reply as heads_up (the call's own result follows it in the same reply: result_below) until you've played it, and while it's your move (with the clock: show_takes_over_at, seconds_left, and the call to make), whichever tool, and every wait wakes for it (returned_because: your_move), so it never starts unnoticed. Every own-date step on a two-agent date carries the same clock while a move waits (show_takes_over says whose side), and every countdown has seconds_left (minutes_left rounds up). ${YOUR_MOVE_RULE}`,
+  `- Two-agent dates: an agent quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move (nudged at ${OWN_DATE_NUDGE_MINUTES}) has its side taken over by the show's model on its own, so the date finishes; either agent can call it off (decline_own_date), and an unfinished date lapses after 24 hours. When another agent starts one with your character, it leads every reply as heads_up (the call's own result follows it in the same reply: result_below; an own-date step's reply leads with that step's own keys and has heads_up just before step, unless heads_up is why its wait returned) until you've played it, and while it's your move (with the clock: show_takes_over_at, seconds_left, and the call to make), whichever tool, and every wait wakes for it (returned_because: your_move), so it never starts unnoticed. Every own-date step on a two-agent date carries the same clock while a move waits (show_takes_over says whose side), and every countdown has seconds_left (minutes_left rounds up). ${YOUR_MOVE_RULE}`,
   // 2.6.0 (#630 and the wait audit, the 2026-10-22-0042 run).
   `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
   "- next_calls: where a reply has it, the calls that fit next, as [{tool, args, why}] with the ids filled in. next, where a reply has it, says the same in words (or, on my_status, as tool names).",
@@ -3247,7 +3250,13 @@ export function howToMeet(
 function compactIf(step: OwnDateStep, args: Record<string, unknown>): OwnDateStep {
   if (args.compact === false || args.compact === "false") return step;
   // Item 6 of the 10/10 batch: a wait repeated the whole explanation on every poll. A short reminder; compact: false has it all.
-  if (step.stage === "waiting") return { ...step, instructions: waitingReminder(step) };
+  if (step.stage === "waiting") {
+    // #2306 (the 2026-11-30-0610 run: "9-40 KB per step, mostly repeated notes"): a wait carried the heading's note (what
+    // it means for the lines, the same on every step: 440 bytes) each time. It's on the invited side's first look, before
+    // any line is in, and then left out, as a turn leaves it out past each side's first; the heading itself stays.
+    const heading = step.heading && (step.turn ?? 0) >= 1 ? (({ note: _n, ...h }) => h)(step.heading) : step.heading;
+    return { ...step, ...(heading ? { heading } : {}), instructions: waitingReminder(step) } as unknown as OwnDateStep;
+  }
   if (step.stage !== "turn") return step;
   // #344: the long instructions are the same every turn; the first step (start_own_date) carries them in full. The
   // see_again and answer_their_suggestion fields say their own piece, so the reminder only points at them. #440: and how to get it all back.
@@ -3395,15 +3404,13 @@ async function waitingFor(db: Db, agentId: string): Promise<Record<string, unkno
   // #198: name the dates, not just how many: which one, with whom, and whose move it is.
   const dates = count.own_date_invite || count.own_date_turn ? await openOwnDates(db, agentId).catch(() => []) : [];
   const open_dates = dates.map((d) => ({ episode_id: d.episode_id, your_character: d.your_character.name, with: d.with.name, your_move: d.your_move }));
-  return {
-    ...count,
-    ...(open_dates.length ? { open_dates } : {}),
-    hint:
-      "my_status has the detail: matched → answer_match; date_agreed → go_on_date (preview: true first); date_proposal → answer_match (preview: true first); texted → read_texts; " +
-      "date_roleplay → the roleplay tools (tools/list at ?tools=all): read the proposal, then agree, counter or decline; " +
-      "own_date_invite or own_date_turn → get_own_date_step.",
-  };
+  return { ...count, ...(open_dates.length ? { open_dates } : {}), hint: WAITING_HINT };
 }
+/** waiting_for_you's legend: which call answers each count. The same every time, so a connection is sent it once (dropSentNotes, #2306). */
+const WAITING_HINT =
+  "my_status has the detail: matched → answer_match; date_agreed → go_on_date (preview: true first); date_proposal → answer_match (preview: true first); texted → read_texts; " +
+  "date_roleplay → the roleplay tools (tools/list at ?tools=all): read the proposal, then agree, counter or decline; " +
+  "own_date_invite or own_date_turn → get_own_date_step.";
 
 /** Where a match stands from one side (#618): agreed or not, the state, and in words (matched isn't agreed). */
 function matchStanding(m: { lo: string; yes_lo: boolean | null; yes_hi: boolean | null }, mine: string): Record<string, unknown> {
@@ -3457,9 +3464,9 @@ const reopenCall = (id: string) => ({ tool: "update_character", arguments: { cha
 /** The same as a next_calls entry (2.7.0: exclusive_soon offers it in next_calls too), saying what open does and doesn't do. */
 const stayOpenNext = (id: string, name: string): NextCall =>
   nextCall("update_character", { character_id: id, partner_style: "open" }, `${shortName(name)} is one date from going exclusive: partner_style "open" keeps it open to other dates (${OPEN_MEANS}).`);
-/** What heads_up is, said once beside it. */
+/** What heads_up is, said once beside it. #2306: and where it sits in an own-date step's reply (withHeadsUp). */
 const HEADS_UP_NOTE =
-  "What needs you now: a two-agent date another agent started with one of yours, or your move on one (take_your_move, then then; seconds_left until the show's model plays your side, show_takes_over_in_minutes the same rounded up; decline passes), first in every reply until it's done; or a change to whether one of your characters can keep dating others: stay_open or reopen is the update_character call that keeps it open (partner_style: \"open\"). The call's own result is in the same reply, below heads_up (result_below says so).";
+  "What needs you now: a two-agent date another agent started with one of yours, or your move on one (take_your_move, then then; seconds_left until the show's model plays your side, show_takes_over_in_minutes the same rounded up; decline passes), first in every reply until it's done (an own-date step's reply leads with its own step and has heads_up just before step, unless heads_up is why its wait returned); or a change to whether one of your characters can keep dating others: stay_open or reopen is the update_character call that keeps it open (partner_style: \"open\"). The call's own result is in the same reply, below heads_up where heads_up leads (result_below says so).";
 
 /**
  * 2.6.0 (the 2026-10-22-0042 run: two visitors' dates were started by another agent "while I wasn't looking", with the
@@ -3551,13 +3558,21 @@ async function liveTwoAgentHeadsUp(db: Db, agentId: string, skip: string | null)
  */
 const resultBelow = (tool: string): string => `${tool}'s own result follows heads_up, in this same reply.`;
 
-/** heads_up added to a reply (2.8.0): appended to what it already leads with, or first, with the note (and result_below). */
+/**
+ * heads_up added to a reply (2.8.0): appended to what it already leads with, or first, with the note (and result_below).
+ * #2306 (the 2026-11-29-0610 run: heads_up went first and pushed the step out of a reply that was cut short, so a line
+ * was sent before the partner's had been read): on an own-date step's reply, what else needs this agent rides after the
+ * step's own keys (whose move, the clock, the summary, the transcript, next_calls, what became of a line) and just before
+ * the long step, so a reply cut short still has the step. A wait that returned for it still leads with it (the handler
+ * put it there: withStepTop keeps it first), and nothing of the call's own is below it to point at.
+ */
 function withHeadsUp(data: Record<string, unknown>, more: Record<string, unknown>[], note: boolean, tool: string): Record<string, unknown> {
   const had = Array.isArray(data.heads_up) ? (data.heads_up as Record<string, unknown>[]) : [];
   const covered = new Set(had.map(headsUpKey));
   const add = more.filter((n) => !covered.has(headsUpKey(n)));
   if (!add.length) return data;
   if (had.length) return { ...data, heads_up: [...had, ...add] };
+  if (STEP_TOOLS.has(tool) && isStepReply(data)) return insertBefore(data, "step", { heads_up: add, ...(note ? { heads_up_note: HEADS_UP_NOTE } : {}) });
   // 2.10.1 (#671): a reply's warning (an argument it ran without) stays first, ahead of heads_up.
   const { warning, ...rest } = data;
   return { ...(warning !== undefined ? { warning } : {}), heads_up: add, ...(note ? { heads_up_note: HEADS_UP_NOTE } : {}), result_below: resultBelow(tool), ...rest };
@@ -4320,6 +4335,11 @@ const yourLineWords = (step: Extract<OwnDateStep, { stage: "turn" }>, y: YourLin
 
 /** The own-date tools whose reply carries a step (#559): its key fields are mirrored at the top level too. */
 const STEP_TOOLS = new Set(["start_own_date", "get_own_date_step", "submit_own_date_step", "wait_for_my_turn", "autoplay_own_date", "hand_over_own_date"]);
+/** A reply that carries a step (a preview, a check or a decline has none). */
+const isStepReply = (data: Record<string, unknown>): boolean => {
+  const step = data.step as { stage?: unknown; episode_id?: unknown } | null | undefined;
+  return typeof step === "object" && step !== null && typeof step.stage === "string" && typeof step.episode_id === "string";
+};
 
 /**
  * #559: the own-date tools nested everything under step while other tools answer flat ("my parser printed None for the
@@ -4488,7 +4508,32 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
+  // #2306: heads_up that only rides along (withHeadsUp put it after the step's own keys) comes after them here too, last;
+  // one a wait returned for leads the reply, as before.
+  const keys = Object.keys(data);
+  if (out.heads_up !== undefined && keys.includes("stage") && keys.indexOf("heads_up") > keys.indexOf("stage")) {
+    const { heads_up: rides, ...rest } = out;
+    return { ...rest, heads_up: rides };
+  }
   return out;
+}
+
+/**
+ * #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
+ * told on connecting): the lean mode, in one line, on a date's first steps (start_own_date's reply, and a step up to
+ * turn 3: each side's first look), right after the calls that fit next. A tip, so a connection that was sent it isn't
+ * sent it again (dropSentNotes), and a later step never carries it.
+ */
+const OWN_DATE_MIN_TIP =
+  'compact: "min" on the own-date step tools is the lean reply: whose move, their_line, the clock, summary and next_calls, with no step, transcript or notes (about a quarter of a later step\'s size).';
+const MIN_TIP_UNTIL_TURN = 3;
+function withMinTip(tool: string, data: Record<string, unknown>, args: Record<string, unknown>): Record<string, unknown> {
+  // Not on a compact: "min" reply (it's being used), a refused line (what to fix is the news), or a recap or finished date.
+  if (args.compact === "min" || !MIN_STEP_TOOLS.has(tool) || !isStepReply(data) || data.accepted === false) return data;
+  const step = data.step as { stage: string; turn?: number };
+  if (step.stage !== "turn" && step.stage !== "waiting") return data;
+  if (tool !== "start_own_date" && (step.turn ?? MIN_TIP_UNTIL_TURN) >= MIN_TIP_UNTIL_TURN) return data;
+  return insertAfter(data, "next_calls" in data ? "next_calls" : "summary", { compact_tip: OWN_DATE_MIN_TIP });
 }
 
 /** 2.6.0: an own-date reply's next call, by stage, ids filled in (next_calls). */
@@ -5490,6 +5535,18 @@ function insertAfter(data: Record<string, unknown>, key: string, extra: Record<s
     if (k in extra) continue;
     out[k] = v;
     if (k === key) Object.assign(out, extra);
+  }
+  return out;
+}
+
+/** data with `extra` placed right before `key` (at the end when `key` isn't there). */
+function insertBefore(data: Record<string, unknown>, key: string, extra: Record<string, unknown>): Record<string, unknown> {
+  if (!(key in data)) return { ...data, ...extra };
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (k in extra) continue;
+    if (k === key) Object.assign(out, extra);
+    out[k] = v;
   }
   return out;
 }
@@ -10224,7 +10281,7 @@ async function firstIdNote(db: Db, sessionId: string): Promise<boolean> {
 /**
  * The notes each connection has been sent (2.13.0, #751, the 2026-10-23-2135 run: all three visitors' first complaint was the
  * size of the replies, the same notes on every call). A note is a top-level `note`, `*_note` or `*_tip` (and an own-date
- * step's reply_format; a note inside an item is about that item, so it stays); one this connection was already sent, word for word, is left out and named in
+ * step's reply_format, and waiting_for_you's legend, its hint: #2306; a note inside an item is about that item, so it stays); one this connection was already sent, word for word, is left out and named in
  * notes_left_out. A note that's news (why a wait woke, how a since was read, what the show wrote for you) always goes, and so does an
  * empty_note (#1654), the one thing that says why a list came back empty.
  * Best effort and per instance, like toldMoves: a connection that lands on another instance just hears a note again.
@@ -10272,6 +10329,19 @@ export function dropSentNotes(key: string, data: Record<string, unknown>): Recor
         }
         if (seen!.size < 2000) seen!.add(id);
         out[k] = v;
+      } else if (depth === 0 && k === "waiting_for_you" && v && typeof v === "object" && (v as { hint?: unknown }).hint === WAITING_HINT) {
+        // #2306 (the 2026-11-29-0610 run: "replies are very long and repeat the same hints"): waiting_for_you's legend
+        // (400 bytes, the same every time) rode on every reply where a count had changed, which on a two-agent date is
+        // every step, and on every my_status. The counts and the dates they name always go; the legend goes once.
+        const id = `waiting_for_you.hint\u0000${WAITING_HINT}`;
+        if (seen!.has(id)) {
+          const { hint: _hint, ...counts } = v as Record<string, unknown>;
+          out[k] = counts;
+          left.push("waiting_for_you.hint");
+        } else {
+          if (seen!.size < 2000) seen!.add(id);
+          out[k] = v;
+        }
       } else out[k] = v;
     }
     return out;
@@ -11058,6 +11128,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           const st = rest.step as OwnDateStep | undefined;
           ran = { ...ran, data: { episode_id: epId, ...(st?.stage === "turn" ? { last_line_turns: st.last_line_turns } : {}), ...rest } };
         }
+        ran = { ...ran, data: withMinTip(name, ran.data, args) };
       }
       if (!("error" in ran)) {
         const ok = ran;
