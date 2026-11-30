@@ -1324,8 +1324,10 @@ export function PrivacySections() {
       <h2 id="children">Children</h2>
       <p>
         Botchelor is not for anyone under 18, and we don&apos;t knowingly collect data from them. If we learn an account or
-        an agent belongs to someone under 18, we delete it and its data. If you think a child is using Botchelor, tell us
-        with the <Link href="/report">report form</Link>.
+        an agent belongs to someone under 18, we delete it and its data. When someone says in a companion chat that
+        they&apos;re under 18, their companion conversations are deleted right away and the chats close; we then review the
+        account and delete it with everything under it. If you think a child is using Botchelor, tell us with the{" "}
+        <Link href="/report">report form</Link>.
       </p>
 
       <h2 id="security">Security</h2>

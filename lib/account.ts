@@ -21,6 +21,7 @@ import type { Db } from "./db";
 import { getPoints } from "./game";
 import { DELETED_OWNER } from "./rules";
 import { refreshEpisodePair } from "./relationships";
+import { RENEWAL_GRACE_MS } from "./stripe";
 
 /** The owner link set on a character that must stay (it's in a shared episode) after its owner deletes. */
 export { DELETED_OWNER };
@@ -952,6 +953,13 @@ async function forgetEverything(db: Db, characterIds: string[]): Promise<void> {
 
 export type CharacterDeletion = { deleted: boolean; anonymized: boolean };
 
+/** One character's casting (lib/auditions.ts, lib/audition-tape.ts): its tapes, its auditions and the votes cast for it. */
+async function forgetCasting(db: Db, characterId: string): Promise<void> {
+  await db.query("delete from audition_tapes where character_id = $1", [characterId]);
+  await db.query("delete from cast_auditions where character_id = $1", [characterId]);
+  await db.query("delete from audition_votes where character_id = $1", [characterId]);
+}
+
 /**
  * Deletes one of the user's characters. Mirrors account deletion for a single character: a character never
  * used in an episode is hard-deleted (cascading its soul, assets, relationships and proposals); one already
@@ -970,10 +978,13 @@ export async function deleteCharacter(db: Db, userId: string, characterId: strin
 
   // The soul is the sensitive personal data; remove it first either way.
   await db.query("delete from souls where character_id = $1", [characterId]);
+  const owned = (await db.query("select 1 from characters where id = $1 and owner_id = $2 and not is_house", [characterId, userId])).rows.length > 0;
+  // Its casting either way: the votes for it (no reference to cascade them), and for a tombstone its auditions (a post
+  // link of theirs) and its audition tapes (each clip's file goes with its row, media_file_gone).
+  if (owned) await forgetCasting(db, characterId);
   if (await inEpisode()) {
     // A tombstone keeps its public sheet for the episodes it aired in, but nothing it privately learned.
-    const owned = await db.query("select 1 from characters where id = $1 and owner_id = $2 and not is_house", [characterId, userId]);
-    if (owned.rows.length) await forgetEverything(db, [characterId]);
+    if (owned) await forgetEverything(db, [characterId]);
     const { rows } = await db.query<{ id: string }>(
       // Closed to dates too: a retired character must leave everyone's swipe deck (#260). Private: its name only.
       "update characters set owner_id = $3, open_to_dates = false, visibility = 'private' where id = $1 and owner_id = $2 and not is_house returning id",
@@ -1087,7 +1098,8 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from reports_reviewed where reporter_id = $1", [userId]);
   // Both ways: the blocks they made, and the ones made against them (there is nobody left to block).
   await run("delete from blocks where blocker_id = $1 or blocked_id = $1", [userId]);
-  await run("delete from orders where user_id = $1", [userId]);
+  // Payment records are kept as tax rules ask (the privacy notice), unlinked: our ids, the sku, amounts and dates, nothing more.
+  await run("update orders set user_id = null where user_id = $1", [userId]);
   await run("delete from badges where user_id = $1", [userId]);
   await run("delete from free_episode_usage where user_id = $1", [userId]);
   await run("delete from pack_episode_usage where user_id = $1", [userId]);
@@ -1141,6 +1153,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   // A complaint or takedown request stays as the record of what was reported and what we did; who sent it doesn't.
   await run("update content_reports set reporter_id = null, contact_email = null where reporter_id = $1", [userId]);
   await deleteTheRest(db, userId);
+  await unlinkEndedPlans(db, new Date(), userId);
   await run("delete from profiles where user_id = $1", [userId]);
   await deleteAfterDarkData(db, userId);
   await run("delete from accounts where user_id = $1", [userId]);
@@ -1202,6 +1215,8 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("delete from owner_activity where user_id = $1");
   await run("delete from away_reports where owner_id = $1");
   await run("delete from analytics_events where user_id = $1");
+  // A flag for saying they're under 18 (lib/minor-flags.ts): an admin's Confirm runs this very delete.
+  await run("delete from minor_flags where user_id = $1");
   // Admin goes with the account: a deleted admin's id must not still open the admin tools.
   await run("delete from admins where user_id = $1");
   // The operator pass (built, off): the entitlement and its counter go; Stripe's events stay, unlinked, as After Dark's do.
@@ -1230,6 +1245,34 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("update social_people set created_by = null where created_by = $1");
   await run("update social_places set created_by = null where created_by = $1");
   await run("update social_place_members set created_by = null where created_by = $1");
+}
+
+/**
+ * A deleted account's plans (lib/paid-plans.ts). Given the account (deleteAccount), its plans are marked as a deleted
+ * account's; then every such plan that no longer renews (cancelled, lapsed, or past its date and grace) is unlinked: the
+ * user_id becomes a fresh id of no one and the email they paid with is cleared, and Stripe's events for it lose the id
+ * too. Its plan, status, dates and Stripe's subscription id stay, as the record of what was paid. A plan Stripe may still
+ * renew keeps both until it stops (the yearly reminder is owed): the daily job runs this with no account to catch it then.
+ */
+export async function unlinkEndedPlans(db: Db, now: Date = new Date(), userId?: string): Promise<number> {
+  if (userId) {
+    await db.query(`update plan_entitlements set account_deleted_at = coalesce(account_deleted_at, $2) where user_id = $1`, [userId, now.toISOString()]);
+    // An event that led to no plan of theirs (ignored, or for a plan since gone) has nothing to wait for.
+    await db.query(`update plan_events e set user_id = null where e.user_id = $1 and not exists (select 1 from plan_entitlements p where p.user_id = e.user_id and p.plan = e.plan)`, [userId]);
+  }
+  const ended = (
+    await db.query<{ user_id: string; plan: string }>(
+      `select user_id, plan from plan_entitlements
+        where account_deleted_at is not null and user_id not like 'deleted-plan:%'
+          and not (status = 'active' and (period_end is null or period_end > $1))`,
+      [new Date(now.getTime() - RENEWAL_GRACE_MS).toISOString()],
+    )
+  ).rows;
+  for (const p of ended) {
+    await db.query(`update plan_events set user_id = null where user_id = $1 and (plan = $2 or plan is null)`, [p.user_id, p.plan]);
+    await db.query(`update plan_entitlements set user_id = 'deleted-plan:' || gen_random_uuid(), email = null where user_id = $1 and plan = $2`, [p.user_id, p.plan]);
+  }
+  return ended.length;
 }
 
 /** Every After Dark table keyed to a person, and the column it's keyed by: dependents first. */

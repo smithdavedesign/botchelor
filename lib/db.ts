@@ -5713,6 +5713,24 @@ create table if not exists landing_counts (
   n integer not null default 0,
   primary key (day, source, path)
 );
+-- Someone who said they're under 18 in a companion chat, on the site or over MCP (lib/minor-flags.ts): their
+-- conversations are deleted when they say it, and the id waits here for an admin (/admin/reports) to confirm (the
+-- account and all its data are deleted) or clear the flag. While a row is here every companion chat of theirs is closed.
+create table if not exists minor_flags (
+  user_id text primary key,
+  surface text not null,
+  declared_at timestamptz not null default now()
+);
+-- The flags threads carried before the queue existed come into it once (their conversations wait for the admin).
+insert into minor_flags (user_id, surface, declared_at)
+  select user_id, 'companion', min(minor_declared_at) from companion_threads where minor_declared_at is not null group by user_id
+  on conflict (user_id) do nothing;
+-- A payment record is kept after an account is deleted, as tax rules ask, with nothing in it that points at the person
+-- (lib/account.ts): its user_id is cleared.
+alter table orders alter column user_id drop not null;
+-- When the account a plan belongs to was deleted while Stripe could still renew it: once the plan stops renewing, its
+-- row is unlinked (lib/account.ts unlinkEndedPlans), its dates kept.
+alter table plan_entitlements add column if not exists account_deleted_at timestamptz;
 `;
 
 /**

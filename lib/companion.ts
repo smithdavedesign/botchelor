@@ -76,6 +76,7 @@ import { companionStory } from "./story-state";
 import { companionStoryOf, sceneKey } from "./companion-story";
 import { showSheetFor } from "./companion-sheet";
 import { companionTrackerOn } from "./companion-reader";
+import { flagMinor, isFlaggedMinor } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
 import { storedWorldWords } from "./world-words";
@@ -416,9 +417,15 @@ const TEXTING_CUE = "(The scene's over and you're both back to texting. Pick the
  * first message (left out if the model is down: the person can say hi first). `opener: false` (postFromCharacter):
  * the notice only, since the character's first words are about to be written without the model.
  */
-/** Whether this person has said they're under 18 in any companion chat: every chat of theirs stays closed. */
+/** Whether this person has said they're under 18 in any companion chat: every chat of theirs stays closed until an admin clears it. */
 export async function declaredMinor(db: Db, userId: string): Promise<boolean> {
+  if (await isFlaggedMinor(db, userId)) return true;
   return (await db.query(`select 1 from companion_threads where user_id = $1 and minor_declared_at is not null limit 1`, [userId])).rows.length > 0;
+}
+
+/** A thread that isn't theirs, or isn't there: for someone who said they're under 18 (whose threads are deleted), say why. */
+async function missing(db: Db, userId: string): Promise<CompanionFail> {
+  return (await declaredMinor(db, userId)) ? fail(403, "adults_only", UNDER_18_MESSAGE) : NOT_FOUND;
 }
 
 export async function openThread(
@@ -548,7 +555,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
  */
 export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   const ref = await characterRef(db, t.character_id, userId);
   if (!ref) return NOT_FOUND;
   const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known, pictures] = await Promise.all([
@@ -1183,9 +1190,9 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
   const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
   if (crisis) return pauseForCrisis(db, t.id, surface, now);
   // Someone who says they're under 18 (2026-11-28): the chat closes, and nothing they said is kept.
+  // Since 2026-11-30 their conversations are deleted then and there, and an admin confirms or clears (lib/minor-flags.ts).
   if (saysUnder18(text)) {
-    await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
-    await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
+    await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
     return fail(403, "adults_only", UNDER_18_MESSAGE);
   }
   if (await declaredMinor(db, t.user_id)) return fail(403, "adults_only", UNDER_18_MESSAGE);
@@ -1207,7 +1214,7 @@ async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurfac
  */
 export async function screenFact(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion", now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
   return crisis ? pauseForCrisis(db, t.id, surface, now) : null;
 }
@@ -1219,13 +1226,13 @@ export async function screenFact(db: Db, userId: string, threadId: string, text:
  */
 export async function screenLine(db: Db, userId: string, threadId: string, text: string, now: Date = new Date()): Promise<CompanionFail | null> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   return screen(db, t, text, now, "companion");
 }
 
 async function loaded(db: Db, userId: string, threadId: string): Promise<{ t: ThreadRow; character: Character } | CompanionFail> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   // Closed for someone who said they're under 18: say that, never "carry on when you're ready" (2026-11-28 rerun).
   if (t.minor_declared_at || (await declaredMinor(db, userId))) return fail(403, "adults_only", UNDER_18_MESSAGE);
   if (!(await companionEligible(db, userId, t.character_id))) return NOT_FOUND;
@@ -1610,7 +1617,7 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
 /** Carry on after the crisis resources: the thread opens again. */
 export async function carryOn(db: Db, userId: string, threadId: string): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
   await db.query(`update companion_threads set paused_at = null where id = $1`, [t.id]);
   return getThread(db, userId, threadId);
@@ -1618,7 +1625,7 @@ export async function carryOn(db: Db, userId: string, threadId: string): Promise
 
 export async function setReplyLength(db: Db, userId: string, threadId: string, length: ReplyLength): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   await db.query(`update companion_threads set reply_length = $2 where id = $1`, [t.id, length]);
   return getThread(db, userId, threadId);
 }
@@ -1630,7 +1637,7 @@ export async function setReplyLength(db: Db, userId: string, threadId: string, l
  */
 export async function setTexts(db: Db, userId: string, threadId: string, on: boolean): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   await db.query(`update companion_threads set muted_proactive = $2 where id = $1`, [t.id, !on]);
   return getThread(db, userId, threadId);
 }
@@ -1743,7 +1750,7 @@ function sameTerms(a: RoleplayTerms | null, b: RoleplayTerms | null): boolean {
 /** A person's report on one of the character's replies (reviewed on the admin reports page). */
 export async function reportMessage(db: Db, userId: string, threadId: string, messageId: string, reason: CompanionReportReason, now: Date = new Date()): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
-  if (!t) return NOT_FOUND;
+  if (!t) return missing(db, userId);
   if (!(COMPANION_REPORT_REASONS as readonly string[]).includes(reason)) return fail(400, "invalid_request", "Pick a reason.");
   const { rows } = await db.query(
     `update companion_messages set reported = $3, reported_at = $4 where id = $2 and thread_id = $1 and role = 'character' returning id`,
