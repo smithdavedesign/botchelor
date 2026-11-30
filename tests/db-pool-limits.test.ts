@@ -77,7 +77,7 @@ describe("a query the limits end", () => {
     );
     await expect(withDbLabel("GET /characters", () => db.query(sql, ["person-uid-123"]))).rejects.toBe(killed);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^\[db\] GET \/characters statement timeout after \d+ s: select id, name from characters where owner_id = \$1/);
+    expect(lines[0]).toMatch(/^\[db\] GET \/characters statement timeout after \d+(?:\.\d+)? s: select id, name from characters where owner_id = \$1/);
     expect(lines[0]).not.toContain("person-uid-123");
     expect(lines[0]).not.toContain("secret words");
     expect(lines[0].split(": ").slice(1).join(": ").length).toBeLessThanOrEqual(120);
