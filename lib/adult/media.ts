@@ -17,7 +17,7 @@
 import type { Character } from "../character";
 import type { Db } from "../db";
 import { ALL_HOUSE_CHARACTERS } from "../house";
-import { HOUSE_LOOK_VERSION } from "../art-style";
+import { HOUSE_LOOK_VERSION, styledPrompt } from "../art-style";
 import { afterDarkPortrait } from "../portraits";
 import { siteUrl } from "../site";
 import { afterDarkBase } from "../after-dark-host";
@@ -386,7 +386,7 @@ export function baselinePrompt(c: Character, viewer?: string | null, light = "na
   const [opener, worn] = outfit ? ["Uncensored adult photograph", `Wearing ${outfit}`] : ["Explicit, uncensored adult photograph", "Nude"];
   // The framing never changes (waist-up, facing the camera, the face clear): it's the face every later picture keeps.
   // Only the light does (lib/adult/rating-tags.ts PICTURE_PRESETS: "draw three to pick from").
-  return `${opener}, ${person(c, true, viewer, true)}. ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`;
+  return styledPrompt(`${opener}, ${person(c, true, viewer, true)}. ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`, [c]);
 }
 
 /** A picture the scene asked for, of one or both of them: what it shows first, then who, then where and what just happened. */
@@ -400,7 +400,7 @@ export function scenePrompt(a: Character, b: Character, of: "a" | "b" | "both", 
   // with a smug couple…").
   const situation = ctx?.situation ?? null;
   const setting = !ctx?.place ? (situation ?? "") : !situation ? ctx.place : situation.toLowerCase().startsWith(ctx.place.toLowerCase()) ? situation : `${ctx.place}, ${situation}`;
-  return [
+  const prompt = [
     `${opener}: ${description.trim().replace(/\.$/, "")}.`,
     `${people[0].toUpperCase()}${people.slice(1)}.`,
     dress === "everyday" ? `${of === "both" ? "Both" : "They're"} dressed for going out, in everyday clothes${ctx?.publicPlace ? ", out in public" : ""}.` : "",
@@ -410,6 +410,7 @@ export function scenePrompt(a: Character, b: Character, of: "a" | "b" | "both", 
   ]
     .filter(Boolean)
     .join(" ");
+  return styledPrompt(prompt, of === "a" ? [a] : of === "b" ? [b] : [a, b]);
 }
 
 /** Whether the picture provider chosen in settings has its key saved (the explicit one: Venice, or Replicate). */
@@ -622,7 +623,7 @@ async function defaultPortraitEdit(db: Db): Promise<PortraitEdit | null> {
 
 /** A baseline's prompt as an edit of the portrait: the same person as Picture 1, as their baseline frames them. */
 export function baselineFromPortraitPrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}`;
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}`, [c]);
 }
 
 /** The baseline edited from the show portrait at `url`, held to the same lines, limits and output check as any picture. */
@@ -651,8 +652,8 @@ async function baselineFromPortrait(db: Db, ownerId: string, c: Character, url: 
 /**
  * The show portrait a baseline starts from: a house character's file, else their newest approved pg portrait that a
  * model drew (never an uploaded one). Without the second, a people's or recast character's baseline was drawn from words,
- * a stranger (2026-11-04: Carson Vallis kept his pre-recast face in After Dark). Never a house-look one: After Dark only
- * draws photographs, so the house cast starts from their portrait before the 2.5D redraw (lib/portraits.ts).
+ * a stranger (2026-11-04: Carson Vallis kept his pre-recast face in After Dark). The fixed house cast start from their
+ * 2.5D house-look portrait since 2026-11-30 (lib/portraits.ts afterDarkPortrait).
  */
 export async function showPortrait(db: Db, c: Character): Promise<string | null> {
   const house = afterDarkPortrait(c.id);
@@ -682,8 +683,31 @@ async function portraitOrWords(db: Db, ownerId: string, c: Character, edit: Port
   return makePicture(db, ownerId, { prompt: baselinePrompt(c, ownerId, preset?.light), kind: "baseline", character_id: c.id, ...(preset ? { preset: preset.id } : {}) });
 }
 
+/**
+ * A viewer's copy of an earlier show portrait (the house cast's photograph before 2026-11-30, when After Dark moved them
+ * to their 2.5D house look: lib/portraits.ts afterDarkPortrait) is moved to the current one before a picture is drawn,
+ * with the face picked from it (lib/adult/portrait-face.ts ensurePortraitFace), so nights and Step in follow without a
+ * Studio visit. Only for a viewer who has such a copy: nothing is kept for anyone who never had one.
+ */
+async function refreshPortraitFace(db: Db, ownerId: string, c: Character): Promise<void> {
+  const portrait = await showPortrait(db, c);
+  if (!portrait) return;
+  const stale = await db
+    .query(
+      `select 1 from adult_images where owner_id = $1 and character_id = $2 and provider = 'portrait' and kind = 'baseline' and status = 'ready'
+          and superseded_by is null and from_portrait is distinct from $3 limit 1`,
+      [ownerId, c.id, portrait],
+    )
+    .catch(() => ({ rows: [] }));
+  if (!stale.rows.length) return;
+  await (await import("./portrait-face")).ensurePortraitFace(db, ownerId, c).catch((err) => {
+    console.log(JSON.stringify({ event: "after_dark_portrait_refresh_failed", detail: err instanceof Error ? err.message.slice(0, 200) : "error" }));
+  });
+}
+
 /** The character's baseline, making it the first time it's needed: from their show portrait when they have one (#1158). */
 export async function ensureBaseline(db: Db, ownerId: string, c: Character, edit?: PortraitEdit | null): Promise<Media | null> {
+  await refreshPortraitFace(db, ownerId, c);
   const have = (await db.query<{ id: string }>(`select id from adult_images where character_id = $1 and kind = 'baseline' and status = 'ready' limit 1`, [c.id])).rows[0];
   if (have) return null;
   return portraitOrWords(db, ownerId, c, edit);
@@ -766,7 +790,7 @@ export type FaceEdit = (prompt: string, faceId: string) => Promise<{ bytes: Buff
 
 /** A nude baseline's prompt as an edit of the face kept: the same person as Picture 1, the same framing, undressed. */
 export function nudeFromFacePrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`;
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`, [c]);
 }
 
 /** The nude baseline edited from `faceId`, held to the same lines, limits and output check as any picture. */

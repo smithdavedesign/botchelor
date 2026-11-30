@@ -2,7 +2,10 @@
 # budget in lib/language-check.ts, lib/money/earnings.ts recordPayout), run against a real Postgres with many connections
 # firing together. The main suite runs on PGlite, which has one connection, so a race test there passes whether or not
 # the code is safe. A throwaway Postgres in a service container (trust auth, no password); the suite builds the app's
-# schema there itself (lib/db.ts ensureSchema). Under a minute. Not one of main's required checks.
+# schema there itself (lib/db.ts ensureSchema). Before it, scripts/schema-upgrade-check.mjs applies the base commit's
+# schema, seeds rows in every table and applies this commit's on top, so a unique index, NOT NULL or CHECK that existing
+# rows break fails here and not at production's boot. A minute or two in all. One of main's required checks; a failure on
+# a push to main opens (or adds to) the "Main is red" issue, like ci.yml's main-red job.
 name: PG races
 
 on:
@@ -37,10 +40,40 @@ jobs:
     env:
       PG_RACE_URL: postgres://postgres@localhost:5432/postgres
     steps:
+      # Two commits deep: HEAD^1 is the base the schema upgrade starts from (a pull request's target branch, as its merge
+      # commit's first parent; on a push to main, the commit before).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:pg
+      - id: install
+        run: npm ci --no-audit --no-fund
+      - name: Schema upgrade over existing rows
+        run: |
+          node scripts/schema-upgrade-check.mjs HEAD^1
+      # The races run even when the upgrade check failed, so one run reports both.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:pg
+
+  # A red main reaches someone (as ci.yml's main-red): every push to main deploys whatever this job says.
+  pg-races-red:
+    needs: [pg-races]
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(printf 'The PG race suite or the schema upgrade check failed on main at %s (%s).\n\nRun: %s/%s/actions/runs/%s\n\nThis commit is deployed already: check the live site, then fix or revert.\n' \
+            "${GITHUB_SHA:0:7}" "$(git log -1 --format=%s 2>/dev/null || echo push)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          bash .github/scripts/alert-issue.sh open "Main is red" "$body"

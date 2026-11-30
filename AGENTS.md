@@ -22,10 +22,10 @@ off, abuse, takedowns, data breaches, payments, a full database pool). Dated sec
   encrypted values; read one into a variable inside the command and never print it.
 - **Every merge to `main` deploys both apps** (about six minutes) and restarts each one's single instance. Run
   `npm run gate` before a pull request; merge only when every CI check is green (typecheck, four test shards, build,
-  e2e). Never force-push, rewrite history or delete a branch; if `main` moved, merge it in.
+  e2e, pg-races). Never force-push, rewrite history or delete a branch; if `main` moved, merge it in.
 - **Merge only in the merge windows:** the first 20 minutes of 01, 05, 09, 13, 17 and 21 UTC, so a day's merges cost a
   few restarts of the one-instance show. Merge through the Mac's helper `bz-merge-when-green.sh <pr> <head-sha>`
-  (`~/.claude/botchelor-bin/`), run in the background: it waits for all 7 required checks to be green and for the next
+  (`~/.claude/botchelor-bin/`), run in the background: it waits for all 8 required checks to be green and for the next
   window, then merges that commit. `BZ_MERGE_NOW=1` merges at once, for an urgent fix only. Never a bare `gh pr merge`.
 - **Tests run with one worker** on a shared Mac (`npx vitest run --maxWorkers=1`). Never run `prettier`: the repo has
   no config for it and it rewraps whole files.

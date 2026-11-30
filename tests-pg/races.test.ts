@@ -11,6 +11,9 @@ import { startTip } from "@/lib/money/tips";
 import { grantOrder } from "@/lib/payments";
 
 const URL = process.env.PG_RACE_URL;
+// Locally the suite skips itself without a database; in CI (GitHub sets CI=true) a missing URL would turn every test
+// into a skip and the job green, so it fails instead.
+if (process.env.CI && !URL) throw new Error("PG_RACE_URL is unset: the race suite needs a Postgres (.github/workflows/pg-races.yml)");
 /** How many requests land at once, each on a connection of its own. */
 const PARALLEL = 16;
 /** Rounds per race: one round can go the safe way by luck; a dozen in a row with a bug in the code don't. */

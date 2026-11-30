@@ -97,12 +97,15 @@ export async function baseImageChanged(db: Db, characterId: string): Promise<boo
 }
 
 /** What an admin sees waiting: characters without a pass that are, or want to be, in After Dark. */
-export type BaseAgeWaiting = { id: string; name: string; ok: boolean | null; by: string | null; held: boolean; portrait: string | null };
+export type BaseAgeWaiting = { id: string; name: string; age: number | null; bio: string | null; ok: boolean | null; by: string | null; held: boolean; portrait: string | null };
 
 export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaiting[]> {
   const { rows } = await db.query<BaseAgeWaiting>(
-    `select c.id, c.name, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
-            ${currentPortraitSql("c")} as portrait
+    `select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
+            -- The newest approved portrait the asset route can serve: a PG one first (anyone sees it), else an adult one (an
+            -- admin with an 18+ session does). A newer adult one came up blank on this page (David, 2026-11-30: "can't see a few").
+            (select a.id from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.url is not null
+              order by (a.content_rating = 'pg') desc, a.created_at desc limit 1) as portrait
        from characters c
       where not c.is_house and not ${baseAgeHoldsSql("c")}
         and (c.age_hold or c.base_age_ok = false or exists (select 1 from adult_switch_checks k where k.character_id = c.id))

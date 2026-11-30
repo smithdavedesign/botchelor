@@ -8,11 +8,15 @@
  * The rules, in words, are /casting/rules (app/casting/rules/page.tsx reads this file). In short:
  *  - **In the running:** an audition the producers shortlisted, with a tape that came through and a post link, of a
  *    character still public and still its owner's.
- *  - **Who wins:** the most votes when voting closes (the season's start); on a tie, the audition entered first.
+ *  - **Which votes count:** only signed-in accounts', and one an address a season (audition_votes.visitor_key, the
+ *    hashed address: the first account to vote from it). Guests can vote, and their votes help pick the cast, but a
+ *    fresh cookie costs nothing to make, so they never decide the prize.
+ *  - **Who wins:** the most of those votes when voting closes (the season's start); on a tie, the audition entered first.
  *  - **Decided once,** when the season's cast is picked (lib/season-cast.ts ensureSeasonCast), and kept in
- *    `casting_prizes`: the owner hears by notification and claims it by email; an admin marks it paid.
+ *    `casting_prizes`, held: an admin looks at the votes (POST /api/admin/casting-prize "confirm") before the owner is
+ *    told. The owner then hears by notification and claims it by email; an admin marks it paid.
  *  - Entering is free, a purchase changes nothing (tokens buy takes, never votes), and "nobody can buy the outcome" holds:
- *    the prize follows the votes, and the votes never change a date.
+ *    the prize follows the votes that count, an admin looks at them before anyone is told, and the votes never change a date.
  *
  * A post made to enter a contest has to say so (the FTC's endorsement guides), so the caption the tape panel hands out
  * carries #contest (lib/audition-tape-read.ts tapeCaption).
@@ -60,7 +64,12 @@ export function postUrlOf(raw: string): { ok: true; url: string } | { ok: false;
 export type PrizeStanding = {
   character_id: string;
   name: string;
+  /** The votes that count for the prize: signed-in accounts', one an address. */
   votes: number;
+  /** Every vote it has, guests' included (what the casting page shows, and what picks the cast). */
+  all_votes: number;
+  /** How many of all_votes are guests'. */
+  guest_votes: number;
   shortlisted: boolean;
   has_tape: boolean;
   post_url: string | null;
@@ -70,9 +79,18 @@ export type PrizeStanding = {
 
 /** A season's auditions as the prize sees them, the ones that can win first, then by votes, then by who entered first. */
 export async function prizeStandings(db: Db, season: string): Promise<PrizeStanding[]> {
+  // One vote an address: of the accounts' votes from one address, the one cast first stands (wherever it points now).
   const { rows } = await db.query<Omit<PrizeStanding, "eligible">>(
-    `select a.character_id, c.name,
-            (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes,
+    `with prize_votes as (
+       select distinct on (coalesce(v.visitor_key, 'voter:' || v.voter_id)) v.character_id
+         from audition_votes v
+        where v.season_id = $1 and v.account
+        order by coalesce(v.visitor_key, 'voter:' || v.voter_id), v.created_at, v.voter_id
+     )
+     select a.character_id, c.name,
+            (select count(*)::int from prize_votes p where p.character_id = a.character_id) as votes,
+            (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as all_votes,
+            (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id and not v.account) as guest_votes,
             a.status = 'approved' as shortlisted,
             exists (select 1 from audition_tapes t where t.character_id = a.character_id and t.status = 'ready') as has_tape,
             a.post_url
@@ -86,23 +104,34 @@ export async function prizeStandings(db: Db, season: string): Promise<PrizeStand
   return all.sort((x, y) => Number(y.eligible) - Number(x.eligible) || y.votes - x.votes);
 }
 
-export type PrizeResult = { season_id: string; usd: number; character_id: string | null; name: string | null; votes: number; decided_at: string; paid_at: string | null };
+export type PrizeResult = {
+  season_id: string;
+  usd: number;
+  character_id: string | null;
+  name: string | null;
+  votes: number;
+  decided_at: string;
+  /** When an admin released the result (and the winner was told); null while it's held for that look. */
+  confirmed_at: string | null;
+  paid_at: string | null;
+};
 
 /** A season's prize as it was decided, or null when it hasn't been (or the season has none). */
 export async function prizeResult(db: Db, season: string): Promise<PrizeResult | null> {
   const r = (
-    await db.query<{ season_id: string; usd: number; character_id: string | null; name: string | null; votes: number; decided_at: Date; paid_at: Date | null }>(
-      `select p.season_id, p.usd, p.character_id, c.name, p.votes, p.decided_at, p.paid_at from casting_prizes p left join characters c on c.id = p.character_id where p.season_id = $1`,
+    await db.query<{ season_id: string; usd: number; character_id: string | null; name: string | null; votes: number; decided_at: Date; confirmed_at: Date | null; paid_at: Date | null }>(
+      `select p.season_id, p.usd, p.character_id, c.name, p.votes, p.decided_at, p.confirmed_at, p.paid_at from casting_prizes p left join characters c on c.id = p.character_id where p.season_id = $1`,
       [season],
     )
   ).rows[0];
-  return r ? { ...r, usd: Number(r.usd), decided_at: new Date(r.decided_at).toISOString(), paid_at: r.paid_at ? new Date(r.paid_at).toISOString() : null } : null;
+  const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
+  return r ? { ...r, usd: Number(r.usd), decided_at: new Date(r.decided_at).toISOString(), confirmed_at: iso(r.confirmed_at), paid_at: iso(r.paid_at) } : null;
 }
 
 /**
- * Decides a season's prize, once: the audition that can win with the most votes (nobody, when none can). The winner's
- * owner is told how to claim it. Called when the season's cast is picked, so voting has closed; calling it again
- * changes nothing. Null when the season has no prize.
+ * Decides a season's prize, once: the audition that can win with the most votes that count (nobody, when none can). The
+ * result is held: nobody is told until an admin confirms it (confirmCastingPrize). Called when the season's cast is
+ * picked, so voting has closed; calling it again changes nothing. Null when the season has no prize.
  */
 export async function settleCastingPrize(db: Db, season: string, env: Record<string, string | undefined> = process.env): Promise<PrizeResult | null> {
   const prize = castingPrize(season);
@@ -114,20 +143,59 @@ export async function settleCastingPrize(db: Db, season: string, env: Record<str
     winner?.votes ?? 0,
     prize.usd,
   ]);
+  // The house hears there's a result waiting for its look (best effort; the admin route lists it either way).
   if (first.rows.length && winner) {
-    const owner = (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1`, [winner.character_id])).rows[0]?.owner_id;
-    const contact = env.CONTACT_EMAIL?.trim() || "the address on the contact page";
-    await notify(db, owner, {
-      kind: "audition",
-      title: `🏆 ${winner.name} won the ${seasonLabel(season)} casting prize`,
-      body: `$${prize.usd} for the most-voted audition tape. To claim it, write to ${contact} from your account's email within ${PRIZE_CLAIM_DAYS} days.`,
-      link: "/casting/rules",
-    });
+    const { postHouseAlert } = await import("./content-reports");
+    await postHouseAlert(`Casting prize for ${seasonLabel(season)} decided, held for a look: ${winner.name}, ${winner.votes} counted votes. Confirm it with POST /api/admin/casting-prize.`, env).catch(() => false);
   }
   return prizeResult(db, season);
 }
 
-/** An admin marks a season's prize paid (once the winner has claimed it and been sent it). False when there is none to mark. */
+export type ConfirmResult = { ok: true; result: PrizeResult } | { ok: false; error: "not_decided" | "already_confirmed" | "not_eligible" };
+
+/**
+ * An admin releases a held prize after looking at its votes (GET /api/admin/casting-prize: each audition's counted, all
+ * and guest votes). `characterId` names a different winner when the look found votes that shouldn't stand; it has to be
+ * an audition that can win. The winner's owner is told how to claim it, once.
+ */
+export async function confirmCastingPrize(
+  db: Db,
+  season: string,
+  characterId: string | null = null,
+  env: Record<string, string | undefined> = process.env,
+): Promise<ConfirmResult> {
+  const held = await prizeResult(db, season);
+  if (!held) return { ok: false, error: "not_decided" };
+  if (held.confirmed_at) return { ok: false, error: "already_confirmed" };
+  let pick: { character_id: string | null; votes: number } = { character_id: held.character_id, votes: held.votes };
+  if (characterId && characterId !== held.character_id) {
+    const s = (await prizeStandings(db, season)).find((x) => x.character_id === characterId && x.eligible);
+    if (!s) return { ok: false, error: "not_eligible" };
+    pick = { character_id: s.character_id, votes: s.votes };
+  }
+  const released = await db.query(`update casting_prizes set confirmed_at = now(), character_id = $2, votes = $3 where season_id = $1 and confirmed_at is null returning season_id`, [
+    season,
+    pick.character_id,
+    pick.votes,
+  ]);
+  if (!released.rows.length) return { ok: false, error: "already_confirmed" };
+  const result = (await prizeResult(db, season))!;
+  if (result.character_id) {
+    const owner = (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1`, [result.character_id])).rows[0]?.owner_id;
+    const contact = env.CONTACT_EMAIL?.trim() || "the address on the contact page";
+    await notify(db, owner, {
+      kind: "audition",
+      title: `🏆 ${result.name} won the ${seasonLabel(season)} casting prize`,
+      body: `$${result.usd} for the most-voted audition tape. To claim it, write to ${contact} from your account's email within ${PRIZE_CLAIM_DAYS} days.`,
+      link: "/casting/rules",
+    });
+  }
+  return { ok: true, result };
+}
+
+/** An admin marks a season's prize paid (once it's confirmed, and its winner has claimed it and been sent it). False when there is none to mark. */
 export async function markPrizePaid(db: Db, season: string): Promise<boolean> {
-  return (await db.query(`update casting_prizes set paid_at = now() where season_id = $1 and character_id is not null and paid_at is null returning season_id`, [season])).rows.length > 0;
+  return (
+    await db.query(`update casting_prizes set paid_at = now() where season_id = $1 and character_id is not null and confirmed_at is not null and paid_at is null returning season_id`, [season])
+  ).rows.length > 0;
 }

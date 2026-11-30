@@ -399,7 +399,7 @@ describe("who is sent the text (lib/locked-picture-texts.ts lockedPictureAired)"
     expect((await lockedPictureAired(t.db, inn.ep, { now: NOW })).sent).toBe(1);
   });
 
-  it("never about a night that could not open for them: another person's character, or one drawn in anime", async () => {
+  it("never about a night that could not open for them (another person's character); one drawn in anime can (any style, 2026-11-30)", async () => {
     await person("p-a");
     await person("p-b");
     const a = await character("Ana Vale", "p-a");
@@ -410,7 +410,7 @@ describe("who is sent the text (lib/locked-picture-texts.ts lockedPictureAired)"
     await person("p-anime");
     const drawn = await character("Kiko Vale", "p-anime", { anime: true });
     await optIn("th-anime", "p-anime", drawn);
-    expect((await lockedPictureAired(t.db, await date(drawn, H0.id, { overnight: true }), { now: NOW })).sent).toBe(0);
+    expect((await lockedPictureAired(t.db, await date(drawn, H0.id, { overnight: true }), { now: NOW })).sent).toBe(1);
     // Both theirs: it could.
     const a2 = await character("Ada Vale", "p-a");
     expect((await lockedPictureAired(t.db, await date(a, a2, { overnight: true }), { now: NOW })).sent).toBe(1);

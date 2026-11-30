@@ -118,5 +118,17 @@ describe("the base image's over-18 flag", () => {
     await accept(req("POST", { character_id: d.id, accept: true }));
     expect((await t.db.query(`select age_hold, base_age_ok from characters where id = $1`, [d.id])).rows[0]).toEqual({ age_hold: false, base_age_ok: true });
     expect((await GET(new Request(`${BASE_URL}/api/admin/after-dark/base-age`))).status).toBe(403);
+
+    // The card's picture is the PG portrait anyone can load, not a newer adult one (the asset route sends that to the
+    // show's host, where the 18+ session isn't, so it came up blank).
+    const e = await agentCharacter("Lior Caddick");
+    const shown = (await call({ action: "catalog_portrait", character_id: e.id, image: await webp(), source: "f.webp" }).then((r) => r.json())).asset_id;
+    await t.db.query(
+      `insert into character_assets (id, character_id, kind, source_type, source_model, review_status, content_rating, url, created_at)
+       values (gen_random_uuid(), $1, 'portrait', 'generated', 'test', 'approved', 'nsfw', 'data:image/jpeg;base64,AAAA', now() + interval '1 minute')`,
+      [e.id],
+    );
+    const card = (await (await GET(req("GET"))).json()).waiting.find((w: { id: string }) => w.id === e.id);
+    expect(card).toMatchObject({ portrait: shown, name: "Lior Caddick" });
   });
 });

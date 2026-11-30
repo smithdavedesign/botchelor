@@ -75,6 +75,13 @@ export const houseBotSql = (agentSql: string): string => everySession(agentSql, 
 /** SQL: true when the agent in `agentSql` is a house-run bot (false for a person, or an agent with no session). */
 export const isHouseBotSql = (agentSql: string): string => `coalesce(${houseBotSql(agentSql)}, false)`;
 
+/** Whether an agent identity is the show's own cast script, so what it makes are Botchelor originals (originalSql). */
+export async function isOriginalAgent(db: Db, agentId: string | null | undefined): Promise<boolean> {
+  if (!agentId) return false;
+  const { rows } = await db.query<{ original: boolean | null }>(`select coalesce(${originalSql("$1")}, false) as original`, [agentId]);
+  return rows[0]?.original === true;
+}
+
 /** Whether an agent identity is one of the show's own scripts. */
 export async function isHouseBotAgent(db: Db, agentId: string | null | undefined): Promise<boolean> {
   if (!agentId) return false;

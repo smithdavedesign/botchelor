@@ -271,16 +271,28 @@ export async function reviewAudition(db: Db, characterId: string, verdict: "appr
 
 export type VoteResult = { ok: true; character_id: string } | { ok: false; status: number; error: string; message: string };
 
-/** A viewer's vote for one audition this season (a second vote moves it). Not for your own character. */
-export async function voteAudition(db: Db, voterId: string, characterId: string, now: Date = new Date()): Promise<VoteResult> {
+/**
+ * A viewer's vote for one audition this season (a second vote moves it). Not for your own character. `from` says who
+ * cast it: a signed-in account or a guest, and the hashed address it came from (lib/limits.ts visitorKey). Every vote
+ * counts toward the cast; only an account's counts toward the casting prize, once an address (lib/casting-prize.ts).
+ */
+export async function voteAudition(
+  db: Db,
+  voterId: string,
+  characterId: string,
+  now: Date = new Date(),
+  from: { account: boolean; visitorKey: string | null } = { account: false, visitorKey: null },
+): Promise<VoteResult> {
   const season = auditionSeasonId(now);
   const a = (await db.query<{ owner_id: string }>(`select owner_id from cast_auditions where season_id = $1 and character_id = $2 and status in ('open', 'approved')`, [season, characterId])).rows[0];
   if (!a) return { ok: false, status: 404, error: "not_auditioning", message: "That character isn't auditioning this month." };
   if (a.owner_id === voterId) return { ok: false, status: 409, error: "own_character", message: "You can't vote for your own character: share the page instead." };
   await db.query(
-    `insert into audition_votes (season_id, voter_id, character_id) values ($1, $2, $3)
-     on conflict (season_id, voter_id) do update set character_id = excluded.character_id, updated_at = now()`,
-    [season, voterId, characterId],
+    `insert into audition_votes (season_id, voter_id, character_id, account, visitor_key) values ($1, $2, $3, $4, $5)
+     on conflict (season_id, voter_id) do update
+       set character_id = excluded.character_id, updated_at = now(),
+           account = audition_votes.account or excluded.account, visitor_key = coalesce(audition_votes.visitor_key, excluded.visitor_key)`,
+    [season, voterId, characterId, from.account, from.visitorKey],
   );
   return { ok: true, character_id: characterId };
 }

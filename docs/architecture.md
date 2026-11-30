@@ -270,7 +270,11 @@ Secrets come from the keychain, never from a file in the repo.
 
 | Layer | Command | What it proves |
 | --- | --- | --- |
-| Unit + integration | `npm test` (vitest) | the engine, the rules, the filter, and most API routes (344 of the 375 route files under `app/api` are imported by a test, 2026-11-28) against a real in-memory Postgres (PGlite) with a scripted model and a forced engine |
+| Unit + integration | `npm test` (vitest) | the engine, the rules, the filter, and most API routes against a real in-memory Postgres (PGlite) with a scripted model and a forced engine |
+| Untested routes | `npm run routes:untested`; the ratchet `tests/untested-routes.test.ts` | the list of route files no test imports or names by URL never grows (`tests/untested-routes-baseline.json`): a new route comes with a test |
+| Route guards | `tests/admin-job-routes-guard.test.ts` (in `npm test`) | every admin and job route refuses outsiders: each method, called with no identity, a non-admin, an unsigned cookie or wrong keys, answers 401, 403 or 404 and changes no rows |
+| Races | `npm run test:pg` with `PG_RACE_URL` (`.github/workflows/pg-races.yml`) | the caps two requests at once could slip past hold on a real Postgres with many connections, which PGlite's single connection can't show |
+| Live site | `.github/workflows/smoke-live.yml` (`scripts/smoke-live.mjs`) | real pages on both hosts answer and the Stripe webhooks refuse an unsigned call, twice an hour and after each deploy; a failure opens a GitHub issue |
 | Type safety | `npm run typecheck` | — |
 | End to end | `npm run e2e` (Playwright, needs `CHROMIUM_PATH`) | the production build in a real browser: build a character, send a date, predict, air the finale, buy a pack through a signed webhook |
 | Demo data | `npm run seed` | a believable season, driven over HTTP exactly as the UI would |

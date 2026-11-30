@@ -95,6 +95,41 @@ const signingKeys = new Map();
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const amzDate = (ms: number) => new Date(ms).toISOString().replace(/[:-]|\.\d{3}/g, "");
 
+/**
+ * How long one read, write or delete may take, retries included: a store that stops answering mid-request (a socket
+ * left open, a stalled body) would otherwise hold the request, and the visitor behind it, for as long as the
+ * connection lives. A write gets longer, since a clip is ~10 MB. Past it the call throws, as when the store is down.
+ */
+export const STORE_TIMEOUT_MS = { get: 15_000, put: 60_000, remove: 15_000 } as const;
+let testTimeouts: Partial<Record<keyof typeof STORE_TIMEOUT_MS, number>> | null = null;
+export function setObjectStoreTimeoutsForTests(t: Partial<Record<keyof typeof STORE_TIMEOUT_MS, number>> | null): void {
+  testTimeouts = t;
+}
+
+/**
+ * Runs one store call under its deadline. The signal goes to fetch (so the socket is dropped and a body being read
+ * stops), and the race throws at the deadline even if the call ignores the signal.
+ */
+async function timed<T>(op: keyof typeof STORE_TIMEOUT_MS, key: string, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ms = testTimeouts?.[op] ?? STORE_TIMEOUT_MS[op];
+  const ctl = new AbortController();
+  const timedOut = new Error(`object store timed out on ${op} ${key} after ${Math.round(ms / 100) / 10} s`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort(timedOut);
+      reject(timedOut);
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(ctl.signal), deadline]);
+  } catch (err) {
+    throw ctl.signal.aborted ? timedOut : err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Throttled (503 SlowDown, 429) or briefly down: a couple more tries, a moment apart. */
 async function withRetry(send: () => Promise<Response>): Promise<Response> {
   let res = await send();
@@ -111,33 +146,38 @@ export function s3Store(cfg: StoreConfig): ObjectStore {
   const url = (key: string) => `${cfg.endpoint}/${encodeURIComponent(cfg.bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`;
   const send = async (key: string, init: RequestInit & { headers?: Record<string, string> }) => {
     const req = await aws.sign(url(key), init);
-    return doFetch(req.url, { method: req.method, headers: req.headers, body: init.body });
+    return doFetch(req.url, { method: req.method, headers: req.headers, body: init.body, signal: init.signal });
   };
   return {
     async put(key, bytes, mime) {
       // The payload's hash is signed, so the store refuses a body that arrived different from what we sent.
       const hash = sha256(bytes);
-      const res = await withRetry(() =>
-        send(key, {
-          method: "PUT",
-          body: new Uint8Array(bytes),
-          // x-amz-meta-ai-generated: the store sends it back as a header with the file, so a video or a voice read by a
-          // presigned link is marked AI-generated too (lib/ai-mark.ts; everything kept here was made by a model).
-          headers: { "content-type": mime, "cache-control": KEEP, "x-amz-content-sha256": hash, "x-amz-meta-sha256": hash, "x-amz-meta-ai-generated": "true" },
-        }),
-      );
-      if (!res.ok) throw new Error(`object store refused ${key} (${res.status}): ${(await res.text()).slice(0, 200)}`);
+      await timed("put", key, async (signal) => {
+        const res = await withRetry(() =>
+          send(key, {
+            method: "PUT",
+            body: new Uint8Array(bytes),
+            signal,
+            // x-amz-meta-ai-generated: the store sends it back as a header with the file, so a video or a voice read by a
+            // presigned link is marked AI-generated too (lib/ai-mark.ts; everything kept here was made by a model).
+            headers: { "content-type": mime, "cache-control": KEEP, "x-amz-content-sha256": hash, "x-amz-meta-sha256": hash, "x-amz-meta-ai-generated": "true" },
+          }),
+        );
+        if (!res.ok) throw new Error(`object store refused ${key} (${res.status}): ${(await res.text()).slice(0, 200)}`);
+      });
     },
-    async get(key) {
-      const res = await withRetry(() => send(key, { method: "GET" }));
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`object store couldn't read ${key} (${res.status})`);
-      return Buffer.from(await res.arrayBuffer());
-    },
-    async remove(key) {
-      const res = await withRetry(() => send(key, { method: "DELETE" }));
-      if (!res.ok && res.status !== 404) throw new Error(`object store couldn't delete ${key} (${res.status})`);
-    },
+    get: (key) =>
+      timed("get", key, async (signal) => {
+        const res = await withRetry(() => send(key, { method: "GET", signal }));
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`object store couldn't read ${key} (${res.status})`);
+        return Buffer.from(await res.arrayBuffer());
+      }),
+    remove: (key) =>
+      timed("remove", key, async (signal) => {
+        const res = await withRetry(() => send(key, { method: "DELETE", signal }));
+        if (!res.ok && res.status !== 404) throw new Error(`object store couldn't delete ${key} (${res.status})`);
+      }),
     async presign(key, now = Date.now(), opts = {}) {
       const start = Math.floor(now / LINK_WINDOW_MS) * LINK_WINDOW_MS;
       const u = new URL(url(key));
@@ -215,21 +255,25 @@ export function bunnyStore(cfg: BunnyConfig): ObjectStore {
   return {
     async put(key, bytes, mime) {
       // Bunny hashes what arrived and refuses it unless it matches this (SHA-256, upper-case hex).
-      const res = await withRetry(() =>
-        send(key, { method: "PUT", body: new Uint8Array(bytes), headers: { "content-type": mime, checksum: sha256(bytes).toUpperCase() } }),
-      );
-      if (!res.ok) throw new Error(`object store refused ${key} (${res.status}): ${(await res.text()).slice(0, 200)}`);
+      await timed("put", key, async (signal) => {
+        const res = await withRetry(() =>
+          send(key, { method: "PUT", body: new Uint8Array(bytes), signal, headers: { "content-type": mime, checksum: sha256(bytes).toUpperCase() } }),
+        );
+        if (!res.ok) throw new Error(`object store refused ${key} (${res.status}): ${(await res.text()).slice(0, 200)}`);
+      });
     },
-    async get(key) {
-      const res = await withRetry(() => send(key, { method: "GET" }));
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`object store couldn't read ${key} (${res.status})`);
-      return Buffer.from(await res.arrayBuffer());
-    },
-    async remove(key) {
-      const res = await withRetry(() => send(key, { method: "DELETE" }));
-      if (!res.ok && res.status !== 404) throw new Error(`object store couldn't delete ${key} (${res.status})`);
-    },
+    get: (key) =>
+      timed("get", key, async (signal) => {
+        const res = await withRetry(() => send(key, { method: "GET", signal }));
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`object store couldn't read ${key} (${res.status})`);
+        return Buffer.from(await res.arrayBuffer());
+      }),
+    remove: (key) =>
+      timed("remove", key, async (signal) => {
+        const res = await withRetry(() => send(key, { method: "DELETE", signal }));
+        if (!res.ok && res.status !== 404) throw new Error(`object store couldn't delete ${key} (${res.status})`);
+      }),
     async presign(key, now = Date.now()) {
       // As for S3: one link for the whole window (its expiry counted from the window's start), living two windows, but
       // the window is an hour (BUNNY_LINK_WINDOW_MS). The pull zone sets how long a browser keeps a file it has fetched

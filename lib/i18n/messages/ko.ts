@@ -2566,7 +2566,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 최다 득표 영상에 ${usd}",
     "Make a character and film its audition tape on its page. The first tape is free.": "캐릭터를 만들고 캐릭터 페이지에서 오디션 영상을 찍어 보세요. 첫 영상은 무료예요.",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "{month} 오디션에 지원하고, #BotchelorCasting #contest 를 붙여 영상을 공개된 곳에 올린 뒤, 게시물 링크를 캐릭터 페이지에 붙여 넣으세요.",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "{month} 시즌이 시작되는 {day}에 최종 후보 중 가장 많은 표를 받은 오디션이 우승해요.",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "{month} 시즌이 시작되는 {day}에 최종 후보 중 로그인한 계정에서 가장 많은 표를 받은 오디션이 우승해요.",
     "Free to enter, 18 and over.": "참가 무료, 18세 이상.",
     "Read the rules": "규칙 읽기",
     "{name} on camera": "카메라 앞의 {name}",

@@ -2566,7 +2566,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 {usd} $ pour la vidéo la plus votée",
     "Make a character and film its audition tape on its page. The first tape is free.": "Crée un personnage et tourne sa vidéo d'audition sur sa page. La première vidéo est gratuite.",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Présente-le à l'audition de {month}, publie la vidéo dans un endroit public avec #BotchelorCasting #contest, puis colle le lien de ta publication sur sa page.",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "L'audition présélectionnée qui a le plus de votes au début de {month}, le {day}, gagne.",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "L'audition présélectionnée qui a le plus de votes de comptes connectés au début de {month}, le {day}, gagne.",
     "Free to enter, 18 and over.": "Participation gratuite, à partir de 18 ans.",
     "Read the rules": "Lire le règlement",
     "{name} on camera": "{name} devant la caméra",

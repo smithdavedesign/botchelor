@@ -268,7 +268,7 @@ export async function remixOf(db: Db, v: ShowcaseViewer, postId: string): Promis
  */
 export async function unpublish(db: Db, viewer: string, postId: string): Promise<boolean> {
   // Off the signed-out pages' shared copies at once too (lib/shared-cache.ts).
-  clearSharedCache();
+  clearSharedCache({ hard: true });
   const admin = await isAdmin(db, viewer);
   const r = await db.query(
     `delete from showcase_posts p where p.id = $1 and (p.owner_id = $2 or exists (select 1 from showcase_consents s where s.post_id = p.id and s.owner_id = $2)) returning p.id`,

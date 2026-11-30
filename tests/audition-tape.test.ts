@@ -508,7 +508,7 @@ describe("the routes", () => {
     const whole = await file(making.id);
     expect(whole.status).toBe(200);
     expect(whole.headers.get("content-type")).toBe("video/mp4");
-    expect(whole.headers.get("cache-control")).toContain("immutable");
+    expect(whole.headers.get("cache-control")).toBe("public, max-age=3600");
     const bytes = Buffer.from(await whole.arrayBuffer());
     // The kept clip is a real video the size it was filmed at, with its sound, and no longer the model's own file (the banner is on it).
     expect(await videoInfo(bytes)).toMatchObject({ w: 240, h: 426, audio: true });

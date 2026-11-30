@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { tapeUrl } from "@/lib/audition-tape-shared";
 import type { ContentReportRow } from "@/lib/content-reports";
 import { CONTENT_REPORT_LABELS, type ContentReportDecision } from "@/lib/content-reports-shared";
 
 const when = (iso: string) => new Date(iso).toLocaleString();
-const STATUS_LABELS: Record<string, string> = { open: "Open", resolved: "Resolved", hidden: "Date hidden", dismissed: "Dismissed" };
+const STATUS_LABELS: Record<string, string> = { open: "Open", resolved: "Resolved", hidden: "Taken down", dismissed: "Dismissed" };
 
 /** Complaints and takedown requests from /report (lib/content-reports.ts), urgent and oldest first, with what to do. */
 export default function ContentReportsPanel() {
@@ -80,6 +81,12 @@ export default function ContentReportsPanel() {
                 · <Link href={`/episodes/${r.episode_id}`}>open the date</Link>
               </>
             )}
+            {r.tape_id && (
+              <>
+                {" "}
+                · <a href={tapeUrl(r.tape_id)} target="_blank" rel="noopener noreferrer">watch the tape</a>
+              </>
+            )}
           </p>
           {r.details && <p className="small" style={{ whiteSpace: "pre-wrap" }}>{r.details}</p>}
           <p className="muted small">
@@ -100,8 +107,8 @@ export default function ContentReportsPanel() {
             <button type="button" className="secondary small" disabled={busy === r.id} onClick={() => void decide(r.id, "resolved")}>
               Resolve
             </button>
-            <button type="button" className="small" disabled={busy === r.id || !r.episode_id} onClick={() => void decide(r.id, "hidden")}>
-              Hide the date
+            <button type="button" className="small" disabled={busy === r.id || (!r.episode_id && !r.tape_id)} onClick={() => void decide(r.id, "hidden")}>
+              {r.tape_id && !r.episode_id ? "Take the tape down" : "Hide the date"}
             </button>
             <button type="button" className="secondary small" disabled={busy === r.id} onClick={() => void decide(r.id, "dismissed")}>
               Dismiss

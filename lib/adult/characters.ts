@@ -6,11 +6,12 @@
  * along; never another person's character, which would put it in explicit scenes without its owner. One person's
  * switches never change anyone else's after dark.
  *
- * Never a character drawn in anime or 2.5D (lib/art-style.ts): After Dark draws photographs, and one made in a drawn
- * style on purpose is never drawn as a real-looking person (David, 2026-11-13). Their switch stays off and says why.
- * Drawn styles stay out until the PRD's phase 8 gates are met (docs/PRDs/styles-and-storylines.md).
+ * Any art style (David, 2026-11-30: "I want any style to be open in after dark"; anime and 2.5D were kept out from
+ * 2026-11-13). A drawn character is drawn in their own style, never as a real-looking person (lib/art-style.ts
+ * drawnStyleLine), and the same age checks hold every style: the switch-on check, the base-age flag, and the output
+ * check's age question on every picture.
  */
-import { artStyleFrom, artStyleSql, DRAWN_IN, isDrawnStyle, notDrawnSql, type DrawnStyle } from "../art-style";
+import { artStyleFrom, artStyleSql, isDrawnStyle, type DrawnStyle } from "../art-style";
 import type { Db } from "../db";
 import { baseAgeHoldsSql } from "./base-age";
 import { sheetRefusal } from "../franchises";
@@ -19,8 +20,8 @@ import { HOUSE_CHARACTERS } from "../house";
 import { lastSeasonOn, seasonCastIds, seasonMonth } from "../season-cast";
 
 /**
- * `always`: a house character, always in (no switch). `drawn`: the style they're drawn in when it isn't a photograph,
- * which keeps them out (null: photographed).
+ * `always`: a house character, always in (no switch). `drawn`: the style they're drawn in when it isn't a photograph
+ * (null: photographed). It no longer keeps them out (2026-11-30).
  */
 export type Switchable = { id: string; name: string; house: boolean; portrait: string | null; on: boolean; always: boolean; drawn: DrawnStyle | null };
 
@@ -31,17 +32,6 @@ export type Switchable = { id: string; name: string; house: boolean; portrait: s
  */
 export function afterDarkHouseIds(now: Date = new Date()): string[] {
   return [...new Set([...seasonCastIds(now), ...HOUSE_CHARACTERS.map((c) => c.id)])];
-}
-
-/** Why a drawn character's switch stays off, said wherever someone tries it. */
-export const drawnOutMessage = (style: DrawnStyle): string =>
-  `They're drawn in ${DRAWN_IN[style]}, and After Dark only draws photographs, so they stay out rather than be drawn as a real-looking person.`;
-
-/** The drawn style this character is drawn in, which keeps them out of After Dark; null when they're photographed (or don't exist). */
-export async function drawnStyleOf(db: Db, characterId: string): Promise<DrawnStyle | null> {
-  const r = (await db.query<{ style: string }>(`select ${artStyleSql("c")} as style from characters c where c.id = $1`, [characterId])).rows[0];
-  const style = artStyleFrom(r?.style);
-  return isDrawnStyle(style) ? style : null;
 }
 
 /** The show's own: a house character, or one of the agent cast After Dark opened (lib/adult/agent-cast.ts). SQL on `alias`. */
@@ -60,8 +50,8 @@ export async function isShowsOwn(db: Db, characterId: string): Promise<boolean> 
 export async function eligibleIds(db: Db, ownerId: string): Promise<Set<string>> {
   const { rows } = await db.query<{ id: string }>(
     `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id
-      where a.owner_id = $1 and not c.age_hold and ((c.is_house and c.base_age_ok is distinct from false) or ${baseAgeHoldsSql("c")}) and ${notDrawnSql("c")}
-     union select c.id from characters c where c.after_dark_open and not c.age_hold and ${baseAgeHoldsSql("c")} and c.visibility <> 'private' and ${notDrawnSql("c")}`,
+      where a.owner_id = $1 and not c.age_hold and ((c.is_house and c.base_age_ok is distinct from false) or ${baseAgeHoldsSql("c")})
+     union select c.id from characters c where c.after_dark_open and not c.age_hold and ${baseAgeHoldsSql("c")} and c.visibility <> 'private'`,
     [ownerId],
   );
   return new Set([...afterDarkHouseIds(), ...rows.map((r) => r.id)]);
@@ -188,7 +178,6 @@ async function baseAgePassed(db: Db, characterId: string): Promise<boolean> {
 export async function setAdultSwitch(db: Db, ownerId: string, characterId: string, on: boolean): Promise<boolean> {
   if (on && (await franchiseOut(db, characterId))) return false;
   if (!(await mayFlip(db, ownerId, characterId))) return false;
-  if (on && (await drawnStyleOf(db, characterId))) return false;
   if (on && (await ageHeld(db, characterId))) return false;
   if (on && !(await baseAgePassed(db, characterId))) return false;
   if (on) await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2) on conflict do nothing`, [ownerId, characterId]);
@@ -216,6 +205,6 @@ export async function listSwitchable(db: Db, ownerId: string): Promise<Switchabl
   return rows.map((r) => {
     const style = artStyleFrom(r.style);
     const drawn = isDrawnStyle(style) ? style : null;
-    return { id: r.id, name: r.name, house: r.is_house, portrait: r.portrait, on: !drawn && (r.on || always.has(r.id)), always: always.has(r.id), drawn };
+    return { id: r.id, name: r.name, house: r.is_house, portrait: r.portrait, on: r.on || always.has(r.id), always: always.has(r.id), drawn };
   });
 }

@@ -193,7 +193,7 @@ export default async function CastingPage() {
               <ol>
                 <li>{t("Make a character and film its audition tape on its page. The first tape is free.")}</li>
                 <li>{t("Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.", { month: board.label })}</li>
-                <li>{t("The shortlisted audition with the most votes when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
+                <li>{t("The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
               </ol>
               <p className="small">
                 {t("Free to enter, 18 and over.")} <Link href="/casting/rules">{t("Read the rules")}</Link>

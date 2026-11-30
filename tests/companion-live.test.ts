@@ -5,7 +5,8 @@ import { GET as viewRoute } from "@/app/api/companion/[id]/route";
 import { POST as liveRoute } from "@/app/api/companion/[id]/live/route";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { extraState } from "@/lib/companion-extras";
-import { LIVE_TOKEN_LIMITS,
+import { LIVE_PERSON_TOKEN_LIMITS,
+  LIVE_TOKEN_LIMITS,
   auraVoiceFor,
   chargeLiveCall,
   endLiveCall,
@@ -492,6 +493,36 @@ describe("by the minute", () => {
     // Someone else's call isn't theirs to use.
     const other = await person({ admin: true });
     expect((await live(other.cookie, id, { action: "tick", call_id: s.body.call.id })).status).toBe(404);
+  });
+
+  it("caps a person's fresh tokens across calls, not only each call's", async () => {
+    const me = await person({ admin: true });
+    const id = await thread(me.cookie);
+    expect(LIVE_PERSON_TOKEN_LIMITS.perHour).toBeGreaterThan(LIVE_TOKEN_LIMITS.perHour);
+    let minted = 0;
+    let refused: Awaited<ReturnType<typeof live>> | null = null;
+    // Call after call, each staying under its own cap: the person's runs out all the same.
+    for (let calls = 0; !refused && calls < 5; calls++) {
+      const s = await live(me.cookie, id, { action: "start" });
+      expect(s.status).toBe(200);
+      for (let i = 0; i < LIVE_TOKEN_LIMITS.perHour; i++) {
+        const r = await live(me.cookie, id, { action: "token", call_id: s.body.call.id });
+        if (r.status !== 200) {
+          refused = r;
+          break;
+        }
+        minted++;
+      }
+      await live(me.cookie, id, { action: "end", call_id: s.body.call.id, seconds: 3 });
+    }
+    expect(minted).toBe(LIVE_PERSON_TOKEN_LIMITS.perHour);
+    expect(refused?.status).toBe(429);
+    expect(refused?.body.stt).toBeUndefined();
+    // Someone else still gets theirs.
+    const other = await person({ admin: true });
+    const theirs = await thread(other.cookie);
+    const o = await live(other.cookie, theirs, { action: "start" });
+    expect((await live(other.cookie, theirs, { action: "token", call_id: o.body.call.id })).status).toBe(200);
   });
 });
 

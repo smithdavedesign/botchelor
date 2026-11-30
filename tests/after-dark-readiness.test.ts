@@ -16,7 +16,7 @@ import { BASE_URL, newUserCookie, refusedFetch, startTestDb, userIdOf, switchInP
 // David, 2026-10-25: "force the user to go to the studio and set up the baseline face and body images, so when we go
 // after dark it is not guessing for new characters … creation → image bases → after dark". Sweet thang (18, no face or
 // body set) is the case: none of her pictures came out. (She was drawn in anime then; anime characters have since been
-// kept out of After Dark altogether, tests/after-dark-anime-out.test.ts, so here she's photoreal.)
+// kept out of After Dark altogether, tests/after-dark-any-style.test.ts, so here she's photoreal.)
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();

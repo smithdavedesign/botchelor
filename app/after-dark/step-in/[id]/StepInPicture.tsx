@@ -269,7 +269,7 @@ export default function StepInPicture({ messageId, name }: { messageId: string; 
           🖼 Drawing {name} at this moment… about half a minute.
         </span>
       ) : canAsk ? (
-        <button type="button" className="button-ghost small" onClick={() => void draw()} title={`A picture of ${name} at this moment, as you see them. You're never in it.`} data-step-in-picture-ask>
+        <button type="button" className="button-ghost small" onClick={() => void draw()} title={`A picture of ${name} at this moment, as you see them. Your face is never in it.`} data-step-in-picture-ask>
           🖼 {id ? "Draw it again" : "Picture this"} · <TokenPrice tokens={state.price.tokens} included={state.price.included} />
         </button>
       ) : null}

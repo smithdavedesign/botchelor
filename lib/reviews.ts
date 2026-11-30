@@ -40,8 +40,9 @@ export async function reviewCharacter(
   input: { stars: number; body?: string | null },
   via: "web" | "mcp" = "web",
 ): Promise<ReviewResult> {
-  const c = (await db.query<{ owner_id: string | null; is_house: boolean }>(`select owner_id, is_house from characters where id = $1`, [characterId])).rows[0];
-  if (!c) return { ok: false, status: 404, error: "character_not_found", message: "No character with that character_id." };
+  const c = (await db.query<{ owner_id: string | null; is_house: boolean; visibility: string | null }>(`select owner_id, is_house, visibility from characters where id = $1`, [characterId])).rows[0];
+  // A private character is its owner's: to anyone else it isn't there, so it can't be reviewed either.
+  if (!c || (c.visibility === "private" && c.owner_id !== reviewerId)) return { ok: false, status: 404, error: "character_not_found", message: "No character with that character_id." };
   if (c.owner_id === reviewerId) {
     return { ok: false, status: 403, error: "cannot_review_own", message: "You can't review your own character: character_id is the character being reviewed, not the reviewer." };
   }
