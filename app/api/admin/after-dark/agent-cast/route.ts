@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { adminAuthorized, NOT_AUTHORIZED } from "@/lib/admin-auth";
 import { isAdmin } from "@/lib/admins";
-import { agentCastStatus, checkPortraits, checkSheets, closeAgentCastMember } from "@/lib/adult/agent-cast";
+import { agentCastStatus, checkPortraits, checkSheets, closeAgentCastMember, openAccepted } from "@/lib/adult/agent-cast";
 import { baselineFromEditor } from "@/lib/adult/media";
 import { shoot } from "@/lib/adult/studio";
 import { CUSTOM_MAX, DIALOG_MAX, EXTRA_MAX, GROUP_IDS, type ShootChoices } from "@/lib/adult/studio-catalog";
@@ -55,7 +55,11 @@ export const POST = handle(async (req: Request) => {
   if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 403);
   const input = parseBody(Input, await readJson(req), "invalid_request");
   const db = await getDb();
-  if (input.action === "check_sheets") return json(await checkSheets(db, { dryRun: input.dry_run, limit: input.limit, recheckFailed: input.recheck_failed }), 200);
+  if (input.action === "check_sheets") {
+    const sheets = await checkSheets(db, { dryRun: input.dry_run, limit: input.limit, recheckFailed: input.recheck_failed });
+    // A sheet that passes is all an admin-accepted one was waiting for (lib/adult/agent-cast.ts openAccepted).
+    return json({ ...sheets, accepted: input.dry_run ? 0 : await openAccepted(db) }, 200);
+  }
   if (input.action === "check_portraits") return json(await checkPortraits(db, { max: input.max }), 200);
   if (input.action === "draw_baseline") {
     if (!(await isAdmin(db, input.owner_id))) return json({ error: "invalid_request", message: "owner_id must be an admin." }, 400);
