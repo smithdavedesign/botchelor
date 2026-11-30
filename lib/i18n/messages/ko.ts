@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n}초",
     "What they say (leave it empty and they say this)": "대사(비워 두면 이 대사를 말해요)",
     "Film it, free": "무료로 촬영",
-    "Film it for {n} tokens": "토큰 {n}개로 촬영"
+    "Film it for {n} tokens": "토큰 {n}개로 촬영",
+    "Delete everything": "모두 삭제",
+    "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "계정 없이 이 브라우저에 보관된 모든 것(캐릭터, 대화 등)을 영구히 삭제합니다. 되돌릴 수 없습니다.",
+    "Also delete my linked agents and everything they made": "연결된 에이전트와 그들이 만든 모든 것도 삭제",
+    "Delete everything for good": "모두 영구 삭제"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
@@ -2596,7 +2600,9 @@ const catalog: Catalog = {
     "Season {n} contender": "시즌 {n} 도전자",
     "Season {n} biggest disaster": "시즌 {n} 최악의 참사",
     "Season {n} cast": "시즌 {n} 출연진",
-    "{n} seasons on the show": "프로그램 출연 {n}시즌"
+    "{n} seasons on the show": "프로그램 출연 {n}시즌",
+    "Your data": "내 데이터",
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "계정 없이 플레이 중이라 만든 것은 이 브라우저에 보관됩니다. 사본을 내려받거나 이 페이지 아래에서 모두 삭제하세요."
   }
 };
 
