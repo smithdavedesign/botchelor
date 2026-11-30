@@ -477,7 +477,8 @@ describe("a contradicting date is never featured", () => {
 
   it("keeps it off the home clip: the newest clip that isn't contradicting plays, and the upload route refuses it", async () => {
     vi.stubEnv("FRONTIER_PASSWORD", KEY);
-    const older = await airedDate({ name: "Mira Quell" });
+    // Not a name on lib/our-traffic.ts OUR_TEST_NAMES ("Mira Quell" is): our own test characters never reach the home clip.
+    const older = await airedDate({ name: "Pell Ardent" });
     const newest = await airedDate();
     const clip = { day: "2026-11-15", loop: MP4, poster: JPEG, width: 480, height: 854, seconds: 12 };
     await saveHomeClip(t.db, { ...clip, episode_id: older });
