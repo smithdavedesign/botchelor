@@ -626,7 +626,7 @@ export async function drawStepInPicture(db: Db, viewer: string, sceneId: string,
       if (price > 0 && !(await spendAdTokens(db, viewer, price))) return refused(fail(402, "needs_tokens", `A picture costs ${price} token${price === 1 ? "" : "s"}. ${moreTokensLine()}`));
       const back = price > 0 ? ` Your token${price === 1 ? " is" : "s are"} back.` : "";
       const draw = (older: boolean) =>
-        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id } });
+        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, fromNude: plan.stage >= UNDRESSING, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id } });
       let kept = await draw(false);
       // An age check read them as young: once more, drawn plainly older, through the same check (it never lowers the bar).
       let retried = false;
