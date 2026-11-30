@@ -275,6 +275,8 @@ export type VoteResult = { ok: true; character_id: string } | { ok: false; statu
  * A viewer's vote for one audition this season (a second vote moves it). Not for your own character. `from` says who
  * cast it: a signed-in account or a guest, and the hashed address it came from (lib/limits.ts visitorKey). Every vote
  * counts toward the cast; only an account's counts toward the casting prize, once an address (lib/casting-prize.ts).
+ * So only an account's vote keeps the address hash (a guest's would never be read), and lib/retention.ts
+ * pruneAddressHashes clears it once the season's prize no longer needs it.
  */
 export async function voteAudition(
   db: Db,
@@ -292,7 +294,7 @@ export async function voteAudition(
      on conflict (season_id, voter_id) do update
        set character_id = excluded.character_id, updated_at = now(),
            account = audition_votes.account or excluded.account, visitor_key = coalesce(audition_votes.visitor_key, excluded.visitor_key)`,
-    [season, voterId, characterId, from.account, from.visitorKey],
+    [season, voterId, characterId, from.account, from.account ? from.visitorKey : null],
   );
   return { ok: true, character_id: characterId };
 }

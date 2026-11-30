@@ -9,7 +9,7 @@ import { adTokenBalance } from "@/lib/adult/tokens";
 import { afterDarkHref, afterDarkOnly, afterDarkOrigin } from "@/lib/after-dark-host";
 import { afterDarkDoors } from "@/lib/adult/doors";
 import { NO_AD_DOORS } from "@/lib/adult/door-links";
-import { analyticsConsent, CONSENT_COOKIE, consentDefaultScript } from "@/lib/consent";
+import { analyticsConsent, CONSENT_COOKIE, consentDefaultScript, googleTagsTiming } from "@/lib/consent";
 import { companionOpen } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
 import { socialLinks } from "@/lib/company";
@@ -28,6 +28,7 @@ import { showHome, siteUrl } from "@/lib/site";
 import { trackingConfig } from "@/lib/tracking";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import ConsentBanner from "./ConsentBanner";
+import GoogleTagsOnConsent from "./GoogleTagsOnConsent";
 import FeedbackDock, { FeedbackLink } from "./FeedbackDock";
 import EngagementBeacon from "./EngagementBeacon";
 import FunnelBeacon from "./FunnelBeacon";
@@ -213,10 +214,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const dates = count.allowance;
   const hasCharacter = mine.length > 0;
   const afterDark = door.door;
-  // Google tags wait for consent in the EEA/UK/CH (Consent Mode v2); Vercel sets the visitor's country header.
+  // Google tags wait for consent in the EEA/UK/CH: none load until it's given (lib/consent.ts googleTagsTiming); the
+  // edge sets the visitor's country header.
   const google = Boolean(TRACKING.gaId || TRACKING.gtmId);
   const requestHeaders = await headers();
-  const consent = analyticsConsent(cookieStore.get(CONSENT_COOKIE)?.value, placeFromEdge(requestHeaders)?.country);
+  const storedConsent = cookieStore.get(CONSENT_COOKIE)?.value;
+  const country = placeFromEdge(requestHeaders)?.country;
+  const consent = analyticsConsent(storedConsent, country);
+  const tagsNow = googleTagsTiming(storedConsent, country) === "now";
   // This load's nonce (proxy.ts, lib/security-headers.ts): Next puts it on its own scripts, these get it by hand.
   const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
   // The page's language (docs/i18n.md): the nav's pick, else the browser's, else English; always English on After Dark's host.
@@ -230,14 +235,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <>
             {/* Before the Google tags load: GA stays off on After Dark's pages, and in a tab after it (lib/ga-guard.ts). */}
             <script nonce={nonce} dangerouslySetInnerHTML={{ __html: gaGuardScript(TRACKING.gaId) }} />
-            <script nonce={nonce} dangerouslySetInnerHTML={{ __html: consentDefaultScript(consent.granted) }} />
+            {tagsNow && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: consentDefaultScript(consent.granted) }} />}
           </>
         )}
         {/* The RSS feed and llms.txt on every page of the show, whatever its own metadata says (SITE_FEEDS). */}
         {!adHost && Object.entries(SITE_FEEDS).map(([type, href]) => <link key={href} rel="alternate" type={type} href={href} />)}
       </head>
-      {TRACKING.gtmId && <GoogleTagManager gtmId={TRACKING.gtmId} nonce={nonce} />}
-      {TRACKING.gaId && <GoogleAnalytics gaId={TRACKING.gaId} nonce={nonce} />}
+      {tagsNow && TRACKING.gtmId && <GoogleTagManager gtmId={TRACKING.gtmId} nonce={nonce} />}
+      {tagsNow && TRACKING.gaId && <GoogleAnalytics gaId={TRACKING.gaId} nonce={nonce} />}
+      {google && !tagsNow && <GoogleTagsOnConsent gaId={TRACKING.gaId} gtmId={TRACKING.gtmId} nonce={nonce} />}
       {/* After Dark's own host is night from edge to edge (the design kit's After Dark frame): app/ux/after-dark.css body.ad-host. */}
       <body className={adHost ? "ad-host" : undefined}>
         <I18nProvider locale={locale} messages={clientMessages(locale)}>
