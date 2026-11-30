@@ -34,7 +34,7 @@ describe("#1187: a move's new total is the one the date then has", () => {
     const before = [...Array.from({ length: 9 }, (_, i) => line(i)), line(9, { move: { say: "the night market", to: MARKET } })];
     const shape = dateShape(before, CAFE, 12, { moves: true });
     expect(shape.pending?.to).toBe(MARKET);
-    expect(moveCost(shape)).toBe("Yes gives 12 lines there (the date goes from 12 to 23; 1 more move possible after it); false keeps it at 12.");
+    expect(moveCost(shape)).toBe("Yes: this line is turn 11, and 12 more lines play there after it, so the date runs 23 turns instead of 12 (1 more move possible after it). False: it stays here and runs 12.");
     const after = dateShape([...before, line(10, { moved_to: MARKET })], CAFE, 12, { moves: true });
     expect(after.total).toBe(23);
   });
@@ -42,7 +42,7 @@ describe("#1187: a move's new total is the one the date then has", () => {
   it("a move taken on a segment's last line is the only one that adds the whole budget", () => {
     const before = [...Array.from({ length: 10 }, (_, i) => line(i)), line(10, { move: { say: "the night market", to: MARKET } })];
     const shape = dateShape(before, CAFE, 12, { moves: true });
-    expect(moveCost(shape)).toContain("the date goes from 12 to 24");
+    expect(moveCost(shape)).toContain("so the date runs 24 turns instead of 12");
     expect(dateShape([...before, line(11, { moved_to: MARKET })], CAFE, 12, { moves: true }).total).toBe(24);
   });
 
