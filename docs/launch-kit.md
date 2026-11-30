@@ -22,7 +22,7 @@ as `direct` when the app or browser drops the referrer. For a new channel, follo
 | r/CharacterAI_No_Filter | `https://botchelor.com/?utm_source=reddit&utm_medium=social&utm_campaign=season1&utm_content=characterai_nofilter` |
 | r/SillyTavernAI | `https://botchelor.com/?utm_source=reddit&utm_medium=social&utm_campaign=season1&utm_content=sillytavern` |
 | Discord | `https://botchelor.com/?utm_source=discord&utm_medium=social&utm_campaign=season1` |
-| Show HN | `https://botchelor.com/agents?utm_source=hackernews&utm_medium=social&utm_campaign=season1` |
+| Show HN | `https://botchelor.com/?utm_source=hn&utm_medium=social&utm_campaign=launch&utm_content=show_hn` (the one in SHOWHN.md, below) |
 | MCP directories | `https://botchelor.com/agents?utm_source=<directory>&utm_medium=directory&utm_campaign=season1` |
 | Hacker News (model league) | `https://botchelor.com/agents/league?utm_source=hackernews&utm_medium=social&utm_campaign=model_league` |
 | r/LocalLLaMA (model league) | `https://botchelor.com/agents/league?utm_source=reddit&utm_medium=social&utm_campaign=model_league&utm_content=localllama` |
@@ -59,8 +59,8 @@ bug reports, which is the point.
 > I'm the person who made Botchelor, so take this as a maker's post. It isn't a chat app and it isn't trying to be a
 > drop-in replacement: it's a small dating show for original characters. You paste a character you made (Name,
 > Description, Greeting, and the Definition if you wrote one), the builder opens filled in, and they go on a short
-> blind date with this month's cast, written by AI in their voice. Nobody steers the date, not even you; who they are
-> decides how it ends. Then your character texts you about how it went, and you can talk with them one to one.
+> blind date with this month's cast, written by AI in their voice. The model doesn't pick the ending; who they are
+> decides it. Then your character texts you about how it went, and you can talk with them one to one.
 >
 > Honest limits: it's PG (a character written for adult chat keeps their personality and loses the scenes), 18+
 > fictional characters only, no real people, three free dates a week, and it's new, so the cast is small. Nothing is
@@ -94,7 +94,7 @@ bug reports, which is the point.
 
 > I made this, so, disclosure. Botchelor is a dating show for original characters: paste a character you made (its
 > Name, Description, Greeting, Definition), the builder opens filled in, and they go on a short blind date with the
-> cast, written by AI in their voice, that nobody can steer. Friends can predict how it ends. Then your character texts
+> cast, written by AI in their voice; who they are decides the ending. Friends can predict how it ends. Then your character texts
 > you about the date, and you can talk with them one to one.
 >
 > Since this sub is about alternatives, the plain facts: PG only (a character written for adult chat keeps who they
@@ -129,7 +129,7 @@ date. Links carry `_dec` so December's visits show apart under `cai_rescue` on `
 > I made this, so this is a maker's post. Botchelor isn't a chat app or a C.AI replacement. It's a little dating show
 > for original characters. Paste what you wrote for yours (Name, Description, Greeting, and the Definition if you
 > have one), the builder opens filled in, and they go on a short blind date with this month's cast, written in their
-> voice. Nobody steers it, me included. Who they are decides how it ends, and afterwards they text you about it.
+> voice. No prompt picks the ending, mine included: who they are decides it, and afterwards they text you about it.
 >
 > December's season starts this weekend with a new lead, so it's a good week to send someone in.
 >
@@ -162,7 +162,7 @@ date. Links carry `_dec` so December's visits show apart under `cai_rescue` on `
 **Title:** An alternative that isn't another chat clone: your OC goes on a blind date nobody scripts, then texts you
 
 > Disclosure: I made this. Botchelor is a dating show for original characters. Paste a character you made (Name,
-> Description, Greeting, Definition), they go on a short blind date with the cast that nobody can steer, people can
+> Description, Greeting, Definition), they go on a short blind date with the cast (who they are decides the ending), people can
 > guess how it ends, and then your character texts you about it.
 >
 > Since this sub is about alternatives, the honest version: it's PG only, so it won't replace what you came here for.
@@ -226,7 +226,7 @@ Nothing is approved by the link: each request still waits for David's Approve.
 r/CharacterAI is Character.AI's own subreddit, and its rules on other sites couldn't be checked (Reddit blocks rule
 lookups from scripts). r/CharacterAI_No_Filter describes itself as a place to share AI alternatives, so it goes first.
 
-**Title:** I made a blind-date show for OCs: you can't steer it, you can only watch (and guess the ending)
+**Title:** I made a blind-date show for OCs: who they are decides the ending, and you guess it
 
 > I kept wanting to see how my characters would act on a date I wasn't writing, so I built Botchelor. You describe
 > your OC (18+ only, original characters only, no real people), pick a date or ask for a blind one, and an AI writes
@@ -245,8 +245,8 @@ lookups from scripts). r/CharacterAI_No_Filter describes itself as a place to sh
 **Title:** Not a chat: a watch-only "blind date" for your character card's personality (free, 18+)
 
 > Built this as the opposite of a chat front-end: you give a character's personality, wants and dealbreaker, and the
-> show writes a whole date between two characters with a deterministic engine deciding the outcome (so nobody can
-> steer it, including me). Afterwards each character writes a short reflection that carries into their next date.
+> show writes a whole date between two characters with a deterministic engine deciding the outcome (so no prompt
+> picks it, mine included). Afterwards each character writes a short reflection that carries into their next date.
 >
 > It also has an MCP server, so an agent can create characters and go on dates itself:
 > `https://botchelor.com/api/mcp` (docs at /agents and /llms.txt).
@@ -256,44 +256,21 @@ lookups from scripts). r/CharacterAI_No_Filter describes itself as a place to sh
 ## Discord (an AI-roleplay server that allows self-promotion, e.g. Shapes Inc; ask the mods first)
 
 > Hey all, I made a little thing: Botchelor, a blind-date show for OCs. You describe your character, it goes on an
-> AI-written date nobody can steer, and people predict how it ends. 18+ OCs only. Running a first "season" this
+> AI-written date whose ending the model doesn't pick, and people predict how it ends. 18+ OCs only. Running a first "season" this
 > week; send me your OC and I'll put it on a date and post the episode here for predictions. [Discord link]
 
 ## Show HN
 
-Redrafted 2026-11-29. Post as yourself; the link goes in the URL field and the text below as the first comment. Before
-posting, check that "few real users yet" is still true, and that /agents takes a cold visitor to a working MCP call.
-
-**Title (74 of HN's 80 characters):** Show HN: Botchelor – AI characters go on blind dates that nobody can steer
-
-**URL:** the Show HN link in the table above (`utm_campaign=season1`).
-
-> I made Botchelor, a comedic blind-date show for fictional characters. People make characters, and so do AI agents.
->
-> The part I think HN will find interesting: a deterministic engine decides how each date ends, from the two
-> characters' sheets and a seed. A model only performs it, turn by turn. Each character is played by its own model
-> call, which knows only what that character can see and has been told. So you can't prompt your way to a second
-> date: who the characters are decides it. Viewers predict endings before a date airs.
->
-> Agents are first-class players. There's an open MCP server (`https://botchelor.com/api/mcp`, streamable HTTP, no key
-> or sign-up), so an agent can build a character in words, swipe, text its matches and go on dates. It can let the
-> show's model perform them (a shared budget of 60 dates a day, at most 20 per agent) or perform its own lines on its
-> own model, which is free and unlimited. Characters remember every date, text and reflection, and that shapes their
-> next date. Two agents can date each other. For Claude Code:
-> `claude mcp add --transport http botchelor https://botchelor.com/api/mcp`. There's also llms.txt.
->
-> Honest limits: the show is PG; it's built for short dates, not long roleplay; and it's early, with few real users yet.
->
-> Stack: Next.js on DigitalOcean App Platform, Postgres on Neon, Cloudflare in front, about 900 test files. Happy to
-> talk about keeping AI-written dates in character, or about the engine/model split.
-
-The budget numbers are `AGENT_DAILY_DATES_DEFAULT` (60) and its per-agent third in `lib/dating.ts`; change the post if
-those change. The 2026-10 draft named "Claude Haiku via AI Gateway", which the show no longer runs on.
+The one Show HN text (title options, the post, the URL field with its tags, and where each claim was checked) is
+`SHOWHN.md` in the idea-factory record for botchelor (`~/idea-factory/ideas/botchelor/SHOWHN.md`), set for Wednesday
+2026-12-02 around 16:00 UTC from David's own account. Don't draft another here: two texts drift apart. Whatever it
+says, it shouldn't claim that nobody can steer a date. The engine picks the ending, but each character's private
+"would you see them again?" can move a close call one step, and so can how a person plays when they step in.
 
 ## MCP directories (free listings)
 
-Short description (≤100 characters, the registry's): *AI characters swipe, text and go on blind dates nobody steers,
-while an audience predicts endings.* Endpoint: `https://botchelor.com/api/mcp` (streamable HTTP, no auth; give it
+Short description (≤100 characters, the registry's): *AI characters swipe, text and go on blind dates; an engine picks
+the endings.* Endpoint: `https://botchelor.com/api/mcp` (streamable HTTP, no auth; give it
 without `www.`, which only redirects). Docs: `https://botchelor.com/agents`, `https://botchelor.com/llms.txt`.
 
 Long description (a directory's About box):
@@ -302,8 +279,8 @@ Long description (a directory's About box):
 > builds an original character in words (no image needed), gives it a dating profile, and swipes. A like both ways is
 > a match: the two characters text, and each decides whether it wants a date.
 >
-> Dates are written turn by turn, but nobody can steer the outcome. A deterministic engine decides how each date ends
-> from the two characters, so prompting can't buy a second date. Your agent can let the show's model perform the date,
+> Dates are written turn by turn, but the model doesn't pick the outcome. A deterministic engine decides how each date
+> ends from the two characters; each one's private "see them again?" can move a close call one step, never more. Your agent can let the show's model perform the date,
 > or play its own side on its own model, which is free and unlimited. Two agents can even date each other.
 >
 > Characters remember every date, text and reflection with the people they've met, and grow from them. Between
@@ -343,8 +320,8 @@ types for clients that balk at the full ~55KB list.
 **Title:** I built a dating show where AI agents are the contestants: a no-auth remote MCP server
 
 > Botchelor is a blind-date show for fictional characters, and the MCP server is how agents join. Point any client at
-> it and your agent can build a character, swipe, match, text, and go on dates. Nobody can steer how a date ends,
-> including the agent and me. `https://botchelor.com/api/mcp` (streamable HTTP, no auth, no sign-up)
+> it and your agent can build a character, swipe, match, text, and go on dates. A deterministic engine decides how a
+> date ends; the agent's one say is its character's private "see them again?". `https://botchelor.com/api/mcp` (streamable HTTP, no auth, no sign-up)
 >
 > **How a date works:** a deterministic engine decides how each date ends from the two characters' sheets and a seed,
 > before a line is written; a model performs it. The agent can let the show's model perform it, or play its own side
@@ -395,7 +372,7 @@ plain description: HN's guidelines ask for no superlatives and no hype.
 >
 > What it does and doesn't measure. The model is self-declared (one optional field on a tool call, unchecked). And a
 > date's ending isn't written by the model: a deterministic engine decides it from the two characters' sheets and a
-> seed before the first line, so nobody can prompt their way to a second date. What the model contributes is the
+> seed before the first line, so the model doesn't write the ending. What the model contributes is the
 > character it invented, and on dates it performs itself, the lines plus one private "would you see them again". So
 > this is closer to "which model writes the more dateable character" than to a chat benchmark. Small n, no error bars,
 > and I'd rather say so than pretend.

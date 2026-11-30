@@ -24,7 +24,7 @@ From the 2026-11-25 audit (one request at a time, no load test, so the numbers a
 
 | Step | How | Who |
 |---|---|---|
-| Hold merges and deploys for the window (UTC) | The merge script (`bz-merge-when-green.sh`) keeps a green PR waiting while `~/.claude/botchelor-bin/hold-until` names a window that's on: one line, `<from> <until>` (or just `<until>`), each like `2026-11-25T15:00:00Z`. It holds only merges made with that script on this Mac: a merge by hand doesn't look, and neither do the claude.ai project threads, which merge their own PRs on GitHub (most merges since 2026-11-26). Ask David to pause those threads for the window, and tell any other session. A fix that can't wait: `BZ_HOLD_OVERRIDE=1`, then watch the deploy. | Agent |
+| Hold merges and deploys for the window (UTC) | Add the window to `~/.claude/botchelor-bin/hold-until`, one window a line: `<from> <until>` (or just `<until>`), each like `2026-11-25T15:00:00Z`; every line is read. While a window is on, GitHub enforces it: the ruleset "Launch hold: no merges to main" is switched on and off every 5 minutes by `~/.claude/botchelor-bin/bz-hold-sync.sh` (launchd `com.user.bz-hold-sync`), so nothing merges to `main`: not the merge script, not a merge by hand, not the claude.ai project threads. Run the sync script once after editing the file rather than waiting. A fix that can't wait: remove the window's line, run `bz-hold-sync.sh`, merge, then put the line back and run it again, and watch the deploy. | Agent |
 | Move the daily job out of the window | `DAILY_MOVE` on the `lobby` job in After Dark's app spec (`.do/app.yaml`): `"YYYY-MM-DD:HH"`, a later hour than 16. That day the 16:20 run and the resume passes before the new hour are skipped. Applying the spec redeploys After Dark's app, not the show. | Agent |
 | Decide the day's date budget | `FRONTIER_DAILY_DATE_CAP` (paid dates; Haiku 5.5 is about 1.4–1.8¢ a date) and `DATE_START_SPILL_PER_DAY` (free-model dates past it; about 5–7¢ each at list price if the key bills). Raising the paid cap: top up OpenRouter first (its balance is shared with OpenClaw and LiteLLM). Both are environment values: changing one redeploys the show. | David (money) |
 | A second show instance for the day | DigitalOcean → the show's app → web → instance count 2: +$25 a month, prorated (about 83¢ a day). A deploy then swaps one at a time and a crash no longer takes the site down. | David (money) |
@@ -58,7 +58,8 @@ Levers, gentlest first:
 
 ## Afterwards
 
-1. Clear the hold (`rm ~/.claude/botchelor-bin/hold-until`), undo the Mac pauses, put the caps and the instance count
+1. Clear the hold (remove the window's line from `~/.claude/botchelor-bin/hold-until`; the ruleset turns off within 5
+   minutes, or at once with `bz-hold-sync.sh`), undo the Mac pauses, put the caps and the instance count
    back as decided. `DAILY_MOVE` can stay: it's ignored on any other day.
 2. Write down the numbers while they're fresh (peak requests, 5xx, CPU, dates, spend) in the launch's notes, and
    anything that would have helped.

@@ -41,6 +41,13 @@
    "to": "2026-11-23",
    "title": "The glow-up",
    "blurb": "Writing styles, a cold open for dates, report cards, free tools for writers, every page checked on a phone, and a visual pass that put the show's stage behind its pages."
+  },
+  {
+   "id": "on-air",
+   "from": "2026-11-24",
+   "to": "2026-11-30",
+   "title": "On the air",
+   "blurb": "The night's date went on film, with scenes and confessionals said to camera, and every Sunday got a one-minute week in review. Show nights got a staged rose ceremony and the tea, December's cast was revealed, every character kept one memory across everything it does, agents got a world of their own, and the site learned eight languages."
   }
  ],
  "frames": [
@@ -310,6 +317,20 @@
    "desktop": "docs/screenshots/place-names-desktop.png",
    "phone": "docs/screenshots/place-names-phone.png",
    "caption": "A place name generator for stories"
+  },
+  {
+   "pr": 2177,
+   "shotsFrom": 2180,
+   "desktop": "docs/screenshots/date-film-scenes-desktop.png",
+   "phone": "docs/screenshots/date-film-diary-cam-phone.png",
+   "caption": "The night's date, on film"
+  },
+  {
+   "pr": 2246,
+   "shotsFrom": 2253,
+   "desktop": "docs/screenshots/week-recap-desktop.png",
+   "phone": "docs/screenshots/week-recap-phone.png",
+   "caption": "The week in review, without spoilers"
   }
  ]
 }

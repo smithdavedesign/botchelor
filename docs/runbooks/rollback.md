@@ -3,7 +3,7 @@
 _2026-11-22. For when a deploy broke something and the fix isn't minutes away. Related: [incident.md](incident.md),
 [restore.md](restore.md) (data), [../hosting.md](../hosting.md) (how the apps are set up)._
 
-Both DigitalOcean apps build `main` on every merge (`deploy_on_push`), about six minutes from merge to live, and each
+Both DigitalOcean apps build `main` on every merge (`deploy_on_push`; how long it takes: [../hosting.md](../hosting.md#deploys)), and each
 runs a single instance, so every deploy restarts it. A rollback brings back an earlier deployment's code **and its app
 spec**; it never touches the database, Bunny's media or Cloudflare.
 

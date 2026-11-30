@@ -88,8 +88,15 @@ weekly copy are from 2026-11-30 on:
 
 - `heartbeat/botchelor.json`, every good night: the date and size of that night's dump.
 - `weekly/botchelor/<date>/`, on Sundays: the dump in 256 MB parts (`part-aa`, `part-ab`, …) and a `manifest.json` that
-  lists every part with its sha256, plus the whole dump's. R2 deletes weekly copies after 15 days (lifecycle rule `weekly-15d`, since
-  2026-11-30), so about three are there. A folder without `manifest.json` is an upload that didn't finish: use an older one.
+  lists every part with its sha256, plus the whole file's. R2 deletes weekly copies after 15 days (lifecycle rule
+  `weekly-15d`, since 2026-11-30), so about three are there. A folder without `manifest.json` is an upload that didn't
+  finish: use an older one.
+- **Encrypted from 2026-12-06:** weekly copies from that Sunday on are encrypted with [age](https://age-encryption.org)
+  before they're split, and their manifest says `"encryption": "age"`. Then the manifest's `sha256` is of the encrypted
+  file the parts join into, and `plain_sha256` is of the dump itself. Older copies have no `encryption` field (or
+  `"none"`) and are the plain dump. The private key is in the keychain as `vault/botchelor/BACKUP_AGE_KEY`, and in
+  David's Google Drive as `botchelor-backup-age-key.txt` (for when the Mac is gone too). A leaked bucket alone gives
+  nothing.
 
 The Worker `backup-watch` (ai-stack `workers/backup-watch`) checks this daily at 14:00 UTC. It posts in #team-agents when
 the heartbeat is over 30 hours old, the newest finished weekly copy is over 8½ days old, or R2 holds more than 8 GB (the
@@ -103,11 +110,22 @@ npx wrangler@4 r2 object get botchelor-db-backups/weekly/botchelor/$D/manifest.j
 for p in $(python3 -c "import json;print(' '.join(x['name'] for x in json.load(open('manifest.json'))['parts']))"); do
   npx wrangler@4 r2 object get botchelor-db-backups/weekly/botchelor/$D/$p --remote --file $p
 done
-cat part-* > botchelor.dump
-shasum -a 256 botchelor.dump   # must equal manifest.json's "sha256"
+cat part-* > joined
+shasum -a 256 joined   # must equal manifest.json's "sha256"
 ```
 
-Then restore `botchelor.dump` as above.
+If the manifest says `"encryption": "age"`, decrypt it (`brew install age`, or the age release for that machine). The
+key goes in a file only you can read, for the length of the restore, and is shredded after:
+
+```sh
+umask 077; K=$(mktemp)
+security find-generic-password -s vault/botchelor/BACKUP_AGE_KEY -w > "$K"   # or paste botchelor-backup-age-key.txt from Drive into "$K"
+age -d -i "$K" < joined > botchelor.dump
+shred -u "$K" 2>/dev/null || rm -P "$K"   # rm -P on macOS, which has no shred
+shasum -a 256 botchelor.dump   # must equal manifest.json's "plain_sha256"
+```
+
+Without encryption, the joined file is the dump: `mv joined botchelor.dump`. Then restore `botchelor.dump` as above.
 
 ## Rehearsed
 

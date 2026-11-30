@@ -94,15 +94,14 @@ push to main, on GitHub's free runners (the repo is public), with the whole proj
 both apps and restarts the single-instance show, so agents merge through `bz-merge-when-green.sh <pr> <head-sha>` (on
 the Mac, `~/.claude/botchelor-bin/`), which waits for all 8 required checks (typecheck, the 4 test shards, build, e2e, and `pg-races` from
 `pg-races.yml`: the race suite and a schema upgrade over seeded rows on a real Postgres)
-and then for HH:30–HH:45 UTC of 01, 05, 09, 13, 17 or 21 (since 2026-11-30; a deploy of about 9 minutes is live by
-about HH:55, clear of the :20 lobby job). `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
+and then for HH:30–HH:45 UTC of 01, 05, 09, 13, 17 or 21 (since 2026-11-30; a deploy is live by about HH:55, clear
+of the :20 lobby job; how long a deploy takes is in [docs/hosting.md](docs/hosting.md#deploys)). `pg-races` is as
+required as the rest: `main`'s ruleset lists all 8, so a red race suite blocks the merge. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
 Never a bare `gh pr merge`. A push to main that
 fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job), since it deploys anyway.
 
 The other workflows aren't required checks; each that alarms opens (or comments on) a GitHub issue by its title
-([docs/runbooks/incident.md](docs/runbooks/incident.md) lists them):
-- `pg-races.yml`, on every PR and push to main: `npm run test:pg` against a Postgres service container. Not required,
-  but `bz-merge-when-green.sh` waits for every check a PR shows, so a red race suite holds the merge.
+([docs/runbooks/incident.md](docs/runbooks/incident.md) lists them, and the ones that never alarm):
 - `smoke-live.yml` (Live smoke), at :07 and :37 every hour and after each push to main once both apps run that commit:
   `scripts/smoke-live.mjs`, read-only GETs of real pages on both hosts and unsigned POSTs the Stripe webhooks must
   refuse. A failure opens "Live smoke check failing"; the next pass closes it.
@@ -113,10 +112,17 @@ The other workflows aren't required checks; each that alarms opens (or comments 
 - `clock-ahead.yml`, weekly: the suite 14, 45 and 90 days ahead (`CLOCK_AHEAD_DAYS=<n> npx vitest run --maxWorkers=1
   <files>` does the same locally), so a test with a hard-coded date fails there weeks before it would fail every PR.
 - `browser-suites.yml`, weekly: `e2e:companion-plan` and `e2e:after-dark`. `npm run e2e:visual` is no longer a per-PR gate: run it
-(or `ONLY=<route>` for one page) when a change is mostly layout. Botchelor runs on DigitalOcean since 2026-10-30;
-deploys run `next build` only (about 5 minutes), no tests. A "Vercel" check, if one shows, is ignored. The MCP Registry
-publish is an Action too and runs when `registry/server.json` changes on main (a few seconds); if it can't run,
-run `mcp-publisher publish registry/server.json` by hand ([docs/launch-kit.md](docs/launch-kit.md)).
+(or `ONLY=<route>` for one page) when a change is mostly layout.
+- `live-face-check.yml`, on a PR or push to main that touches `workers/live-face*`: compiles the live-face workers'
+  Python and lints their Dockerfiles, in under a minute. No alarm; a red run shows on the PR.
+- `live-face-worker.yml` and `live-face-ditto-worker.yml`, by hand with a tag or on a push to a `live-face-*` /
+  `live-face-ditto-*` branch: build the two live-face worker images and push them to GitHub's registry. No alarm.
+- `mcp-registry.yml` (MCP Registry), when `registry/server.json` changes on main, or by hand: publishes the entry to the
+  official MCP Registry in a few seconds. No alarm; if it can't run, run `mcp-publisher publish registry/server.json`
+  by hand ([docs/launch-kit.md](docs/launch-kit.md)).
+
+Botchelor runs on DigitalOcean since 2026-10-30; deploys run `next build` only, no tests. A "Vercel" check, if one
+shows, is ignored.
 
 ## Deploy
 
