@@ -355,4 +355,26 @@ describe("the owner's character page (the 2026-11-20 mobile audit, B11)", () => 
     // The tools are one block, used once in the fold for an owner and as they were for anyone else (an admin's studios).
     expect(src.match(/className="card owner-next"/g)?.length).toBe(1);
   });
+
+  it("says where the audition tape is: one line right after the Manage fold, to the card inside it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../app/characters/[id]/page.tsx", import.meta.url), "utf8");
+    const fold = src.indexOf('<details className="owner-manage-more ux-fold" id="manage">');
+    const foldEnd = src.indexOf("</details>", fold);
+    const line = src.indexOf('<p className="casting-invite-nudge tape-nudge">');
+    // After the fold and inside the owner's section, so it comes before the tabs; once on the page.
+    expect(line).toBeGreaterThan(foldEnd);
+    expect(line).toBeLessThan(src.indexOf("</section>", foldEnd));
+    expect(src.match(/tape-nudge"/g)?.length).toBe(2);
+    expect(src.slice(line, line + 400)).toContain('<a href="#tape" data-track="tape-nudge">');
+    // No element comes between the fold and the line: the stylesheet hides the line while Manage is open by that.
+    expect(src.slice(foldEnd + "</details>".length, line).replace(/\{\/\*[^]*?\*\/\}/g, "")).not.toMatch(/<[a-zA-Z]/);
+    const css = readFileSync(new URL("../app/ux/seasons.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.owner-manage-more\[open\] \+ \.tape-nudge \{\s*display: none;\s*\}/);
+    // The card it points at is in the owner's tools (the fold), and a link into a closed fold opens it (PageTabs).
+    const tools = src.slice(src.indexOf("const ownerTools"), fold);
+    expect(tools).toContain("<TapePanel id={c.id} initial={tapePanel} />");
+    const tabs = readFileSync(new URL("../app/characters/[id]/PageTabs.tsx", import.meta.url), "utf8");
+    expect(tabs).toContain("if (panel || opened) requestAnimationFrame");
+  });
 });

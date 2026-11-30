@@ -49,6 +49,26 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
   100 seconds, so streams keep sending, and slow work runs in `after()` once the response is out, as before.
   MCP waits (`wait_seconds`) still sometimes got a bare `error code: 504` from it at 50 seconds, though 40 or less never
   did (#1057), so a wait is capped at 30 (`WAIT_MAX_SECONDS`), and the cheatsheets say a bare 504 on a wait is safe to retry.
+- **Answers that don't arrive (502, 503, 504):** an answer the app sends with one of these codes doesn't reach the
+  person as written. Measured on 2026-11-30 on botchelor.com: the audition tape's "paused, nothing was charged" answer
+  left the app as a 503 (its log line and analytics event are there for every press) and arrived about a second later
+  as Cloudflare's own 504 ("The origin web server did not respond…", `Retry-After: 120`, no `x-do-orig-status`
+  header), so the page could only say "Something went wrong". A 422 from the same route arrived as sent, with
+  `x-do-orig-status: 422`. Which layer does it wasn't isolated (the platform address refuses API calls, above). What's
+  written elsewhere fits: on App Platform "deliberate 503 responses are swallowed by the reverse proxy and/or
+  Cloudflare" ([a request on DigitalOcean's ideas board](https://ideas.digitalocean.com/app-platform/p/maintenance-mode-on-app-platform-serving-503-responses)),
+  and Cloudflare "returns a Cloudflare-branded HTTP 502 or 504 error when your origin web server responds with a
+  standard HTTP 502 bad gateway or 504 gateway timeout error"
+  ([its docs](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502-504/)).
+  So words a person or an agent is meant to read go out as a 4xx: 409 for "not right now", 429 for "used up for now"
+  (`lib/audition-tape.ts` holds its refusals to that by type). **Not fixed yet:** counted on 2026-11-30, `app` and
+  `lib` send 91 answers with a 503 (56 files) and 44 with a 502 (31 files), most with a message
+  (`grep -rnE "(json|refuse|fail)\([^;]*\b50[23]\b|status: 50[23]\b" app lib`): the show paused, a portrait that
+  couldn't be checked or drawn, a plan not on sale, the day's free replies used up, the MCP's "try again", a provider
+  that failed. Only the tape's was measured; by the same path the others' words don't arrive either. One fix in one
+  place would be better than 135 edits (the routes' shared `handle()` in `lib/http.ts` could send them as a 4xx with
+  the first code in a header); it changes what agents and scripts see, so it wants its own change.
+  `/api/health?db=1`'s 503 still works for monitors, which read it as "not 200"; a person loading it sees a 504.
 
 ## Deploys
 
