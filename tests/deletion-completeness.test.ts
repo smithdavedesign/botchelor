@@ -91,7 +91,7 @@ describe("someone who says they're under 18 in a companion chat", () => {
     expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is null`, [me.id])).toBe(0);
     expect(await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [me.thread])).toBeGreaterThan(0);
     expect(await n(`select count(*)::int as n from companion_facts where thread_id = $1`, [me.thread])).toBe(1);
-    expect(await listMinorFlags(t.db)).toMatchObject([{ user_id: me.id, surface: "companion", account: false }]);
+    expect((await listMinorFlags(t.db)).flags).toMatchObject([{ user_id: me.id, surface: "companion", account: false, renewing: [] }]);
     // Told once, with no id and no words in the line.
     expect(posted).toHaveLength(1);
     expect(posted[0]).toContain("under 18");
@@ -114,7 +114,7 @@ describe("someone who says they're under 18 in a companion chat", () => {
       const sent = await sendMessage(t.db, me.id, me.thread, line);
       expect(sent.ok ? "sent" : sent.error, line).not.toBe("adults_only");
     }
-    expect(await listMinorFlags(t.db)).toEqual([]);
+    expect(await listMinorFlags(t.db)).toEqual({ flags: [], total: 0 });
     expect(await declaredMinor(t.db, me.id)).toBe(false);
     expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is null`, [me.id])).toBe(1);
   });
@@ -176,13 +176,13 @@ describe("someone who says they're under 18 in a companion chat", () => {
     }
     expect(left).toEqual([]);
     expect(await n(`select count(*)::int as n from minor_flags`)).toBe(0);
-    expect(await confirmMinorFlag(t.db, person)).toBe(false);
+    expect(await confirmMinorFlag(t.db, person)).toEqual({ done: "no_flag" });
   });
 
   it("over MCP, the agent's id is what's queued", async () => {
     const { id } = await admin();
     await flagMinor(t.db, id, "mcp_companion");
-    expect(await listMinorFlags(t.db)).toMatchObject([{ user_id: id, surface: "mcp_companion" }]);
+    expect((await listMinorFlags(t.db)).flags).toMatchObject([{ user_id: id, surface: "mcp_companion" }]);
   });
 });
 

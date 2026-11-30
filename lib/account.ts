@@ -19,6 +19,8 @@ import { exportCompanionBonds } from "./companion-bond";
 import { forgetUnusedVoices } from "./companion-voice";
 import type { Db } from "./db";
 import { getPoints } from "./game";
+import { overLimit } from "./limits";
+import { poolShare, withinShare } from "./pool-share";
 import { DELETED_OWNER } from "./rules";
 import { refreshEpisodePair } from "./relationships";
 import { RENEWAL_GRACE_MS } from "./stripe";
@@ -303,6 +305,41 @@ export type CompanionConversationExport = {
   /** Texts the character sent first that they deleted: what each was about and when, never its words (lib/companion-message-delete.ts). */
   deleted_text_markers: { about: string; at: string }[];
 };
+
+/**
+ * Copies one identity may ask for, and one address: an export is about 150 reads one after another (seconds each), and
+ * since anyone can ask for one, without an account or as an agent, a script asking from fresh ids could hold the pool.
+ */
+export const EXPORT_LIMITS = { perHour: 3, perDay: 10 };
+export const EXPORT_ADDRESS_LIMITS = { perHour: 6, perDay: 20 };
+/** Exports' share of this server's pool (lib/pool-share.ts): two of their reads at a time, the rest wait their turn. */
+const EXPORT_SHARE = poolShare(2);
+/** The ids whose export is being made right now, on this server: one at a time each. */
+const exporting = new Set<string>();
+
+export type ExportRefusal = { error: "export_running" | "too_many_exports"; message: string; retry_after_seconds: number };
+
+/**
+ * GET /api/me/export and MCP export_me: the export, or why not now. One at a time per id; EXPORT_LIMITS per id and
+ * EXPORT_ADDRESS_LIMITS per address (a keyed hash, lib/limits.ts visitorKey; null when unknown).
+ */
+export async function exportWithinLimits(db: Db, userId: string, address: string | null): Promise<{ ok: true; export: AccountExport } | ({ ok: false } & ExportRefusal)> {
+  if (exporting.has(userId)) {
+    return { ok: false, error: "export_running", message: "Your copy is already being made: wait for it to finish, then ask again if you need another.", retry_after_seconds: 30 };
+  }
+  // Held before the first await, so two asks at the same moment can't both pass.
+  exporting.add(userId);
+  try {
+    const many = `That's the most copies of your data for now (${EXPORT_LIMITS.perHour} an hour, ${EXPORT_LIMITS.perDay} a day). Nothing was lost: try again in an hour.`;
+    if (await overLimit(db, "account_export", userId, EXPORT_LIMITS)) return { ok: false, error: "too_many_exports", message: many, retry_after_seconds: 3600 };
+    if (address && (await overLimit(db, "account_export_address", address, EXPORT_ADDRESS_LIMITS))) {
+      return { ok: false, error: "too_many_exports", message: "That's a lot of copies asked for from this connection. Try again in an hour.", retry_after_seconds: 3600 };
+    }
+    return { ok: true, export: await exportAccount(withinShare(db, EXPORT_SHARE), userId) };
+  } finally {
+    exporting.delete(userId);
+  }
+}
 
 /** Everything stored under this user id, as JSON. Owner-only (the route checks the cookie is the user). */
 export async function exportAccount(db: Db, userId: string, o: { nested?: boolean } = {}): Promise<AccountExport> {

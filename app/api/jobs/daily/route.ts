@@ -85,7 +85,8 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
   // The address hashes kept beside the rate limits: two days, as the privacy page says (lib/retention.ts).
   await step("address_hashes", () => pruneAddressHashes(db).catch(soft("address_hashes")));
-  // An identity with no account, unused for 13 months, goes the way a deleted account does (lib/retention.ts).
+  // An identity with no account, unused for 13 months, goes the way a deleted account does (lib/retention.ts), once
+  // EXPIRE_INACTIVE=1; until then the count of those due is posted to the house, and nothing is deleted.
   await step("inactive_identities", () => expireInactiveIdentities(db).catch(soft("inactive_identities", 0)));
   // Exports past their day (lib/media-tools/export.ts): their files in the bucket, then their rows.
   await step("exports", () => pruneExports(db).catch(soft("exports")));

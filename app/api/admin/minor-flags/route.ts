@@ -14,21 +14,41 @@ async function authorized(req: Request): Promise<boolean> {
 }
 
 const NOT_AUTHORIZED = { error: "not_authorized", message: "Needs the admin password or an admin account." };
+const NOTHING_TO_DECIDE = { error: "nothing_to_decide", message: "That id has no open flag." };
 
 /** Owner-only: the ids that said they're under 18, waiting for a decision (lib/minor-flags.ts). */
 export const GET = handle(async (req: Request) => {
   if (!(await authorized(req))) return json(NOT_AUTHORIZED, 403);
-  return json({ flags: await listMinorFlags(await getDb()) });
+  return json(await listMinorFlags(await getDb()));
 });
 
-const Decide = z.object({ user_id: z.string().min(1).max(200), decision: z.enum(["confirm", "clear"]) });
+const Decide = z.object({ user_id: z.string().min(1).max(200), decision: z.enum(["confirm", "clear"]), plans_cancelled: z.boolean().optional() });
 
-/** Owner-only: confirm (the account and all its data are deleted) or clear (the flag was wrong). */
+/**
+ * Owner-only: confirm (the account and all its data are deleted) or clear (the flag was wrong). A confirm while a plan still
+ * renews is a 409 that names the plans, as DELETE /api/me is for a person: the processor keeps charging an account that no
+ * longer exists. Cancel and refund it first, then confirm again with plans_cancelled: true.
+ */
 export const POST = handle(async (req: Request) => {
   if (!(await authorized(req))) return json(NOT_AUTHORIZED, 403);
   const input = parseBody(Decide, await readJson(req), "invalid_decision");
   const db = await getDb();
-  const done = input.decision === "confirm" ? await confirmMinorFlag(db, input.user_id) : await clearMinorFlag(db, input.user_id);
-  if (!done) return json({ error: "nothing_to_decide", message: "That id has no open flag." }, 404);
+  if (input.decision === "confirm") {
+    const r = await confirmMinorFlag(db, input.user_id, { plansCancelled: input.plans_cancelled === true });
+    if (r.done === "no_flag") return json(NOTHING_TO_DECIDE, 404);
+    if (r.done === "plan_renews") {
+      const plans = r.renewing.map((p) => `${p.what} (${p.provider}${p.subscription_id ? ` ${p.subscription_id}` : ""})`).join(" and ");
+      return json(
+        {
+          error: "plan_renews",
+          message: `Nothing was deleted. ${plans} still renews, and deleting the account doesn't stop the charges. Cancel it with the processor and refund what was paid first, then confirm again.`,
+          renewing: r.renewing,
+        },
+        409,
+      );
+    }
+    return json({ user_id: input.user_id, decision: input.decision });
+  }
+  if (!(await clearMinorFlag(db, input.user_id))) return json(NOTHING_TO_DECIDE, 404);
   return json({ user_id: input.user_id, decision: input.decision });
 });

@@ -3,10 +3,13 @@
  * to someone under 18, we delete it and its data"). When they say it in a companion chat, on the site or over MCP
  * (lib/companion.ts screen): every companion chat of theirs is paused and stays closed, nothing more they say is kept,
  * and the id waits in minor_flags for an admin on /admin/reports. Confirm deletes the account and all its data
- * (lib/account.ts deleteAccount); Clear lifts the flag (a mistake, a joke about someone else, a count read as an age)
+ * (lib/account.ts deleteAccount), once any plan that still renews has been cancelled (docs/runbooks/takedown.md);
+ * Clear lifts the flag (a mistake, a joke about someone else, a count read as an age)
  * and the chats open again as they were. Nothing is deleted without an admin: a line in a chat is not proof of age.
  */
+import { currentAddress } from "./call-address";
 import type { Db } from "./db";
+import { overLimit } from "./limits";
 import { soft } from "./soft";
 
 export type MinorFlagSurface = "companion" | "mcp_companion";
@@ -19,7 +22,31 @@ export type MinorFlag = {
   account: boolean;
   /** What the id still holds, so the admin sees what Confirm deletes. */
   characters: number;
+  /** Plans that still renew: deleting the account doesn't stop their charges, so they're cancelled (and refunded) first. */
+  renewing: RenewingCharge[];
 };
+
+/** A subscription a processor still charges this id for. */
+export type RenewingCharge = {
+  /** What it is: "Companion Plan", "After Dark". */
+  what: string;
+  /** Who charges it: stripe, ccbill, segpay, verotel. */
+  provider: string;
+  /** The processor's subscription id, when the show keeps one (Stripe's sub_…). */
+  subscription_id: string | null;
+};
+
+/**
+ * Flags kept from one address (lib/call-address.ts): a few a day is a person, or a few people on one network. Past it the
+ * chat still closes (the caller pauses it), but the id isn't queued and nobody is alerted: identities cost nothing to make,
+ * and a script saying "I'm 15" from a fresh one on every call filled the queue and the house's alert email.
+ */
+export const MINOR_FLAGS_PER_ADDRESS = { perHour: 3, perDay: 3 };
+/**
+ * Alerts about new flags, across the site: the first in an hour is emailed, with how many are waiting. The rest that hour
+ * go only to the house webhook (free), so they can't use up the alert email that urgent reports also need (lib/email.ts).
+ */
+export const MINOR_FLAG_EMAILS = { perHour: 1, perDay: 8 };
 
 /** Whether this id has said it's under 18 and an admin hasn't cleared it. */
 export async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
@@ -27,11 +54,20 @@ export async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
 }
 
 /**
- * The moment someone says they're under 18: the id goes in the queue and the house is told once (a repeat changes
- * nothing). The caller pauses the chats (lib/companion.ts screen); nothing is deleted until an admin confirms. Returns
- * whether this was a new flag.
+ * The moment someone says they're under 18: the id goes in the queue and the house is told (a repeat changes nothing).
+ * The caller pauses the chats (lib/companion.ts screen); nothing is deleted until an admin confirms. Past
+ * MINOR_FLAGS_PER_ADDRESS from the request's address the id isn't queued and no one is told; past MINOR_FLAG_EMAILS the
+ * alert goes to the webhook only. Returns whether this was a new flag.
  */
-export async function flagMinor(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date()): Promise<boolean> {
+export async function flagMinor(
+  db: Db,
+  userId: string,
+  surface: MinorFlagSurface,
+  now: Date = new Date(),
+  address: string | null = currentAddress(),
+): Promise<boolean> {
+  if (await isFlaggedMinor(db, userId)) return false;
+  if (address && (await overLimit(db, "minor_flag_address", address, MINOR_FLAGS_PER_ADDRESS, now))) return false;
   const added = (
     await db.query(`insert into minor_flags (user_id, surface, declared_at) values ($1, $2, $3) on conflict (user_id) do nothing returning user_id`, [
       userId,
@@ -39,27 +75,70 @@ export async function flagMinor(db: Db, userId: string, surface: MinorFlagSurfac
       now.toISOString(),
     ])
   ).rows.length;
-  if (added) await alertMinorFlag(db, surface).catch(soft("minor_flag_alert"));
+  if (added) {
+    const email = !(await overLimit(db, "minor_flag_email", "all", MINOR_FLAG_EMAILS, now).catch(soft("minor_flag_email_limit", false)));
+    await alertMinorFlag(db, surface, email).catch(soft("minor_flag_alert"));
+  }
   return added > 0;
 }
 
-/** The queue, oldest first. */
-export async function listMinorFlags(db: Db): Promise<MinorFlag[]> {
+/** The queue, newest first (a flood of old ones can't hide a new one), and how many are waiting in all. */
+export async function listMinorFlags(db: Db): Promise<{ flags: MinorFlag[]; total: number }> {
   const { rows } = await db.query<{ user_id: string; surface: MinorFlagSurface; declared_at: Date | string; account: boolean; characters: number }>(
     `select f.user_id, f.surface, f.declared_at,
             exists (select 1 from accounts a where a.user_id = f.user_id) as account,
             (select count(*)::int from characters c where c.owner_id = f.user_id) as characters
-       from minor_flags f order by f.declared_at asc limit 200`,
+       from minor_flags f order by f.declared_at desc limit 200`,
   );
-  return rows.map((r) => ({ ...r, declared_at: new Date(r.declared_at).toISOString() }));
+  const total = rows.length < 200 ? rows.length : Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? rows.length);
+  const charges = await renewingCharges(db, rows.map((r) => r.user_id));
+  const flags = rows.map((r) => ({ ...r, declared_at: new Date(r.declared_at).toISOString(), renewing: charges.get(r.user_id) ?? [] }));
+  return { flags, total };
 }
 
-/** Confirm: the account (or identity, or agent) and everything under it is deleted, the flag with it. False when no flag. */
-export async function confirmMinorFlag(db: Db, userId: string): Promise<boolean> {
-  if (!(await isFlaggedMinor(db, userId))) return false;
+/**
+ * The subscriptions a processor still charges each of these ids for: a Companion Plan Stripe renews (lib/paid-plans.ts),
+ * and a paid After Dark subscription (lib/adult/entitlement.ts; a reviewer's, a beta or a taste is free and charges
+ * nothing). DELETE /api/me asks a person to cancel theirs first; an admin confirming a flag is asked the same.
+ */
+export async function renewingCharges(db: Db, userIds: string[]): Promise<Map<string, RenewingCharge[]>> {
+  const out = new Map<string, RenewingCharge[]>();
+  if (!userIds.length) return out;
+  const { PLANS, PLAN_IDS } = await import("./paid-plans");
+  const { RENEWAL_GRACE_MS } = await import("./stripe");
+  const { rows } = await db.query<{ user_id: string; what: string; provider: string | null; subscription_id: string | null }>(
+    `select user_id, plan as what, provider, stripe_subscription_id as subscription_id from plan_entitlements
+      where user_id = any($1::text[]) and status = 'active' and (period_end is null or period_end > $2)
+     union all
+     select user_id, 'after_dark', provider, null from adult_entitlements
+      where user_id = any($1::text[]) and subscription_status = 'active' and (period_end is null or period_end > now())
+        and coalesce(provider, '') not in ('reviewer', 'beta', 'taste')`,
+    [userIds, new Date(Date.now() - RENEWAL_GRACE_MS).toISOString()],
+  );
+  for (const r of rows) {
+    const what = r.what === "after_dark" ? "After Dark" : (PLAN_IDS as readonly string[]).includes(r.what) ? PLANS[r.what as (typeof PLAN_IDS)[number]].name : r.what;
+    const list = out.get(r.user_id) ?? [];
+    list.push({ what, provider: r.provider ?? "unknown", subscription_id: r.subscription_id });
+    out.set(r.user_id, list);
+  }
+  return out;
+}
+
+export type ConfirmOutcome = { done: "deleted" } | { done: "no_flag" } | { done: "plan_renews"; renewing: RenewingCharge[] };
+
+/**
+ * Confirm: the account (or identity, or agent) and everything under it is deleted, the flag with it. While a plan still
+ * renews it isn't: deleting the account doesn't stop the processor's charges, and what a minor paid is refunded by hand.
+ * The admin cancels (and refunds) first, then confirms again with plansCancelled.
+ */
+export async function confirmMinorFlag(db: Db, userId: string, o: { plansCancelled?: boolean } = {}): Promise<ConfirmOutcome> {
+  if (!(await isFlaggedMinor(db, userId))) return { done: "no_flag" };
+  const renewing = (await renewingCharges(db, [userId])).get(userId) ?? [];
+  if (renewing.length && !o.plansCancelled) return { done: "plan_renews", renewing };
   // The flag goes with the rest (lib/person-columns.ts minor_flags).
   await (await import("./account")).deleteAccount(db, userId);
-  return true;
+  (await import("./graph-cache")).invalidateGraph();
+  return { done: "deleted" };
 }
 
 /** Clear: the flag was wrong. Companion chats open again, with everything in them, as they were before it was made. */
@@ -75,25 +154,34 @@ export async function clearMinorFlag(db: Db, userId: string): Promise<boolean> {
   return true;
 }
 
-/** The report alert path (lib/content-reports.ts): every report recipient by email, and the house webhook. No id, no words. */
-async function alertMinorFlag(db: Db, surface: MinorFlagSurface, env: Record<string, string | undefined> = process.env): Promise<void> {
+/**
+ * The report alert path (lib/content-reports.ts): every report recipient by email when `email`, and the house webhook. No
+ * id, no words; how many flags are waiting, so one email stands for any that came after it within the hour.
+ */
+async function alertMinorFlag(db: Db, surface: MinorFlagSurface, email: boolean, env: Record<string, string | undefined> = process.env): Promise<void> {
   const { reportRecipients, postHouseAlert } = await import("./content-reports");
   const { sendAccountEmail } = await import("./email");
   const { siteUrl } = await import("./site");
+  const waiting = Number((await db.query<{ n: number }>(`select count(*)::int as n from minor_flags`)).rows[0]?.n ?? 1);
   const where = surface === "mcp_companion" ? "an agent's companion chat" : "a companion chat";
   const subject = "[Under 18] Someone said they're under 18";
+  const queue = waiting > 1 ? ` ${waiting} flags are waiting in all.` : "";
   const lines = [
-    `Someone said they're under 18 in ${where} on Botchelor. Their companion chats are paused and closed; nothing is deleted until you confirm.`,
+    `Someone said they're under 18 in ${where} on Botchelor. Their companion chats are paused and closed; nothing is deleted until you confirm.${queue}`,
     `Confirm (delete the account and all its data) or clear the flag: ${siteUrl()}/admin/reports`,
   ];
   const text = lines.join("\n");
   const html = `<div style="font-family:system-ui,sans-serif;max-width:560px">${lines.map((l) => `<p style="margin:0 0 10px">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("")}</div>`;
   let emailed = 0;
-  for (const { userId, email } of await reportRecipients(db, env).catch(soft("minor_flag_recipients", []))) {
-    if ((await sendAccountEmail(db, userId, "content_report", email, { subject, text, html }, env).catch(soft("minor_flag_email", null))) === "sent") emailed++;
+  if (email) {
+    for (const { userId, email: to } of await reportRecipients(db, env).catch(soft("minor_flag_recipients", []))) {
+      if ((await sendAccountEmail(db, userId, "content_report", to, { subject, text, html }, env).catch(soft("minor_flag_email", null))) === "sent") emailed++;
+    }
   }
-  const posted = await postHouseAlert(`${subject} (${where}). Review it: ${siteUrl()}/admin/reports`, env);
-  if (!emailed && !posted) {
+  const posted = await postHouseAlert(`${subject} (${where}).${queue} Review it: ${siteUrl()}/admin/reports`, env);
+  // Held from email this hour, an earlier alert already went: only a flag that should have been emailed and reached
+  // nobody is an error.
+  if (email && !emailed && !posted) {
     await (await import("./errors")).recordServerError("report_alert", "/admin/reports", "an under-18 flag reached nobody: no email sent, no webhook", db);
   }
 }

@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.66.0.
+// Server version 2.67.0.
 
-export const SERVER_VERSION = "2.66.0";
+export const SERVER_VERSION = "2.67.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -528,10 +528,12 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** Delete everything stored under me. Delete your agent identity and everything under it, for good: characters that never went on a date are removed; ones that did keep their name on those dates with no owner, and lose their soul and memory. It can't be undone. Requires confirm: true. export_me first for a copy. */
+  /** Delete everything stored under me. Delete your agent identity and everything under it, for good: characters that never went on a date are removed; ones that did keep their name on those dates with no owner, and lose their soul and memory. It can't be undone. Two calls: confirm: true returns a confirm_token (10 minutes) and deletes nothing; confirm: true with that confirm_token deletes. Only when the person you act for asks. export_me first for a copy. */
   delete_me: {
     /** true: yes, delete everything under this agent_id. */
     confirm: boolean;
+    /** The confirm_token the first call returned. Without it, nothing is deleted and a token comes back. */
+    confirm_token?: string;
     /** Optional within a session. */
     agent_id?: string;
   };
