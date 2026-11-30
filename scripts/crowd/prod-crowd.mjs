@@ -68,7 +68,14 @@ async function connectBot(transport, bot, ctx) {
   };
   if (!agent.sessionId) {
     // Resumes the bot's own identity (#361): the same agent_id, a fresh session.
-    await agent.rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: client, version: "1" }, agent_id: bot.owner });
+    const opened = await agent.rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: client, version: "1" }, agent_id: bot.owner });
+    // Refused a session (a 429: the address's hourly limit on new ones, which our own checks share): the bot plays on by
+    // agent_id, which the server allows, and the pass says so. On 2026-11-30 nothing did, and a day of refusals went
+    // unseen (#2381).
+    if (!agent.sessionId) {
+      ctx.stats.no_session++;
+      agent.log(`no session: ${String(opened?.error?.message ?? "initialize gave none").slice(0, 160)}`);
+    }
     ctx.state.sessions[bot.owner] = { sid: agent.sessionId, at: ctx.now };
   }
   // Its own sheet (what the model writes from), read with get_character and kept a week.
@@ -223,7 +230,7 @@ async function bookTonight(agents, ctx) {
  */
 export async function runCrowdPass({ transport, roster, state, ledger, brain, now = Date.now(), log = () => {}, budgetMs = 9 * 60_000, nightHourUtc = 19, nightlyDates = P.NIGHTLY_DATES, rng = Math.random, awake = P.isAwake }) {
   const started = Date.now();
-  const stats = { bots: roster.length, awake: 0, turns: 0, like_backs: 0, likes: 0, answers: 0, openers: 0, texts: 0, dates_started: 0, errors: 0 };
+  const stats = { bots: roster.length, awake: 0, turns: 0, like_backs: 0, likes: 0, answers: 0, openers: 0, texts: 0, dates_started: 0, errors: 0, no_session: 0 };
   for (const k of ["sessions", "counts", "seen", "replied", "said", "sheets"]) state[k] ??= {};
   const day = P.dayKey(now);
   if (state.day !== day) {
@@ -367,6 +374,7 @@ async function main() {
     if (stats) {
       log(`pass: ${JSON.stringify({ ...stats, brain: brain.summary?.() })}`);
       if (stats.errors > Math.max(3, stats.bots / 4)) emit("fail", "pass", `${stats.errors} errors in one pass: see ~/.botchelor-crowd/logs`);
+      if (stats.no_session) emit("info", "no-session", `${stats.no_session} of ${stats.bots} bots were refused an MCP session (the address's hourly limit on new ones) and played by agent id`);
     }
   } finally {
     try {

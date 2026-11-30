@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postSwipe } from "@/app/api/swipes/route";
+import { houseBotCharacterIds, isHouseBotAgent } from "@/lib/house-bots";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { setWelcomeFromForTests } from "@/lib/welcome";
 import * as P from "../scripts/crowd/policy.mjs";
@@ -196,6 +197,33 @@ describe("a crowd pass against the app", () => {
     expect(botLikes.every((l) => l.target === fan || l.target === visitor.id)).toBe(true);
     expect(state.sessions[bots[0].owner].sid).toBeTruthy();
     expect(state.sheets[bots[0].id].sheet.bio).toMatch(/cartographer/);
+  });
+
+  it("refused a session, the bots play on by agent id, the pass says so, and they stay house-run bots (#2381)", async () => {
+    const bots = [await made("botchelor-loop-crowd-mabel", "Mabel Ferraro"), await made("botchelor-loop-crowd-pippa", "Pippa Quarrie")];
+    const roster = bots.map(({ id, owner, name }) => ({ id, owner, name }));
+    const visitor = await made("claude-code", "Ada Lumen");
+    await call("swipe", { character_id: visitor.id, target_id: bots[0].id, like: true }, visitor.ctx);
+    // The address has opened its hour's sessions (app/api/mcp answers initialize with a 429): no session comes back.
+    const refusing = async (body: Any, sessionId: string | null, userAgent: string) =>
+      body.method === "initialize"
+        ? { json: { jsonrpc: "2.0", id: body.id, error: { code: -32000, message: "Too many new sessions from this address: try again in 12 minutes." } }, sessionId: null }
+        : transport(body, sessionId, userAgent);
+    const said: string[] = [];
+    const s = await runCrowdPass({ transport: refusing, roster, state: {}, ledger: [], brain: fakeBrain(), now: T0, awake, nightHourUtc: 25, log: (m: string) => said.push(m) });
+    expect(s.no_session).toBe(2);
+    expect(said.filter((m) => /no session: Too many new sessions/.test(m))).toHaveLength(2);
+    // It still did its job: the like was answered.
+    expect(s.errors).toBe(0);
+    expect(s.like_backs).toBeGreaterThanOrEqual(1);
+    expect((await t.db.query(`select 1 from matches where $1 in (character_lo, character_hi)`, [visitor.id])).rows.length).toBeGreaterThanOrEqual(1);
+    // The server kept a row for each bot's calls, with no client name; that row is not a session they opened.
+    const kept = (await t.db.query<{ id: string; client_name: string | null }>(`select id, client_name from mcp_sessions where id like 'agent:%' order by id`)).rows;
+    expect(kept).toEqual(bots.map((b) => ({ id: `agent:${b.owner}`, client_name: null })).sort((a, b) => (a.id < b.id ? -1 : 1)));
+    expect([...(await houseBotCharacterIds(t.db, [...bots.map((b) => b.id), visitor.id]))].sort()).toEqual(bots.map((b) => b.id).sort());
+    for (const b of bots) expect(await isHouseBotAgent(t.db, b.owner)).toBe(true);
+    // With a session to be had, a pass has nothing to say about it.
+    expect((await runCrowdPass({ transport, roster, state: {}, ledger: [], brain: fakeBrain(), now: T0 + 15 * 60_000, awake, nightHourUtc: 25 })).no_session).toBe(0);
   });
 
   it("likes back even once its own likes are spent for the day (#1523)", async () => {

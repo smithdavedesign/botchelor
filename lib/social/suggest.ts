@@ -24,7 +24,7 @@
 import type { Db } from "../db";
 import { shortName } from "../names";
 import { portraitPathSql } from "../portrait-sql";
-import { ourIdsCached, showCharacterIds } from "./circles";
+import { houseIdsCached, showCharacterIds } from "./circles";
 import { otherEnd, TIE_KINDS } from "./kinds";
 import { listedSql, SHARED, sharedSql } from "./read";
 import { socialTiesOn } from "./switch";
@@ -277,7 +277,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
   // The show's own agent cast takes its ties from the show, like the house (lib/social/circles.ts): no one can declare
   // one to them (Phase 2b), so they aren't suggested either. Only an agent-made one can be, so only those are looked up.
   const made = whoQ.rows.filter((w) => w.created_via === "mcp").map((w) => w.id);
-  if (made.length) for (const id of (await showCharacterIds(db, made, { ours: await ourIdsCached(db) })).keys()) out.add(id);
+  if (made.length) for (const id of (await showCharacterIds(db, made, { ours: await houseIdsCached(db) })).keys()) out.add(id);
 
   const suggestions: TieSuggestion[] = [];
   for (const who of whoQ.rows) {

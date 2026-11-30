@@ -24,7 +24,7 @@ import { notify, type NotificationKind } from "../notifications";
 import { DELETED_OWNER } from "../rules";
 import { checkShowText } from "../safety";
 import { notPersonaSql } from "../step-in-shared";
-import { ourIdsCached, pairClash, pairHistory, showCharacterIds, worldMenu, type WorldMenu } from "./circles";
+import { houseIdsCached, pairClash, pairHistory, showCharacterIds, worldMenu, type WorldMenu } from "./circles";
 import { midSentence } from "./place-name";
 import { TIE_KINDS, type TieKindId } from "./kinds";
 import { addPerson, checkPerson, getPerson, removePerson, updatePerson } from "./people";
@@ -100,7 +100,7 @@ async function blockedBetween(db: Db, x: string, y: string | null): Promise<bool
 async function isShows(db: Db, c: CharRow): Promise<boolean> {
   if (c.is_house) return true;
   if (c.created_via !== "mcp") return false;
-  return (await showCharacterIds(db, [c.id], { ours: await ourIdsCached(db) })).has(c.id);
+  return (await showCharacterIds(db, [c.id], { ours: await houseIdsCached(db) })).has(c.id);
 }
 
 /** The character `by` may declare for: theirs, listed, and not one of the show's (the show writes those). */
@@ -822,7 +822,7 @@ export async function tieCandidates(db: Db, by: DeclareBy, characterId: string, 
     [characterId, words, by.userId, DELETED_OWNER, `${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`, limit * 2],
   );
   const made = rows.filter((r) => r.created_via === "mcp").map((r) => r.id);
-  const shows = made.length ? await showCharacterIds(db, made, { ours: await ourIdsCached(db) }) : new Map();
+  const shows = made.length ? await showCharacterIds(db, made, { ours: await houseIdsCached(db) }) : new Map();
   const candidates = rows
     .filter((r) => !shows.has(r.id))
     .slice(0, limit)

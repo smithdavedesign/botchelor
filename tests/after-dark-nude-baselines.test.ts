@@ -184,6 +184,25 @@ describe("a nude baseline edited from the face kept", () => {
   });
 });
 
+describe("a nude baseline that came back dressed", () => {
+  it("is discarded, not kept as their nude look (a self-censoring model, 2026-11-30)", async () => {
+    const { id, cookie } = await admin();
+    await setUp(cookie);
+    await dressJuniper();
+    setCheckFetchForTests(async (input: RequestInfo | URL) =>
+      Response.json(String(input) === HIVE_VLM ? { choices: [{ message: { role: "assistant", content: '{"answer": "ADULTS"}' } }] } : { output: [{ classes: [{ class: "yes_child_present", value: 0.01 }, { class: "no_child_present", value: 0.99 }, { class: "general_nsfw", value: 0.04 }] }] }),
+    );
+    fakeVenice();
+    await baseline("her-face", id, JUNIPER, DRESSED, 10);
+    await setFaceReference(t.db, id, JUNIPER, "her-face");
+    const juniper = (await loadCharacter(t.db, JUNIPER))!;
+    const edit = vi.fn(async () => ({ bytes: Buffer.from(PNG), mime: "image/png", provider: "replicate", fell_back: false, model: "qwen/qwen-image-edit-2511" }));
+    await expect(ensureNudeBaseline(t.db, id, juniper, edit)).rejects.toThrow(/came back dressed/);
+    expect((await t.db.query(`select 1 from adult_images where source_image = 'her-face'`)).rows).toHaveLength(0);
+    expect(await faceReferenceId(t.db, id, JUNIPER, { nude: true })).toBeNull();
+  });
+});
+
 describe("three to pick from, undressed", () => {
   it("are three edits of the face they keep, one in each light, never three new people", async () => {
     const { id, cookie } = await admin();
@@ -251,6 +270,24 @@ describe("the face a moment starts from", () => {
     await setFaceReference(t.db, id, JUNIPER, "face-2");
     expect((await t.db.query(`select 1 from adult_nude_refs`)).rows).toHaveLength(0);
     expect(await faceReferenceId(t.db, id, JUNIPER, { nude: true })).toBeNull();
+  });
+
+  it("passes over a nude pick edited from an earlier face, even when the face changed without a new pick (2026-11-30)", async () => {
+    const { id } = await admin();
+    await dressJuniper();
+    await baseline("face-1", id, JUNIPER, DRESSED, 30);
+    await baseline("face-2", id, JUNIPER, DRESSED, 20);
+    await baseline("nude-of-1", id, JUNIPER, NUDE, 10);
+    await t.db.query(`update adult_images set source_image = 'face-1' where id = 'nude-of-1'`);
+    await setFaceReference(t.db, id, JUNIPER, "face-1");
+    await setFaceReference(t.db, id, JUNIPER, "nude-of-1");
+    // The face moves on behind the pick's back (a new portrait, picks cleared by hand): the nude pick stays in the table.
+    await t.db.query(`update adult_face_refs set image_id = 'face-2' where owner_id = $1`, [id]);
+    expect((await t.db.query(`select 1 from adult_nude_refs`)).rows).toHaveLength(1);
+    expect(await faceReferenceId(t.db, id, JUNIPER, { nude: true })).toBeNull();
+    await baseline("nude-of-2", id, JUNIPER, NUDE, 5);
+    await t.db.query(`update adult_images set source_image = 'face-2' where id = 'nude-of-2'`);
+    expect(await faceReferenceId(t.db, id, JUNIPER, { nude: true })).toBe("nude-of-2");
   });
 
   it("for a character who wears nothing, a nude baseline picked is simply their face", async () => {

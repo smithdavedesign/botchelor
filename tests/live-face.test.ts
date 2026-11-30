@@ -101,7 +101,7 @@ async function withKit(owner: string = newUserCookie()): Promise<string> {
   await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', $3, 'approved', 'pg')`, [`asset-${id}`, id, "/cast/house-juniper-v3.webp"]);
   fakeReplicate();
   const made = await makeFaceKit(t.db, id, BASE_URL);
-  if (!made.ok || made.made < 1) throw new Error("no kit");
+  if (!made.ok || made.failed.length) throw new Error("no kit");
   return id;
 }
 /** The status rows are polled only once a minute: pretend the last poll was long ago. */
@@ -139,8 +139,9 @@ describe("live faces", () => {
     expect(await liveFaceState(t.db, id, BASE_URL)).toBeNull();
     const r = await buildLiveFace(t.db, id, BASE_URL);
     expect(r).toEqual({ ok: true, face_id: "face-1", status: "making" });
-    // The picture sent is the kit's own portrait (its bytes, not the ledger's file).
-    expect(asked[0].body).toMatchObject({ image: PNG.length });
+    // The picture sent is the kit's own portrait (its square WebP, not the ledger's file).
+    const kitPortrait = (await t.db.query<{ n: number }>(`select octet_length(data)::int as n from face_kits where character_id = $1 and part = 'portrait'`, [id])).rows[0].n;
+    expect(asked[0].body).toMatchObject({ image: kitPortrait });
     expect(await liveFaceState(t.db, id, BASE_URL)).toMatchObject({ provider: "simli", provider_face_id: "face-1", status: "making" });
     // Built again? No: the one on its way stands.
     expect(await buildLiveFace(t.db, id, BASE_URL)).toEqual({ ok: true, face_id: "face-1", status: "making" });
