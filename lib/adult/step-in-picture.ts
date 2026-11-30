@@ -67,7 +67,11 @@ const SEX = STAGES.indexOf("sex");
 
 /** A reply's picture still being drawn after this long was cut off: it can be asked for again (the show's companion's too: lib/moment-picture.ts). */
 export const PICTURE_CLAIM_MINUTES = MOMENT_PICTURE_CLAIM_MINUTES;
-/** The scene's last turns a brief reads, the reply included, and the most of each (the reply itself gets more). */
+/**
+ * The scene's last turns a brief reads, the reply included, and the most of each. The character's own turns are read
+ * whole: their narration is where clothes come off (David, 2026-11-30: her polo and bra came off two replies back, past
+ * the old 900-character cut, and the picture drew her in a shirt). The viewer's lines keep the shorter cut.
+ */
 const BRIEF_TURNS = 10;
 const TURN_CHARS = 900;
 const REPLY_CHARS = 2400;
@@ -264,7 +268,7 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
   const turns = input.turns.slice(-BRIEF_TURNS);
   const last = turns.length;
   const line = (t: (typeof turns)[number], i: number) => {
-    const text = t.text.replace(/\s+/g, " ").trim().slice(0, i === last - 1 ? REPLY_CHARS : TURN_CHARS);
+    const text = t.text.replace(/\s+/g, " ").trim().slice(0, i === last - 1 || t.who === "character" ? REPLY_CHARS : TURN_CHARS);
     return `${i + 1}. ${t.who === "viewer" ? "You" : t.who === "place" ? "(The scene moves)" : name}: ${text}`;
   };
   return [
@@ -293,7 +297,7 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
         "",
         `Write each field about ${name} at the moment, line ${last}:`,
         `- place: where ${name} is at that moment and what's around them that the photograph should show, in one sentence, without names (the sofa in her living room), and not what they're doing.`,
-        `- wearing: what ${name} has on at that moment, piece by piece, as the lines have it: a costume or an outfit exactly (its pieces, its colours), what has come off and what is still on. Their usual clothes only where the lines say nothing else.`,
+        `- wearing: what ${name} has on at that moment, piece by piece, as the lines have it: a costume or an outfit exactly (its pieces, its colours), what has come off and what is still on. Their usual clothes only where the lines say nothing else. Read the narration of every line, not only the last: a piece that came off earlier stays off unless a line puts it back on, and a piece put back on (a cap, a pair of glasses) is on.`,
         `- kept_on: once ${name} is undressed, the pieces still on (stockings, a necklace); "" when nothing is, or they aren't undressed.`,
         `- happening: ${name} at that moment, concrete and physical, in one or two sentences: how they're posed, where their own hands are, the look on their face and where they're looking. Only ${name}.`,
         "- mood: a few words: the feeling of the moment.",
@@ -340,8 +344,9 @@ export function holdStepInBrief(b: StepInBrief, ok: (words: string) => boolean):
 /** What a brief is kept by: everything it read, so the same reply reads the same and a scene that changed reads again. */
 const briefKey = (input: StepInBriefInput) =>
   createHash("sha256")
-    // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found.)
-    .update(JSON.stringify(["step_in", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
+    // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found. "step_in_2":
+    // read again since the narration is read whole, 2026-11-30, so a brief that missed clothes coming off isn't kept.)
+    .update(JSON.stringify(["step_in_2", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
     .digest("hex")
     .slice(0, 40);
 
@@ -482,11 +487,15 @@ export async function planStepInPicture(
         ? UNDRESSING
         : Math.min(KISSING, shown)
     : Math.max(shown, ...upTo.slice(-5).map((m) => (m.role === "system" ? 0 : Math.min(SEX, shownStage(m.text)))));
-  if (stage > limits.maxStage) {
+  // How far what's drawn goes: the clothes say `stage`, but a dressed moment can still be sex (David, 2026-11-30: a
+  // blowjob in jeans read as "dressed", so the picture was told nobody else was in it and drew her holding an object).
+  // The brief's own words for the moment count too, for the limits, the public rule and whether the viewer may show.
+  const act = Math.max(stage, brief?.happening ? Math.min(SEX, shownStage(brief.happening)) : 0);
+  if (act > limits.maxStage) {
     const level = INTENSITY[intensityOf(scene.intensity)];
     return fail(422, "past_limits", `A picture of that moment would go past ${STAGES[level.maxStage]}, as far as ${level.label.toLowerCase()} goes. Turn the intensity up first, or pick an earlier moment.`);
   }
-  if (publicPlace && stage > KISSING) return fail(422, "public_place", "That moment is out in public, where a picture goes no further than a kiss. Move the scene somewhere private first.");
+  if (publicPlace && act > KISSING) return fail(422, "public_place", "That moment is out in public, where a picture goes no further than a kiss. Move the scene somewhere private first.");
   // The moment itself: the brief's, of the character only; else the plain still for how far it goes.
   const still = [noStop(brief?.happening || PLAIN_STILL(cap(person.tag), stage)), brief?.mood ? `The mood: ${noStop(brief.mood)}` : ""].filter(Boolean).join(". ") + ".";
   // Where: what the brief saw around them, else the scene's place as a picture says it (with what the place puts them
@@ -504,7 +513,9 @@ export async function planStepInPicture(
         : undefined
       : stage >= UNDRESSING
         ? brief?.wearing
-          ? noStop(brief.wearing)
+          ? // Only what's named: the face a picture starts from is dressed, and an edit told "jeans and a cap" put the
+            // shirt back on (2026-11-30).
+            `${noStop(brief.wearing)}, only that, none of the other clothes from their picture`
           : undefined
         : // Dressed is said twice over: the face a picture starts from is often an undressed one (a house character's
           // baseline), and an edit told only what they wear has left the top off (lib/adult/reels.ts clothesAt).
@@ -519,7 +530,7 @@ export async function planStepInPicture(
       // From sex on, the moment is often with the viewer's own body (David, 2026-11-30: a blowjob seen from above came out
       // as her holding an object, because "nobody else, not even a hand" ruled out what the line was about). Then the
       // viewer may show at the edge of the frame as first-person body only (lib/adult/reels.ts povPrompt), never a face.
-      alone: stage < SEX,
+      alone: act < SEX,
       ...(words[2] ? { clothes: words[2] } : {}),
       ...(steer ? { steer } : {}),
       ...(older ? { older: OLDER_ONE } : {}),

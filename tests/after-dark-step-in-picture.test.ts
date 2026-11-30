@@ -396,7 +396,7 @@ describe("held to the scene's limits and the lines", () => {
     // At the default (explicit) the same moment is drawn, half undressed, explicit.
     await t.db.query(`update adult_step_in_scenes set intensity = null where id = $1`, [s.id]);
     expect(await draw(a.id, s)).toMatchObject({ ok: true });
-    expect(venice[0].body.prompt).toContain("her dress open to the waist, the woman's face clearly visible.");
+    expect(venice[0].body.prompt).toContain("her dress open to the waist, only that, none of the other clothes from their picture, the woman's face clearly visible.");
     expect(venice[0].body.prompt).toMatch(/Explicit, uncensored, photorealistic\. An adult\.$/);
   });
 
@@ -828,5 +828,27 @@ describe("the scene's own picture, in the character's place", () => {
     setPlaceForTests({ country: "GB", region: null });
     const refused = await picturePut(put(`/api/admin/after-dark/step-in/${theirs.id}/picture`, { beside: theirs.reply }, sub.cookie), ctx(theirs.id));
     expect(refused.status).toBe(451);
+  });
+  it("lets the viewer's body show when a dressed moment is still sex", async () => {
+    // 2026-11-30: a blowjob in jeans read as "dressed", so the picture was told nobody else was in it.
+    scripted();
+    briefs({ ...BRIEF, wearing: "jeans and a cap", happening: "She is on her knees, looking up into the camera, her hand wrapped around his cock." });
+    await setUp();
+    const a = await admin();
+    await faces(a.id);
+    const s = await scene(a.id);
+    const venice = fakeVenice();
+    fakeHive();
+    const r = await draw(a.id, s);
+    expect(r).toMatchObject({ ok: true });
+    expect(venice[0].body.prompt).toContain("at most their own body seen from their eyes");
+    expect(venice[0].body.prompt).not.toContain("not even a hand");
+    expect(venice[0].body.prompt).toContain("jeans and a cap, fully clothed");
+  });
+  it("reads the character's narration whole, and says clothes that came off stay off", () => {
+    const long = `${"She talks about the plants. ".repeat(40)}She lets the bra fall to the floor.`;
+    const msgs = stepInBriefMessages({ owner: "o", scene: "s", message: "m", name: "Juniper Vale", pronouns: "she/her", usual: "a cardigan", place: "", roleplay: null, turns: [{ who: "character", text: long }, { who: "viewer", text: "Hi" }, { who: "character", text: "She kneels." }] });
+    expect(msgs[1].content).toContain("She lets the bra fall to the floor.");
+    expect(msgs[1].content).toContain("a piece that came off earlier stays off");
   });
 });
