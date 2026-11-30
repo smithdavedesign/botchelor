@@ -5,7 +5,7 @@ import { OC_NAMES_PATH, ocNames } from "@/lib/oc-names";
 import { OC_QUESTIONS, OC_QUESTIONS_PATH } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, placeNames } from "@/lib/place-names";
 import { TROPES_PATH, tropes } from "@/lib/relationship-tropes";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, portraitAt } from "@/lib/portraits";
 import { firstName, randomShip } from "@/lib/random-ship";
 import { ENDING_LABELS } from "@/lib/rules";
 import { shipNames } from "@/lib/ship-names";
@@ -28,7 +28,7 @@ export default function ToolPreview({ path }: { path: string }) {
     return (
       <div className="tool-preview tool-fan" aria-hidden="true">
         {FAN.map((id) => {
-          const src = characterPortrait(id);
+          const src = portraitAt(characterPortrait(id), 72);
           // eslint-disable-next-line @next/next/no-img-element -- a static public asset, reviewed and committed
           return src ? <img key={id} src={src} alt="" width={72} height={96} loading="lazy" decoding="async" /> : null;
         })}

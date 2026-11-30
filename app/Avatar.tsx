@@ -1,5 +1,5 @@
 import { avatarPalette, initials } from "@/lib/avatar";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, portraitAt } from "@/lib/portraits";
 import CharacterName from "@/app/CharacterName";
 
 type Props = {
@@ -39,7 +39,7 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
   const r = round ? "50%" : size * 0.28;
   // A house character's reviewed file first: its ledger row (when it has one) only redirects to that same file.
   // Then an OC's BYOK-generated portrait (the owner's own, provider-moderated).
-  const portrait = sized(photoSrc, size) ?? characterPortrait(seed) ?? sized(portraitSrc, size);
+  const portrait = sized(photoSrc, size) ?? sized(characterPortrait(seed), size) ?? sized(portraitSrc, size);
   if (portrait) {
     // The tile's own gradient under the picture, so a face still loading (they're lazy) reads as theirs, not a blank box.
     const p = avatarPalette(seed, hue);
@@ -98,13 +98,15 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
 }
 
 /**
- * A generated portrait (/api/assets/<id>) at about twice its drawn size, for sharp screens, instead of the 1024px original.
+ * A generated portrait (/api/assets/<id>), or a house-look portrait (/cast), at about twice its drawn size, for sharp
+ * screens, instead of the 1024px original.
  * The small copy's address ends in .webp so Cloudflare keeps it at the edge: it caches by file extension, and with no
  * extension every thumbnail for every visitor reached the one replica (2026-11-01 audit, R3). A gated picture still
  * answers private, so it's never kept for everyone.
  */
 export function sized(src: string | null, size: number): string | null {
-  if (!src || !ASSET_PATH.test(src)) return src;
+  // A house-look portrait has small copies of its own (lib/portraits.ts portraitAt).
+  if (!src || !ASSET_PATH.test(src)) return portraitAt(src, size);
   return `${src}.webp?w=${Math.ceil(size * 2)}`;
 }
 const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;

@@ -61,7 +61,7 @@ import RatingButtons from "./RatingButtons";
 import BenchScorecard from "./BenchScorecard";
 import Reviews from "./Reviews";
 import { reviewableNow, reviewSummary } from "@/lib/reviews";
-import OwnerControls from "./OwnerControls";
+import OwnerControls from "./OwnerControlsLazy";
 import AuditionPanel from "./AuditionPanel";
 import TapePanel from "./TapePanel";
 import { newestTape, tapeStateFor, tapesOff } from "@/lib/audition-tape-read";
