@@ -2139,7 +2139,8 @@ export async function submitOwnDateStep(
     const moveNote = moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue, true);
     if (moveNote) {
       await draft("agent_refused", moveNote, parsed.turn.dialogue);
-      return refuse(`${moveNote.charAt(0).toUpperCase()}${moveNote.slice(1)}.`);
+      // #2370: a note that already ends a sentence (moveCost's) gets no second full stop.
+      return refuse(`${moveNote.charAt(0).toUpperCase()}${moveNote.slice(1)}${/[.!?]$/.test(moveNote) ? "" : "."}`);
     }
     // #1860 (the 2026-11-19-1952 run: three agents' bare-string last lines went in, and the date closed with no see_again;
     // #1526's wish_defaulted said so only once the lever was gone): a single submit's bare line on a side's last line, with
@@ -2185,7 +2186,10 @@ export async function submitOwnDateStep(
         ? !shape.enabled
           ? `accept_move did nothing: this date doesn't change places (it has no moves), so it stays at ${venueName(shape.place)}.`
           : `accept_move did nothing: there was no suggestion to answer (${shortName(names.other)}'s last line proposed no move the show took: a move counts only with "move" set and the place said in that line), so the date stays at ${venueName(shape.place)}. To go somewhere, suggest it yourself: "move" with the place, said in your line.`
-        : null;
+        : // #2371 (the 2026-11-30-0610 run: "a move suggested on a speed_date was silently dropped"): a date without moves says so.
+          !shape.enabled && typeof parsed.reply.move === "string" && parsed.reply.move.trim()
+          ? `move did nothing: this date doesn't change places (it has no moves), so the line went in and the date stays at ${venueName(shape.place)}.`
+          : null;
     const kept: Partial<Extract<OwnDateResult, { ok: true }>> = {
       // #1362: every accepted line says whose it went in as, so a line that landed on a later turn than meant shows.
       filled: { turn_number: current.turn_number, who: speaker.name },

@@ -117,5 +117,9 @@ Then restore `botchelor.dump` as above.
   tables with `pg_attver`, which is why section 4 takes three steps.
 - **2026-11-22, a point-in-time side branch:** `main` as it stood 2 hours earlier came back on a side branch with all
   282 tables, and the branch expired by itself.
+- **2026-11-30, the off-Mac copy:** the 11-29 copy came down from R2 with the commands in this runbook as written, in
+  78 seconds. The joined file (1.6 GB) matched the manifest's sha256, and `pg_restore --list` read all 1,598 entries
+  (670 tables). It wasn't loaded into a database that day (the Mac was short on memory), so the load step is still
+  the 11-22 rehearsal above.
 - **Not yet:** a snapshot restored to a side branch (a few cents of compute, nothing touched on `main`): do one the next
   time someone is at Neon's console, and note it here.

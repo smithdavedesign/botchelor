@@ -2702,7 +2702,7 @@ async function pairPending(
  * place their morning-after texts named, or one the show dealt, with the texts quoted; a place the library has no set for
  * plays on a stand-in set with its name, and its request is logged (lib/scenes.ts) when the date is written.
  */
-async function secondDateWhere(db: Db, episodeId: string): Promise<Record<string, unknown>> {
+async function secondDateWhere(db: Db, episodeId: string, opts: { named?: boolean } = {}): Promise<Record<string, unknown>> {
   const row = (
     await db.query<{ setup: (DateSetup & { plan?: string[] }) | null; a: string; b: string }>(
       `select e.setup, ca.name as a, cb.name as b from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b where e.id = $1`,
@@ -2720,6 +2720,11 @@ async function secondDateWhere(db: Db, episodeId: string): Promise<Record<string
   const agreed = row.setup?.agreed_plan ?? null;
   if (agreed) {
     return { venue, where_note: `They agreed on ${venuePhrase(place)} in their texts (${quote(agreed.texts.map((t) => t.text))})${stand ? `: ${standIn}` : `, so that's where it is: ${name}`}.` };
+  }
+  // #2373 (the 2026-11-30-0610 run: "plan_second_date replied both 'No place was agreed... so the show dealt Platform 4' and
+  // 'Your place is kept'"): a place named in the call (or with the other side's yes) set the venue, so the show dealt nothing.
+  if (opts.named) {
+    return { venue, where_note: `It's at the place named for it (place_note says how)${stand ? `: ${standIn}` : `: ${name}`}.` };
   }
   const plan = row.setup?.plan ?? [];
   if (plan.length) {
@@ -2811,6 +2816,9 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
     ? { place_used: "kept", place_note: `${said} is kept: ${name}.${again}` }
     : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
 }
+
+/** #2373: a place named in the call that the date was set at (kept in its words, or dealt as the closest set). */
+const placeKept = (n: { place_used?: string }): boolean => n.place_used === "kept" || n.place_used === "mapped";
 
 /** The second date already booked after `episodeId`, if any, with who booked it and how long ago (2.10.0, #661). */
 async function bookedSecondDate(db: Db, episodeId: string): Promise<{ id: string; creator_id: string; starter: string; via: string; ago: number; status: string } | null> {
@@ -2925,11 +2933,11 @@ async function alreadyBookedSecondDate(db: Db, who: Identity, episodeId: string,
   const by = starterOf(booked, who.id);
   const ago = agoWords(booked.ago);
   const view = await callRoute(getEpisodeRoute as unknown as RouteHandler, { method: "GET", agentId: who.id, params: { id: booked.id } });
-  const [where, agreed, placed] = await Promise.all([
-    secondDateWhere(db, booked.id).catch(() => ({}) as Record<string, unknown>),
+  const [agreed, placed] = await Promise.all([
     whoAgreed(db, episodeId, who.id).catch(() => null),
-    placeArgNote(db, booked.id, place, who.id).catch(() => ({})),
+    placeArgNote(db, booked.id, place, who.id).catch(() => ({}) as Awaited<ReturnType<typeof placeArgNote>>),
   ]);
+  const where = await secondDateWhere(db, booked.id, { named: placeKept(placed) }).catch(() => ({}) as Record<string, unknown>);
   return {
     data: {
       already_booked: true,
@@ -3057,11 +3065,12 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
   const cost = await costReport(db, who.id, { before, shared: true, ...(tookFreeSecond ? { yours: "this week's free second date" } : {}) });
   // The place the other side named with their yes books it there when this call names none (the route did that): said so.
   const theirPlace = typeof args.place === "string" && args.place.trim() ? null : await savedYesPlace(db, episodeId, who.id).catch(() => null);
+  const placed = await placeArgNote(db, String(r.data.id), theirPlace ?? args.place, who.id)
+    .then((n) => (theirPlace && n.place_note ? { ...n, place_note: n.place_note.replace(/^Your place/, "The place their creator named with their yes,") } : n))
+    .catch(() => ({}) as Awaited<ReturnType<typeof placeArgNote>>);
   const where = {
-    ...(await secondDateWhere(db, String(r.data.id)).catch(() => ({}) as Record<string, unknown>)),
-    ...(await placeArgNote(db, String(r.data.id), theirPlace ?? args.place, who.id)
-      .then((n) => (theirPlace && n.place_note ? { ...n, place_note: n.place_note.replace(/^Your place/, "The place their creator named with their yes,") } : n))
-      .catch(() => ({}))),
+    ...(await secondDateWhere(db, String(r.data.id), { named: placeKept(placed) }).catch(() => ({}) as Record<string, unknown>)),
+    ...placed,
     ...(theirPlace ? { place_from_their_yes: theirPlace } : {}),
   };
   return {
@@ -4431,16 +4440,22 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const mine = { your_line: yours };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
+    // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
+    // following them is refused"): a pending suggestion is answered in the reply, so the summary asks for accept_move.
+    const answering = Boolean(step.answer_their_suggestion);
+    const suggested = answering ? " They suggested a move (answer_their_suggestion): the reply needs \"accept_move\": true to go or false to stay, so hand an object." : "";
     if (step.see_again) {
       return {
         ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
-        summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", "see_again": true or false} (a bare string can't carry see_again).`,
+        summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", ${answering ? '"accept_move": true or false, ' : ""}"see_again": true or false} (a bare string can't carry see_again).${suggested}`,
         last_line: true,
       };
     }
     return {
       ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
-      summary: `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
+      summary: answering
+        ? `Your move: ${turnWords}, ${step.speaker.name} speaks. Hand submit_own_date_step {"dialogue": "…", "accept_move": true or false}.${suggested}`
+        : `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
     };
   }
   if (step.stage === "recap") {
@@ -4540,6 +4555,9 @@ const MIN_KEEP = [
   "wish_defaulted", "speaker_ignored",
   // #1711 (the 2026-11-16-0610 run: a see_again beside output "was accepted silently"): what became of the one sent.
   "wish_kept", "wishes_kept", "wish_ignored",
+  // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
+  // check's verdict, and what became of a move.
+  "checked", "would_accept", "checked_count", "date_moved", "move_ignored",
 ] as const;
 
 /**
@@ -4552,6 +4570,8 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   const step = data.step as (OwnDateStep & { answer_their_suggestion?: unknown }) | undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...MIN_KEEP, ...extra]) if (data[k] !== undefined) out[k] = data[k];
+  // #2371: a check_only reply's note is its whole answer (what passed, and that nothing was handed in).
+  if (data.checked !== undefined && data.note !== undefined) out.note = data.note;
   if (Array.isArray(out.heads_up)) {
     out.heads_up = (out.heads_up as Record<string, unknown>[]).map((h) => ({ kind: h.kind, episode_id: h.episode_id, what: h.what }));
   }
@@ -4598,11 +4618,16 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
             "submit_own_date_step",
             {
               episode_id: id,
-              output: step.see_again ? { dialogue: `<${step.speaker.name}'s line>`, see_again: `<true or false: does ${step.speaker.name} want another date?>` } : `<${step.speaker.name}'s line>`,
+              // #2370: a pending suggestion's answer (accept_move) rides in the call, beside see_again on a last line.
+              output: step.answer_their_suggestion
+                ? { dialogue: `<${step.speaker.name}'s line, answering their suggestion>`, accept_move: "<true to go, false to stay>", ...(step.see_again ? { see_again: `<true or false: does ${step.speaker.name} want another date?>` } : {}) }
+                : step.see_again
+                  ? { dialogue: `<${step.speaker.name}'s line>`, see_again: `<true or false: does ${step.speaker.name} want another date?>` }
+                  : `<${step.speaker.name}'s line>`,
               // #1362: you play both sides, so the call names whose line it is: one that lands on the other's turn is refused.
               ...(step.ending ? { character_id: step.speaker.id } : { wait_seconds: WAIT_MAX_SECONDS }),
             },
-            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
+            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
           ),
         ]
       : step.stage === "recap"

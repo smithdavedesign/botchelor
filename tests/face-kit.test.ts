@@ -94,20 +94,19 @@ describe("a face kit", () => {
     expect(facePromptsPass()).toBe(true);
   });
 
-  it("is drawn from the approved safe portrait: the portrait first, the loop queued from it and collected, all checked, then served; no mouth stills", async () => {
+  it("is their approved safe portrait itself, never a redraw: the loop queued from it and collected, checked, then served; no mouth stills", async () => {
     const id = await withPortrait();
     const { asked, polled } = fakeReplicate();
     verdict("CLOTHED");
     const made = await makeFaceKit(t.db, id, BASE_URL);
-    expect(made).toEqual({ ok: true, made: 1, queued: true, failed: [] });
-    // One Qwen edit (the portrait) and one Wan clip, Replicate's safety checker on for both (the public side). The six
-    // stills a kit drew until 2026-11-22 (three mouths, a blink, two looks) are gone: nothing swaps pictures on a call.
-    expect(asked).toHaveLength(2);
+    expect(made).toEqual({ ok: true, made: 0, queued: true, failed: [] });
+    // One Wan clip, Replicate's safety checker on (the public side), and no edit: the portrait is the one on their
+    // profile (David 2026-11-30: a redraw made Akosua a man on her call). The six stills a kit drew until 2026-11-22
+    // (three mouths, a blink, two looks) are gone: nothing swaps pictures on a call.
+    expect(asked).toHaveLength(1);
     expect(asked.every((a) => !("disable_safety_checker" in a.input))).toBe(true);
-    const edits = asked.filter((a) => !a.url.includes("wan-video"));
-    expect(edits).toHaveLength(1);
-    expect(edits[0].input.image).toEqual([`${BASE_URL}/cast/house-juniper-v3.webp`]);
-    expect(asked.some((a) => /Change only their (mouth|eyes|expression)/.test(String(a.input.prompt)))).toBe(false);
+    expect(asked.filter((a) => !a.url.includes("wan-video"))).toHaveLength(0);
+    expect((await t.db.query(`select model from face_kits where character_id = $1 and part = 'portrait'`, [id])).rows).toEqual([{ model: "base" }]);
     const kit = await faceKitOf(t.db, id, BASE_URL);
     expect(kit && Object.keys(kit.stills)).toEqual(["portrait"]);
     const portrait = kit!.stills.portrait!;
@@ -164,7 +163,7 @@ describe("a face kit", () => {
     const { asked } = fakeReplicate();
     verdict("CLOTHED");
     // Ditto isn't set: no talking still, and a call finds the kit complete without one.
-    expect(await makeFaceKit(t.db, id, BASE_URL)).toEqual({ ok: true, made: 1, queued: true, failed: [] });
+    expect(await makeFaceKit(t.db, id, BASE_URL)).toEqual({ ok: true, made: 0, queued: true, failed: [] });
     await collectFaceKits(t.db);
     expect((await faceKitOf(t.db, id, BASE_URL))!.stills.talk).toBeUndefined();
     expect(await ensureFaceKit(t.db, id, BASE_URL)).toBeNull();
@@ -183,8 +182,8 @@ describe("a face kit", () => {
     // A new kit drawn while Ditto is set has it from the start.
     const other = await withPortrait("With Ditto");
     asked.length = 0;
-    expect(await makeFaceKit(t.db, other, BASE_URL)).toEqual({ ok: true, made: 2, queued: true, failed: [] });
-    expect(asked).toHaveLength(3);
+    expect(await makeFaceKit(t.db, other, BASE_URL)).toEqual({ ok: true, made: 1, queued: true, failed: [] });
+    expect(asked).toHaveLength(2);
     expect(Object.keys((await faceKitOf(t.db, other, BASE_URL))!.stills).sort()).toEqual(["portrait", TALK_STILL].sort());
   });
 
@@ -193,14 +192,14 @@ describe("a face kit", () => {
     const { asked } = fakeReplicate();
     verdict("CLOTHED");
     // A kit made while they were drawn as photographs (before their style was anime, or before this fix).
-    expect(await makeFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 1 });
+    expect(await makeFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 0 });
     expect(asked.every((a) => /Photorealistic/.test(String(a.input.prompt)))).toBe(true);
     await t.db.query(`update characters set extras = jsonb_set(extras, '{looks}', '{"style":"anime"}'::jsonb) where id = $1`, [id]);
     // That kit isn't theirs any more: none is shown, and the next call draws one.
     expect(await faceKitOf(t.db, id, BASE_URL)).toBeNull();
     asked.length = 0;
-    expect(await ensureFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 1, queued: true });
-    expect(asked).toHaveLength(2);
+    expect(await ensureFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 0, queued: true });
+    expect(asked).toHaveLength(1);
     for (const a of asked) {
       expect(String(a.input.prompt)).not.toMatch(/photograph|Photorealistic/i);
       expect(String(a.input.prompt)).toMatch(/anime/);
@@ -223,23 +222,47 @@ describe("a face kit", () => {
     expect(await faceKitBlocked(t.db, "nobody", BASE_URL)).toMatchObject({ status: 404 });
   });
 
-  it("keeps no still that fails the PG check: the portrait failing stops the kit, a call doesn't try again that day, an admin can", async () => {
+  it("never redraws the portrait, even when the PG check balks at it; one that can't be read fails, and a call doesn't try again that day", async () => {
     const id = await withPortrait();
     const { asked } = fakeReplicate();
-    verdict("CLOTHED", "MINOR");
-    const made = await makeFaceKit(t.db, id, BASE_URL, { count: true });
+    // The check would refuse a drawing of them: the portrait isn't drawn, so it isn't asked about it.
+    verdict("REVEALING", "UNSURE");
+    expect(await makeFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 0, queued: true });
+    expect(asked.filter((a) => !a.url.includes("wan-video"))).toHaveLength(0);
+    expect(Object.keys((await faceKitOf(t.db, id, BASE_URL))!.stills)).toEqual(["portrait"]);
+    // A portrait that can't be read: the kit fails there, with nothing drawn in its place.
+    const lost = (await (await api.createCharacter(validCharacter({ name: "Lost Face" }), newUserCookie())).json()).id as string;
+    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', 'data:image/png;base64,AAAA', 'approved', 'pg')`, [`asset-${lost}`, lost]);
+    asked.length = 0;
+    const made = await makeFaceKit(t.db, lost, BASE_URL, { count: true });
     expect(made).toMatchObject({ ok: true, made: 0, queued: false });
     expect((made as { failed: string[] }).failed[0]).toMatch(/^portrait: /);
-    expect(asked).toHaveLength(1);
-    const kit = await faceKitOf(t.db, id, BASE_URL);
-    expect(kit).toMatchObject({ stills: {}, loop: null, making: false });
-    expect(kit!.failed).toMatch(/^their portrait: /);
-    expect((await t.db.query(`select count(*)::int as n from face_kits where object_key is not null or data is not null`)).rows[0]).toEqual({ n: 0 });
-    // A call: nothing (it failed lately). An admin: drawn again, and this time it passes.
-    expect(await ensureFaceKit(t.db, id, BASE_URL)).toBeNull();
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(0);
+    expect((await faceKitOf(t.db, lost, BASE_URL))!.failed).toMatch(/^their portrait: /);
+    expect(await ensureFaceKit(t.db, lost, BASE_URL)).toBeNull();
+    expect(asked).toHaveLength(0);
+  });
+
+  it("throws away a kit built on a redrawn portrait, with its live faces and clips, and makes it again from their own", async () => {
+    const id = await withPortrait("Redrawn Face");
+    const { asked } = fakeReplicate();
     verdict("CLOTHED");
-    expect(await makeFaceKit(t.db, id, BASE_URL)).toEqual({ ok: true, made: 1, queued: true, failed: [] });
+    await makeFaceKit(t.db, id, BASE_URL);
+    await collectFaceKits(t.db);
+    // As a kit was made before 2026-11-30 when their portrait didn't pass the re-run check: a Qwen redraw.
+    await t.db.query(`update face_kits set model = 'qwen/qwen-image-edit' where character_id = $1 and part = 'portrait'`, [id]);
+    const old = (await t.db.query<{ id: string; source_id: string }>(`select id, source_id from face_kits where character_id = $1 and part = 'portrait'`, [id])).rows[0];
+    await t.db.query(`insert into live_faces (id, character_id, source_id, provider, provider_face_id, status) values ('lf-old', $1, $2, 'simli', 'face-old', 'ready')`, [id, old.source_id]);
+    // The page shows no kit (so the call shows their portrait), and the next call makes one from their own picture.
+    expect(await faceKitOf(t.db, id, BASE_URL)).toBeNull();
+    asked.length = 0;
+    expect(await ensureFaceKit(t.db, id, BASE_URL)).toMatchObject({ ok: true, made: 0, queued: true });
+    expect(asked.filter((a) => !a.url.includes("wan-video"))).toHaveLength(0);
+    const kit = (await faceKitOf(t.db, id, BASE_URL))!;
+    expect(kit.stills.portrait).toMatch(/^\/api\/face-kit\//);
+    // A new row, so a new link: the old file is cached for a year under the old one.
+    expect(kit.stills.portrait).not.toContain(old.id);
+    expect((await t.db.query(`select count(*)::int as n from live_faces where character_id = $1`, [id])).rows[0]).toEqual({ n: 0 });
   });
 
   it("a talking still that comes out undressed fails on its own; the rest of the kit stands", async () => {
@@ -247,9 +270,9 @@ describe("a face kit", () => {
     const id = await withPortrait();
     fakeReplicate();
     let n = 0;
-    setModerationFetchForTests(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ clothing: ++n === 2 ? "REVEALING" : "CLOTHED", age: "ADULTS" }) } }] }));
+    setModerationFetchForTests(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ clothing: ++n === 1 ? "REVEALING" : "CLOTHED", age: "ADULTS" }) } }] }));
     const made = await makeFaceKit(t.db, id, BASE_URL);
-    expect(made).toMatchObject({ ok: true, made: 1, queued: true });
+    expect(made).toMatchObject({ ok: true, made: 0, queued: true });
     expect((made as { failed: string[] }).failed).toEqual([expect.stringMatching(/it came out revealing/)]);
     const kit = await faceKitOf(t.db, id, BASE_URL);
     expect(Object.keys(kit!.stills)).toEqual(["portrait"]);
@@ -345,12 +368,12 @@ describe("a face kit", () => {
     const b = await withPortrait("Second Face");
     const { asked } = fakeReplicate();
     verdict("CLOTHED");
-    expect(await ensureFaceKit(t.db, a, BASE_URL)).toMatchObject({ ok: true, made: 1 });
+    expect(await ensureFaceKit(t.db, a, BASE_URL)).toMatchObject({ ok: true, made: 0, queued: true });
     expect(await ensureFaceKit(t.db, b, BASE_URL)).toMatchObject({ ok: false, error: "capped" });
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(1);
     // The loop's still on its way: a call with the first draws nothing more.
     expect(await ensureFaceKit(t.db, a, BASE_URL)).toBeNull();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(1);
   });
 
   it("is started by an admin alone; the kit itself is open to anyone", async () => {
