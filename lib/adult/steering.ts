@@ -155,18 +155,21 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export async function faceReferenceId(db: Db, viewerId: string, characterId: string, opts: { nude?: boolean } = {}): Promise<string | null> {
   const nude = opts.nude === true;
   const onlyNude = nude ? ` and ${nudeSql("i")}` : "";
+  // Undressed, the face they keep now: a nude one is theirs only if it was edited from that face (or from none).
+  const face = nude ? await faceReferenceId(db, viewerId, characterId) : null;
   const pickedIn = async (table: "adult_face_refs" | "adult_nude_refs") =>
     (
       await db.query<{ image_id: string }>(
         `select f.image_id from ${table} f join adult_images i on i.id = f.image_id and i.status = 'ready'${onlyNude}
-          where f.owner_id = $1 and f.character_id = $2`,
-        [viewerId, characterId],
+          where f.owner_id = $1 and f.character_id = $2${face && table === "adult_nude_refs" ? " and (i.source_image is null or i.source_image = $3)" : ""}`,
+        face && table === "adult_nude_refs" ? [viewerId, characterId, face] : [viewerId, characterId],
       )
     ).rows[0]?.image_id ?? null;
+  // A nude pick edited from an earlier face is someone else's body now (Inés, 2026-11-30: picked from her photo portrait,
+  // it went on under her 2.5D face, with its shirt). It's passed over, and the one from the current face is used or made.
   const picked = nude ? ((await pickedIn("adult_nude_refs")) ?? (await pickedIn("adult_face_refs"))) : await pickedIn("adult_face_refs");
   if (picked) return picked;
   // Undressed, next the nude one edited from the face they keep (lib/adult/media.ts ensureNudeBaseline), unless 👎'd.
-  const face = nude ? await faceReferenceId(db, viewerId, characterId) : null;
   if (face) {
     const fromFace = (
       await db.query<{ id: string }>(
