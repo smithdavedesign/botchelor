@@ -33,7 +33,7 @@ runs once when it wakes; one missed while it's off doesn't run at all.
 | `com.user.botchelor-ad-nightly` | daily 01:13 | A few After Dark Studio shoots of the pilot cast | No new After Dark pictures. | Resumes its rotation. |
 | `com.user.botchelor-loop` | daily 06:10 | The nightly loop (`scripts/loop/`): a local build, simulated visitors, issues and fix PRs | No issues, fixes or visitor ratings that day. | Skips the day. |
 | `com.user.idea-market`, `com.user.idea-market-inbox` | every 30 min; on a new approval | The marketing loop (idea-factory): posts on Bluesky, X, Threads, Reddit, the daily Shorts and Reels, and approvals sent from the phone | Nothing posted; approvals wait. | Its queue catches up; with no clip, no video that day. |
-| `com.localai.db-backup` | daily 03:40 | `~/ai-stack/bin/db-backup botchelor`: the nightly dump to `~/backups/botchelor/`, the only copy outside Neon | No dump that night. | Not made up: run `~/ai-stack/bin/db-backup botchelor` by hand. |
+| `com.localai.db-backup` | daily 03:40 | `~/ai-stack/bin/db-backup botchelor`: the nightly dump to `~/backups/botchelor/`, plus the off-Mac copy in the private R2 bucket `botchelor-db-backups` (a heartbeat every night, the dump in 256 MB parts on Sundays; [restore.md](restore.md#off-mac-copy-when-the-mac-is-gone-too)) | No dump and no heartbeat that night; R2 keeps the last weekly copies. | Not made up: run `~/ai-stack/bin/db-backup botchelor` by hand. |
 | `com.user.system-events` | every 5 min | The RepoHQ collector: both sites' `/api/health` every 5 minutes, the deep check hourly, the backup's age, Slack alerts | No Slack alerts and no deep check. | Resumes. |
 | `com.user.botchelor-crowd-report` | Mondays 08:00 | The crowd's weekly report (`scripts/crowd/weekly-report.mjs`) | Internal only. | Run by hand if wanted. |
 | `com.repohq.factory.worker`, `com.repohq.factory.deploy`, `com.repohq.crons` | always; every 10 min; every 4 h | The factory that opens and merges PRs, RepoHQ's syncs | No automated PRs from this Mac. | Resumes. |
@@ -46,8 +46,9 @@ without the Mac: the DigitalOcean dashboard.
 No live request depends on the Mac: `lib/adult/mode.ts` uses a local model only on an admin's own machine, never in
 production, and `lib/connections.ts` allows a localhost key only off a deployment.
 
-Gap: with the Mac off, nothing alerts on a missed backup (the 26-hour age check is the collector's, on the Mac). Check
-`~/backups/botchelor/` yourself when it's back.
+A missed backup still alerts with the Mac off: the `backup-watch` Cloudflare Worker posts in #team-agents when the R2
+heartbeat is over 30 hours old or the newest weekly copy is over 8½ days old ([restore.md](restore.md#off-mac-copy-when-the-mac-is-gone-too)).
+The collector's 26-hour check on `~/backups/botchelor/` runs on the Mac, so it is silent until the Mac is back.
 
 ## What to do while it's off
 
@@ -56,7 +57,7 @@ Usually nothing: the site runs. If it's going to be off for days:
 1. Tell any agent session that the crowd, clips and marketing are paused, so nobody chases their silence.
 2. If a launch or a crowd is due, the steps that need the Mac (holding merges with `hold-until`, pausing the crowd)
    can't run: [traffic-spike.md](traffic-spike.md). Hold merges by pausing the claude.ai threads instead.
-3. Watch the alarms that still work: UptimeRobot and DigitalOcean's emails.
+3. Watch the alarms that still work: UptimeRobot, DigitalOcean's emails and `backup-watch` in #team-agents.
 
 ## When it's back
 
