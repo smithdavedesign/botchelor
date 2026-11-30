@@ -18,7 +18,7 @@ export async function dateFilm(db: Db, episodeId: string): Promise<DateFilm | nu
   const rows = (
     await db
       .query<ReadRow>(
-        `select f.id, f.kind, f.slot, f.character_id, f.line, f.line_at, f.seconds, f.poster_src, f.updated_at as made_at
+        `select f.id, f.kind, f.slot, f.character_id, f.line, f.line_at, f.seconds, f.poster_src, f.created_at as made_at
            from date_film f
            join episodes e on e.id = f.episode_id
            join characters a on a.id = e.character_a

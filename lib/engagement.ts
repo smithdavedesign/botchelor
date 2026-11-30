@@ -123,6 +123,14 @@ const SOURCES: [RegExp, string][] = [
   [/(^|\.)futuretools\.io$/, "futuretools"],
   [/(^|\.)smithery\.ai$/, "smithery"],
   [/(^|\.)mcpmarket\.com$/, "mcpmarket"],
+  [/(^|\.)mcp\.so$/, "mcp_so"],
+  [/(^|\.)glama\.ai$/, "glama"],
+  [/(^|\.)lobehub\.com$/, "lobehub"],
+  [/(^|\.)pulsemcp\.com$/, "pulsemcp"],
+  // Where people who make characters talk, and the networks a launch post goes out on.
+  [/(^|\.)chub\.ai$/, "chub"],
+  [/(^|\.)threads\.(net|com)$/, "threads"],
+  [/(^|\.)linkedin\.com$|^lnkd\.in$/, "linkedin"],
 ];
 
 /**
