@@ -516,7 +516,10 @@ export async function planStepInPicture(
   const promptFor = (withSet: boolean, older = false) =>
     povPrompt([person, THE_CAMERA], "b", words[0], words[1] || null, stage, withSet, {
       explicit: limits.explicit,
-      alone: true,
+      // From sex on, the moment is often with the viewer's own body (David, 2026-11-30: a blowjob seen from above came out
+      // as her holding an object, because "nobody else, not even a hand" ruled out what the line was about). Then the
+      // viewer may show at the edge of the frame as first-person body only (lib/adult/reels.ts povPrompt), never a face.
+      alone: stage < SEX,
       ...(words[2] ? { clothes: words[2] } : {}),
       ...(steer ? { steer } : {}),
       ...(older ? { older: OLDER_ONE } : {}),
