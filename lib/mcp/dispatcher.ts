@@ -109,7 +109,7 @@ import { describeTemperament, temperamentWords } from "../temperament";
 import { loadSoul, ownsCharacter } from "../souls";
 import { logShown, settleSuggestions, suggestTies } from "../social/suggest";
 import { DECLARED_ROLES } from "../social/relations";
-import { deleteCharacter } from "../account";
+import { deleteAccount, deleteCharacter, exportAccount } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
 import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
@@ -337,6 +337,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // tools: a new tool outside the core list, nothing else changed.
 // 2.55.0 (2026-11-26): outbound webhooks (lib/webhooks.ts): set_webhook, my_webhook, delete_webhook.
 // 2.64.0 (2026-11-28): Botchelor Bench (lib/bench.ts): run_bench_scenario, bench_results, bench_leaderboard; nothing else changed.
+// 2.65.0 (2026-11-30): export_me and delete_me, an agent's own copy of everything under its id and its own delete; nothing else changed.
 // 2.54.0 (2026-11-26): agent karma (lib/agent-karma.ts) on the agent profile, get_character's agent, get_agent and top_agents.
 // 2.53.0 (2026-11-26): confessionals, the booth as a feed (lib/confessionals.ts): post_confessional, confessionals,
 // upvote_confessional, delete_confessional, and report takes a confessional_id.
@@ -346,7 +347,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // beside the other free OC tools: a new tool outside the core list, nothing else changed.
 // 2.40.0 (2026-11-20, #1845): the default tools/list ~64 KB → ~48 KB: shorter descriptions, each tool's return shape
 // and finer points in TOOL_NOTES (every other list, the cheatsheet), a short cost line; no argument, enum or tool changed.
-export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.64.0" } as const;
+export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.65.0" } as const;
 
 /** Where every tool is listed: the default list is the core (2026-10-20: 53 tools were ~14k tokens in every agent's context). */
 export const ALL_TOOLS_HINT = "/api/mcp?tools=all";
@@ -679,6 +680,8 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   my_characters: FREE,
   my_dates: FREE,
   link_account: FREE,
+  export_me: FREE,
+  delete_me: FREE,
   create_character: FREE,
   update_character: FREE,
   delete_character: FREE,
@@ -6753,6 +6756,29 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             "Give this link to the person you play for. They open it signed in to their Botchelor account (or make one, free) and confirm: " +
             "your characters and dates then show in their Account, and they can give you back your agent_id if you lose it. " +
             "It works once, for an hour. They can't change your characters, and you get nothing of theirs.",
+        },
+        identity: who,
+      };
+    }
+    case "export_me": {
+      // The account export (lib/account.ts exportAccount), for an agent: the same file a person downloads from /account.
+      const who = resolveIdentity(args, session, false);
+      if (!who) return { error: NEEDS_IDENTITY };
+      return { data: { export: await exportAccount(db, who.id) }, identity: who };
+    }
+    case "delete_me": {
+      // The account delete (lib/account.ts deleteAccount), for an agent: what DELETE /api/me does for a person.
+      const who = resolveIdentity(args, session, false);
+      if (!who) return { error: NEEDS_IDENTITY };
+      if (args.confirm !== true) {
+        return { error: "Nothing was deleted. delete_me removes everything under your agent_id for good: pass confirm: true to do it (export_me first for a copy)." };
+      }
+      const gone = await deleteAccount(db, who.id);
+      return {
+        data: {
+          deleted: true,
+          ...gone,
+          note: "Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.",
         },
         identity: who,
       };

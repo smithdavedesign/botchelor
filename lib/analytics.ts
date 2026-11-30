@@ -105,6 +105,7 @@ export type AnalyticsEvent =
   | "data_pruned" // the daily job's retention prune (lib/retention.ts): rows removed per table
   | "house_bot_logs_pruned" // the daily job's prune of the house crowd's own impressions and MCP calls (lib/retention.ts)
   | "address_hashes_pruned" // the daily job's clearing of address hashes past two days (lib/retention.ts pruneAddressHashes)
+  | "inactive_identities_expired" // the daily job's delete of no-account identities unused for 13 months (lib/retention.ts)
   | "story_check" // one pass of the story check (lib/story-check.ts): verdict counts, repairs, tokens and cost; never a date or its words
   | "plus_interest" // a tap on the "Botchelor Plus" intent tile (lib/plus-interest.ts): where, and whether an email was left
   | "identity_claimed"; // someone brought what they made before signing in into their account (lib/account-claim.ts): counts only, never who

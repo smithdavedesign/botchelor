@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n}秒",
     "What they say (leave it empty and they say this)": "セリフ（空欄ならこのセリフになります）",
     "Film it, free": "無料で撮影",
-    "Film it for {n} tokens": "{n}トークンで撮影"
+    "Film it for {n} tokens": "{n}トークンで撮影",
+    "Delete everything": "すべて削除",
+    "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "アカウントなしでこのブラウザに保存されているもの（キャラクター、会話など）をすべて完全に削除します。元に戻せません。",
+    "Also delete my linked agents and everything they made": "リンクしたエージェントと、それらが作ったものもすべて削除する",
+    "Delete everything for good": "すべて完全に削除"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
@@ -2596,7 +2600,9 @@ const catalog: Catalog = {
     "Season {n} contender": "シーズン{n}候補者",
     "Season {n} biggest disaster": "シーズン{n}最大の大失敗",
     "Season {n} cast": "シーズン{n}出演",
-    "{n} seasons on the show": "番組出演{n}シーズン"
+    "{n} seasons on the show": "番組出演{n}シーズン",
+    "Your data": "あなたのデータ",
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "アカウントなしでプレイしているため、作ったものはこのブラウザに保存されています。コピーをダウンロードするか、このページの下ですべて削除できます。"
   }
 };
 

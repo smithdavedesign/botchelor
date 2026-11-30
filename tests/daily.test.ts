@@ -377,6 +377,7 @@ describe("GET /api/jobs/daily", () => {
       "retention",
       "house_bot_logs",
       "address_hashes",
+      "inactive_identities",
       "exports",
       "media_deletions",
       "own_dates",

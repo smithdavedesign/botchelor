@@ -38,6 +38,8 @@ export const TOOL_IDENTITY: Record<ToolName, ToolIdentity> = {
   my_characters: "agent",
   my_dates: "agent",
   link_account: "agent",
+  export_me: "agent",
+  delete_me: "agent",
   set_model: "agent",
   my_model: "agent",
   clear_model: "agent",

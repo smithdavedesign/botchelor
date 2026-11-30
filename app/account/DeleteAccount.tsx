@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { requestJson } from "../request";
+import { useT } from "@/app/I18nProvider";
 
 /** Where the Signed-in card's line and /contact point (#delete-account), which opens the fold. */
 export const DELETE_ACCOUNT_ID = "delete-account";
@@ -16,10 +17,24 @@ export const deleteWordTyped = (typed: string): boolean => typed.trim().toUpperC
  * button unlocks once DELETE is typed. A plan Stripe still renews is said before anyone starts (`plan`, from the page),
  * and again if the server answers plan_renews (409): deleting doesn't stop Stripe's charges, so it's cancel first, or
  * delete anyway on purpose. Done, it signs out (a fresh anonymous identity, as Sign out does) and goes home.
+ * `anonymous`: a session with no account that holds something deletes it all the same way ("Delete everything").
+ * `agents`: how many agents are linked to the account; then a box (off by default) deletes theirs too (include_agents).
  */
-export default function DeleteAccount({ plan = "none", portal = null }: { /** The Companion Plan's state (lib/paid-plans.ts planState). */ plan?: "none" | "active" | "cancelled" | "lapsed"; /** Stripe's billing portal (lib/paid-plans.ts portalLink). */ portal?: string | null }) {
+export default function DeleteAccount({
+  plan = "none",
+  portal = null,
+  anonymous = false,
+  agents = 0,
+}: {
+  /** The Companion Plan's state (lib/paid-plans.ts planState). */ plan?: "none" | "active" | "cancelled" | "lapsed";
+  /** Stripe's billing portal (lib/paid-plans.ts portalLink). */ portal?: string | null;
+  /** A session with no account (it holds something: app/account/page.tsx). */ anonymous?: boolean;
+  /** Agents linked to the account (lib/agent-links.ts). */ agents?: number;
+}) {
+  const t = useT();
   const fold = useRef<HTMLDetailsElement>(null);
   const [typed, setTyped] = useState("");
+  const [withAgents, setWithAgents] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +58,8 @@ export default function DeleteAccount({ plan = "none", portal = null }: { /** Th
     if (!deleteWordTyped(typed) || busy) return;
     setBusy(true);
     setError(null);
-    const r = await requestJson("/api/me", renews ? { confirm: true, plan_renews: true } : { confirm: true }, "DELETE").catch(() => null);
+    const body = { confirm: true, ...(renews ? { plan_renews: true } : {}), ...(withAgents ? { include_agents: true } : {}) };
+    const r = await requestJson("/api/me", body, "DELETE").catch(() => null);
     if (r?.ok) {
       setDone(true);
       // The account is gone; the cookie still names it. Sign out for a fresh anonymous identity, then home, drawn anew.
@@ -63,9 +79,13 @@ export default function DeleteAccount({ plan = "none", portal = null }: { /** Th
   const planWarning = renews !== null || plan === "active";
   return (
     <details ref={fold} className="ux-fold account-delete" id={DELETE_ACCOUNT_ID}>
-      <summary>Delete my account</summary>
+      <summary>{anonymous ? t("Delete everything") : "Delete my account"}</summary>
       <div className="account-delete-body">
-        <p>This deletes your account and what&apos;s kept under it, for good. There&apos;s no undo.</p>
+        {anonymous ? (
+          <p>{t("This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.")}</p>
+        ) : (
+          <p>This deletes your account and what&apos;s kept under it, for good. There&apos;s no undo.</p>
+        )}
         <ul>
           <li>
             <strong>Goes:</strong> your sign-in, the characters that never went on a date (with their pictures), your companion
@@ -103,6 +123,12 @@ export default function DeleteAccount({ plan = "none", portal = null }: { /** Th
           </p>
         )}
         <form onSubmit={remove}>
+          {agents > 0 && (
+            <label className="check" data-include-agents>
+              <input type="checkbox" name="include_agents" checked={withAgents} onChange={(e) => setWithAgents(e.target.checked)} disabled={busy || done} />
+              <span>{t("Also delete my linked agents and everything they made")}</span>
+            </label>
+          )}
           <label>
             Type {DELETE_WORD} to confirm
             <input
@@ -117,7 +143,7 @@ export default function DeleteAccount({ plan = "none", portal = null }: { /** Th
             />
           </label>
           <button type="submit" className="button-danger" disabled={!deleteWordTyped(typed) || busy || done}>
-            {done ? "Deleted. Going home…" : busy ? "Deleting…" : renews ? "Delete anyway" : "Delete my account for good"}
+            {done ? "Deleted. Going home…" : busy ? "Deleting…" : renews ? "Delete anyway" : anonymous ? t("Delete everything for good") : "Delete my account for good"}
           </button>
         </form>
         {error && (

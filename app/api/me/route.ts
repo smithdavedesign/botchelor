@@ -1,4 +1,5 @@
 import { deleteAccount } from "@/lib/account";
+import { deleteLinkedAgents } from "@/lib/agent-links";
 import { accountForUser, googleConfigured, needsSignIn, sessionsSignable } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { PLANS, planPrice, portalLink, renewingPlans } from "@/lib/paid-plans";
@@ -43,7 +44,8 @@ export const GET = handle(async (req) => {
  * Delete this account and all its data (PRD §6.1). Requires { "confirm": true } so it can't be triggered
  * by accident. Removes the profile, characters, private souls, predictions, orders and side-game data;
  * characters already in shared episodes keep their fictional sheet but lose the soul and the owner link. An
- * account needs its sign-in (lib/auth needsSignIn). Every session it handed out ends with it (lib/session-versions.ts),
+ * account needs its sign-in (lib/auth needsSignIn); a session with no account deletes what's under its anonymous id the
+ * same way. { "include_agents": true } deletes the agents linked to the account as well. Every session it handed out ends with it (lib/session-versions.ts),
  * and this browser drops back to anonymous play.
  */
 export const DELETE = handle(async (req) => {
@@ -73,10 +75,13 @@ export const DELETE = handle(async (req) => {
       409,
     );
   }
+  // Opt-in: the agents linked to this account go too, each the way an account does (lib/agent-links.ts). First, while
+  // the links that name them still exist.
+  const agents = (body as Record<string, unknown>).include_agents === true ? await deleteLinkedAgents(db, auth.userId) : 0;
   const result = await deleteAccount(db, auth.userId);
   invalidateGraph(); // their characters leave the Constellation now
   await bumpSessionVersion(db, auth.userId);
-  const res = json({ deleted: true, ...result });
+  const res = json({ deleted: true, ...result, ...(agents ? { agents_deleted: agents } : {}) });
   for (const c of clearSessionCookies()) res.headers.append("set-cookie", c);
   return res;
 });

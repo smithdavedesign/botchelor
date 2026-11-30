@@ -36,7 +36,7 @@ import { markDay7Returns } from "@/lib/agent-funnel";
 import { DAILY_PARTS, isDailyPart, nextDailyPart, notePart, type DailyPart } from "@/lib/daily-parts";
 import { dailyMatchmakerPicks } from "@/lib/house-matchmaker";
 import { houseTextsSweep, houseWordUpkeep } from "@/lib/house-texts";
-import { pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
+import { expireInactiveIdentities, pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
 import { deleteDueMedia } from "@/lib/media-deletions";
 import { pruneExports } from "@/lib/media-tools/export";
 import { getModel } from "@/lib/model";
@@ -84,6 +84,8 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
   // The address hashes kept beside the rate limits: two days, as the privacy page says (lib/retention.ts).
   await step("address_hashes", () => pruneAddressHashes(db).catch(soft("address_hashes")));
+  // An identity with no account, unused for 13 months, goes the way a deleted account does (lib/retention.ts).
+  await step("inactive_identities", () => expireInactiveIdentities(db).catch(soft("inactive_identities", 0)));
   // Exports past their day (lib/media-tools/export.ts): their files in the bucket, then their rows.
   await step("exports", () => pruneExports(db).catch(soft("exports")));
   // Files of deleted accounts, characters and pictures, a week after they were queued, if nothing names them

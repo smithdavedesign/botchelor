@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n} detik",
     "What they say (leave it empty and they say this)": "Yang diucapkan (kosongkan dan ini yang diucapkan)",
     "Film it, free": "Rekam, gratis",
-    "Film it for {n} tokens": "Rekam dengan {n} token"
+    "Film it for {n} tokens": "Rekam dengan {n} token",
+    "Delete everything": "Hapus semuanya",
+    "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Ini menghapus selamanya semua yang disimpan di browser ini tanpa akun (karakter, percakapan, dan lainnya). Tidak bisa dibatalkan.",
+    "Also delete my linked agents and everything they made": "Hapus juga agen yang tertaut dan semua yang mereka buat",
+    "Delete everything for good": "Hapus semuanya selamanya"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
@@ -2596,7 +2600,9 @@ const catalog: Catalog = {
     "Season {n} contender": "Penantang Musim {n}",
     "Season {n} biggest disaster": "Bencana terbesar Musim {n}",
     "Season {n} cast": "Pemeran Musim {n}",
-    "{n} seasons on the show": "{n} musim di acara ini"
+    "{n} seasons on the show": "{n} musim di acara ini",
+    "Your data": "Data kamu",
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Kamu bermain tanpa akun, jadi yang kamu buat disimpan di browser ini. Unduh salinannya, atau hapus semuanya di bagian bawah halaman ini."
   }
 };
 

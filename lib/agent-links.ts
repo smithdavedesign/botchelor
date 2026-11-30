@@ -9,6 +9,7 @@
  * access to the account. Unlinking (Account) ends it.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { deleteAccount } from "./account";
 import { portraitPathSql } from "./portrait-sql";
 import type { Db } from "./db";
 
@@ -116,4 +117,21 @@ export async function linkedAgents(db: Db, userId: string): Promise<LinkedAgent[
 /** Ends a link, from the account's side. True when there was one. */
 export async function unlinkAgent(db: Db, userId: string, agentId: string): Promise<boolean> {
   return (await db.query(`delete from agent_links where agent_id = $1 and user_id = $2 returning agent_id`, [agentId, userId])).rows.length > 0;
+}
+
+/**
+ * Deleting an account, with its owner's say-so (DELETE /api/me include_agents): every agent linked to it is deleted too,
+ * everything under its id the way deleting an account does it. Never an id with a sign-in of its own: that is someone's
+ * account. How many agents went.
+ */
+export async function deleteLinkedAgents(db: Db, userId: string): Promise<number> {
+  const { rows } = await db.query<{ agent_id: string }>(
+    `select l.agent_id from agent_links l
+      where l.user_id = $1 and l.agent_id <> $1
+        and not exists (select 1 from accounts a where a.user_id = l.agent_id
+                          and (a.handle is not null or a.email is not null or a.google_sub is not null or a.password_hash is not null))`,
+    [userId],
+  );
+  for (const { agent_id } of rows) await deleteAccount(db, agent_id);
+  return rows.length;
 }
