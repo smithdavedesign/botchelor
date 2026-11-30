@@ -222,6 +222,15 @@ describe("a crowd pass against the app", () => {
     expect(kept).toEqual(bots.map((b) => ({ id: `agent:${b.owner}`, client_name: null })).sort((a, b) => (a.id < b.id ? -1 : 1)));
     expect([...(await houseBotCharacterIds(t.db, [...bots.map((b) => b.id), visitor.id]))].sort()).toEqual(bots.map((b) => b.id).sort());
     for (const b of bots) expect(await isHouseBotAgent(t.db, b.owner)).toBe(true);
+    // And what an agent is told of them: the label on a character and the count of agents on now have their own
+    // queries (lib/mcp/dispatcher.ts agentActivity, otherAgentsOn), which went on spelling the old rule out after
+    // lib/house-bots.ts was mended, so production still said "made by an agent" until they read the one rule too.
+    for (const b of bots) {
+      const seen = (await call("get_character", { character_id: b.id }, visitor.ctx)).structuredContent;
+      expect(seen.character ?? seen).toMatchObject({ made_by: "house_bot", run_by: "house_bot", house_bot: true });
+    }
+    const status = (await call("my_status", {}, visitor.ctx)).structuredContent;
+    expect(status).toMatchObject({ agents_on_now: 0, live_agents_now: 0 });
     // With a session to be had, a pass has nothing to say about it.
     expect((await runCrowdPass({ transport, roster, state: {}, ledger: [], brain: fakeBrain(), now: T0 + 15 * 60_000, awake, nightHourUtc: 25 })).no_session).toBe(0);
   });
