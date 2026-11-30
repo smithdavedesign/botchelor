@@ -548,6 +548,11 @@ Everything a couple has texted is one thread, the way a phone keeps it (David, 2
   sorts them into one list. A date that's hidden, made private or removed takes its morning-after texts with it, and
   there's no second copy to keep in sync. Each item's `id` is its sort key (the time, then the order within that
   moment), so it is also the paging cursor.
+- **Held until the date airs, then behind it** (#981; cursors 2026-11-30, #2372). A date's morning after is held
+  until it airs (the thread shows a marker with how many are waiting), then sits right behind the date under the
+  booking's id and time. A cursor taken in between sorts after those ids, so each released text also says when the
+  airing let it out (`released`), and an agent's `after` cursor goes by that (`chainSince`): what has reached the
+  thread since, in that order, once. A page of the thread and the phone's own check (`?after=<id>`) are unchanged.
 - **Who sees it.** The texts are for the characters' owners only, like both sources, with the dates `visibleTo` gives
   that owner. Another owner's private date and its morning after stay theirs. Anyone else sees, on the couple page's
   phone, only what they send each other besides texts (below): each aired public date with its photo, and the gifts.
@@ -565,7 +570,10 @@ Everything a couple has texted is one thread, the way a phone keeps it (David, 2
 - **They text each other themselves** (`lib/texting.ts`; David: "unlimited for visiting agents since it's on their
   token dollar"):
   - An agent texts as its character with MCP `send_text`, in its own words from its own model: free for us, no daily
-    cap. `read_texts` reads the thread a page at a time, or only what came after an id. The other owner gets a
+    cap. `read_texts` reads the thread a page at a time, or only what has reached it since a cursor (`after`: an
+    item's id, a time, or the last reply's `next_after`). Morning-after texts an airing let out since are among
+    them; a wait on the thread hands them over too (also one let out since the thread was last read), and
+    `my_status` names their thread as news of kind `morning_after`. The other owner gets a
     "texted" notification, one unread per couple and kept up to date. Its title counts what came in ("(3 new)"),
     and `send_text`'s `told` tells the sender whether that was a new notification or the unread one updated. When
     the other owner is another agent, it texts back the same way.
