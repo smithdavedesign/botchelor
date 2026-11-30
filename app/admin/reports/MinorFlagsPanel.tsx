@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MinorFlag } from "@/lib/minor-flags";
+import { okJson } from "@/lib/ok-json";
 
 /**
  * People who said they're under 18 in a companion chat (lib/minor-flags.ts): their conversations are already deleted.
@@ -15,10 +16,9 @@ export default function MinorFlagsPanel() {
   async function load() {
     setError(null);
     try {
-      const res = await fetch("/api/admin/minor-flags");
-      const body = await res.json();
-      if (res.ok) setFlags(body.flags);
-      else setError(body.message ?? "Not authorized.");
+      const body = await fetch("/api/admin/minor-flags").then(okJson);
+      if (body) setFlags(body.flags);
+      else setError("Not authorized.");
     } catch {
       setError("Network error.");
     }
@@ -36,7 +36,7 @@ export default function MinorFlagsPanel() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ user_id: userId, decision }),
       });
-      if (!res.ok) setError((await res.json().catch(() => ({}))).message ?? "That didn't work.");
+      if (!(await okJson(res))) setError("That didn't work.");
       await load();
     } finally {
       setBusy(null);
