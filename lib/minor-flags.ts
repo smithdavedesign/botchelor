@@ -8,6 +8,7 @@
  * an admin: a line in a chat is not proof of age.
  */
 import type { Db } from "./db";
+import { soft } from "./soft";
 
 export type MinorFlagSurface = "companion" | "mcp_companion";
 
@@ -39,7 +40,7 @@ export async function flagMinor(db: Db, userId: string, surface: MinorFlagSurfac
     ])
   ).rows.length;
   await forgetCompanions(db, userId);
-  if (added) await alertMinorFlag(db, surface).catch(() => {});
+  if (added) await alertMinorFlag(db, surface).catch(soft("minor_flag_alert"));
   return added > 0;
 }
 
@@ -48,7 +49,7 @@ async function forgetCompanions(db: Db, userId: string): Promise<void> {
   await db.query(`delete from companion_threads where user_id = $1`, [userId]);
   await db.query(`delete from companion_bonds where user_id = $1`, [userId]);
   // Their voice notes went with the replies; the files no reply points at any more go now.
-  await (await import("./companion-voice")).forgetUnusedVoices(db).catch(() => 0);
+  await (await import("./companion-voice")).forgetUnusedVoices(db).catch(soft("minor_flag_voices", 0));
 }
 
 /** The queue, oldest first. */
@@ -93,8 +94,8 @@ async function alertMinorFlag(db: Db, surface: MinorFlagSurface, env: Record<str
   const text = lines.join("\n");
   const html = `<div style="font-family:system-ui,sans-serif;max-width:560px">${lines.map((l) => `<p style="margin:0 0 10px">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("")}</div>`;
   let emailed = 0;
-  for (const { userId, email } of await reportRecipients(db, env).catch(() => [])) {
-    if ((await sendAccountEmail(db, userId, "content_report", email, { subject, text, html }, env).catch(() => null)) === "sent") emailed++;
+  for (const { userId, email } of await reportRecipients(db, env).catch(soft("minor_flag_recipients", []))) {
+    if ((await sendAccountEmail(db, userId, "content_report", email, { subject, text, html }, env).catch(soft("minor_flag_email", null))) === "sent") emailed++;
   }
   const posted = await postHouseAlert(`${subject} (${where}). Review it: ${siteUrl()}/admin/reports`, env);
   if (!emailed && !posted) {
