@@ -34,6 +34,15 @@ export default defineConfig({
     // First, before the other setup files load any module that keeps a reference to Date.now.
     setupFiles: [...(process.env.CLOCK_AHEAD_DAYS ? ["tests/setup-clock-ahead.ts"] : []), "tests/setup-no-live-checks.ts", "tests/setup-legacy-ids.ts"],
     sequence: { sequencer: TimedShards },
+    // `npm run coverage` only (never the gate or CI): how much of lib/ and app/ the suite runs, as a text summary on the
+    // terminal and the full per-file table in coverage/coverage.txt (gitignored). `npm run coverage -- tests/x.test.ts`
+    // measures some files' tests alone.
+    coverage: {
+      provider: "v8",
+      include: ["lib/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+      reporter: ["text-summary", ["text", { file: "coverage.txt" }]],
+      reportsDirectory: "coverage",
+    },
     // PGlite (WASM Postgres) boots in about a second; leave headroom on slow CI.
     testTimeout: 20_000,
     hookTimeout: 30_000,

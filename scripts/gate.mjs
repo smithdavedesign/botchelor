@@ -57,6 +57,7 @@ const ALWAYS = [
   "tests/followups-okjson-icons.test.ts",
   "tests/silent-catch-budget.test.ts",
   "tests/clock-pins.test.ts",
+  "tests/untested-routes.test.ts",
 ];
 if (changed.length) ALWAYS.forEach((f) => picked.add(f));
 const targets = [...picked].sort();

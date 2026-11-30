@@ -1,0 +1,16 @@
+[
+  "app/api/admin/after-dark/moment-pictures/route.ts",
+  "app/api/admin/languages/route.ts",
+  "app/api/admin/live-face/compare/clip/[id]/route.ts",
+  "app/api/bombshell/route.ts",
+  "app/api/characters/[id]/bench/route.ts",
+  "app/api/email/confirm/route.ts",
+  "app/api/graph/sky/route.ts",
+  "app/api/og/ceremony/[day]/route.tsx",
+  "app/api/og/moment/[id]/[line]/route.tsx",
+  "app/api/on-air/route.ts",
+  "app/api/showcase/remix-targets/route.ts",
+  "app/api/tournament/route.ts",
+  "app/api/weekly-reveal/route.ts",
+  "app/calendar.ics/route.ts"
+]
