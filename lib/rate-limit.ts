@@ -69,8 +69,28 @@ const LIMITS: Record<RateLimitBucket, { windowSeconds: number; max: number }> = 
   mcp_initialize_day: { windowSeconds: 86_400, max: 1_500 },
 };
 
-type Entry = { timestamps: number[] };
+type Entry = { timestamps: number[]; windowMs: number };
+/** Oldest hit first: a key is moved to the end on each hit, so the front is the key used longest ago. */
 const BUCKETS: Map<string, Entry> = new Map();
+/** Keys kept at most: one per caller and bucket, so one-off callers (a crawler's addresses) mustn't grow it for ever. */
+export const MAX_RATE_KEYS = 20_000;
+/** Every this many hits, the keys whose window has wholly passed are dropped. */
+const SWEEP_EVERY = 1_000;
+let hitsSinceSweep = 0;
+
+/** Drops the keys with no hit left in their window, then, past MAX_RATE_KEYS, the ones used longest ago (to 90% of it, so a flood doesn't sweep on every hit). */
+function sweepBuckets(now: number): void {
+  hitsSinceSweep = 0;
+  for (const [key, entry] of BUCKETS) {
+    const last = entry.timestamps[entry.timestamps.length - 1];
+    if (last === undefined || last < now - entry.windowMs) BUCKETS.delete(key);
+  }
+  if (BUCKETS.size <= MAX_RATE_KEYS) return;
+  for (const key of BUCKETS.keys()) {
+    if (BUCKETS.size <= MAX_RATE_KEYS * 0.9) break;
+    BUCKETS.delete(key);
+  }
+}
 
 /** Public read of a bucket's config, for the MCP tool `_meta` hints (`docs/history/mcp-best-practices-review.md`). */
 export const rateLimitInfo = (kind: RateLimitBucket): { windowSeconds: number; max: number } => LIMITS[kind];
@@ -99,16 +119,21 @@ export type RateDecision =
 export function checkRateLimit(userId: string, kind: MemoryBucket, now: number = Date.now()): RateDecision {
   const limit = LIMITS[kind];
   const key = `${kind}:${userId}`;
-  const entry = BUCKETS.get(key) ?? { timestamps: [] };
+  const entry = BUCKETS.get(key) ?? { timestamps: [], windowMs: limit.windowSeconds * 1000 };
   const horizon = now - limit.windowSeconds * 1000;
   // Drop old timestamps so the array stays O(limit).
   while (entry.timestamps.length && entry.timestamps[0] < horizon) entry.timestamps.shift();
   if (entry.timestamps.length >= limit.max) {
+    // Moved to the end: a caller still pressing against its limit is the last the cap lets go of.
+    BUCKETS.delete(key);
+    BUCKETS.set(key, entry);
     const retry = Math.ceil((entry.timestamps[0] + limit.windowSeconds * 1000 - now) / 1000);
     return { ok: false, retry_after_seconds: Math.max(1, retry), limit: limit.max, kind };
   }
   entry.timestamps.push(now);
+  BUCKETS.delete(key);
   BUCKETS.set(key, entry);
+  if (++hitsSinceSweep >= SWEEP_EVERY || BUCKETS.size > MAX_RATE_KEYS) sweepBuckets(now);
   return { ok: true, remaining: limit.max - entry.timestamps.length };
 }
 
@@ -172,11 +197,18 @@ export async function refundRateLimit(userId: string, kind: RateLimitBucket, at:
   if (!entry) return;
   const i = entry.timestamps.lastIndexOf(at);
   if (i >= 0) entry.timestamps.splice(i, 1);
+  if (!entry.timestamps.length) BUCKETS.delete(`${kind}:${userId}`);
 }
 
 /** For tests: forget every rate-limit bucket. Never call in production code. */
 export function resetRateLimitsForTests(): void {
   BUCKETS.clear();
+  hitsSinceSweep = 0;
+}
+
+/** For tests: how many keys the memory buckets hold. */
+export function rateLimitKeyCountForTests(): number {
+  return BUCKETS.size;
 }
 
 /** Message helper for the MCP handler. */

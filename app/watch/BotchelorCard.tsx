@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
+import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 import { useWeeklyWordsAt } from "@/app/weekly-time";
 import { useAction } from "@/app/useAction";
@@ -39,6 +40,7 @@ export default function BotchelorCard({
   premiere?: NextPremiere | null;
   insider?: boolean;
 }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const vote = (pick: string) => run(() => requestJson("/api/ceremony", { pick }));
   const voted = board.vote?.my_pick != null;
@@ -49,7 +51,12 @@ export default function BotchelorCard({
   const nextWords = useWeeklyWordsAt(board.next?.runs_at ?? "");
   return (
     <section id="rose-ceremony" className="card botchelor-card" aria-labelledby="botchelor-head" data-track-area="rose-ceremony">
-      <p className="kicker">This season · one lead, your characters as the suitors</p>
+      {/* "Your characters" only when some suitors are people's own (CeremonyBoard.players); the producers' picks aren't. */}
+      <p className="kicker">
+        {(board.players ?? 0) > 0
+          ? t("This season · one lead, and people's characters among the suitors")
+          : t("This season · one lead and {n} suitors", { n: board.suitors.length })}
+      </p>
       <h2 id="botchelor-head"><Icon name="rose" /> {board.title}</h2>
       {/* "Previously on" (lib/season-story.ts): the night opens on what already aired, like a TV episode. */}
       {board.previously && board.previously.length > 0 && (

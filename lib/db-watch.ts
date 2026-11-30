@@ -103,6 +103,27 @@ function tally(counts: Map<string, number>, after?: (label: string) => string): 
   return rest ? `${shown.join(", ")} and ${rest} more` : shown.join(", ");
 }
 
+/**
+ * Which of the pool's limits (lib/db.ts poolLimitsSql) ended a query, from its Postgres error code: 57014 a statement past
+ * statement_timeout (also a cancel, which the app never sends), 25P03 a connection left idle inside a transaction.
+ */
+export function poolTimeoutKind(err: unknown): "statement timeout" | "idle-in-transaction timeout" | null {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (code === "57014") return "statement timeout";
+  if (code === "25P03") return "idle-in-transaction timeout";
+  return null;
+}
+
+/** The label and query a client last ran, for a line about a connection Postgres ends once it's back in the pool. */
+const lastUse = new WeakMap<object, { label: string; sql: string }>();
+/** "<label>: <query>" for the client the pool reported an error on, or null when the watch never ran one on it. */
+export function lastQueryOf(client: unknown): string | null {
+  const use = client && typeof client === "object" ? lastUse.get(client) : undefined;
+  return use ? `${use.label}: ${sqlFingerprint(use.sql, TIMEOUT_SQL_CHARS)}` : null;
+}
+/** How much of a query a timeout's line shows (never its parameters). */
+export const TIMEOUT_SQL_CHARS = 120;
+
 function laterUnref(fn: () => void, ms: number) {
   const timer: unknown = setTimeout(fn, ms);
   if (typeof timer === "object" && timer && "unref" in timer) (timer as { unref: () => void }).unref();
@@ -183,14 +204,27 @@ export function watchedQueries(pool: WatchedPool, options: PoolWatchOptions = {}
     // pg-pool takes its own "error" listener off a client while it's checked out, so a connection dying mid-query would
     // be an unhandled error that crashes the instance. pool.query listens the same way.
     let broke: Error | true | undefined;
+    // A query the pool's limits ended says so with its route and the start of its text (lib/db.ts poolLimitsSql):
+    // otherwise it reads like any other error. Once a connection, however it reports it.
+    let timedOut = false;
+    const sayTimeout = (err: unknown) => {
+      const kind = poolTimeoutKind(err);
+      if (!kind || timedOut) return;
+      timedOut = true;
+      const after = now() - holder.since;
+      say(kind, label, () => `[db] ${label} ${kind} after ${seconds(after)}: ${sqlFingerprint(sql, TIMEOUT_SQL_CHARS)}`);
+    };
     const onError = (err: Error) => {
       broke = err;
+      sayTimeout(err);
     };
     client.on("error", onError);
+    lastUse.set(client, { label, sql });
     try {
       return await client.query(sql, params);
     } catch (err) {
       broke ??= err instanceof Error ? err : true;
+      sayTimeout(err);
       throw err;
     } finally {
       client.removeListener("error", onError);

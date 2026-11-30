@@ -368,4 +368,21 @@ describe("ways in", () => {
   it("/december lands on December's season page with the clips' tags", () => {
     expect(SHOW_WORD_REDIRECTS.find((r) => r.source === "/december")?.destination).toBe("/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
   });
+
+  // Next applies the first rule whose conditions match and passes the request's query through, a destination tag
+  // overwriting the request's own: so the tagged rule must step aside when a post brings its own utm_source.
+  it("/december keeps a post's own utm tags and adds the clips' only when utm_source is missing", () => {
+    const rules = SHOW_WORD_REDIRECTS.filter((r) => r.source === "/december");
+    const applies = (query: Record<string, string>) => rules.find((r) => !(r.missing ?? []).some((m) => m.type === "query" && m.key in query && (m.value === undefined || query[m.key] === m.value)));
+    const land = (query: Record<string, string>) => {
+      const rule = applies(query)!;
+      const url = new URL(rule.destination, "https://x.test");
+      const out = new URLSearchParams(query);
+      url.searchParams.forEach((v, k) => out.set(k, v));
+      return `${url.pathname}?${out.toString()}`;
+    };
+    expect(land({})).toBe("/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
+    expect(land({ utm_source: "reddit", utm_medium: "post", utm_campaign: "launch" })).toBe("/seasons/december-2026?utm_source=reddit&utm_medium=post&utm_campaign=launch");
+    expect(rules.at(-1)?.destination).not.toContain("utm_");
+  });
 });

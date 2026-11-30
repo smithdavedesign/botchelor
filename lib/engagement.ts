@@ -123,6 +123,14 @@ const SOURCES: [RegExp, string][] = [
   [/(^|\.)futuretools\.io$/, "futuretools"],
   [/(^|\.)smithery\.ai$/, "smithery"],
   [/(^|\.)mcpmarket\.com$/, "mcpmarket"],
+  [/(^|\.)mcp\.so$/, "mcp_so"],
+  [/(^|\.)glama\.ai$/, "glama"],
+  [/(^|\.)lobehub\.com$/, "lobehub"],
+  [/(^|\.)pulsemcp\.com$/, "pulsemcp"],
+  // Where people who make characters talk, and the networks a launch post goes out on.
+  [/(^|\.)chub\.ai$/, "chub"],
+  [/(^|\.)threads\.(net|com)$/, "threads"],
+  [/(^|\.)linkedin\.com$|^lnkd\.in$/, "linkedin"],
 ];
 
 /**
@@ -347,6 +355,8 @@ export function funnelStepFilter(s: FunnelStep): string {
 
 export type EngagementQuery = { from: string; to: string; includeOurs: boolean; host: "all" | "show" | "after_dark" };
 export type CountRow = { key: string; count: number; visitors: number };
+/** Landings counted before any consent (lib/landing-counts.ts): numbers only, so no visitors and no our-traffic filter. */
+export type LandingRow = { source: string; path: string; landings: number };
 export type PageRow = { path: string; views: number; visitors: number; avg_seconds: number | null; avg_scroll: number | null };
 /** One source's visitors and how far they got: `started` a date, `watched` one end (the two steps that matter most). */
 export type SourceRow = { source: string; sessions: number; visitors: number; engaged: number; signups: number; created: number; started: number; watched: number };
@@ -381,6 +391,8 @@ export type Engagement = {
   outbound: CountRow[];
   sources: SourceRow[];
   campaigns: CountRow[];
+  /** Every landing from a tagged link or another site, consent or not (landing_counts); the show's host only. */
+  landings: LandingRow[];
   devices: CountRow[];
   countries: CountRow[];
   funnel: { key: string; label: string; visitors: number; of_first: number | null }[];
@@ -511,6 +523,18 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
     `select concat_ws(' / ', utm_source, utm_medium, utm_campaign, utm_content) as key, count(distinct session)::int as count, count(distinct visitor)::int as visitors
      from web_events where ${scope} and utm_source is not null group by 1 order by count desc limit 25`,
   );
+  // Counted in the proxy before any consent (lib/landing-counts.ts), so the visitors who never allowed analytics are
+  // here too. Only the show's host counts them, and with no ids our own visits can't be told apart.
+  const landings =
+    q.host === "after_dark"
+      ? []
+      : (
+          await db.query<LandingRow>(
+            `select source, path, sum(n)::int as landings from landing_counts where day >= $1 and day <= $2
+             group by source, path order by landings desc, source, path limit 50`,
+            [q.from, q.to],
+          )
+        ).rows.map((r) => ({ source: r.source, path: r.path, landings: n(r.landings) }));
   const devices = await rows<CountRow>(
     `select coalesce(device, '?') as key, count(distinct session)::int as count, count(distinct visitor)::int as visitors
      from web_events where ${scope} group by 1 order by count desc`,
@@ -557,6 +581,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
     outbound,
     sources,
     campaigns,
+    landings,
     devices,
     countries,
     funnel: ENGAGEMENT_FUNNEL.map((s) => {

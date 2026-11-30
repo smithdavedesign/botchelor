@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { bucket, shortDay, type Interval } from "@/lib/chart";
-import type { CountRow, Engagement, PageRow, SourceRow } from "@/lib/engagement";
+import type { CountRow, Engagement, LandingRow, PageRow, SourceRow } from "@/lib/engagement";
 import { TimeChart } from "./charts";
 import type { AdminFetch } from "./ProductTab";
 import SortableTable, { type Column } from "./SortableTable";
@@ -29,6 +29,11 @@ const pageColumns: Column<PageRow>[] = [
   { key: "visitors", label: "Visitors", value: (r) => r.visitors, numeric: true },
   { key: "avg_seconds", label: "Time per view", value: (r) => r.avg_seconds, render: (r) => secs(r.avg_seconds), numeric: true, title: "Visible time only, added up across a view's beats" },
   { key: "avg_scroll", label: "Scrolled", value: (r) => r.avg_scroll, render: (r) => (r.avg_scroll == null ? "—" : `${r.avg_scroll}%`), numeric: true, title: "How far down the page, on average" },
+];
+const landingColumns: Column<LandingRow>[] = [
+  { key: "source", label: "Source", value: (r) => r.source },
+  { key: "path", label: "Page", value: (r) => r.path },
+  { key: "landings", label: "Landings", value: (r) => r.landings, numeric: true },
 ];
 const sourceColumns: Column<SourceRow>[] = [
   { key: "source", label: "Source", value: (r) => r.source },
@@ -156,6 +161,14 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
       <SortableTable caption="Sources" csvName="engagement-sources" rows={data.sources} rowKey={(r) => r.source} columns={sourceColumns} initialSort={{ key: "sessions", dir: "desc" }} />
       {data.campaigns.length > 0 && (
         <SortableTable caption="Tagged links (utm source / medium / campaign / content)" csvName="engagement-campaigns" rows={data.campaigns} rowKey={(r) => r.key} columns={countColumns("Campaign")} />
+      )}
+      {data.landings?.length > 0 && (
+        <>
+          <SortableTable caption="Landings (before consent)" csvName="engagement-landings-before-consent" rows={data.landings} rowKey={(r) => `${r.source} ${r.path}`} columns={landingColumns} initialSort={{ key: "landings", dir: "desc" }} limit={15} />
+          <p className="muted small">
+            Every visit from a tagged link or another site, counted before the cookie banner: visitors who never allowed analytics are in it. Numbers only, by source and page shape; our own visits can&apos;t be left out.
+          </p>
+        </>
       )}
       <SortableTable caption="Landing pages" csvName="engagement-landing" rows={data.landing} rowKey={(r) => r.key} columns={countColumns("First page")} limit={10} />
 

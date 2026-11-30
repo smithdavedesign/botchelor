@@ -381,6 +381,8 @@ export async function startTestDb() {
         "adult_facts",
         "adult_eval_spend",
         "companion_picture_spend",
+        // Landings counted before consent (lib/landing-counts.ts).
+        "landing_counts",
         "adult_settings",
         "adult_settings_history",
         "adult_media_cooldowns",

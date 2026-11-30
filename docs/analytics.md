@@ -236,7 +236,7 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 - **The tab:** visitors (new ones), visits, page views, time per visit and the one-page-no-click share, against the
   previous period; a daily chart; the first-visit funnel (visited → past the 18+ gate → clicked → opened Make your
   character → described them in a sentence → got a draft back → made a character → started a date → watched it end → turned on texts → account → Buy → bought); sources,
-  tagged links and landing pages; pages with time and scroll; events, clicks and links out; devices and countries. Both
+  tagged links, landings before consent (`landing_counts`, below) and landing pages; pages with time and scroll; events, clicks and links out; devices and countries. Both
   sites, or one (`?host=`).
 - **"Past the 18+ gate"** (2026-11-14, `entered`): visitors with a `page_view` on any page but `/gate`. A step may
   exclude a page (`ENGAGEMENT_FUNNEL` `not_path`, `funnelStepFilter`). The gate's loss was invisible before; the same
@@ -328,8 +328,18 @@ source and fails on one the server would not keep, or on two that would collapse
   clicks Allow isn't in it. `proxy.ts` logs one `{"log":"analytics","event":"landing","source":…,"path":…}` line for
   each page visit that came from a tagged link (`utm_source`, a share link's `?ref`) or another site's Referer
   (`lib/landing.ts`): no cookie, id, address, device or country, never for bots, prefetches, the 18+ gate's hop or After
-  Dark's host. It lives in the runtime log (DigitalOcean keeps it until the next deploy), so a launch readout counts
-  `"event":"landing"` lines by `source` there; it isn't in `web_events`.
+  Dark's host. The line stays in the runtime log (DigitalOcean keeps it until the next deploy); it isn't in
+  `web_events`.
+- **Landings kept (2026-11-30)**: the same landings are also added up and stored, so a launch readout survives a deploy
+  (`lib/landing-counts.ts`). Each process counts them in memory by UTC day, source and page, and writes the sums to
+  `landing_counts (day, source, path, n)` at most once a minute (sooner once 100 different pairs wait), from the app's
+  own next database use (`lib/db.ts` getDb; the proxy has no database). A row is a number: no id, cookie, address,
+  device or country, so it needs no consent, like the log line. It stays bounded: the page is stored as its route's
+  shape (`/alternatives/:slug`, `/episodes/:id`; the log line keeps the page itself), and a day keeps about 500
+  different (source, page) pairs, the rest adding up under one `(more)` row. Counts waiting in memory when a process
+  stops (up to a minute's) are lost. `/admin/analytics` → Engagement → "Where they came from" shows them as
+  **Landings (before consent)** for the range (the show's host only; with no ids, our own visits can't be left out).
+  Tests: `tests/landing-counts.test.ts`.
 - **Directories as sources**: Toolradar, LaunchNest, SaaSHub, Uneed, Peerlist, DevHunt, NeuronFeed, Insidr,
   FutureTools, Smithery and MCP Market each have their own source name (`lib/engagement.ts` SOURCES) instead of `other`.
 - **`share_click {kind}`**: every share control carries `data-share="<kind>"` (the Share button, Copy link and each

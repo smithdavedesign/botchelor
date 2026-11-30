@@ -506,6 +506,11 @@ export type CeremonyBoard = {
   staged: boolean;
   /** The season page, where the tea and the fantasy league are. */
   season_path: string;
+  /**
+   * How many of the season's suitors are people's own characters (not the house's, not made by the show's own agents:
+   * lib/our-traffic.ts loadHouseIds), so the card says "your characters" only when some are. Left out, none.
+   */
+  players?: number;
 };
 
 async function facesOf(db: Db, ids: readonly string[]): Promise<{ faces: Map<string, CeremonyFace>; roses: Map<string, string> }> {
@@ -605,6 +610,7 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
   const ids = [lead, ...all.rows.map((r) => r.character_id)];
   const { faces, roses } = await facesOf(db, ids);
   const badgeOf = new Map(badges.rows.map((b) => [b.character_id, b]));
+  const players = await peoplesSuitors(db, all.rows.map((r) => r.character_id)).catch(() => 0);
   const face = (id: string): CeremonyFace => faces.get(id) ?? { id, name: "A suitor", hue: null, portrait: null, house: false };
   const suitorCards = all.rows.map((r) => {
     const b = badgeOf.get(r.character_id);
@@ -653,7 +659,23 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
   const challenge: CeremonyBoard["challenge"] = prize
     ? { winner: face(prize.winner), title: prize.title, day: prize.day, scene_path: prize.scene ? `/house?scene=${encodeURIComponent(prize.scene)}#scene-${prize.scene}` : null }
     : null;
-  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null }, suitors: suitorCards, next, vote, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId) };
+  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null }, suitors: suitorCards, next, vote, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), players };
+}
+
+/**
+ * How many of `ids` are people's own characters: not a house character, and not made by the show's own accounts (the
+ * producers' picks and the house fill are, lib/season-cast.ts suitorQueue; an approved applicant isn't).
+ */
+export async function peoplesSuitors(db: Db, ids: readonly string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const { loadHouseIds } = await import("./our-traffic");
+  const ours = await loadHouseIds(db);
+  const { rows } = await db.query<{ n: number }>(
+    `select count(*)::int as n from characters c
+      where c.id = any($1::text[]) and not c.is_house and c.owner_id is not null and c.owner_id <> 'deleted' and c.owner_id <> all($2::text[])`,
+    [[...ids], ours],
+  );
+  return rows[0]?.n ?? 0;
 }
 
 export type CeremonySummary = {

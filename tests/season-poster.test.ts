@@ -1,11 +1,27 @@
 // The season's poster (app/seasons/season-poster.tsx): the December page's link preview and the launch's files. The
 // stage behind, the lead holding a rose (else their portrait), the suitors, or before the 1st casting's top; three sizes.
 import { mkdirSync, writeFileSync } from "node:fs";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The real renderer, recording the element it was given so a test can read the poster's words (Satori draws text as shapes).
+const og = vi.hoisted(() => ({ elements: [] as unknown[] }));
+vi.mock("next/og", async (importOriginal) => {
+  const real = await importOriginal<typeof import("next/og")>();
+  class RecordingImageResponse extends real.ImageResponse {
+    constructor(...args: ConstructorParameters<typeof real.ImageResponse>) {
+      og.elements.push(args[0]);
+      super(...args);
+    }
+  }
+  return { ...real, ImageResponse: RecordingImageResponse };
+});
 import { GET as getCast } from "@/app/api/seasons/[slug]/cast/route";
+import Image, { contentType as ogContentType } from "@/app/seasons/[slug]/opengraph-image";
 import { GET as getPoster } from "@/app/seasons/[slug]/poster.png/route";
-import { POSTER_FORMATS, seasonPoster } from "@/app/seasons/season-poster";
+import { POSTER_FORMATS, seasonPoster, suitorRow } from "@/app/seasons/season-poster";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setLeadOverride } from "@/lib/season-cast";
 import { setSeasonFormat } from "@/lib/season-format-store";
@@ -94,6 +110,36 @@ describe("the season's poster", () => {
       expect({ width: meta.width, height: meta.height }).toEqual(POSTER_FORMATS[format]);
       keep(`december-${format}`, bytes);
     }
+  });
+
+  it("shows every suitor, or as many as fit and a +N chip for the rest", () => {
+    expect(suitorRow([1, 2, 3, 4, 5, 6], 6)).toEqual({ shown: [1, 2, 3, 4, 5, 6], more: 0 });
+    expect(suitorRow([1, 2, 3, 4, 5, 6, 7], 6)).toEqual({ shown: [1, 2, 3, 4, 5], more: 2 });
+    expect(suitorRow([1, 2, 3], 1)).toEqual({ shown: [1], more: 2 });
+  });
+
+  it("sends the link preview as a light JPEG that counts all seven suitors", async () => {
+    await december();
+    const ids = ["p-ana", "p-bo", "p-cy"];
+    for (const [id, name] of [["p-dee", "Dee Park"], ["p-eli", "Eli Stone"], ["p-fay", "Fay Lin"], ["p-gus", "Gus Hale"]] as const) {
+      await person(id, name);
+      ids.push(id);
+    }
+    for (const [i, id] of ids.entries()) await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
+    vi.useFakeTimers({ now: DEC5, toFake: ["Date"] });
+    expect(ogContentType).toBe("image/jpeg");
+    og.elements.length = 0;
+    const res = await Image({ params: Promise.resolve({ slug: "december-2026" }) });
+    expect(res.headers.get("content-type")).toBe("image/jpeg");
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const meta = await sharp(bytes).metadata();
+    expect({ format: meta.format, width: meta.width, height: meta.height }).toEqual({ format: "jpeg", ...POSTER_FORMATS.og });
+    expect(bytes.length).toBeLessThan(250_000);
+    keep("december-og-jpeg", bytes);
+    const words = renderToStaticMarkup(og.elements[0] as ReactElement);
+    expect(words).toContain("Seven suitors");
+    expect(words).toContain(">+2<");
+    expect(words).not.toContain("Gus");
   });
 
   it("is served at /seasons/<slug>/poster.png, and turns away a slug that isn't a season", async () => {

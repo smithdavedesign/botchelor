@@ -396,6 +396,16 @@ describe("filming a date", () => {
     expect((await dateFilm(t.db, d.id))!.confessionals.map((c) => c.character_id)).toEqual([HOUSE]);
   });
 
+  it("dates a confessional by when it was made, not when its row was last touched", async () => {
+    const d = await date();
+    hive();
+    voice();
+    replicate();
+    await filmDate(t.db, d.id, { now: NOW, fetchImpl: fakeWorker().fetchImpl });
+    await t.db.query(`update date_film set created_at = '2026-11-20T18:00:00Z', updated_at = '2026-11-29T09:00:00Z' where episode_id = $1`, [d.id]);
+    expect((await dateFilm(t.db, d.id))!.confessionals.map((c) => c.made_at)).toEqual(["2026-11-20T18:00:00.000Z"]);
+  });
+
   it("stops at the day's ceiling: the scenes are still drawn, and nothing paid is asked for", async () => {
     const d = await date({ shared: true });
     const worker = fakeWorker();

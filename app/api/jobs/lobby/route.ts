@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { getDb } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
 import { internalJobAuthorized, runQueuedJobs } from "@/lib/jobs";
-import { jobFailures, recordJobRun, startJobMeter } from "@/lib/job-meter";
+import { jobFailures, lobbyPassOk, recordJobRun, startJobMeter } from "@/lib/job-meter";
 import { refreshLobby } from "@/lib/watch";
 import { airDueDates } from "@/lib/air";
 import { autoplayQuietOwnDates } from "@/lib/own-date";
@@ -67,11 +67,14 @@ async function run(req: Request): Promise<Response> {
   if (!internalJobAuthorized(req)) return json({ error: "not_found" }, 404);
   // Streamed (lib/http.ts jsonWhenDone): a long pass (the producer's night, a template date) outlasts the edge's 100 s
   // cutoff, and the scheduled job reads the answer's ok: true to know the pass finished.
-  // Each pass that finishes is kept in job_runs, so the heartbeat (/api/health?jobs=1) can say when the last one did.
+  // Each pass that finishes is kept in job_runs with the steps that failed, so the heartbeat (/api/health?jobs=1) can say
+  // when the last good one did: ok only when no core step failed and at most a couple of others did (lib/job-meter.ts
+  // lobbyPassOk). The answer itself stays ok: true, so the scheduled job doesn't start failing on an old flaky step.
   return jsonWhenDone(req, async () => {
     const meter = startJobMeter("lobby");
     const body = await pass();
-    await recordJobRun(await getDb(), "lobby", "pass", { ...meter.finish(), ok: true });
+    const failed = Array.isArray(body.failed_steps) ? body.failed_steps.map(String) : [];
+    await recordJobRun(await getDb(), "lobby", "pass", { ...meter.finish(), ok: lobbyPassOk(failed), failed_steps: failed });
     return body;
   });
 }
