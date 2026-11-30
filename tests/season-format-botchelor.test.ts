@@ -3,7 +3,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET as adminSeasonGet, POST as adminSeasonPost } from "@/app/api/admin/season/route";
 import { auditionWords } from "@/lib/audition-words";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { ensureSeasonCast, leadAndSuitors, refreshSeasonCast, resetStoredSeasonCastForTests, seasonCastIds, seasonFanCastIds, setLeadOverride, setSeasonCastForTests, showCastIds } from "@/lib/season-cast";
+import {
+  CLAIM_LAPSE_MS,
+  ensureSeasonCast,
+  leadAndSuitors,
+  refreshSeasonCast,
+  resetStoredSeasonCastForTests,
+  seasonCastIds,
+  seasonFanCastIds,
+  setLeadOverride,
+  setSeasonCastForTests,
+  setSuitorPicks,
+  showCastIds,
+  suitorInTurn,
+} from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormat, setSeasonFormatForTests } from "@/lib/season-format-store";
 import { BASE_URL, startTestDb } from "./helpers";
@@ -124,6 +137,93 @@ describe("a Botchelor season's cast (lib/season-cast.ts pickLeadCast)", () => {
     await refreshSeasonCast(t.db, DEC_1);
     expect(leadAndSuitors(DEC_1)).toBeNull();
     expect(seasonCastIds(DEC_1, {})).toHaveLength(3);
+  });
+});
+
+describe("a Botchelor season's suitors from the house (lib/season-cast.ts castKinds, leadAndSuitors)", () => {
+  const day = (d: number) => new Date(Date.UTC(2026, 11, 1 + d, 6));
+
+  it("deals every suitor in turn, house characters not open to dates included, and drops one sent home", async () => {
+    await november(ROSTER[2]);
+    await setSeasonFormat(t.db, DEC, "botchelor");
+    const lead = HOUSE_CHARACTERS.find((c) => c.pronouns === "he/him")!.id;
+    const women = HOUSE_CHARACTERS.filter((c) => c.pronouns === "she/her")
+      .slice(0, 3)
+      .map((c) => c.id);
+    await setLeadOverride(t.db, DEC, lead);
+    // The producers' picks from the house: house characters aren't open to dates.
+    await t.db.query(`update characters set open_to_dates = false where id = any($1::text[])`, [women]);
+    await setSuitorPicks(t.db, DEC, women);
+    const fan = await applicant(1);
+    const cast = await ensureSeasonCast(t.db, DEC_1, {});
+    expect(cast.map((c) => [c.character_id, c.source])).toEqual([[lead, "lead"], [fan, "suitor"], ...women.map((id) => [id, "suitor"])]);
+
+    await refreshSeasonCast(t.db, DEC_1);
+    const suitors = [fan, ...women];
+    expect(leadAndSuitors(DEC_1)).toEqual({ lead, suitors });
+    // Each day's first house date is the lead with the next suitor: all four date him, not just the one fan.
+    expect([0, 1, 2, 3].map((d) => suitorInTurn(day(d)))).toEqual(suitors.map((s) => [lead, s]));
+    expect(showCastIds(DEC_1).sort()).toEqual([lead, ...suitors].sort());
+
+    // Sent home (lib/ceremony.ts): out of the rotation and off the house side.
+    await t.db.query(`update season_casts set withdrawn_at = now() where season_id = $1 and character_id = $2`, [DEC, women[1]]);
+    resetStoredSeasonCastForTests();
+    await refreshSeasonCast(t.db, DEC_1);
+    const left = [fan, women[0], women[2]];
+    expect(leadAndSuitors(DEC_1)).toEqual({ lead, suitors: left });
+    const dealt = [0, 1, 2, 3, 4, 5].map((d) => suitorInTurn(day(d))?.[1]);
+    expect(new Set(dealt)).toEqual(new Set(left));
+    expect(seasonCastIds(DEC_1, {})).not.toContain(women[1]);
+  });
+});
+
+describe("picking the season's cast when something fails (lib/season-cast.ts ensureSeasonCast)", () => {
+  const count = async () => (await t.db.query<{ n: number }>(`select count(*)::int as n from season_casts where season_id = $1`, [DEC])).rows[0].n;
+  /** Fails every query matching `re` while `on()` holds. */
+  function failing(re: RegExp, on: () => boolean) {
+    const query = t.db.query.bind(t.db);
+    vi.spyOn(t.db, "query").mockImplementation(((sql: string, params?: unknown[]) =>
+      on() && re.test(sql) ? Promise.reject(new Error("db blip")) : query(sql, params)) as typeof t.db.query);
+  }
+
+  it("a failed format read fails the pick instead of casting a classic month, and the next read picks the Botchelor cast", async () => {
+    await november(ROSTER[2]);
+    await setSeasonFormat(t.db, DEC, "botchelor");
+    await applicant(1);
+    let fail = true;
+    failing(/from season_formats/, () => fail);
+    await expect(ensureSeasonCast(t.db, DEC_1, {})).rejects.toThrow("db blip");
+    expect(await count()).toBe(0);
+    fail = false;
+    const cast = await ensureSeasonCast(t.db, DEC_1, {});
+    expect(cast[0].source).toBe("lead");
+    expect(cast.filter((c) => c.source === "suitor")).toHaveLength(1);
+  });
+
+  it("a cast that fails to land after the claim is picked again on the next read", async () => {
+    await november(ROSTER[2]);
+    await setSeasonFormat(t.db, DEC, "botchelor");
+    await applicant(1);
+    let fail = true;
+    failing(/insert into season_casts/, () => fail);
+    await expect(ensureSeasonCast(t.db, DEC_1, {})).rejects.toThrow("db blip");
+    expect(await count()).toBe(0);
+    fail = false;
+    const cast = await ensureSeasonCast(t.db, DEC_1, {});
+    expect(cast.map((c) => c.source)).toEqual(["lead", "suitor"]);
+    expect(await count()).toBe(2);
+  });
+
+  it("a claim that never stored a cast lapses after a couple of minutes; a fresh one still holds", async () => {
+    await november(ROSTER[2]);
+    await t.db.query(`insert into season_cast_rotations (season_id) values ($1)`, [DEC]);
+    // Another instance holds a fresh claim: this read waits for its cast.
+    expect(await ensureSeasonCast(t.db, DEC_1, {})).toEqual([]);
+    // It went away mid-pick: once the claim is old enough, the next read picks.
+    await t.db.query(`update season_cast_rotations set rotated_at = now() - $2::int * interval '1 millisecond' where season_id = $1`, [DEC, CLAIM_LAPSE_MS + 1000]);
+    const cast = await ensureSeasonCast(t.db, DEC_1, {});
+    expect(cast.length).toBeGreaterThan(0);
+    expect(await count()).toBe(cast.length);
   });
 });
 
