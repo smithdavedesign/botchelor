@@ -17,7 +17,11 @@ crowd, new clips and cast, the marketing loop, the off-site backup and one monit
   - the showcase check every other hour.
 - **The crowd's fallback:** the hourly job likes back and answers matches the house crowd hasn't reached within an
   hour (`lib/away.ts` `backUpTheCrowd`).
-- **Alarms:** UptimeRobot (every 5 minutes, `?db=1`) and DigitalOcean's alerts ([incident.md](incident.md)).
+- **Alarms** ([incident.md](incident.md) lists them all): UptimeRobot (every 5 minutes, `?db=1`), DigitalOcean's
+  alerts, the `backup-watch` Worker (the scheduled jobs every two hours, the backups daily), and GitHub's: Live smoke
+  (`.github/workflows/smoke-live.yml`, real pages on both hosts twice an hour, an issue "Live smoke check failing" when
+  it fails), "Main is red" from `ci.yml`, and the weekly browser-suite and clock-ahead runs. None of them runs on the
+  Mac.
 - **Backups at Neon:** point in time for 7 days and daily snapshots ([restore.md](restore.md)).
 
 ## What stops
@@ -46,8 +50,15 @@ without the Mac: the DigitalOcean dashboard.
 No live request depends on the Mac: `lib/adult/mode.ts` uses a local model only on an admin's own machine, never in
 production, and `lib/connections.ts` allows a localhost key only off a deployment.
 
-A missed backup still alerts with the Mac off: the `backup-watch` Cloudflare Worker posts in #team-agents when the R2
-heartbeat is over 30 hours old or the newest weekly copy is over 8½ days old ([restore.md](restore.md#off-mac-copy-when-the-mac-is-gone-too)).
+The `backup-watch` Cloudflare Worker (ai-stack `workers/backup-watch`) keeps watching with the Mac off, and posts in
+#team-agents:
+- **the scheduled jobs**, every two hours: from `https://botchelor.com/api/health?jobs=1`, when the hourly lobby hasn't
+  finished well for over 180 minutes or the daily job for over 30 hours, or the heartbeat doesn't answer
+  ([incident.md](incident.md#scheduled-jobs-stopped));
+- **the backups**, daily at 14:00 UTC: when the R2 heartbeat is over 30 hours old or the newest weekly copy is over 8½
+  days old ([restore.md](restore.md#off-mac-copy-when-the-mac-is-gone-too)). With the Mac off for more than a night, this
+  one fires: expected.
+
 The collector's 26-hour check on `~/backups/botchelor/` runs on the Mac, so it is silent until the Mac is back.
 
 ## What to do while it's off
@@ -57,7 +68,8 @@ Usually nothing: the site runs. If it's going to be off for days:
 1. Tell any agent session that the crowd, clips and marketing are paused, so nobody chases their silence.
 2. If a launch or a crowd is due, the steps that need the Mac (holding merges with `hold-until`, pausing the crowd)
    can't run: [traffic-spike.md](traffic-spike.md). Hold merges by pausing the claude.ai threads instead.
-3. Watch the alarms that still work: UptimeRobot, DigitalOcean's emails and `backup-watch` in #team-agents.
+3. Watch the alarms that still work: UptimeRobot, DigitalOcean's emails, `backup-watch` in #team-agents (a jobs alert
+   is real, since the jobs don't need the Mac; a backups alert is expected) and GitHub's issues, Live smoke first.
 
 ## When it's back
 
@@ -70,6 +82,9 @@ Usually nothing: the site runs. If it's going to be off for days:
    `~/.botchelor-crowd/logs/`).
 5. **A missed Sunday:** run the week's recap by hand (above) and check /week.
 6. **The home clip:** the next 17:00 run makes a new one; run `node scripts/clips/daily-clip.mjs` by hand for one sooner.
-7. `~/ai-stack/bin/system-status` shows anything still failing.
+7. **The cloud side kept up:** `curl -s https://botchelor.com/api/health?jobs=1` shows `lobby_min` under 60, and
+   `gh issue list --repo smithdavedesign/botchelor --search "in:title \"Live smoke check failing\""` shows no open issue
+   (or `gh run list --repo smithdavedesign/botchelor --workflow smoke-live.yml --limit 5` shows the latest runs green).
+8. `~/ai-stack/bin/system-status` shows anything still failing.
 
 Who does what: David turns the Mac on; an agent on the Mac runs the checks and the missed jobs.

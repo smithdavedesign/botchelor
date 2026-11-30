@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { drawnOutMessage, drawnStyleOf, franchiseOut, listSwitchable, mayFlip, setAdultSwitch } from "@/lib/adult/characters";
+import { franchiseOut, listSwitchable, mayFlip, setAdultSwitch } from "@/lib/adult/characters";
 import { adultViewer } from "@/lib/adult/mode";
 import { switchAgeCheck } from "@/lib/adult/switch-check";
 import { getDb } from "@/lib/db";
@@ -14,9 +14,6 @@ export const POST = handle(async (req: Request) => {
   const admin = await adultViewer(db, req);
   if (!admin) return json({ error: "not_found" }, 404);
   const input = parseBody(Input, await readJson(req), "invalid_request");
-  // Drawn in anime or 2.5D: After Dark only draws photographs (lib/art-style.ts).
-  const drawn = input.on ? await drawnStyleOf(db, input.character_id) : null;
-  if (drawn) return json({ error: "drawn", style: drawn, message: drawnOutMessage(drawn) }, 409);
   // Named after someone else's story (lib/franchises.ts): originals only.
   const copy = input.on ? await franchiseOut(db, input.character_id) : null;
   if (copy) return json({ error: "franchise", message: copy }, 409);

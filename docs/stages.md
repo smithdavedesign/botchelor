@@ -104,18 +104,21 @@ Found:
   job runs for up to 270 seconds in one.
 - Work done after the response (`inBackground`, `after()`: a companion's facts and summary, among others) is lost
   when a deploy restarts the instance partway through.
-- The database pool is 10 connections with no statement timeout.
+- The database pool is 10 connections; a statement is ended after two minutes, and a connection idle inside a
+  transaction after the same (`lib/db.ts` `poolLimitsSql`, `DB_STATEMENT_TIMEOUT_MS`).
 - Stage pages have no performance budget (`perf-pages` covers other pages); After Dark's pair page runs its queries
   one after another.
 - Hive's 100 checks a day cover about 11 viewer-and-character presences in After Dark.
-- In-memory state (the rate limiter, caches each process clears on its own, up to 600 s apart) is right only while
-  there is one instance.
+- In-memory state (the rate limiter's burst buckets of a few minutes, caches each process clears on its own, up to
+  600 s apart) is right only while there is one instance. The rate limiter's hour and day buckets are in the database
+  (`lib/rate-limit.ts`).
 - Text is cheap (about $0.001 a companion line); pictures and video set what a stage costs.
 
 Next:
 1. Long model work answers 202 and the page polls, or streams: step-in's catch-up and After Dark's continue first,
    then the daily job in parts.
 2. A jobs table for work after the response, so a deploy can't drop it.
-3. A statement timeout on the pool (15 s), and the stage pages in `perf-pages`.
-4. One instance per app until the rate limiter and caches live in the database; then more instances.
+3. The stage pages in `perf-pages` (the pool's statement timeout is in, at two minutes).
+4. One instance per app until the rate limiter's burst buckets and the caches live in the database; then more
+   instances.
 5. New stages start text-first and add media once people use them.

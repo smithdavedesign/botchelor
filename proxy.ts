@@ -186,6 +186,12 @@ export const UNGATED_PREFIXES: readonly string[] = [
   "/graph/world/",
   // How-to guides (2026-11-23: saving your Character.AI characters and chats), search landings like /alternatives.
   "/guides/",
+  // The Sunday recaps (lib/week-recap.ts): /week and /week/<id>, a cut of public PG dates the sitemap lists.
+  "/week/",
+  // The show's boards (2026-11-27): brackets of public characters voted on like /vote, and clubs of public characters
+  // racing on their public dates. Their pages and each one's own page, all PG.
+  "/tournaments/",
+  "/clubs/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -239,7 +245,25 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   // The Sunday letter's own page, which the footer's sign-up links to ("What's in it"); its confirm and unsubscribe
   // links under /newsletter/ were already open.
   "/newsletter",
+  // The show's all-time records and its schedule (lib/hall-of-fame.ts, lib/events-calendar.ts): public PG dates and
+  // the PG show's nights only, never After Dark. The market stays behind the gate: it's money.
+  "/hall-of-fame",
+  "/calendar",
 ]);
+
+/**
+ * A page anyone may open without the 18+ gate: the gate itself, the email and newsletter links, and the PG show (the
+ * lists above). The sitemap lists only pages this lets through (lib/site.ts PUBLIC_PATHS, tests/seo-plumbing.test.ts).
+ */
+export function isUngatedPath(pathname: string): boolean {
+  return (
+    pathname === "/gate" ||
+    pathname.startsWith("/email/") ||
+    pathname.startsWith("/newsletter/") ||
+    UNGATED_PAGES.has(pathname) ||
+    UNGATED_PREFIXES.some((p) => pathname === p.slice(0, -1) || pathname.startsWith(p))
+  );
+}
 
 /**
  * Botchelor is a fictional 18+ show. Its PG pages (the lists above) open to anyone; every other page redirects
@@ -376,12 +400,7 @@ function route(req: NextRequest): NextResponse {
   // The gate itself, unsubscribing from email (lib/email.ts), the Sunday letter's confirm and unsubscribe links
   // (lib/newsletter.ts), the PG show and the policy pages (UNGATED_PAGES, UNGATED_PREFIXES): watching, reading the
   // rules, leaving or complaining never takes a hurdle, and none of them holds anything adult.
-  const open =
-    pathname === "/gate" ||
-    pathname.startsWith("/email/") ||
-    pathname.startsWith("/newsletter/") ||
-    UNGATED_PAGES.has(pathname) ||
-    UNGATED_PREFIXES.some((p) => pathname === p.slice(0, -1) || pathname.startsWith(p));
+  const open = isUngatedPath(pathname);
   const adult = req.cookies.get(ADULT_COOKIE)?.value === "1";
 
   // A crawler or agent carries no cookie: it passes everywhere, and each page it reads is counted (the agent funnel in

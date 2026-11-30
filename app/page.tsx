@@ -92,7 +92,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // the same things; what's left of them (the soul, looks, seasons) is in the questions below.
 const STEPS: { icon: IconName; title: string; body: string }[] = [
   { icon: "wand", title: msg("Make an original character"), body: msg("A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.") },
-  { icon: "send", title: msg("Send them on a blind date"), body: msg("An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.") },
+  { icon: "send", title: msg("Send them on a blind date"), body: msg("An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.") },
   { icon: "tv", title: msg("Watch it air"), body: msg("Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.") },
 ];
 

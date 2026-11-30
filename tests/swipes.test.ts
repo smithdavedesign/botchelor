@@ -7,6 +7,7 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { answerMatch, deckFor, matchView, myMatches, setMatchChatEnabledForTests, startMatchChat, swipe, withHouseCast } from "@/lib/swipes";
 import { loadChain } from "@/lib/text-chain";
 import { sendText } from "@/lib/texting";
+import { claimAdmin } from "@/lib/admins";
 import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -416,5 +417,35 @@ describe("curated decks (theme: fresh | popular)", () => {
     expect(bad.isError).toBeUndefined();
     expect(bad.structuredContent.theme).toBeUndefined();
     expect(JSON.stringify(bad.structuredContent)).toMatch(/fresh, popular/);
+  });
+});
+
+describe("Botchelor originals answer a like at once (David, 2026-11-30)", () => {
+  /** An agent's character, made over MCP; ours when its agent is the cast script linked to an admin (lib/house-bots.ts originalSql). */
+  async function agentChar(name: string, ours: boolean) {
+    const c = await person(name);
+    await t.db.query(`update characters set created_via = 'mcp' where id = $1`, [c.id]);
+    await t.db.query(`insert into mcp_sessions (id, agent_id, client_name) values ($1, $2, $3)`, [`s-${c.id}`, c.userId, ours ? "botchelor-cast" : "claude-code"]);
+    if (ours) {
+      await claimAdmin(t.db, `admin-${c.id}`);
+      await t.db.query(`insert into agent_links (agent_id, user_id) values ($1, $2)`, [c.userId, `admin-${c.id}`]);
+    }
+    return c;
+  }
+  const answer = async (from: string, to: string) =>
+    (await t.db.query(`select liked, auto from swipes where swiper = $1 and target = $2`, [from, to])).rows[0];
+
+  it("an original answers straight away; another agent's character, its owner around, leaves the like waiting", async () => {
+    const me = await person("Pim Alder");
+    const original = await agentChar("Oriel Stennick", true);
+    const theirs = await agentChar("Imo Postor", false);
+    const a = await swipe(t.db, me.userId, me.id, original.id, true);
+    expect(a.ok).toBe(true);
+    const back = await answer(original.id, me.id);
+    expect(back).toMatchObject({ auto: true });
+    if (a.ok) expect(a.match !== null).toBe(back.liked);
+    const b = await swipe(t.db, me.userId, me.id, theirs.id, true);
+    expect(b).toMatchObject({ ok: true, match: null });
+    expect(await answer(theirs.id, me.id)).toBeUndefined();
   });
 });

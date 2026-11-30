@@ -571,9 +571,9 @@ export async function checkEpisode(db: Db, episodeId: string, opts: CheckOptions
      returning episode_id, verdict, reason, repaired, finale_before, model, prompt_version, input_tokens, output_tokens, cost_usd, checked_at`,
     [episodeId, verdict.verdict, verdict.reason, repaired, finaleBefore, verdict.model, STORY_CHECK_PROMPT_VERSION, spent.input_tokens, spent.output_tokens, spent.cost_usd, now.toISOString()],
   );
-  // The featured places read from a few seconds' shared copy (lib/shared-cache.ts): a date taken off them, put back, or
-  // given a new finale shows at once.
-  if (repaired || verdict.verdict === "contradicts" || before?.verdict === "contradicts") clearSharedCache();
+  // The featured places read from a few seconds' shared copy (lib/shared-cache.ts): a date taken off them is gone at once
+  // (a hard clear); one put back or given a new finale shows on the next visit's refresh.
+  if (repaired || verdict.verdict === "contradicts" || before?.verdict === "contradicts") clearSharedCache({ hard: verdict.verdict === "contradicts" });
   return { row: toRow(rows[0]), busy: first.busy === true };
 }
 
@@ -589,7 +589,7 @@ export async function undoRepair(db: Db, episodeId: string): Promise<{ ok: true;
     `update story_checks set verdict = 'contradicts', repaired = false, finale_before = null, reason = 'The repair was undone by an admin: the original finale is back.', checked_at = now() where episode_id = $1`,
     [episodeId],
   );
-  clearSharedCache();
+  clearSharedCache({ hard: true }); // off the featured places again, at once
   return { ok: true, finale: row.finale_before };
 }
 

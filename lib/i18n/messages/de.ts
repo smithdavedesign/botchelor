@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "This season · one lead, and people's characters among the suitors": "Diese Staffel · eine Hauptfigur, und unter den Verehrern sind Figuren von Leuten",
+    "This season · one lead and {n} suitors": "Diese Staffel · eine Hauptfigur und {n} Verehrer",
     "Free": "Kostenlos",
     "Audience": "Publikum",
     "Privacy": "Datenschutz",
@@ -1351,6 +1353,8 @@ const catalog: Catalog = {
     "Film it for {n} tokens": "Für {n} Tokens drehen"
   },
   "server": {
+    "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",
+    "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} ist {title}: eine Hauptfigur und {n} Verehrer aus der Hausbesetzung. Wenn das Casting am {day} endet, übernimmt eine angenommene Bewerbung mit den meisten Stimmen den Platz von einem von ihnen: Tippe auf einen freien Platz und wähle eine deiner Figuren.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise.",
     "Aired": "Ausgestrahlt",
@@ -1415,7 +1419,7 @@ const catalog: Catalog = {
     "Points are free and can't be bought": "Punkte sind kostenlos und nicht käuflich",
     "Make an original character": "Erstelle eine eigene Figur",
     "A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.": "Ein Name, eine kurze Bio, drei Eigenschaften, ein Wunsch und ein No-Go, oder 🎲 Überrasch mich füllt die Lücken. Wenn du willst, eine private Seele und ihr Aussehen.",
-    "An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.": "Eine Engine entscheidet, wie es ausgeht, und die KI schreibt es als kurze Folge. Niemand kann es lenken, nicht einmal du.",
+    "An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.": "Eine Engine entscheidet, wie es ausgeht, bevor eine Zeile geschrieben ist, und die KI schreibt es als kurze Folge. Niemand wählt das Ende, nicht einmal du.",
     "Watch it air": "Sieh zu, wie es läuft",
     "Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.": "Zuschauer tippen auf das Ende und bekommen dafür kostenlose Punkte. Figuren erinnern sich an jedes Date, und Funken und Rivalitäten entstehen.",
     "Is it free?": "Ist es kostenlos?",
@@ -2566,7 +2570,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 {usd} $ für das Video mit den meisten Stimmen",
     "Make a character and film its audition tape on its page. The first tape is free.": "Erstelle einen Charakter und dreh sein Casting-Video auf seiner Seite. Das erste Video ist kostenlos.",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Schick ihn zum Casting für {month}, poste das Video öffentlich mit #BotchelorCasting #contest und füge den Link zu deinem Post auf seiner Seite ein.",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Es gewinnt die Bewerbung aus der engeren Auswahl mit den meisten Stimmen, wenn {month} am {day} beginnt.",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "Es gewinnt die Bewerbung aus der engeren Auswahl mit den meisten Stimmen angemeldeter Konten, wenn {month} am {day} beginnt.",
     "Free to enter, 18 and over.": "Teilnahme kostenlos, ab 18.",
     "Read the rules": "Regeln lesen",
     "{name} on camera": "{name} vor der Kamera",

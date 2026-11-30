@@ -11,7 +11,7 @@ import { ROLEPLAY_IDS } from "./roleplays";
 import { SCENARIOS } from "./scenarios";
 import { AdultSettingsInput, SETTINGS_KEY_FIELDS } from "./settings-input";
 import type { Db } from "../db";
-import { drawnOutMessage, drawnStyleOf, franchiseOut, listSwitchable, mayFlip, playableIds, setAdultSwitch } from "./characters";
+import { franchiseOut, listSwitchable, mayFlip, playableIds, setAdultSwitch } from "./characters";
 import { switchAgeCheck } from "./switch-check";
 import { hiveState, mediaPauses } from "./hive-limit";
 import { baselinePrompt, listMedia, makePicture } from "./media";
@@ -474,8 +474,6 @@ export async function runAdultTool(db: Db, name: string, args: Record<string, un
       return r.ok ? { data: { beat: r.beat, note: "Drawing: it lands in the gallery once it's checked (after_dark_scene)." } } : { error: r.message };
     }
     case "after_dark_switch": {
-      const drawn = args.on === true ? await drawnStyleOf(db, String(args.character_id ?? "")) : null;
-      if (drawn) return { error: drawnOutMessage(drawn) };
       const copy = args.on === true ? await franchiseOut(db, String(args.character_id ?? "")) : null;
       if (copy) return { error: copy };
       // Too young in their profile or portrait (lib/adult/switch-check.ts): they stay out, and the reason is said.

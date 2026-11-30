@@ -201,12 +201,12 @@ async function character(owner: string, name: string, opts: { via?: "mcp" | "web
 }
 
 describe("After Dark's agent cast (lib/adult/agent-cast.ts)", () => {
-  it("never counts or checks an anime character", async () => {
+  it("counts and checks an anime character like any other (any style, 2026-11-30)", async () => {
     const owner = await ourAgent();
     await character(owner, "Rook Marrow");
     const anime = await character(owner, "Sayo Kirishima");
     await setLooks(anime, ANIME);
-    expect((await agentCastStatus(t.db)).ours).toBe(1);
+    expect((await agentCastStatus(t.db)).ours).toBe(2);
     const asked: string[] = [];
     setAgentCastModelForTests({
       async complete(messages: { content: string }[]) {
@@ -214,9 +214,9 @@ describe("After Dark's agent cast (lib/adult/agent-cast.ts)", () => {
         return JSON.stringify({ adult: true, humanoid: true, real_person: false, fits: true, reason: "A grown-up." });
       },
     } as unknown as Model);
-    expect(await checkSheets(t.db)).toMatchObject({ checked: 1, passed: 1 });
-    expect(asked).toEqual(["Rook Marrow"]);
-    expect((await t.db.query(`select 1 from adult_cast_checks where character_id = $1`, [anime])).rows).toHaveLength(0);
+    expect(await checkSheets(t.db)).toMatchObject({ checked: 2, passed: 2 });
+    expect(asked.sort()).toEqual(["Rook Marrow", "Sayo Kirishima"]);
+    expect((await t.db.query(`select 1 from adult_cast_checks where character_id = $1`, [anime])).rows).toHaveLength(1);
   });
 });
 

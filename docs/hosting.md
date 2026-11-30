@@ -429,7 +429,12 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
   edge TTL is what makes Cloudflare cache them at all, because DigitalOcean's edge adds a `__cf_bm` Set-Cookie. None of
   these routes reads the visitor's session; a route that does must never be added here. A share picture can be up to an
   hour behind (a character made private keeps its old picture at that address for at most an hour); purge it in
-  Caching → Configuration if that matters.
+  Caching → Configuration if that matters. Since 2026-11-30 the home clip's loop and poster
+  (`/api/home-clip/*/loop.mp4` and `/api/home-clip/*/poster.jpg`, `app/api/home-clip/[id]/[file]/route.ts`) are kept
+  too: 1 hour at the edge overriding the app's headers, 2xx only, the browser's time from the app's own header. Before,
+  every visit missed (`cf-cache-status: BYPASS`) and the app read the whole file from the store. The route reads no
+  session. A date taken down keeps its clip at those addresses for up to an hour, the same as a share picture; purge
+  them in Caching → Configuration if that matters. The whole cut (`cut.mp4`) is a redirect and isn't kept.
 - Scrape Shield: Email Address Obfuscation is **off** (its injected script threw errors on /house, and crawlers saw
   "[email protected]" instead of the address).
 - Always Use HTTPS is off: DigitalOcean's edge already moves `http://` to `https://`, and the www rule handles both.

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { drawnStyleOf } from "@/lib/adult/characters";
 import { showPortrait } from "@/lib/adult/media";
 import { artStyleSql, HOUSE_LOOK_VERSION, HOUSE_LOOK_WORDS } from "@/lib/art-style";
 import { loadCharacter } from "@/lib/character";
@@ -80,10 +79,9 @@ describe("how the show draws them", () => {
 });
 
 describe("After Dark keeps them as photographs", () => {
-  it("leaves their own style unset, so its gate still lets them in", async () => {
+  it("leaves their own style unset, so After Dark keeps drawing them as photographs", async () => {
     await portrait("house-rafe", HOUSE_LOOK_VERSION, "/cast/house-rafe-v5.webp", 0);
     expect(await ownStyle("house-rafe")).toBe("realistic");
-    expect(await drawnStyleOf(t.db, "house-rafe")).toBeNull();
   });
 
   it("starts the fixed house cast from their portrait before the house look", async () => {

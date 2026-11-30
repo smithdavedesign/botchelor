@@ -29,6 +29,25 @@ describe("directories are sources of their own", () => {
     expect(sourceOf({ ref_host: "notsaashub.com.example" })).toBe("other");
     expect(sourceOf({ ref_host: "some-blog.example" })).toBe("other");
   });
+
+  it("names the MCP directories, Chub, Threads and LinkedIn", () => {
+    const hosts: [string, string][] = [
+      ["mcp.so", "mcp_so"],
+      ["www.mcp.so", "mcp_so"],
+      ["glama.ai", "glama"],
+      ["lobehub.com", "lobehub"],
+      ["www.pulsemcp.com", "pulsemcp"],
+      ["chub.ai", "chub"],
+      ["venus.chub.ai", "chub"],
+      ["www.threads.net", "threads"],
+      ["threads.com", "threads"],
+      ["www.linkedin.com", "linkedin"],
+      ["lnkd.in", "linkedin"],
+    ];
+    for (const [host, name] of hosts) expect(sourceOf({ ref_host: host }), host).toBe(name);
+    expect(sourceOf({ ref_host: "notmcp.so.example" })).toBe("other");
+    expect(sourceOf({ ref_host: "chub.ai.example" })).toBe("other");
+  });
 });
 
 const req = (path: string, headers: Record<string, string> = {}) => {

@@ -6,7 +6,9 @@
  */
 import { seasonPath } from "./season-ref";
 
-export type SiteRedirect = { source: string; destination: string; permanent: false };
+/** A query condition on a redirect (next.config's `has`/`missing` items). */
+export type RedirectQueryMatch = { type: "query"; key: string; value?: string };
+export type SiteRedirect = { source: string; destination: string; permanent: false; missing?: RedirectQueryMatch[] };
 
 /** December 2026, The Botchelor's first month (lib/season-format.ts): the season the December clips are about. */
 const DECEMBER_2026 = "2026-12-01";
@@ -17,6 +19,15 @@ export const SHOW_WORD_REDIRECTS: readonly SiteRedirect[] = [
   { source: "/messages", destination: "/chat", permanent: false },
   // The short address the December clips print on their end cards (scripts/clips/episode-cut.mjs, docs/clips/): the
   // season's own page (docs/season-page.md), watch-first before it starts and while it runs, its finale after. People
-  // type it from a video, so it carries its own utm tags (as /vote does) for the engagement log to count them.
-  { source: "/december", destination: `${seasonPath(DECEMBER_2026)}?utm_source=clip&utm_medium=clip&utm_campaign=december`, permanent: false },
+  // type it from a video, so it carries its own utm tags (as /vote does) for the engagement log to count them. A post
+  // that links /december with its own tags (a Reddit or Bluesky post's utm_source) keeps them: Next passes the request's
+  // query through to the destination, and a tag in the destination would overwrite the post's. So the clip tags go on
+  // only when the visit has no utm_source; otherwise the second rule sends the post's own query through untouched.
+  {
+    source: "/december",
+    destination: `${seasonPath(DECEMBER_2026)}?utm_source=clip&utm_medium=clip&utm_campaign=december`,
+    permanent: false,
+    missing: [{ type: "query", key: "utm_source" }],
+  },
+  { source: "/december", destination: seasonPath(DECEMBER_2026), permanent: false },
 ];

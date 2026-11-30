@@ -57,8 +57,9 @@ export async function decidePost(db: Db, adminId: string, postId: string, decisi
       ? await db.query(`update showcase_posts set held = false where id = $1 and status <> 'removed' returning id`, [postId])
       : await db.query(`update showcase_posts set status = 'removed', held = false where id = $1 returning id`, [postId]);
   if (!r.rows.length) return false;
-  // Off the signed-out pages' shared copies at once (lib/shared-cache.ts).
-  clearSharedCache();
+  // Off the signed-out pages' shared copies at once (lib/shared-cache.ts); a release only puts it back, so those refresh
+  // behind the next visit instead.
+  clearSharedCache({ hard: decision === "remove" });
   await db.query(`update content_reports set status = 'resolved', decided_at = now(), decided_by = $1, note = $2 where target = $3 and status = 'open'`, [adminId, `showcase: ${decision}`, `/showcase?post=${postId}`]);
   return true;
 }

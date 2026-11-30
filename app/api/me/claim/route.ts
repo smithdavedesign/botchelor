@@ -50,6 +50,6 @@ export const POST = handle(async (req) => {
   }
   // Counts only: nothing here says who (the two ids are in account_aliases, and nowhere else).
   track("identity_claimed", { characters: result.moved.characters.length, dates: result.moved.dates, conversations: result.moved.conversations, pictures: result.moved.pictures });
-  invalidateGraph(); // their characters' pages and lists show the new owner's view now
+  invalidateGraph({ soft: true }); // their characters' pages and lists show the new owner's view on the next refresh (nothing left the public pages)
   return answered({ claimed: true, characters: result.moved.characters.length, dates: result.moved.dates, conversations: result.moved.conversations, pictures: result.moved.pictures });
 });

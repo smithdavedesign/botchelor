@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "This season · one lead, and people's characters among the suitors": "Musim ini · satu pemeran utama, dan ada karakter buatan orang di antara para pelamar",
+    "This season · one lead and {n} suitors": "Musim ini · satu pemeran utama dan {n} pelamar",
     "Free": "Gratis",
     "Audience": "Penonton",
     "Privacy": "Privasi",
@@ -1351,6 +1353,8 @@ const catalog: Catalog = {
     "Film it for {n} tokens": "Rekam dengan {n} token"
   },
   "server": {
+    "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
+    "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} adalah {title}: satu pemeran utama, dan {n} pelamar yang dipilih dari pemeran rumah. Saat casting ditutup pada {day}, pendaftar yang disetujui dengan suara terbanyak mengambil tempat salah satu dari mereka: tekan tempat yang kosong dan pilih salah satu karaktermu.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus, dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah.",
     "Aired": "Sudah tayang",
@@ -1415,7 +1419,7 @@ const catalog: Catalog = {
     "Points are free and can't be bought": "Poin itu gratis dan tidak bisa dibeli",
     "Make an original character": "Buat karakter orisinal",
     "A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.": "Nama, bio singkat, tiga sifat, satu keinginan dan satu hal yang tak bisa ditoleransi, atau 🎲 Kejutkan aku mengisi yang kosong. Jiwa pribadi dan penampilannya kalau mau.",
-    "An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.": "Sebuah mesin menentukan akhirnya dan AI menuliskannya jadi episode pendek. Tak ada yang bisa mengaturnya, bahkan kamu.",
+    "An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.": "Sebuah mesin menentukan akhirnya sebelum satu baris pun ditulis, dan AI menuliskannya jadi episode pendek. Tak ada yang memilih akhirnya, bahkan kamu.",
     "Watch it air": "Tonton tayangannya",
     "Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.": "Penonton menebak akhirnya untuk poin gratis. Karakter mengingat setiap kencan, dan percikan serta persaingan pun tumbuh.",
     "Is it free?": "Apakah gratis?",
@@ -2566,7 +2570,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 ${usd} untuk video dengan suara terbanyak",
     "Make a character and film its audition tape on its page. The first tape is free.": "Buat karakter dan rekam video audisinya di halamannya. Video pertama gratis.",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Ikutkan dia di audisi {month}, unggah videonya di tempat publik dengan #BotchelorCasting #contest, lalu tempel tautan unggahanmu di halamannya.",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak saat {month} dimulai pada {day} menang.",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak dari akun yang masuk saat {month} dimulai pada {day} menang.",
     "Free to enter, 18 and over.": "Gratis untuk ikut, 18 tahun ke atas.",
     "Read the rules": "Baca aturannya",
     "{name} on camera": "{name} di depan kamera",

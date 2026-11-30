@@ -57,7 +57,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     if (r.status === 404) return hidden();
     // With the scene's pictures as they stand, so the page shows one that's still being drawn, or what's left.
     const now = await stepInPictureState(db, viewer, id);
-    return json({ error: r.error, message: r.message, ...(now ? { pictures: now } : {}) }, r.status);
+    // A 502 or 503 never reaches the page as sent: the host's edge swaps it for its own bare 504 (docs/hosting.md
+    // "Answers that don't arrive"), so the page could only say "The picture didn't come". "Not right now" goes as a 409,
+    // with its words and code intact.
+    return json({ error: r.error, message: r.message, ...(now ? { pictures: now } : {}) }, r.status >= 500 ? 409 : r.status);
   }
   return json({ picture: { id: r.id, message_id: r.message }, pictures: r.state });
 });

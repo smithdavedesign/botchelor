@@ -5,7 +5,7 @@ import type { GraphData, GraphEdge, GraphNode } from "@/lib/graph";
 // a word, so every visit rebuilt the sky. A fake cast stands in for a big one; Next's data cache is stood in by one that
 // refuses an entry past 2 MB the way Next's does (it logs and stores nothing).
 
-const cache = vi.hoisted(() => ({ entries: new Map<string, unknown>(), refused: 0, builds: 0, sky: null as unknown }));
+const cache = vi.hoisted(() => ({ entries: new Map<string, unknown>(), refused: 0, builds: 0, sky: null as unknown, gate: null as Promise<void> | null, db: {} }));
 vi.mock("next/cache", () => ({
   unstable_cache:
     (fn: (...args: unknown[]) => Promise<unknown>, keys: string[]) =>
@@ -18,19 +18,23 @@ vi.mock("next/cache", () => ({
       else cache.entries.set(key, structuredClone(value));
       return value;
     },
-  revalidateTag: () => {},
+  // Like Next's for { expire: 0 }: the entry is gone (this file's stand-in keeps one key).
+  revalidateTag: () => cache.entries.clear(),
 }));
-vi.mock("@/lib/db", () => ({ getDb: async () => ({}) }));
+vi.mock("@/lib/db", () => ({ getDb: async () => cache.db }));
 vi.mock("@/lib/graph", () => ({
   constellation: async () => {
     cache.builds++;
-    return structuredClone(cache.sky);
+    const sky = structuredClone(cache.sky);
+    if (cache.gate) await cache.gate;
+    return sky;
   },
   pairTimeline: async () => null,
   publicPair: async () => false,
 }));
 
-const { CACHE_ENTRY_LIMIT, SKY_WARN_BYTES, cachedConstellation, entryBytes, packSky, unpackSky } = await import("@/lib/graph-cache");
+const { setSharedCacheForTests, shared } = await import("@/lib/shared-cache");
+const { CACHE_ENTRY_LIMIT, GRAPH_STALE_SECONDS, SKY_WARN_BYTES, cachedConstellation, entryBytes, invalidateGraph, packSky, unpackSky } = await import("@/lib/graph-cache");
 
 /** A cast of `n` characters, each with a public date or two, about 1 KB of sky apiece like the live one (610 KB, 598). */
 function fakeSky(n: number): GraphData {
@@ -73,9 +77,11 @@ function skyPast(bytes: number): GraphData {
 }
 
 beforeEach(() => {
+  invalidateGraph(); // and this file's stand-in cache with it
   cache.entries.clear();
   cache.refused = 0;
   cache.builds = 0;
+  cache.gate = null;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -122,5 +128,95 @@ describe("lib/graph-cache: a sky past the cache limit", () => {
     cache.sky = fakeSky(40);
     expect(await cachedConstellation()).toEqual(cache.sky);
     expect([...cache.entries.values()][0]).toMatchObject({ data: cache.sky });
+  });
+});
+
+describe("lib/graph-cache: one build and one unpack, however many visit at once", () => {
+  const hold = () => {
+    let release!: () => void;
+    cache.gate = new Promise<void>((r) => (release = r));
+    return () => {
+      cache.gate = null;
+      release();
+    };
+  };
+  const named = (sky: { nodes: { name: string }[] }) => sky.nodes[0].name;
+
+  it("a big sky is unpacked once per build, not once per visit", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    cache.sky = skyPast(CACHE_ENTRY_LIMIT);
+    const parse = vi.spyOn(JSON, "parse");
+    const first = await cachedConstellation();
+    const parsesAfterFirst = parse.mock.calls.length;
+    const again = await Promise.all(Array.from({ length: 5 }, () => cachedConstellation()));
+    expect(again.every((sky) => sky === again[0])).toBe(true);
+    expect(again[0]).toEqual(first);
+    // The cache's stand-in parses nothing (structuredClone); five visits, at most the one unpack after the first build.
+    expect(parse.mock.calls.length - parsesAfterFirst).toBeLessThanOrEqual(1);
+    expect(cache.builds).toBe(1);
+  });
+
+  it("20 visits on a cold sky (a restart, an invalidate) wait on one build", async () => {
+    cache.sky = fakeSky(40);
+    const release = hold();
+    const many = Promise.all(Array.from({ length: 20 }, () => cachedConstellation()));
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    const got = await many;
+    expect(cache.builds).toBe(1);
+    expect(got.every((sky) => named(sky) === named(cache.sky as never))).toBe(true);
+  });
+
+  it("past the stale cap one build serves every visit at once, and the visits after it too", async () => {
+    cache.sky = fakeSky(40);
+    const start = Date.now();
+    await cachedConstellation();
+    expect(cache.builds).toBe(1);
+    // Ten minutes on with no visit: the entry the cache hands back is too old to serve.
+    vi.spyOn(Date, "now").mockReturnValue(start + (GRAPH_STALE_SECONDS + 1) * 1000);
+    (cache.sky as { nodes: { name: string }[] }).nodes[0].name = "Renamed";
+    const release = hold();
+    const many = Promise.all(Array.from({ length: 20 }, () => cachedConstellation()));
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    expect((await many).every((sky) => named(sky) === "Renamed")).toBe(true);
+    expect(cache.builds).toBe(2);
+    // The cache still holds the old entry; the build made for it stands in, so the next visit doesn't build again.
+    expect(named(await cachedConstellation())).toBe("Renamed");
+    expect(cache.builds).toBe(2);
+  });
+
+  it("after a hard invalidate no one gets the old sky, nor a build that was on its way before it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    cache.sky = skyPast(CACHE_ENTRY_LIMIT);
+    expect(named(await cachedConstellation())).toBe("Character 0 Vale");
+    // A build from before the change is on its way (a past-the-cap visit) when the character leaves the sky.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + (GRAPH_STALE_SECONDS + 1) * 1000);
+    const release = hold();
+    const before = cachedConstellation();
+    await new Promise((r) => setTimeout(r, 0));
+    (cache.sky as { nodes: { name: string }[] }).nodes[0].name = "Gone";
+    invalidateGraph();
+    const after = cachedConstellation();
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    expect(named(await before)).toBe("Character 0 Vale"); // the visit that asked before the change
+    expect(named(await after)).toBe("Gone");
+    expect(named(await cachedConstellation())).toBe("Gone");
+  });
+
+  it("invalidateGraph clears the signed-out pages' copies hard; soft (something only added) serves them while one refresh runs", async () => {
+    setSharedCacheForTests(true);
+    try {
+      expect(await shared("board", async () => "old")).toBe("old");
+      invalidateGraph({ soft: true });
+      expect(await shared("board", async () => "new")).toBe("old");
+      await new Promise((r) => setTimeout(r, 0));
+      expect(await shared("board", async () => "newer")).toBe("new");
+      invalidateGraph();
+      expect(await shared("board", async () => "after removal")).toBe("after removal");
+    } finally {
+      setSharedCacheForTests(null);
+    }
   });
 });

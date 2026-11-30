@@ -1,0 +1,43 @@
+# A quick check of the live-face workers (workers/live-face*: Python handlers and their Dockerfiles) on every pull request
+# and push to main that touches them. Their image builds (live-face-worker.yml, live-face-ditto-worker.yml) run only by
+# hand or on the workers' own branches, so without this a syntax error or a broken Dockerfile merged unnoticed. Under a
+# minute: each .py compiles on the Python the images run (3.10), and `docker build --check` lints each Dockerfile
+# without building it (no weights pulled). Not one of main's required checks (it runs only when the workers change).
+name: live-face check
+
+on:
+  pull_request:
+    paths: ["workers/live-face*/**", ".github/workflows/live-face-check.yml"]
+  push:
+    branches: [main]
+    paths: ["workers/live-face*/**", ".github/workflows/live-face-check.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: live-face-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  live-face-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # python:3.10-slim, pinned by digest: the workers' images install python3.10.
+      - name: Compile the workers' Python
+        run: |
+          docker run --rm -v "$PWD/workers:/workers:ro" -e PYTHONPYCACHEPREFIX=/tmp/pyc \
+            python@sha256:6ff506466f8b1e981719b468cc0023b8ef000b983cdec0eafe119d01f379e31d \
+            sh -c 'set -e; for f in /workers/live-face*/*.py; do echo "$f"; python -m py_compile "$f"; done'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Lint the Dockerfiles
+        run: |
+          set -e
+          for d in workers/live-face*/; do
+            [ -f "$d/Dockerfile" ] || continue
+            echo "== $d"
+            docker build --check "$d"
+          done

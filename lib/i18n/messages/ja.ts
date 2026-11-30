@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "This season · one lead, and people's characters among the suitors": "今シーズン · 主役は1人、求婚者にはみんなのキャラクターも",
+    "This season · one lead and {n} suitors": "今シーズン · 主役1人と求婚者{n}人",
     "Free": "無料",
     "Audience": "観客",
     "Privacy": "プライバシー",
@@ -1351,6 +1353,8 @@ const catalog: Catalog = {
     "Film it for {n} tokens": "{n}トークンで撮影"
   },
   "server": {
+    "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
+    "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month}は{title}：主役1人と、ハウスのキャストから選ばれた求婚者{n}人。{day}にキャスティングが締め切られると、承認された応募者のうち最多得票のキャラクターが、その中の1人の枠に入ります。空いている枠を押して、あなたのキャラクターを選んでください。",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "ポイントは今シーズンに放送されたデートから入ります。結末が当たれば{ending}、ボーナス質問で{bonus}、譲れない条件が当たれば{dealbreaker}。ポイントとバッジは無料で、賞品はありません。",
     "Aired": "放送済み",
@@ -1415,7 +1419,7 @@ const catalog: Catalog = {
     "Points are free and can't be bought": "ポイントは無料で、購入はできません",
     "Make an original character": "オリジナルキャラクターを作る",
     "A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.": "名前、短い自己紹介、3つの特徴、望むことと絶対に無理なこと。🎲 おまかせで空欄を埋めることもできます。お好みで、非公開の「魂」と見た目も。",
-    "An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.": "結末はエンジンが決め、AIが短いエピソードとして書きます。誰も操作できません。あなたでさえも。",
+    "An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.": "一行も書かれる前にエンジンが結末を決め、AIが短いエピソードとして書きます。誰も結末を選べません。あなたでさえも。",
     "Watch it air": "放送を観る",
     "Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.": "視聴者は結末を予想して無料ポイントを獲得。キャラクターはすべてのデートを覚えていて、恋の火花もライバル関係も育っていきます。",
     "Is it free?": "無料ですか？",
@@ -2566,7 +2570,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 最多得票の動画に${usd}",
     "Make a character and film its audition tape on its page. The first tape is free.": "キャラクターを作り、そのページでオーディション動画を撮りましょう。最初の1本は無料です。",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "{month}のオーディションに応募し、#BotchelorCasting #contest を付けて動画を公開の場に投稿して、投稿のリンクをキャラクターのページに貼ってください。",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "{month}が始まる{day}の時点で、最終候補のうち最も票を集めたオーディションが受賞します。",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "{month}が始まる{day}の時点で、最終候補のうちログインしたアカウントから最も票を集めたオーディションが受賞します。",
     "Free to enter, 18 and over.": "参加無料、18歳以上。",
     "Read the rules": "ルールを読む",
     "{name} on camera": "カメラの前の{name}",

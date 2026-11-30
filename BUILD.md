@@ -59,7 +59,7 @@ into GitHub issues, and one fixer merges up to 3 PRs. See [docs/self-improving-l
 
 ```bash
 npm install
-npm test               # ~910 test files (vitest, PGlite), no network, no secrets; one worker on a shared Mac:
+npm test               # the whole suite (vitest, PGlite), no network, no secrets; one worker on a shared Mac:
                        # npx vitest run --maxWorkers=1
 npm run dev            # http://localhost:3000
 npm run typecheck
@@ -73,10 +73,11 @@ npm run typecheck
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit and route tests (vitest) |
+| `npm test` | Unit and route tests (vitest). Among them `tests/admin-job-routes-guard.test.ts`, a sweep that calls every method of every `app/api/admin/**` and `app/api/jobs/**` route with no identity, a non-admin account, an unsigned cookie and wrong keys, and expects a refusal that changes no rows |
+| `npm run test:pg` | The race suite (`tests-pg/`): the caps two requests at once could slip past, fired together against a real Postgres with many connections (the main suite's PGlite has one, so a race passes there either way). Needs `PG_RACE_URL`, e.g. `PG_RACE_URL=postgres://postgres@localhost:5432/postgres npm run test:pg` against a throwaway Postgres; CI runs it in `pg-races.yml` |
 | `npm run coverage` | The suite with V8 coverage, one worker: a text summary of lib/ and app/ (statements, branches, functions, lines), the per-file table in `coverage/coverage.txt`. `npm run coverage -- tests/x.test.ts` for some files. Not in the gate or CI (it slows the run); run it when you want the number |
-| `npm run routes:untested` | Every `app/**/route.ts` no test imports or names by URL; `-- --baseline` rewrites `tests/untested-routes-baseline.json`, which `tests/untested-routes.test.ts` holds the list to (it only shrinks: a new route comes with a test) |
-| `npm run e2e` | Playwright end to end on a local production build (34 steps; needs `CHROMIUM_PATH`) |
+| `npm run routes:untested` | Every `app/**/route.ts` no test imports or names by URL; `-- --baseline` rewrites `tests/untested-routes-baseline.json`. The ratchet: `tests/untested-routes.test.ts` (in the gate every time) holds the list to that file, so it only shrinks and a new route comes with a test |
+| `npm run e2e` | Playwright end to end on a local production build (needs `CHROMIUM_PATH`) |
 | `npm run e2e:visual` | A visual audit of every page state, desktop and phone |
 | `npm run e2e:live` | The same journey against botchelor.com (the purchase step is skipped on the live link) |
 | `npm run sim:relationships` | 10 couples × 5 dates, on the stub or the paid model ([evidence](docs/relationship-sim-evidence.md)) |
@@ -91,13 +92,26 @@ the tests that import a changed file directly, and the CSS checks when a .css fi
 typecheck, the full suite split over 4 parallel shards, the production build and the e2e journey on every PR and every
 push to main, on GitHub's free runners (the repo is public), with the whole project linted. Merge when every PR check is green, and only in a merge window: every merge deploys
 both apps and restarts the single-instance show, so agents merge through `bz-merge-when-green.sh <pr> <head-sha>` (on
-the Mac, `~/.claude/botchelor-bin/`), which waits for all 7 required checks (typecheck, the 4 test shards, build, e2e)
+the Mac, `~/.claude/botchelor-bin/`), which waits for all 8 required checks (typecheck, the 4 test shards, build, e2e, and `pg-races` from
+`pg-races.yml`: the race suite and a schema upgrade over seeded rows on a real Postgres)
 and then for the first 20 minutes of 01, 05, 09, 13, 17 or 21 UTC. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
-Never a bare `gh pr merge`. Two
-more workflows run weekly and aren't required checks: `clock-ahead.yml` runs the suite 14, 45 and 90 days ahead
-(`CLOCK_AHEAD_DAYS=<n> npx vitest run --maxWorkers=1 <files>` does the same locally), so a test with a hard-coded date
-fails there weeks before it would fail every PR, and `browser-suites.yml` runs `e2e:companion-plan` and
-`e2e:after-dark`. A red weekly run opens an issue. `npm run e2e:visual` is no longer a per-PR gate: run it
+Never a bare `gh pr merge`. A push to main that
+fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job), since it deploys anyway.
+
+The other workflows aren't required checks; each that alarms opens (or comments on) a GitHub issue by its title
+([docs/runbooks/incident.md](docs/runbooks/incident.md) lists them):
+- `pg-races.yml`, on every PR and push to main: `npm run test:pg` against a Postgres service container. Not required,
+  but `bz-merge-when-green.sh` waits for every check a PR shows, so a red race suite holds the merge.
+- `smoke-live.yml` (Live smoke), at :07 and :37 every hour and after each push to main once both apps run that commit:
+  `scripts/smoke-live.mjs`, read-only GETs of real pages on both hosts and unsigned POSTs the Stripe webhooks must
+  refuse. A failure opens "Live smoke check failing"; the next pass closes it.
+- `codeql.yml`, daily on main and by hand (`gh workflow run codeql.yml`): CodeQL code scanning, results in the repo's
+  Security tab. Never on a PR.
+- `dependency-review.yml`, on a PR that changes `package.json` or `package-lock.json`: refuses a package added or moved
+  to a version with a known high or critical advisory against it.
+- `clock-ahead.yml`, weekly: the suite 14, 45 and 90 days ahead (`CLOCK_AHEAD_DAYS=<n> npx vitest run --maxWorkers=1
+  <files>` does the same locally), so a test with a hard-coded date fails there weeks before it would fail every PR.
+- `browser-suites.yml`, weekly: `e2e:companion-plan` and `e2e:after-dark`. `npm run e2e:visual` is no longer a per-PR gate: run it
 (or `ONLY=<route>` for one page) when a change is mostly layout. Botchelor runs on DigitalOcean since 2026-10-30;
 deploys run `next build` only (about 5 minutes), no tests. A "Vercel" check, if one shows, is ignored. The MCP Registry
 publish is an Action too and runs when `registry/server.json` changes on main (a few seconds); if it can't run,

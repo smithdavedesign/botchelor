@@ -947,7 +947,7 @@ export async function airStepIn(db: Db, userId: string, episodeId: string): Prom
   if (row.visibility !== "public") {
     await db.query(`update episodes set visibility = 'public' where id = $1 and creator_id = $2`, [episodeId, userId]);
     await refreshEpisodePair(db, episodeId).catch(() => {});
-    invalidateGraph();
+    invalidateGraph({ soft: true }); // it only adds a date: the old sky serves while one rebuild runs
     await Promise.all([updateCharacterMemory(db, row.a_id), updateCharacterMemory(db, row.b_id)]).catch(() => {});
     // The story state follows the public record too (a no-op until the date has aired; lib/air.ts runs it then).
     await afterAired(db, episodeId).catch(() => null);

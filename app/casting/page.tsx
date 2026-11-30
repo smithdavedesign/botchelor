@@ -12,9 +12,10 @@ import { auditionWords } from "@/lib/audition-words";
 import { isInsider } from "@/lib/crowd-threshold";
 import { getDb, type Db } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { portraitPathSql } from "@/lib/portrait-sql";
-import { HOUSE_MIN, SURVIVORS, leadOverride, seasonCastCards, seasonCastSize, seasonMonth, type CastCard } from "@/lib/season-cast";
+import { HOUSE_MIN, SURVIVORS, leadOverride, seasonCastCards, seasonCastSize, seasonMonth, suitorPicks, suitorQueue, type CastCard } from "@/lib/season-cast";
 import { seasonFormat, type SeasonFormatDef } from "@/lib/season-format";
 import { seasonFormatSlug } from "@/lib/season-format-store";
 import { seasonPageLiveOn } from "@/lib/season-page";
@@ -52,16 +53,24 @@ async function leadCard(db: Db, id: string): Promise<SlotCard | null> {
  * On a lead format (The Botchelor) next month isn't this month's cast: it is the lead and the suitors. The lead, when
  * picked, has a slot of their own marked as the lead, then the suitors' places; nobody from this month's cast sits in
  * one (visual audit 2026-11-20: Nell, December's lead, filled a slot under "No suitors yet", as if applying to date herself).
+ * Once the producers have picked the suitors (`picked`, the line-up the season page shows), it says so, and how an
+ * applicant still gets in: approved applicants with the most votes go first when casting closes, so each one takes a
+ * place from the picks (lib/season-cast.ts suitorQueue).
  */
-function CastingSlots({ label, month, cast, lead, size, open, picks, def }: { label: string; month: string; cast: SlotCard[]; lead: SlotCard | null; size: number; open: number; picks: AuditionPick[] | null; def: SeasonFormatDef }) {
+function CastingSlots({ label, month, cast, lead, size, open, picks, def, picked, closes, t }: { label: string; month: string; cast: SlotCard[]; lead: SlotCard | null; size: number; open: number; picks: AuditionPick[] | null; def: SeasonFormatDef; picked: number; closes: string; t: T }) {
   const hasOwn = (picks?.length ?? 0) > 0;
   const words = auditionWords(def.lead);
   const taken = def.lead ? [] : cast.slice(0, size);
   return (
     <section className="card casting-empty" aria-labelledby="casting-empty-title">
-      <h2 id="casting-empty-title">No {def.lead ? "suitors" : "auditions"} yet for {label}</h2>
+      <h2 id="casting-empty-title">{def.lead && picked > 0 ? t("{n} suitors are picked for {month}", { n: picked, month: label }) : <>No {def.lead ? "suitors" : "auditions"} yet for {label}</>}</h2>
       <p className="muted">
-        {def.lead ? (
+        {def.lead && picked > 0 ? (
+          t(
+            "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.",
+            { month: label, title: def.title, n: picked, day: closes },
+          )
+        ) : def.lead ? (
           <>
             Be the first: press an open place and pick one of your characters. {label} is {def.title}: one lead from the house, and{" "}
             {open} {open === 1 ? "place" : "places"} for people&apos;s characters as the suitors, with a rose ceremony every Sunday.
@@ -149,6 +158,11 @@ export default async function CastingPage() {
         def.lead ? leadOverride(db, board.season_id).catch(() => null) : Promise.resolve(null),
       ]);
   const lead = leadId ? (cast.find((c) => c.id === leadId) ?? (await leadCard(db, leadId).catch(() => null))) : null;
+  // The producers' line-up, as the season page shows it (lib/season-page.ts preseasonSuitors): only once they've picked.
+  const picked =
+    def.lead && leadId && (await suitorPicks(db, board.season_id).catch(() => [])).length
+      ? (await suitorQueue(db, board.season_id, leadId, open).catch(() => [] as string[])).length
+      : 0;
   // The page as the design system draws it (all-screens board, 2026-11-11): the auditions, and beside them how a
   // character gets in and how to put one up. The rules are lib/season-cast.ts pickCast's, in words.
   return (
@@ -183,7 +197,7 @@ export default async function CastingPage() {
       </SetHero>
       <div className="casting-layout">
         <div className="casting-main">
-          {board.auditions.length ? <CastingBoard board={board} viewer={viewer} insider={insider} /> : <CastingSlots label={board.label} month={seasonMonth(board.season_id)} cast={cast} lead={lead} size={size} open={open} picks={own} def={def} />}
+          {board.auditions.length ? <CastingBoard board={board} viewer={viewer} insider={insider} /> : <CastingSlots label={board.label} month={seasonMonth(board.season_id)} cast={cast} lead={lead} size={size} open={open} picks={own} def={def} picked={picked} closes={day(board.closes_at)} t={t} />}
         </div>
         <aside className="casting-rail" aria-label="How casting works">
           {/* Open casting's prize (lib/casting-prize.ts), when this season has one: what it is, and the three things it asks for. */}
@@ -193,7 +207,7 @@ export default async function CastingPage() {
               <ol>
                 <li>{t("Make a character and film its audition tape on its page. The first tape is free.")}</li>
                 <li>{t("Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.", { month: board.label })}</li>
-                <li>{t("The shortlisted audition with the most votes when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
+                <li>{t("The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
               </ol>
               <p className="small">
                 {t("Free to enter, 18 and over.")} <Link href="/casting/rules">{t("Read the rules")}</Link>
@@ -211,7 +225,7 @@ export default async function CastingPage() {
                 <li>The lead is last season&apos;s most reviewed survivor. The suitors date the lead all week, in turn.</li>
                 <li>
                   When the month starts on {day(board.closes_at)}, the <strong>shortlisted</strong> applicants with the most votes take the suitors&apos;
-                  places; the house&apos;s own agent-made characters fill whatever is left.
+                  places; the producers&apos; picks from the house cast, then the house&apos;s own agent-made characters, fill whatever is left.
                 </li>
                 <li>Every Sunday a rose ceremony sends two home: one by the audience&apos;s vote, one by how the lead&apos;s dates went. The last Sunday is the final rose.</li>
                 <li>Votes and reviews never change a date, the odds or anyone&apos;s points.</li>
