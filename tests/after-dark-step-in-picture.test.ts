@@ -350,6 +350,22 @@ describe("a picture of the moment", () => {
     expect(venice[2].body.prompt).toContain("The woman is turned toward the camera");
   });
 
+  it("starts from her nude picture when she's half dressed too, and names only what's on", async () => {
+    // 2026-11-30: told "jeans and a cap, only that", an edit from her dressed picture kept the shirt.
+    scripted();
+    briefs({ ...BRIEF, state: "half", wearing: "jeans and a cap", happening: "She kneels on the floor, looking up into the camera." });
+    await setUp();
+    const a = await admin();
+    await faces(a.id);
+    await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data, source_image, attire) values ('nude-juniper', $1, $2, 'baseline', 'p. Nude, alone, x', 'image/png', $3, $4, 'nude')`, [a.id, JUNIPER, Buffer.from(PNG), faceOf(a.id)]);
+    const s = await scene(a.id);
+    const venice = fakeVenice();
+    fakeHive();
+    expect(await draw(a.id, s)).toMatchObject({ ok: true });
+    expect(venice[0].body.images[0]).toContain("/api/admin/after-dark/media/nude-juniper.png?until=");
+    expect(venice[0].body.prompt).toContain("jeans and a cap, only that, none of the other clothes from their picture");
+  });
+
   it("starts from her nude picture once she's naked, and says what's still on", async () => {
     scripted();
     briefs({ ...BRIEF, state: "naked", wearing: "nothing", kept_on: "a thin gold necklace", happening: "She lies back on the sofa, propped on her elbows, looking up into the camera." });
@@ -850,5 +866,6 @@ describe("the scene's own picture, in the character's place", () => {
     const msgs = stepInBriefMessages({ owner: "o", scene: "s", message: "m", name: "Juniper Vale", pronouns: "she/her", usual: "a cardigan", place: "", roleplay: null, turns: [{ who: "character", text: long }, { who: "viewer", text: "Hi" }, { who: "character", text: "She kneels." }] });
     expect(msgs[1].content).toContain("She lets the bra fall to the floor.");
     expect(msgs[1].content).toContain("a piece that came off earlier stays off");
+    expect(msgs[0].content).toContain("with no word for whose it is");
   });
 });
