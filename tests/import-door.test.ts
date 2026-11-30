@@ -40,6 +40,7 @@ beforeEach(async () => {
   jar.cookies.clear();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -147,6 +148,7 @@ describe("the import events", () => {
   });
 
   it("are kept by the beacon with their props, and import_opened sits in the events table", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const V = "11111111-1111-4111-8111-111111111111";
     const S = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const ok = importedEvent("labelled", null, true, "cai");

@@ -91,6 +91,7 @@ beforeEach(async () => {
   routedModel();
 });
 afterEach(() => {
+  vi.useRealTimers();
   setSeasonCastForTests(null);
   setModelForTests(null);
   vi.restoreAllMocks();
@@ -305,6 +306,7 @@ describe("a step-in date", () => {
 
 describe("the self-harm protocol", () => {
   it("pauses the date on a crisis line: resources shown, nothing in character, one count with no words", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const admin = await person({ admin: true });
     const id = (await start(admin.cookie)).body.episode_id;
     let r = await act(admin.cookie, id, { action: "advance" });

@@ -63,6 +63,7 @@ beforeEach(async () => {
   await saveAdultSettings(t.db, { venice_key: "placeholder-venice" });
 });
 afterEach(() => {
+  vi.useRealTimers();
   setCompanionModelForTests(null);
   setVoiceFetchForTests(null);
   vi.restoreAllMocks();
@@ -162,6 +163,7 @@ describe("voice notes", () => {
   });
 
   it("the plan includes 30 a month, counted per person; then the price", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const me = await person();
     await grantPlan(t.db, me.id, "companion", "initial", { subscriptionId: "sub_v" });
     const { id, reply } = await thread(me.cookie);

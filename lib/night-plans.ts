@@ -57,6 +57,7 @@ import { summarizeUsage } from "./pricing";
 import { beatFor, dayOf, producedDay, producerOn, type Beat } from "./producer";
 import type { BuiltDate } from "./simulation";
 import { bringable, TRUST_LABELS } from "./story-state";
+import { seasonIdOf } from "./season-window";
 import { soft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -189,7 +190,7 @@ export function nightPlanMessages(built: BuiltDate, decided: Outcome, beat: Beat
 }
 
 export type NightPlanWritten = { slot: string; a: string; b: string; ok: boolean; ms: number; cost_usd: number | null };
-export type NightPlansRun = { day: string; skipped: "off" | "nothing_due" } | { day: string; written: NightPlanWritten[] };
+export type NightPlansRun = { day: string; skipped: "off" | "nothing_due" | "season_turn" } | { day: string; written: NightPlanWritten[] };
 
 /** One plan from the model, parsed and checked like the director's, with each side's want kept out of the other's beats. */
 export async function writeNightPlan(model: Model, built: BuiltDate, decided: Outcome, beat: Beat | null, onUsage?: (u: Usage) => void, onModel?: (id: string) => void): Promise<DatePlan | null> {
@@ -217,6 +218,10 @@ export async function writeNightPlan(model: Model, built: BuiltDate, decided: Ou
 export async function writeNightPlans(db: Db, now: Date = new Date(), opts: { model?: Model; env?: Env; budgetMs?: number } = {}): Promise<NightPlansRun> {
   const day = producedDay(now);
   if (!nightPlansOn(opts.env)) return { day, skipped: "off" };
+  // The night before a season's first day its cast isn't picked yet (it is, on the 1st): the lobby would deal from the
+  // old cast, for a date that won't be made. Nothing is claimed, so the new day's first pass plans it with the new cast.
+  // The producer skips the same night (lib/producer.ts, "season_turn").
+  if (seasonIdOf(new Date(`${day}T12:00:00Z`)) !== seasonIdOf(now)) return { day, skipped: "season_turn" };
   const started = Date.now();
   // The day's plan already claimed: most passes stop here, on one small query.
   const have = new Set((await db.query<{ slot: string }>(`select slot from date_plans where day = $1`, [day])).rows.map((r) => r.slot));

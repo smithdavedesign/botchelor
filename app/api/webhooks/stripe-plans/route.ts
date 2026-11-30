@@ -22,6 +22,9 @@ const StripeEvent = z.object({
   data: z.object({ object: z.record(z.string(), z.unknown()) }),
 });
 
+/** The checkout events that can start a plan, as in the token packs' webhook. */
+const GRANTING_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded"]);
+
 const invalidPayload = () => json({ error: "invalid_payload" }, 400);
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
@@ -29,8 +32,9 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  * The plans' Stripe subscription webhook (lib/paid-plans.ts): its own endpoint and secret (STRIPE_PLANS_WEBHOOK_SECRET),
  * apart from the token packs' and the operator pass's. It 404s until a plan is on sale. The signature is checked over
  * the raw text and each event is applied once (plan_events). A subscription checkout that paid at least the plan's price
- * (planPriceCents; anything less is recorded as `underpaid` and granted by hand if it should be) starts the plan (and sends the
- * confirmation with how to cancel, to the address they paid with); a renewal invoice extends it; a cancel keeps it to the period's end, a resume undoes
+ * (planPriceCents; anything less is recorded as `underpaid` and granted by hand if it should be) starts the plan, once it is paid
+ * (checkout.session.completed, or async_payment_succeeded for a delayed payment method), and sends the
+ * confirmation with how to cancel, to the address they paid with; a renewal invoice extends it; a cancel keeps it to the period's end, a resume undoes
  * that, and a deleted subscription ends it. Payloads from before and after Stripe's 2025-03-31 API both read.
  */
 export const POST = handle(async (req) => {
@@ -71,7 +75,10 @@ export const POST = handle(async (req) => {
   let subId: string | null = null;
   let outcome = "ignored";
 
-  if (event.data.type === "checkout.session.completed") {
+  // A delayed payment method (a bank debit) completes its checkout unpaid and pays later, in async_payment_succeeded with
+  // the same session: either one, once paid, starts the plan. The first invoice's invoice.paid (subscription_create)
+  // grants nothing: the checkout does.
+  if (GRANTING_EVENTS.has(event.data.type)) {
     const checkout = str(o.client_reference_id);
     if (o.mode === "subscription" && o.payment_status === "paid" && checkout) {
       owner = await checkoutOwner(db, checkout);

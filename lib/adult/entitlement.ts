@@ -19,6 +19,7 @@
  */
 import { isAdmin } from "../admins";
 import type { Db } from "../db";
+import { RENEWAL_GRACE_MS } from "../stripe";
 
 export type Entitlement =
   | { ok: true; why: "admin" | "subscribed" | "reviewer" | "beta" | "taste" }
@@ -33,13 +34,7 @@ export async function canAfterDark(db: Db, auth: { userId: string; authenticated
       [auth.userId],
     )
   ).rows[0];
-  // Active, or cancelled with paid-up time left (lib/adult/billing.ts: cancelling stops the next charge, not this month).
-  // A cancelled row with no period_end has nothing paid up, so it's closed.
-  const end = e?.period_end ? new Date(e.period_end).getTime() : null;
-  const active =
-    (e?.subscription_status === "active" && (end === null || end > now.getTime())) ||
-    (e?.subscription_status === "cancelled" && end !== null && end > now.getTime());
-  if (!active) return { ok: false, why: "needs_subscription" };
+  if (!e || !paidUp(e, now)) return { ok: false, why: "needs_subscription" };
   if (!e?.age_verified_at) return { ok: false, why: "needs_age_check" };
   return { ok: true, why: e.provider === REVIEWER_PROVIDER ? "reviewer" : e.provider === BETA_PROVIDER ? "beta" : e.provider === TASTE_PROVIDER ? "taste" : "subscribed" };
 }
@@ -51,6 +46,27 @@ export async function canAfterDark(db: Db, auth: { userId: string; authenticated
 export async function passEnds(db: Db, userId: string): Promise<Date | null> {
   const { rows } = await db.query<{ period_end: string | Date | null }>(`select period_end from adult_entitlements where user_id = $1`, [userId]);
   return rows[0]?.period_end ? new Date(rows[0].period_end) : null;
+}
+
+/** The processors that bill a subscription each period (lib/adult/billing.ts): only theirs get a grace past the date. */
+const BILLED_PROVIDERS = new Set(["ccbill", "segpay", "verotel"]);
+
+/**
+ * How long past its period_end a running subscription stays open: a processor's rebill can land after the paid-up
+ * instant (Segpay's ends to the second, batch rebills and card retries come later), so a paying subscriber keeps access
+ * for RENEWAL_GRACE_MS, the same grace the Stripe plans get. A pass (beta, reviewer, taste) or a comp ends on its date.
+ */
+export const renewalGraceMs = (provider: string | null | undefined): number => (provider && BILLED_PROVIDERS.has(provider) ? RENEWAL_GRACE_MS : 0);
+
+/**
+ * Whether an entitlement row is paid up at `now`: active (with no end, or before its end plus the renewal grace), or
+ * cancelled with paid-up time left (lib/adult/billing.ts: cancelling stops the next charge, not this month; a
+ * cancelled one ends on its date, no grace). A cancelled row with no period_end has nothing paid up, so it's closed.
+ */
+export function paidUp(e: { subscription_status: string; period_end: string | Date | null; provider: string | null }, now: Date = new Date()): boolean {
+  const end = e.period_end ? new Date(e.period_end).getTime() : null;
+  if (e.subscription_status === "active") return end === null || end + renewalGraceMs(e.provider) > now.getTime();
+  return e.subscription_status === "cancelled" && end !== null && end > now.getTime();
 }
 
 /** The provider a reviewer pass is written with. */

@@ -11,6 +11,7 @@ import { isProductionDeploy } from "./deploy";
 import { sendAccountEmail } from "./email";
 import { siteUrl } from "./site";
 import { centsIn, isTestModeLink, paymentLinkUrl, RENEWAL_GRACE_MS } from "./stripe";
+import { plusMonth } from "./billing-dates";
 import { soft } from "./soft";
 
 type Env = Record<string, string | undefined>;
@@ -138,12 +139,6 @@ export async function subscriptionOwner(db: Db, subscriptionId: string): Promise
 }
 
 export type PlanEventKind = "initial" | "rebill" | "cancel" | "resume" | "expiry";
-
-const plusMonth = (from: Date): Date => {
-  const d = new Date(from.getTime());
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-};
 
 /** How long a plan event's claim holds before a retry may take it over (the attempt that claimed it died, or threw). */
 const PLAN_CLAIM_MINUTES = 10;
