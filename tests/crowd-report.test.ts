@@ -56,7 +56,7 @@ describe("the daily clip", () => {
     expect(await fetchSkip("https://botchelor.com", "k", ["ours", "theirs"], send as unknown as typeof fetch)).toEqual(new Set(["ours"]));
     const [url, init] = send.mock.calls[0];
     expect(url).toBe("https://botchelor.com/api/admin/home-clip?episodes=ours,theirs");
-    expect((init?.headers as Record<string, string>)["x-frontier-key"]).toBe("k");
+    expect(new Headers(init?.headers).get("x-frontier-key")).toBe("k");
     // No key, or no answer: nothing left out by the pick (the home page still leaves such a date out when it reads).
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await fetchSkip("https://botchelor.com", null, ["ours"], send as unknown as typeof fetch)).toEqual(new Set());
