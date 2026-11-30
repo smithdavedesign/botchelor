@@ -326,6 +326,11 @@ export async function startTestDb() {
         // Profile photos (lib/studio/profile-photos.ts).
         "profile_photos",
         "date_photos",
+        // Audition tapes (lib/audition-tape.ts).
+        "audition_tapes",
+        "audition_tape_spend",
+        // Open casting's prize (lib/casting-prize.ts).
+        "casting_prizes",
         // Gifts between characters (lib/character-gifts.ts): the house cast outlives a reset, so a house couple's would.
         "character_gifts",
         // The spend tracker (lib/spend.ts).

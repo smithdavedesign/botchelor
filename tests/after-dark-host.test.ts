@@ -109,6 +109,7 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
         "/api/admin/showcase/animate": ffmpeg,
         "/api/jobs/showcase-check": ffmpeg,
         "/api/face-kit": ffmpeg,
+        "/api/characters/[id]/tape": ffmpeg,
         // The share cards' fonts (lib/og-type.tsx, 2026-11-27), only in the routes that draw a card.
         "/opengraph-image": fonts,
         "/share-card.png": fonts,

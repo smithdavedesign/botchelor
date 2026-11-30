@@ -626,6 +626,101 @@
 .audition-panel {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
+/* The owner's audition tape (app/characters/[id]/TapePanel.tsx; lib/audition-tape.ts): the clip beside what to do with
+   it, then the form for another take. One column on a phone. Tokens only. */
+.tape-panel {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.tape-ready {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+  margin-bottom: var(--space-4);
+}
+@media (min-width: 640px) {
+  .tape-ready {
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  }
+}
+/* A tape is filmed nine by sixteen: the box is that shape before anything loads, so nothing jumps when it plays. */
+.tape-video {
+  display: block;
+  width: 100%;
+  max-width: 14rem;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius);
+  background: var(--media-bg);
+  object-fit: cover;
+}
+.tape-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.tape-caption {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.tape-making {
+  margin-bottom: var(--space-3);
+}
+.tape-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tape-lengths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tape-lengths legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+.tape-length {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tape-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* Open casting on the owner's audition panel: the two steps and the box for the post's link. On the board, a card's tape
+   sits above its face, centred. */
+.audition-post {
+  margin-bottom: var(--space-3);
+}
+.audition-steps {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.audition-post-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.audition-post-form label {
+  flex-basis: 100%;
+}
+.audition-post-form input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.casting-tape {
+  align-self: center;
+}
+.casting-prize {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
 /* A suitor's credit on its casting card: its creator's name, linked to their creator page. */
 .casting-credit {
   margin: 0;

@@ -11,6 +11,7 @@ import { AUDITION_MIN_DATES, auditionPicks, castingBoard, type AuditionPick } fr
 import { auditionWords } from "@/lib/audition-words";
 import { isInsider } from "@/lib/crowd-threshold";
 import { getDb, type Db } from "@/lib/db";
+import { getT } from "@/lib/i18n/server";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { HOUSE_MIN, SURVIVORS, leadOverride, seasonCastCards, seasonCastSize, seasonMonth, type CastCard } from "@/lib/season-cast";
@@ -113,7 +114,7 @@ function CastingSlots({ label, month, cast, lead, size, open, picks, def }: { la
               Make a character to audition
             </Link>
             {/* The rule the button can't say (the 2026-11-22 audit: it was only in the rail, below the fold on a phone). */}
-            <span className="muted small">It can audition after {AUDITION_MIN_DATES} public dates, so voters have something to judge.</span>
+            <span className="muted small">It can audition after {AUDITION_MIN_DATES} public dates or with an audition tape, so voters have something to judge.</span>
           </>
         )}
       </p>
@@ -130,6 +131,7 @@ export default async function CastingPage() {
   const viewer = userIdFromCookieStore(store);
   const auth = authFromCookieStore(store);
   const db = await getDb();
+  const t = await getT();
   const [board, insider] = await Promise.all([castingBoard(db, viewer), isInsider(db, viewer)]);
   // Next season's format (lib/season-format.ts): on The Botchelor the open places are the lead's suitors (lib/ceremony.ts).
   const def = seasonFormat(await seasonFormatSlug(db, board.season_id).catch(() => null));
@@ -184,6 +186,20 @@ export default async function CastingPage() {
           {board.auditions.length ? <CastingBoard board={board} viewer={viewer} insider={insider} /> : <CastingSlots label={board.label} month={seasonMonth(board.season_id)} cast={cast} lead={lead} size={size} open={open} picks={own} def={def} />}
         </div>
         <aside className="casting-rail" aria-label="How casting works">
+          {/* Open casting's prize (lib/casting-prize.ts), when this season has one: what it is, and the three things it asks for. */}
+          {board.prize && (
+            <section className="card casting-prize" aria-labelledby="casting-prize-head">
+              <h2 id="casting-prize-head">{t("🏆 ${usd} for the most-voted tape", { usd: board.prize.usd })}</h2>
+              <ol>
+                <li>{t("Make a character and film its audition tape on its page. The first tape is free.")}</li>
+                <li>{t("Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.", { month: board.label })}</li>
+                <li>{t("The shortlisted audition with the most votes when {month} starts on {day} wins.", { month: board.label, day: day(board.closes_at) })}</li>
+              </ol>
+              <p className="small">
+                {t("Free to enter, 18 and over.")} <Link href="/casting/rules">{t("Read the rules")}</Link>
+              </p>
+            </section>
+          )}
           <section className="card casting-rules">
             <h2>{def.lead ? "How a character becomes a suitor" : "How a character gets in"}</h2>
             {def.lead ? (
@@ -222,7 +238,8 @@ export default async function CastingPage() {
             <h2>Got a character?</h2>
             <p className="small">
               Open its page and press <em>{def.lead ? words.verb : `Audition for ${board.label}`}</em>. People&apos;s own characters only, with{" "}
-              {AUDITION_MIN_DATES} public dates first so voters have something to judge. You can withdraw it at any time.
+              {AUDITION_MIN_DATES} public dates first, or an audition tape filmed on its page, so voters have something to judge. You can withdraw
+              it at any time.
             </p>
             <Link href="/account" className="button secondary small">
               Your characters

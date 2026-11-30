@@ -236,6 +236,31 @@ export async function exportVideo(video: Buffer, opts: { size: ExportSize; trim?
   return markAiVideo(files["out.mp4"]);
 }
 
+/**
+ * A picture laid over a clip for its whole length (an audition tape's banner, lib/audition-tape.ts): the picture scaled
+ * to `width` of the clip's width (0–1), centred, its top `top` of the way down (0–1). The clip's own sound is kept as
+ * it is. Marked AI-generated, like every clip written here.
+ */
+export async function overlayVideo(video: Buffer, png: Buffer, at: { width: number; top: number }): Promise<Buffer> {
+  const info = await videoInfo(video);
+  if (!info.w || !info.h) throw new FfmpegError("the clip has no picture to lay a banner over");
+  const even = (n: number) => Math.max(2, n - (n % 2));
+  const w = even(Math.round(info.w * Math.min(1, Math.max(0.1, at.width))));
+  const y = Math.max(0, Math.round(info.h * Math.min(0.95, Math.max(0, at.top))));
+  const sound = info.audio ? ["-map", "0:a", "-c:a", "copy"] : [];
+  const out = info.audio ? VIDEO_OUT.filter((a) => a !== "-an") : VIDEO_OUT;
+  const { files } = await runFfmpeg({
+    args: ["-i", "in.mp4", "-i", "over.png", "-filter_complex", `[1:v]scale=${w}:-2[over];[0:v][over]overlay=(W-w)/2:${y}[out]`, "-map", "[out]", ...sound, ...out, "-y", "out.mp4"],
+    inputs: { "in.mp4": video, "over.png": png },
+    outputs: ["out.mp4"],
+    timeoutMs: 120_000,
+    nice: 10,
+  });
+  const made = files["out.mp4"];
+  if (!made?.length) throw new FfmpegError("no clip came out");
+  return markAiVideo(made);
+}
+
 /** One clip of a chain to join (joinVideos): its file, its trim, and the voice that plays beside it, if any. */
 export type JoinPiece = { video: Buffer; trim?: KeptTrim | null; voice?: Buffer | null };
 /** The longest a voice may hold a clip's last frame for, when its line runs past the clip (as the player does). */

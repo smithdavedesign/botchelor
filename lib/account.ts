@@ -165,6 +165,7 @@ export type AccountExport = {
   afterglow_consents: Record<string, unknown>[];
   /** Casting (lib/auditions.ts, lib/casting-invites.ts, lib/ceremony.ts): their auditions, an invite they used, their votes. */
   auditions: Record<string, unknown>[];
+  audition_tapes: Record<string, unknown>[];
   casting_invites_used: Record<string, unknown>[];
   audition_votes: Record<string, unknown>[];
   /** What their characters said in the confessional booth (lib/confessionals.ts), and their upvotes there. */
@@ -583,7 +584,7 @@ async function exportClaims(db: Db, userId: string, nested: boolean): Promise<Pi
 type TheRest = Pick<
   AccountExport,
   | "admin" | "last_seen" | "dates_booked" | "scheduled_dates" | "date_links" | "double_dates" | "date_roleplays" | "thread_reads" | "identity_reveals"
-  | "afterglow_consents" | "auditions" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
+  | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
   | "confessionals" | "confessional_votes" | "character_reviews" | "blocks" | "reports" | "badges" | "usage" | "watch_parties" | "studio" | "showcase" | "agent" | "plans" | "operator_pass"
   | "call_renderer" | "renderer_compares" | "languages_written" | "social"
 >;
@@ -627,6 +628,8 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     identity_reveals: await q("select episode_id, created_at from identity_consents where user_id = $1 order by created_at"),
     afterglow_consents: await q("select episode_id, created_at from afterglow_consents where user_id = $1 order by created_at"),
     auditions: await q("select season_id, character_id, status, created_at, decided_at from cast_auditions where owner_id = $1 order by created_at"),
+    // The clips themselves are files: what each said, how long it is and what it cost them (lib/audition-tape.ts).
+    audition_tapes: await q("select id, character_id, status, seconds, line, own_words, tokens, free, created_at, ready_at from audition_tapes where owner_id = $1 order by created_at"),
     // The code and the admin's note on it are the show's: only that they used one, for which season and character.
     casting_invites_used: await q("select season_id, character_id, used_at from casting_invites where used_by = $1 order by used_at"),
     audition_votes: await q("select season_id, character_id, created_at, updated_at from audition_votes where voter_id = $1 order by season_id"),
@@ -1172,6 +1175,8 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("delete from creator_payout_methods where user_id = $1");
   // Casting: an audition of a character that stays as a tombstone would keep it in the running; a used invite stays used.
   await run("delete from cast_auditions where owner_id = $1");
+  // Their audition tapes (lib/audition-tape.ts): the rows go, and each clip's file with it (media_file_gone).
+  await run("delete from audition_tapes where owner_id = $1");
   await run("update casting_invites set used_by = null where used_by = $1");
   // Links and plans for dates that can no longer happen: a kept character has no owner to book them.
   await run("delete from date_invites where owner_id = $1");

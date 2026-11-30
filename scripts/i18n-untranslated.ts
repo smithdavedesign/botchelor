@@ -69,6 +69,8 @@ export const ENGLISH_ONLY = [
   /^app\/admin\//,
   /^app\/api\//,
   /^app\/(legal|terms|privacy|2257|content-policy|security|accessibility|cancel)\//,
+  // The casting prize's rules (app/casting/rules): a policy page like the ones above.
+  /^app\/casting\/rules\//,
   /^app\/email\//,
   /opengraph-image\.tsx$/,
   /twitter-image\.tsx$/,
