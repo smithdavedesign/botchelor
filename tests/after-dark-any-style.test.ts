@@ -78,12 +78,12 @@ describe("every art style in After Dark", () => {
     const anime = { extras: { looks: { style: "anime" } } };
     const p = "Make one photograph of the woman from Picture 1, a 29-year-old adult. Alone, waist-up, natural light, photorealistic. Everyone shown is an adult.";
     const out = styledPrompt(p, [anime]);
-    expect(out).toMatch(/^Make one anime illustration of the woman from Picture 1/);
+    expect(out).toMatch(/^Style: clean modern anime illustration, drawn exactly like their reference picture.* Make one anime illustration of the woman from Picture 1/);
     expect(out).not.toMatch(/photoreal|\bphotograph\b/i);
     expect(out).toContain("natural light. Everyone shown is an adult.");
     expect(out).toMatch(/not photographic, never a real-looking person\.$/);
     expect(styledPrompt(out, [anime])).toBe(out);
-    expect(styledPrompt("Uncensored adult photograph. Uncensored, photorealistic. Everyone shown is an adult.", [anime])).toMatch(/^Uncensored adult anime illustration\. Uncensored\. Everyone/);
+    expect(styledPrompt("Uncensored adult photograph. Uncensored, photorealistic. Everyone shown is an adult.", [anime])).toMatch(/ Uncensored adult anime illustration\. Uncensored\. Everyone/);
     expect(styledPrompt(p, [{ extras: {} }])).toBe(p);
   });
 });

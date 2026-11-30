@@ -187,7 +187,10 @@ export function styledPrompt(prompt: string, people: readonly ({ extras?: { look
     .replace(/\bA photograph\b/g, `${an.charAt(0).toUpperCase()}${an.slice(1)} ${noun}`)
     .replace(/\bphotographs\b/g, `${noun}s`)
     .replace(/\bphotograph\b/g, noun);
-  return out.includes("never a real-looking person") ? out : `${out.trimEnd()}${drawnStyleLine(people)}`;
+  if (out.includes("never a real-looking person")) return out;
+  // The style leads too: picture models weigh a prompt's opening words most.
+  const lead = `Style: ${STYLE_WORDS[style].medium.toLowerCase()}, drawn exactly like their reference picture: the same linework, shading, palette and face, so every picture of them looks the same.`;
+  return `${lead} ${out.trimEnd()}${drawnStyleLine(people)}`;
 }
 
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */
