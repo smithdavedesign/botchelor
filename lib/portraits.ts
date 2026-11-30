@@ -31,6 +31,23 @@ export function characterPortrait(characterId: string | null | undefined): strin
   return characterId && HOUSE_PORTRAIT_IDS.has(characterId) ? `/cast/${characterId}-${PORTRAIT_VERSION}.webp` : null;
 }
 
+/** The widths of the small copies of every house-look portrait (scripts/portrait-thumbs.mjs): `/cast/house-<name>-v5-<w>.webp`. */
+export const PORTRAIT_WIDTHS = [128, 256, 384] as const;
+
+/**
+ * A house-look portrait (`/cast/house-<name>-v5.webp`, 768×1024) at about twice the size it's drawn, for sharp screens:
+ * the smallest small copy at least that wide, else the full file. Any other picture comes back as it is. A face drawn
+ * at 22-173 px loaded the whole 41-77 KB portrait on every list.
+ */
+export function portraitAt(path: string | null | undefined, drawnPx: number): string | null {
+  if (!path) return null;
+  const m = /^\/cast\/(house-[a-z]+-v5)\.webp$/.exec(path);
+  if (!m) return path;
+  const want = Math.ceil(drawnPx * 2);
+  const width = PORTRAIT_WIDTHS.find((w) => w >= want);
+  return width ? `/cast/${m[1]}-${width}.webp` : path;
+}
+
 /**
  * How the show draws a character, where only the row is at hand: the house look (2.5D) for the fixed house cast, whose
  * committed file is their house-look portrait, else their own style. showStyleSql (lib/art-style.ts) is the same in SQL,

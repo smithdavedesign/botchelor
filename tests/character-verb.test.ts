@@ -373,7 +373,7 @@ describe("the owner's character page (the 2026-11-20 mobile audit, B11)", () => 
     expect(css).toMatch(/\.owner-manage-more\[open\] \+ \.tape-nudge \{\s*display: none;\s*\}/);
     // The card it points at is in the owner's tools (the fold), and a link into a closed fold opens it (PageTabs).
     const tools = src.slice(src.indexOf("const ownerTools"), fold);
-    expect(tools).toContain("<TapePanel id={c.id} initial={tapePanel} />");
+    expect(tools).toContain("<TapePanel id={c.id} initial={tapePanel} poster={");
     const tabs = readFileSync(new URL("../app/characters/[id]/PageTabs.tsx", import.meta.url), "utf8");
     expect(tabs).toContain("if (panel || opened) requestAnimationFrame");
   });

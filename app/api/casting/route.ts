@@ -25,8 +25,9 @@ export const POST = handle(async (req: Request) => {
   if (visitor && (await overLimit(db, "audition_vote", visitor, VOTE_LIMITS))) {
     return json({ error: "too_many_votes", message: "That's a lot of votes from one connection. Try again within the hour." }, 429, sess);
   }
-  // A guest's vote counts toward the cast; only a signed-in account's counts toward the casting prize (lib/casting-prize.ts).
-  const r = await voteAudition(db, sess.userId, input.character_id, new Date(), { account: sess.authenticated, visitorKey: visitor });
+  // A guest's vote counts toward the cast; only a signed-in account's counts toward the casting prize (lib/casting-prize.ts),
+  // so only an account's vote keeps the address hash.
+  const r = await voteAudition(db, sess.userId, input.character_id, new Date(), { account: sess.authenticated, visitorKey: sess.authenticated ? visitor : null });
   if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
   track("audition_vote", {});
   return json({ my_vote: r.character_id, prize_vote: sess.authenticated }, 201, sess);

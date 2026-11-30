@@ -16,6 +16,14 @@ import { afterDarkOnly } from "@/lib/after-dark-host";
 import { afterDarkDoors } from "@/lib/adult/doors";
 import { NO_AD_DOORS } from "@/lib/adult/door-links";
 import AdSubNav from "./AdSubNav";
+// After Dark's look and the shared sheets its pages use, here rather than in app/layout.tsx so a first visit to the show
+// doesn't wait on them; in the order app/layout.tsx used to load them, before discreet mode's own sheet.
+import "@/app/ux/after-dark.css";
+import "@/app/ux/studio-media.css";
+import "@/app/ux/showcase.css";
+import "@/app/ux/companion.css";
+import "@/app/ux/theater-stage.css";
+import "@/app/ux/theater-show.css";
 import "./discreet.css";
 
 /**

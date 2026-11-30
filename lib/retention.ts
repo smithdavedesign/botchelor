@@ -11,6 +11,7 @@
  * (lib/account.ts).
  */
 import { track } from "./analytics";
+import { CASTING_PRIZES } from "./casting-prize";
 import type { Db } from "./db";
 import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
 import { DELETED_OWNER } from "./rules";
@@ -31,6 +32,8 @@ export const RETENTION_DAYS = {
   mcp_sessions: 400,
   email_sends: 400,
   watch_presence: 400,
+  audition_votes: 400,
+  analytics_events: 400,
 } as const;
 export type PrunedTable = keyof typeof RETENTION_DAYS;
 
@@ -66,6 +69,10 @@ const PRUNE_FROM: Record<PrunedTable, { table: string; rows: string }> = {
   email_sends: { table: "email_sends", rows: `from email_sends where created_at < $1` },
   // A watch room's heartbeat per person (lib/watch.ts); the activity numbers read the last weeks of it.
   watch_presence: { table: "watch_presence", rows: `from watch_presence where last_seen < $1` },
+  // Open casting's votes (lib/auditions.ts): what picked a season's cast, by the last time a vote moved.
+  audition_votes: { table: "audition_votes", rows: `from audition_votes where updated_at < $1` },
+  // The agent funnel's milestones and the welcome experiment's assignments (lib/agent-funnel.ts, lib/welcome.ts).
+  analytics_events: { table: "analytics_events", rows: `from analytics_events where created_at < $1` },
 };
 
 /** Rows one delete takes at most: small enough that no statement holds a big table's locks for long. */
@@ -112,11 +119,16 @@ export async function pruneKeptData(db: Db, now: Date = new Date()): Promise<Rec
  *    same-connection prediction check, a day), so a session unused for two days keeps its row and loses the hash.
  *  - An address ban that ended: two days after its end it goes. A ban still in force stays while it lasts (one with no
  *    end stays until an admin lifts it): it's what keeps that address off the show.
+ *  - An audition vote's `visitor_key` (an account's only; lib/casting-prize.ts counts one an address): two days after the
+ *    season's voting closed (its start). A season with a prize keeps it until an admin confirmed the result, since
+ *    that look reads the votes, but never past AUDITION_HASH_HOLD_DAYS.
  */
 export const ADDRESS_HASH_DAYS = 2;
+/** The longest a prize season's audition votes keep their address hash while the result waits for an admin. */
+export const AUDITION_HASH_HOLD_DAYS = 30;
 
 /** Clears the address hashes past ADDRESS_HASH_DAYS (see above). Returns how many rows each lost it. */
-export async function pruneAddressHashes(db: Db, now: Date = new Date()): Promise<{ mcp_sessions: number; bans: number }> {
+export async function pruneAddressHashes(db: Db, now: Date = new Date()): Promise<{ mcp_sessions: number; bans: number; audition_votes: number }> {
   const cutoff = new Date(now.getTime() - ADDRESS_HASH_DAYS * 86_400_000).toISOString();
   let mcp_sessions = 0;
   for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
@@ -134,7 +146,21 @@ export async function pruneAddressHashes(db: Db, now: Date = new Date()): Promis
     if (n < PRUNE_BATCH) break;
   }
   const bans = await deleteInBatches(db, "bans", `from bans where kind = 'address' and until is not null and until < $1`, [cutoff]);
-  const pruned = { mcp_sessions, bans };
+  // Season ids are the season's first day (YYYY-MM-DD), so they compare with a date as text.
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const audition_votes = Number(
+    (
+      await db.query<{ n: number }>(
+        `with cleared as (update audition_votes set visitor_key = null
+            where visitor_key is not null and season_id < $1
+              and (not (season_id = any($2::text[])) or season_id < $3
+                   or exists (select 1 from casting_prizes p where p.season_id = audition_votes.season_id and p.confirmed_at is not null))
+            returning 1) select count(*)::int as n from cleared`,
+        [day(new Date(cutoff)), Object.keys(CASTING_PRIZES), day(new Date(now.getTime() - AUDITION_HASH_HOLD_DAYS * 86_400_000))],
+      )
+    ).rows[0]?.n ?? 0,
+  );
+  const pruned = { mcp_sessions, bans, audition_votes };
   track("address_hashes_pruned", pruned);
   return pruned;
 }

@@ -54,7 +54,8 @@ and 560 MB). The run log just before the restart usually says why (DigitalOcean 
 ## 4. The database
 
 `{"ok":false,"db":"unreachable"}` on both hosts: Neon's status page and the project's Monitoring tab in the Neon
-console (project `cool-boat-29098893`, compute fixed at 0.25 CU). On one host only: that app (restart it from
+console (project `cool-boat-29098893`, compute fixed at 0.25 CU; from the CLI,
+`neon projects get cool-boat-29098893 --profile davejobs-agent`: the default profile can't see the project). On one host only: that app (restart it from
 DigitalOcean). Slow rather than down: the run log's `[db]` lines name the routes that waited, gave up or held a
 connection long (`lib/db-watch.ts`). Health answers ok but pages fail with `timeout exceeded when trying to connect`:
 the pool is full while Neon is up, [db-pool.md](db-pool.md).
