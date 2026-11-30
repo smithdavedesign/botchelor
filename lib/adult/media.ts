@@ -17,7 +17,7 @@
 import type { Character } from "../character";
 import type { Db } from "../db";
 import { ALL_HOUSE_CHARACTERS } from "../house";
-import { HOUSE_LOOK_VERSION } from "../art-style";
+import { artStyleOf, drawnStyleLine, HOUSE_LOOK_VERSION, STYLE_WORDS } from "../art-style";
 import { afterDarkPortrait } from "../portraits";
 import { siteUrl } from "../site";
 import { afterDarkBase } from "../after-dark-host";
@@ -622,7 +622,7 @@ async function defaultPortraitEdit(db: Db): Promise<PortraitEdit | null> {
 
 /** A baseline's prompt as an edit of the portrait: the same person as Picture 1, as their baseline frames them. */
 export function baselineFromPortraitPrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}`;
+  return `Make one ${STYLE_WORDS[artStyleOf(c)].noun} of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}${drawnStyleLine([c])}`;
 }
 
 /** The baseline edited from the show portrait at `url`, held to the same lines, limits and output check as any picture. */
@@ -766,7 +766,7 @@ export type FaceEdit = (prompt: string, faceId: string) => Promise<{ bytes: Buff
 
 /** A nude baseline's prompt as an edit of the face kept: the same person as Picture 1, the same framing, undressed. */
 export function nudeFromFacePrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`;
+  return `Make one ${STYLE_WORDS[artStyleOf(c)].noun} of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}${drawnStyleLine([c])}`;
 }
 
 /** The nude baseline edited from `faceId`, held to the same lines, limits and output check as any picture. */

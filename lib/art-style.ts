@@ -171,6 +171,17 @@ export const STYLE_WORDS: Record<ArtStyle, StyleWords> = {
   },
 };
 
+/**
+ * After Dark's closing line for a picture of someone drawn in a drawn style (David, 2026-11-30: "I want any style to be
+ * open in after dark"): it's drawn in their style, never turned into a real-looking person, and holds them to grown
+ * adult features (DRAWN_ADULT_WORDS, in every editFinish). The first drawn one of `people` sets the style; "" when all
+ * are photographed. The output check still asks its age question of every picture.
+ */
+export function drawnStyleLine(people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
+  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+  return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not a photograph, never a real-looking person.` : "";
+}
+
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */
 export function artStyleInWords(words: string): ArtStyle {
   const w = ` ${words.toLowerCase()} `;

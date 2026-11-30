@@ -33,7 +33,6 @@ import { pairKey } from "../relationships";
 import { shared } from "../shared-cache";
 import { billingOn } from "./billing";
 import { adBridgeOn, invitePath } from "./bridge";
-import { notDrawnSql } from "../art-style";
 import { afterDarkHouseIds, eligibleIds } from "./characters";
 import { canAfterDark, openEverywhere, type Entitlement } from "./entitlement";
 import { getInvite, type InviteStatus } from "./invites";
@@ -192,14 +191,14 @@ export async function whoMayBeSent(db: Db, userIds: readonly string[], pair: rea
       `select user_id, coalesce(after_dark_seen_mode = 'open' and after_dark_seen_at >= $2::timestamptz, false) as seen_open from accounts where user_id = any($1)`,
       [ids, since],
     ),
-    db.query<{ id: string; owner_id: string | null; open_to_all: boolean; drawn: boolean }>(
-      `select c.id, c.owner_id, (c.after_dark_open and c.visibility <> 'private') as open_to_all, not ${notDrawnSql("c")} as drawn from characters c where c.id = any($1)`,
+    db.query<{ id: string; owner_id: string | null; open_to_all: boolean }>(
+      `select c.id, c.owner_id, (c.after_dark_open and c.visibility <> 'private') as open_to_all from characters c where c.id = any($1)`,
       [[...pair]],
     ),
   ]);
   if (two.rows.length !== 2) return out;
   const cast = new Set(afterDarkHouseIds());
-  const couldOpenFor = (userId: string) => two.rows.every((c) => cast.has(c.id) || (!c.drawn && (c.open_to_all || c.owner_id === userId)));
+  const couldOpenFor = (userId: string) => two.rows.every((c) => cast.has(c.id) || c.open_to_all || c.owner_id === userId);
   for (const r of people.rows) {
     if (!couldOpenFor(r.user_id)) continue;
     const entitlement = await canAfterDark(db, { userId: r.user_id, authenticated: true }, now);
