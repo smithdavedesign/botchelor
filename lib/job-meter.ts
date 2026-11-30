@@ -28,6 +28,8 @@ export type JobReport = {
   loop_max_ms: number;
   loop_p99_ms: number;
   steps: StepReport[];
+  /** Whether the run finished its work (the answer's ok: true); a run kept from a finally block after a throw says false. */
+  ok?: boolean;
 };
 
 /**
@@ -127,6 +129,24 @@ export async function recordJobRun(db: Db, job: string, part: string, report: Jo
   } catch {
     /* the report is for us; the job's work is already done */
   }
+}
+
+/**
+ * How long ago each scheduled job last finished well, in minutes (null: not in the last two weeks), for the public
+ * heartbeat (GET /api/health?jobs=1): the Worker that watches from off the Mac (ai-stack workers/backup-watch) alerts
+ * when the hourly lobby or the daily job goes quiet. A run recorded before \`ok\` was kept counts as fine.
+ */
+export async function jobHeartbeat(db: Db, now = new Date()): Promise<{ lobby_min: number | null; daily_min: number | null }> {
+  const { rows } = await db.query<{ job: string; at: Date | string }>(
+    `select job, max(at) as at from job_runs
+      where job in ('lobby', 'daily') and coalesce((report->>'ok')::boolean, true)
+      group by job`,
+  );
+  const age = (job: string) => {
+    const at = rows.find((r) => r.job === job)?.at;
+    return at ? Math.max(0, Math.round((now.getTime() - new Date(at).getTime()) / 60_000)) : null;
+  };
+  return { lobby_min: age("lobby"), daily_min: age("daily") };
 }
 
 /** Each part's latest run of a job in the last day, without its step list: what the health check shows. */
