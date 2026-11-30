@@ -25,7 +25,9 @@ import { dateNumberSql } from "./date-number";
 import { expressCreateOn } from "./express-create";
 import type { EpisodeView } from "./game";
 import { keepBytes, objectStore, readBytes } from "./object-store";
+import { loadOurIds } from "./our-traffic";
 import { endingLabel, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
+import { seasonIdOf, seasonWindow } from "./season-window";
 import { featurableSql, isFeaturable } from "./story-check-gate";
 
 /** A clip this old or older is not "last night's" any more: the hero goes back to what it was. */
@@ -130,23 +132,66 @@ export type HomeClip = {
   ending: string | null;
 };
 
+/** The first days of a season, when the home clip is the lead's date from it if one has a clip (latestHomeClip). */
+const SEASON_OPENING_DAYS = 7;
+
+/**
+ * Not one of our own test characters (2026-11-30: the home hero played the owner's daily test character to every
+ * visitor): a character `x` whose owner is ours (lib/our-traffic.ts loadOurIds, $4: admins, our scripts and checks, the
+ * house crowd's agents) is never in the home clip, unless it's a house character or on this season's cast ($5), as an
+ * agent-made suitor can be.
+ */
+const notOurTestCharacter = (x: string, ours = "$4", season = "$5") =>
+  `(${x}.is_house or not (coalesce(${x}.owner_id, '') = any(${ours}::text[]))
+     or exists (select 1 from season_casts sc where sc.season_id = ${season} and sc.character_id = ${x}.id))`;
+
+/**
+ * Which of these dates have one of our own test characters in them (notOurTestCharacter): the daily clip leaves them out
+ * when it picks the day's date (scripts/clips/daily-clip.mjs, GET /api/admin/home-clip), so neither the posted video
+ * nor the home page's copy of it is one.
+ */
+export async function datesWithOurTestCharacters(db: Db, ids: readonly string[], now: Date = new Date()): Promise<string[]> {
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ id: string }>(
+    `select e.id from episodes e
+       join characters a on a.id = e.character_a
+       join characters b on b.id = e.character_b
+      where e.id = any($1::text[]) and not (${notOurTestCharacter("a", "$2", "$3")} and ${notOurTestCharacter("b", "$2", "$3")})
+      order by e.id`,
+    [ids, await loadOurIds(db), seasonIdOf(now)],
+  );
+  return rows.map((r) => r.id);
+}
+
 /**
  * The newest clip of the last CLIP_FRESH_DAYS whose date is still public and featurable (the story check hasn't found
- * its ending contradicting its lines as written: lib/story-check-gate.ts), or null. One query: an older fresh clip
- * stands in for a contradicting newest one.
+ * its ending contradicting its lines as written: lib/story-check-gate.ts), between characters that aren't our own test
+ * characters (notOurTestCharacter), or null. In a season's first SEASON_OPENING_DAYS, a date of the season's lead that
+ * aired in it comes first (the launch week opens on the season itself). One query: an older fresh clip stands in for a
+ * contradicting newest one.
  */
 export async function latestHomeClip(db: Db, now: Date = new Date()): Promise<HomeClip | null> {
+  const ours = await loadOurIds(db);
+  const season = seasonWindow(now).start;
+  const opening = now.getTime() - season.getTime() < SEASON_OPENING_DAYS * 86_400_000;
   const row = (
     await db.query<{ id: string; episode_id: string; width: number; height: number; seconds: string; a_name: string; b_name: string; ending: Ending | null; date_number: number | null }>(
-      `select c.id, c.episode_id, c.width, c.height, c.seconds, a.name as a_name, b.name as b_name, e.ending, ${dateNumberSql("e")} as date_number
+      `with lead as (
+         select coalesce((select character_id from season_casts where season_id = $5 and source = 'lead' limit 1),
+                         (select character_id from season_leads where season_id = $5)) as id
+       )
+       select c.id, c.episode_id, c.width, c.height, c.seconds, a.name as a_name, b.name as b_name, e.ending, ${dateNumberSql("e")} as date_number
          from home_clips c
          join episodes e on e.id = c.episode_id
          join characters a on a.id = e.character_a
          join characters b on b.id = e.character_b
         where c.created_at > $2::timestamptz - make_interval(days => $3::int) and ${STILL_PUBLIC} and ${featurableSql("e")}
-        order by c.created_at desc
+          and ${notOurTestCharacter("a")} and ${notOurTestCharacter("b")}
+        order by ($6::boolean and e.revealed_at >= $7::timestamptz
+                  and (select id from lead) in (e.character_a, e.character_b)) is true desc,
+                 c.created_at desc
         limit 1`,
-      [REPORT_HIDE_THRESHOLD, now.toISOString(), CLIP_FRESH_DAYS],
+      [REPORT_HIDE_THRESHOLD, now.toISOString(), CLIP_FRESH_DAYS, ours, seasonIdOf(now), opening, season.toISOString()],
     )
   ).rows[0];
   if (!row) return null;

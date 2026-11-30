@@ -6,7 +6,7 @@ import { POST as confirmAge } from "@/app/api/age/route";
 import { POST as postCharacter } from "@/app/api/characters/route";
 import { ADULT_COOKIE, ADULT_COOKIE_MAX_AGE, adultCookie, hasAdultCookie } from "@/lib/age";
 import { MCP_CALL_PATH } from "@/lib/http";
-import { proxy as middleware } from "@/proxy";
+import { isUngatedPath, proxy as middleware } from "@/proxy";
 import { api, BASE_URL, startTestDb, validCharacter } from "./helpers";
 
 // David, 2026-11-14: the PG show pages open without the 18+ interstitial (the plan's Phase 0 "18+ gate" call, reversing
@@ -74,7 +74,6 @@ const GATED = [
   "/messages/aaaa/bbbb",
   "/companion",
   "/companion/plan",
-  "/companions",
   // A step-in date once it's started (the start sets the cookie).
   "/step-in/abc",
   "/shop",
@@ -111,9 +110,12 @@ describe("the 18+ gate opens the PG show (middleware)", () => {
     expect(passes(page("/episodes"))).toBe(true);
     expect(passes(page("/seasons"))).toBe(true);
     expect(passes(page("/creators"))).toBe(true);
-    // /charactersx is not /characters: an unknown page meets the gate like any other.
-    expect(gateFrom(page("/charactersx"))).toBe("/charactersx");
-    expect(gateFrom(page("/agentsx"))).toBe("/agentsx");
+    // /charactersx is not /characters, and /shopx isn't the open show either: none of them is one of its pages.
+    for (const p of ["/charactersx", "/agentsx", "/shopx", "/shop-x/y"]) expect(isUngatedPath(p), p).toBe(false);
+    // No such page goes on to the not-found page (tests/gate-unknown-paths.test.ts); a real page under a gated section
+    // still meets the gate.
+    expect(passes(page("/charactersx"))).toBe(true);
+    expect(gateFrom(page("/shop/x"))).toBe("/shop/x");
   });
 });
 

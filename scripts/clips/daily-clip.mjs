@@ -37,17 +37,40 @@ const MAX_RECORD_MS = 75_000;
  * MIN_LINES lines and wasn't clipped before. A decided ending scores (a second date or a disaster beats friends), a best
  * line scores, a longer date scores a little; a tie goes to the newer. `prefer`: the episodes the day's story is about
  * (the producer's beat, GET /api/story): one of those outscores any other, so the clip has a story. Never one the feed
- * marks `featurable: false` (the story check found its ending contradicting its lines as written: lib/story-check.ts). Returns the
- * episode or null. Pure.
+ * marks `featurable: false` (the story check found its ending contradicting its lines as written: lib/story-check.ts), and
+ * never one in `skip` (a date with one of our own test characters in it: fetchSkip). Returns the episode or null. Pure.
  */
-export function pickClip(episodes, { clipped = new Set(), prefer = new Set() } = {}) {
+export function pickClip(episodes, { clipped = new Set(), prefer = new Set(), skip = new Set() } = {}) {
   const score = (e) => (prefer.has(e.id) ? 5 : 0) + (e.ending === "second_date" || e.ending === "disaster" ? 2 : 0) + (e.best_line ? 1 : 0) + Math.min(1, (e.transcript?.length ?? 0) / 24);
   const fresh = episodes
     .slice(0, NEWEST)
     .map((e, i) => ({ e, i }))
-    .filter(({ e }) => e.revealed && e.featurable !== false && !clipped.has(e.id) && (e.transcript?.length ?? 0) >= MIN_LINES);
+    .filter(({ e }) => e.revealed && e.featurable !== false && !clipped.has(e.id) && !skip.has(e.id) && (e.transcript?.length ?? 0) >= MIN_LINES);
   fresh.sort((x, y) => score(y.e) - score(x.e) || x.i - y.i);
   return fresh[0]?.e ?? null;
+}
+
+/**
+ * Which of these dates have one of our own test characters in them (GET /api/admin/home-clip?episodes=…, lib/home-clip.ts
+ * datesWithOurTestCharacters), as a Set of ids for pickClip's `skip`. The public feed doesn't say who made a character,
+ * so the show is asked, with the admin key. Best effort: no key or no answer is an empty Set, said in the log (the home
+ * page still leaves such a date out when it reads its clip).
+ */
+export async function fetchSkip(base, key, ids, send = fetch) {
+  if (!ids.length) return new Set();
+  if (!key) {
+    console.error("daily clip: no admin password, so our own test characters can't be left out of the pick");
+    return new Set();
+  }
+  try {
+    const res = await send(`${base}/api/admin/home-clip?episodes=${ids.map(encodeURIComponent).join(",")}`, { headers: { "x-frontier-key": key, "user-agent": "botchelor-clip/1.0" } });
+    const body = res.ok ? await res.json() : null;
+    if (!Array.isArray(body?.skip)) throw new Error(`http_${res.status}`);
+    return new Set(body.skip.map(String));
+  } catch (e) {
+    console.error(`daily clip: couldn't ask which dates to leave out (${String(e?.message ?? e).slice(0, 120)})`);
+    return new Set();
+  }
 }
 
 /**
@@ -381,7 +404,10 @@ async function main() {
   }
   else {
     const feed = (await (await fetch(`${base}/api/episodes`, { headers })).json()).episodes ?? [];
-    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()) });
+    // Never a date with one of our own test characters in it (the owner's daily test character opened the home page,
+    // 2026-11-30): the show says which of the newest are.
+    const skip = await fetchSkip(base, adminKey(), feed.slice(0, NEWEST).map((e) => e.id).filter(Boolean));
+    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()), skip });
   }
   if (!episode) {
     console.log("No new aired date with enough lines among the newest: no clip today.");

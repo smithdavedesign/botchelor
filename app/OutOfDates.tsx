@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { trackConversion } from "@/app/conversion";
+import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { requestJson } from "@/app/request";
 
@@ -70,19 +70,21 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const sku = submitter?.value || packs[0]?.sku;
     if (!sku) return;
-    trackConversion("begin_checkout", { sku, place: "out_of_dates" });
     sendFunnel("checkout");
     setBusy(sku);
     setError(null);
     setSignin(null);
     try {
       const { status, data: res, message } = await requestJson("/api/checkout", { sku, attest: form.get("attest") === "on" });
+      // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
+      trackCheckoutAnswer(status, res, { sku, place: "out_of_dates" });
       if (status === 200 && typeof res.url === "string") {
         window.location.assign(res.url);
         return;
       }
       setError(message);
-      if (status === 401 && typeof res.signin === "string") setSignin(res.signin);
+      // Sign in, then straight back to the date they were on (not the shop).
+      if (status === 401 && typeof res.signin === "string") setSignin(signinHere());
     } catch {
       setError("Network error. Try again.");
     }

@@ -4,7 +4,7 @@ import { airIfDue } from "@/lib/air";
 import { filmDate } from "@/lib/date-film";
 import { getDb } from "@/lib/db";
 import { getEpisodeView } from "@/lib/game";
-import { clipRefusal, CUT_MAX_BYTES, CUT_MAX_SECONDS, homeHeroClipOn, LOOP_MAX_BYTES, LOOP_MAX_SECONDS, looksLikeJpeg, looksLikeMp4, POSTER_MAX_BYTES, saveHomeClip } from "@/lib/home-clip";
+import { clipRefusal, datesWithOurTestCharacters, CUT_MAX_BYTES, CUT_MAX_SECONDS, homeHeroClipOn, LOOP_MAX_BYTES, LOOP_MAX_SECONDS, looksLikeJpeg, looksLikeMp4, POSTER_MAX_BYTES, saveHomeClip } from "@/lib/home-clip";
 import { ApiError, handle, json, readForm } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,23 @@ const REFUSALS = {
   not_public: "Only a public date between public characters can be the home clip.",
   story_contradicts: "The story check found that date's ending contradicting its lines as written (lib/story-check.ts): it isn't featured.",
 } as const;
+
+/** The most dates one GET may ask about: the daily clip asks about the newest 15 of the feed. */
+const SKIP_ASK_MAX = 50;
+
+/**
+ * Owner-only: which of these dates (?episodes=<id>,<id>,…) have one of our own test characters in them
+ * (lib/home-clip.ts datesWithOurTestCharacters), so the daily clip (scripts/clips/daily-clip.mjs) never picks one.
+ * Answers {skip: [ids]}.
+ */
+export const GET = handle(async (req: Request) => {
+  if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 403);
+  const ids = (new URL(req.url).searchParams.get("episodes") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (ids.length > SKIP_ASK_MAX || ids.some((id) => !/^[\w-]{1,64}$/.test(id))) {
+    return json({ error: "invalid_episodes", message: `episodes: up to ${SKIP_ASK_MAX} date ids, comma-separated.` }, 400);
+  }
+  return json({ skip: await datesWithOurTestCharacters(await getDb(), ids) });
+});
 
 /**
  * Owner-only (a signed-in admin account, or the admin key x-frontier-key: lib/admin-auth.ts): the day's clip for the home page (lib/home-clip.ts), sent by

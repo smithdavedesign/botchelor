@@ -156,6 +156,12 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
           { key: "of_first", label: "Of visitors", value: (r) => r.of_first, render: (r) => (r.of_first == null ? "—" : `${r.of_first}%`), numeric: true },
         ]}
       />
+      {data.paid && (
+        <p className="muted small" data-paid>
+          Bought, from the payments themselves: {num(data.paid.orders)} {data.paid.orders === 1 ? "pack" : "packs"} and {num(data.paid.plans)}{" "}
+          Companion {data.paid.plans === 1 ? "Plan" : "Plans"} started in these days. &ldquo;Bought&rdquo; above counts only browsers that allowed analytics and came back from Stripe.
+        </p>
+      )}
 
       <h2>Where they came from</h2>
       <SortableTable caption="Sources" csvName="engagement-sources" rows={data.sources} rowKey={(r) => r.source} columns={sourceColumns} initialSort={{ key: "sessions", dir: "desc" }} />

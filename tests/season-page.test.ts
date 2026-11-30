@@ -362,6 +362,25 @@ describe("the page (app/seasons/[slug])", () => {
     }
     expect((await generateMetadata({ params: Promise.resolve({ slug: "october-2026" }) })).title).toContain("the finale");
   });
+
+  it("links its poster at an address that changes when the season starts, and has it drawn again hourly", async () => {
+    await botchelorDecember();
+    const { generateMetadata } = await import("@/app/seasons/[slug]/page");
+    const og = await import("@/app/seasons/[slug]/opengraph-image");
+    expect(og.revalidate).toBe(3600);
+    const image = async (now: Date, slug = "december-2026") => {
+      vi.useFakeTimers({ now, toFake: ["Date"] });
+      const meta = await generateMetadata({ params: Promise.resolve({ slug }) });
+      vi.useRealTimers();
+      const images = meta.openGraph?.images;
+      return (Array.isArray(images) ? images[0] : images) as { url: string; width: number; height: number; type: string } | undefined;
+    };
+    const before = await image(NOV(28));
+    const during = await image(DEC(2));
+    expect(before).toMatchObject({ url: "/seasons/december-2026/opengraph-image?phase=preseason", width: 1200, height: 630, type: "image/jpeg" });
+    expect(during?.url).toBe("/seasons/december-2026/opengraph-image?phase=season");
+    expect((await image(DEC(2), "october-2026"))?.url).toBe("/seasons/october-2026/opengraph-image?phase=finale");
+  });
 });
 
 describe("ways in", () => {

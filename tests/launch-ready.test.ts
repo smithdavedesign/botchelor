@@ -10,7 +10,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 
-import { trackConversion } from "@/app/conversion";
+import { signinHere, trackCheckoutAnswer, trackConversion } from "@/app/conversion";
 import { configureFunnel, isProductionBuild, NOTRACK_KEY, sendFunnel, SIGNAL_URL } from "@/app/funnel";
 import JsonLd from "@/app/JsonLd";
 import { metadata as rootMetadata } from "@/app/layout";
@@ -378,6 +378,28 @@ describe("the visit beacon (RepoHQ)", () => {
   it("activate is starting a date, the show's core action", () => {
     const { kinds } = browserAt("/create");
     trackConversion("date_started", { mode: "partner" });
+    expect(kinds()).toEqual(["activate"]);
+  });
+
+  it("counts begin_checkout only when Stripe's page opens, and the account wall as checkout_blocked", () => {
+    browserAt("/episodes/ep-1?play=1");
+    const layer: Record<string, unknown>[] = [];
+    vi.stubGlobal("window", { dataLayer: layer });
+    trackCheckoutAnswer(401, { error: "account_required", signin: "/account?next=%2Fshop" }, { sku: "companion_plan", place: "companion_plan" });
+    trackCheckoutAnswer(400, { error: "invalid_request" }, { sku: "companion_plan" });
+    trackCheckoutAnswer(200, { url: "https://buy.stripe.com/x" }, { sku: "companion_plan", place: "companion_plan" });
+    expect(layer).toEqual([
+      { event: "checkout_blocked", reason: "account_required", sku: "companion_plan", place: "companion_plan" },
+      { event: "begin_checkout", sku: "companion_plan", place: "companion_plan" },
+    ]);
+    // Signing in from the wall comes back to the page they were on, not the shop.
+    expect(signinHere()).toBe(`/account?next=${encodeURIComponent("/episodes/ep-1?play=1")}`);
+  });
+
+  it("stepping into a date activates too, once a browser", () => {
+    const { kinds } = browserAt("/step-in");
+    trackConversion("step_in_started", { as: "you", length: "speed_date" });
+    trackConversion("step_in_started", { as: "character", length: "classic" });
     expect(kinds()).toEqual(["activate"]);
   });
 

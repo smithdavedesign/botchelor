@@ -20,6 +20,7 @@ import { cookies } from "next/headers";
 import { userIdFromCookieStore } from "@/lib/http";
 import { PoolBoardList } from "@/app/SeasonPool";
 import { freezeSeasonPool, poolBoard } from "@/lib/season-pool";
+import { posterCard } from "../season-poster";
 import { heroVenue, venueIdForPlace } from "../season-visuals";
 import SeasonLive from "./SeasonLive";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
@@ -48,15 +49,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // next; any other (this month's classic season, or one further ahead) is the Reunion's for now, so it only says its name.
   if (seasonPagePhase(id) || Date.now() < seasonWindow(new Date(`${id}T00:00:00Z`)).end.getTime()) {
     const live = seasonPageLiveOn() ? await liveSeasonFormat(await getDb(), id).catch(() => null) : null;
-    // The poster beside this page (opengraph-image.tsx) is its share card, not the site's.
-    if (live) return pageMetadata({ ...seasonLiveMeta(s, live.def, live.phase), path: s.path, image: null });
+    // The poster beside this page (opengraph-image.tsx) is its share card, not the site's, linked with the phase in its
+    // address (posterCard) so a kept preview is asked for again when the season starts.
+    if (live) return pageMetadata({ ...seasonLiveMeta(s, live.def, live.phase), path: s.path, image: posterCard(s.path, live.phase) });
     return { title: `Season ${s.number}, ${s.label} · Botchelor`, robots: { index: false, follow: true } };
   }
   return pageMetadata({
     title: `Season ${s.number}, ${s.label}: the finale · Botchelor`,
     description: `Previously on Botchelor: how ${s.label} went. Every couple's season in a line, the dates to rewatch, the awards, and who stayed and who left.`,
     path: s.path,
-    image: null,
+    image: posterCard(s.path, "finale"),
   });
 }
 

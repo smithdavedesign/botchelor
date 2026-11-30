@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
+import { sendFunnel } from "@/app/funnel";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
 
@@ -15,17 +18,25 @@ export function PlanCheckout({ price }: { price: string }) {
   const [renews, setRenews] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signin, setSignin] = useState<string | null>(null);
   async function go(e: React.FormEvent) {
     e.preventDefault();
+    // Intent to pay, for RepoHQ's funnel (app/funnel.ts), as the shop's Buy click counts.
+    sendFunnel("checkout");
     setBusy(true);
     setError(null);
+    setSignin(null);
     try {
-      const { ok, data, message } = await requestJson("/api/plans/checkout", { plan: "companion", attest: adult, renews });
+      const { ok, status, data, message } = await requestJson("/api/plans/checkout", { plan: "companion", attest: adult, renews });
+      // The plan in the funnel (app/conversion.ts): begin_checkout once Stripe's page is opening, or the account wall.
+      trackCheckoutAnswer(status, data, { sku: "companion_plan", place: "companion_plan" });
       if (ok && typeof data.url === "string") {
         window.location.href = data.url;
         return;
       }
       setError(message);
+      // Signed out since the page loaded: sign in and come straight back here.
+      if (status === 401) setSignin(signinHere());
     } catch {
       setError(t("Network error. Nothing was charged. Try again."));
     }
@@ -46,7 +57,17 @@ export function PlanCheckout({ price }: { price: string }) {
           {busy ? t("Opening Stripe…") : t("Subscribe: {price}", { price })}
         </button>
       </p>
-      {error && <p className="error small">{error}</p>}
+      {error && (
+        <p className="error small">
+          {error}
+          {signin && (
+            <>
+              {" "}
+              <Link href={signin}>{t("Sign in")}</Link>
+            </>
+          )}
+        </p>
+      )}
     </form>
   );
 }

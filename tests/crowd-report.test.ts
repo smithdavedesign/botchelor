@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { captionFor, pickClip } from "../scripts/clips/daily-clip.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { captionFor, fetchSkip, pickClip } from "../scripts/clips/daily-clip.mjs";
 import { buildReport } from "../scripts/crowd/weekly-report.mjs";
 
 // The house crowd's weekly report and the daily clip's choice (docs/house-crowd.md): both pure.
@@ -47,6 +47,24 @@ describe("the daily clip", () => {
     // A tie goes to the newer (earlier in the feed).
     expect(pickClip([ep("new"), ep("old")])?.id).toBe("new");
   });
+  it("never picks a date with one of our own test characters in it, which the show names when asked", async () => {
+    const feed = [ep("ours", { ending: "second_date", best_line: "Crush it." }), ep("theirs")];
+    expect(pickClip(feed)?.id).toBe("ours");
+    expect(pickClip(feed, { skip: new Set(["ours"]) })?.id).toBe("theirs");
+
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ skip: ["ours"] }));
+    expect(await fetchSkip("https://botchelor.com", "k", ["ours", "theirs"], send as unknown as typeof fetch)).toEqual(new Set(["ours"]));
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe("https://botchelor.com/api/admin/home-clip?episodes=ours,theirs");
+    expect((init?.headers as Record<string, string>)["x-frontier-key"]).toBe("k");
+    // No key, or no answer: nothing left out by the pick (the home page still leaves such a date out when it reads).
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await fetchSkip("https://botchelor.com", null, ["ours"], send as unknown as typeof fetch)).toEqual(new Set());
+    expect(await fetchSkip("https://botchelor.com", "k", ["ours"], (async () => new Response("no", { status: 503 })) as unknown as typeof fetch)).toEqual(new Set());
+    quiet.mockRestore();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("captions the pair, the best line and the link", () => {
     const text = captionFor(ep("e1", { best_line: "Count me down." }), "https://botchelor.com");
     expect(text).toMatch(/^Mira Quell × Otto Fenn: "Count me down\."/);
