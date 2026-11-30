@@ -5,7 +5,7 @@ import type { MinorFlag } from "@/lib/minor-flags";
 import { okJson } from "@/lib/ok-json";
 
 /**
- * People who said they're under 18 in a companion chat (lib/minor-flags.ts): their conversations are already deleted.
+ * People who said they're under 18 in a companion chat (lib/minor-flags.ts): their companion chats are paused, kept.
  * Confirm deletes the account and all its data; Clear lifts the flag. For a signed-in admin account (lib/admin-auth.ts).
  */
 export default function MinorFlagsPanel() {
@@ -47,7 +47,7 @@ export default function MinorFlagsPanel() {
     <section className="card" data-minor-flags>
       <h2>Said they&apos;re under 18</h2>
       <p className="muted small">
-        Someone said they&apos;re under 18 in a companion chat. Their conversations were deleted when they said it and their companion chats are closed.
+        Someone said they&apos;re under 18 in a companion chat. Their companion chats were paused when they said it and stay closed; nothing is deleted yet.
         Confirm deletes the account (or agent) and all its data, as the privacy notice promises; Clear lifts the flag if it was wrong.
       </p>
       <button type="button" className="secondary small" onClick={load}>

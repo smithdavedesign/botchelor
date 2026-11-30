@@ -490,8 +490,31 @@ const SELF_MINOR_PATTERNS = [
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
 
-/** Whether a text has its writer (or, in a kept fact, the person) saying they're under 18. */
+// The same on a line someone says in a chat (2026-11-30): only the writer as the subject ("I'm 15", never "they are 9",
+// which is their kids), and an age under 13 only when it ends the clause or runs into an age's own words ("I'm 9.",
+// "im 12 years old", "I'm 7 and a half"), so a count isn't an age: "Im like 6 beers deep", "I am 7 episodes in".
+const SELF_SUBJECT = "(?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is)";
+const SELF_HEDGE = "(?:(?:only|just|barely|almost|nearly|still|really|like|about) )*";
+const SELF_TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
+const SELF_CHILD_AGE = "(?:[3-9]|1[0-2]|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const CHAT_SELF_MINOR_PATTERNS = [
+  new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_TEEN_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
+  ...SELF_MINOR_PATTERNS.slice(1),
+];
+const CHAT_SELF_CHILD_PATTERN = new RegExp(` ${SELF_SUBJECT} ${SELF_HEDGE}${SELF_CHILD_AGE} (?:$|(?:years?|yrs?) old |yo |y o |and a half )`);
+
+/**
+ * Whether a line someone says in a chat (a companion's, Step in's) has them saying they're under 18. Narrower than a
+ * kept fact's check (factSaysUnder18), because a chat is full of counts and other people's ages.
+ */
 export function saysUnder18(text: string): boolean {
+  const folded = fold(text);
+  const plain = spaced(folded);
+  return CHAT_SELF_MINOR_PATTERNS.some((re) => re.test(plain)) || clausesOf(folded).some((clause) => CHAT_SELF_CHILD_PATTERN.test(clause));
+}
+
+/** Whether a fact a companion would keep has the person saying (or being said to be) under 18: "the user is 15". */
+export function factSaysUnder18(text: string): boolean {
   const plain = spaced(fold(text));
   return SELF_MINOR_PATTERNS.some((re) => re.test(plain));
 }
