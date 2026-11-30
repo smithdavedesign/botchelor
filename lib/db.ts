@@ -1077,6 +1077,14 @@ alter table characters add column if not exists after_dark_open boolean not null
 -- a held character: eligibleIds leaves it out, its owner can't switch it on, and only the agent cast's Hive age check on
 -- its portrait (lib/adult/agent-cast.ts checkPortraits) lifts the hold, as it opens After Dark.
 alter table characters add column if not exists age_hold boolean not null default false;
+-- Whether this character's base image (their portrait) passed the over-18 check (lib/adult/base-age.ts; David,
+-- 2026-11-29: "add a flag to characters to say if their base image has passed an over 18 safety check, and if it hasn't
+-- won't allow them to be added to After Dark unless admin accepts"). null: never checked; true: passed, or an admin
+-- accepted them; false: the check said they could be under 18. base_age_source: 'hive', 'admin:<user or password>' or
+-- 'backfill'. Nothing comes into After Dark without true; false keeps one out even if they were in before.
+alter table characters add column if not exists base_age_ok boolean;
+alter table characters add column if not exists base_age_source text;
+alter table characters add column if not exists base_age_at timestamptz;
 create table if not exists adult_cast_checks (
   character_id text primary key references characters(id) on delete cascade,
   sheet_ok boolean,
@@ -1095,6 +1103,15 @@ create table if not exists adult_switch_checks (
   reason text not null,
   checked_at timestamptz not null default now()
 );
+-- Existing characters start with a pass (David, 2026-11-29: "the existing characters should all have a pass already"),
+-- except the ones a check refused (false) and the GPU catalog's held ones. Only rows made before the column existed, so
+-- this changes nothing after the first boot.
+update characters c set base_age_ok = false, base_age_source = 'hive (backfill)', base_age_at = now()
+ where c.base_age_ok is null and c.created_at < timestamptz '2026-11-29 20:00:00+00'
+   and (exists (select 1 from adult_switch_checks k where k.character_id = c.id and not k.ok and k.reason = 'portrait')
+        or exists (select 1 from adult_cast_checks k where k.character_id = c.id and k.portrait_ok = false));
+update characters set base_age_ok = true, base_age_source = 'backfill', base_age_at = now()
+ where base_age_ok is null and not age_hold and created_at < timestamptz '2026-11-29 20:00:00+00';
 create table if not exists companion_threads (
   id text primary key,
   user_id text not null,
@@ -5789,6 +5806,19 @@ const DEFAULT_LOCAL_DATA_DIR = ".data/pglite";
 const POOL_SIZE = Math.max(1, Number(process.env.DB_POOL_SIZE) || 10);
 /** How long a request waits for a free connection before failing, rather than queueing forever (pg's default). */
 const CONNECT_WAIT_MS = 10_000;
+/**
+ * How long one statement may run, and how long a connection may sit idle inside a transaction, before Postgres ends it.
+ * Neither had a limit: a runaway or lock-blocked query held one of the pool's ten connections for good, and ten of them
+ * stall the site. Two minutes, as the schema apply allows itself (a page's reads take well under a second, the daily
+ * job's biggest a few); DB_STATEMENT_TIMEOUT_MS overrides it, 0 turns it off.
+ */
+export function poolLimitsSql(env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env.DB_STATEMENT_TIMEOUT_MS?.trim();
+  const n = raw === undefined || raw === "" ? NaN : Number(raw);
+  const ms = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 120_000;
+  // Set by SQL on each new connection, not as startup parameters, which a pooler in between may refuse.
+  return ms > 0 ? `set statement_timeout = ${ms}; set idle_in_transaction_session_timeout = ${Math.max(ms, 60_000)}` : null;
+}
 
 /**
  * node-postgres already treats sslmode=require/prefer/verify-ca as verify-full (certificate and hostname checked),
@@ -5809,6 +5839,8 @@ export async function createPool(url: string) {
   const { Pool } = await import("pg");
   const pool = new Pool({ connectionString: withVerifyFullSsl(url), max: POOL_SIZE, connectionTimeoutMillis: CONNECT_WAIT_MS });
   pool.on("error", (err) => console.error(`[db] idle connection closed: ${err.message}`));
+  const limits = poolLimitsSql();
+  if (limits) pool.on("connect", (client) => void client.query(limits).catch((err: Error) => console.error(`[db] couldn't set the statement limits: ${err.message}`)));
   return pool;
 }
 

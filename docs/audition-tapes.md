@@ -51,14 +51,26 @@ arrives ends with its tokens back.
 - The model is paid before that check, so the checker is asked first, about the portrait the take is filmed from,
   before anything is held, charged or queued. Nothing is spent either way:
   - If it can't answer (its Venice key out of credit or over its spend limit, the service down), no take starts: the
-    owner reads "Audition tapes are paused for the moment…" (`check_down`, 503). Found on 2026-11-29, when the house
+    owner reads "Audition tapes are paused for the moment…" (`check_down`, 409). Found on 2026-11-29, when the house
     Venice key was over its limit and a take cost 50¢ and kept nothing.
   - If it doesn't read the portrait as PG, or as an adult, no take starts and the owner is told to give the character
     a new portrait (`portrait_not_pg`, 409). A clip of that same picture wouldn't pass, and nothing is filmed from a
     picture the show's own check turns down.
+- Every refusal is a 4xx. The first version answered `check_down` and a full paid day with a 503 and a job the model
+  wouldn't take with a 502; on production the 503 arrived as the hosting's own 504 page and the panel could only say
+  "Something went wrong" (2026-11-30, [hosting.md](hosting.md) "Answers that don't arrive"). They are a 409, a 429 and
+  a 409 now.
 - One take at a time a character.
 - The clip shows on the character's page to whoever may see the character, and on the casting board while the character
   is auditioning.
+
+**Where the owner finds it.** On their character's page the tape card is one of the owner's tools, and those fold under
+**Manage** so the profile comes first. One line under Manage says it's there: "🎬 Put Vesper on camera → Your first one
+is free.", or "🎬 Vesper's audition tape →" once there's a take. Pressing it opens Manage at the card, and so does any
+link to `#tape` (the "your tape is ready" notification, the audition panel's "Film one"). The line goes while Manage is
+open, and doesn't show when filming is off and there's no take to watch. The first version (2026-11-29) had the card in
+the fold with nothing outside it, and a link to `#tape` landed on a closed fold: found the next day on production, in
+the first browser check of the owner's page.
 
 ## What it costs
 

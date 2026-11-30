@@ -24,6 +24,12 @@ export function tapesOpenTo(env: Env = process.env): "everyone" | "admins" | "no
   return v === "0" || v === "off" ? "nobody" : v === "admins" ? "admins" : "everyone";
 }
 
+/** Whether filming is off for this person: for everyone, or for all but admins. Then there's nothing to offer them. */
+export function tapesOff(admin: boolean, env: Env = process.env): boolean {
+  const open = tapesOpenTo(env);
+  return open === "nobody" || (open === "admins" && !admin);
+}
+
 /** What the model charges for a second of 480p, the size every tape is made at (fal.ai's price, 2026-11-29). */
 export const TAPE_USD_PER_SECOND = 0.05;
 /** What a tape of this length costs at the model. */
@@ -198,10 +204,9 @@ export async function tapeStateFor(db: Db, userId: string, c: Character, env: En
     hasFace(db, c),
     tapeSpent(db),
   ]);
-  const open = tapesOpenTo(env);
   const budget = tapeBudgets("free", env);
   const freeLeft = spent.free.today + tapeCost(10) <= budget.day + 1e-9 && spent.free.month + tapeCost(10) <= budget.month + 1e-9;
-  const off = open === "nobody" || (open === "admins" && !admin);
+  const off = tapesOff(admin, env);
   const views = rows.filter((r) => admin || r.owner_id === userId).slice(0, 12).map(tapeView);
   return {
     blocked: off ? "Audition tapes aren't being filmed right now." : (tapeSheetBlock(c) ?? (face ? null : tapeNeedsFace(c.name))),

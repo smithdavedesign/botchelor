@@ -4,6 +4,7 @@ import { ExtrasInput, normaliseExtras } from "@/lib/extras";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { ORIGINALITY_CHECK_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { originalityWithConcepts } from "@/lib/originality-concept";
+import { loadHouseIds } from "@/lib/our-traffic";
 import { VOICE_MAX } from "@/lib/rules";
 import { ownsCharacter } from "@/lib/souls";
 import { DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
@@ -34,9 +35,13 @@ export const POST = handle(async (req: Request) => {
   const draft = parseBody(Draft, await readJson(req), "invalid_character");
   const db = await getDb();
   const visitor = visitorKey(req.headers);
+  // The show's own checks: an admin, or an agent linked to one (lib/our-traffic.ts loadHouseIds: the cast scripts and the GPU catalog import; David, 2026-11-29: "all these characters ...
+  // into our system today") aren't limited here: 60 an hour held the import to a few characters an hour. The embedding
+  // calls' daily cap still applies to everyone.
   const limited =
-    (visitor !== null && (await overLimit(db, "originality", visitor, ORIGINALITY_CHECK_LIMITS))) ||
-    (await overLimit(db, "originality_user", sess.userId, ORIGINALITY_CHECK_LIMITS));
+    !(await loadHouseIds(db)).includes(sess.userId) &&
+    ((visitor !== null && (await overLimit(db, "originality", visitor, ORIGINALITY_CHECK_LIMITS))) ||
+      (await overLimit(db, "originality_user", sess.userId, ORIGINALITY_CHECK_LIMITS)));
   if (limited) {
     return json({ error: "too_many_checks", message: "That's a lot of originality checks in a short time. Try again in a while." }, 429, sess);
   }

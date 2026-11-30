@@ -117,7 +117,7 @@ Gap: Bunny's failures don't fall back to the bucket (only a 404 does), and the s
 
 ## The database (Neon)
 
-`lib/db.ts`: a pool of 10 (`DB_POOL_SIZE`), 10 s to get a connection, a dropped connection tried once more.
+`lib/db.ts`: a pool of 10 (`DB_POOL_SIZE`), 10 s to get a connection, a dropped connection tried once more. A statement is ended after two minutes and a connection idle inside a transaction after the same (`DB_STATEMENT_TIMEOUT_MS`, 0 = off), so a stuck query frees its connection.
 
 - **What people see:** pages show "This page didn't load ... It's on our side, not anything you did. Trying again
   usually works." (`app/error.tsx`); `/api/health?db=1` answers 503 `{"ok":false,"db":"unreachable"}` and UptimeRobot

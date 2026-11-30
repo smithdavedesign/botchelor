@@ -21,6 +21,9 @@ _2026-11-22. Something in production is down, slow, wrong or spending. Work down
 
 Load both health URLs and the home page; note the time in UTC. Health fine but a page broken is a code problem
 (step 2); a 503 from `?db=1` is the database (step 4); nothing at all is the app or the edge (steps 3 and 5).
+Through botchelor.com that 503 may not arrive as one: on 2026-11-30 another route's 503 reached the browser as
+Cloudflare's own 504 page ([../hosting.md](../hosting.md) "Answers that don't arrive"). So on a 504 from `?db=1` while
+the plain health URL answers, look at the database (step 4) as well.
 
 ## 2. Did a deploy just go live?
 
