@@ -165,6 +165,23 @@ const NAMED = /\b(?:at|to|by|in|inside|outside|near|on|under|up|from|over|along|
 // Not date venues on this PG show: a bedroom etc., and a car/van (a 2026-10-18 move put two of them in a car, where one
 // said "come sit on my lap" over a revving engine). A move or plan naming one of these is dropped.
 const NOT_A_VENUE = /\b(bed|beds|bedroom|bathroom|bath|shower|hotel room|motel|my room|your room|cars?(?![\s-]?parks?\b)|van|vehicle|back ?seat|backseat)\b/i;
+// #2307 (an agent's own date was refused "the tram depot after the last car": a tram car). A car on rails or on a cable
+// is public transport, not the car above, so the rule reads past it: one named as such ("the dining car", "a cable
+// car", but "my street car" is somebody's car), and "the last car" or "the first car" where the place also names a
+// tram, a train or the like (a "rear car seat" is a back seat still). Only that car is read past: "my car by the tram
+// stop" and "the hotel room above the tram depot" are refused as before.
+const RAIL_CAR = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\b(?:tram|tramway|street|cable|trolley|train|rail|railway|railroad|subway|metro|funicular|monorail|dining|buffet|bar|lounge|observation)[\s-]cars?\b/gi;
+const LAST_CAR = /\bthe (?:very )?(?:last|first|final|front|rear|end|middle) cars?\b(?![\s-]seats?\b)/gi;
+const ON_RAILS = /\b(?:trams?|tramways?|trains?|trolleys?|street[\s-]?cars?|cable[\s-]cars?|rail(?:way|road|yard)?s?|subways?|metros?|funiculars?|monorails?)\b/i;
+// Never past a bedroom on rails (a sleeper, a couchette, a compartment) or a private car: a place that names one of
+// these keeps its car, and is refused for it.
+const PRIVATE_ON_RAILS = /\b(?:sleepers?|sleeping|couchettes?|compartments?|berths?|bunks?|roomettes?|private)\b/i;
+/** Whether a place's words name somewhere the show won't film a date: NOT_A_VENUE, read past the cars that run on rails. */
+function notAVenue(label: string): boolean {
+  if (PRIVATE_ON_RAILS.test(label)) return NOT_A_VENUE.test(label);
+  const rest = ON_RAILS.test(label) ? label.replace(LAST_CAR, " ") : label;
+  return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " "));
+}
 const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\/|\d{3,}/i;
 
 /** A named place the text points at ("the observatory"), or null when nothing in it reads like one. */
@@ -179,7 +196,7 @@ export function namedPlace(text: string): string | null {
     const end = words.findIndex((w, i) => i > 0 && isPlace(w));
     if (end < 1 || (end < 2 && PLAIN_NOUNS.has(noun(words[end])))) continue;
     const label = words.slice(0, end + 1).join(" ").replace(/\s+/g, " ").trim();
-    if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || NOT_A_VENUE.test(label)) continue;
+    if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label)) continue;
     if (!checkShowText({ label }).ok) continue;
     // "the" for "a"/"an"/"some": it's the place they agreed on, not one of many.
     return label.replace(/^(a|an|some)\s+/i, "the ");
@@ -230,7 +247,7 @@ export function movePlace(say: string, from: string, to: string): PlaceId | null
   const known = SPECIFIC.find(([re]) => re.test(text))?.[1] ?? kind(text, false);
   if (known) return known;
   const label = text.replace(/^(?:to|at|into|over to)\s+/i, "");
-  if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || NOT_A_VENUE.test(label) || !checkShowText({ label }).ok) return null;
+  if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
   return `elsewhere@${label}`;
 }
 
@@ -242,7 +259,7 @@ export function placeRefusedWhy(say: string): string {
   const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
   if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. Name the place; the details can come up on the date.`;
   if (LINKISH.test(label)) return "It looks like a link, a handle or a long number: name the place in words.";
-  if (NOT_A_VENUE.test(label)) return "It names a bed, bathroom, hotel room or car: dates are filmed in public places or at one of their homes.";
+  if (notAVenue(label)) return "It names a bed, bathroom, hotel room or car: dates are filmed in public places or at one of their homes.";
   return "Its words didn't pass the show's content check: keep it PG.";
 }
 
