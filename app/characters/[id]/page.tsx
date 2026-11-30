@@ -29,7 +29,7 @@ import Pager from "@/app/Pager";
 import { pageHref, pageOf as pageSlice, parsePage } from "@/lib/paging";
 import { portraitPathSql, withPortraits } from "@/lib/assets";
 import JsonLd from "@/app/JsonLd";
-import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription } from "@/lib/seo";
+import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription, ogLocale } from "@/lib/seo";
 import { getDatingProfile } from "@/lib/dating";
 import { hasExtras, moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
@@ -63,6 +63,8 @@ import Reviews from "./Reviews";
 import { reviewableNow, reviewSummary } from "@/lib/reviews";
 import OwnerControls from "./OwnerControls";
 import AuditionPanel from "./AuditionPanel";
+import TapePanel from "./TapePanel";
+import { newestTape, tapeStateFor } from "@/lib/audition-tape-read";
 import { myAudition } from "@/lib/auditions";
 import { showIdeasOn } from "@/lib/show-ideas-switch";
 import { INVITE_COOKIE, inviteFromCookie, invitePath } from "@/lib/casting-invite-shared";
@@ -163,7 +165,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // og:url names the same address. Setting openGraph replaces the root layout's whole, so the site's fields are said
     // again; no images, so ./opengraph-image stays the card, and the title and description still fill og:title and
     // og:description.
-    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: `/characters/${c.id}` },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), url: `/characters/${c.id}` },
     ...(indexable ? {} : { robots: { index: false, follow: true } }),
   };
 }
@@ -381,7 +383,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // Their own After Dark pictures of them, as blurred teasers: the owner's page only.
   const adPhotosP = isOwner && viewerId && !c.house ? afterDarkPhotosOf(c.id, viewerId).catch(() => null) : Promise.resolve(null);
   // Owner only: how the engine reads it on a date (its effective temperament, learned drift included).
-  const playsP = isOwner && !c.house ? loadCharacter(db, id).then((l) => l?.signals ?? null) : Promise.resolve(null);
+  const loadedP = isOwner && !c.house ? loadCharacter(db, id) : Promise.resolve(null);
+  const playsP = loadedP.then((l) => l?.signals ?? null);
+  // Their audition tapes (lib/audition-tape-read.ts): the owner's panel, from the character loaded above (one more round
+  // trip beside the rest), and for anyone who may see the character its newest tape.
+  const tapePanelP = loadedP.then((l) => (l && viewerId ? tapeStateFor(db, viewerId, l).catch(soft("character page: tape panel", null)) : null));
+  const tapeNowP = c.private && !isOwner ? Promise.resolve(null) : newestTape(db, id).catch(soft("character page: tape", null));
   // Owner only: what it's been told to forget.
   const forgottenP = isOwner && !c.house ? loadForgets(db, id).then((f) => describeForgets(db, id, f)) : Promise.resolve(null);
   // Owner only: what it has learned about itself lately (lib/character-lessons.ts), each line forgettable.
@@ -446,6 +453,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     peopleView,
     placesMenu,
     life,
+    tapePanel,
+    tapeNow,
   ] = await Promise.all([
     firstP,
     shownExtrasP,
@@ -489,6 +498,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     theirPeople(db, id, viewerId).catch(() => null),
     isOwner && !c.house && viewerId ? placeMenu(db, viewerId).catch(() => null) : Promise.resolve(null),
     lifeP,
+    tapePanelP,
+    tapeNowP,
   ]);
   const stripPictures = await stripP;
   const datePhotoWall = await datePhotosP;
@@ -747,6 +758,22 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </Link>
         </p>
       )}
+      {/* Their audition tape (lib/audition-tape.ts): the owner films, watches and downloads it; anyone else who may see
+          the character sees the newest one. Nothing loads until it's played. */}
+      {tapePanel ? (
+        <TapePanel id={c.id} initial={tapePanel} />
+      ) : tapeNow ? (
+        <section className="card tape-public" id="tape" aria-labelledby="tape-public-head">
+          <p className="kicker">{t("Audition tape")}</p>
+          <h2 id="tape-public-head">{t("{name} on camera", { name: shortName(c.name) })}</h2>
+          <div className="tape-ready">
+            <video className="tape-video" controls playsInline preload="none" aria-label={t("{name}'s audition tape", { name: c.name })} data-track="tape-play">
+              <source src={tapeNow.url} type="video/mp4" />
+            </video>
+            <p className="small">{`“${tapeNow.line}”`}</p>
+          </div>
+        </section>
+      ) : null}
       {auditionNow && <AuditionPanel id={c.id} name={shortName(c.name)} audition={auditionNow} />}
       {plays && (
         <p className="muted small owner-temperament">

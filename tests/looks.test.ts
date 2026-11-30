@@ -328,6 +328,18 @@ describe("the portrait from the picks", () => {
     const id = (await (await api.createCharacter(validCharacter({ extras: { looks: { gender: "woman" } } }), cookie)).json()).id;
     expect((await draw(id, cookie)).status).toBe(429);
   });
+
+  it("counts every attempt a person makes, refused ones too, and stops them at the hour's ten", async () => {
+    await keys();
+    fakeProviders();
+    hive();
+    const cookie = newUserCookie();
+    const bare = (await (await api.createCharacter(validCharacter(), cookie)).json()).id;
+    for (let i = 0; i < 10; i++) expect((await draw(bare, cookie)).status).toBe(400);
+    const res = await draw(bare, cookie);
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toBe("rate_limited");
+  });
 });
 
 // PRD styles-and-storylines phase 2: the show's pictures are drawn free on Workers AI (the botchelor-images Worker,

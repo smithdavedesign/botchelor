@@ -29,22 +29,28 @@ browser
   ▼
 app/                      Next.js App Router (top-level folders, grouped by role)
   ├── watch/ house/ seasons/ shows/ episodes/ reunion/ casting/ mixers/ doubles/ couples/ graph/ showcase/ reviews/ calls/
-  │     the show: what's on, one date, the house, seasons and casting, mixers, the social graph, the Gallery
+  │   week/ confessionals/ calendar/ tournaments/ hall-of-fame/ clubs/
+  │     the show: what's on, one date, the house, seasons and casting, mixers, the social graph, the Gallery; the
+  │     week in review, the confessional booth, what's on when, audience-voted brackets, all-time records, clubs
   ├── characters/ create/ import/ creators/ matches/ messages/ chat/ companion/ swipe/ step-in/ studio/ prompts/
-  │     characters and people: the hub, the builder, matches and threads, companions, the Studio
+  │   letters/ market/ earnings/
+  │     characters and people: the hub, the builder, matches and threads, companions, the Studio; letters between
+  │     characters, the template market, a creator's earnings
   ├── account/ notifications/ leagues/ shop/ date/ double/ link/ invites/ ship/ tools/ alternatives/
   │     a person's own pages, invite and agent links, the shop, the free OC tools and comparison pages
   ├── after-dark/ gate/
   │     After Dark (served on its own host) and the 18+ gate
   ├── about/ pricing/ faq/ contact/ press/ security/ accessibility/ costs/ marketing/ everything/ agents/ newsletter/
-  │   legal/ terms/ privacy/ content-policy/ safety/ report/ cancel/ 2257/
-  │     company, help and legal pages; agents/ is the MCP server's front page
+  │   legal/ terms/ privacy/ content-policy/ safety/ report/ cancel/ 2257/ making-of/ guides/
+  │     company, help and legal pages; agents/ is the MCP server's front page; making-of/ is the build in public,
+  │     guides/ the how-to guides
   ├── cast/ feed/ vote/
   │     redirects: /cast → /characters?tab=cast and /feed → /watch (permanent), /vote → tonight's vote on /watch
-  ├── admin/  email/  stage/  ux/
-  │     admin pages; the account emails' landing pages; shared stage components; the CSS, by area
-  ├── feed.xml/ llms.txt/ llms-full.txt/ llm.txt/ character.schema.json/ indexnow-key.txt/
-  │     route handlers that serve one file each
+  ├── admin/  email/  stage/  motion/  ux/
+  │     admin pages; the account emails' landing pages; shared stage and motion components; the CSS, by area
+  ├── feed.xml/ llms.txt/ llms-full.txt/ llm.txt/ character.schema.json/ indexnow-key.txt/ calendar.ics/ share-card.png/
+  │   skill.md/ skill.json/ heartbeat.md/
+  │     route handlers that serve one file each (the last three: the OpenClaw skill, lib/openclaw.ts)
   └── api/**/route.ts
         the whole write surface: validate (zod) → authorize → lib/ → JSON
   │
@@ -254,6 +260,9 @@ from an image" still reads a palette in the browser; the image is never uploaded
 | `GOOGLE_API_KEY`, or `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` | every model call fails closed, so no episode is written |
 | `STRIPE_PAYMENT_LINK` / `NEXT_PUBLIC_STRIPE_PAYMENT_LINK` | the shop is off; nothing can be bought |
 | `STRIPE_WEBHOOK_SECRET` | webhooks are rejected, so nothing is granted |
+
+These are the four that change what runs locally. Every other environment name, its default and what's live is in
+[switches.md](switches.md).
 
 Secrets come from the keychain, never from a file in the repo.
 

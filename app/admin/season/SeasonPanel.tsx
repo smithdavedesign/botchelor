@@ -40,7 +40,7 @@ type Candidate = {
   portrait: string | null;
   check_note: string | null;
 };
-type Audition = { character_id: string; name: string; status: "open" | "approved" | "rejected"; votes: number; aired: number; portrait: string | null };
+type Audition = { character_id: string; name: string; status: "open" | "approved" | "rejected"; votes: number; aired: number; portrait: string | null; post_url?: string | null; tape_url?: string | null };
 type View = {
   this_season: { id: string; label: string; format: string; cast: Slot[] };
   next_season: {
@@ -247,6 +247,22 @@ export default function SeasonPanel() {
                 </span>{" "}
                 <span className="badge">{a.status === "open" ? "waiting" : a.status}</span>
               </p>
+              {/* Open casting (lib/casting-prize.ts): the tape to watch before shortlisting, and the post to check it's really up. */}
+              {(a.tape_url || a.post_url) && (
+                <p className="small">
+                  {a.tape_url && (
+                    <a href={a.tape_url} target="_blank" rel="noopener noreferrer">
+                      ▶ Tape
+                    </a>
+                  )}
+                  {a.tape_url && a.post_url ? " · " : ""}
+                  {a.post_url && (
+                    <a href={a.post_url} target="_blank" rel="noopener noreferrer nofollow">
+                      Their post ↗
+                    </a>
+                  )}
+                </p>
+              )}
               <p>
                 <button type="button" className="primary small" disabled={busy !== null || a.status === "approved"} onClick={() => act(`aa-${a.character_id}`, { action: "audition", character_id: a.character_id, verdict: "approved" })}>
                   Approve

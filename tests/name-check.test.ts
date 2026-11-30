@@ -65,3 +65,35 @@ describe("POST /api/characters refuses a name already on the show", () => {
     expect((await api.createCharacter(validCharacter({ name: "Ira Fenn" }), cookie)).status).toBe(201);
   });
 });
+
+// 2026-11-29: the name check looks a name up by the characters_name_lower_idx index, and the free names read only the
+// names holding a spare first name, not every character's.
+describe("nameCheck reads only the names it needs", () => {
+  let t: Awaited<ReturnType<typeof startTestDb>>;
+  beforeAll(async () => {
+    t = await startTestDb();
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it("finds a twin case-blind and trimmed, and offers the same free names as over every name", async () => {
+    const { nameCheck, takenNamesWith } = await import("@/lib/name-check");
+    const { SPARE_FIRST_NAMES, suggestFreeNames } = await import("@/lib/names");
+    const cookie = newUserCookie();
+    // A spare first name already on the show (and one as a whole name) is never offered; an unrelated name changes nothing.
+    for (const name of ["Odalys Brandt", "Thaddeus", "Wren Quill", "Pip Hartley"]) expect((await api.createCharacter(validCharacter({ name }), cookie)).status).toBe(201);
+    const { twin, freeNames } = await nameCheck(t.db, "  wREN quill ");
+    expect(twin?.name).toBe("Wren Quill");
+    expect((await nameCheck(t.db, "\tWREN QUILL  ")).twin?.name).toBe("Wren Quill");
+    const every = new Set((await t.db.query<{ name: string }>(`select lower(trim(name)) as name from characters`)).rows.map((r) => r.name));
+    const free = await freeNames();
+    expect(free).toEqual(suggestFreeNames("Wren Quill", every));
+    expect(free.join(" ")).not.toMatch(/Odalys|Thaddeus/);
+    const read = await takenNamesWith(t.db, SPARE_FIRST_NAMES, { personas: true });
+    expect(read).toContain("odalys brandt");
+    expect(read).toContain("thaddeus");
+    expect(read.has("wren quill") || read.has("pip hartley")).toBe(false);
+    expect(read.size).toBeLessThan(every.size);
+  });
+});

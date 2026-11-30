@@ -79,6 +79,7 @@ import { jobKey, jobUsability, recordJobFailure, recordJobSpend } from "../conne
 import { replicateVoice, voiceFor } from "../voice";
 import { logShotFailures } from "./video-failures";
 import { escapeRegExp } from "../text";
+import { GENERATE_TIMEOUT_MS, readCapped, timeoutSignal, TooLargeError } from "../fetch-limits";
 import { cleanProblems, fixLead, fixNegative, type VideoProblem } from "./video-fix-shared";
 import { assertGenerating } from "../compute";
 
@@ -1178,8 +1179,15 @@ async function venice(key: string, path: string, body: unknown, signal?: AbortSi
   if (path !== "/video/retrieve" && path !== "/video/complete") assertGenerating(); // BOTCHELOR_PAUSE (SEC-5): new jobs only, never their polls
   // What made the media (lib/adult/request-log.ts): not the polls for it, nor letting it go.
   if (path !== "/video/retrieve" && path !== "/video/complete") logRequest(`${VENICE}${path}`, body);
-  return doFetch(`${VENICE}${path}`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+  // Every call has a deadline (lib/fetch-limits.ts): a caller's own, else the time a picture or a voice takes to make.
+  return doFetch(`${VENICE}${path}`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: signal ?? timeoutSignal(GENERATE_TIMEOUT_MS) });
 }
+
+/** A Venice reply's bytes, read no further than `maxBytes` (lib/fetch-limits.ts readCapped); `what` names it in the refusal. */
+const veniceBytes = (res: Response, maxBytes: number, what: string): Promise<Buffer> =>
+  readCapped(res, maxBytes).catch((err: unknown) => {
+    throw err instanceof TooLargeError ? new Error(`Venice's ${what} was too large`) : err;
+  });
 
 /** An answer's body nobody needs, read off and dropped: one left unread holds its connection open (2026-11-22). */
 const drain = (res: Response): Promise<void> => res.text().then(() => undefined, () => undefined);
@@ -1188,8 +1196,8 @@ const drain = (res: Response): Promise<void> => res.text().then(() => undefined,
 async function veniceSpeech(key: string, text: string, voice: string): Promise<ReplicateFile> {
   const res = await venice(key, "/audio/speech", { model: "tts-kokoro", input: text, voice, response_format: "mp3" });
   if (!res.ok) throw await providerError(res, (status, body) => `Venice ${status}: ${body.slice(0, 120)}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_VOICE_BYTES) throw new Error("Venice returned no usable audio");
+  const bytes = await veniceBytes(res, MAX_VOICE_BYTES, "audio");
+  if (!bytes.length) throw new Error("Venice returned no usable audio");
   return { bytes, mime: "audio/mpeg" };
 }
 
@@ -1268,8 +1276,16 @@ export async function drawKeyframe(key: string, prompt: string, images: string[]
   if (!res.ok) throw await providerError(res, (status, text) => `Venice ${status}: ${text.slice(0, 160)}`);
   if (res.headers.get("x-venice-is-content-violation") === "true") throw new Error("Venice flagged the keyframe as against its terms");
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
-  if (type.startsWith("image/")) return { bytes: Buffer.from(await res.arrayBuffer()), mime: type };
-  const b64 = ((await res.json().catch(() => ({}))) as { images?: string[] }).images?.[0];
+  // The picture itself, or JSON carrying it in base64 (about a third larger): either read no further than the cap allows.
+  if (type.startsWith("image/")) return { bytes: await veniceBytes(res, MAX_PICTURE_BYTES, "keyframe"), mime: type };
+  const raw = await veniceBytes(res, Math.ceil(MAX_PICTURE_BYTES * 1.4), "keyframe");
+  const b64 = (() => {
+    try {
+      return (JSON.parse(raw.toString("utf8")) as { images?: string[] }).images?.[0];
+    } catch {
+      return undefined;
+    }
+  })();
   if (!b64) throw new Error("Venice returned no keyframe");
   return { bytes: Buffer.from(b64.replace(/^data:[^,]*,/, ""), "base64"), mime: "image/png" };
 }
@@ -1309,7 +1325,12 @@ export async function retrieveVideo(key: string, model: string, queueId: string)
     let res: Response | null = null;
     try {
       res = await venice(key, "/video/retrieve", { model, queue_id: queueId }, AbortSignal.timeout(RETRIEVE_TIMEOUT_MS));
-      if (res.ok && (res.headers.get("content-type") ?? "").includes("video")) return { state: "ready", bytes: Buffer.from(await res.arrayBuffer()) };
+      if (res.ok && (res.headers.get("content-type") ?? "").includes("video")) {
+        // Read no further than a shot may be: a file past it is a failed shot, not a reason to ask again.
+        const bytes = await readCapped(res, MAX_SHOT_BYTES).catch((err: unknown) => (err instanceof TooLargeError ? null : Promise.reject(err)));
+        if (!bytes) return { state: "failed", reason: "Venice's video was too large", status: 413 };
+        return { state: "ready", bytes };
+      }
       await drain(res);
       if (res.ok) return { state: "making" };
     } catch {
@@ -1357,8 +1378,8 @@ export async function veniceUpscale(key: string, image: Buffer, scale: 2 | 4 = 2
   if (!res.ok) throw await providerError(res, (status, text) => `Venice ${status}: ${text.slice(0, 160)}`);
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
   if (!type.startsWith("image/")) throw new Error("Venice returned no picture");
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_PICTURE_BYTES) throw new Error("Venice returned no usable picture");
+  const bytes = await veniceBytes(res, MAX_PICTURE_BYTES, "picture");
+  if (!bytes.length) throw new Error("Venice returned no usable picture");
   return { bytes, mime: type };
 }
 
@@ -1707,7 +1728,7 @@ async function queueShot(ctx: Pick<ShotContext, "cast" | "venice" | "model" | "b
     // Our voice, so the words are exact and the voice is theirs every time; the model lip-syncs to it.
     const tts = await venice(ctx.venice, "/audio/speech", { model: "tts-kokoro", input: s.text, voice: voiceFor(ctx.cast[s.who === "a" ? 0 : 1]), response_format: "mp3" });
     if (!tts.ok) throw await providerError(tts, (status) => `voice ${status}`);
-    body.audio_url = `data:audio/mpeg;base64,${Buffer.from(await tts.arrayBuffer()).toString("base64")}`;
+    body.audio_url = `data:audio/mpeg;base64,${(await veniceBytes(tts, MAX_VOICE_BYTES, "audio")).toString("base64")}`;
   } else if (!audioIn) {
     body.audio = true;
   }

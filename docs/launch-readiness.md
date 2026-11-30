@@ -42,7 +42,7 @@ review; the money, legal and posting steps that only the owner can do are tracke
 | Sign-in mail | Newsletter sign-ups (any address can be asked to confirm) and notifications using up the day's email, so a password reset or a PIN code never arrives. | Sign-in mail (`ACCOUNT_EMAIL_KINDS` in `lib/email.ts`: resets, recovery confirmations and change notices, After Dark's PIN code) takes its own reserve first, `EMAIL_ACCOUNT_RESERVE` (5) beside `EMAIL_DAILY_CAP`, then any everyday room; everyday mail never takes it. 75 + 15 + 5 = 95, under Resend's free 100 a day. |
 | Kill switch | Everything at once: every chat model call and every picture, video, voice and live-face job start, on the app it's set on (2026-11-28, SEC-5). | `BOTCHELOR_PAUSE=1` (M10; `lib/compute.ts` `assertGenerating`). Polls of jobs already started and moderation checks still run. What else to turn down, per feature, in [runbooks/traffic-spike.md](runbooks/traffic-spike.md). |
 
-The AI Gateway is prepaid, so its balance is the hard ceiling. Keep auto top-up off unless a spend is approved.
+The show's dates run on OpenRouter (`lib/model.ts`, BUILD.md, [frontier.md](frontier.md)), not the Vercel AI Gateway any more: the ceiling is the OpenRouter key's credit limit and its prepaid balance. Keep auto top-up off unless a spend is approved.
 
 ## Report review (`lib/moderation.ts`, `/admin` → Reports)
 

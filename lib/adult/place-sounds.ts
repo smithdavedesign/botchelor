@@ -16,6 +16,7 @@ import { providerError } from "./fallback";
 import { logRequest } from "./request-log";
 import { adultKeys, getAdultSettings } from "./settings";
 import { assertGenerating } from "../compute";
+import { readCapped, timeoutSignal, TooLargeError } from "../fetch-limits";
 
 const VENICE = "https://api.venice.ai/api/v1";
 /** A bed's length: long enough not to be noticed looping, the model's limit is 22 s. */
@@ -43,7 +44,7 @@ async function venice(key: string, path: string, body: unknown): Promise<Respons
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(CALL_MS),
+    signal: timeoutSignal(CALL_MS),
   });
 }
 
@@ -129,8 +130,16 @@ async function collect(db: Db, key: string, row: Row): Promise<PlaceSound> {
     const body = (await res.json().catch(() => ({}))) as { status?: string };
     return body.status && !/PROCESSING|QUEUED|PENDING/i.test(body.status) ? fail(`Venice said ${body.status}`) : { status: "making" };
   }
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_BYTES) return fail("Venice returned no usable audio");
+  // Read as it streams in, no further than MAX_BYTES (lib/fetch-limits.ts): past it the bed is a failure; cut off partway
+  // (the deadline) it's still making, asked again next time.
+  let bytes: Buffer;
+  try {
+    bytes = await readCapped(res, MAX_BYTES);
+  } catch (err) {
+    if (err instanceof TooLargeError) return fail("Venice returned no usable audio");
+    return { status: "making" };
+  }
+  if (!bytes.length) return fail("Venice returned no usable audio");
   const kept = await keepBytes("after-dark", row.id, bytes, type);
   const done = await db.query(
     `update place_sounds set status = 'ready', mime = $2, data = $3, object_key = $4, error = null, updated_at = now() where id = $1 and status = 'making' returning id`,

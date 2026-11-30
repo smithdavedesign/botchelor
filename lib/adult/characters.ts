@@ -54,8 +54,8 @@ export async function isShowsOwn(db: Db, characterId: string): Promise<boolean> 
 /** Everyone who can be in this person's scenes: the house cast, the agent cast that's open, and the characters they've switched on. */
 export async function eligibleIds(db: Db, ownerId: string): Promise<Set<string>> {
   const { rows } = await db.query<{ id: string }>(
-    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id where a.owner_id = $1 and not c.age_hold and ${notDrawnSql("c")}
-     union select c.id from characters c where c.after_dark_open and not c.age_hold and c.visibility <> 'private' and ${notDrawnSql("c")}`,
+    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id where a.owner_id = $1 and not c.age_hold and c.base_age_ok is distinct from false and ${notDrawnSql("c")}
+     union select c.id from characters c where c.after_dark_open and not c.age_hold and c.base_age_ok is distinct from false and c.visibility <> 'private' and ${notDrawnSql("c")}`,
     [ownerId],
   );
   return new Set([...afterDarkHouseIds(), ...rows.map((r) => r.id)]);

@@ -154,6 +154,16 @@ export async function deleteSoul(db: Db, characterId: string): Promise<void> {
 }
 
 /** True if the user owns this non-house character. Soul reads/writes are gated on it. */
+/**
+ * Whether a character is private and `viewer` isn't its owner: what a route that shows a character's own record (its
+ * life, its call face) answers 404 for, as the photos route does. An unknown id isn't "hidden": the route's own lookup
+ * says not found.
+ */
+export async function hiddenCharacter(db: Db, characterId: string, viewer: string | null | undefined): Promise<boolean> {
+  const { rows } = await db.query(`select 1 from characters where id = $1 and visibility = 'private' and owner_id is distinct from $2::text`, [characterId, viewer ?? null]);
+  return rows.length > 0;
+}
+
 export async function ownsCharacter(db: Db, characterId: string, userId: string): Promise<boolean> {
   const { rows } = await db.query<{ n: number }>(
     "select count(*)::int as n from characters where id = $1 and owner_id = $2 and not is_house",

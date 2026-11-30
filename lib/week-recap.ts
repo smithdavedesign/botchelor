@@ -232,6 +232,15 @@ export async function latestWeekRecap(db: Db): Promise<WeekRecap | null> {
   return row ? recapOf(row) : null;
 }
 
+/** Every recap that may still be shown, newest first, for the sitemap (lib/seo.ts contentSitemap): /week/<id> each. */
+export async function listedRecaps(db: Db, limit = 520): Promise<{ id: string; updated_at: string }[]> {
+  const rows = (await db.query<{ id: string; updated_at: Date | string }>(
+    `select r.id, r.updated_at from week_recaps r where ${ALL_STILL_PUBLIC} order by r.id desc limit ${Math.max(1, Math.floor(limit))}`,
+    [REPORT_HIDE_THRESHOLD],
+  )).rows;
+  return rows.map((r) => ({ id: r.id, updated_at: new Date(r.updated_at).toISOString() }));
+}
+
 /** The weeks either side of `id` that have a recap to show: the page's "earlier" and "later" links. */
 export async function recapNeighbours(db: Db, id: string): Promise<{ previous: string | null; next: string | null }> {
   const { rows } = await db.query<{ previous: string | null; next: string | null }>(

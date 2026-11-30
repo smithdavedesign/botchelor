@@ -7,6 +7,7 @@ import { useAction } from "@/app/useAction";
 import VoteCast from "@/app/motion/VoteCast";
 import type { CastingBoard as Board } from "@/lib/auditions";
 import { showCrowd } from "@/lib/crowd-threshold";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The auditions as cards, each with its votes and a vote button (one vote a viewer, moved by voting again). The vote
@@ -15,6 +16,7 @@ import { showCrowd } from "@/lib/crowd-threshold";
  */
 export default function CastingBoard({ board, viewer, insider = false }: { board: Board; viewer: string | null; insider?: boolean }) {
   const { busy, error, run } = useAction();
+  const t = useT();
   const vote = (id: string) => run(() => requestJson("/api/casting", { character_id: id }));
   const counts = showCrowd(board.auditions.reduce((s, a) => s + a.votes, 0), { insider });
   if (!board.auditions.length) {
@@ -32,6 +34,12 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
           const mine = board.my_vote === a.character_id;
           return (
             <li key={a.character_id} className={`card casting-card${mine ? " is-voted" : ""}`}>
+              {/* Their audition tape (lib/audition-tape.ts), the portrait as its poster: nothing loads until it's played. */}
+              {a.tape_url && (
+                <video className="tape-video casting-tape" controls playsInline preload="none" poster={a.portrait ?? undefined} aria-label={t("{name}'s audition tape", { name: a.name })} data-track="casting-tape-play">
+                  <source src={a.tape_url} type="video/mp4" />
+                </video>
+              )}
               <Link href={`/characters/${a.character_id}`} className="casting-face">
                 <Avatar seed={a.character_id} name={a.name} hue={a.hue} size={96} portraitSrc={a.portrait} decorative />
                 <strong>{a.name}</strong>
@@ -44,6 +52,7 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
               <p className="muted small casting-bio">{a.bio}</p>
               <p className="small">
                 {a.status === "approved" && <span className="chip">Shortlisted</span>}{" "}
+                {board.prize && a.status === "approved" && a.tape_url && a.posted && <span className="chip">{t("In the running for the ${usd}", { usd: board.prize.usd })}</span>}{" "}
                 <span className="muted">
                   {counts ? `${a.votes} vote${a.votes === 1 ? "" : "s"} · ` : ""}
                   {a.aired} {a.aired === 1 ? "date" : "dates"} aired

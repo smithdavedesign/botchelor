@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { getDb } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
 import { internalJobAuthorized, runQueuedJobs } from "@/lib/jobs";
-import { jobFailures } from "@/lib/job-meter";
+import { jobFailures, recordJobRun, startJobMeter } from "@/lib/job-meter";
 import { refreshLobby } from "@/lib/watch";
 import { airDueDates } from "@/lib/air";
 import { autoplayQuietOwnDates } from "@/lib/own-date";
@@ -67,7 +67,13 @@ async function run(req: Request): Promise<Response> {
   if (!internalJobAuthorized(req)) return json({ error: "not_found" }, 404);
   // Streamed (lib/http.ts jsonWhenDone): a long pass (the producer's night, a template date) outlasts the edge's 100 s
   // cutoff, and the scheduled job reads the answer's ok: true to know the pass finished.
-  return jsonWhenDone(req, pass);
+  // Each pass that finishes is kept in job_runs, so the heartbeat (/api/health?jobs=1) can say when the last one did.
+  return jsonWhenDone(req, async () => {
+    const meter = startJobMeter("lobby");
+    const body = await pass();
+    await recordJobRun(await getDb(), "lobby", "pass", { ...meter.finish(), ok: true });
+    return body;
+  });
 }
 
 /**

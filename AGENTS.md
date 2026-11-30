@@ -15,7 +15,7 @@ The block above is Next.js's own and `next dev` rewrites it; everything below is
 **Read first:** [BUILD.md](BUILD.md) (run, test, deploy), [docs/architecture.md](docs/architecture.md),
 [docs/hosting.md](docs/hosting.md), [docs/switches.md](docs/switches.md) (every environment name and what's live) and
 [docs/runbooks/](docs/runbooks/) (incident, rollback, restore, key rotation, traffic spikes, provider outages, the Mac
-off, abuse, takedowns, data breaches, payments). Dated sections say when they were true.
+off, abuse, takedowns, data breaches, payments, a full database pool). Dated sections say when they were true.
 
 - **The repo is public.** No key, password, token, cookie or personal data in code, commits, pull requests or issues.
   Keys live in the macOS keychain (`vault/botchelor/<NAME>`, through `~/ai-stack/bin/secrets`) and in DigitalOcean's
@@ -23,6 +23,10 @@ off, abuse, takedowns, data breaches, payments). Dated sections say when they we
 - **Every merge to `main` deploys both apps** (about six minutes) and restarts each one's single instance. Run
   `npm run gate` before a pull request; merge only when every CI check is green (typecheck, four test shards, build,
   e2e). Never force-push, rewrite history or delete a branch; if `main` moved, merge it in.
+- **Merge only in the merge windows:** the first 20 minutes of 01, 05, 09, 13, 17 and 21 UTC, so a day's merges cost a
+  few restarts of the one-instance show. Merge through the Mac's helper `bz-merge-when-green.sh <pr> <head-sha>`
+  (`~/.claude/botchelor-bin/`), run in the background: it waits for all 7 required checks to be green and for the next
+  window, then merges that commit. `BZ_MERGE_NOW=1` merges at once, for an urgent fix only. Never a bare `gh pr merge`.
 - **Tests run with one worker** on a shared Mac (`npx vitest run --maxWorkers=1`). Never run `prettier`: the repo has
   no config for it and it rewraps whole files.
 - **The schema is idempotent SQL in `lib/db.ts`**, applied at startup when it changes. Change production data only

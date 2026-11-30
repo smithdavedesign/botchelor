@@ -76,7 +76,8 @@ describe("BOTCHELOR_PAUSE stops every generation", () => {
       ["lib/studio/pg.ts", 1],
       ["lib/workers-ai.ts", 1],
       ["lib/live-face/musetalk.ts", 1],
-      ["lib/live-face/renderers.ts", 1],
+      // Two job starts: falRun (waits for the job) and falSubmit (queues it for a later collect, lib/audition-tape.ts).
+      ["lib/live-face/renderers.ts", 2],
       ["lib/live-face/simli.ts", 1],
     ];
     for (const [path, n] of starts) expect(readFileSync(path, "utf8").match(/^\s*(if \(.*\) )?assertGenerating\(\);/gm)?.length ?? 0, path).toBe(n);
