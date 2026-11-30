@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { OG_BODY, OG_DISPLAY, OG_NIGHT, OgLetterbox, ogFontOptions } from "@/lib/og-type";
 import { markedImageResponse } from "@/lib/ai-mark";
 import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
-import { approvedPortraitDataUrl } from "@/lib/assets";
+import { portraitJpeg } from "@/lib/date-photo";
 import { getDb } from "@/lib/db";
 import { ENDING_CARD, endingCardAllowed, SHARE_QUESTION, wentWellTitle } from "@/lib/episode-share";
 import { getEpisodeView, type EpisodeView } from "@/lib/game";
@@ -12,6 +12,8 @@ import { siteUrl } from "@/lib/site";
 import { venueName } from "@/lib/venues";
 
 const SIZE = { width: 1200, height: 630 };
+/** A face on the card: its 104 px tile, drawn from a copy twice that. */
+const PORTRAIT = { width: 208, height: 208 };
 const INK = OG_NIGHT.ink;
 const MUTED = OG_NIGHT.soft;
 const PAPER = OG_NIGHT.bg;
@@ -44,8 +46,10 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   const episode = await getEpisodeView(db, id, null);
   if (!episode || episode.hidden) return json({ error: "episode_not_found" }, 404);
   const wentWell = new URL(req.url).searchParams.get("card") === ENDING_CARD && endingCardAllowed(episode);
-  // An OC's approved portrait when it has one, else the gradient tile (a failed read just means the tile).
-  const portraits = await Promise.all(episode.characters.map((c) => approvedPortraitDataUrl(db, c.id).catch(() => null)));
+  // Each face as a small JPEG (lib/date-photo.ts portraitJpeg): the house cast's reviewed portrait, else the newest
+  // approved one, webp included (the rasterizer draws a webp as nothing, so it's turned into a JPEG first). Twice the
+  // tile's size for sharp screens, ~15 KB each, so the card stays well under 300 KB. None, or a failed read: the tile.
+  const portraits = await Promise.all(episode.characters.map((c) => portraitJpeg(db, c.id, PORTRAIT).catch(() => null)));
   const card = new ImageResponse(<EpisodeCard episode={episode} portraits={portraits} wentWell={wentWell} />, { ...SIZE, headers: { "cache-control": CACHE }, ...(await ogFontOptions()) });
   // A card with a generated portrait in it is marked AI-generated, in its PNG's XMP and its headers (lib/ai-mark.ts).
   return portraits.some(Boolean) ? markedImageResponse(card) : card;

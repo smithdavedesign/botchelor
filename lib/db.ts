@@ -6,6 +6,7 @@ import { watchedQueries, withDbLabel, type PoolWatchOptions } from "./db-watch";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "./house";
 import { HOUSE_KITS } from "./house-kits";
 import { isDeployed } from "./deploy";
+import { flushLandingsIfDue } from "./landing-counts";
 import { madeInSql } from "./made-in";
 
 /** The only database surface the app uses: parameterized queries, plus multi-statement DDL. */
@@ -5675,6 +5676,16 @@ create table if not exists payment_events (
   outcome text not null,
   received_at timestamptz not null default now()
 );
+-- Landings counted before any consent (lib/landing-counts.ts): how many page visits came from each source to each
+-- page's route shape on a UTC day. Numbers only: no id, cookie, address, device or country. At most about 500 rows a
+-- day; the rest add up under one ('(more)', '(more)') row.
+create table if not exists landing_counts (
+  day text not null,
+  source text not null,
+  path text not null,
+  n integer not null default 0,
+  primary key (day, source, path)
+);
 `;
 
 /**
@@ -5923,7 +5934,13 @@ function openShared(): Promise<Db> {
 
 export function getDb(): Promise<Db> {
   if (testDb) return Promise.resolve(testDb);
-  return openShared().then(withSeasonCast).then(withSessionVersions).then(withBans);
+  return openShared().then(withSeasonCast).then(withSessionVersions).then(withBans).then(withLandings);
+}
+
+/** The proxy's landing counts (lib/landing-counts.ts) written behind the request, once a minute at most. */
+function withLandings(db: Db): Db {
+  flushLandingsIfDue(db);
+  return db;
 }
 
 /** The live bans every change is checked against (lib/bans.ts), loaded as the session versions are. */
