@@ -15,7 +15,7 @@ import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { activeNudge, alsoSeeing } from "@/lib/between-dates";
 import { loadRelationship, pairKey, viewRelationship } from "@/lib/relationships";
 import { showsCloseness } from "@/lib/relationship-stages";
-import { SHARE_IMAGE, breadcrumbJsonLd, coupleIndexable, fitDescription } from "@/lib/seo";
+import { SHARE_IMAGE, breadcrumbJsonLd, coupleIndexable, fitDescription, ogLocale } from "@/lib/seo";
 import { datesCount, DELETED_OWNER, yesesTail } from "@/lib/rules";
 import { planFromChain } from "@/lib/simulation";
 import { venueName } from "@/lib/venues";
@@ -186,7 +186,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // sitemap), as does a couple short of the sitemap's bar: one date so far, or two machine-made characters.
     ...([ca, cb].some((c) => c.private || c.owner_id === DELETED_OWNER) || !(await worthP) ? { robots: { index: false, follow: true } } : {}),
     // Setting openGraph replaces the root layout's, share card included, so the card is named here (lib/seo.ts).
-    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: `/couples/${lo}/${hi}`, title: `${ca.name} and ${cb.name} on Botchelor`, images: [SHARE_IMAGE] },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), url: `/couples/${lo}/${hi}`, title: `${ca.name} and ${cb.name} on Botchelor`, images: [SHARE_IMAGE] },
   };
 }
 
