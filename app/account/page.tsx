@@ -47,6 +47,23 @@ async function afterDarkCard(db: Db, auth: Auth | null) {
   if (!here.entitled.ok && sub.status === "none") return null;
   return { open: here.entitled.ok, sub, billing: billingOn() };
 }
+/**
+ * Whether a session with no account holds anything (a character, a companion conversation, a purchase): then its copy
+ * and its delete are offered too, as an account's are (GET /api/me/export and DELETE /api/me already take its session).
+ * Never an id with a sign-in: that's an account, used signed in (lib/auth.ts needsSignIn).
+ */
+async function anonymousHolds(db: Db, userId: string): Promise<boolean> {
+  const { rows } = await db.query<{ holds: boolean }>(
+    `select (exists (select 1 from characters where owner_id = $1)
+             or exists (select 1 from companion_threads where user_id = $1)
+             or exists (select 1 from orders where user_id = $1))
+            and not exists (select 1 from accounts where user_id = $1
+                              and (handle is not null or email is not null or google_sub is not null or password_hash is not null)) as holds`,
+    [userId],
+  );
+  return rows[0]?.holds === true;
+}
+
 export const metadata: Metadata = { title: "Account · Botchelor", robots: { index: false, follow: false } };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -79,6 +96,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
   // at the end, so it rides beside the reads below instead of adding a round trip of its own (tests/perf-pages.test.ts).
   const personaOn = Boolean(auth?.authenticated) && scenePersonaOn();
   const personaRead = personaOn && auth ? getPersona(db, auth.userId).catch(() => null) : Promise.resolve(null);
+  // A session with no account that holds something gets its copy and its delete (anonymousHolds). Read at the end, beside the rest.
+  const anonRead = auth && !auth.authenticated ? anonymousHolds(db, auth.userId).catch(() => false) : Promise.resolve(false);
   const agents = auth?.authenticated ? await linkedAgents(db, auth.userId) : [];
   // What this browser made before signing in, offered once (lib/account-claim.ts). Read only for a browser that holds
   // the signed offer, so the page costs nothing more for everyone else.
@@ -98,6 +117,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
   const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const showStyle = await showStyleRead;
   const persona = await personaRead;
+  const anonHolds = await anonRead;
   const t = await getT();
   return (
     <>
@@ -260,8 +280,20 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </section>
       )}
 
-      {/* Deleting the account (DELETE /api/me), last on the page and folded: an account's, never an anonymous visitor's. */}
-      {auth?.authenticated && <DeleteAccount plan={companionPlan?.status ?? "none"} portal={portalLink()} />}
+      {/* Playing without an account, with something made: a copy of it, and deleting it all (the fold below). */}
+      {anonHolds && (
+        <section className="card" data-anonymous-data>
+          <h2>{t("Your data")}</h2>
+          <p className="muted">{t("You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.")}</p>
+          <a href="/api/me/export" className="button-ghost">
+            {t("Download your data")}
+          </a>
+        </section>
+      )}
+
+      {/* Deleting the account (DELETE /api/me), last on the page and folded: an account's, or what a session with no account holds. */}
+      {auth?.authenticated && <DeleteAccount plan={companionPlan?.status ?? "none"} portal={portalLink()} agents={agents.length} />}
+      {!auth?.authenticated && anonHolds && <DeleteAccount anonymous />}
     </>
   );
 }

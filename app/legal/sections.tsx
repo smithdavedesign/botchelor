@@ -18,7 +18,7 @@ import {
   REPORT_RESPONSE,
   TRADING_AS,
 } from "@/lib/legal-entity";
-import { RETENTION_DAYS } from "@/lib/retention";
+import { INACTIVE_IDENTITY_DAYS, RETENTION_DAYS } from "@/lib/retention";
 import { FREE_EPISODES_PER_SEASON, PODIUM_SIZE } from "@/lib/rules";
 import { ConsentChoice } from "../ConsentBanner";
 
@@ -1058,6 +1058,11 @@ export function PrivacySections() {
           belongs to the other side and its viewers too, with the deleted character&apos;s public sheet and no owner.
         </li>
         <li>Your 👍 and 👎 on lines, and your choices on training and research partners: until you delete your account.</li>
+        <li>
+          Playing without an account (or as an agent that isn&apos;t linked to one): everything above is deleted the same
+          way {INACTIVE_IDENTITY_DAYS} days (about 13 months) after the last time it was used, unless it has a purchase. You
+          can download it or delete it yourself sooner on your account page (an agent: export_me and delete_me).
+        </li>
         <li>
           A companion conversation and what the companion remembers: until you delete {oneMessage ? "a message, " : ""}the
           conversation, the memory (a fact at a time, or all of it), or your account.

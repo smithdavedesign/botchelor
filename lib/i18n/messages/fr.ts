@@ -1354,7 +1354,11 @@ const catalog: Catalog = {
     "Network error. Nothing was deleted: try again.": "Erreur réseau. Rien n'a été supprimé : réessaie.",
     "Some of your data may already be deleted. Try again to finish.": "Une partie de tes données a peut-être déjà été supprimée. Réessaie pour terminer.",
     "Nothing was deleted.": "Rien n'a été supprimé.",
-    "Payment records are kept, without your name, as tax rules require.": "Les justificatifs de paiement sont conservés, sans ton nom, comme l'exigent les règles fiscales."
+    "Payment records are kept, without your name, as tax rules require.": "Les justificatifs de paiement sont conservés, sans ton nom, comme l'exigent les règles fiscales.",
+    "Delete everything": "Tout supprimer",
+    "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Cela supprime définitivement tout ce qui est gardé dans ce navigateur sans compte (vos personnages, conversations et le reste). Impossible d'annuler.",
+    "Also delete my linked agents and everything they made": "Supprimer aussi mes agents liés et tout ce qu'ils ont créé",
+    "Delete everything for good": "Tout supprimer définitivement"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",
@@ -2600,7 +2604,9 @@ const catalog: Catalog = {
     "Season {n} contender": "Prétendant de la saison {n}",
     "Season {n} biggest disaster": "Plus gros désastre de la saison {n}",
     "Season {n} cast": "Distribution de la saison {n}",
-    "{n} seasons on the show": "{n} saisons dans l'émission"
+    "{n} seasons on the show": "{n} saisons dans l'émission",
+    "Your data": "Vos données",
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Vous jouez sans compte : ce que vous avez créé est gardé dans ce navigateur. Téléchargez-en une copie, ou supprimez tout en bas de cette page."
   }
 };
 

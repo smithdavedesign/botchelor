@@ -1354,7 +1354,11 @@ const catalog: Catalog = {
     "Network error. Nothing was deleted: try again.": "Error de red. No se borró nada: inténtalo de nuevo.",
     "Some of your data may already be deleted. Try again to finish.": "Puede que parte de tus datos ya se haya borrado. Inténtalo de nuevo para terminar.",
     "Nothing was deleted.": "No se borró nada.",
-    "Payment records are kept, without your name, as tax rules require.": "Los registros de pago se conservan, sin tu nombre, como exigen las normas fiscales."
+    "Payment records are kept, without your name, as tax rules require.": "Los registros de pago se conservan, sin tu nombre, como exigen las normas fiscales.",
+    "Delete everything": "Borrar todo",
+    "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Esto borra para siempre todo lo que se guarda en este navegador sin cuenta (tus personajes, conversaciones y lo demás). No se puede deshacer.",
+    "Also delete my linked agents and everything they made": "Borrar también mis agentes vinculados y todo lo que hicieron",
+    "Delete everything for good": "Borrar todo para siempre"
   },
   "server": {
     "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
@@ -2600,7 +2604,9 @@ const catalog: Catalog = {
     "Season {n} contender": "Aspirante de la temporada {n}",
     "Season {n} biggest disaster": "Mayor desastre de la temporada {n}",
     "Season {n} cast": "Reparto de la temporada {n}",
-    "{n} seasons on the show": "{n} temporadas en el programa"
+    "{n} seasons on the show": "{n} temporadas en el programa",
+    "Your data": "Tus datos",
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Juegas sin cuenta, así que lo que hiciste se guarda en este navegador. Descarga una copia o bórralo todo al pie de esta página."
   }
 };
 

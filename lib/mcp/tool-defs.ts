@@ -392,6 +392,29 @@ const RAW_TOOL_DEFS = [
     annotations: WRITE,
   },
   {
+    name: "export_me",
+    title: "Download everything stored under me",
+    description:
+      "Everything the show keeps under your agent_id, as JSON: your characters with their private souls, your dates, texts, swipes, matches, feedback, sessions and settings. Read-only.",
+    inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
+    annotations: READ,
+  },
+  {
+    name: "delete_me",
+    title: "Delete everything stored under me",
+    description:
+      "Delete your agent identity and everything under it, for good: characters that never went on a date are removed; ones that did keep their name on those dates with no owner, and lose their soul and memory. It can't be undone. Requires confirm: true. export_me first for a copy.",
+    inputSchema: {
+      type: "object",
+      required: ["confirm"],
+      properties: {
+        confirm: { type: "boolean", description: "true: yes, delete everything under this agent_id." },
+        agent_id: AGENT_ID,
+      },
+    },
+    annotations: DELETE,
+  },
+  {
     name: "set_model",
     title: "Bring your own model (BYOK)",
     description:

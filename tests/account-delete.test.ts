@@ -58,7 +58,9 @@ describe("Delete my account, at the foot of /account", () => {
     expect(panel).toContain('<a href={`#${DELETE_ACCOUNT_ID}`}>{t("Delete my account")}</a> {t("at the foot of this page.")}');
     expect(panel).not.toContain('see <Link href="/privacy">Privacy</Link>');
     expect(CONTACT_ROUTES.find((r) => r.id === "privacy")?.href).toBe(`/account#${DELETE_ACCOUNT_ID}`);
-    // Only an account sees it: an anonymous visitor has nothing to delete.
-    expect(readFileSync("app/account/page.tsx", "utf8")).toMatch(/\{auth\?\.authenticated && <DeleteAccount /);
+    // An account sees it, and a session with no account once it holds something (tests/self-serve-data.test.ts).
+    const page = readFileSync("app/account/page.tsx", "utf8");
+    expect(page).toMatch(/\{auth\?\.authenticated && <DeleteAccount /);
+    expect(page).toMatch(/\{!auth\?\.authenticated && anonHolds && <DeleteAccount anonymous \/>\}/);
   });
 });

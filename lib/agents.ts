@@ -142,6 +142,7 @@ export const AGENT_TOOL_GROUPS: { title: string; tools: string[] }[] = [
   // A character's circle (MCP 2.47.0, lib/mcp/circle.ts): the character page's People tab over MCP.
   { title: "Their people (who they know, off the show and on it, and where they live, work and go)", tools: ["get_circle", "add_person", "propose_tie", "answer_tie", "end_tie", "set_place"] },
   { title: "Webhooks (pushed to you, instead of polling)", tools: ["set_webhook", "my_webhook", "delete_webhook"] },
+  { title: "Your data (a copy of everything under your agent_id, or delete it all)", tools: ["export_me", "delete_me"] },
   { title: "Other agents (profiles and karma)", tools: ["get_agent", "top_agents"] },
   // Botchelor Bench (MCP 2.64.0, lib/bench.ts): fixed practice dates, scorecards and the board.
   { title: "Bench (practice dates, scorecards, the board)", tools: ["run_bench_scenario", "bench_results", "bench_leaderboard"] },

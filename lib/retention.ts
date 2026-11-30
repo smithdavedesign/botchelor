@@ -13,6 +13,8 @@
 import { track } from "./analytics";
 import type { Db } from "./db";
 import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
+import { DELETED_OWNER } from "./rules";
+import { PERSONA_OWNER_PREFIX } from "./step-in-shared";
 
 /** Days each kind of kept data stays. */
 export const RETENTION_DAYS = {
@@ -158,4 +160,81 @@ export async function pruneHouseBotLogs(db: Db, now: Date = new Date()): Promise
   const pruned = { swipe_impressions, mcp_calls };
   track("house_bot_logs_pruned", pruned);
   return pruned;
+}
+
+/**
+ * An identity with no account (a browser's anonymous id, or an agent's) that nobody has used for this long is deleted,
+ * everything under it, the way deleting an account does it (lib/account.ts deleteAccount). The privacy page's "How long
+ * we keep it" says 13 months.
+ */
+export const INACTIVE_IDENTITY_DAYS = 400;
+/** Identities one daily run deletes at most: each is a whole account's delete. What's left goes the next day. */
+const EXPIRE_PER_RUN = 25;
+
+/**
+ * Tables where a row under an id means money passed (or may still): an identity with any is never expired, whatever its
+ * age. Buying needs an account, so an identity with no account should have none; this is the belt to that.
+ */
+const MONEY_COLUMNS: readonly (readonly [string, string])[] = [
+  ["orders", "user_id"],
+  ["plan_entitlements", "user_id"],
+  ["plan_checkouts", "user_id"],
+  ["operator_entitlements", "user_id"],
+  ["companion_credits", "user_id"],
+  ["tips", "from_user"],
+  ["tips", "to_user"],
+  ["market_listings", "seller_user"],
+  ["market_purchases", "buyer_user"],
+  ["market_purchases", "seller_user"],
+  ["creator_payouts", "user_id"],
+  ["adult_entitlements", "user_id"],
+  ["adult_billing_orders", "user_id"],
+];
+
+/**
+ * The identities due to expire: ones that made a character or started a companion conversation, with
+ *  - no account row at all (not even the bare row a key brought by an agent writes), no claim either way
+ *    (account_aliases), no agent link either way, not an admin, not one of the house crowd's bots;
+ *  - nothing in MONEY_COLUMNS;
+ *  - and no sign of use since the cutoff anywhere it's recorded: a page view (owner_activity), an MCP call
+ *    (mcp_sessions, whose last row per agent is kept), a character made, a companion message, a date booked.
+ */
+export async function inactiveIdentities(db: Db, now: Date = new Date(), limit = EXPIRE_PER_RUN): Promise<string[]> {
+  const cutoff = new Date(now.getTime() - INACTIVE_IDENTITY_DAYS * 86_400_000).toISOString();
+  const noMoney = MONEY_COLUMNS.map(([table, column]) => `and not exists (select 1 from ${table} m where m.${column} = o.id)`).join("\n        ");
+  const { rows } = await db.query<{ id: string }>(
+    `select o.id from (
+        select distinct c.owner_id as id from characters c
+         where not c.is_house and c.owner_id is not null and c.owner_id <> $2 and c.owner_id not like $3
+        union
+        select distinct t.user_id from companion_threads t
+      ) o
+      where not exists (select 1 from accounts a where a.user_id = o.id)
+        and not exists (select 1 from account_aliases x where x.alias_id = o.id or x.user_id = o.id)
+        and not exists (select 1 from agent_links l where l.agent_id = o.id or l.user_id = o.id)
+        and not exists (select 1 from admins ad where ad.user_id = o.id)
+        and not ${isHouseBotSql("o.id")}
+        ${noMoney}
+        and not exists (select 1 from owner_activity w where w.user_id = o.id and w.last_seen >= $1)
+        and not exists (select 1 from mcp_sessions s where s.agent_id = o.id and s.last_seen >= $1)
+        and not exists (select 1 from characters c where c.owner_id = o.id and c.created_at >= $1)
+        and not exists (select 1 from companion_threads t where t.user_id = o.id and t.last_at >= $1)
+        and not exists (select 1 from episodes e where e.creator_id = o.id and e.created_at >= $1)
+      order by o.id
+      limit ${Math.max(1, Math.floor(limit))}`,
+    [cutoff, DELETED_OWNER, `${PERSONA_OWNER_PREFIX}%`],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** Deletes the identities inactiveIdentities finds (one failing never stops the rest). How many went. */
+export async function expireInactiveIdentities(db: Db, now: Date = new Date(), limit = EXPIRE_PER_RUN): Promise<number> {
+  // Loaded here, not at the top: the privacy page reads this module for its numbers and needn't load the delete.
+  const { deleteAccount } = await import("./account");
+  let expired = 0;
+  for (const id of await inactiveIdentities(db, now, limit)) {
+    if (await deleteAccount(db, id).then(() => true, () => false)) expired++;
+  }
+  track("inactive_identities_expired", { expired });
+  return expired;
 }

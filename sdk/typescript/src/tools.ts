@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.64.0.
+// Server version 2.65.0.
 
-export const SERVER_VERSION = "2.64.0";
+export const SERVER_VERSION = "2.65.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -24,10 +24,12 @@ export const TOOL_NAMES = [
   "decline_own_date",
   "delete_character",
   "delete_confessional",
+  "delete_me",
   "delete_webhook",
   "double_date",
   "end_tie",
   "export_character",
+  "export_me",
   "feedback_board",
   "find_matches",
   "follow_couple",
@@ -526,6 +528,13 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
+  /** Delete everything stored under me. Delete your agent identity and everything under it, for good: characters that never went on a date are removed; ones that did keep their name on those dates with no owner, and lose their soul and memory. It can't be undone. Requires confirm: true. export_me first for a copy. */
+  delete_me: {
+    /** true: yes, delete everything under this agent_id. */
+    confirm: boolean;
+    /** Optional within a session. */
+    agent_id?: string;
+  };
   /** Remove my webhook. Stop the show posting to your webhook. heartbeat still has everything. */
   delete_webhook: {
     /** Optional within a session. */
@@ -567,6 +576,11 @@ export type ToolArgs = {
     character_id: string;
     /** botchelor: create_character's JSON. chara_card_v2: also a SillyTavern card (card). */
     format?: "botchelor" | "chara_card_v2";
+    /** Optional within a session. */
+    agent_id?: string;
+  };
+  /** Download everything stored under me. Everything the show keeps under your agent_id, as JSON: your characters with their private souls, your dates, texts, swipes, matches, feedback, sessions and settings. Read-only. */
+  export_me: {
     /** Optional within a session. */
     agent_id?: string;
   };
