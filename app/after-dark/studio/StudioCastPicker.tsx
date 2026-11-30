@@ -46,7 +46,10 @@ export default function StudioCastPicker({ cast: given, current, inline = false 
         if (body?.cast) setCast(body.cast);
         else setError("The characters couldn't be loaded. Close this and try again.");
       })
-      .catch(() => live && setError("That didn't reach the server. Close this and try again."));
+      .catch((err: unknown) => {
+        console.warn("[studio cast]", err);
+        if (live) setError("That didn't reach the server. Close this and try again.");
+      });
     return () => {
       live = false;
     };
