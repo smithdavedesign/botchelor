@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import { AUDITION_BLOCKS } from "@/lib/audition-words";
@@ -17,6 +18,8 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
   const { busy, error, run } = useAction();
   const url = `/api/characters/${id}/audition`;
   const live = a.status === "open" || a.status === "approved";
+  const [post, setPost] = useState("");
+  const savePost = (value: string | null) => run(() => requestJson(url, { post_url: value }, "PATCH"));
   if (a.on_cast) {
     const until = new Date(a.on_cast.until).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
     return (
@@ -54,6 +57,51 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
             {a.votes} vote{a.votes === 1 ? "" : "s"} so far. The shortlisted auditions with the most votes join the {a.label} cast when the month starts.{" "}
             <Link href="/casting">Share the casting page</Link> to get votes.
           </p>
+          {/* Open casting (lib/casting-prize.ts): the tape, posted in public, is what brings voters; the link says where. */}
+          <div className="audition-post">
+            {a.prize ? (
+              <p className="small">
+                <strong>{t("🏆 ${usd} for the most-voted audition tape.", { usd: a.prize.usd })}</strong>{" "}
+                {t("To be in the running, {name} needs three things: a shortlisting, an audition tape, and the tape posted somewhere public with #BotchelorCasting #contest.", { name })}{" "}
+                <Link href="/casting/rules">{t("The rules")}</Link>
+              </p>
+            ) : (
+              <p className="small">{t("Post {name}'s audition tape somewhere public to get votes, and say where:", { name })}</p>
+            )}
+            <ul className="small audition-steps">
+              <li>
+                {a.has_tape ? t("✓ Tape filmed.") : t("○ No tape yet.")} <Link href="#tape">{a.has_tape ? t("Watch or download it") : t("Film one (the first is free)")}</Link>
+              </li>
+              <li>{a.post_url ? t("✓ Posted.") : t("○ Not posted yet: download the tape, post it, then paste the link to your post here.")}</li>
+            </ul>
+            {a.post_url ? (
+              <p className="small">
+                <a href={a.post_url} rel="noopener noreferrer nofollow" target="_blank">
+                  {t("Your post")}
+                </a>{" "}
+                <button type="button" className="button-ghost small" disabled={busy} onClick={() => savePost(null)}>
+                  {t("Remove the link")}
+                </button>
+              </p>
+            ) : (
+              <form
+                className="audition-post-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (post.trim()) savePost(post.trim());
+                }}
+              >
+                <label className="small" htmlFor="audition-post-url">
+                  {t("Link to your post")}
+                </label>
+                {/* i18n-ok: an example address, not words. */}
+                <input id="audition-post-url" type="url" inputMode="url" placeholder="https://www.tiktok.com/@you/video/…" value={post} onChange={(e) => setPost(e.target.value)} maxLength={500} />
+                <button type="submit" className="button small" disabled={busy || !post.trim()} data-track="audition-post">
+                  {t("Save")}
+                </button>
+              </form>
+            )}
+          </div>
           <p>
             <button type="button" className="button-ghost small" disabled={busy} onClick={() => run(() => requestJson(url, {}, "DELETE"))}>
               Withdraw
@@ -68,6 +116,11 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
               <li key={b}>{t(AUDITION_BLOCKS[b])}</li>
             ))}
           </ul>
+          {a.blocks.includes("dates") && (
+            <p className="small">
+              {t("Or skip the dates: with an audition tape {name} can audition straight away.", { name })} <Link href="#tape">{t("Film one (the first is free)")}</Link>
+            </p>
+          )}
         </>
       ) : (
         <>

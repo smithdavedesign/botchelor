@@ -10,7 +10,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import JsonLd from "@/app/JsonLd";
-import { breadcrumbJsonLd, dateAuthored, DESCRIPTION_MAX, episodeVideosJsonLd, fitDescription, logoJsonLd, type EpisodeVideo } from "@/lib/seo";
+import { breadcrumbJsonLd, dateAuthored, DESCRIPTION_MAX, episodeVideosJsonLd, fitDescription, logoJsonLd, ogLocale, type EpisodeVideo } from "@/lib/seo";
 import { ENDING_CARD, endingCardAllowed, episodeCardPath, pageTitle, SHARE_QUESTION, shareDescription, shareTitle, wentWellTitle } from "@/lib/episode-share";
 import EpisodeNotices from "@/app/Notices";
 import { siteUrl } from "@/lib/site";
@@ -168,7 +168,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
     openGraph: {
       type: "website",
       siteName: "Botchelor",
-      locale: "en_US",
+      locale: ogLocale(),
       url: `/episodes/${id}`,
       title: headline,
       description,

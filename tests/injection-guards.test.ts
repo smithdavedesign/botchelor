@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { talksToCheck } from "@/lib/adult/switch-check";
 import { assembleCharacter, type Character } from "@/lib/character";
 import { deterministicEngine, NEUTRAL_SIGNALS, type CharacterSheet, type DateInput, type SideSetup } from "@/lib/engine";
@@ -8,7 +8,7 @@ import type { ChatMessage, Model } from "@/lib/model";
 import { LEAK_WORDS, quotedPrivate } from "@/lib/private-leak";
 import { narrateEpisode, privateTexts, ShowrunnerError } from "@/lib/showrunner";
 import type { StoredSoul } from "@/lib/souls";
-import { episodeJson } from "./helpers";
+import { episodeJson, startTestDb } from "./helpers";
 
 // Text people write reaches three models whose answers matter: the narrator (given both private souls), the translator
 // (the content filter reads its English) and After Dark's age check (its JSON is the verdict). Each reads that text as
@@ -81,6 +81,14 @@ describe("the recap never airs a private soul (lib/showrunner.ts narrateEpisode)
 });
 
 describe("the translator's English must stand in for the text (lib/language-check.ts)", () => {
+  // The translation budget is counted in the database (lib/language-check.ts takeTranslation).
+  let t: Awaited<ReturnType<typeof startTestDb>>;
+  beforeAll(async () => {
+    t = await startTestDb();
+  });
+  afterAll(async () => {
+    await t.close();
+  });
   const ES = "Una chica de 16 años que todavía va al instituto.";
 
   it("keeps every age, as digits or in words", () => {

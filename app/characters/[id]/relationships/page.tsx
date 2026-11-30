@@ -15,8 +15,8 @@ import { loadCharacterMemory } from "@/lib/memory";
 import { venuePhrase } from "@/lib/venues";
 import MetTake from "./MetTake";
 import { myMatches } from "@/lib/swipes";
-import { isText, loadChain } from "@/lib/text-chain";
-import { dayLabel } from "@/lib/text-chain-shared";
+import { isText, loadChainsFor } from "@/lib/text-chain";
+import { dayLabel, type ChainItem } from "@/lib/text-chain-shared";
 import Pager from "@/app/Pager";
 import { pageHref, pageOf, parsePage } from "@/lib/paging";
 import CharacterName from "@/app/CharacterName";
@@ -110,6 +110,16 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
     const face = metFaces.get(m.id);
     return face && face.owner_id !== DELETED_OWNER && (!face.private || (viewerId !== null && face.owner_id === viewerId));
   });
+  // The latest text with each person, for the pairs whose owner is looking: every chain of this character in one go
+  // (lib/text-chain.ts loadChainsFor, three queries at once), where each pair used to load its own (2026-11-29: a round
+  // trip per relationship and per match, ~70 ms each across the country). Only an owner's view reads a chain, so the
+  // layer is the owner's; nothing is read when the viewer owns none of these pairs.
+  const ownerLayer = { userId: viewerId, owner: true };
+  let chainsP: Promise<Map<string, ChainItem[]>> | null = null;
+  const lastText = async (otherId: string) => {
+    chainsP ??= loadChainsFor(db, id, ownerLayer);
+    return ((await chainsP).get(otherId) ?? []).filter(isText).at(-1) ?? null;
+  };
   const rows = (
     await Promise.all(
       edges.map(async (rel) => {
@@ -121,7 +131,7 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
         if (!other || (!owner && (other.private || other.owner_id === DELETED_OWNER))) return null;
         const view = viewRelationship(rel, { userId: viewerId, owner });
         if (!view) return null;
-        const last = owner ? ((await loadChain(db, id, other.id, { userId: viewerId, owner })).filter(isText).at(-1) ?? null) : null;
+        const last = owner ? await lastText(other.id) : null;
         const end: End = rel.lo === id ? "lo" : "hi";
         const at = [last?.at ?? null, view.last_at].filter((x): x is string => x !== null).sort().at(-1) ?? null;
         return { other, view, owner, last, sentByThem: last !== null && last.who !== end, at, path: `/couples/${rel.lo}/${rel.hi}` };
@@ -133,7 +143,7 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
   const dated = new Set(rows.map((r) => r.other.id));
   const matched = owns(id) && viewerId ? ((await myMatches(db, viewerId, id)) ?? []).filter((m) => !dated.has(m.with.id)) : [];
   for (const m of matched) {
-    const last = (await loadChain(db, id, m.with.id, { userId: viewerId, owner: true })).filter(isText).at(-1) ?? null;
+    const last = await lastText(m.with.id);
     const end: End = id < m.with.id ? "lo" : "hi";
     rows.push({
       other: { id: m.with.id, name: m.with.name, house: m.with.house, hue: m.with.hue, portrait: m.with.portrait, owner_id: null, private: false },

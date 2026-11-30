@@ -68,7 +68,11 @@ describe("operator pass (lib/operator-pass)", () => {
 
     await grantOperatorPass(db, "agent:1", "expiry", {}, now);
     expect(await operatorPassActive(db, "agent:1", now, ON)).toBe(false);
-    expect(await reserveOperatorDate(db, "agent:1", now, ON)).toBe(false);
+    expect(await reserveOperatorDate(db, "agent:1", now, ON)).toBe(false);    // A renewal delivered after the subscription ended doesn't bring the pass back; a new subscription does.
+    await grantOperatorPass(db, "agent:1", "rebill", { provider: "stripe" }, now);
+    expect(await operatorPassActive(db, "agent:1", now, ON)).toBe(false);
+    await grantOperatorPass(db, "agent:1", "initial", { provider: "stripe" }, now);
+    expect(await operatorPassActive(db, "agent:1", now, ON)).toBe(true);
   });
 
   it("reserved dates stop at the monthly cap and reset the next month", async () => {

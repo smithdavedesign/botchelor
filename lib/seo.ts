@@ -29,6 +29,17 @@ import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
+import { OG_LOCALE, type Locale } from "./i18n/locales";
+
+/**
+ * The language every page's title, description and share tags are written in. The body follows the visitor's pick or
+ * browser (lib/i18n/server.ts), but the metadata isn't translated, and a scraper sends neither the bz_lang cookie nor an
+ * Accept-Language that picks another, so the share tags are English and og:locale says so. Each page has one URL for
+ * all eight languages (docs/i18n.md), so there are no hreflang alternates to name: that needs an address per language.
+ */
+export const METADATA_LOCALE: Locale = "en";
+/** og:locale for metadata written in `locale` (METADATA_LOCALE unless a page translates its own). */
+export const ogLocale = (locale: Locale = METADATA_LOCALE): string => OG_LOCALE[locale];
 
 /**
  * The home page's title and description, and the fallback for any page that doesn't set its own. "AI" is in it: it's the
@@ -87,17 +98,20 @@ export function pageMetadata({
   description,
   path,
   image = SHARE_IMAGE,
+  locale = METADATA_LOCALE,
 }: {
   title: string;
   description: string;
   path: string;
   image?: ShareImage | null;
+  /** The language the title and description are written in, when a page translates them (og:locale follows it). */
+  locale?: Locale;
 }): Metadata {
   return {
     title,
     description: fitDescription(description),
     alternates: { canonical: path },
-    openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", url: path, title, description, ...(image ? { images: [image] } : {}) },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: path, title, description, ...(image ? { images: [image] } : {}) },
     // twitter:image follows og:image when it isn't set here (Next fills it in), the page's own card included.
     twitter: { card: "summary_large_image", title, description },
   };
@@ -258,12 +272,23 @@ export async function contentSitemap(db: Db, base: string = siteUrl()): Promise<
   // A lead season's own page while it's this month's or the next's (lib/season-page.ts, docs/season-page.md): it
   // changes every day, and it's where the December clips send people.
   const live = (await liveSeasonPaths(db).catch(() => [])).map((s) => ({ url: `${base}${s.path}`, changeFrequency: "daily" as const, priority: 0.8 }));
+  // The Sunday recaps (lib/week-recap.ts, app/week): /week plays the newest, /week/<id> each one. Indexable pages that no
+  // list named (2026-11-29). Loaded on demand: the recap module pulls in the date renderer, which the sitemap needn't.
+  const recapMod = await import("./week-recap");
+  const recaps = recapMod.weekRecapOn() ? await recapMod.listedRecaps(db).catch(() => []) : [];
+  const weeks = recaps.length
+    ? [
+        { url: `${base}/week`, lastModified: new Date(recaps[0].updated_at), changeFrequency: "weekly" as const, priority: 0.6 },
+        ...recaps.map((r) => ({ url: `${base}/week/${r.id}`, lastModified: new Date(r.updated_at), changeFrequency: "yearly" as const, priority: 0.4 })),
+      ]
+    : [];
   return [
     ...live,
     ...characters.rows.map((r) => ({ url: `${base}/characters/${r.id}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...couples.rows.map((r) => ({ url: `${base}/couples/${r.a}/${r.b}`, ...(r.at ? { lastModified: new Date(r.at) } : {}), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...episodes.rows.map((r) => ({ url: `${base}/episodes/${r.id}`, lastModified: new Date(r.at), changeFrequency: "monthly" as const, priority: 0.6 })),
     ...seasons,
+    ...weeks,
     ...creators.rows.map((r) => ({ url: `${base}/creators/${r.handle}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...ships,
   ];
@@ -317,7 +342,7 @@ export function siteOffers(env: Record<string, string | undefined> = process.env
 }
 
 /**
- * The show as an organization: its logo, its own accounts (`sameAs`, so search engines tie X, Bluesky, TikTok, Discord and GitHub
+ * The show as an organization: its logo, its own accounts (`sameAs`, so search engines tie X, Bluesky, YouTube, Instagram, Threads, TikTok, Discord and GitHub
  * to the brand), the support address once CONTACT_EMAIL is set, and who makes it (lib/company.ts).
  */
 export function organizationJsonLd(base: string = siteUrl(), env: Record<string, string | undefined> = process.env): Record<string, unknown> {

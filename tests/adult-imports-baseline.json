@@ -130,6 +130,10 @@
     "mode",
     "place"
   ],
+  "lib/audition-tape.ts": [
+    "moderation",
+    "settings"
+  ],
   "lib/between-dates.ts": [
     "memory"
   ],

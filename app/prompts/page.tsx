@@ -23,7 +23,7 @@ import {
   tagCounts,
   visibleTags,
 } from "@/lib/prompts-library";
-import { SHARE_IMAGE } from "@/lib/seo";
+import { SHARE_IMAGE, ogLocale } from "@/lib/seo";
 import CopyPrompt from "./CopyPrompt";
 import MyPrompts from "./MyPrompts";
 import { MyPromptsArticle } from "./MyPromptsContext";
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   // gate: kept out of search and the sitemap, links still followed (2026-11-22 audit).
   robots: { index: false, follow: true },
   // Setting openGraph replaces the root layout's, share card included, so the card is named here (lib/seo.ts).
-  openGraph: { type: "website", siteName: "Botchelor", locale: "en_US", title: TITLE, description: DESCRIPTION, url: PATH, images: [SHARE_IMAGE] },
+  openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), title: TITLE, description: DESCRIPTION, url: PATH, images: [SHARE_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 

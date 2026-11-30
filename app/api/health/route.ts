@@ -7,8 +7,8 @@ import { serverErrorSummary } from "@/lib/errors";
 import { openReportSummary } from "@/lib/moderation";
 import { contentReportSummary } from "@/lib/content-reports";
 import { companionReportSummary } from "@/lib/companion-reports";
-import { latestJobRuns, processMemory } from "@/lib/job-meter";
-import { databaseReachable } from "@/lib/public-health";
+import { jobHeartbeat, latestJobRuns, processMemory } from "@/lib/job-meter";
+import { databaseReachable, publicJobHeartbeat } from "@/lib/public-health";
 import { referralsRecently } from "@/lib/crisis";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,8 @@ const STUCK_AFTER_MINUTES = 15;
  * `?db=1` is for the outside uptime monitor (UptimeRobot, every 5 minutes, on both hosts): `{"ok":true,"db":"ok"}`, or
  * 503 `{"ok":false,"db":"unreachable"}` when this server can't reach its database. No secret, nothing else said, and the
  * database is asked at most every 30 s per instance (lib/public-health.ts), so it can't be used to load it.
+ * `?jobs=1`: minutes since the hourly lobby and the daily job last finished well ({ok, lobby_min, daily_min}), read at
+ * most once a minute per instance (lib/public-health.ts), for the Worker that alerts from off the Mac.
  * The system monitor (RepoHQ's collector, hourly) sends the cron secret (Authorization: Bearer $CRON_SECRET): it gets
  * 200 when the app can reach its database, 503 when it can't, and what needs the owner: episodes with open reports,
  * complaints and takedown requests waiting (/report), companion replies reported (lib/companion-reports.ts), dates stuck
@@ -31,6 +33,12 @@ const STUCK_AFTER_MINUTES = 15;
  */
 export const GET = handle(async (req: Request) => {
   if (!internalJobAuthorized(req)) {
+    if (new URL(req.url).searchParams.get("jobs") === "1") {
+      // Minutes since the hourly and daily jobs last finished well (lib/job-meter.ts jobHeartbeat), for the Worker
+      // that alerts from off the Mac when they go quiet.
+      const ages = await publicJobHeartbeat(async () => jobHeartbeat(await getDb())).catch(() => null);
+      return ages ? json({ ok: true, ...ages }) : json({ ok: false }, 503);
+    }
     if (new URL(req.url).searchParams.get("db") === "1") {
       return (await databaseReachable()) ? json({ ok: true, db: "ok" }) : json({ ok: false, db: "unreachable" }, 503);
     }

@@ -9,6 +9,11 @@
  * (lib/season-cast.ts). Auditioning is the owner's consent to what being cast means, said on the button: anyone can
  * take the character on a date for the month at the show's expense, the sheet is locked while it's on, and the owner
  * can withdraw it at any time.
+ *
+ * Open casting (David, 2026-11-29): an audition tape (lib/audition-tape.ts) stands in for the public dates an audition
+ * otherwise needs, since voters then have the tape to judge; the board plays each audition's newest tape; and an owner
+ * can paste the link to where they posted it, which is what puts the audition in the running for a season's prize
+ * (lib/casting-prize.ts).
  */
 import { portraitPathSql } from "./assets";
 import { hasAccount } from "./auth";
@@ -16,7 +21,9 @@ import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
 import { notify } from "./notifications";
 import { pgFlags } from "./pg-public";
+import { tapeUrl } from "./audition-tape-shared";
 import { AUDITION_BLOCKS, AUDITION_MIN_DATES, type AuditionBlock } from "./audition-words";
+import { castingPrize, postUrlOf } from "./casting-prize";
 import { DELETED_OWNER } from "./rules";
 import { forgetLoadedSeasonCast } from "./season-cast";
 import { nextSeasonStart, seasonIdOf, seasonLabel } from "./season-window";
@@ -46,6 +53,8 @@ type Row = {
   extras: CharacterExtras | null;
   portrait: string | null;
   aired: number;
+  /** An audition tape of theirs came through: it stands in for the public dates. */
+  tape: boolean;
 };
 
 /** Aired, public, unhidden dates: what the audience can see of a character. */
@@ -57,7 +66,8 @@ const AIRED_SQL = (alias: string) =>
 const SELECT_ROW = `select c.id, c.owner_id, c.is_house, c.created_via, c.visibility, c.open_to_dates, c.pronouns, c.bio, c.want, c.dealbreaker,
             c.appearance, c.voice, c.traits, c.extras,
             ${portraitPathSql("c")} as portrait,
-            ${AIRED_SQL("c")} as aired
+            ${AIRED_SQL("c")} as aired,
+            exists (select 1 from audition_tapes t where t.character_id = c.id and t.status = 'ready') as tape
        from characters c`;
 
 async function load(db: Db, characterId: string): Promise<Row | null> {
@@ -97,7 +107,7 @@ function blocksOf(c: Row | null, userId: string, signedIn: boolean, theirs: read
   if (!c.open_to_dates) out.push("not_open");
   if (pgFlags(c).length) out.push("pg");
   if (!c.portrait) out.push("portrait");
-  if (c.aired < AUDITION_MIN_DATES) out.push("dates");
+  if (c.aired < AUDITION_MIN_DATES && !c.tape) out.push("dates");
   if (suitors && c.pronouns !== suitors) out.push(suitors === "she/her" ? "suitors_women" : "suitors_men");
   if (theirs.some((a) => a.character_id === c.id && a.status === "rejected")) out.push("rejected");
   else if (theirs.some((a) => a.character_id !== c.id)) out.push("one_each");
@@ -287,17 +297,23 @@ export type AuditionCard = {
   /** Who made it, credited by their creator name when they have one (lib/showcase.ts creator_profiles): its card links their page. */
   creator_handle: string | null;
   creator_name: string | null;
+  /** Their newest audition tape, to play on the card; null when they have none. */
+  tape_url: string | null;
+  /** Their owner pasted where they posted the tape: with a tape and a shortlisting, that is what the prize asks for. */
+  posted: boolean;
 };
-export type CastingBoard = { season_id: string; label: string; closes_at: string; auditions: AuditionCard[]; my_vote: string | null };
+export type CastingBoard = { season_id: string; label: string; closes_at: string; auditions: AuditionCard[]; my_vote: string | null; /** This season's casting prize (lib/casting-prize.ts), or null. */ prize: { usd: number } | null };
 
 /** This season's auditions, most votes first (shortlisted first on a tie), and this viewer's vote. */
 export async function castingBoard(db: Db, viewerId: string | null, now: Date = new Date()): Promise<CastingBoard> {
   const season = auditionSeasonId(now);
-  const { rows } = await db.query<AuditionCard>(
+  const { rows } = await db.query<Omit<AuditionCard, "tape_url"> & { tape_id: string | null }>(
     `select a.character_id, c.name, c.bio, c.avatar_hue as hue,
             ${portraitPathSql("c")} as portrait,
             a.status, (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes,
-            ${AIRED_SQL("c")} as aired, cp.handle as creator_handle, cp.display_name as creator_name
+            ${AIRED_SQL("c")} as aired, cp.handle as creator_handle, cp.display_name as creator_name,
+            (select t.id from audition_tapes t where t.character_id = a.character_id and t.status = 'ready' order by t.ready_at desc nulls last, t.created_at desc limit 1) as tape_id,
+            a.post_url is not null as posted
        from cast_auditions a join characters c on c.id = a.character_id
        left join creator_profiles cp on cp.user_id = a.owner_id and not cp.hidden
       where a.season_id = $1 and a.status in ('open', 'approved') and c.visibility = 'public' and c.owner_id = a.owner_id
@@ -307,7 +323,8 @@ export async function castingBoard(db: Db, viewerId: string | null, now: Date = 
   const mine = viewerId
     ? ((await db.query<{ character_id: string }>(`select character_id from audition_votes where season_id = $1 and voter_id = $2`, [season, viewerId])).rows[0]?.character_id ?? null)
     : null;
-  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions: rows, my_vote: mine };
+  const auditions = rows.map(({ tape_id, ...r }) => ({ ...r, tape_url: tape_id ? tapeUrl(tape_id) : null }));
+  return { season_id: season, label: seasonLabel(season), closes_at: nextSeasonStart(now).toISOString(), auditions, my_vote: mine, prize: castingPrize(season) };
 }
 
 /**
@@ -333,15 +350,22 @@ export type MyAudition = {
   blocks: AuditionBlock[];
   /** On this month's show as a fan pick: the month it's on, and when its sheet unlocks. */
   on_cast: { label: string; until: string } | null;
+  /** Where its owner posted its audition tape, if they said. */
+  post_url: string | null;
+  /** An audition tape of theirs came through. */
+  has_tape: boolean;
+  /** The season's casting prize (lib/casting-prize.ts), or null. */
+  prize: { usd: number } | null;
 };
 
 /** What the owner's audition panel shows for one of their characters. */
 export async function myAudition(db: Db, auth: { userId: string; authenticated: boolean }, characterId: string, now: Date = new Date()): Promise<MyAudition> {
   const season = auditionSeasonId(now);
   const row = (
-    await db.query<{ status: AuditionStatus; votes: number }>(
-      `select a.status, (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes
-         from cast_auditions a where a.season_id = $1 and a.character_id = $2`,
+    await db.query<{ status: AuditionStatus | null; votes: number; post_url: string | null; has_tape: boolean }>(
+      `select a.status, (select count(*)::int from audition_votes v where v.season_id = $1 and v.character_id = c.id) as votes, a.post_url,
+              exists (select 1 from audition_tapes t where t.character_id = c.id and t.status = 'ready') as has_tape
+         from characters c left join cast_auditions a on a.season_id = $1 and a.character_id = c.id where c.id = $2`,
       [season, characterId],
     )
   ).rows[0];
@@ -354,20 +378,48 @@ export async function myAudition(db: Db, auth: { userId: string; authenticated: 
     votes: row?.votes ?? 0,
     blocks: live ? [] : await auditionBlocks(db, auth, characterId, now),
     on_cast: onCast,
+    post_url: live ? (row?.post_url ?? null) : null,
+    has_tape: row?.has_tape ?? false,
+    prize: castingPrize(season),
   };
 }
 
+export type PostResult = { ok: true } | { ok: false; status: number; error: string; message: string };
+
+/**
+ * Says where the owner posted this audition's tape (or, with null, takes that back). Only on an audition still in play,
+ * and only a link to a post on a public place (lib/casting-prize.ts postUrlOf). The link is shown to nobody but the
+ * admins, who check it; the board only says the audition has one.
+ */
+export async function setAuditionPost(db: Db, userId: string, characterId: string, raw: string | null, now: Date = new Date()): Promise<PostResult> {
+  const season = auditionSeasonId(now);
+  let url: string | null = null;
+  if (raw !== null && raw.trim()) {
+    const p = postUrlOf(raw);
+    if (!p.ok) return { ok: false, status: 422, error: "post_refused", message: p.message };
+    url = p.url;
+  }
+  const { rows } = await db.query(
+    `update cast_auditions set post_url = $4, posted_at = case when $4::text is null then null else now() end
+      where season_id = $1 and character_id = $2 and owner_id = $3 and status in ('open', 'approved') returning character_id`,
+    [season, characterId, userId, url],
+  );
+  return rows.length ? { ok: true } : { ok: false, status: 404, error: "not_auditioning", message: "That character isn't auditioning this month." };
+}
+
 /** The admin's queue for a season: every audition still in play, with its votes. */
-export async function listAuditions(db: Db, season: string): Promise<{ character_id: string; name: string; status: AuditionStatus; votes: number; aired: number; portrait: string | null }[]> {
-  const { rows } = await db.query<{ character_id: string; name: string; status: AuditionStatus; votes: number; aired: number; portrait: string | null }>(
+export type AdminAudition = { character_id: string; name: string; status: AuditionStatus; votes: number; aired: number; portrait: string | null; post_url: string | null; tape_url: string | null };
+export async function listAuditions(db: Db, season: string): Promise<AdminAudition[]> {
+  const { rows } = await db.query<Omit<AdminAudition, "tape_url"> & { tape_id: string | null }>(
     `select a.character_id, c.name, a.status,
             (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes,
             ${AIRED_SQL("c")} as aired,
-            ${portraitPathSql("c")} as portrait
+            ${portraitPathSql("c")} as portrait, a.post_url,
+            (select t.id from audition_tapes t where t.character_id = a.character_id and t.status = 'ready' order by t.ready_at desc nulls last, t.created_at desc limit 1) as tape_id
        from cast_auditions a join characters c on c.id = a.character_id
       where a.season_id = $1 and a.status <> 'withdrawn'
       order by (a.status = 'open') desc, votes desc, a.created_at`,
     [season],
   );
-  return rows;
+  return rows.map(({ tape_id, ...r }) => ({ ...r, tape_url: tape_id ? tapeUrl(tape_id) : null }));
 }

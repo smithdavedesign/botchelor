@@ -18,6 +18,7 @@
  * at a time: lib/adult/hive-limit.ts is a circuit breaker that pauses every picture and video after two checks in a row
  * couldn't run, so nothing is drawn (or paid for) that couldn't be checked.
  */
+import { CHECK_TIMEOUT_MS, timeoutSignal } from "../fetch-limits";
 
 /**
  * A check's verdict. On a refusal, `unavailable` says the check couldn't run because Hive didn't answer it (429, 5xx or
@@ -203,6 +204,8 @@ async function hive(key: string, endpoint: string, payload: unknown): Promise<un
         method: "POST",
         headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${key}` },
         body,
+        // Each try gets its own deadline: a timed-out one counts as unreachable and is asked again.
+        signal: timeoutSignal(CHECK_TIMEOUT_MS),
       });
     } catch (err) {
       if (attempt >= HIVE_RETRIES) {
@@ -317,6 +320,7 @@ export async function probeHive(key: string): Promise<ProbeResult> {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${key}` },
       body: JSON.stringify({ input: [{ media_base64: PROBE_PNG }], processing_mode: "sync_with_fallback" }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
     if (res.ok) {
       await res.text().catch(() => "");

@@ -24,7 +24,8 @@ import WeekOfPage, { generateMetadata as weekOfMeta } from "@/app/week/[id]/page
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setObjectStoreForTests, type ObjectStore } from "@/lib/object-store";
 import { weekIdOf, weekWindow } from "@/lib/season-window";
-import { latestWeekRecap, RECAP_MAX_BYTES, RECAP_MAX_DATES, recapNeighbours, recapWeek, weekBest, weekDateOf, weekLabel, weekOfId, weekRecap, weekRecapOn } from "@/lib/week-recap";
+import { contentSitemap } from "@/lib/seo";
+import { latestWeekRecap, listedRecaps, RECAP_MAX_BYTES, RECAP_MAX_DATES, recapNeighbours, recapWeek, weekBest, weekDateOf, weekLabel, weekOfId, weekRecap, weekRecapOn } from "@/lib/week-recap";
 import { api, BASE_URL, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 const KEY = ["owner", "pass", "recap"].join("-");
@@ -312,8 +313,14 @@ describe("only while every date in it is public", () => {
     const b = await date("Ines Rook", { partner: 1 });
     await send(form([a.id, b.id]));
     expect((await file(THIS_WEEK(), "recap.mp4")).status).toBe(200);
+    // Listed for search engines while it's up: /week and its own page.
+    expect((await listedRecaps(t.db)).map((r) => r.id)).toEqual([THIS_WEEK()]);
+    const urls = (await contentSitemap(t.db, "https://example.test")).map((e) => e.url);
+    expect(urls).toEqual(expect.arrayContaining(["https://example.test/week", `https://example.test/week/${THIS_WEEK()}`]));
 
     await t.db.query(`update episodes set visibility = 'private' where id = $1`, [b.id]);
+    expect(await listedRecaps(t.db)).toEqual([]);
+    expect((await contentSitemap(t.db, "https://example.test")).some((e) => e.url.includes("/week"))).toBe(false);
     expect((await file(THIS_WEEK(), "recap.mp4")).status).toBe(404);
     expect((await file(THIS_WEEK(), "poster.jpg")).status).toBe(404);
     expect(await weekRecap(t.db, THIS_WEEK())).toBeNull();

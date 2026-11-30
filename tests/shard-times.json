@@ -10,6 +10,7 @@
  "tests/admin-access.test.ts": 3921,
  "tests/admin-assets.test.ts": 4273,
  "tests/admin-book-date.test.ts": 4560,
+ "tests/admin-job-routes-guard.test.ts": 9000,
  "tests/admin-pages-ux.test.ts": 98,
  "tests/admin-recast.test.ts": 6142,
  "tests/admin-spend.test.ts": 5177,

@@ -11,19 +11,23 @@
  */
 import { Blob as NodeBlob } from "node:buffer";
 import { assertGenerating } from "../compute";
+import { timeoutSignal } from "../fetch-limits";
 
 export const SIMLI_API = "https://api.simli.ai";
 /** Trinity-2: the only version a new account gets. */
 export const SIMLI_FACE_VERSION = "GSA_2.0";
 /** The stream a call asks for: square, the smallest Simli allows, shown in a round frame of 136 px. */
 export const SIMLI_STREAM_PX = 512;
+/** Each call to Simli's API: a face upload and its reframed photo back, or a small reply (a token, a status). */
+export const SIMLI_TIMEOUT_MS = 30_000;
 
 type Fetch = typeof fetch;
 let fetchForTests: Fetch | null = null;
 export function setSimliFetchForTests(f: Fetch | null): void {
   fetchForTests = f;
 }
-const doFetch: Fetch = (input, init) => (fetchForTests ?? fetch)(input, init);
+// Every call carries its own deadline (Node's fetch would otherwise wait up to 300 s).
+const doFetch: Fetch = (input, init) => (fetchForTests ?? fetch)(input, { ...init, signal: init?.signal ?? timeoutSignal(SIMLI_TIMEOUT_MS) });
 
 export class SimliError extends Error {
   constructor(

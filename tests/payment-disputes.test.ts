@@ -157,6 +157,54 @@ describe("a dispute Stripe closes", () => {
   });
 });
 
+describe("a dispute whose handling failed", () => {
+  it("is kept for Stripe's retry: 409 while the claim holds, applied once after it lapses, never alerted twice", async () => {
+    // claimPaymentEvent (lib/payment-disputes.ts): an attempt that threw leaves the event 'received', so a retry in the
+    // next ten minutes waits (409) and one after takes it over. The same case as the plan and pass webhooks'
+    // (tests/companion-plan.test.ts, tests/operator-pass.test.ts), for the main webhook's disputes.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cookie = newUserCookie();
+    const orderId = await buyWith(cookie, "pi_retry");
+    const eventId = evtId();
+    const lost = disputeEvent("closed", "pi_retry", { id: "dp_retry", status: "lost", eventId });
+    // The dispute can't be written: its handling throws.
+    await t.db.query(`create function refuse_dispute() returns trigger language plpgsql as $$ begin raise exception 'dispute failed'; end $$`);
+    await t.db.query(`create trigger refuse_dispute before insert or update on payment_disputes for each row execute function refuse_dispute()`);
+    try {
+      expect((await deliver(lost)).status).toBe(500);
+    } finally {
+      await t.db.query(`drop trigger refuse_dispute on payment_disputes`);
+      await t.db.query(`drop function refuse_dispute()`);
+    }
+    const outcome = async () => (await t.db.query<{ outcome: string }>(`select outcome from payment_events where event_id = $1`, [eventId])).rows[0]?.outcome;
+    expect(await outcome()).toBe("received");
+    expect(sent).toEqual([]);
+
+    // Retried at once (the first attempt could still be running): come back later, nothing applied.
+    expect((await deliver(lost)).status).toBe(409);
+    expect(await dispute("dp_retry")).toBeUndefined();
+    expect(await orderStatus(orderId)).toBe("paid");
+    expect(await packLeft(cookie)).toBe(5);
+    expect(sent).toEqual([]);
+
+    // Retried after the claim lapsed: applied once (refunded as a lost dispute is), alerted once, and marked.
+    await t.db.query(`update payment_events set received_at = now() - interval '11 minutes' where event_id = $1`, [eventId]);
+    expect((await deliver(lost)).status).toBe(200);
+    expect(await dispute("dp_retry")).toMatchObject({ status: "lost", order_id: orderId });
+    expect(await orderStatus(orderId)).toBe("refunded");
+    expect(await packLeft(cookie)).toBe(0);
+    expect(await outcome()).toBe("lost_refunded");
+    expect(sent.map((m) => m.subject)).toEqual([`Dispute lost: $4.00 on order ${orderId} (episode_pack)`]);
+
+    // Done: a fourth delivery changes nothing and sends nothing.
+    expect((await deliver(lost)).status).toBe(200);
+    expect(await t.count("payment_disputes")).toBe(1);
+    expect(await orderStatus(orderId)).toBe("refunded");
+    expect(await outcome()).toBe("lost_refunded");
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe("a disputed tip", () => {
   it("doesn't count toward its creator's earnings while the dispute is open, and does again once it's won", async () => {
     const ON = { MONEY_TIPS: "1", STRIPE_LINK_TIP_3: "https://buy.stripe.com/test_tip3" };
