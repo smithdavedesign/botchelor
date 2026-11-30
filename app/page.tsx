@@ -80,6 +80,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
+import { soft } from "@/lib/soft";
 
 export const dynamic = "force-dynamic";
 /**
@@ -88,7 +89,7 @@ export const dynamic = "force-dynamic";
  * The poster's address names the season, so a kept preview of "/" is fetched again when it changes.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(() => null);
+  const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(soft("home share card", null));
   return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", ...(card ? { image: card } : {}) });
 }
 
