@@ -92,7 +92,8 @@ the tests that import a changed file directly, and the CSS checks when a .css fi
 typecheck, the full suite split over 4 parallel shards, the production build and the e2e journey on every PR and every
 push to main, on GitHub's free runners (the repo is public), with the whole project linted. Merge when every PR check is green, and only in a merge window: every merge deploys
 both apps and restarts the single-instance show, so agents merge through `bz-merge-when-green.sh <pr> <head-sha>` (on
-the Mac, `~/.claude/botchelor-bin/`), which waits for all 7 required checks (typecheck, the 4 test shards, build, e2e)
+the Mac, `~/.claude/botchelor-bin/`), which waits for all 8 required checks (typecheck, the 4 test shards, build, e2e, and `pg-races` from
+`pg-races.yml`: the race suite and a schema upgrade over seeded rows on a real Postgres)
 and then for the first 20 minutes of 01, 05, 09, 13, 17 or 21 UTC. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
 Never a bare `gh pr merge`. A push to main that
 fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job), since it deploys anyway.
