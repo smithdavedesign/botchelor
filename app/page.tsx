@@ -70,6 +70,7 @@ import ThreeWays from "./ThreeWays";
 import StudioStrip from "./StudioStrip";
 import { studioStrip } from "@/lib/studio-strip";
 import { afterDarkDoor } from "./AfterDarkTeaser";
+import { runningSeasonCard } from "./seasons/season-poster";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
@@ -81,7 +82,15 @@ import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" });
+/**
+ * The site's card, or while a season with a lead runs, that season's poster (app/seasons/season-poster.tsx
+ * runningSeasonCard): "/" is the link posted to launch sites, and the generic card said nothing of the season on now.
+ * The poster's address names the season, so a kept preview of "/" is fetched again when it changes.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(() => null);
+  return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", ...(card ? { image: card } : {}) });
+}
 
 /** The house cast on the landing page: a taste (three rows of two); the directory has them all. */
 const HOME_CAST_SHOWN = 6;
