@@ -21,7 +21,7 @@ export const TAPE_MAX_CHARS: Readonly<Record<TapeSeconds, number>> = { 10: 110, 
 /** The shortest line worth filming. */
 export const TAPE_MIN_CHARS = 12;
 
-export type TapeStatus = "making" | "ready" | "failed" | "refused";
+export type TapeStatus = "making" | "ready" | "failed" | "refused" | "removed";
 
 /** One tape as its owner's panel shows it. */
 export type TapeView = {

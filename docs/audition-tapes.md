@@ -92,6 +92,13 @@ A free tape is also limited to two an hour and three a day from one connection. 
 `AUDITION_TAPES=admins` keeps it to admins. An admin reads the spend and the latest takes at
 `GET /api/admin/audition-tapes`.
 
+**Who can watch one, and taking one down.** A public character's tape plays for anyone with its link and is cached an
+hour, no longer. A private character's tape answers 404 to everyone but its owner and the admins, and is never cached
+for anyone else. An admin takes a tape down with `POST /api/admin/audition-tapes { id, action: "remove" }`: it's
+`removed`, its bytes go and its stored file is deleted on the next sweep, and the owner's panel says the show took it
+down. A report on `/report` that names a tape's link (`/api/audition-tape/<id>/tape.mp4`) is tied to it, and deciding
+that report "hidden" on `/admin/reports` takes the tape down the same way.
+
 ## Open casting
 
 - **A tape gets a new character in.** An audition needs three public dates "so voters have something to judge"; with a
@@ -109,12 +116,17 @@ A season can carry a cash prize ([`CASTING_PRIZES`](../lib/casting-prize.ts)). *
 
 - **In the running:** an audition the producers shortlisted, with a tape and a post link, of a character still public
   and still its owner's.
-- **Who wins:** the most votes when voting closes at the season's start; on a tie, the audition entered first.
+- **Which votes count:** only signed-in accounts', one an internet connection a season (each vote keeps the hashed
+  address it came from; of several accounts voting from one, the first counts). Guests can still vote, and their votes
+  help pick the cast, but never the prize: a fresh cookie costs nothing.
+- **Who wins:** the most of those votes when voting closes at the season's start; on a tie, the audition entered first.
 - **Decided once**, when the season's cast is picked ([`lib/season-cast.ts`](../lib/season-cast.ts) `ensureSeasonCast`),
-  and kept in `casting_prizes`. The winner's owner gets a notification that says how to claim it: an email from their
-  account's address within 30 days.
-- **Paying it is David's step.** `GET /api/admin/casting-prize` shows the standings and the result;
-  `POST { season, action: "paid" }` marks it paid.
+  and kept in `casting_prizes`, **held**: nobody is told yet (the house alert webhook says one is waiting).
+- **An admin looks, then releases it.** `GET /api/admin/casting-prize` shows each audition's counted votes, all its
+  votes and how many are guests'. `POST { season, action: "confirm" }` releases the result and notifies the winner's
+  owner how to claim it (an email from their account's address within 30 days); add `character_id` to give it to
+  another audition in the running when the leader's votes don't stand.
+- **Paying it is David's step.** `POST { season, action: "paid" }` marks a confirmed prize paid.
 - **The rules** are written out at [`/casting/rules`](../app/casting/rules/page.tsx): free to enter, no purchase
   helps, adults only, how the winner is chosen and paid, and that no platform sponsors it. They are plain-language
   rules written with care; a lawyer has not read them.

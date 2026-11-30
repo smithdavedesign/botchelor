@@ -1469,6 +1469,10 @@ create table if not exists audition_tapes (
 create index if not exists audition_tapes_character_idx on audition_tapes (character_id, created_at desc);
 create index if not exists audition_tapes_owner_idx on audition_tapes (owner_id, created_at desc);
 create unique index if not exists audition_tapes_one_making on audition_tapes (character_id) where status = 'making';
+-- 'removed': an admin took a ready tape down (lib/audition-tape-read.ts removeTape); its bytes and stored object go.
+-- The list is the whole one: this statement runs again whenever the schema changes.
+alter table audition_tapes drop constraint if exists audition_tapes_status_check;
+alter table audition_tapes add constraint audition_tapes_status_check check (status in ('making', 'ready', 'failed', 'refused', 'removed'));
 -- What tapes have cost, a row a UTC day and pool ('free': the ones the show gives away; 'paid': the ones tokens bought),
 -- held before a tape is made and settled after (lib/audition-tape.ts holdTapeBudget), as date_film_spend is.
 create table if not exists audition_tape_spend (
@@ -3168,6 +3172,9 @@ create table if not exists content_reports (
 );
 create index if not exists content_reports_open_idx on content_reports (status, created_at);
 create index if not exists content_reports_reporter_idx on content_reports (reporter_id);
+-- tape_id: the audition tape a report names (a /api/audition-tape/<id>/ link, as episode_id is for a date's): an admin
+-- deciding it 'hidden' takes the tape down (lib/content-reports.ts decideContentReport).
+alter table content_reports add column if not exists tape_id text;
 -- The After Dark Studio (lib/adult/studio.ts, docs/PRDs/studio.md; David, 2026-10-24). A shoot is one request: its
 -- kind (a shoot of the character alone, a restyle, a recast, a body reference), what was chosen, the model and who ran
 -- it (ours, or the owner's own key), the tokens taken, and the pictures it made (adult_images.shoot_id). adult_identity
@@ -3982,6 +3989,13 @@ create table if not exists casting_prizes (
   decided_at timestamptz not null default now(),
   paid_at timestamptz
 );
+-- Which votes stand for the prize (lib/casting-prize.ts prizeStandings): account, a signed-in account cast it; visitor_key,
+-- the hashed address it came from (lib/limits.ts visitorKey), so an address counts once a season however many accounts
+-- vote from it. Guests' votes still count toward the cast, never the prize. confirmed_at: an admin looked at the decided
+-- result and released it; the winner hears only then, and only a confirmed prize can be marked paid.
+alter table audition_votes add column if not exists account boolean not null default false;
+alter table audition_votes add column if not exists visitor_key text;
+alter table casting_prizes add column if not exists confirmed_at timestamptz;
 -- A season's cast can hold people's characters now: 'fan', an audition that won a place (lib/season-cast.ts). Its owner
 -- can take it off the show mid-season: withdrawn_at, and it's off at once (the row stays, for the record).
 -- The list is the whole one ('lead' and 'suitor' came with The Botchelor, below): this statement runs again whenever the

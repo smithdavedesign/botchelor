@@ -34,6 +34,11 @@ export const LIVE_START_LIMITS = { perHour: 20, perDay: 60 };
 /** Fresh speech tokens one call may ask for (a dropped line coming back): a phone losing signal now and then, not a socket a second. */
 export const LIVE_TOKEN_LIMITS = { perHour: 20, perDay: 60 };
 /**
+ * Fresh speech tokens one person may ask for across all their calls: a call's own cap alone would let someone who starts
+ * call after call open a socket for each. A bad line on every call of a long evening still fits.
+ */
+export const LIVE_PERSON_TOKEN_LIMITS = { perHour: 30, perDay: 100 };
+/**
  * A call that ends this soon with nothing said gives its first minute back: longer than a call may spend connecting
  * (LIVE_CONNECT_MS), so one that timed out connecting is never charged for it.
  */

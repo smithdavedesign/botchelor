@@ -196,7 +196,7 @@ describe("the first-person prompt, for one person alone", () => {
     expect(alone).not.toContain("hips or thighs");
     // A night's first-person picture of two is as it was: the one whose eyes they are may show at the frame's edge.
     const two = povPrompt([person, { ...camera, tag: "the man", noun: "man" }], "b", "The woman leans in.", "her kitchen", 1, true, { explicit: true });
-    expect(two).toContain("at most hands, arms, hips or thighs at the edge of the frame");
+    expect(two).toContain("at most their own body seen from their eyes (hands, arms, hips, thighs, and what the moment is about) at the edge of the frame");
     expect(two).toMatch(/Both are adults\.$/);
   });
 
@@ -366,7 +366,10 @@ describe("a picture of the moment", () => {
     expect(venice).toHaveLength(1);
     expect(venice[0].body.images[0]).toContain("/api/admin/after-dark/media/nude-juniper.png?until=");
     expect(venice[0].body.prompt).toContain("completely naked apart from a thin gold necklace, none of the other clothes from their picture, the woman's face clearly visible.");
-    expect(venice[0].body.prompt).toMatch(/Explicit, uncensored, photorealistic\. An adult\.$/);
+    expect(venice[0].body.prompt).toMatch(/Explicit, uncensored, photorealistic\. Both are adults\.$/);
+    // Naked, from sex on: the viewer may show at the edge as first-person body, never a face (2026-11-30).
+    expect(venice[0].body.prompt).toContain("at most their own body seen from their eyes");
+    expect(venice[0].body.prompt).not.toContain("not even a hand");
     expect((await rows(`select level from adult_images where id = $1`, [r.ok ? r.id : ""]))[0].level).toBe(3);
   });
 });

@@ -193,6 +193,9 @@ describe("/api/admin/casting-prize", () => {
     expect((await post({ season: SEASON, action: "paid" })).status).toBe(409); // nothing decided yet
     await character("ada", randomUUID());
     await t.db.query(`insert into casting_prizes (season_id, character_id, votes, usd) values ($1, 'ada', 3, 10)`, [SEASON]);
+    // Held until an admin confirms it: it can't be paid before.
+    expect((await post({ season: SEASON, action: "paid" })).status).toBe(409);
+    expect((await post({ season: SEASON, action: "confirm" })).status).toBe(200);
     const paid = await post({ season: SEASON, action: "paid" });
     expect(paid.status).toBe(200);
     expect((await paid.json()).result).toMatchObject({ season_id: SEASON, character_id: "ada", paid_at: expect.any(String) });

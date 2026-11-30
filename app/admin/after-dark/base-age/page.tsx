@@ -7,6 +7,7 @@ import { signedInAdmin } from "@/lib/adult/mode";
 import { lockedForCookies } from "@/lib/adult/privacy";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
+import { siteUrl } from "@/lib/site";
 import Decide from "./Decide";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,8 @@ export default async function AdminBaseAgePage() {
         Characters whose portrait hasn&apos;t passed the over-18 check. Nobody goes into After Dark without a pass: accept the ones who clearly look like
         adults, refuse anyone who could be under 18. {waiting.length} waiting.
       </p>
-      <Decide waiting={waiting} />
+      {/* Their profile on the show: After Dark's own host has no character pages for someone who isn't in After Dark yet (David, 2026-11-30: "I can't see this person"). */}
+      <Decide waiting={waiting} show={siteUrl().replace(/\/+$/, "")} />
     </article>
   );
 }

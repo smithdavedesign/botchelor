@@ -57,8 +57,9 @@ Hive only). The show's Workers AI pictures also pass a nudity question first.
   or our endpoint), if its key is set. Never `MODERATION_DEV_OFF`: it's ignored on production anyway.
 - **Over when:** the breaker's probe passes and pictures draw again; the scene notice goes away.
 
-Gap: the calls to Hive, Venice, Sightengine and our endpoint have no timeout, so a provider that hangs (rather than
-erroring) holds each request open until the edge's 100 s cutoff.
+Each call to Hive, Venice, Sightengine and our endpoint gives up after 20 s (`lib/fetch-limits.ts` `CHECK_TIMEOUT_MS`,
+used in `lib/adult/moderation.ts`), so a provider that hangs (rather than erroring) counts as one that can't run and
+doesn't hold the request until the edge's 100 s cutoff.
 
 ## Picture and video providers (Workers AI, fal, Venice, Replicate, Runpod)
 
@@ -104,7 +105,12 @@ where neither is set (`lib/object-store.ts`).
 - **Writes:** if the store fails, the bytes go into the row's own column instead (`keepBytes`), so nothing paid for is
   lost.
 - **Reads:** a missing file is looked for in the bucket, then the row. A store that answers 429, 500 or 503 is tried
-  twice more; any error left (rather than a 404) makes the route answer 500 `internal_error`. Routes that redirect to a signed link still answer (signing
+  twice more; any error left (rather than a 404) makes the route answer 500 `internal_error`. A store that stops
+  answering counts as an error too: each read and delete gives up after 15 s and each write after 60 s, retries
+  included (`lib/object-store.ts` `STORE_TIMEOUT_MS`). A write that fails or times out keeps the file in Postgres
+  (`keepBytes`), so nothing paid for is lost. The home clip's loop and poster are read through the app and kept at
+  Cloudflare's edge for an hour (`docs/hosting.md`, Cache Rules), so a store outage reaches them only as that copy
+  expires; a read that fails there sends a redirect to the store instead. Routes that redirect to a signed link still answer (signing
   is local); the browser then fails at the store.
 - **Cloudflare** proxies `botchelor.com`, `www` and `ad` (`docs/hosting.md`); `media` (Bunny) is DNS only. With
   Cloudflare down, both sites are down. Without its country header, After Dark refuses: "We couldn't tell where you're
@@ -113,7 +119,7 @@ where neither is set (`lib/object-store.ts`).
   reach DigitalOcean directly, but drops the WAF rules and the country header (After Dark closes): David's call.
 - **Over when:** a picture on a character page loads and an After Dark clip plays.
 
-Gap: Bunny's failures don't fall back to the bucket (only a 404 does), and the store calls have no timeout.
+Gap: Bunny's failures don't fall back to the bucket (only a 404 does).
 
 ## The database (Neon)
 

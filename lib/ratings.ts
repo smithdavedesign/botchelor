@@ -32,7 +32,7 @@ export type RateResult = { rated: boolean; counts: RatingCounts };
 
 /**
  * Toggle the viewer's rating of a character in one category. Returns the new state and the fresh counts,
- * `null` if the character doesn't exist, or `"self"` if the viewer owns it (you can't rate your own OC).
+ * `null` if the character doesn't exist (or is private and not the viewer's), or `"self"` if the viewer owns it (you can't rate your own OC).
  */
 export async function rateCharacter(
   db: Db,
@@ -40,12 +40,13 @@ export async function rateCharacter(
   characterId: string,
   category: RatingCategory,
 ): Promise<RateResult | null | "self"> {
-  const { rows } = await db.query<{ owner_id: string | null }>(
-    `select owner_id from characters where id = $1`,
+  const { rows } = await db.query<{ owner_id: string | null; visibility: string | null }>(
+    `select owner_id, visibility from characters where id = $1`,
     [characterId],
   );
   const row = rows[0];
-  if (!row) return null;
+  // A private character isn't there to anyone but its owner (who can't rate their own anyway).
+  if (!row || (row.visibility === "private" && row.owner_id !== userId)) return null;
   if (row.owner_id === userId) return "self";
 
   const removed = (

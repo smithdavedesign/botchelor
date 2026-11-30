@@ -33,7 +33,7 @@ export default function CastingRulesPage() {
   return (
     <article className="legal-page">
       <h1>Casting prize: the rules</h1>
-      <p className="muted">Last updated 29 November 2026.</p>
+      <p className="muted">Last updated 30 November 2026.</p>
       <p>
         Each month, people audition characters they made for the next cast of Botchelor on the <Link href="/casting">casting page</Link>, and
         viewers vote. Some months carry a small cash prize for the audition tape with the most votes. These are its rules. It is run by{" "}
@@ -87,20 +87,24 @@ export default function CastingRulesPage() {
 
       <h2 id="votes">Votes</h2>
       <p>
-        Anyone can vote on the casting page: one vote a viewer a month, which they can move. You can&apos;t vote for your own character. Votes
-        we believe were bought, scripted, or cast by one person through many browsers or accounts don&apos;t count, and an entry that gets
-        votes that way is out.
+        Anyone can vote on the casting page: one vote a viewer a month, which they can move. You can&apos;t vote for your own character. For
+        the prize, only votes from people signed in to a Botchelor account count, and only one vote an internet connection a month: when
+        several accounts vote from the same connection, the first of them counts. Guests&apos; votes still help decide who&apos;s cast, but
+        not who wins the prize, so the vote counts on the casting page can differ from the prize&apos;s. Votes we believe were bought, scripted,
+        or cast by one person through many browsers or accounts don&apos;t count, and an entry that gets votes that way is out.
       </p>
 
       <h2 id="winner">The winner</h2>
       <p>
-        The audition in the running with the most votes when voting closes wins. If two are level, the one that auditioned first wins. This is
-        decided by the votes, not by a draw. If no audition is in the running, no prize is given that month.
+        The audition in the running with the most votes that count for the prize when voting closes wins. If two are level, the one that
+        auditioned first wins. This is decided by the votes, not by a draw. Before anyone is told, we check the votes for the ones that
+        don&apos;t count; if the leader&apos;s lead rests on them, the next audition in the running wins. If no audition is in the running, no
+        prize is given that month.
       </p>
 
       <h2 id="paid">How the prize is paid</h2>
       <ul>
-        <li>The winner gets a notification on Botchelor.</li>
+        <li>The winner gets a notification on Botchelor once we&apos;ve checked the votes, usually within a few days of voting closing.</li>
         <li>
           To claim the prize, write to <Mail /> from your account&apos;s email address within {PRIZE_CLAIM_DAYS} days. A prize not claimed by
           then isn&apos;t given.

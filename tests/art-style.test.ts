@@ -17,7 +17,7 @@ import { startTestDb, validCharacter } from "./helpers";
 
 // One art style per character (PRD styles-and-storylines, phase 2): realistic, anime or 2.5D, read from their looks
 // (lib/art-style.ts). Every picture of them follows it, and After Dark keeps both drawn styles out
-// (tests/after-dark-anime-out.test.ts).
+// (tests/after-dark-any-style.test.ts).
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();

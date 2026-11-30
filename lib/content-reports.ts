@@ -11,6 +11,7 @@
  *  - An admin resolves it, hides the reported date (private to its creator, as the episode report review does) or
  *    dismisses it.
  */
+import { removeTape } from "./audition-tape-read";
 import type { Db } from "./db";
 import { sendAccountEmail } from "./email";
 import { recordServerError } from "./errors";
@@ -62,6 +63,14 @@ export async function reportedEpisode(db: Db, target: string | null): Promise<st
   return rows[0]?.id ?? null;
 }
 
+/** An audition tape id in what was reported: a /api/audition-tape/<id>/ link on any host, when it's one of our tapes. */
+export async function reportedTape(db: Db, target: string | null): Promise<string | null> {
+  const candidate = target?.match(/\/api\/audition-tape\/([A-Za-z0-9_-]{6,80})(?:\/|$|\?)/)?.[1];
+  if (!candidate) return null;
+  const { rows } = await db.query<{ id: string }>("select id from audition_tapes where id = $1", [candidate]);
+  return rows[0]?.id ?? null;
+}
+
 /** Why a report is flagged for the admin, or null: the content filter's reason, or "links" for a pile of them. */
 export function flagFor(input: Pick<NewContentReport, "target" | "details">): string | null {
   const links = (input.details?.match(/https?:\/\//gi) ?? []).length;
@@ -74,12 +83,12 @@ export function flagFor(input: Pick<NewContentReport, "target" | "details">): st
 export async function saveContentReport(db: Db, input: NewContentReport, ctx: ReportContext): Promise<{ id: string; flagged: boolean; urgent: boolean; promise: string }> {
   const id = crypto.randomUUID();
   const flag = flagFor(input);
-  const episodeId = await reportedEpisode(db, input.target);
+  const [episodeId, tapeId] = await Promise.all([reportedEpisode(db, input.target), reportedTape(db, input.target)]);
   const userAgent = ctx.userAgent?.slice(0, USER_AGENT_MAX) || null;
   await db.query(
-    `insert into content_reports (id, reporter_id, account, category, target, episode_id, details, contact_email, user_agent, flagged, flag_reason)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [id, ctx.userId, ctx.account, input.category, input.target, episodeId, input.details, input.email, userAgent, flag !== null, flag],
+    `insert into content_reports (id, reporter_id, account, category, target, episode_id, tape_id, details, contact_email, user_agent, flagged, flag_reason)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [id, ctx.userId, ctx.account, input.category, input.target, episodeId, tapeId, input.details, input.email, userAgent, flag !== null, flag],
   );
   // An urgent report (a minor, an intimate image: 48 hours) is always sent, whatever its user agent says: a person can
   // report from a script or a browser that names itself like our checks (curl), and a missed one costs far more than a
@@ -176,6 +185,8 @@ export type ContentReportRow = {
   category: ContentReportCategory;
   target: string | null;
   episode_id: string | null;
+  /** The audition tape it names, when it names one: 'hidden' takes that tape down. */
+  tape_id: string | null;
   details: string | null;
   contact_email: string | null;
   account: boolean;
@@ -207,7 +218,7 @@ const iso = (v: string | Date | null) => (v ? new Date(v).toISOString() : null);
 /** Reports for the admin: open ones first (urgent first, oldest first), then the latest decided ones. */
 export async function listContentReports(db: Db, status: "open" | "all" = "open"): Promise<ContentReportRow[]> {
   const { rows } = await db.query<Omit<ContentReportRow, "urgent" | "due_at" | "created_at" | "decided_at"> & { created_at: string | Date; decided_at: string | Date | null }>(
-    `select id, created_at, category, target, episode_id, details, contact_email, account, flagged, flag_reason, status, decided_at, note
+    `select id, created_at, category, target, episode_id, tape_id, details, contact_email, account, flagged, flag_reason, status, decided_at, note
        from content_reports
       where $1 = 'all' or status = 'open'
       order by (status = 'open') desc, case when category = any($3) then 0 else 1 end,
@@ -227,17 +238,21 @@ export async function listContentReports(db: Db, status: "open" | "all" = "open"
 export type DecideResult = { ok: true; status: ContentReportStatus } | { ok: false; error: "not_found" | "no_episode" };
 
 /**
- * An admin's decision. 'hidden' also takes the reported date down (private to its creator, nothing deleted), so it needs
- * a report that names one of our dates. A decided report can be decided again (a mistake fixed).
+ * An admin's decision. 'hidden' also takes down what was reported: a date goes private to its creator (nothing deleted),
+ * an audition tape is removed and its file deleted (lib/audition-tape-read.ts removeTape). So it needs a report that names
+ * one of our dates or tapes. A decided report can be decided again (a mistake fixed).
  */
 export async function decideContentReport(db: Db, id: string, decision: ContentReportDecision, by: string, note: string | null): Promise<DecideResult> {
-  const row = (await db.query<{ episode_id: string | null }>("select episode_id from content_reports where id = $1", [id])).rows[0];
+  const row = (await db.query<{ episode_id: string | null; tape_id: string | null }>("select episode_id, tape_id from content_reports where id = $1", [id])).rows[0];
   if (!row) return { ok: false, error: "not_found" };
   if (decision === "hidden") {
-    if (!row.episode_id) return { ok: false, error: "no_episode" };
-    await db.query("update episodes set visibility = 'private' where id = $1", [row.episode_id]);
-    await refreshEpisodePair(db, row.episode_id).catch(() => {});
-    invalidateGraph();
+    if (!row.episode_id && !row.tape_id) return { ok: false, error: "no_episode" };
+    if (row.tape_id) await removeTape(db, row.tape_id, "Taken down by the show after a report.");
+    if (row.episode_id) {
+      await db.query("update episodes set visibility = 'private' where id = $1", [row.episode_id]);
+      await refreshEpisodePair(db, row.episode_id).catch(() => {});
+      invalidateGraph();
+    }
   }
   await db.query(`update content_reports set status = $2, decided_at = now(), decided_by = $3, note = $4 where id = $1`, [id, decision, by, note]);
   return { ok: true, status: decision };

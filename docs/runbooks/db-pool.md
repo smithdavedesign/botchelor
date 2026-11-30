@@ -41,12 +41,23 @@ Neon compute's limit (0.25 CU, about 100 connections, `lib/db.ts`), shared by th
 process, plus each health check's one), the hourly job and the Mac's jobs (the crowd, the nightly backup, scripts). Keep
 the sum of all of them well under that limit. Setting it on an app redeploys that app.
 
-## Statement and idle-in-transaction limits
+## Timeouts that end a statement or a connection
 
-Each pooled connection ends a statement that runs past 2 minutes and a transaction left idle as long
-(`lib/db.ts` `poolLimitsSql`; `DB_STATEMENT_TIMEOUT_MS` changes both, `0` turns them off). A statement they end logs
-`[db] <route> statement timeout after <time>: <the first 120 characters of its SQL>` (`lib/db-watch.ts`; string
-literals hidden, parameters never logged), and a transaction left open logs `idle-in-transaction timeout` in its place
-(`… closed a connection last used by <route>: <SQL>` when the connection was already back in the pool). The route is
-the one to fix: a query that slow holds one of the ten connections the whole time. Idle connections stay in the pool a
-minute (`IDLE_CLOSE_MS`), so a quiet spell doesn't make the next requests open new ones.
+Every pool connection is opened with a statement timeout and an idle-in-transaction timeout (`lib/db.ts`
+`poolLimitsSql`): two minutes each by default, `DB_STATEMENT_TIMEOUT_MS` to change it. They're what stops one stuck
+query from holding a connection for good, so the errors below are a symptom of something slow, not the problem.
+
+| Error in the run log or `server_errors` | What happened | What to do |
+|---|---|---|
+| `canceling statement due to statement timeout` (code 57014) | one query ran past the limit and Postgres ended it; the request failed, the connection went back to the pool | find the route (the `[db]` lines around it name the holders and the longest-held query) and make its query cheaper: an index, a smaller read, fewer rows at once. A lock held by another transaction looks the same: check what else ran at that time |
+| `terminating connection due to idle-in-transaction timeout` (code 25P03) | code opened a transaction and then waited (a fetch, a model call) without finishing it; Postgres closed that connection | code that opens a transaction by hand (`begin` on a connection from `pool.connect()`) does slow work before `commit`: move the outside call before or after the transaction |
+
+Raising `DB_STATEMENT_TIMEOUT_MS` only lets a slow query hold its connection longer. Never set it to `0` in production:
+that turns both limits off, and a query that never ends takes a connection with it until the app restarts. Setting it
+on an app redeploys that app.
+
+When a limit ends a statement, the app logs `[db] <route> statement timeout after <time>: <the first 120 characters of
+its SQL>` (`lib/db-watch.ts`; string literals hidden, parameters never logged); a transaction left open logs
+`idle-in-transaction timeout` in its place (`… closed a connection last used by <route>: <SQL>` when the connection was
+already back in the pool). The route named is the one to fix. Idle connections stay in the pool a minute
+(`IDLE_CLOSE_MS`), so a quiet spell doesn't make the next requests open new ones.

@@ -16,7 +16,7 @@ export const GET = handle(async (req: Request) => {
   return json(await castingBoard(await getDb(), sess.isNew ? null : sess.userId), 200, sess);
 });
 
-/** A vote for one audition: one a viewer a season, moved by voting again. */
+/** A vote for one audition: one a viewer a season, moved by voting again. Guests can vote; the prize counts accounts. */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
   const input = parseBody(VoteInput, await readJson(req), "invalid_vote");
@@ -25,8 +25,9 @@ export const POST = handle(async (req: Request) => {
   if (visitor && (await overLimit(db, "audition_vote", visitor, VOTE_LIMITS))) {
     return json({ error: "too_many_votes", message: "That's a lot of votes from one connection. Try again within the hour." }, 429, sess);
   }
-  const r = await voteAudition(db, sess.userId, input.character_id);
+  // A guest's vote counts toward the cast; only a signed-in account's counts toward the casting prize (lib/casting-prize.ts).
+  const r = await voteAudition(db, sess.userId, input.character_id, new Date(), { account: sess.authenticated, visitorKey: visitor });
   if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
   track("audition_vote", {});
-  return json({ my_vote: r.character_id }, 201, sess);
+  return json({ my_vote: r.character_id, prize_vote: sess.authenticated }, 201, sess);
 });

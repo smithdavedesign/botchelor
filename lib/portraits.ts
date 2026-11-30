@@ -20,25 +20,11 @@ import { placeParts, type PlaceId } from "./venues";
 const PORTRAIT_VERSION = "v5";
 const BACKDROP_VERSION = "v2";
 
-/**
- * Each house character's portrait before the house look, which After Dark still draws them from (lib/adult/media.ts
- * showPortrait): After Dark only draws photographs, so a 2.5D face never becomes its starting point (phase 8's gates).
- * v3 for most; v4 for the three redrawn in photoreal on 2026-11-08 (2026-11-07 audit, item 15) through the admin
- * redraw: Venice in safe mode from their house look, Hive-checked PG, kept in the asset ledger, then committed here.
- */
-const BEFORE_HOUSE_LOOK: Readonly<Record<string, string>> = { "house-nell": "v4", "house-juniper": "v4", "house-sable": "v4" };
+export { HOUSE_PORTRAIT_IDS } from "./house-portrait-ids";
+import { HOUSE_PORTRAIT_IDS, houseLookInAfterDarkOn } from "./house-portrait-ids";
 
-/**
- * The house characters that have a reviewed portrait (all 17 today). Listed explicitly rather than derived
- * from the cast so a character without a committed, reviewed image can never render a broken `<img>`; a new
- * house portrait is added here once its file is reviewed and committed. `tests/portraits.test.ts` keeps this
- * in lock-step with both `lib/house.ts` and the files on disk.
- */
-export const HOUSE_PORTRAIT_IDS: ReadonlySet<string> = new Set([
-  "house-rafe", "house-juniper", "house-dex", "house-marisol", "house-teo", "house-nell", "house-sable",
-  "house-orin", "house-imogen", "house-kaz", "house-wally", "house-perpetua", "house-ines", "house-boaz",
-  "house-lior", "house-vesper", "house-odalys",
-]);
+/** Each house character's photographed portrait before the house look: v3 for most; v4 for the three redrawn in photoreal on 2026-11-08. After Dark drew them from it until 2026-11-30. */
+const BEFORE_HOUSE_LOOK: Readonly<Record<string, string>> = { "house-nell": "v4", "house-juniper": "v4", "house-sable": "v4" };
 
 /** The portrait path for a character, or null when it has none — every visitor OC, so they keep the gradient. */
 export function characterPortrait(characterId: string | null | undefined): string | null {
@@ -53,8 +39,13 @@ export function characterPortrait(characterId: string | null | undefined): strin
 export const showStyleOf = (c: { id: string; extras?: { looks?: { style?: string } | null } | null }): ArtStyle =>
   HOUSE_PORTRAIT_IDS.has(c.id) ? "semi_real" : artStyleOf(c);
 
-/** The face After Dark starts a house character's pictures from: their portrait before the house look, or null. */
+/**
+ * The face After Dark starts a house character's pictures from: their house-look portrait, the same as the show's
+ * (David, 2026-11-30: "Yes, 2.5D house look"; until then their photographed v3/v4 portrait before the house look), or
+ * null. Every picture of them is drawn in 2.5D from it (lib/art-style.ts promptStyleOf).
+ */
 export function afterDarkPortrait(characterId: string | null | undefined): string | null {
+  if (houseLookInAfterDarkOn()) return characterPortrait(characterId);
   return characterId && HOUSE_PORTRAIT_IDS.has(characterId) ? `/cast/${characterId}-${BEFORE_HOUSE_LOOK[characterId] ?? "v3"}.webp` : null;
 }
 

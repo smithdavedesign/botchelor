@@ -223,6 +223,23 @@ describe("an admin's own pictures (David, 2026-10-24: Hive off for admins)", () 
     expect(h.length).toBeGreaterThan(0);
   });
 
+  it("go to Hive when the vision model gives no verdict (Step in's Picture this, 2026-11-30), and stay refused when neither does", async () => {
+    await claimAdmin(t.db, "admin-1");
+    await saveAdultSettings(t.db, { moderation: { admin_checker: "alt" } });
+    let h = hive();
+    alts({ venice: 402 });
+    expect(await checkMedia(t.db, PIC, "image", { owner: "admin-1" })).toMatchObject({ ok: true, nsfw: 0.4 });
+    expect(h.length).toBeGreaterThan(0);
+    // Hive's own refusal stands.
+    hive({ age: "MINOR" });
+    expect((await checkMedia(t.db, PIC, "image", { owner: "admin-1" })).ok).toBe(false);
+    // Neither answers: no verdict, never kept, and both reasons are said.
+    h = hive({ down: true });
+    const v = await checkMedia(t.db, PIC, "image", { owner: "admin-1" });
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.reason).toMatch(/^the check couldn't run \(Venice answered 402\); then/);
+  });
+
   it("draw while Hive is paused, unless set back to the same as everyone's", async () => {
     await claimAdmin(t.db, "admin-1");
     await saveAdultSettings(t.db, { moderation: { admin_checker: "alt" } });
