@@ -97,6 +97,29 @@ describe("the sound of a place", () => {
     expect(await placeSound(t.db, "jazz_bar")).toMatchObject({ status: "none", reason: "today's new places are used up" });
   });
 
+  it("refuses a bed past the size cap as it streams in, without reading it all", async () => {
+    await admin();
+    let pulled = 0;
+    // 9 MB in 64 KB pieces, with no content-length: past the 8 MB cap.
+    const big = () =>
+      new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (pulled >= 144) return c.close();
+          pulled++;
+          c.enqueue(new Uint8Array(64 * 1024));
+        },
+      });
+    setPlaceSoundFetchForTests(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace("https://api.venice.ai/api/v1", "");
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (path === "/audio/queue") return Response.json({ model: body.model, queue_id: "aq-big" });
+      return new Response(big(), { headers: { "content-type": "audio/mpeg" } });
+    });
+    expect(await placeSound(t.db, "jazz_bar")).toEqual({ status: "making" });
+    expect(await placeSound(t.db, "jazz_bar")).toMatchObject({ status: "failed", reason: "Venice returned no usable audio" });
+    expect(pulled).toBeLessThan(144);
+  });
+
   it("keeps why it failed, and doesn't ask again for a while", async () => {
     await admin();
     setPlaceSoundFetchForTests(async () => new Response("Insufficient USD or Diem balance", { status: 402 }));
