@@ -1108,7 +1108,7 @@ export function PrivacySections() {
         <li>Payment records: as long as tax and payment rules require (usually several years).</li>
         <li>
           Backups of the database: our database host keeps restore points for up to 35 days, a copy kept off-site goes
-          after about three weeks, and the copies on the operator&apos;s own computer after about a month. Something
+          after about two weeks, and the copies on the operator&apos;s own computer after about a month. Something
           you delete leaves the backups as they age out, and we restore one only to recover from a failure.
         </li>
         <li>
