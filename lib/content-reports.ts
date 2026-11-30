@@ -20,6 +20,7 @@ import { overLimit } from "./limits";
 import { isOurs } from "./our-traffic";
 import { checkFields } from "./safety";
 import { siteUrl } from "./site";
+import { soft } from "./soft";
 import { invalidateGraph } from "./graph-cache";
 import { refreshEpisodePair } from "./relationships";
 import {
@@ -39,6 +40,14 @@ export const CONTENT_REPORT_LIMITS = { perHour: 5, perDay: 20 };
  * a report is still kept, listed on /admin/reports and counted by the monitor (GET /api/health); it just isn't emailed.
  */
 export const REPORT_EMAIL_LIMITS = { perHour: 20, perDay: 60 };
+/**
+ * Urgent reports (a minor, an intimate image) skip that cap, and agents' identities cost nothing to make, so a script could
+ * send one from a fresh id on every call and use up the alert email for the day. From one address only the first few a day
+ * alert anyone (past that each is still kept and listed, with its deadline); across the site, the first few an hour are
+ * emailed and the rest go to the house webhook only.
+ */
+export const URGENT_REPORTS_PER_ADDRESS = { perHour: 3, perDay: 3 };
+export const URGENT_REPORT_EMAILS = { perHour: 3, perDay: 12 };
 /** More links than this in the details reads as spam: kept, flagged. */
 const SPAM_LINKS = 5;
 const USER_AGENT_MAX = 400;
@@ -51,7 +60,8 @@ export type NewContentReport = {
   details: string | null;
   email: string | null;
 };
-export type ReportContext = { userId: string | null; account: boolean; userAgent: string | null };
+/** `address`: the sender's keyed address hash (lib/limits.ts visitorKey), when known, for URGENT_REPORTS_PER_ADDRESS. */
+export type ReportContext = { userId: string | null; account: boolean; userAgent: string | null; address?: string | null };
 
 /** An episode id in what was reported: a /episodes/<id> link on any host, or a bare id that is one of our dates. */
 export async function reportedEpisode(db: Db, target: string | null): Promise<string | null> {
@@ -94,9 +104,16 @@ export async function saveContentReport(db: Db, input: NewContentReport, ctx: Re
   // report from a script or a browser that names itself like our checks (curl), and a missed one costs far more than a
   // stray alert from our own tests. Inside the house alerts' own email reserve (lib/email.ts). Everyday reports from
   // our own checks email no one, and past the site's report-email limit an everyday report waits on the list.
+  // Past URGENT_REPORTS_PER_ADDRESS an urgent one alerts nobody, and past URGENT_REPORT_EMAILS it reaches the webhook only.
   const urgent = isUrgent(input.category);
-  if (urgent || !isOurs(null, userAgent)) {
-    const held = !urgent && (await overLimit(db, "content_report_email", "all", REPORT_EMAIL_LIMITS).catch(() => false));
+  if (urgent) {
+    const quiet = ctx.address ? await overLimit(db, "urgent_report_address", ctx.address, URGENT_REPORTS_PER_ADDRESS).catch(soft("urgent_report_address", false)) : false;
+    if (!quiet) {
+      const email = !(await overLimit(db, "urgent_report_email", "all", URGENT_REPORT_EMAILS).catch(soft("urgent_report_email", false)));
+      await alertAdmins(db, { id, ...input, flag }, process.env, fetch, { email }).catch(() => {});
+    }
+  } else if (!isOurs(null, userAgent)) {
+    const held = await overLimit(db, "content_report_email", "all", REPORT_EMAIL_LIMITS).catch(() => false);
     if (!held) await alertAdmins(db, { id, ...input, flag }).catch(() => {});
   }
   return { id, flagged: flag !== null, urgent, promise: responsePromise(input.category) };
@@ -127,10 +144,13 @@ export async function alertAdmins(
   r: NewContentReport & { id: string; flag: string | null },
   env: Record<string, string | undefined> = process.env,
   doFetch: typeof fetch = fetch,
+  o: { email?: boolean } = {},
 ): Promise<{ emailed: number; posted: boolean }> {
-  const emailed = await emailAdmins(db, r, env).catch(() => 0);
+  // email: false, an urgent report past URGENT_REPORT_EMAILS: the webhook only (earlier ones this hour were emailed).
+  const email = o.email !== false;
+  const emailed = email ? await emailAdmins(db, r, env).catch(() => 0) : 0;
   const posted = await postAlert(r, env, doFetch);
-  if (!emailed && !posted) {
+  if (email && !emailed && !posted) {
     await recordServerError("report_alert", "/api/report", `report ${r.id} (${r.category}) reached nobody: no email sent, no webhook`, db);
   }
   return { emailed, posted };

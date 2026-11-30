@@ -5,6 +5,8 @@
  * first: the most liked, then the newest.
  */
 import type { Db } from "./db";
+import { loadOurIds } from "./our-traffic";
+import { seasonIdOf } from "./season-window";
 
 export type StripPicture = { id: string; character_id: string; name: string; likes: number };
 
@@ -21,6 +23,13 @@ export async function studioStrip(db: Db, opts: { characterId?: string; limit?: 
   if (opts.characterId) {
     args.push(opts.characterId);
     one = `and p.character_id = $2`;
+  } else {
+    // On home, none of our own characters (2026-11-30: the strip named the owner's daily test character to every
+    // visitor), as the home clip has it (lib/home-clip.ts): a character whose owner is ours (loadOurIds) only when it's
+    // a house character or on this season's cast. Its own page still shows all of its pictures.
+    args.push(await loadOurIds(db), seasonIdOf(new Date()));
+    one = `and (c.is_house or not (coalesce(c.owner_id, '') = any($2::text[]))
+                or exists (select 1 from season_casts sc where sc.season_id = $3 and sc.character_id = c.id))`;
   }
   // Away from a character's page, one picture per character comes first, so the strip is the cast, not one shoot.
   const { rows } = await db.query<StripPicture>(

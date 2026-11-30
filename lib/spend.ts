@@ -21,6 +21,7 @@ import { operatorPassPriceCents } from "./operator-pass";
 import { PLAN_IDS, PLANS, planPrice } from "./paid-plans";
 import { plusInterestCount, type PlusInterestCount } from "./plus-interest";
 import { centsIn } from "./stripe";
+import { veniceMonth, type VeniceMonth } from "./venice-meter";
 import { addMonths, amountIn, isLowBalance, lowBalanceLine, type Category, type MoneyEntry, type Month, type NewEntry } from "./spend-shared";
 
 export * from "./spend-shared";
@@ -421,6 +422,8 @@ export type SpendView = {
   known_missing: number;
   /** The "Botchelor Plus" intent tile's count (lib/plus-interest.ts): people, how many left an email, every tap. */
   plus_interest: PlusInterestCount;
+  /** The Venice key's counted spend this month against the cap the warning uses (lib/venice-meter.ts). */
+  venice: VeniceMonth;
 };
 
 export const HISTORY_MONTHS = 6;
@@ -431,13 +434,14 @@ export const HISTORY_MONTHS = 6;
  */
 export async function spendView(db: Db, month: Month, env: Env = process.env): Promise<SpendView> {
   const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => addMonths(month, i - HISTORY_MONTHS + 1));
-  const [entries, incomes, usage, known_missing, plus_interest] = await Promise.all([
+  const [entries, incomes, usage, known_missing, plus_interest, venice] = await Promise.all([
     listEntries(db),
     // The month itself is the history's last, so its income is read once.
     Promise.all(months.map((m) => recordedIncome(db, m, env))),
     loggedUsage(db, month),
     knownCostsMissing(db),
     plusInterestCount(db).catch(() => ({ people: 0, with_email: 0, taps: 0 })),
+    veniceMonth(db, month),
   ]);
   const income = incomes[HISTORY_MONTHS - 1];
   return {
@@ -450,5 +454,6 @@ export async function spendView(db: Db, month: Month, env: Env = process.env): P
     usage,
     known_missing,
     plus_interest,
+    venice,
   };
 }

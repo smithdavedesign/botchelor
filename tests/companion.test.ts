@@ -201,7 +201,7 @@ describe("who can talk with a companion", () => {
 
   it("the cast is opened by the hourly job, not by an admin remembering to (2026-11-23: 162 cast members had no Text on their cards)", () => {
     const job = readFileSync("app/api/jobs/lobby/route.ts", "utf8");
-    expect(job).toContain("await openOurAgentCast(db)");
+    expect(job).toContain('await step("cast_opened", () => openOurAgentCast(db), 0)');
     expect(job).toContain("cast_opened: castOpened");
   });
 

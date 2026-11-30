@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { clearAdultCookie } from "@/lib/age";
 import { ensureFaceKit } from "@/lib/face-kit";
 import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
+import { requestAddress } from "@/lib/call-address";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { inBackground } from "@/lib/sets";
 import { requestBase } from "@/lib/site";
@@ -138,7 +139,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * crisis resources (carry_on), report a reply (report), or record one as a voice note (voice, an extra). A reply is taken from the free count or the plan's fair use
  * before it's drawn (lib/companion-plan.ts), and given back when none came (a scene's opener included).
  */
-export const POST = handle(async (req: Request, ctx: Ctx) => forgetAdultOnMinor(await post(req, ctx)));
+// The address is held for the move (lib/call-address.ts): an under-18 flag it raises counts per address (lib/minor-flags.ts).
+export const POST = handle(async (req: Request, ctx: Ctx) => forgetAdultOnMinor(await requestAddress.run(visitorKey(req.headers), () => post(req, ctx))));
 
 /** A chat closed because the person said they're under 18 takes back the 18+ answer too (2026-11-28 rerun). */
 async function forgetAdultOnMinor(res: Response): Promise<Response> {

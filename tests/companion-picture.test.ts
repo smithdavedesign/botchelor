@@ -67,6 +67,7 @@ beforeEach(async () => {
   await saveAdultSettings(t.db, { venice_key: "placeholder-venice" });
 });
 afterEach(() => {
+  vi.useRealTimers();
   setCompanionModelForTests(null);
   setCompanionReaderForTests(null);
   setPgStudioFetchForTests(null);
@@ -385,6 +386,7 @@ describe("the scene's picture, in their place", () => {
   });
 
   it("goes with the thread when it's deleted, and what it cost us stays in the day's total, nobody's", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const me = await person({ plan: true });
     const s = await scene(me.cookie);
     await picture(me.cookie, s.id, s.reply);

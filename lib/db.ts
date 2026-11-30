@@ -3684,6 +3684,21 @@ create table if not exists spend_snapshots (
   read_at timestamptz not null default now(),
   primary key (day, provider)
 );
+-- The Venice key's spend each UTC month (lib/venice-meter.ts): the account balance's drops between hourly readings added
+-- up (a rise is a top-up), the last reading, and when #team-agents was told the month neared the cap.
+create table if not exists venice_meter (
+  month text primary key,
+  spent_usd double precision not null default 0,
+  last_balance double precision,
+  read_at timestamptz,
+  alerted_at timestamptz
+);
+-- A provider's monthly spend cap, set on /admin/spend (lib/venice-meter.ts: Venice's); no row, the default.
+create table if not exists spend_caps (
+  provider text primary key,
+  month_usd double precision not null check (month_usd > 0),
+  set_at timestamptz not null default now()
+);
 
 -- After Dark's pricing (#1005; David, 2026-10-30: "a subscription that includes an allowance, tokens for extras ... just
 -- break even overall"): a subscriber's first included_clips clips each month cost nothing (lib/adult/pricing.ts), counted

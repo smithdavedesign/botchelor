@@ -9,7 +9,7 @@
  * next, instead of a not-found). `endedPass` is what that page says.
  */
 import type { Db } from "../db";
-import { BETA_PROVIDER, REVIEWER_PROVIDER, TASTE_PROVIDER } from "./entitlement";
+import { BETA_PROVIDER, renewalGraceMs, REVIEWER_PROVIDER, TASTE_PROVIDER } from "./entitlement";
 
 export type PassRow = { subscription_status: string; period_end: string | Date | null; provider: string | null };
 
@@ -25,10 +25,12 @@ export function endedPassOf(row: PassRow | null | undefined, now: Date = new Dat
   if (!row?.provider || row.provider === TASTE_PROVIDER || row.provider === REVIEWER_PROVIDER) return null;
   const end = row.period_end ? new Date(row.period_end) : null;
   const past = end !== null && end.getTime() <= now.getTime();
+  // A running paid subscription waits out its renewal grace first (lib/adult/entitlement.ts), as access does.
+  const overdue = end !== null && end.getTime() + renewalGraceMs(row.provider) <= now.getTime();
   const ended =
     row.subscription_status === "lapsed" ||
     (row.subscription_status === "cancelled" && (end === null || past)) ||
-    (row.subscription_status === "active" && past);
+    (row.subscription_status === "active" && overdue);
   if (!ended) return null;
   return { kind: row.provider === BETA_PROVIDER ? "beta" : "subscription", ended: end };
 }

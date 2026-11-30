@@ -97,7 +97,7 @@ describe("an identity with no account, unused for 13 months, is deleted by the d
     );
 
     expect((await inactiveIdentities(t.db, NOW)).sort()).toEqual(["idle-agent", "idle-unseen", "idle-visitor"]);
-    expect(await expireInactiveIdentities(t.db, NOW)).toBe(3);
+    expect(await expireInactiveIdentities(t.db, NOW, undefined, { EXPIRE_INACTIVE: "1" })).toBe(3);
     for (const gone of [idle, idleUnseen, idleAgent]) expect(await exists(gone), gone).toBe(false);
     for (const kept of [visitedLately, agentLately, madeLately, withAccount, paid, linkedAgent, claimed, chattedLately]) expect(await exists(kept), kept).toBe(true);
     // Nothing is due a second time.
@@ -231,7 +231,7 @@ describe("an agent's own export and delete over MCP", () => {
     expect(JSON.stringify(out.structuredContent.export)).toContain(a.characterId);
   });
 
-  it("delete_me needs confirm: true, then deletes everything under the agent", async () => {
+  it("delete_me needs confirm: true and then its confirm_token, then deletes everything under the agent", async () => {
     const a = await agent();
     expect((await call("delete_me", {}, a.ctx)).isError).toBe(true);
     const refused = await call("delete_me", { confirm: false }, a.ctx);
@@ -239,7 +239,11 @@ describe("an agent's own export and delete over MCP", () => {
     expect(JSON.stringify(refused.content)).toContain("Nothing was deleted");
     expect(await exists(a.characterId)).toBe(true);
 
-    const gone = await call("delete_me", { confirm: true }, a.ctx);
+    const first = await call("delete_me", { confirm: true }, a.ctx);
+    expect(first.isError).toBeFalsy();
+    expect(first.structuredContent).toMatchObject({ deleted: false, would_delete: { characters: 1 } });
+    expect(await exists(a.characterId)).toBe(true);
+    const gone = await call("delete_me", { confirm: true, confirm_token: first.structuredContent.confirm_token }, a.ctx);
     expect(gone.isError).toBeFalsy();
     expect(gone.structuredContent.deleted).toBe(true);
     expect(await exists(a.characterId)).toBe(false);

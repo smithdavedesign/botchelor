@@ -188,7 +188,7 @@ describe("built and off", () => {
 
   it("runs from the hourly lobby job after what it posts about, best-effort, and says what it sent", () => {
     const route = readFileSync(new URL("../app/api/jobs/lobby/route.ts", import.meta.url), "utf8");
-    const call = route.indexOf("postDueDiscord(db).catch(");
+    const call = route.indexOf('await step("discord", () => postDueDiscord(db), null)');
     expect(call).toBeGreaterThan(-1);
     for (const before of ["airDueDates(db)", "runDueReveal(db)", "revealDueSeasonPool(db)"]) expect(route.indexOf(before)).toBeLessThan(call);
     expect(route.indexOf("refreshLobby(db")).toBeGreaterThan(call);

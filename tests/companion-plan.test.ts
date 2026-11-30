@@ -54,6 +54,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   setCompanionModelForTests(null);
   setEmailSenderForTests(null);
   vi.restoreAllMocks();
@@ -103,6 +104,7 @@ describe("the free tier", () => {
   });
 
   it("gives a reply back when none came, and says nothing of a plan that isn't on sale", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const me = await person();
     const id = await openThread(me.cookie);
     down = true;
@@ -142,6 +144,7 @@ describe("the free tier", () => {
 
 describe("the plan", () => {
   it("has no daily limit, under a fair use a month", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const me = await person();
     await grantPlan(t.db, me.id, "companion", "initial", { subscriptionId: "sub_1" });
     const id = await openThread(me.cookie);
@@ -305,6 +308,28 @@ describe("the webhook", () => {
     vi.stubEnv("DEPLOY_ENV", "production");
     await send({ id: "evt_c", livemode: false, type: "checkout.session.completed", data: { object: { mode: "subscription", payment_status: "paid", ...paid, client_reference_id: ref, subscription: "sub_x" } } });
     expect((await planState(t.db, me.id, "companion")).status).toBe("none");
+  });
+
+  it("a delayed payment method: the unpaid checkout and the first invoice start nothing; its async payment success starts the plan, once", async () => {
+    on();
+    const me = await person();
+    const ref = await subscribe(me);
+    const session = { id: "cs_d", mode: "subscription", amount_total: 999, currency: "usd", client_reference_id: ref, subscription: "sub_d", customer_details: { email: "me@example.com" } };
+    // The bank debit is still on its way: the checkout completes unpaid.
+    await send({ id: "evt_d1", type: "checkout.session.completed", data: { object: { ...session, payment_status: "unpaid" } } });
+    expect((await planState(t.db, me.id, "companion")).status).toBe("none");
+    // The first invoice is no renewal, paid or not: the checkout grants the first month.
+    await send({ id: "evt_d2", type: "invoice.paid", data: { object: { id: "in_d", billing_reason: "subscription_create", subscription: "sub_d", lines: { data: [{ period: { start: 1, end: 2 } }] } } } });
+    expect((await planState(t.db, me.id, "companion")).status).toBe("none");
+    expect(sent).toHaveLength(0);
+    // The debit cleared: Stripe sends the same session, paid.
+    const succeeded = { id: "evt_d3", type: "checkout.session.async_payment_succeeded", data: { object: { ...session, payment_status: "paid" } } };
+    expect((await send(succeeded)).status).toBe(200);
+    expect((await planState(t.db, me.id, "companion")).status).toBe("active");
+    expect(await subscriptionOwner(t.db, "sub_d")).toEqual({ userId: me.id, plan: "companion" });
+    expect(sent).toHaveLength(1);
+    expect((await send(succeeded)).status).toBe(200);
+    expect(sent).toHaveLength(1);
   });
 
   it("counts a promotion code's discount as paid, never a cheaper link's price", () => {

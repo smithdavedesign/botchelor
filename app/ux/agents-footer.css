@@ -1257,7 +1257,7 @@ button.chip-toggle.is-on {
 .agents-connect > p:last-child {
   margin-bottom: 0;
 }
-/* The show's side: the quote in the title-card face, then the numbers as one line. */
+/* The show's side: the numbers as one line, then our own test run's quote in the title-card face, said to be ours. */
 .agents-proof {
   display: flex;
   flex-direction: column;
@@ -1268,6 +1268,8 @@ button.chip-toggle.is-on {
 }
 .agents-quote {
   margin: 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--line);
 }
 .agents-quote blockquote {
   margin: 0 0 var(--space-2);
@@ -1282,8 +1284,7 @@ button.chip-toggle.is-on {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   margin: 0;
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--line);
+  padding: 0;
   list-style: none;
   font-size: var(--text-sm);
 }

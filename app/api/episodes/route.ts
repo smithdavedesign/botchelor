@@ -512,7 +512,9 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
   // The weekly cast-date prize (lib/cast-date.ts): the redeem route claimed it and marked this in-process request, so
   // the show pays for it too (lib/cast-date-request.ts). Nothing from outside can mark one.
   const housePaid = group?.housePaid === true || isCastDateRequest(req);
-  const passDate = housePaid ? false : await reserveOperatorDate(db, sess.userId);
+  // A reserved date goes back to the month it was taken from, even when giving it back runs past midnight.
+  const reservedAt = new Date();
+  const passDate = housePaid ? false : await reserveOperatorDate(db, sess.userId, reservedAt);
   const reservation = passDate || housePaid ? null : (secondDate ? await reserveSecondDate(db, sess.userId) : null) ?? (await reserveEpisode(db, sess.userId));
   if (!passDate && !reservation && !housePaid) {
     // The wall sells (2026-11-14): this is the one moment anyone has shown intent to pay, so the refusal carries what's
@@ -544,7 +546,7 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     return await writeAndSave(db, sess, useFrontier, reservation, own, partner, input, outcome, secondDate, passDate, group, roleplay, casting);
   } finally {
     if (!outcome.saved) {
-      const giveBack = passDate ? releaseOperatorDate(db, sess.userId) : reservation ? releaseEpisode(db, sess.userId, reservation) : Promise.resolve();
+      const giveBack = passDate ? releaseOperatorDate(db, sess.userId, reservedAt) : reservation ? releaseEpisode(db, sess.userId, reservation) : Promise.resolve();
       await giveBack.catch((err: unknown) => {
         console.error("[episodes] could not give back a reserved date:", err instanceof Error ? err.message : "unknown");
       });

@@ -391,6 +391,13 @@ out of time never skips it. It logs `data_pruned` with the rows removed per tabl
 400 days (about 13 months) keeps a year-over-year view, as the deck impressions and the MCP call log already did. Each
 prune reads an index on its time column (`lib/db.ts`).
 
+An identity with no account that nobody has used for 400 days is deleted whole, like an account delete
+(`lib/retention.ts expireInactiveIdentities`), except the show's own (admins, the house crowd, and whatever
+`loadOurIds` counts as ours, such as the daily cast's agent) and any identity with a row in a money table
+(`MONEY_COLUMNS`; `tests/retention-money.test.ts` fails when a new one isn't listed or exempted). `EXPIRE_INACTIVE`
+decides what the daily job does: unset, it only posts how many are due to the house webhook; `1` deletes, 25 a day;
+`0` does nothing. The first identities fall due around November 2027.
+
 ## The account export and what goes on delete
 
 **In the account export** (`lib/account.ts exportAccount`): the consent (`ml_consent`), `swipe_impressions`,

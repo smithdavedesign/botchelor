@@ -11,10 +11,11 @@ signature, `lib/stripe.ts` `verifyStripeSignature`):
 | Webhook | Secret | Sells | Events it acts on |
 |---|---|---|---|
 | `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` |
-| `app/api/webhooks/stripe-plans/route.ts` | `STRIPE_PLANS_WEBHOOK_SECRET` | the Companion Plan (`plan_entitlements`) | `checkout.session.completed`, `invoice.paid` (renewal), `customer.subscription.updated` (cancel or resume), `customer.subscription.deleted` (ends it) |
-| `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same four as the plans; a checkout for an agent the show doesn't know grants nothing (`unknown_agent`, alerted) |
+| `app/api/webhooks/stripe-plans/route.ts` | `STRIPE_PLANS_WEBHOOK_SECRET` | the Companion Plan (`plan_entitlements`) | `checkout.session.completed` and `checkout.session.async_payment_succeeded` (start it once paid; a delayed method such as a bank debit pays in the second), `invoice.paid` (renewal only: the first invoice's `subscription_create` grants nothing, the checkout does), `customer.subscription.updated` (cancel or resume), `customer.subscription.deleted` (ends it) |
+| `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same events as the plans; a checkout for an agent the show doesn't know grants nothing (`unknown_agent`, alerted) |
 
-Every other event is answered 200 and ignored. The main webhook applies each refund and dispute event once
+Every other event is answered 200 and ignored. Each endpoint's event list in the Stripe dashboard has to include the
+events above, `checkout.session.async_payment_succeeded` too, or a plan paid by a delayed method never starts. The main webhook applies each refund and dispute event once
 (`payment_events`, by Stripe's event id), so a retry never refunds or alerts twice.
 
 **Alerts.** A dispute opened or closed, a partial refund, a refund with no order and a pass for an unknown agent each
