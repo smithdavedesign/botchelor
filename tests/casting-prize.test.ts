@@ -1,15 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET as castingGet } from "@/app/api/casting/route";
+import { GET as prizeAdminGet, POST as prizeAdminPost } from "@/app/api/admin/casting-prize/route";
+import { GET as castingGet, POST as castingPost } from "@/app/api/casting/route";
 import { GET as auditionGet, PATCH as auditionPatch } from "@/app/api/characters/[id]/audition/route";
 import CastingRulesPage from "@/app/casting/rules/page";
 import { audition, auditionBlocks, auditionSeasonId, castingBoard, listAuditions, myAudition, reviewAudition, setAuditionPost, voteAudition } from "@/lib/auditions";
-import { castingPrize, markPrizePaid, postUrlOf, prizeResult, prizeStandings, settleCastingPrize } from "@/lib/casting-prize";
+import { castingPrize, confirmCastingPrize, markPrizePaid, postUrlOf, prizeResult, prizeStandings, settleCastingPrize } from "@/lib/casting-prize";
+import { claimAdmin } from "@/lib/admins";
 import { setDbForTests } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { resetStoredSeasonCastForTests, setSeasonCastForTests } from "@/lib/season-cast";
 import { renderToStaticMarkup } from "react-dom/server";
-import { signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 // Open casting (lib/casting-prize.ts; David 2026-11-29): an audition tape stands in for the public dates, the board
 // plays it, the owner says where they posted it, and a season's prize goes to the most-voted audition that did all three.
@@ -72,8 +74,16 @@ async function tape(characterId: string, owner: string): Promise<string> {
   return id;
 }
 
+/** Votes from signed-in accounts, each from its own address: the kind that count for the prize. */
 const votes = async (characterId: string, count: number) => {
-  for (let i = 0; i < count; i++) expect((await voteAudition(t.db, randomUUID(), characterId, DEC)).ok).toBe(true);
+  for (let i = 0; i < count; i++) expect((await voteAudition(t.db, randomUUID(), characterId, DEC, { account: true, visitorKey: `addr-${randomUUID()}` })).ok).toBe(true);
+};
+/** Guests' votes (a fresh cookie each), or accounts' all from one address. */
+const guestVotes = async (characterId: string, count: number, visitorKey: string | null = null) => {
+  for (let i = 0; i < count; i++) expect((await voteAudition(t.db, randomUUID(), characterId, DEC, { account: false, visitorKey })).ok).toBe(true);
+};
+const sameAddressVotes = async (characterId: string, count: number, visitorKey: string) => {
+  for (let i = 0; i < count; i++) expect((await voteAudition(t.db, randomUUID(), characterId, DEC, { account: true, visitorKey })).ok).toBe(true);
 };
 
 describe("a post's link", () => {
@@ -191,7 +201,13 @@ describe("the prize", () => {
       ["Dated Not Taped", 4, false],
     ]);
     const result = await settleCastingPrize(t.db, JAN, { CONTACT_EMAIL: "support@botchelor.test" });
-    expect(result).toMatchObject({ season_id: JAN, usd: 10, character_id: f.winner.id, name: "Did Everything", votes: 3, paid_at: null });
+    expect(result).toMatchObject({ season_id: JAN, usd: 10, character_id: f.winner.id, name: "Did Everything", votes: 3, confirmed_at: null, paid_at: null });
+    // Held for an admin's look: nobody is told, and it can't be marked paid yet.
+    expect((await t.db.query(`select 1 from notifications where title like '🏆%'`)).rows).toHaveLength(0);
+    expect(await markPrizePaid(t.db, JAN)).toBe(false);
+    const confirmed = await confirmCastingPrize(t.db, JAN, null, { CONTACT_EMAIL: "support@botchelor.test" });
+    expect(confirmed).toMatchObject({ ok: true, result: { character_id: f.winner.id } });
+    expect(await confirmCastingPrize(t.db, JAN)).toEqual({ ok: false, error: "already_confirmed" });
     // The winner's owner hears how to claim it, once; nobody else does.
     const told = (await t.db.query<{ user_id: string; title: string; body: string }>(`select user_id, title, body from notifications where title like '🏆%'`)).rows;
     expect(told).toHaveLength(1);
@@ -214,10 +230,104 @@ describe("the prize", () => {
     await setAuditionPost(t.db, only.owner, only.id, "https://www.tiktok.com/@x/video/1", DEC);
     await votes(only.id, 2);
     expect(await settleCastingPrize(t.db, JAN)).toMatchObject({ character_id: null, votes: 0, usd: 10 });
+    expect((await confirmCastingPrize(t.db, JAN)).ok).toBe(true);
     expect(await markPrizePaid(t.db, JAN)).toBe(false);
     expect(await settleCastingPrize(t.db, "2027-02-01")).toBeNull();
     expect(await prizeResult(t.db, "2027-02-01")).toBeNull();
     expect(auditionSeasonId(DEC)).toBe(JAN);
+  });
+
+  it("counts only signed-in accounts' votes, one an address: guests' and a crowd of accounts on one connection don't decide it", async () => {
+    const real = await person("Real Fans", { tape: true });
+    const stuffed = await person("Stuffed Ballot", { tape: true });
+    for (const p of [real, stuffed]) {
+      expect((await audition(t.db, p.auth, p.id, DEC)).ok).toBe(true);
+      expect(await setAuditionPost(t.db, p.owner, p.id, `https://www.tiktok.com/@x/video/${p.id}`, DEC)).toEqual({ ok: true });
+      expect(await reviewAudition(t.db, p.id, "approved", DEC)).toBe(true);
+    }
+    await votes(real.id, 3);
+    // Forty fresh cookies, and twelve accounts all voting from one home connection.
+    await guestVotes(stuffed.id, 40, "addr-home");
+    await sameAddressVotes(stuffed.id, 12, "addr-home");
+    const standings = await prizeStandings(t.db, JAN);
+    expect(standings.map((s) => [s.name, s.votes, s.all_votes, s.guest_votes])).toEqual([
+      ["Real Fans", 3, 3, 0],
+      ["Stuffed Ballot", 1, 52, 40],
+    ]);
+    // The board still shows every vote: guests' votes help pick the cast.
+    const board = await castingBoard(t.db, null, DEC);
+    expect(board.auditions.find((a) => a.character_id === stuffed.id)?.votes).toBe(52);
+    expect((await settleCastingPrize(t.db, JAN))?.character_id).toBe(real.id);
+  });
+
+  it("an admin can give a held prize to another audition in the running, but not to one that can't win", async () => {
+    const leader = await person("Leader", { tape: true });
+    const next = await person("Next", { tape: true });
+    const unposted = await person("Unposted", { tape: true });
+    for (const p of [leader, next, unposted]) expect((await audition(t.db, p.auth, p.id, DEC)).ok).toBe(true);
+    for (const p of [leader, next]) expect(await setAuditionPost(t.db, p.owner, p.id, `https://www.tiktok.com/@x/video/${p.id}`, DEC)).toEqual({ ok: true });
+    for (const p of [leader, next, unposted]) expect(await reviewAudition(t.db, p.id, "approved", DEC)).toBe(true);
+    await votes(leader.id, 4);
+    await votes(next.id, 2);
+    await settleCastingPrize(t.db, JAN);
+    expect(await confirmCastingPrize(t.db, JAN, unposted.id)).toEqual({ ok: false, error: "not_eligible" });
+    expect(await confirmCastingPrize(t.db, JAN, next.id)).toMatchObject({ ok: true, result: { character_id: next.id, votes: 2 } });
+    const told = (await t.db.query<{ user_id: string }>(`select user_id from notifications where title like '🏆%' and user_id = any($1)`, [[leader.owner, next.owner, unposted.owner]])).rows;
+    expect(told.map((r) => r.user_id)).toEqual([next.owner]);
+  });
+
+  it("the admin route shows the held result and confirms it; others can't", async () => {
+    const one = await person("Only One", { tape: true });
+    expect((await audition(t.db, one.auth, one.id, DEC)).ok).toBe(true);
+    expect(await setAuditionPost(t.db, one.owner, one.id, "https://www.tiktok.com/@x/video/9", DEC)).toEqual({ ok: true });
+    expect(await reviewAudition(t.db, one.id, "approved", DEC)).toBe(true);
+    await votes(one.id, 2);
+    await settleCastingPrize(t.db, JAN);
+    const admin = randomUUID();
+    await claimAdmin(t.db, admin);
+    const post = (body: unknown, cookie: string) =>
+      prizeAdminPost(new Request(`${BASE_URL}/api/admin/casting-prize`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }));
+    expect((await post({ season: JAN, action: "confirm" }, one.cookie)).status).toBe(401);
+    expect((await post({ season: JAN, action: "paid" }, signedInCookie(admin))).status).toBe(409);
+    const got = await (await prizeAdminGet(new Request(`${BASE_URL}/api/admin/casting-prize?season=${JAN}`, { headers: { cookie: signedInCookie(admin) } }))).json();
+    expect(got.result).toMatchObject({ character_id: one.id, confirmed_at: null });
+    expect(got.standings[0]).toMatchObject({ votes: 2, all_votes: 2, guest_votes: 0 });
+    const ok = await post({ season: JAN, action: "confirm" }, signedInCookie(admin));
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).result.confirmed_at).not.toBeNull();
+    expect((await post({ season: JAN, action: "confirm" }, signedInCookie(admin))).status).toBe(409);
+    expect((await post({ season: JAN, action: "paid" }, signedInCookie(admin))).status).toBe(200);
+  });
+
+  it("the vote route marks a signed-in vote as the prize's and a guest's as not, with the address it came from", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(DEC);
+    try {
+      const p = await person("Voted For", { tape: true });
+      expect((await audition(t.db, p.auth, p.id, DEC)).ok).toBe(true);
+      const vote = (cookie: string | null, ip: string) =>
+        castingPost(
+          new Request(`${BASE_URL}/api/casting`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-forwarded-for": ip, ...(cookie ? { cookie } : {}) },
+            body: JSON.stringify({ character_id: p.id }),
+          }),
+        );
+      const fan = randomUUID();
+      const signed = await vote(signedInCookie(fan), "198.51.100.7");
+      expect(signed.status).toBe(201);
+      expect((await signed.json()).prize_vote).toBe(true);
+      const guest = await vote(null, "198.51.100.8");
+      expect(guest.status).toBe(201);
+      expect((await guest.json()).prize_vote).toBe(false);
+      const rows = (await t.db.query<{ voter_id: string; account: boolean; visitor_key: string | null }>(`select voter_id, account, visitor_key from audition_votes where character_id = $1 order by account desc`, [p.id])).rows;
+      expect(rows.map((r) => r.account)).toEqual([true, false]);
+      expect(rows[0].voter_id).toBe(fan);
+      expect(rows.every((r) => typeof r.visitor_key === "string" && r.visitor_key.length === 32)).toBe(true);
+      expect(rows[0].visitor_key).not.toBe(rows[1].visitor_key);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("has its rules written out: free, how to enter, the dates and how it's paid", () => {
@@ -230,5 +340,6 @@ describe("the prize", () => {
     expect(html).toContain("#BotchelorCasting #contest");
     expect(html).toContain("not sponsored, endorsed or administered by");
     expect(html).toContain("Void where prohibited");
+    expect(html).toContain("only votes from people signed in to a Botchelor account count");
   });
 });

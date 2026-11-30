@@ -154,7 +154,9 @@ const problemOf = (r: Pick<TapeRow, "status" | "tokens">): string | null =>
     ? `That take didn't come through.${r.tokens > 0 ? " Your tokens are back." : ""} Try again.`
     : r.status === "refused"
       ? `The show's picture check turned that take down.${r.tokens > 0 ? " Your tokens are back." : ""} Try other words.`
-      : null;
+      : r.status === "removed"
+        ? "The show took this tape down."
+        : null;
 
 export const tapeView = (r: TapeRow): TapeView => ({
   id: r.id,
@@ -171,7 +173,7 @@ export const tapeView = (r: TapeRow): TapeView => ({
 
 /** Whether this person's free tape is used: one in the making, kept, or turned down by the check (that one cost its price). */
 export async function freeTapeUsed(db: Db, userId: string): Promise<boolean> {
-  return (await db.query(`select 1 from audition_tapes where owner_id = $1 and free and status in ('making', 'ready', 'refused') limit 1`, [userId])).rows.length > 0;
+  return (await db.query(`select 1 from audition_tapes where owner_id = $1 and free and status in ('making', 'ready', 'refused', 'removed') limit 1`, [userId])).rows.length > 0;
 }
 
 /** Why this character's sheet keeps it off camera, in words for its owner; null when it doesn't. */
@@ -236,15 +238,47 @@ export async function newestTape(db: Db, characterId: string): Promise<{ id: str
   return r ? { id: r.id, url: tapeUrl(r.id), line: r.line, seconds: r.seconds } : null;
 }
 
-/** Where a ready tape is kept (its store key; null when only Postgres has it) and whose character it is of, without reading it. */
-export async function tapeKey(db: Db, id: string): Promise<{ key: string | null; mime: string; character_id: string; name: string } | null> {
+/**
+ * Where a ready tape is kept (its store key; null when only Postgres has it), whose character it is of, and who may
+ * watch it: `open` when the character is public (anyone with the link); otherwise only its owner, the tape's maker or an
+ * admin (`owners`), the way a private character's page shows only its name to anyone else.
+ */
+export async function tapeKey(db: Db, id: string): Promise<{ key: string | null; mime: string; character_id: string; name: string; open: boolean; owners: string[] } | null> {
   const r = (
-    await db.query<{ object_key: string | null; mime: string | null; character_id: string; name: string }>(
-      `select t.object_key, t.mime, t.character_id, c.name from audition_tapes t join characters c on c.id = t.character_id where t.id = $1 and t.status = 'ready'`,
+    await db.query<{ object_key: string | null; mime: string | null; character_id: string; name: string; open: boolean; owner_id: string | null; maker_id: string }>(
+      `select t.object_key, t.mime, t.character_id, c.name, c.visibility = 'public' as open, c.owner_id, t.owner_id as maker_id
+         from audition_tapes t join characters c on c.id = t.character_id where t.id = $1 and t.status = 'ready'`,
       [id],
     )
   ).rows[0];
-  return r ? { key: r.object_key, mime: r.mime ?? "video/mp4", character_id: r.character_id, name: r.name } : null;
+  if (!r) return null;
+  const owners = [...new Set([r.owner_id, r.maker_id].filter((u): u is string => Boolean(u)))];
+  return { key: r.object_key, mime: r.mime ?? "video/mp4", character_id: r.character_id, name: r.name, open: r.open, owners };
+}
+
+/** Whether this viewer may watch a tape tapeKey found: anyone when it's open, else its owners and admins. */
+export async function tapeVisibleTo(db: Db, kept: { open: boolean; owners: string[] }, viewerId: string | null): Promise<boolean> {
+  if (kept.open) return true;
+  if (!viewerId) return false;
+  return kept.owners.includes(viewerId) || (await isAdmin(db, viewerId));
+}
+
+/**
+ * An admin takes a tape down: it's 'removed', its bytes go from Postgres and its stored object is queued to be deleted
+ * now (the media_file_gone trigger queues it a week out; a takedown doesn't wait). The owner's panel says so. False when
+ * there's no such tape, or it's already down.
+ */
+export async function removeTape(db: Db, id: string, reason = "Taken down by the show."): Promise<boolean> {
+  const { rows } = await db.query<{ key: string | null }>(
+    `update audition_tapes t set status = 'removed', object_key = null, data = null, error = $2, updated_at = now()
+       from (select id, object_key from audition_tapes where id = $1 and status <> 'removed' for update) old
+      where t.id = old.id returning old.object_key as key`,
+    [id, reason.slice(0, 500)],
+  );
+  if (!rows.length) return false;
+  const key = rows[0].key;
+  if (key) await db.query(`update media_deletions set due_at = now() where key = $1 and done_at is null`, [key]);
+  return true;
 }
 
 /** A ready tape's bytes. */
