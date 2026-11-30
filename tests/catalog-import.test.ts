@@ -67,6 +67,16 @@ describe("catalog_portrait", () => {
     expect((await call({ action: "catalog_portrait", character_id: d.id, image: Buffer.from("not a picture at all").toString("base64"), source: "c.webp" })).status).toBe(415);
   });
 
+  it("takes a picture past the default 256 KB body cap (most catalog pictures are 200-400 KB)", async () => {
+    const c = await agentCharacter("Mirela Ostrova");
+    const noise = Buffer.from(Array.from({ length: 640 * 853 * 3 }, () => Math.floor(Math.random() * 256)));
+    const big = (await sharp(noise, { raw: { width: 640, height: 853, channels: 3 } }).webp({ quality: 95 }).toBuffer()).toString("base64");
+    expect(big.length).toBeGreaterThan(300 * 1024);
+    const body = JSON.stringify({ action: "catalog_portrait", character_id: c.id, image: big, source: "T273-003.webp" });
+    const res = await POST(new Request(`${BASE_URL}/api/admin/recast`, { method: "POST", headers: { "content-type": "application/json", "content-length": String(body.length), "x-frontier-key": PW }, body }));
+    expect(res.status).toBe(200);
+  });
+
   it("only for the show's own agent-made characters", async () => {
     const cookie = newUserCookie();
     const id = (await (await api.createCharacter(validCharacter({ name: "Someone Else" }), cookie)).json()).id as string;

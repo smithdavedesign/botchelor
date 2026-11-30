@@ -154,4 +154,4 @@ export const POST = handle(async (req: Request) => {
       return json(r, r.ok ? 200 : r.status);
     }
   }
-});
+}, { maxBodyBytes: CATALOG_IMAGE_MAX_CHARS + 4096 }); // the catalog picture: handle()'s 256 KB default refused most of them
