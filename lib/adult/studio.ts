@@ -34,6 +34,7 @@ import { readinessOf, type Readiness, type SetupOffer } from "./readiness";
 import { isAdmin } from "../admins";
 import { adTokenBalance, moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { loadCharacter, type Character } from "../character";
+import { styledPrompt } from "../art-style";
 import type { Db } from "../db";
 import { LOOK_DETAILS, LOOK_STEPS, hairWords, isLooksLine, tileId, looksAppearance, looksPictureWords, normaliseLooks, optionPrompt, optionsFor, type Gender, type Looks } from "../looks";
 import { readyTiles } from "../looks-draw";
@@ -666,7 +667,7 @@ export async function faceAnchorShoot(db: Db, viewer: string, characterId: strin
   if (model.job !== "edit") return fail(422, "wrong_model", `${model.label} makes a new picture from words; the face anchor reworks their baseline, so pick an edit model.`);
   const face = await faceLink(db, viewer, c, baseUrl);
   if (typeof face !== "string") return face;
-  const prompt = headshotPrompt(subjectOf(c, viewer, false));
+  const prompt = styledPrompt(headshotPrompt(subjectOf(c, viewer, false)), [c]);
   const res = await runJob(db, viewer, access, {
     kind: "face", pictureKind: "scene", prompts: [{ prompt, preset: null }], images: [face], negative: NEGATIVE_PROMPT,
     model, tokens: input.own_key ? config.prices.own_key : config.prices.body, choices: {}, place: null, ownKey: input.own_key === true,
@@ -849,7 +850,7 @@ async function shootSpec(db: Db, viewer: string, characterId: string, input: Sho
     }
   }
   const steer = await steeringFor(db, viewer, [c.id]).catch(() => NO_STEERING);
-  const prompt = withSteering(shootPrompt(plan, subject, { ...refs, angle }, identity.strength), steer, null);
+  const prompt = withSteering(styledPrompt(shootPrompt(plan, subject, { ...refs, angle }, identity.strength), [c]), steer, null);
   return {
     ok: true,
     access,
@@ -1001,7 +1002,7 @@ export async function restyle(db: Db, viewer: string, characterId: string, input
   // Candidates in each preset's light in turn, like "Draw three": the framing stays a baseline's, so the face is compared.
   const prompts = Array.from({ length: config.restyle_candidates }, (_, i) => {
     const p = PICTURE_PRESETS[i % PICTURE_PRESETS.length];
-    return { prompt: restylePrompt(subject, w.words, p.light), preset: p.id };
+    return { prompt: styledPrompt(restylePrompt(subject, w.words, p.light), [c]), preset: p.id };
   });
   return runJob(db, viewer, access, {
     kind: "restyle", pictureKind: "baseline", prompts, images: [face], negative: NEGATIVE_PROMPT, model, tokens: input.own_key ? config.prices.own_key : config.prices.restyle,
@@ -1105,7 +1106,7 @@ async function bodySpec(
   if (nude && shootLimits(identity, config).maxLevel < 2) return fail(422, "locked", "Nude is past their studio limit.");
   const face = await faceLink(db, viewer, c, baseUrl);
   if (typeof face !== "string") return face;
-  const prompt = bodyPrompt(subjectOf(c, viewer, nude), nude);
+  const prompt = styledPrompt(bodyPrompt(subjectOf(c, viewer, nude), nude), [c]);
   if (!wordsOk(subjectOf(c, viewer, nude).look)) return fail(422, "not_allowed", "Their look crosses one of the lines After Dark never crosses.");
   return {
     kind: "body", pictureKind: "scene", prompts: Array.from({ length: config.body_candidates }, () => ({ prompt, preset: null })), images: [face], negative: NEGATIVE_PROMPT,
@@ -1607,7 +1608,7 @@ export async function moreLikeThis(db: Db, viewer: string, characterId: string, 
   if (body) images.push(signedMediaUrl(identity.body!, baseUrl));
   images.push(signedMediaUrl(src.id, baseUrl));
   const subject = subjectOf(c, viewer, src.level >= 2);
-  const prompts = Array.from({ length: config.shoot_size }, (_, i) => ({ prompt: variationPrompt(subject, src.level, { body }, VARIATION_HINTS[i % VARIATION_HINTS.length], identity.strength), preset: src.preset }));
+  const prompts = Array.from({ length: config.shoot_size }, (_, i) => ({ prompt: styledPrompt(variationPrompt(subject, src.level, { body }, VARIATION_HINTS[i % VARIATION_HINTS.length], identity.strength), [c]), preset: src.preset }));
   return runJob(db, viewer, access, {
     kind: "variations",
     pictureKind: "scene",
@@ -1669,7 +1670,7 @@ export async function carouselShoot(db: Db, viewer: string, characterId: string,
     kind: "carousel",
     pictureKind: "scene",
     ...(nudeInPublic(src) ? { alone: true } : {}),
-    prompts: CAROUSEL_ANGLES.map((angle) => ({ prompt: carouselPrompt(subject, src.level, { body }, angle, identity.strength), preset: src.preset })),
+    prompts: CAROUSEL_ANGLES.map((angle) => ({ prompt: styledPrompt(carouselPrompt(subject, src.level, { body }, angle, identity.strength), [c]), preset: src.preset })),
     images,
     negative: nudeInPublic(src) ? `${NEGATIVE_PROMPT}, ${EMPTY_PLACE_NEGATIVE}` : NEGATIVE_PROMPT,
     model,
@@ -1833,7 +1834,7 @@ export async function animatePicture(db: Db, viewer: string, characterId: string
   let sent: LoggedRequest[] = [];
   try {
     const fix = opts.fix?.problems ?? [];
-    const prompt = animatePrompt(subjectOf(c, viewer, src.level >= 2), src.level, motion?.words ?? "", guide, { pair, camera: input.camera, fix: fixLead(fix) });
+    const prompt = styledPrompt(animatePrompt(subjectOf(c, viewer, src.level >= 2), src.level, motion?.words ?? "", guide, { pair, camera: input.camera, fix: fixLead(fix) }), [c]);
     const negative = [pair ? ANIMATE_NEGATIVE_PAIR : ANIMATE_NEGATIVE, fixNegative(fix)].filter(Boolean).join(", ");
     // What it sent rides on the shoot until the clip is kept (lib/adult/request-log.ts).
     ({ value: queueId, requests: sent } = await withRequestLog(() => queueVideo(keys.venice!, { model, seconds, image_url: signedMediaUrl(src.id, baseUrl), prompt, negative })));

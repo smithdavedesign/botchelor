@@ -4949,5 +4949,10 @@ David, 2026-11-30: "I want any style to be open in after dark". Anime, 2.5D and 
 switch on, open with the agent cast and play like a photographed character; from 2026-11-13 they were kept out. What
 holds every style: the switch-on age check (lib/adult/switch-check.ts), the base-age flag (lib/adult/base-age.ts), and
 the output check's age question on every picture. A drawn character's pictures (menu, nights, Step in, baselines) are
-drawn in their own style, never as a real-looking person: `drawnStyleLine` closes the prompt with the style's
-`editFinish`, which holds them to grown-adult features. The house cast keep their photographed After Dark portrait.
+drawn in their own style, never as a real-looking person, so every picture of them comes out consistent with their
+portrait (David: "use the anime or style as baseline and give them context"). `styledPrompt` (lib/art-style.ts) turns a
+prompt's photograph words into the style's and closes it with `drawnStyleLine`, the style's `editFinish`, which holds
+them to grown-adult features. It's applied to the baselines (from words, from the portrait, nude), menu and night
+pictures, Step in, the reels' and clips' keyframes, every Studio shoot (headshot, body, shoot, restyle, variations,
+carousel, animate, keep-going), the living portrait's faces, fixes and SFW twins. The house cast keep their photographed
+After Dark portrait.

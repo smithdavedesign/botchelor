@@ -24,6 +24,7 @@
  */
 import type { CameraMoveId } from "./camera-moves";
 import { loadCharacter, type Character } from "../character";
+import { styledPrompt } from "../art-style";
 import type { Db } from "../db";
 import { fitRatio, imageSize } from "../media-tools/image";
 import { dataColumn, keepBytes, readBytes } from "../object-store";
@@ -380,7 +381,7 @@ async function queueLink(
   const problems = go.fix?.problems ?? [];
   let queueId: string;
   try {
-    const prompt = animatePrompt(subjectOf(c, viewer, level >= 2), level, carryOn(pair, Boolean(words)), { guide: words, dialog }, { pair, camera: go.camera, emptyPlace: empty, fix: fixLead(problems) });
+    const prompt = styledPrompt(animatePrompt(subjectOf(c, viewer, level >= 2), level, carryOn(pair, Boolean(words)), { guide: words, dialog }, { pair, camera: go.camera, emptyPlace: empty, fix: fixLead(problems) }), [c]);
     const negative = [pair ? ANIMATE_NEGATIVE_PAIR : ANIMATE_NEGATIVE, ...(empty ? [EMPTY_PLACE_NEGATIVE] : []), fixNegative(problems)].filter(Boolean).join(", ");
     const queued = await withRequestLog(() => queueVideo(venice, { model, seconds, image_url: signedMediaUrl(go.start, baseUrl), prompt, negative }));
     queueId = queued.value;

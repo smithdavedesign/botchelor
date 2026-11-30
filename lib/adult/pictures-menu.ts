@@ -16,7 +16,7 @@
 import { picturesBlocked } from "./readiness";
 import { includedPrice } from "./pricing";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
-import { drawnStyleLine } from "../art-style";
+import { styledPrompt } from "../art-style";
 import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { keepBytes } from "../object-store";
@@ -413,7 +413,7 @@ export async function keepPictureOfBoth(
     const faces = plan.eyes ? [both[plan.eyes === "a" ? 1 : 0]] : both;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 3, the prompt says to keep its room and its light.
-    prompt = plan.promptFor(Boolean(set)) + drawnStyleLine(plan.eyes ? [plan.eyes === "a" ? cb : ca] : [ca, cb]);
+    prompt = styledPrompt(plan.promptFor(Boolean(set)), plan.eyes ? [plan.eyes === "a" ? cb : ca] : [ca, cb]);
     // One picture, one job: drawn on the other provider when the configured one is limited (lib/adult/fallback.ts).
     drawn = await editFromPictures(db, ctx, prompt, faces, set, plan.place);
   } catch (err) {
@@ -462,7 +462,7 @@ export async function keepPictureOfOne(
     const from = body && (body.nude || stage < NUDE_FROM) ? body.id : face;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 2, the prompt says to keep its room and its light.
-    prompt = plan.promptFor(Boolean(set)) + drawnStyleLine([c]);
+    prompt = styledPrompt(plan.promptFor(Boolean(set)), [c]);
     drawn = await editFromPictures(db, ctx, prompt, [signedMediaUrl(from, baseUrl)], set, plan.place);
   } catch (err) {
     return notMade(err);

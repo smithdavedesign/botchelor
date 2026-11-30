@@ -17,7 +17,7 @@
 import type { Character } from "../character";
 import type { Db } from "../db";
 import { ALL_HOUSE_CHARACTERS } from "../house";
-import { artStyleOf, drawnStyleLine, HOUSE_LOOK_VERSION, STYLE_WORDS } from "../art-style";
+import { HOUSE_LOOK_VERSION, styledPrompt } from "../art-style";
 import { afterDarkPortrait } from "../portraits";
 import { siteUrl } from "../site";
 import { afterDarkBase } from "../after-dark-host";
@@ -386,7 +386,7 @@ export function baselinePrompt(c: Character, viewer?: string | null, light = "na
   const [opener, worn] = outfit ? ["Uncensored adult photograph", `Wearing ${outfit}`] : ["Explicit, uncensored adult photograph", "Nude"];
   // The framing never changes (waist-up, facing the camera, the face clear): it's the face every later picture keeps.
   // Only the light does (lib/adult/rating-tags.ts PICTURE_PRESETS: "draw three to pick from").
-  return `${opener}, ${person(c, true, viewer, true)}. ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`;
+  return styledPrompt(`${opener}, ${person(c, true, viewer, true)}. ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`, [c]);
 }
 
 /** A picture the scene asked for, of one or both of them: what it shows first, then who, then where and what just happened. */
@@ -400,7 +400,7 @@ export function scenePrompt(a: Character, b: Character, of: "a" | "b" | "both", 
   // with a smug couple…").
   const situation = ctx?.situation ?? null;
   const setting = !ctx?.place ? (situation ?? "") : !situation ? ctx.place : situation.toLowerCase().startsWith(ctx.place.toLowerCase()) ? situation : `${ctx.place}, ${situation}`;
-  return [
+  const prompt = [
     `${opener}: ${description.trim().replace(/\.$/, "")}.`,
     `${people[0].toUpperCase()}${people.slice(1)}.`,
     dress === "everyday" ? `${of === "both" ? "Both" : "They're"} dressed for going out, in everyday clothes${ctx?.publicPlace ? ", out in public" : ""}.` : "",
@@ -410,6 +410,7 @@ export function scenePrompt(a: Character, b: Character, of: "a" | "b" | "both", 
   ]
     .filter(Boolean)
     .join(" ");
+  return styledPrompt(prompt, of === "a" ? [a] : of === "b" ? [b] : [a, b]);
 }
 
 /** Whether the picture provider chosen in settings has its key saved (the explicit one: Venice, or Replicate). */
@@ -622,7 +623,7 @@ async function defaultPortraitEdit(db: Db): Promise<PortraitEdit | null> {
 
 /** A baseline's prompt as an edit of the portrait: the same person as Picture 1, as their baseline frames them. */
 export function baselineFromPortraitPrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one ${STYLE_WORDS[artStyleOf(c)].noun} of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}${drawnStyleLine([c])}`;
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}`, [c]);
 }
 
 /** The baseline edited from the show portrait at `url`, held to the same lines, limits and output check as any picture. */
@@ -766,7 +767,7 @@ export type FaceEdit = (prompt: string, faceId: string) => Promise<{ bytes: Buff
 
 /** A nude baseline's prompt as an edit of the face kept: the same person as Picture 1, the same framing, undressed. */
 export function nudeFromFacePrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return `Make one ${STYLE_WORDS[artStyleOf(c)].noun} of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}${drawnStyleLine([c])}`;
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`, [c]);
 }
 
 /** The nude baseline edited from `faceId`, held to the same lines, limits and output check as any picture. */

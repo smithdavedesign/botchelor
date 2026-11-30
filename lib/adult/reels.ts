@@ -46,6 +46,7 @@ import { isAdmin } from "../admins";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import type { Character } from "../character";
 import { loadCharacter } from "../character";
+import { artStyleOf, styledPrompt } from "../art-style";
 import type { Db } from "../db";
 import { keepBytes } from "../object-store";
 import { checkAdultText } from "../safety";
@@ -372,6 +373,8 @@ export type ReelPerson = {
   full?: string;
   /** What they always have on them, dressed or not: glasses, piercings, tattoos, marks, makeup (lib/looks.ts keptDetailWords). */
   details?: string[];
+  /** The style they're drawn in (lib/art-style.ts styledPrompt): a drawn one is drawn in it in every keyframe. */
+  extras?: { looks?: { style?: string } | null };
 };
 
 const nounOf = (pronouns: string | null): ReelPerson["noun"] => (pronouns?.startsWith("she") ? "woman" : pronouns?.startsWith("he") ? "man" : "person");
@@ -470,6 +473,7 @@ export function reelPerson(c: Character, viewer?: string | null, tag: string | n
     look: lookWords(c, false, viewer),
     voice: voiceWords(noun, c.age),
     details: keptDetailWords(c.extras?.looks),
+    extras: { looks: { style: artStyleOf(c) } },
     full: c.name.trim(),
     names: c.name
       .split(/[\s-]+/)
@@ -910,7 +914,7 @@ export function keyframePrompt(
   const extra = opts.extra?.trim() ? ` ${opts.extra.trim()}` : "";
   // What the viewer's ratings of the two of them steer toward (lib/adult/steering.ts), just before the closing words.
   const steer = opts.steer?.trim() ? `${cap(opts.steer.trim().replace(/[.\s]*$/, ""))}.` : "";
-  return fitPrompt([head, whoIsWho(cast), opts.older ?? ""], `${custom}${frame}${extra}${dialog}`, [where, light, keep, steer, tailAt(stage, opts.explicit ?? true)]);
+  return styledPrompt(fitPrompt([head, whoIsWho(cast), opts.older ?? ""], `${custom}${frame}${extra}${dialog}`, [where, light, keep, steer, tailAt(stage, opts.explicit ?? true)]), cast);
 }
 
 /**
@@ -953,7 +957,7 @@ export function povPrompt(
   const steer = opts.steer?.trim() ? `${cap(opts.steer.trim().replace(/[.\s]*$/, ""))}.` : "";
   // One person in it: "An adult.", not "Both are adults."
   const tail = opts.alone ? tailAt(stage, opts.explicit ?? true).replace("Both are adults.", "An adult.") : tailAt(stage, opts.explicit ?? true);
-  return fitPrompt([head, opts.older ?? ""], `${custom}${asViewer(still)}${extra}${dialog}`, [where, light, keep, steer, tail]);
+  return styledPrompt(fitPrompt([head, opts.older ?? ""], `${custom}${asViewer(still)}${extra}${dialog}`, [where, light, keep, steer, tail]), cast);
 }
 
 /**
@@ -1026,7 +1030,7 @@ export function continuePrompt(cast: readonly [ReelPerson, ReelPerson], after: s
     : `Make one photograph of the ${a.noun} from Picture 1 and the ${b.noun} from Picture 2 together, a few seconds after the moment in Picture 3. ` +
       "Picture 3 is the shot just before this one: keep its place, its light, its camera angle and framing, and what each of them is wearing or not, and carry how they're posed on from it, after this:";
   const keep = "Keep each of them as in their own picture, the same face, hair, skin tone and body. Two people only, both faces visible.";
-  return fitPrompt([head], after, [whoIsWho(cast), keep, tailAt(stage, opts.explicit ?? true)]);
+  return styledPrompt(fitPrompt([head], after, [whoIsWho(cast), keep, tailAt(stage, opts.explicit ?? true)]), cast);
 }
 
 /** What happens in a shot's video: the owner's own words when they gave some, else the director's. */

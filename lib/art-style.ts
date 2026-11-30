@@ -179,7 +179,30 @@ export const STYLE_WORDS: Record<ArtStyle, StyleWords> = {
  */
 export function drawnStyleLine(people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
   const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
-  return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not a photograph, never a real-looking person.` : "";
+  return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not photographic, never a real-looking person.` : "";
+}
+
+/**
+ * Any After Dark prompt made for someone drawn in a drawn style (David, 2026-11-30: "use the anime or style as baseline
+ * and give them context. So we get consistent results"): its photograph words become the style's (a "photograph" is an
+ * "anime illustration", "photorealistic" and skin texture go), and drawnStyleLine closes it, so every picture of them
+ * (Studio shoots, clips' keyframes, presence, fixes, baselines) is drawn the same way as their portrait. Unchanged for
+ * photographed people. `people`: everyone in the picture; the first drawn one sets the style.
+ */
+export function styledPrompt(prompt: string, people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
+  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+  if (!style) return prompt;
+  const noun = STYLE_WORDS[style].noun;
+  const an = /^[aeiou]/i.test(noun) ? "an" : "a";
+  const out = prompt
+    .replace(/,\s*natural skin texture/gi, "")
+    .replace(/,\s*photorealistic\b/gi, "")
+    .replace(/\bphotorealistic\b[.,]?\s*/gi, "")
+    .replace(/\ba photograph\b/g, `${an} ${noun}`)
+    .replace(/\bA photograph\b/g, `${an.charAt(0).toUpperCase()}${an.slice(1)} ${noun}`)
+    .replace(/\bphotographs\b/g, `${noun}s`)
+    .replace(/\bphotograph\b/g, noun);
+  return out.includes("never a real-looking person") ? out : `${out.trimEnd()}${drawnStyleLine(people)}`;
 }
 
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */

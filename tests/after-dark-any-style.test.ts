@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { claimAdmin } from "@/lib/admins";
 import { eligibleIds, listSwitchable, setAdultSwitch } from "@/lib/adult/characters";
-import { drawnStyleLine } from "@/lib/art-style";
+import { drawnStyleLine, styledPrompt } from "@/lib/art-style";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 import { setSwitchCheckModelForTests } from "@/lib/adult/switch-check";
 
@@ -70,8 +70,20 @@ describe("every art style in After Dark", () => {
   });
 
   it("draws a drawn character in their own style, with grown-adult words, and leaves a photograph's prompt alone", () => {
-    expect(drawnStyleLine([{ extras: { looks: { style: "anime" } } }])).toMatch(/anime illustration.*mature adult proportions.*not a photograph/);
+    expect(drawnStyleLine([{ extras: { looks: { style: "anime" } } }])).toMatch(/anime illustration.*mature adult proportions.*not photographic/);
     expect(drawnStyleLine([{ extras: {} }, { extras: { looks: { style: "semi_real" } } }])).toMatch(/2\.5D/);
     expect(drawnStyleLine([{ extras: {} }, null])).toBe("");
+  });
+  it("turns an After Dark prompt's photograph words into the style's, once, and leaves a photographed person's alone", () => {
+    const anime = { extras: { looks: { style: "anime" } } };
+    const p = "Make one photograph of the woman from Picture 1, a 29-year-old adult. Alone, waist-up, natural light, photorealistic. Everyone shown is an adult.";
+    const out = styledPrompt(p, [anime]);
+    expect(out).toMatch(/^Make one anime illustration of the woman from Picture 1/);
+    expect(out).not.toMatch(/photoreal|\bphotograph\b/i);
+    expect(out).toContain("natural light. Everyone shown is an adult.");
+    expect(out).toMatch(/not photographic, never a real-looking person\.$/);
+    expect(styledPrompt(out, [anime])).toBe(out);
+    expect(styledPrompt("Uncensored adult photograph. Uncensored, photorealistic. Everyone shown is an adult.", [anime])).toMatch(/^Uncensored adult anime illustration\. Uncensored\. Everyone/);
+    expect(styledPrompt(p, [{ extras: {} }])).toBe(p);
   });
 });
