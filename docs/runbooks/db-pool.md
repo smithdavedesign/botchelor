@@ -55,3 +55,9 @@ query from holding a connection for good, so the errors below are a symptom of s
 Raising `DB_STATEMENT_TIMEOUT_MS` only lets a slow query hold its connection longer. Never set it to `0` in production:
 that turns both limits off, and a query that never ends takes a connection with it until the app restarts. Setting it
 on an app redeploys that app.
+
+When a limit ends a statement, the app logs `[db] <route> statement timeout after <time>: <the first 120 characters of
+its SQL>` (`lib/db-watch.ts`; string literals hidden, parameters never logged); a transaction left open logs
+`idle-in-transaction timeout` in its place (`… closed a connection last used by <route>: <SQL>` when the connection was
+already back in the pool). The route named is the one to fix. Idle connections stay in the pool a minute
+(`IDLE_CLOSE_MS`), so a quiet spell doesn't make the next requests open new ones.

@@ -27,7 +27,8 @@ const STUCK_AFTER_MINUTES = 15;
  * Both public answers also say which commit this server runs (`commit`, from COMMIT_SHA, when it is set), so the live
  * smoke workflow can wait for a push's deploy to land before checking (.github/workflows/smoke-live.yml). The repo is
  * public, so a commit hash says nothing new.
- * `?jobs=1`: minutes since the hourly lobby and the daily job last finished well ({ok, lobby_min, daily_min}), read at
+ * `?jobs=1`: minutes since the hourly lobby and the daily job last finished well ({ok, lobby_min, daily_min}), and the
+ * names of the steps their latest runs carried on past (lobby_failed, daily_failed: step names only), read at
  * most once a minute per instance (lib/public-health.ts), for the Worker that alerts from off the Mac.
  * The system monitor (RepoHQ's collector, hourly) sends the cron secret (Authorization: Bearer $CRON_SECRET): it gets
  * 200 when the app can reach its database, 503 when it can't, and what needs the owner: episodes with open reports,

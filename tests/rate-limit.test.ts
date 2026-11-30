@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRateLimit, checkRateLimitDb, isDurableBucket, peekRateLimitDb, rateLimitInfo, rateLimitMessage, refundRateLimit, resetRateLimitsForTests } from "@/lib/rate-limit";
+import { checkRateLimit, checkRateLimitDb, isDurableBucket, MAX_RATE_KEYS, peekRateLimitDb, rateLimitInfo, rateLimitKeyCountForTests, rateLimitMessage, refundRateLimit, resetRateLimitsForTests } from "@/lib/rate-limit";
 import { startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -131,5 +131,28 @@ describe("the hour and day buckets are counted in the database", () => {
     expect((await checkRateLimitDb(t.db, "swiper", "swipe")).ok).toBe(true);
     expect(query).not.toHaveBeenCalled();
     query.mockRestore();
+  });
+});
+
+describe("the memory buckets' keys", () => {
+  it("are dropped once their window has passed, and a refund that empties a key drops it", async () => {
+    // swipe = 60 in 60 s: a thousand one-off callers, then a minute later another thousand.
+    for (let i = 0; i < 1_000; i++) checkRateLimit(`once-${i}`, "swipe", 1_000);
+    for (let i = 0; i < 1_000; i++) checkRateLimit(`later-${i}`, "swipe", 120_000);
+    expect(rateLimitKeyCountForTests()).toBeLessThanOrEqual(1_000);
+    resetRateLimitsForTests();
+    checkRateLimit("r", "swipe", 5_000);
+    await refundRateLimit("r", "swipe", 5_000);
+    expect(rateLimitKeyCountForTests()).toBe(0);
+  });
+
+  it("are capped, the key used longest ago going first, and a live key still counts", () => {
+    for (let i = 0; i < 60; i++) checkRateLimit("heavy", "swipe", 10_000);
+    for (let i = 0; i < MAX_RATE_KEYS + 50; i++) {
+      checkRateLimit(`flood-${i}`, "swipe", 10_000);
+      if (i % 1_000 === 0) checkRateLimit("heavy", "swipe", 10_000); // refused, still at its limit
+    }
+    expect(rateLimitKeyCountForTests()).toBeLessThanOrEqual(MAX_RATE_KEYS);
+    expect(checkRateLimit("heavy", "swipe", 10_000).ok).toBe(false);
   });
 });

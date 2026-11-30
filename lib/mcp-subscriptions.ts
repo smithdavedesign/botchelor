@@ -12,7 +12,7 @@
  *  - the moment SSE is wired, pushes come from this same table.
  */
 
-import { queueFor } from "./mcp-stream";
+import { dropQueue, hasOpenStream, queueFor } from "./mcp-stream";
 
 type SessionId = string;
 type ResourceUri = string;
@@ -21,6 +21,39 @@ type ResourceUri = string;
 const SUBS: Map<SessionId, Set<ResourceUri>> = new Map();
 /** URIs with pending updates per session (set when a resource would have emitted an update). */
 const PENDING: Map<SessionId, Set<ResourceUri>> = new Map();
+/**
+ * When each subscribed session was last heard from (a subscribe, or a tool reply that drained its updates), oldest first:
+ * a session is moved to the end each time. Nothing else ever ended a subscription, and every update walks them all.
+ */
+const LAST_SEEN: Map<SessionId, number> = new Map();
+/** A session with no open stream and nothing heard for this long is forgotten, its subscriptions and queue with it. */
+export const SUBSCRIPTION_QUIET_MS = 60 * 60_000;
+/** Sessions holding subscriptions at most; past it the one heard from longest ago is forgotten first. */
+export const MAX_SUBSCRIBED_SESSIONS = 5_000;
+
+function touch(sessionId: SessionId, now: number): void {
+  LAST_SEEN.delete(sessionId);
+  LAST_SEEN.set(sessionId, now);
+}
+
+function forget(sessionId: SessionId): void {
+  SUBS.delete(sessionId);
+  PENDING.delete(sessionId);
+  LAST_SEEN.delete(sessionId);
+  dropQueue(sessionId);
+}
+
+/** Forgets the sessions quiet past SUBSCRIPTION_QUIET_MS with no open stream (oldest first, so it stops at the first recent one). */
+function sweep(now: number): void {
+  for (const [sid, seen] of LAST_SEEN) {
+    if (now - seen < SUBSCRIPTION_QUIET_MS) break;
+    if (hasOpenStream(sid)) {
+      touch(sid, now); // a stream still open is a session still here
+      continue;
+    }
+    forget(sid);
+  }
+}
 
 /** The URIs this server supports subscribing to. Everything else is refused (nothing silently accepted). */
 export const SUBSCRIBABLE: readonly ResourceUri[] = [
@@ -32,8 +65,18 @@ export function isSubscribable(uri: string): boolean {
   return (SUBSCRIBABLE as readonly string[]).includes(uri);
 }
 
-export function subscribe(sessionId: SessionId, uri: ResourceUri): boolean {
+export function subscribe(sessionId: SessionId, uri: ResourceUri, now = Date.now()): boolean {
   if (!sessionId || !isSubscribable(uri)) return false;
+  if (!SUBS.has(sessionId)) {
+    sweep(now);
+    // Still full: the session heard from longest ago makes room.
+    while (SUBS.size >= MAX_SUBSCRIBED_SESSIONS) {
+      const oldest = LAST_SEEN.keys().next().value;
+      if (oldest === undefined) break;
+      forget(oldest);
+    }
+  }
+  touch(sessionId, now);
   const set = SUBS.get(sessionId) ?? new Set();
   set.add(uri);
   SUBS.set(sessionId, set);
@@ -44,7 +87,10 @@ export function unsubscribe(sessionId: SessionId, uri: ResourceUri): boolean {
   const set = SUBS.get(sessionId);
   if (!set) return false;
   const had = set.delete(uri);
-  if (!set.size) SUBS.delete(sessionId);
+  if (!set.size) {
+    SUBS.delete(sessionId);
+    LAST_SEEN.delete(sessionId);
+  }
   return had;
 }
 
@@ -53,7 +99,8 @@ export function unsubscribe(sessionId: SessionId, uri: ResourceUri): boolean {
  * Pushes a `notifications/resources/updated` to any open SSE stream for that session (lib/mcp-stream.ts); the
  * `_meta.botchelor/pending_updates` ride-along is kept for clients that don't use the stream.
  */
-export function markResourceUpdated(uri: ResourceUri): number {
+export function markResourceUpdated(uri: ResourceUri, now = Date.now()): number {
+  sweep(now);
   let hits = 0;
   for (const [sid, uris] of SUBS) {
     if (uris.has(uri)) {
@@ -71,7 +118,8 @@ export function markResourceUpdated(uri: ResourceUri): number {
  * Drain pending updates for a session (idempotent: calling drains them). Tool replies include these in `_meta`
  * so a client gets the signal on its next request, even without SSE.
  */
-export function drainPending(sessionId: SessionId): ResourceUri[] {
+export function drainPending(sessionId: SessionId, now = Date.now()): ResourceUri[] {
+  if (LAST_SEEN.has(sessionId)) touch(sessionId, now);
   const set = PENDING.get(sessionId);
   if (!set || !set.size) return [];
   const list = [...set];
@@ -83,4 +131,10 @@ export function drainPending(sessionId: SessionId): ResourceUri[] {
 export function resetSubscriptionsForTests(): void {
   SUBS.clear();
   PENDING.clear();
+  LAST_SEEN.clear();
+}
+
+/** For tests: how many sessions hold subscriptions. */
+export function subscribedSessionCount(): number {
+  return SUBS.size;
 }
