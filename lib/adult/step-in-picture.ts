@@ -344,8 +344,9 @@ export function holdStepInBrief(b: StepInBrief, ok: (words: string) => boolean):
 /** What a brief is kept by: everything it read, so the same reply reads the same and a scene that changed reads again. */
 const briefKey = (input: StepInBriefInput) =>
   createHash("sha256")
-    // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found.)
-    .update(JSON.stringify(["step_in", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
+    // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found. "step_in_2":
+    // read again since the narration is read whole, 2026-11-30, so a brief that missed clothes coming off isn't kept.)
+    .update(JSON.stringify(["step_in_2", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
     .digest("hex")
     .slice(0, 40);
 
