@@ -3,7 +3,6 @@
 // person turns it on; their quiet hours, in their own zone; their pace; a guard on guilt and pressure; a claim so two
 // passes can't both write; bounds on a run and on a day; and After Dark's own pages saying a note is waiting.
 // The fixtures are mild lines plus the short phrases the guard must refuse. No live calls here.
-import { monthOf } from "@/lib/adult/usage";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,6 +63,7 @@ import {
 import { NOTE_WHY_WORDS, writeDueNotes, writeNoteNow } from "@/lib/adult/step-in-notes-pass";
 import { NOTE_NEVER, noteCue, stepInMessages } from "@/lib/adult/step-in-prompt";
 import { NO_LIMITS } from "@/lib/adult/limits";
+import { monthOf } from "@/lib/adult/usage";
 import { sceneCharacter } from "@/lib/adult/voice";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage } from "@/lib/model";
@@ -167,15 +167,10 @@ function scripted(...notes: (string | Error)[]) {
 }
 
 const rows = async (sql: string, params: unknown[] = []) => (await t.db.query<Record<string, unknown>>(sql, params)).rows;
-// Every month's: a run 9 hours on can fall in the next month (the last 9 hours of one), and counts there (2026-11-30).
-const replies = async (id: string) => Number((await rows(`select coalesce(sum(step_in), 0) as n from adult_usage where owner_id = $1`, [id]))[0]?.n ?? 0);
-/** What they've used this month, carried into the month `at` falls in too, so a cap holds for a run that crosses into it. */
-const usedThrough = async (id: string, at: Date) =>
-  t.db.query(
-    `insert into adult_usage (owner_id, month, step_in) select owner_id, $2, step_in from adult_usage where owner_id = $1 and month = $3
-     on conflict (owner_id, month) do update set step_in = excluded.step_in`,
-    [id, monthOf(at), monthOf()],
-  );
+// Replies are counted by calendar month, in the month of the moment they were written (lib/adult/usage.ts). A pass nine
+// hours on is in next month for the last nine hours of every month, so this adds the months up: "counted once" is the
+// claim, whichever month it fell in. Reading one month's row turned main red at 15:00 UTC on 2026-11-30.
+const replies = async (id: string) => Number((await rows(`select coalesce(sum(step_in), 0) as n from adult_usage where owner_id = $1`, [id]))[0].n);
 const kinds = async (scene: string) => (await rows(`select role, kind from adult_step_in_messages where scene_id = $1 and replaced_by is null order by created_at, id`, [scene])).map((r) => `${r.role}${r.kind ? `:${r.kind}` : ""}`);
 const sceneRow = async (id: string) => (await rows(`select note_at, notes_off, notes_claimed_at, last_at from adult_step_in_scenes where id = $1`, [id]))[0];
 const viewOf = async (viewer: string, id: string) => {
@@ -513,10 +508,12 @@ describe("the pass", () => {
     // Off (how it starts): not a candidate.
     expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 0, written: 0 });
     await on(sub.id);
-    // The month's replies are used (an opening, a reply, and one more).
+    // The month's replies are used (an opening, a reply, and one more). The cap that counts is the month's the pass runs
+    // in, so the count is put there: on a month's last evening, nine hours on is a new month with nothing used yet.
     await sendStepInLine(t.db, sub.id, id, "And the olives?");
-    await usedThrough(sub.id, later(9));
-    expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 1, written: 0, skipped: { capped: 1 } });
+    const capped = later(9);
+    await t.db.query(`update adult_usage set month = $2 where owner_id = $1`, [sub.id, monthOf(capped)]);
+    expect(await writeDueNotes(t.db, capped)).toMatchObject({ looked: 1, written: 0, skipped: { capped: 1 } });
     await saveAdultSettings(t.db, { caps: { step_in: 50 } });
     // Step in closed to them again (the switch back on admins only): nothing is written for a scene they can't open.
     await saveAdultSettings(t.db, { rollout: { companion: "admins" } });
@@ -533,8 +530,7 @@ describe("the pass", () => {
     const empty = randomUUID();
     await t.db.query(`insert into adult_step_in_scenes (id, owner_id, character_id, place, last_at) values ($1, $2, $3, 'home', now())`, [empty, sub.id, OTHER]);
     expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 1, written: 0, skipped: { nothing_said: 1 } });
-    // (This month's: usedThrough carried the same 3 into the next month when the run falls there.)
-    expect(Number((await rows(`select step_in from adult_usage where owner_id = $1 and month = $2`, [sub.id, monthOf()]))[0]?.step_in ?? 0)).toBe(3);
+    expect(await replies(sub.id)).toBe(3);
   });
 
   it("a note that presses is drawn once more; if that one presses too, nothing is written, nothing counted, and the scene isn't tried again for a while", async () => {
