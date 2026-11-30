@@ -398,7 +398,7 @@
     place-items: center;
     background: var(--stage-black);
     color: var(--stage-caption-ink);
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
     font-size: var(--text-display);
     font-style: italic;
     pointer-events: none;

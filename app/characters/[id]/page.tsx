@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Avatar from "@/app/Avatar";
+import Avatar, { tapePoster } from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { AiFiction, AiTag } from "@/app/AiLabel";
 import CharacterName from "@/app/CharacterName";
@@ -761,7 +761,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {/* Their audition tape (lib/audition-tape.ts): the owner films, watches and downloads it; anyone else who may see
           the character sees the newest one. Nothing loads until it's played. */}
       {tapePanel ? (
-        <TapePanel id={c.id} initial={tapePanel} />
+        <TapePanel id={c.id} initial={tapePanel} poster={tapePoster(c.portrait_asset_id ? `/api/assets/${c.portrait_asset_id}` : null)} />
       ) : tapeNow ? (
         <section className="card tape-public" id="tape" aria-labelledby="tape-public-head">
           <p className="kicker">{t("Audition tape")}</p>
@@ -807,8 +807,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           still in it, in the same order. */}
       <div className={intro ? "contestant contestant-card has-intro" : "contestant contestant-card"} data-standing={standing ? "figure" : faceless ? "silhouette" : undefined}>
         <div className="contestant-card-stage" aria-hidden="true">
+          {/* The page's largest paint on most screens, so it isn't held back behind the rest (it was fetchPriority="low"). */}
           {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (1024×576), blurred behind the card */}
-          <img src={backdrop} alt="" width={1024} height={576} decoding="async" fetchPriority="low" />
+          <img src={backdrop} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />
         </div>
         <div className="contestant-card-face">
           {intro ? (

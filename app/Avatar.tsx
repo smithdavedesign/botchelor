@@ -108,3 +108,6 @@ export function sized(src: string | null, size: number): string | null {
   return `${src}.webp?w=${Math.ceil(size * 2)}`;
 }
 const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;
+
+/** An audition tape's poster: the portrait it was made from, at a card's size (not the 1024px original). */
+export const tapePoster = (portrait: string | null): string | undefined => sized(portrait, 320) ?? undefined;

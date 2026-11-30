@@ -123,7 +123,10 @@ describe("an audition tape", () => {
     const card = (id: string) => board.auditions.find((a) => a.character_id === id)!;
     expect(card(withTape.id).tape_url).toMatch(/^\/api\/audition-tape\/[0-9a-f-]+\/tape\.mp4$/);
     expect(card(withTape.id).posted).toBe(false);
+    // What they say on it shows under it (the tape has no captions).
+    expect(card(withTape.id).tape_line).toBe("Hi.");
     expect(card(without.id).tape_url).toBeNull();
+    expect(card(without.id).tape_line).toBeNull();
     // A month with no prize says so.
     expect((await castingBoard(t.db, null, new Date("2027-02-10T12:00:00Z"))).prize).toBeNull();
     expect(castingPrize("2026-12-01")).toBeNull();

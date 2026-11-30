@@ -13,9 +13,10 @@ const ASK_EVERY_MS = 6000;
  * The owner's audition tapes of this character (lib/audition-tape.ts): film one (the first is free), watch it land,
  * then download it and post it. While a tape is being filmed the panel asks again every few seconds, and the reader
  * can leave: the tape lands by itself and a notification says so. What the server says in its own words (why a tape
- * can't be filmed, why a take failed, the caption to post with) is shown as it comes.
+ * can't be filmed, why a take failed, the caption to post with) is shown as it comes. `poster` is the character's
+ * portrait (small copy) shown on the tape before it plays.
  */
-export default function TapePanel({ id, initial }: { id: string; initial: TapeState }) {
+export default function TapePanel({ id, initial, poster }: { id: string; initial: TapeState; poster?: string }) {
   const t = useT();
   const [state, setState] = useState(initial);
   const [seconds, setSeconds] = useState<TapeSeconds>(10);
@@ -92,8 +93,8 @@ export default function TapePanel({ id, initial }: { id: string; initial: TapeSt
 
       {shown ? (
         <div className="tape-ready">
-          {/* Nothing loads until it's played: a tape is about a megabyte. */}
-          <video className="tape-video" controls playsInline preload="none" aria-label={tapeOf} data-track="tape-play">
+          {/* Nothing loads until it's played: a tape is about a megabyte. The portrait it was made from stands in until then. */}
+          <video className="tape-video" controls playsInline preload="none" poster={poster} aria-label={tapeOf} data-track="tape-play">
             <source src={shown.url ?? undefined} type="video/mp4" />
           </video>
           <div className="tape-next">
