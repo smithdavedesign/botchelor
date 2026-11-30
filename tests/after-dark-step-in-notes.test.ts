@@ -3,6 +3,7 @@
 // person turns it on; their quiet hours, in their own zone; their pace; a guard on guilt and pressure; a claim so two
 // passes can't both write; bounds on a run and on a day; and After Dark's own pages saying a note is waiting.
 // The fixtures are mild lines plus the short phrases the guard must refuse. No live calls here.
+import { monthOf } from "@/lib/adult/usage";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,7 +167,15 @@ function scripted(...notes: (string | Error)[]) {
 }
 
 const rows = async (sql: string, params: unknown[] = []) => (await t.db.query<Record<string, unknown>>(sql, params)).rows;
-const replies = async (id: string) => Number((await rows(`select step_in from adult_usage where owner_id = $1`, [id]))[0]?.step_in ?? 0);
+// Every month's: a run 9 hours on can fall in the next month (the last 9 hours of one), and counts there (2026-11-30).
+const replies = async (id: string) => Number((await rows(`select coalesce(sum(step_in), 0) as n from adult_usage where owner_id = $1`, [id]))[0]?.n ?? 0);
+/** What they've used this month, carried into the month `at` falls in too, so a cap holds for a run that crosses into it. */
+const usedThrough = async (id: string, at: Date) =>
+  t.db.query(
+    `insert into adult_usage (owner_id, month, step_in) select owner_id, $2, step_in from adult_usage where owner_id = $1 and month = $3
+     on conflict (owner_id, month) do update set step_in = excluded.step_in`,
+    [id, monthOf(at), monthOf()],
+  );
 const kinds = async (scene: string) => (await rows(`select role, kind from adult_step_in_messages where scene_id = $1 and replaced_by is null order by created_at, id`, [scene])).map((r) => `${r.role}${r.kind ? `:${r.kind}` : ""}`);
 const sceneRow = async (id: string) => (await rows(`select note_at, notes_off, notes_claimed_at, last_at from adult_step_in_scenes where id = $1`, [id]))[0];
 const viewOf = async (viewer: string, id: string) => {
@@ -506,6 +515,7 @@ describe("the pass", () => {
     await on(sub.id);
     // The month's replies are used (an opening, a reply, and one more).
     await sendStepInLine(t.db, sub.id, id, "And the olives?");
+    await usedThrough(sub.id, later(9));
     expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 1, written: 0, skipped: { capped: 1 } });
     await saveAdultSettings(t.db, { caps: { step_in: 50 } });
     // Step in closed to them again (the switch back on admins only): nothing is written for a scene they can't open.
@@ -523,7 +533,8 @@ describe("the pass", () => {
     const empty = randomUUID();
     await t.db.query(`insert into adult_step_in_scenes (id, owner_id, character_id, place, last_at) values ($1, $2, $3, 'home', now())`, [empty, sub.id, OTHER]);
     expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 1, written: 0, skipped: { nothing_said: 1 } });
-    expect(await replies(sub.id)).toBe(3);
+    // (This month's: usedThrough carried the same 3 into the next month when the run falls there.)
+    expect(Number((await rows(`select step_in from adult_usage where owner_id = $1 and month = $2`, [sub.id, monthOf()]))[0]?.step_in ?? 0)).toBe(3);
   });
 
   it("a note that presses is drawn once more; if that one presses too, nothing is written, nothing counted, and the scene isn't tried again for a while", async () => {
