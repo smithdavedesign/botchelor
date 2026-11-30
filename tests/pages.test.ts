@@ -102,7 +102,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/calendar",
         "/tournaments",
         "/clubs",
-        "/market",
+        // Not /market: money, behind the 18+ gate.
         "/house",
         "/graph",
         "/casting",

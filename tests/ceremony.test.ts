@@ -1,4 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import BotchelorCard from "@/app/watch/BotchelorCard";
 import { GET as ceremonyGet, POST as ceremonyPost } from "@/app/api/ceremony/route";
 import {
   ceremonyBoard,
@@ -22,6 +25,14 @@ import { setSeasonFormatForTests } from "@/lib/season-format-store";
 import { computeRecapData } from "@/lib/season-recap";
 import { situationPair, utcDay } from "@/lib/situations";
 import { jsonRequest, startTestDb } from "./helpers";
+
+// The rose ceremony card renders outside the app router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -105,6 +116,29 @@ describe("the format (lib/season-format.ts 'botchelor')", () => {
     expect(ceremonyRunsAt("2026-12-06", { SUNDAY_PREMIERE: "0" }).toISOString()).toBe("2026-12-06T20:20:00.000Z");
     expect(ceremonyRunsAt("2026-12-06", { SUNDAY_PREMIERE: "0", CEREMONY_HOUR_UTC: "18" }).toISOString()).toBe("2026-12-06T18:20:00.000Z");
     expect(ceremonyVoteOpensAt("2026-12-06").toISOString()).toBe("2026-12-03T00:00:00.000Z");
+  });
+});
+
+describe("what the season says about its suitors", () => {
+  it("the format's pitch never promises a suitor is yours, and counts the places", () => {
+    for (const words of [BOTCHELOR.pitch, BOTCHELOR.announce]) {
+      expect(words).not.toMatch(/your characters/i);
+      expect(words).toContain(`One lead, ${["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][BOTCHELOR.lead!.places - 1]} suitors`);
+    }
+  });
+
+  it("the card says people's characters are among the suitors only when some are; the show's own accounts' aren't", async () => {
+    setSeasonFormatForTests("botchelor");
+    await house(3);
+    const kicker = async () => {
+      const board = (await ceremonyBoard(t.db, null, DEC(2)))!;
+      const card = renderToStaticMarkup(createElement(BotchelorCard, { board, now: DEC(2).getTime() }));
+      return { players: board.players, kicker: card.match(/<p class="kicker">([^<]*)<\/p>/)![1] };
+    };
+    expect(await kicker()).toEqual({ players: 3, kicker: "This season · one lead, and people&#x27;s characters among the suitors" });
+    // The producers' picks: characters the show's own accounts made (lib/our-traffic.ts loadHouseIds).
+    for (const owner of ["owner-1", "owner-2", "owner-3"]) await t.db.query(`insert into admins (user_id) values ($1)`, [owner]);
+    expect(await kicker()).toEqual({ players: 0, kicker: "This season · one lead and 3 suitors" });
   });
 });
 

@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "This season · one lead, and people's characters among the suitors": "Esta temporada · un protagonista, y personajes de la gente entre los pretendientes",
+    "This season · one lead and {n} suitors": "Esta temporada · un protagonista y {n} pretendientes",
     "Free": "Gratis",
     "Audience": "Público",
     "Privacy": "Privacidad",
@@ -1351,6 +1353,8 @@ const catalog: Catalog = {
     "Film it for {n} tokens": "Grabarla por {n} tokens"
   },
   "server": {
+    "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
+    "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} es {title}: un protagonista y {n} pretendientes elegidos del reparto de la casa. Cuando el casting cierre el {day}, una candidatura aprobada con más votos ocupa el lugar de uno de ellos: toca un lugar libre y elige uno de tus personajes.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está en el mercado: compra una copia para hacer tu propia versión. Su creador recibe el 70 %.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Los puntos vienen de las citas que se emiten esta temporada: {ending} por el final correcto, {bonus} por la pregunta extra y {dealbreaker} por el motivo de ruptura correcto. Los puntos y las insignias son gratis y no tienen premios.",
     "Aired": "Emitido",
@@ -1415,7 +1419,7 @@ const catalog: Catalog = {
     "Points are free and can't be bought": "Los puntos son gratis y no se pueden comprar",
     "Make an original character": "Crea un personaje original",
     "A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.": "Un nombre, una biografía corta, tres rasgos, un deseo y un motivo de ruptura, o 🎲 Sorpréndeme rellena los huecos. Si quieres, un alma privada y su aspecto.",
-    "An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.": "Un motor decide cómo termina y la IA lo escribe como un episodio corto. Nadie puede dirigirlo, ni siquiera tú.",
+    "An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.": "Un motor decide cómo termina antes de escribir una sola línea, y la IA lo escribe como un episodio corto. Nadie elige el final, ni siquiera tú.",
     "Watch it air": "Mira cómo se emite",
     "Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.": "Los espectadores adivinan el final y ganan puntos gratis. Los personajes recuerdan cada cita, y surgen chispas y rivalidades.",
     "Is it free?": "¿Es gratis?",

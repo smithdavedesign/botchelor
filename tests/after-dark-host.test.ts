@@ -130,7 +130,8 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
     expect(await config.redirects!()).toEqual([
       { source: "/reels", destination: "/showcase/reels", permanent: false },
       { source: "/messages", destination: "/chat", permanent: false },
-      { source: "/december", destination: "/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december", permanent: false },
+      { source: "/december", destination: "/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december", permanent: false, missing: [{ type: "query", key: "utm_source" }] },
+      { source: "/december", destination: "/seasons/december-2026", permanent: false },
     ]);
     expect(await config.headers!()).toEqual([
       // The security headers on every response (lib/security-headers.ts), which don't depend on the switch.

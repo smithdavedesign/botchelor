@@ -16,7 +16,8 @@ vi.mock("next/navigation", async (original) => ({
 import { renderToStaticMarkup } from "react-dom/server";
 import CastingPage from "@/app/casting/page";
 import { AUDITION_MIN_DATES, castingBoard } from "@/lib/auditions";
-import { HOUSE_MIN, SURVIVORS, seasonCastCards, seasonCastSize, seasonMonth, setLeadOverride } from "@/lib/season-cast";
+import { HOUSE_MIN, SURVIVORS, leadSuitorPronouns, seasonCastCards, seasonCastSize, seasonMonth, setLeadOverride, setSuitorPicks } from "@/lib/season-cast";
+import { HOUSE_CHARACTERS } from "@/lib/house";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormat } from "@/lib/season-format-store";
 import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
@@ -120,6 +121,26 @@ describe("/casting", () => {
     const unpicked = columns(unpickedHtml).main;
     expect(count(unpicked, "is-lead")).toBe(0);
     expect(count(unpicked, 'class="casting-slot is-open is-pickable"')).toBe(places - 1);
+  });
+
+  // The season page lists the producers' picks before casting closes; the casting page said "No suitors yet" over them.
+  it("on a lead format with the producers' picks in, says they're picked and how an applicant still takes a place", async () => {
+    const { season_id, closes_at } = await castingBoard(t.db, null);
+    const lead = (await seasonCastCards(t.db))[0];
+    await setSeasonFormat(t.db, season_id, "botchelor");
+    await setLeadOverride(t.db, season_id, lead.id);
+    const pronouns = await leadSuitorPronouns(t.db, lead.id);
+    const picks = HOUSE_CHARACTERS.filter((c) => c.id !== lead.id && (!pronouns || c.pronouns === pronouns)).slice(0, 3).map((c) => c.id);
+    expect(picks.length).toBe(3);
+    await setSuitorPicks(t.db, season_id, picks);
+    const { main, rail } = columns(renderToStaticMarkup(await CastingPage()));
+    expect(main).not.toContain("No suitors yet");
+    expect(main).toContain(`3 suitors are picked for ${seasonMonth(season_id)}`);
+    const day = new Date(closes_at).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+    expect(main).toContain(`When casting closes on ${day}, an approved applicant with the most votes takes a place from one of them`);
+    // The open places stay pickable: an applicant can still get in.
+    expect(count(main, 'class="casting-slot is-open is-pickable"')).toBe(seasonFormat("botchelor").lead!.places - 1);
+    expect(rail).toContain("the producers&#x27; picks from the house cast, then the house&#x27;s own agent-made characters, fill whatever is left");
   });
 
   it("a viewer who has a character is sent to their own characters instead", async () => {

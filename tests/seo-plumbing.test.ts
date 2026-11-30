@@ -9,7 +9,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { recentPublicUrls } from "@/lib/indexnow";
 import { rssXml } from "@/lib/rss";
 import { contentSitemap, episodeVideosJsonLd, isoDuration, staticSitemap } from "@/lib/seo";
-import { proxy as middleware, UNGATED_PREFIXES } from "@/proxy";
+import { isUngatedPath, proxy as middleware, UNGATED_PREFIXES } from "@/proxy";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // The seasons index translates (getT reads the language cookie).
@@ -38,6 +38,9 @@ describe("the PG tool pages open to a search visitor", () => {
       "/shows/",
       "/graph/world/",
       "/guides/",
+      "/week/",
+      "/tournaments/",
+      "/clubs/",
     ]);
     for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();
@@ -45,6 +48,25 @@ describe("the PG tool pages open to a search visitor", () => {
     for (const p of ["/swipe", "/matches", "/shop", "/after-dark"]) {
       expect(page(p).headers.get("location"), p).toContain("/gate?from=");
     }
+  });
+});
+
+describe("every page the sitemap lists opens without the 18+ gate", () => {
+  it("passes each static sitemap page to a visitor with no 18+ cookie", () => {
+    const paths = staticSitemap("https://botchelor.com").map((e) => new URL(e.url).pathname);
+    expect(paths.length).toBeGreaterThan(20);
+    for (const p of paths) {
+      expect(isUngatedPath(p), p).toBe(true);
+      expect(page(p).headers.get("location"), p).toBeNull();
+    }
+  });
+
+  it("opens the Sunday recaps, the records, the calendar, tournaments and clubs; the market is money and stays gated, off the sitemap", () => {
+    for (const p of ["/week", "/week/2026-11-23", "/hall-of-fame", "/calendar", "/tournaments", "/tournaments/abc", "/clubs", "/clubs/abc"]) {
+      expect(page(p).headers.get("location"), p).toBeNull();
+    }
+    expect(page("/market").headers.get("location")).toContain("/gate?from=");
+    expect(staticSitemap("https://botchelor.com").map((e) => new URL(e.url).pathname)).not.toContain("/market");
   });
 });
 
@@ -168,6 +190,8 @@ describe("the feed, the sitemap and IndexNow carry the new pages", () => {
     expect(urls).toContain(`https://botchelor.com/episodes/${id}`);
     expect(urls).toContain("https://botchelor.com/creators/pell");
     expect(urls.some((u) => /^https:\/\/botchelor\.com\/ship\/pell\/[a-z0-9-]+$/.test(u) || /^https:\/\/botchelor\.com\/ship\/[a-z0-9-]+\/pell$/.test(u))).toBe(true);
+    // Every page it lists opens without the 18+ gate, the per-recap pages' shape too (a recap needs an uploaded cut).
+    for (const p of [...urls.map((u) => new URL(u).pathname), "/week", "/week/2026-11-23"]) expect(isUngatedPath(p), p).toBe(true);
     // A hidden creator, or one with only suggestive posts, is left out.
     await t.db.query(`update creator_profiles set hidden = true where handle = 'pell'`);
     expect((await contentSitemap(t.db, "https://botchelor.com")).map((e) => e.url)).not.toContain("https://botchelor.com/creators/pell");

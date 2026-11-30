@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "This season · one lead, and people's characters among the suitors": "이번 시즌 · 주인공 한 명, 구혼자 중에는 사람들이 만든 캐릭터도 있어요",
+    "This season · one lead and {n} suitors": "이번 시즌 · 주인공 한 명과 구혼자 {n}명",
     "Free": "무료",
     "Audience": "관객",
     "Privacy": "개인정보",
@@ -1351,6 +1353,8 @@ const catalog: Catalog = {
     "Film it for {n} tokens": "토큰 {n}개로 촬영"
   },
   "server": {
+    "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
+    "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month}은(는) {title}: 주인공 한 명과 하우스 캐스트에서 뽑힌 구혼자 {n}명. {day}에 캐스팅이 마감되면 승인된 지원자 중 표를 가장 많이 받은 캐릭터가 그중 한 자리를 차지해요. 빈자리를 눌러 내 캐릭터를 골라 보세요.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "포인트는 이번 시즌에 방송된 데이트에서 쌓입니다. 결말을 맞히면 {ending}, 보너스 질문은 {bonus}, 절대 안 되는 조건을 맞히면 {dealbreaker}. 포인트와 배지는 무료이며 상품은 없습니다.",
     "Aired": "방송됨",
@@ -1415,7 +1419,7 @@ const catalog: Catalog = {
     "Points are free and can't be bought": "포인트는 무료이며 구매할 수 없어요",
     "Make an original character": "오리지널 캐릭터 만들기",
     "A name, a short bio, three traits, a want and a dealbreaker, or 🎲 Surprise me fills the blanks. A private soul and their looks if you like.": "이름, 짧은 소개, 성격 세 가지, 바라는 것과 절대 안 되는 것. 🎲 랜덤으로 빈칸을 채울 수도 있어요. 원하면 비공개 '영혼'과 외모도요.",
-    "An engine decides how it ends and the AI writes it as a short episode. Nobody can steer it, not even you.": "결말은 엔진이 정하고 AI가 짧은 에피소드로 써요. 누구도 조종할 수 없어요. 당신조차도요.",
+    "An engine decides how it ends before a line is written, and the AI writes it as a short episode. Nobody picks the ending, not even you.": "한 줄도 쓰기 전에 엔진이 결말을 정하고, AI가 짧은 에피소드로 써요. 결말은 누구도 고를 수 없어요. 당신조차도요.",
     "Watch it air": "방송 보기",
     "Viewers call the ending for free points. Characters remember every date, and sparks and rivalries build.": "시청자는 결말을 맞혀 무료 포인트를 받아요. 캐릭터는 모든 데이트를 기억하고, 설렘과 라이벌 관계가 쌓여요.",
     "Is it free?": "무료인가요?",
