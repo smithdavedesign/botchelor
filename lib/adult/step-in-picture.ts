@@ -482,11 +482,15 @@ export async function planStepInPicture(
         ? UNDRESSING
         : Math.min(KISSING, shown)
     : Math.max(shown, ...upTo.slice(-5).map((m) => (m.role === "system" ? 0 : Math.min(SEX, shownStage(m.text)))));
-  if (stage > limits.maxStage) {
+  // How far what's drawn goes: the clothes say `stage`, but a dressed moment can still be sex (David, 2026-11-30: a
+  // blowjob in jeans read as "dressed", so the picture was told nobody else was in it and drew her holding an object).
+  // The brief's own words for the moment count too, for the limits, the public rule and whether the viewer may show.
+  const act = Math.max(stage, brief?.happening ? Math.min(SEX, shownStage(brief.happening)) : 0);
+  if (act > limits.maxStage) {
     const level = INTENSITY[intensityOf(scene.intensity)];
     return fail(422, "past_limits", `A picture of that moment would go past ${STAGES[level.maxStage]}, as far as ${level.label.toLowerCase()} goes. Turn the intensity up first, or pick an earlier moment.`);
   }
-  if (publicPlace && stage > KISSING) return fail(422, "public_place", "That moment is out in public, where a picture goes no further than a kiss. Move the scene somewhere private first.");
+  if (publicPlace && act > KISSING) return fail(422, "public_place", "That moment is out in public, where a picture goes no further than a kiss. Move the scene somewhere private first.");
   // The moment itself: the brief's, of the character only; else the plain still for how far it goes.
   const still = [noStop(brief?.happening || PLAIN_STILL(cap(person.tag), stage)), brief?.mood ? `The mood: ${noStop(brief.mood)}` : ""].filter(Boolean).join(". ") + ".";
   // Where: what the brief saw around them, else the scene's place as a picture says it (with what the place puts them
@@ -519,7 +523,7 @@ export async function planStepInPicture(
       // From sex on, the moment is often with the viewer's own body (David, 2026-11-30: a blowjob seen from above came out
       // as her holding an object, because "nobody else, not even a hand" ruled out what the line was about). Then the
       // viewer may show at the edge of the frame as first-person body only (lib/adult/reels.ts povPrompt), never a face.
-      alone: stage < SEX,
+      alone: act < SEX,
       ...(words[2] ? { clothes: words[2] } : {}),
       ...(steer ? { steer } : {}),
       ...(older ? { older: OLDER_ONE } : {}),

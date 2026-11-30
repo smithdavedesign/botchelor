@@ -829,4 +829,20 @@ describe("the scene's own picture, in the character's place", () => {
     const refused = await picturePut(put(`/api/admin/after-dark/step-in/${theirs.id}/picture`, { beside: theirs.reply }, sub.cookie), ctx(theirs.id));
     expect(refused.status).toBe(451);
   });
+  it("lets the viewer's body show when a dressed moment is still sex", async () => {
+    // 2026-11-30: a blowjob in jeans read as "dressed", so the picture was told nobody else was in it.
+    scripted();
+    briefs({ ...BRIEF, wearing: "jeans and a cap", happening: "She is on her knees, looking up into the camera, her hand wrapped around his cock." });
+    await setUp();
+    const a = await admin();
+    await faces(a.id);
+    const s = await scene(a.id);
+    const venice = fakeVenice();
+    fakeHive();
+    const r = await draw(a.id, s);
+    expect(r).toMatchObject({ ok: true });
+    expect(venice[0].body.prompt).toContain("at most their own body seen from their eyes");
+    expect(venice[0].body.prompt).not.toContain("not even a hand");
+    expect(venice[0].body.prompt).toContain("jeans and a cap, fully clothed");
+  });
 });
