@@ -147,6 +147,21 @@ describe("1. GET /api/og/episode/{id}: the episode's share card", () => {
     for (const ending of ENDINGS) expect(words.split(ENDING_LABELS[ending]).length - 1).toBe(1);
   });
 
+  it("shows the house cast's face (a webp portrait, drawn as a JPEG), the tile for one with none, and stays under 300 KB", async () => {
+    const { episode } = await setupEpisode("friends");
+    og.elements.length = 0;
+    const res = await card(episode.id);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const html = renderToStaticMarkup(og.elements[0] as ReactElement);
+    const faces = [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+    // The player's character has no portrait yet (the tile, its initials); its house partner's reviewed webp is a JPEG.
+    expect(faces).toHaveLength(1);
+    expect(faces[0]).toMatch(/^data:image\/jpeg;base64,/);
+    expect(html).toContain(">MQ<");
+    expect(bytes.subarray(0, 8)).toEqual(PNG_MAGIC);
+    expect(bytes.length).toBeLessThan(300_000);
+  });
+
   it("can be cached briefly at the edge, so every unfurl isn't a database read", async () => {
     const { episode } = await setupEpisode("friends");
     expect((await card(episode.id)).headers.get("cache-control")).toMatch(/s-maxage=\d+/);

@@ -86,11 +86,13 @@ The page's link preview is its own poster (`app/seasons/season-poster.tsx`, Davi
 launch): the show's stage behind, the lead holding out a rose (their show kit's rose shot, else their portrait), and the
 suitors in a row, or in preseason the top of casting's board ("Casting · top of the vote"), with the season's clock
 ("Starts Tuesday, December 1", then "Night N of 31 · N days to the final rose"). Words stay English, like every share
-card.
+card. Every suitor counts: the row shows them all when they fit, else one fewer and a "+N" chip for the rest (seven
+suitors on the preview: five faces and "+2").
 
-- `/seasons/<slug>/opengraph-image`: 1200×630, the preview.
-- `/seasons/<slug>/poster.png?format=og|ph|story`: the same layout as a file to post: `ph` is 1270×760 (a Product Hunt
-  gallery image), `story` 1080×1920 (a phone story).
+- `/seasons/<slug>/opengraph-image`: 1200×630, the preview, as a JPEG (quality 82; next/og draws PNG and sharp
+  re-encodes it): the December PNG was 859 KB and took 3 s cold, which unfurlers time out on.
+- `/seasons/<slug>/poster.png?format=og|ph|story`: the same layout as a PNG file to post: `ph` is 1270×760 (a Product
+  Hunt gallery image), `story` 1080×1920 (a phone story).
 
 The show kit's batch (`lib/show-shots.ts`) draws a lead season's cast right after the house cast, this month's and
 next's (the lead, the stored suitors and the top six of casting's board), so the rose shot is usually there before the
