@@ -4454,6 +4454,9 @@ const MIN_KEEP = [
   "wish_defaulted", "speaker_ignored",
   // #1711 (the 2026-11-16-0610 run: a see_again beside output "was accepted silently"): what became of the one sent.
   "wish_kept", "wishes_kept", "wish_ignored",
+  // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
+  // check's verdict, and what became of a move.
+  "checked", "would_accept", "checked_count", "date_moved", "move_ignored",
 ] as const;
 
 /**
@@ -4466,6 +4469,8 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   const step = data.step as (OwnDateStep & { answer_their_suggestion?: unknown }) | undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...MIN_KEEP, ...extra]) if (data[k] !== undefined) out[k] = data[k];
+  // #2371: a check_only reply's note is its whole answer (what passed, and that nothing was handed in).
+  if (data.checked !== undefined && data.note !== undefined) out.note = data.note;
   if (Array.isArray(out.heads_up)) {
     out.heads_up = (out.heads_up as Record<string, unknown>[]).map((h) => ({ kind: h.kind, episode_id: h.episode_id, what: h.what }));
   }
