@@ -33,6 +33,12 @@ export type ChainText = {
   via?: string;
   /** A photo sent with it (a Studio picture, lib/adult/shares.ts): the show asset's path, /api/assets/<id>. */
   photo?: string;
+  /**
+   * A morning-after text whose date has aired: when the airing let it out (it was held until then). Its `id` and `at`
+   * stay the booking's, so it keeps its place right behind its date; a reader's cursor goes by this instead
+   * (lib/text-chain.ts chainSince).
+   */
+  released?: string;
 };
 
 /**
@@ -50,6 +56,8 @@ export type ChainEvent = {
   airs?: string;
   who?: "lo" | "hi";
   episode_id?: string;
+  /** `ghosted` only: when its date's airing let the morning after out, like the texts it follows (ChainText.released). */
+  released?: string;
 };
 
 /** Talk, then decide: how long a match's answer can wait on the first texts before it shows anyway. */

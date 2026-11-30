@@ -26,6 +26,11 @@
  *
  * The one exception to "owners only" (2026-11-16): two characters nobody owns, a house couple. The show wrote both
  * sides of their morning after, so anyone reads it once the date has aired (`publicHouseThread`; HOUSE_ROOM_TEXTS).
+ *
+ * A reader's cursor (2026-11-30, #2372): a morning after is held until its date airs and then appears behind the date,
+ * under the booking's id and time. A reader who took a cursor in between would never be given it by id alone, so each
+ * such text also says when it was let out (`released`), and `chainSince` goes by that: what has reached the reader since
+ * the cursor, in that order. The agent tools read new texts this way; the phone still asks by id (`chainAfter`).
  */
 import type { AfterglowLine } from "./afterglow";
 import type { Db } from "./db";
@@ -259,17 +264,24 @@ function buildChain(lo: string, eps: ChainEpisode[], texts: ChainTextRow[], m: C
       }
       return;
     }
+    // #2372 (a visitor: "held until airing but stamped at booking time, so my later read_texts with after never returned
+    // them"): a date that aired let its morning after out then, not when it was booked. The texts keep the booking's id
+    // and time, so they stay right behind their date and nothing a page, a person's read mark or a stored id goes by
+    // moves; `released` says when they came out, for a reader whose cursor is older than that (chainSince). Never on the
+    // show's own reads, which had them all along, nor on a date that hasn't aired: a private one's were never held.
+    const aired = !("usableBy" in layer) && e.revealed_at !== null ? iso(e.revealed_at) : null;
+    const out = aired && aired > at ? { released: aired } : {};
     const sides = new Set<End>();
     lines.forEach((line, n) => {
       const who: End = (line.side === "a") === (e.character_a === lo) ? "lo" : "hi";
       sides.add(who);
-      items.push({ kind: "text", id: chainId(at, n + 1, `a:${e.id}`), at, day, who, text: line.text, source: "afterglow", episode_id: e.id });
+      items.push({ kind: "text", id: chainId(at, n + 1, `a:${e.id}`), at, day, who, text: line.text, source: "afterglow", episode_id: e.id, ...out });
     });
     // "I know she ghosted her but we should at least see the texts and then maybe a label saying ghosted": one of them
     // texted the morning after and the other never answered (the ghosted ending, lib/ending-detail.ts, or a run of 2+).
     if (sides.size === 1 && (e.ending_detail === "ghosted" || lines.length >= 2)) {
       const quiet: End = sides.has("lo") ? "hi" : "lo";
-      items.push({ kind: "event", id: chainId(at, lines.length + 1, `g:${e.id}`), at, day, event: "ghosted", who: quiet, episode_id: e.id });
+      items.push({ kind: "event", id: chainId(at, lines.length + 1, `g:${e.id}`), at, day, event: "ghosted", who: quiet, episode_id: e.id, ...out });
     }
   });
   for (const t of texts) if (!(t.via === "photo" && t.photo && shownAssets.has(t.photo))) items.push(betweenText(t));
@@ -305,6 +317,42 @@ export function chainPage(items: ChainItem[], before: string | null = null, limi
 /** What came after `after` (an item's id), oldest first, at most `limit`: the phone's check for new texts. */
 export function chainAfter(items: ChainItem[], after: string, limit = 200): ChainItem[] {
   return items.filter((item) => item.id > after).slice(0, limit);
+}
+
+/**
+ * Where an item stands for a reader who keeps a cursor: its id, which is when it was written, except a morning after
+ * that was held until its date aired (`released`), which stands at the airing under the same order and name. The same
+ * shape as an id, so the two compare as text and either can be passed back as a cursor.
+ */
+export const cursorOf = (item: ChainItem): string => {
+  const released = item.kind === "text" || item.kind === "event" ? item.released : undefined;
+  return released ? `${released}${item.id.slice(item.id.indexOf("#"))}` : item.id;
+};
+
+/**
+ * A cursor a reader passes back, as a place in that order. One that is an item's own id stands where that item does:
+ * a released text's id is the booking's, and read as written it would bring the whole morning after back each time.
+ * Anything else (a time, cursorOf's own value, an id whose item has gone) is a place already.
+ */
+export const cursorFrom = (items: readonly ChainItem[], after: string): string => {
+  const own = items.find((item) => item.id === after);
+  return own ? cursorOf(own) : after;
+};
+
+/**
+ * What has reached a reader since their cursor, in the order it reached them, at most `limit` (#2372): chainAfter for a
+ * reader who holds a cursor across a date's airing, as the agent tools do. A morning after let out since the cursor
+ * comes back although its id sorts before it, once: pass the last item's id, or its cursorOf, as the next cursor.
+ * A thread with no released text in it reads exactly as chainAfter does.
+ */
+export function chainSince(items: readonly ChainItem[], after: string, limit = 200): ChainItem[] {
+  const from = cursorFrom(items, after);
+  return items
+    .map((item) => ({ item, at: cursorOf(item) }))
+    .filter((x) => x.at > from)
+    .sort((p, q) => (p.at < q.at ? -1 : p.at > q.at ? 1 : 0))
+    .slice(0, limit)
+    .map((x) => x.item);
 }
 
 /** How much of the chain goes into a date's prompts: everything, unless it's very long (then the newest that fit). */

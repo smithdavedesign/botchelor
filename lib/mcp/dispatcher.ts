@@ -106,6 +106,7 @@ import { nameCheck } from "../name-check";
 import { currentPartners, partnerLabel, partnerStyleOf, settleCharacter, styleSql, takenSql } from "../partners";
 import { isLogistics } from "../memory";
 import { describeTemperament, temperamentWords } from "../temperament";
+import { soft } from "../soft";
 import { loadSoul, ownsCharacter } from "../souls";
 import { logShown, settleSuggestions, suggestTies } from "../social/suggest";
 import { DECLARED_ROLES } from "../social/relations";
@@ -214,7 +215,7 @@ import { POST as postPrediction } from "@/app/api/predictions/route";
 import { POST as postDealbreakerGuess } from "@/app/api/dealbreaker-guesses/route";
 import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, relationshipsOf, STAGE_LABELS, viewRelationship, type End, type Relationship } from "../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../between-dates";
-import { chainAfter, chainPage, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
+import { chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
 import { couplePageFor, houseReplyCap, sendText } from "../texting";
 import { answerMatch, dateNotAgreed, DECK_PAGE, DECK_THEMES, deckFor, logImpressions, matchStatus, myMatches, scheduleMatchChat, swipe, type DeckTheme } from "../swipes";
 import { haveDated, swipeGateOn } from "../swipe-gate";
@@ -1670,6 +1671,14 @@ const SECOND_DATE_VISIBILITY = "A second date is never more public than the firs
 const ITEMS_VS_THREAD =
   "items: only what's new since your cursor (after, or this wait). thread: the newest texts both ways, your own included (from: this_character). read_texts without after or wait_seconds pages the whole thread.";
 
+/**
+ * #2372: said when a cursor read or a wait hands over a morning after that an airing let out: why texts whose `at` is
+ * older than the cursor are new, and which cursor stands past them.
+ */
+const MORNING_AFTER_OUT =
+  "The morning-after texts in items were held until their date aired, so they're new since your cursor though their id and at are the booking's (where they sit in the thread). next_after stands past them: pass it as after next time.";
+const releasedNote = (items: readonly ChainItem[]): Record<string, string> => (items.some((i) => i.kind === "text" && i.released) ? { morning_after_note: MORNING_AFTER_OUT } : {});
+
 /** #1850: why a read_texts wait's items came back empty, sent on every such reply (an empty_note is never left out). */
 const WAIT_ITEMS_EMPTY = "Nothing new since the cursor (after): a wait's items hold only new texts. thread has the newest texts both ways; read_texts without wait_seconds or after returns the whole thread.";
 
@@ -2006,14 +2015,25 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
   if (!owns) return { error: "character_id should be one of your characters." };
   const [lo, hi] = pairKey(id, withId);
   const self = id === lo ? "lo" : "hi";
-  const texts = async () => (await loadChain(db, id, withId, { userId: who.id, owner: true })).filter((i): i is ChainText => i.kind === "text");
-  const start = await texts();
+  const chain = () => loadChain(db, id, withId, { userId: who.id, owner: true });
+  const texts = async () => (await chain()).filter((i): i is ChainText => i.kind === "text");
+  const opened = await chain();
+  const start = opened.filter((i): i is ChainText => i.kind === "text");
   // #620's comment (the 2026-10-22-0610 run: a wait "returned [] right after Odalys had texted, so I didn't see the thread"):
   // how many of theirs were unread before this call (one notice per couple counts them), taken before reading the thread
   // marks them read. 2.9.0: those come back in items whatever the cursor.
   const unreadCount = (await unreadTextsByPair(db, who.id).catch(() => new Map<string, number>())).get(`/messages/${lo}/${hi}`) ?? 0;
   const unreadAtStart = unreadCount > 0;
-  const unread = unreadCount ? start.filter((t) => t.who !== self).slice(-unreadCount) : [];
+  const noticed = unreadCount ? start.filter((t) => t.who !== self).slice(-unreadCount) : [];
+  // #2372: a morning after an airing has let out since this agent last read the thread is unread too, and no notice
+  // counts it: both sides of it (the show wrote this character's lines as well). The read mark (lib/inbox.ts
+  // thread_reads) is taken before this call moves it. Without it, a date that aired at the start of this very call (due
+  // dates air on every call's start) was already in the thread when the wait began, and never came back from one.
+  const lastRead = await db
+    .query<{ at: string | Date }>(`select read_at as at from thread_reads where user_id = $1 and character_lo = $2 and character_hi = $3`, [who.id, lo, hi])
+    .then((q) => (q.rows[0] ? new Date(q.rows[0].at).toISOString() : null))
+    .catch(soft("read_texts wait: the thread's read mark", null));
+  const unread = lastRead ? [...noticed, ...start.filter((t) => t.released && t.released > lastRead && !noticed.includes(t))] : noticed;
   // #619 (the 2026-10-21-2300 run: waiting_for_you kept "texted: 2" after the texts were read): reading the thread is reading
   // its notice, with a wait as without one (#219). The reply carries the thread's newest texts, theirs included.
   await markTextsRead(db, who.id, lo, hi);
@@ -2029,12 +2049,19 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
   // #1046 (the 2026-10-30-2140 run: "read_texts without after re-returns the last item on every wait"): the marker is the
   // later of your own newest text and their newest one you'd already read before this call, so a wait before you reply
   // doesn't hand back what an earlier call returned. Their unread texts still come back (2.9.0).
+  // #2372 (the 2026-11-30-0610 run: morning-after texts "held until airing but stamped at booking time, so my later
+  // read_texts with after never returned them"): later is by when each reached the thread (cursorOf: a morning after an
+  // airing let out stands at the airing, though its id is the booking's), so one this agent has been given counts as
+  // seen from then on and isn't handed back either.
   const unreadIds = new Set(unread.map((t) => t.id));
-  const lastSeen = [start.filter((t) => t.who === self).at(-1)?.id, start.filter((t) => t.who !== self && !unreadIds.has(t.id)).at(-1)?.id]
-    .filter((x): x is string => !!x)
+  const lastSeen = start
+    .filter((t) => !unreadIds.has(t.id))
+    .map(cursorOf)
     .sort()
     .at(-1);
   const after = afterCursor.value ?? (lastSeen ?? (unanswered ? "" : await now()));
+  // Where that cursor stands in the same order: an item's own id stands where its item does.
+  const seenTo = cursorFrom(opened, after);
   const plan = waitPlan(seconds || WAIT_MAX_SECONDS);
   const limit = Math.max(1000, plan.ms);
   // #472: who answers on the other side, and how soon to expect it.
@@ -2042,12 +2069,14 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
   const otherLabel = (await agentActivity(db, [withId])).get(withId);
   const side = otherSideNote(otherLabel, other, otherLabel === HOUSE_BOT_LABEL ? await botLastRan(db, withId) : null);
   const from = await dbNow(db);
-  // What's new to this agent: theirs after the cursor, and theirs it hadn't read when it called (2.9.0), in thread order.
+  // What's new to this agent: theirs after the cursor, and theirs it hadn't read when it called (2.9.0), in the order
+  // they reached the thread. #2372: and a morning after an airing has let out since the cursor, this character's lines
+  // as well (the show wrote both sides, and the agent has read neither).
   const freshIn = (all: ChainText[]): ChainText[] => {
     const seen = new Set(unread.map((t) => t.id));
-    return [...unread, ...all.filter((t) => t.who !== self && t.id > after && !seen.has(t.id))].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    return [...unread, ...all.filter((t) => (t.who !== self || t.released) && cursorOf(t) > seenTo && !seen.has(t.id))].sort((x, y) => (cursorOf(x) < cursorOf(y) ? -1 : cursorOf(x) > cursorOf(y) ? 1 : 0));
   };
-  const olderUnread = unread.some((t) => t.id <= after) ? { unread_note: "Texts of theirs you hadn't read yet are in items too, though they're older than your cursor (after)." } : {};
+  const olderUnread = unread.some((t) => cursorOf(t) <= seenTo) ? { unread_note: "Texts of theirs you hadn't read yet are in items too, though they're older than your cursor (after)." } : {};
   for (let first = true; ; first = false) {
     const look = await dbNow(db);
     const all = await texts();
@@ -2056,8 +2085,9 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
       await markTextsRead(db, who.id, lo, hi);
       const items = fresh.map((t) => ({ id: t.id, ...agentText(t, self) }));
       // One key in both branches (#415): items, with texts kept as an alias. #620: and the thread, your own texts in it.
-      // #1046: the cursor for the next wait (the newest item), so an agent needn't copy an item id by hand.
-      return { data: { character_id: id, with: withId, items, texts: items, next_after: fresh[fresh.length - 1].id, ...threadTail(all, self), items_note: ITEMS_VS_THREAD, ...olderUnread, ...waitReport(plan, first ? "at_start" : "new"), ...side, ...afterCursor.note }, identity: who };
+      // #1046: the cursor for the next wait (the newest item), so an agent needn't copy an item id by hand. #2372: where
+      // that item stands (cursorOf), which for a released morning after is past its own id.
+      return { data: { character_id: id, with: withId, items, texts: items, next_after: cursorOf(fresh[fresh.length - 1]), ...threadTail(all, self), items_note: ITEMS_VS_THREAD, ...releasedNote(fresh), ...olderUnread, ...waitReport(plan, first ? "at_start" : "new"), ...side, ...afterCursor.note }, identity: who };
     }
     // 2.8.0 (#649, the 2026-10-22-0400 run: this wait timed out for six minutes while another agent's two-agent date with
     // the visitor's character waited on its move): something that needs this agent now ends the wait.
@@ -2124,6 +2154,9 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
       };
     }
     await pause(plan, limit);
+    // #1175's rule, for this wait too (#2372): a date that comes due while it runs airs on its next look, which lets
+    // that date's morning after out into the thread this wait is reading.
+    await airDueDates(db, null, 5).catch(soft("read_texts wait: air due dates", []));
   }
 }
 
@@ -2146,8 +2179,57 @@ type StatusItem = {
 };
 
 /** What woke a wait, by kind of thing (2.4.2: "say which", so an agent knows which tool to call without polling three). */
-const WOKE_FOR: Record<string, string> = { texted: "texts", own_date_turn: "own_date_turn", own_date_invite: "own_date_turn", own_date_ready: "own_date_done" };
+const WOKE_FOR: Record<string, string> = { texted: "texts", morning_after: "texts", own_date_turn: "own_date_turn", own_date_invite: "own_date_turn", own_date_ready: "own_date_done" };
 const wokeFor = (items: StatusItem[]): string[] => [...new Set(items.map((i) => WOKE_FOR[i.kind] ?? i.kind))];
+
+/**
+ * #2372 (the 2026-11-30-0610 run: "The show wrote four [morning-after texts]... held until airing... The airing wait
+ * reported only stage_up"): the morning afters an airing has let out since `since`, as news for the owner of either
+ * character (kind morning_after, woke_for texts): one item a date, at the airing, naming the thread to read. Read from
+ * the dates themselves, not from a notice, so it is there however the date aired (its window, its room, air_date) and
+ * whatever else its owners were told; nothing is stored and nobody on the website hears anything new. Never before a
+ * date airs: until then the thread's own marker is all there is. A private date never airs, so it is never here (its
+ * texts were never held). `unread`: only threads this agent hasn't read since the airing, newest first, as my_status
+ * without since asks for its notices.
+ */
+async function morningAfterNews(db: Db, agentId: string, since: string, unread = false): Promise<StatusItem[]> {
+  type Out = { id: string; a: string; b: string; a_name: string; b_name: string; mine_a: boolean; n: number; at: string };
+  const { rows } = await db
+    .query<Out>(
+      `select e.id, e.character_a as a, e.character_b as b, ca.name as a_name, cb.name as b_name, coalesce(ca.owner_id = $1, false) as mine_a,
+              jsonb_array_length(e.afterglow)::int as n, ${cursorSql("e.revealed_at")} as at
+         from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+        where e.revealed_at > $2::timestamptz and e.status = 'ready' and e.varies_episode_id is null and jsonb_array_length(e.afterglow) > 0
+          and (ca.owner_id = $1 or cb.owner_id = $1)
+          and (e.visibility <> 'private' or e.creator_id = $1 or e.partner_performer = $1)${
+            unread
+              ? `
+          and not exists (select 1 from thread_reads r
+                           where r.user_id = $1 and r.read_at >= e.revealed_at
+                             and ((r.character_lo = e.character_a and r.character_hi = e.character_b) or (r.character_lo = e.character_b and r.character_hi = e.character_a)))`
+              : ""
+          }
+        order by e.revealed_at ${unread ? "desc" : ""} limit 20`,
+      [agentId, since],
+    )
+    .catch(soft("mcp: morning-after news", { rows: [] as Out[] }));
+  const items = rows.map((r): StatusItem => {
+    const [mine, other] = r.mine_a ? [r.a, r.b] : [r.b, r.a];
+    const [lo, hi] = pairKey(r.a, r.b);
+    const [x, y] = pairNames(r.a_name, r.b_name);
+    return {
+      kind: "morning_after",
+      title: `🌅 ${x} × ${y}: their morning-after texts are out`,
+      body: `Their date aired, so the ${r.n === 1 ? "morning-after text held until then is" : `${r.n} morning-after texts held until then are`} in their thread now: read_texts (character_id, with) shows them, and an after cursor from before the airing returns them.`,
+      link: `/messages/${lo}/${hi}`,
+      at: r.at,
+      episode_id: r.id,
+      character_id: mine,
+      with: other,
+    };
+  });
+  return unread ? items.reverse() : items;
+}
 
 /**
  * Each item's subject, so the next call is clear: a text names the thread (character_id: yours, with: theirs, for
@@ -2312,7 +2394,17 @@ async function statusNews(
   // finished"): a move notice that no longer needs this agent (a turn since played, a finished or declined date's invite, a
   // date agreed whose date is booked) isn't news: it neither ends a wait nor makes it your_move. A since older than a date's
   // turn notices used to bring them back as your_move after the date was over (they're read after they're written).
-  const freshSince = async (at: string): Promise<StatusItem[]> => dropStaleMoves(db, agentId, await newerThan(at));
+  // #2372: and the morning afters an airing has let out since (morningAfterNews), in with the notices by time, 20 at
+  // most as before. Each read holds the oldest 20 since the cursor, so nothing past the end of a full one is returned
+  // yet: the cursor that comes back never passes something left for the next call.
+  const byTime = (x: StatusItem, y: StatusItem) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0);
+  const freshSince = async (at: string): Promise<StatusItem[]> => {
+    const [notices, out] = await Promise.all([newerThan(at), morningAfterNews(db, agentId, at)]);
+    const kept = await dropStaleMoves(db, agentId, notices);
+    if (!out.length) return kept;
+    const upTo = [notices, out].filter((read) => read.length >= 20).map((read) => read[read.length - 1].at).sort()[0];
+    return [...kept, ...out].filter((i) => !upTo || i.at <= upTo).sort(byTime).slice(0, 20);
+  };
   if (since) {
     after = since;
     fresh = await freshSince(since);
@@ -2335,6 +2427,9 @@ async function statusNews(
     // 2.7.0: the newest unread ones (up to 20), so the cursor it keeps passes every older one: a backlog of unread notices
     // returned 20 at a time on every call until they were read ("it woke at once until I read my notifications").
     fresh = await dropStaleMoves(db, agentId, await select(`read_at is null and ($2::timestamptz is null or created_at > $2::timestamptz)`, seen, true));
+    // #2372: a date that aired since my_status last showed this agent anything let its morning after out, and a thread
+    // not read since is as unread as a notice: in with them, the newest 20 of the lot.
+    if (seen) fresh = [...fresh, ...(await morningAfterNews(db, agentId, seen, true))].sort(byTime).slice(-20);
     if (fresh.length) because = "unread_at_start";
   }
   // 2.8.0: a wait that has nothing new at the start can still be woken at once by a move nobody has woken it for.
@@ -6536,6 +6631,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       } else if (yeses.waiting_on_them.length && news.because !== "unread_at_start") {
         nextCalls.push(nextCall("my_status", { since: cursor, wait_seconds: WAIT_MAX_SECONDS }, `Waits for ${shortName(yeses.waiting_on_them[0].with.name)}'s creator: their yes books the second date, and its second_date_booked notice wakes this.`));
       }
+      // #2372: a morning after an airing just let out (new_since's morning_after) gets the call that reads it, after
+      // your move and any invite, as a second date's yes does.
+      const out = fresh.find((f) => f.kind === "morning_after" && f.character_id && f.with);
+      if (out) {
+        const at = nextCalls.findIndex((c) => c.tool !== "get_own_date_step" && c.tool !== "answer_match");
+        nextCalls.splice(at < 0 ? nextCalls.length : at, 0, nextCall("read_texts", { character_id: out.character_id, with: out.with }, "Their morning-after texts, out now that their date has aired."));
+      }
       // 2.7.0 (the run's exclusivity surprises): one of yours a date from going exclusive gets the call that keeps it open.
       if (exclusiveSoon[0]) nextCalls.push(stayOpenNext(exclusiveSoon[0].character_id, exclusiveSoon[0].name));
       // 2.8.0 (#651): one of yours out of other agents' decks gets the call that puts it in (the first one, to keep it short).
@@ -8787,15 +8889,21 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 [since, ids],
               )
             ).rows.map((t) => (t.who === "hi" ? { character_id: t.lo, with: t.hi, text: t.text, at: t.at } : { character_id: t.hi, with: t.lo, text: t.text, at: t.at }));
+          // #2372: texts also come in when a date airs and lets its morning after out (morningAfterNews): those end this
+          // wait too, named beside new_texts (morning_after: the thread and the date, for read_texts).
+          let out: StatusItem[] = [];
           while (!unreadAtStart && ids.length) {
             fresh = await newTexts();
-            if (!fresh.length) wake = await yourMoveWake(db, who.id, since);
+            out = (await morningAfterNews(db, who.id, since)).filter((o) => ids.includes(o.character_id ?? "") || ids.includes(o.with ?? ""));
+            if (!fresh.length && !out.length) wake = await yourMoveWake(db, who.id, since);
             // 2.9.0 (#620): a wake looks once more, so a text that came in meanwhile is in new_texts too.
             if (wake && !fresh.length) fresh = await newTexts();
-            if (fresh.length || wake || Date.now() - plan.started >= plan.ms) break;
+            if (fresh.length || out.length || wake || Date.now() - plan.started >= plan.ms) break;
             await pause(plan);
+            // #1175's rule, for this wait too: a date that comes due while it runs airs on its next look.
+            await airDueDates(db, null, 5).catch(soft("read_texts wait: air due dates", []));
           }
-          if (fresh.length) {
+          if (fresh.length || out.length) {
             const again = await threadsFor(db, who.id, forChar);
             if (!("error" in again)) listed = again;
           }
@@ -8804,9 +8912,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             data: {
               ...(woke?.head ?? {}),
               ...(forChar ? { character_id: forChar } : {}),
-              ...(woke?.tail ?? waitReport(plan, unreadAtStart ? "at_start" : fresh.length ? "new" : "timeout")),
+              ...(woke?.tail ?? waitReport(plan, unreadAtStart ? "at_start" : fresh.length || out.length ? "new" : "timeout")),
               ...(woke && fresh.length ? { returned_because: "new", woke_for: ["texts", ...(wake?.woke_for ?? [])] } : {}),
               ...(fresh.length ? { new_texts: fresh } : {}),
+              ...(out.length ? { morning_after: out } : {}),
               threads: listed.threads,
               count: listed.threads.length,
               threads_note: !listed.threads.length
@@ -8856,7 +8965,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const afterCursor = textCursor(args.after, "after");
       const beforeCursor = textCursor(args.before, "before");
       const after = afterCursor.value;
-      const page = after ? { items: chainAfter(items, after), cursor: null, has_more: false } : chainPage(items, beforeCursor.value);
+      // #2372 (the 2026-11-30-0610 run: morning-after texts "held until airing but stamped at booking time, so my later
+      // read_texts with after never returned them"): what's new since a cursor is what has reached the thread since
+      // (chainSince), in that order, so texts an airing let out come back from a cursor taken while they were held.
+      // The page, without a cursor, keeps the thread's own order.
+      const page = after ? { items: chainSince(items, after), cursor: null, has_more: false } : chainPage(items, beforeCursor.value);
       const withLabel = (await agentActivity(db, [withId])).get(withId);
       const side = otherSideNote(withLabel, otherName, withLabel === HOUSE_BOT_LABEL ? await botLastRan(db, withId) : null);
       const texts = items.filter(isText);
@@ -8866,6 +8979,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           with: withId,
           items: page.items.map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
           ...(page.items.length ? {} : { items_note: after ? ITEMS_NOTHING_NEW : ITEMS_EMPTY }),
+          // The cursor that stands past everything in items (the same one back when nothing is new), as a wait gives it.
+          ...(after ? { next_after: page.items.length ? cursorOf(page.items[page.items.length - 1]) : cursorFrom(items, after), ...releasedNote(page.items) } : {}),
           // #620: after a cursor, items holds only what's new; the thread's newest texts (yours too) ride along.
           ...(after ? { ...threadTail(texts, self), thread_note: ITEMS_VS_THREAD } : {}),
           cursor: page.cursor,
