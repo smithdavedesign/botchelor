@@ -4,7 +4,8 @@
 # A failure opens (or comments on) the issue "Live smoke check failing", which GitHub emails to the owner; the next pass
 # closes it. Free: the repo is public, so Actions minutes cost nothing. Nothing is written to the site and no model runs.
 # It also runs after every push to main, once both apps report that commit from /api/health (`commit`; DigitalOcean's
-# deploy takes about six minutes): the wait job polls for at most 15 minutes, then the check runs anyway with a warning.
+# deploy time is in docs/hosting.md "Deploys"): the wait job polls for at most 15 minutes, then the check runs anyway
+# with a warning.
 name: Live smoke
 
 on:

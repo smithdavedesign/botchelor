@@ -6,7 +6,7 @@ outage are [incident.md](incident.md); a spend spike is there too._
 
 Rule of thumb from the code: **safety and age checks fail closed** (nothing unchecked is shown), **a date that fails
 gives the date back**, **failed After Dark media gives the tokens back**. Changing an environment value redeploys that
-app (about six minutes); After Dark's settings page applies at once.
+app (a full deploy: [../hosting.md](../hosting.md#deploys)); After Dark's settings page applies at once.
 
 ## Chat models (OpenRouter, Gemini)
 

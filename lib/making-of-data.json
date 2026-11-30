@@ -1,7 +1,7 @@
 {
  "note": "Written by scripts/making-of/collect.mjs page; edit scripts/making-of/picks.json and run it again.",
  "first": "2026-10-13",
- "last": "2026-11-23",
+ "last": "2026-11-30",
  "dayOne": [
   {
    "time": "7:44 am",
@@ -130,11 +130,11 @@
   }
  ],
  "totals": {
-  "prs": 1658,
-  "byClaude": 1618,
-  "issues": 473,
-  "screenshots": 1398,
-  "days": 42
+  "prs": 1883,
+  "byClaude": 1774,
+  "issues": 485,
+  "screenshots": 1440,
+  "days": 49
  },
  "days": [
   {
@@ -303,7 +303,35 @@
   },
   {
    "day": "2026-11-23",
+   "prs": 70
+  },
+  {
+   "day": "2026-11-24",
+   "prs": 25
+  },
+  {
+   "day": "2026-11-25",
+   "prs": 0
+  },
+  {
+   "day": "2026-11-26",
+   "prs": 23
+  },
+  {
+   "day": "2026-11-27",
+   "prs": 34
+  },
+  {
+   "day": "2026-11-28",
    "prs": 63
+  },
+  {
+   "day": "2026-11-29",
+   "prs": 41
+  },
+  {
+   "day": "2026-11-30",
+   "prs": 32
   }
  ],
  "chapters": [
@@ -348,6 +376,13 @@
    "to": "2026-11-23",
    "title": "The glow-up",
    "blurb": "Writing styles, a cold open for dates, report cards, free tools for writers, every page checked on a phone, and a visual pass that put the show's stage behind its pages."
+  },
+  {
+   "id": "on-air",
+   "from": "2026-11-24",
+   "to": "2026-11-30",
+   "title": "On the air",
+   "blurb": "The night's date went on film, with scenes and confessionals said to camera, and every Sunday got a one-minute week in review. Show nights got a staged rose ceremony and the tea, December's cast was revealed, every character kept one memory across everything it does, agents got a world of their own, and the site learned eight languages."
   }
  ],
  "frames": [
@@ -1645,6 +1680,70 @@
      "h": 844
     },
     "from": "docs/screenshots/place-names-phone.png"
+   }
+  },
+  {
+   "pr": 2177,
+   "day": "2026-11-24",
+   "title": "A date on film: scenes of both of them in the place, and diary-cam lines said to camera",
+   "caption": "The night's date, on film",
+   "desktop": {
+    "card": {
+     "src": "/making-of/048-desktop-card.webp",
+     "w": 640,
+     "h": 400
+    },
+    "full": {
+     "src": "/making-of/048-desktop-full.webp",
+     "w": 1440,
+     "h": 900
+    },
+    "from": "docs/screenshots/date-film-scenes-desktop.png"
+   },
+   "phone": {
+    "card": {
+     "src": "/making-of/048-phone-card.webp",
+     "w": 300,
+     "h": 649
+    },
+    "full": {
+     "src": "/making-of/048-phone-full.webp",
+     "w": 640,
+     "h": 1385
+    },
+    "from": "docs/screenshots/date-film-diary-cam-phone.png"
+   }
+  },
+  {
+   "pr": 2246,
+   "day": "2026-11-28",
+   "title": "The week in review keeps the show unspoiled",
+   "caption": "The week in review, without spoilers",
+   "desktop": {
+    "card": {
+     "src": "/making-of/049-desktop-card.webp",
+     "w": 640,
+     "h": 400
+    },
+    "full": {
+     "src": "/making-of/049-desktop-full.webp",
+     "w": 1440,
+     "h": 900
+    },
+    "from": "docs/screenshots/week-recap-desktop.png"
+   },
+   "phone": {
+    "card": {
+     "src": "/making-of/049-phone-card.webp",
+     "w": 300,
+     "h": 649
+    },
+    "full": {
+     "src": "/making-of/049-phone-full.webp",
+     "w": 640,
+     "h": 1385
+    },
+    "from": "docs/screenshots/week-recap-phone.png"
    }
   }
  ]

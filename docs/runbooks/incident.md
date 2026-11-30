@@ -24,6 +24,13 @@ each new issue and comment.
 | **RepoHQ's monitor** (on David's Mac) | botchelor.com's `/api/health` every 5 minutes and the deep check (with the cron secret) hourly | Slack; stops while the Mac sleeps | step 1 |
 | **People** | the feedback form, email, Discord | wherever they wrote | step 1 |
 
+Workflows that raise no alarm (a red run shows only on its PR or in Actions): the required checks in `ci.yml` and
+`pg-races.yml` (they block a merge instead); `codeql.yml` (daily, results in the Security tab);
+`dependency-review.yml` (a PR that changes the packages); `live-face-check.yml` (a PR or push that touches
+`workers/live-face*`: the workers' Python compiles and their Dockerfiles lint); `live-face-worker.yml` and
+`live-face-ditto-worker.yml` (by hand or on a `live-face-*` branch: build and push the worker images); `mcp-registry.yml`
+(when `registry/server.json` changes on main, or by hand: publishes the MCP Registry entry).
+
 The `?db=1` answer is `{"ok":true,"db":"ok"}`, or 503 `{"ok":false,"db":"unreachable"}` when that server can't reach
 the database. It holds no secret and asks the database at most every 30 seconds per server (`lib/public-health.ts`),
 so being polled can't load it. The `?jobs=1` answer is `{"ok":true,"lobby_min":…,"daily_min":…}`, also public.
@@ -40,7 +47,7 @@ the plain health URL answers, look at the database (step 4) as well.
 
 /admin → Servers shows each host's commit, when it started and how often it started in the last day (each start is a
 row in `ops_log`). DigitalOcean → Apps → the app → Activity has the deploys. A bad deploy: [rollback.md](rollback.md),
-or revert the merge if the fix is quick. Merges deploy both apps about six minutes later; each app has one instance,
+or revert the merge if the fix is quick. Merges deploy both apps ([how long](../hosting.md#deploys)); each app has one instance,
 so every deploy restarts it.
 
 ## 3. Restarts without a deploy: memory or a crash

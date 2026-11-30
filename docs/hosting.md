@@ -72,11 +72,14 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
 
 ## Deploys
 
-Both apps build `main` on every push (`deploy_on_push`), about six minutes from merge to live. A deploy is live when
+Both apps build `main` on every push (`deploy_on_push`). **A deploy takes about 9 minutes from merge to live**: on
+2026-11-30, 23 show deploys and 22 After Dark deploys each took 7 to 10 minutes from the push to `ACTIVE` (median
+about 8), read from the deployments API's step times. This is the one place that number is kept: the merge windows
+are timed by it, and the other docs link here. A deploy is live when
 its app's deployment is `ACTIVE`: DigitalOcean dashboard → Apps → the app → Activity, or the API
 (`GET /v2/apps/<id>/deployments`); a deployment `CANCELED` was overtaken by a newer merge, which contains it. Pull
 requests get no preview deployment: a merge waits for CI (typecheck, the tests in four shards, the build, the e2e
-suite) and GitGuardian, then watch the deploy and check `https://botchelor.com/api/health?db=1` and
+suite, `pg-races`) and GitGuardian, then watch the deploy and check `https://botchelor.com/api/health?db=1` and
 `https://ad.botchelor.com/api/health?db=1` (`{"ok":true,"db":"ok"}`; the uptime monitor watches the same two). /admin →
 Servers shows the commit each host runs ([switches.md](switches.md), "What's live right now").
 

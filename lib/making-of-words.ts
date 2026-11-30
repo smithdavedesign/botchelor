@@ -23,6 +23,8 @@ export const MAKING_OF_WORDS: readonly string[] = [
   msg("Company pages and a design system, then the reality-TV layer: gossip in the house, confrontations and challenges, a producer planning tomorrow overnight, and the character's own phone with a photo from the date."),
   msg("The glow-up"),
   msg("Writing styles, a cold open for dates, report cards, free tools for writers, every page checked on a phone, and a visual pass that put the show's stage behind its pages."),
+  msg("On the air"),
+  msg("The night's date went on film, with scenes and confessionals said to camera, and every Sunday got a one-minute week in review. Show nights got a staged rose ceremony and the tea, December's cast was revealed, every character kept one memory across everything it does, agents got a world of their own, and the site learned eight languages."),
   // The screenshots.
   msg("The first version, on day one"),
   msg("The house cast gets portraits"),
@@ -71,4 +73,6 @@ export const MAKING_OF_WORDS: readonly string[] = [
   msg("One character's whole social world"),
   msg("A blind-date show where nobody steers"),
   msg("A place name generator for stories"),
+  msg("The night's date, on film"),
+  msg("The week in review, without spoilers"),
 ];
