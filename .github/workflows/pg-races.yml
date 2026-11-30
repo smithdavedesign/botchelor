@@ -1,0 +1,46 @@
+# The race suite (tests-pg/): the caps two requests at once could slip past (lib/limits.ts overLimit, the translation
+# budget in lib/language-check.ts, lib/money/earnings.ts recordPayout), run against a real Postgres with many connections
+# firing together. The main suite runs on PGlite, which has one connection, so a race test there passes whether or not
+# the code is safe. A throwaway Postgres in a service container (trust auth, no password); the suite builds the app's
+# schema there itself (lib/db.ts ensureSchema). Under a minute. Not one of main's required checks.
+name: PG races
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pg-races-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pg-races:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PG_RACE_URL: postgres://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:pg
