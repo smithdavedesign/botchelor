@@ -238,6 +238,34 @@ describe("the Engagement tab", () => {
     expect(withOurs.totals).toMatchObject({ visitors: 2, unseen_visitors: 1 });
   });
 
+  it("counts what was bought from the orders and the plans themselves, our own accounts left out", async () => {
+    const buyer = userIdOf(newUserCookie());
+    const admin = userIdOf(newUserCookie());
+    await t.db.query(`insert into admins (user_id) values ($1)`, [admin]);
+    const order = (id: string, user: string, status: string, paidAt: Date | null) =>
+      t.db.query(`insert into orders (id, user_id, sku, kind, amount_cents, currency, status, paid_at) values ($1, $2, 'pack_5', 'episode_pack', 400, 'usd', $3, $4)`, [id, user, status, paidAt]);
+    await order("o-paid", buyer, "paid", new Date());
+    await order("o-pending", buyer, "pending", null);
+    await order("o-ours", admin, "paid", new Date());
+    await order("o-old", buyer, "paid", new Date(Date.now() - 40 * 86_400_000));
+    for (const user of [buyer, admin]) {
+      await t.db.query(`insert into plan_entitlements (user_id, plan, status, subscribed_at) values ($1, 'companion', 'active', now())`, [user]);
+    }
+    expect((await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" })).paid).toEqual({ orders: 1, plans: 1 });
+    expect((await loadEngagement(t.db, { from: today, to: today, includeOurs: true, host: "all" })).paid).toEqual({ orders: 2, plans: 2 });
+  });
+
+  it("counts stepping into a date as starting one, in the funnel and by source", async () => {
+    await visit(V1, S1, { ref_host: "news.ycombinator.com" }, [
+      { e: "page_view", path: "/step-in" },
+      { e: "step_in_started", path: "/step-in", props: { as: "you", length: "speed_date" } },
+      { e: "page_leave", path: "/step-in", props: { seconds: 30, scroll: 20 } },
+    ]);
+    const e = await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" });
+    expect(e.funnel.find((f) => f.key === "date_started")?.visitors).toBe(1);
+    expect(e.sources.find((s) => s.source !== "direct")?.started).toBe(1);
+  });
+
   it("counts a visitor who only saw the 18+ gate as visited, not entered (2026-11-14, the gate step)", async () => {
     await visit(V1, S1, {}, [{ e: "page_view", path: "/gate" }, { e: "page_leave", path: "/gate", props: { seconds: 8, scroll: 0 } }]);
     await visit(V2, S2, {}, [{ e: "page_view", path: "/gate" }, { e: "page_view", path: "/swipe" }, { e: "page_leave", path: "/swipe", props: { seconds: 3, scroll: 0 } }], IPHONE);

@@ -159,7 +159,8 @@ const DOC_SOURCES = new Set(["llms.txt", "llms-full.txt", "mcp.json", "agents"])
  * casting invite (/casting/invite/<code>, lib/casting-invites.ts), opened like /casting. A prefix ending in "/" covers
  * the page itself and everything under it.
  *
- * What still meets the gate is everything that isn't on this list: the swipe deck, matches, messages and companions
+ * What still meets the gate is every page that isn't on this list (an address that is no page goes to the not-found
+ * page instead: APP_SECTIONS): the swipe deck, matches, messages and companions
  * (dating and chat), a step-in date once it's started, the shop, accounts, notifications, mixers, the double-date links, and every After Dark
  * page (/after-dark/, /admin/after-dark/, lib/after-dark-host.ts: the same rule on its own host). A link from an open
  * page into one of those still meets the gate. A creator attests in the builder instead: saving a character with its
@@ -250,6 +251,40 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   "/hall-of-fame",
   "/calendar",
 ]);
+
+/**
+ * The first part of the address of every page the app has (the folders under app/, but app/api): an address outside them
+ * is no page at all, so it goes on to the not-found page instead of the 18+ gate (2026-11-30: a guessed link like
+ * /how-its-built asked "Are you 18 or older?" before saying there's no such page). Every real page meets the gate as it
+ * did. tests/gate-unknown-paths.test.ts holds this list to the app folder, so a new section can't be left off it.
+ */
+export const APP_SECTIONS: ReadonlySet<string> = new Set([
+  ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "alternatives",
+  "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
+  "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
+  "date", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
+  "graph", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
+  "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
+  "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
+  "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
+  "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
+  "watch", "week",
+]);
+
+/**
+ * Whether an address falls under one of the app's sections (APP_SECTIONS), the home page included. Read loosely, so a
+ * real page is never let past the gate by its spelling: the section is %-decoded and lower-cased first, and one that
+ * can't be decoded counts as the app's.
+ */
+export function isAppPath(pathname: string): boolean {
+  const first = pathname.split("/")[1] ?? "";
+  if (!first) return true;
+  try {
+    return APP_SECTIONS.has(decodeURIComponent(first).toLowerCase());
+  } catch {
+    return true;
+  }
+}
 
 /**
  * A page anyone may open without the 18+ gate: the gate itself, the email and newsletter links, and the PG show (the
@@ -412,7 +447,8 @@ function route(req: NextRequest): NextResponse {
       return onward(req);
     }
   }
-  if (open || adult) return onward(req);
+  // No such page (outside every section the app has): straight on to the not-found page, never the gate first.
+  if (open || adult || !isAppPath(pathname)) return onward(req);
 
   const url = req.nextUrl.clone();
   url.pathname = "/gate";

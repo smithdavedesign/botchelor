@@ -335,7 +335,8 @@ export const ENGAGEMENT_FUNNEL = [
   { key: "express_started", label: "Described them in a sentence", events: ["express_started"] },
   { key: "express_drafted", label: "Got a draft back", events: ["express_drafted"] },
   { key: "character_created", label: "Made a character", events: ["character_created"] },
-  { key: "date_started", label: "Started a date", events: ["date_started"] },
+  // Stepping into a date with a cast member (app/step-in) starts one too: the open way in, no account needed.
+  { key: "date_started", label: "Started a date", events: ["date_started", "step_in_started"] },
   // The aha moment (the 2026-11-07 product review, item 5): the theater's replay reached the ending.
   { key: "date_watched", label: "Watched it end", events: ["date_watched"] },
   // The verdict card's "Hear from {first}" opened their own character's text about the date (app/episodes/[id]/VerdictCard.tsx).
@@ -396,6 +397,12 @@ export type Engagement = {
   devices: CountRow[];
   countries: CountRow[];
   funnel: { key: string; label: string; visitors: number; of_first: number | null }[];
+  /**
+   * What was bought in the range by the payments themselves, not the browser's `purchase` (which needs consent and the
+   * shop's return page): pack orders paid (refunded since included) and Companion Plans started, our own accounts left
+   * out unless asked for. The host filter doesn't apply: a payment has no host.
+   */
+  paid: { orders: number; plans: number };
 };
 
 /** Rows from our own browsers and accounts: admins, reviewers and every visitor id ever seen with one of their accounts. */
@@ -515,7 +522,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
             count(distinct visitor) filter (where event in ('link_click', 'button_click', 'outbound_click'))::int as engaged,
             count(distinct visitor) filter (where event = 'sign_up')::int as signups,
             count(distinct visitor) filter (where event = 'character_created')::int as created,
-            count(distinct visitor) filter (where event = 'date_started')::int as started,
+            count(distinct visitor) filter (where event in ('date_started', 'step_in_started'))::int as started,
             count(distinct visitor) filter (where event = 'date_watched')::int as watched
      from web_events where ${scope} group by 1 order by sessions desc limit 40`,
   );
@@ -546,6 +553,13 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
   const stepCounts = await rows<Record<string, number>>(
     `select ${ENGAGEMENT_FUNNEL.map((s: FunnelStep) => `count(distinct visitor) filter (where ${funnelStepFilter(s)})::int as ${s.key}`).join(", ")}
      from web_events where ${scope}`,
+  );
+  // Bought, from the orders and the plans (the browser's purchase event misses anyone who declined analytics).
+  const [paid] = await rows<{ orders: number; plans: number }>(
+    `select (select count(*) from orders where status in ('paid', 'refunded') and paid_at >= $1 and paid_at < $2
+               and not (user_id = any($3::text[])))::int as orders,
+            (select count(*) from plan_entitlements where subscribed_at >= $1 and subscribed_at < $2
+               and not (user_id = any($3::text[])))::int as plans`,
   );
   const first = n(stepCounts[0]?.visited);
   const days = daysBetween(q.from, q.to);
@@ -584,6 +598,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
     landings,
     devices,
     countries,
+    paid: { orders: n(paid?.orders), plans: n(paid?.plans) },
     funnel: ENGAGEMENT_FUNNEL.map((s) => {
       const visitors = n(stepCounts[0]?.[s.key]);
       return { key: s.key, label: s.label, visitors, of_first: first ? Math.round((visitors / first) * 1000) / 10 : null };

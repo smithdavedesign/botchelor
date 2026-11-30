@@ -29,6 +29,18 @@ export type PosterFormat = keyof typeof POSTER_FORMATS;
 
 export const posterFormatOf = (v: string | null | undefined): PosterFormat => (v === "ph" || v === "story" ? v : "og");
 
+/** What the season page's link preview says it shows (app/seasons/[slug]/opengraph-image.tsx). */
+export const POSTER_ALT = "The season's poster: the lead, the suitors and when the roses are handed out";
+
+/**
+ * The season page's link preview (its opengraph-image) at an address that changes with the season's phase: a site that
+ * keeps a preview by its address (X, Slack, Discord) fetches it again once the season starts or closes, rather than
+ * showing "Starts Tuesday, December 1" all month. The image itself is drawn again hourly (its revalidate).
+ */
+export function posterCard(path: string, phase: "preseason" | "season" | "finale") {
+  return { url: `${path}/opengraph-image?phase=${phase}`, ...POSTER_FORMATS.og, alt: POSTER_ALT, type: "image/jpeg" };
+}
+
 const PINK = "#ff4f8b";
 const GOLD = "#f3c46b";
 const WHITE = "#fff7f2";

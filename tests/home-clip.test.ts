@@ -15,13 +15,14 @@ vi.mock("next/navigation", async (original) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 import { renderToStaticMarkup } from "react-dom/server";
-import { POST as upload } from "@/app/api/admin/home-clip/route";
+import { GET as skipRoute, POST as upload } from "@/app/api/admin/home-clip/route";
 import { GET as clipFile } from "@/app/api/home-clip/[id]/[file]/route";
 import { expressEventAt, expressStartedEvent, EXPRESS_SAY_KEY, EXPRESS_TEXT_MAX, EXPRESS_TEXT_MIN } from "@/lib/express-create";
 import { generateMetadata as episodeMeta } from "@/app/episodes/[id]/page";
 import { getEpisodeView } from "@/lib/game";
-import { CLIP_FRESH_DAYS, clipCaption, clipRefusal, CUT_MAX_BYTES, CUT_MAX_SECONDS, episodeClip, episodeCut, homeExpressBoxOn, homeHeroClipOn, latestHomeClip, LOOP_MAX_BYTES, looksLikeJpeg, looksLikeMp4, saveHomeClip } from "@/lib/home-clip";
+import { CLIP_FRESH_DAYS, clipCaption, clipRefusal, CUT_MAX_BYTES, CUT_MAX_SECONDS, datesWithOurTestCharacters, episodeClip, episodeCut, homeExpressBoxOn, homeHeroClipOn, latestHomeClip, LOOP_MAX_BYTES, looksLikeJpeg, looksLikeMp4, saveHomeClip } from "@/lib/home-clip";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { setLeadOverride } from "@/lib/season-cast";
 import { setObjectStoreForTests, type ObjectStore } from "@/lib/object-store";
 import { api, BASE_URL, episodeJson, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
 
@@ -63,12 +64,12 @@ const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '
 const home = async () => text(renderToStaticMarkup(await (await import("@/app/page")).default({ searchParams: Promise.resolve({}) })));
 
 /** A date with a house character; `aired`: revealed and public. */
-async function date(opts: { aired?: boolean; name?: string } = {}) {
+async function date(opts: { aired?: boolean; name?: string; partner?: string } = {}) {
   const owner = newUserCookie();
   const character = (await (await api.createCharacter(validCharacter({ name: opts.name ?? "Pell Ardent" }), owner)).json()).id as string;
   scriptOutcome({ ending: "second_date" });
   scriptedModel([episodeJson()]);
-  const ep = await (await api.createEpisode({ character_id: character, partner_id: HOUSE_CHARACTERS[0].id }, owner)).json();
+  const ep = await (await api.createEpisode({ character_id: character, partner_id: opts.partner ?? HOUSE_CHARACTERS[0].id }, owner)).json();
   await t.db.query(`update episodes set visibility = 'public', transcript = $2::jsonb where id = $1`, [ep.id, JSON.stringify(LINES)]);
   if (opts.aired !== false) expect((await api.reveal(ep.id, owner)).status).toBeLessThan(300);
   else await t.db.query(`update episodes set revealed_at = null where id = $1`, [ep.id]);
@@ -427,6 +428,58 @@ describe("latestHomeClip", () => {
     for (let i = 0; i < 3; i++) expect((await api.report({ episode_id: d.id, reason: "other" }, newUserCookie())).status).toBeLessThan(300);
     expect(await latestHomeClip(t.db)).toBeNull();
     expect((await file(id, "loop.mp4")).status).toBe(404);
+  });
+
+  // Fixed days in a season that has begun (November 2026), so the season's opening week is the same on any run.
+  const SEASON = "2026-11-01";
+  const at = (day: number) => new Date(Date.UTC(2026, 10, day, 12));
+  /** A clip of `d`, with the date aired and the clip kept on that day. */
+  async function clipOn(d: { id: string }, day: number) {
+    const { id } = await saveHomeClip(t.db, { episode_id: d.id, day: "2026-11-15", loop: MP4, poster: JPEG, width: 480, height: 854, seconds: 12 });
+    await t.db.query(`update episodes set revealed_at = $2 where id = $1`, [d.id, at(day)]);
+    await t.db.query(`update home_clips set created_at = $2 where id = $1`, [id, at(day)]);
+    return id;
+  }
+
+  it("never plays one of our own test characters, unless it's on the season's cast", async () => {
+    const ours = await date({ name: "Brick Mallory" });
+    const theirs = await date();
+    const oursClip = await clipOn(ours, 9);
+    const theirsClip = await clipOn(theirs, 8);
+    expect((await latestHomeClip(t.db, at(10)))?.id).toBe(oursClip);
+    // Its owner is one of ours (an admin here; lib/our-traffic.ts loadOurIds): the older clip of someone else's plays.
+    await t.db.query(`insert into admins (user_id) values ($1)`, [userIdOf(ours.owner)]);
+    expect((await latestHomeClip(t.db, at(10)))?.id).toBe(theirsClip);
+    expect(await datesWithOurTestCharacters(t.db, [ours.id, theirs.id], at(10))).toEqual([ours.id]);
+    // Cast on this season (an agent-made suitor can be), it plays again.
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 1, 'suitor')`, [SEASON, ours.character]);
+    expect((await latestHomeClip(t.db, at(10)))?.id).toBe(oursClip);
+    expect(await datesWithOurTestCharacters(t.db, [ours.id, theirs.id], at(10))).toEqual([]);
+  });
+
+  it("opens a season's first week on a date of its lead, then goes back to the newest", async () => {
+    await setLeadOverride(t.db, SEASON, HOUSE_CHARACTERS[0].id);
+    const lead = await date();
+    const other = await date({ partner: HOUSE_CHARACTERS[1].id });
+    const leadClip = await clipOn(lead, 2);
+    const newer = await clipOn(other, 3);
+    expect((await latestHomeClip(t.db, at(4)))?.id).toBe(leadClip);
+    expect((await latestHomeClip(t.db, at(9)))?.id).toBe(newer);
+    // A lead's date that aired before the season began doesn't count as the season's.
+    await t.db.query(`update episodes set revealed_at = $2 where id = $1`, [lead.id, new Date(Date.UTC(2026, 9, 30, 12))]);
+    expect((await latestHomeClip(t.db, at(4)))?.id).toBe(newer);
+  });
+
+  it("tells the daily clip which dates to leave out, to the admin only", async () => {
+    const ours = await date({ name: "Brick Mallory" });
+    const theirs = await date();
+    await t.db.query(`insert into admins (user_id) values ($1)`, [userIdOf(ours.owner)]);
+    const ask = (q: string, key: string | null = KEY) => skipRoute(new Request(`${BASE_URL}/api/admin/home-clip?episodes=${q}`, { headers: key ? { "x-frontier-key": key } : {} }));
+    expect((await ask(`${ours.id},${theirs.id}`, null)).status).toBe(403);
+    expect((await ask("a b")).status).toBe(400);
+    const res = await ask(`${ours.id},${theirs.id}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ skip: [ours.id] });
   });
 });
 

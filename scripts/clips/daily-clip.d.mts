@@ -8,8 +8,10 @@ export type FeedEpisode = {
   transcript?: unknown[];
   characters?: { name: string }[];
 };
-/** `prefer`: the episodes the day's story is about (the producer's beat, GET /api/story). */
-export function pickClip<T extends FeedEpisode>(episodes: T[], opts?: { clipped?: Set<string>; prefer?: Set<string> }): T | null;
+/** `prefer`: the episodes the day's story is about (the producer's beat, GET /api/story). `skip`: never these (fetchSkip). */
+export function pickClip<T extends FeedEpisode>(episodes: T[], opts?: { clipped?: Set<string>; prefer?: Set<string>; skip?: Set<string> }): T | null;
+/** The dates among `ids` with one of our own test characters in them, from GET /api/admin/home-clip; empty when it can't ask. */
+export function fetchSkip(base: string, key: string | null, ids: string[], send?: typeof fetch): Promise<Set<string>>;
 /** The show's story by episode id (the logline each aired date played under); empty when there is none. */
 export function fetchStory(base: string, headers?: Record<string, string>): Promise<Map<string, string>>;
 export function captionFor(e: FeedEpisode, base: string, logline?: string | null): string;

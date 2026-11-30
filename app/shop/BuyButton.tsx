@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { trackConversion } from "@/app/conversion";
+import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { requestJson } from "@/app/request";
 import { useT } from "@/app/I18nProvider";
@@ -36,19 +36,21 @@ export default function BuyButton({
   async function buy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    trackConversion("begin_checkout", { sku, place });
     setBusy(true);
     setError(null);
     setSignin(null);
     try {
       const { status, data, message } = await requestJson("/api/checkout", { sku, attest: form.get("attest") === "on" });
+      // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
+      trackCheckoutAnswer(status, data, { sku, place });
       if (status === 200 && typeof data.url === "string") {
         window.location.assign(data.url);
         return;
       }
       setError(message);
       // Buying needs an account (the server says so even if this page was loaded signed in and signed out since).
-      if (status === 401 && typeof data.signin === "string") setSignin(data.signin);
+      // Back to this page once signed in.
+      if (status === 401 && typeof data.signin === "string") setSignin(signinHere());
     } catch {
       setError(t("Network error. Try again."));
     }

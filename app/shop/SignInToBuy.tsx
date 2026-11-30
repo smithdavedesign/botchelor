@@ -10,7 +10,8 @@ import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Buy, for a visitor who isn't signed in (2026-10-31 UX audit, A9): the price is still the button, and it asks them to
- * sign in, in a sheet, instead of the card reading like an error. The click counts as intent to pay, as BuyButton's does.
+ * sign in, in a sheet, instead of the card reading like an error. The click counts as intent to pay for RepoHQ, as
+ * BuyButton's does, and as checkout_blocked in our own funnel: it never reaches Stripe.
  * Signing up keeps everything they already have (the account adopts their anonymous id), and both ways back land on
  * the shop again. `quiet`: the outlined button, as BuyButton's.
  */
@@ -25,7 +26,8 @@ export default function SignInToBuy({ sku, label, google, quiet = false }: { sku
         className={quiet ? "secondary" : undefined}
         onClick={() => {
           sendFunnel("checkout");
-          trackConversion("begin_checkout", { sku });
+          // The account wall, met before any call: begin_checkout is for a Buy that reached Stripe (app/conversion.ts).
+          trackConversion("checkout_blocked", { reason: "account_required", sku, place: "shop" });
           setOpen(true);
         }}
       >

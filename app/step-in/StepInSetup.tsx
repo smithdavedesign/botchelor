@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
-import { queueEvent } from "@/app/engagement";
+import { trackConversion } from "@/app/conversion";
 import type { CrisisResources } from "@/lib/crisis";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_PRONOUNS, type Persona } from "@/lib/step-in-shared";
 
@@ -97,7 +97,8 @@ export default function StepInSetup({
         setError({ message: data?.message ?? "That didn't work. Try again in a moment.", next: Array.isArray(data?.next) ? data.next : [] });
         return;
       }
-      if (!data.resumed) queueEvent("step_in_started", { as: as === "you" ? "you" : "character", length });
+      // Stepping into a date is starting one: the funnel's "Started a date" and RepoHQ's activation (app/conversion.ts).
+      if (!data.resumed) trackConversion("step_in_started", { as: as === "you" ? "you" : "character", length });
       router.push(data.path);
     } catch {
       setError({ message: "That didn't work. Try again in a moment.", next: [] });
