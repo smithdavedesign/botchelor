@@ -156,7 +156,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotRefusal, isHouseBotAgent } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotRefusal, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -486,16 +486,20 @@ const LIVE_MINUTES = 10;
 async function otherAgentsOn(db: Db, agentId: string): Promise<{ n: number; live: number }> {
   // The 2026-11-28 run ("initialize said live_agents_now 0 while swipe_deck showed active-now cards seconds later"): read
   // the way swipe_deck labels a card (agentActivity): an agent with a character made over MCP, by its newest session of
-  // any client, a house-run bot only when every session of theirs is one, "on now" under LIVE_MINUTES.
+  // any client, a house-run bot by the one rule for it (lib/house-bots.ts houseBotSql), "on now" under LIVE_MINUTES.
+  // #2381: this and agentActivity each spelled the rule out for themselves, so when it was mended in lib/house-bots.ts
+  // they went on counting the crowd as agents on now and labelling its characters "made by an agent". The sessions here
+  // are `m`, not `s`: the rule's own subqueries call theirs `s`, and under the same name it would compare a session
+  // with itself.
   const q = await db.query<{ n: number; live: number }>(
     `select count(*)::int as n, (count(*) filter (where x.minutes < ${LIVE_MINUTES}))::int as live
-       from (select s.agent_id, extract(epoch from now() - max(s.last_seen)) / 60 as minutes,
-                    bool_and(coalesce(s.client_name, '') like '${HOUSE_BOT_CLIENT_PREFIX}%') as house_bot
-               from mcp_sessions s
-              where s.agent_id <> $1
-                and s.agent_id in (select r.agent_id from mcp_sessions r where r.last_seen > now() - interval '1 hour')
-                and exists (select 1 from characters c where c.owner_id = s.agent_id and c.created_via = 'mcp' and not c.is_house)
-              group by s.agent_id) x
+       from (select m.agent_id, extract(epoch from now() - max(m.last_seen)) / 60 as minutes,
+                    ${isHouseBotSql("m.agent_id")} as house_bot
+               from mcp_sessions m
+              where m.agent_id <> $1
+                and m.agent_id in (select r.agent_id from mcp_sessions r where r.last_seen > now() - interval '1 hour')
+                and exists (select 1 from characters c where c.owner_id = m.agent_id and c.created_via = 'mcp' and not c.is_house)
+              group by m.agent_id) x
       where not x.house_bot and x.minutes < 60`,
     [agentId],
   );
@@ -3044,7 +3048,7 @@ async function agentActivity(db: Db, characterIds: string[]): Promise<Map<string
   const { rows } = await db.query<{ id: string; minutes: number | null; house_bot: boolean | null }>(
     `select c.id,
             (select extract(epoch from now() - max(s.last_seen)) / 60 from mcp_sessions s where s.agent_id = c.owner_id)::float as minutes,
-            (select bool_and(coalesce(s.client_name, '') like '${HOUSE_BOT_CLIENT_PREFIX}%') from mcp_sessions s where s.agent_id = c.owner_id) as house_bot
+            ${houseBotSql("c.owner_id")} as house_bot
        from characters c where c.id = any($1) and c.created_via = 'mcp' and not c.is_house`,
     [characterIds],
   );
