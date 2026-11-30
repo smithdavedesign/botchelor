@@ -137,6 +137,16 @@ const COLUMN: Record<string, (v: Record<string, unknown>) => unknown> = {
   this_week: (v) => (v.this_week === null ? null : JSON.stringify(stampThisWeek(v.this_week as string))),
 };
 const JSONB_COLUMNS = new Set(["traits", "extras", "this_week"]);
+/**
+ * What the Constellation (lib/graph.ts constellation) and the signed-out lists (lib/shared-cache.ts) show of a character, or
+ * whether they list it at all, among the columns an edit can change: its name, hue, kind and privacy, and the switches that
+ * take it off the open-to-dates and companion lists. Its portrait is an asset (not edited here); owner and is_house never
+ * change here. An edit that changes one of them drops those caches (invalidateGraph); any other edit leaves them be.
+ */
+const SKY_COLUMNS = ["name", "visibility", "avatar_hue", "open_to_dates", "companion_open", "extras->>'kind' as kind", "extras->>'kind_label' as kind_label"];
+const SKY_CHANGED = `(c.name is distinct from old.name or c.visibility is distinct from old.visibility or c.avatar_hue is distinct from old.avatar_hue
+  or c.open_to_dates is distinct from old.open_to_dates or c.companion_open is distinct from old.companion_open
+  or c.extras->>'kind' is distinct from old.kind or c.extras->>'kind_label' is distinct from old.kind_label)`;
 
 /** Edit your own character. Owner-only; a character you don't own (or a house one) is "not found". */
 /** What a fan pick on the cast can't change until the month ends (its switches it can). */
@@ -253,12 +263,18 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const switchSigBefore = columns.some((c) => SWITCH_READS.has(c)) ? await switchSignatureOf(db, id) : null;
   if (columns.length) {
     const sets = columns.map((c, i) => `${c} = $${i + 3}${JSONB_COLUMNS.has(c) ? "::jsonb" : ""}`);
-    await db.query(
-      `update characters set ${sets.join(", ")} where id = $1 and owner_id = $2 and not is_house`,
+    // The row as it was rides the same statement, to tell whether what the public pages show of it changed (SKY_CHANGED).
+    const { rows } = await db.query<{ sky_changed: boolean }>(
+      `update characters c set ${sets.join(", ")}
+         from (select id, ${SKY_COLUMNS.join(", ")} from characters where id = $1 for update) old
+        where c.id = old.id and c.owner_id = $2 and not c.is_house
+        returning ${SKY_CHANGED} as sky_changed`,
       [id, sess.userId, ...columns.map((c) => COLUMN[c](input))],
     );
     // The Constellation shows a character's name, kind and look, and hides a private one: rebuild it now (lib/graph-cache.ts).
-    invalidateGraph();
+    // Only when one of those changed: it also empties every signed-out page's shared copy (lib/shared-cache.ts), and a bio
+    // or a switch edit used to do that for everyone. What those copies show of anything else is at most SHARED_TTL_MS old.
+    if (rows[0]?.sky_changed) invalidateGraph();
   }
   const afterDarkOff = await clearSwitchesIfSheetChanged(db, id, switchSigBefore);
   // Set to one partner while already with someone: off the market now, like when they first got together.

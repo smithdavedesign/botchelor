@@ -61,6 +61,7 @@ export const MEDIA_KEY_COLUMNS: readonly (readonly [table: string, column: strin
   ["live_face_clips", "object_key"],
   ["character_intros", "audio_key"],
   ["character_intros", "object_key"],
+  ["audition_tapes", "object_key"],
   ["place_sounds", "object_key"],
   ["home_clips", "loop_key"],
   ["home_clips", "poster_key"],

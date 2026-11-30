@@ -5,14 +5,21 @@
  * free + unbounded = abuse. The expensive paths (go_on_date, autoplay_own_date) are already gated by the
  * token system; this is for the ones that aren't.
  *
- * Sliding window, in-memory, process-local. Fine for a single-region Vercel deployment with modest traffic;
- * when the product scales to multiple regions or long-lived workers, swap the backing store for the
- * `rate_limits` table in lib/db.ts (which this module writes to as a persistence hint, not the source of
- * truth). Tests use `resetRateLimitsForTests()` between runs.
+ * Two stores, by window:
+ *  - Buckets of an hour or a day (DURABLE_BUCKETS: start_own_date, feedback, report, set_webhook, new MCP sessions) are
+ *    counted in the database, on lib/limits.ts's rate_hits limiter (overLimit), with checkRateLimitDb. A count held in
+ *    memory started again at every deploy and doubled with two instances running, which for an hour or a day is a whole
+ *    fresh allowance each time.
+ *  - Buckets of a few minutes (swipe, swipe_deck, send_text, submit_own_date_step, create_character, key_check) stay a
+ *    sliding window in process memory, checkRateLimit: they're burst guards on calls made many times a minute, where a
+ *    database round trip on every call would cost more than the guard saves, and a deploy restarting a window of one to
+ *    ten minutes hands out at most that window's few calls again. Tests use `resetRateLimitsForTests()` between runs.
  *
  * The returned decision is a plain object so callers can embed it in a tool reply: a rate-limited call gets
  * `{ ok: false, retry_after_seconds, limit, kind }` which the MCP handler maps to `code: "rate_limited"`.
  */
+import type { Db } from "./db";
+import { hitsSince, overLimit, uncountHit } from "./limits";
 
 export type RateLimitBucket =
   | "create_character"
@@ -27,6 +34,10 @@ export type RateLimitBucket =
   | "set_webhook"
   | "mcp_initialize"
   | "mcp_initialize_day";
+
+/** The hour and day buckets, counted in the database (DURABLE_BUCKETS below); the rest are memory's. */
+export type DurableBucket = "start_own_date" | "feedback" | "report" | "set_webhook" | "mcp_initialize" | "mcp_initialize_day";
+export type MemoryBucket = Exclude<RateLimitBucket, DurableBucket>;
 
 /** Per-bucket window and limit, chosen so a healthy user never hits them and an abuser hits them fast. */
 const LIMITS: Record<RateLimitBucket, { windowSeconds: number; max: number }> = {
@@ -68,7 +79,7 @@ export const rateLimitInfo = (kind: RateLimitBucket): { windowSeconds: number; m
 export const AGENT_BUCKETS = ["create_character", "swipe", "swipe_deck", "send_text", "start_own_date", "submit_own_date_step", "feedback", "report"] as const satisfies readonly RateLimitBucket[];
 
 /** What's left in a bucket for this key, without counting a hit (the MCP rate_limits tool). */
-export function peekRateLimit(userId: string, kind: RateLimitBucket, now: number = Date.now()): { window_seconds: number; max: number; used: number; remaining: number; resets_in_seconds: number } {
+export function peekRateLimit(userId: string, kind: MemoryBucket, now: number = Date.now()): { window_seconds: number; max: number; used: number; remaining: number; resets_in_seconds: number } {
   const limit = LIMITS[kind];
   const horizon = now - limit.windowSeconds * 1000;
   const live = (BUCKETS.get(`${kind}:${userId}`)?.timestamps ?? []).filter((t) => t >= horizon);
@@ -77,14 +88,15 @@ export function peekRateLimit(userId: string, kind: RateLimitBucket, now: number
 }
 
 export type RateDecision =
-  | { ok: true; remaining: number }
+  /** `remaining` is known for the memory buckets; a database bucket only says there was room. */
+  | { ok: true; remaining?: number }
   | { ok: false; retry_after_seconds: number; limit: number; kind: RateLimitBucket };
 
 /**
- * Check and record a hit against a bucket, keyed by `userId` (or IP for anonymous). Returns a decision
- * synchronously; nothing async, no DB round-trip in the hot path.
+ * Check and record a hit against a bucket in memory, keyed by `userId` (or IP for anonymous). Returns a decision
+ * synchronously; nothing async, no DB round-trip in the hot path. The hour and day buckets go through checkRateLimitDb.
  */
-export function checkRateLimit(userId: string, kind: RateLimitBucket, now: number = Date.now()): RateDecision {
+export function checkRateLimit(userId: string, kind: MemoryBucket, now: number = Date.now()): RateDecision {
   const limit = LIMITS[kind];
   const key = `${kind}:${userId}`;
   const entry = BUCKETS.get(key) ?? { timestamps: [] };
@@ -101,10 +113,61 @@ export function checkRateLimit(userId: string, kind: RateLimitBucket, now: numbe
 }
 
 /**
- * Give back a call counted at `at` (the 2026-11-28 simulation, #10: a call refused for a bad argument used up the limit,
- * so agents fixing a mistake were then rate limited). The dispatcher calls it when the tool refused the call.
+ * Buckets counted in the database (the header above): each window is exactly an hour or a day, which is what
+ * lib/limits.ts overLimit counts by.
  */
-export function refundRateLimit(userId: string, kind: RateLimitBucket, at: number): void {
+const DURABLE_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<DurableBucket>(["start_own_date", "feedback", "report", "set_webhook", "mcp_initialize", "mcp_initialize_day"]);
+export const isDurableBucket = (kind: RateLimitBucket): kind is DurableBucket => DURABLE_BUCKETS.has(kind);
+const HOUR_S = 3600;
+const DAY_S = 86_400;
+/** A database bucket's rate_hits name, so it never shares a row with lib/limits.ts's own buckets. */
+const durableBucket = (kind: RateLimitBucket) => `rl:${kind}`;
+const windowLimits = (kind: RateLimitBucket): { perHour: number; perDay: number } => {
+  const { windowSeconds, max } = LIMITS[kind];
+  if (windowSeconds === HOUR_S) return { perHour: max, perDay: Number.POSITIVE_INFINITY };
+  if (windowSeconds === DAY_S) return { perHour: Number.POSITIVE_INFINITY, perDay: max };
+  throw new Error(`rate-limit: ${kind}'s window (${windowSeconds} s) is neither an hour nor a day`);
+};
+
+/** Used and oldest use of a database bucket within its window. */
+async function durableUse(db: Db, userId: string, kind: RateLimitBucket, now: number) {
+  const windowMs = LIMITS[kind].windowSeconds * 1000;
+  return hitsSince(db, durableBucket(kind), userId, new Date(now - windowMs));
+}
+
+/**
+ * checkRateLimit for any bucket: the database buckets on lib/limits.ts overLimit, so their counts hold across deploys and
+ * instances; the others in memory, with no round trip.
+ */
+export async function checkRateLimitDb(db: Db, userId: string, kind: RateLimitBucket, now: number = Date.now()): Promise<RateDecision> {
+  if (!isDurableBucket(kind)) return checkRateLimit(userId, kind, now);
+  if (!(await overLimit(db, durableBucket(kind), userId, windowLimits(kind), new Date(now)))) return { ok: true };
+  // Refused: when the oldest use in the window leaves it is when there's room again.
+  const limit = LIMITS[kind];
+  const { oldest } = await durableUse(db, userId, kind, now);
+  const retry = oldest ? Math.ceil((oldest.getTime() + limit.windowSeconds * 1000 - now) / 1000) : limit.windowSeconds;
+  return { ok: false, retry_after_seconds: Math.max(1, retry), limit: limit.max, kind };
+}
+
+/** peekRateLimit for any bucket (the database buckets read their rate_hits rows). */
+export async function peekRateLimitDb(db: Db, userId: string, kind: RateLimitBucket, now: number = Date.now()): Promise<ReturnType<typeof peekRateLimit>> {
+  if (!isDurableBucket(kind)) return peekRateLimit(userId, kind, now);
+  const limit = LIMITS[kind];
+  const { used, oldest } = await durableUse(db, userId, kind, now);
+  const resets = oldest ? Math.max(0, Math.ceil((oldest.getTime() + limit.windowSeconds * 1000 - now) / 1000)) : 0;
+  return { window_seconds: limit.windowSeconds, max: limit.max, used, remaining: Math.max(0, limit.max - used), resets_in_seconds: resets };
+}
+
+/**
+ * Give back a call counted at `at` (the 2026-11-28 simulation, #10: a call refused for a bad argument used up the limit,
+ * so agents fixing a mistake were then rate limited). The dispatcher calls it when the tool refused the call. A database
+ * bucket needs `db` (without it, nothing is given back).
+ */
+export async function refundRateLimit(userId: string, kind: RateLimitBucket, at: number, db?: Db): Promise<void> {
+  if (isDurableBucket(kind)) {
+    if (db) await uncountHit(db, durableBucket(kind), userId, new Date(at));
+    return;
+  }
   const entry = BUCKETS.get(`${kind}:${userId}`);
   if (!entry) return;
   const i = entry.timestamps.lastIndexOf(at);

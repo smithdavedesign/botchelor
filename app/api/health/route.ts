@@ -7,8 +7,8 @@ import { serverErrorSummary } from "@/lib/errors";
 import { openReportSummary } from "@/lib/moderation";
 import { contentReportSummary } from "@/lib/content-reports";
 import { companionReportSummary } from "@/lib/companion-reports";
-import { latestJobRuns, processMemory } from "@/lib/job-meter";
-import { databaseReachable } from "@/lib/public-health";
+import { jobHeartbeat, latestJobRuns, processMemory } from "@/lib/job-meter";
+import { databaseReachable, publicJobHeartbeat } from "@/lib/public-health";
 import { referralsRecently } from "@/lib/crisis";
 import { commitSha } from "@/lib/deploy";
 
@@ -27,6 +27,8 @@ const STUCK_AFTER_MINUTES = 15;
  * Both public answers also say which commit this server runs (`commit`, from COMMIT_SHA, when it is set), so the live
  * smoke workflow can wait for a push's deploy to land before checking (.github/workflows/smoke-live.yml). The repo is
  * public, so a commit hash says nothing new.
+ * `?jobs=1`: minutes since the hourly lobby and the daily job last finished well ({ok, lobby_min, daily_min}), read at
+ * most once a minute per instance (lib/public-health.ts), for the Worker that alerts from off the Mac.
  * The system monitor (RepoHQ's collector, hourly) sends the cron secret (Authorization: Bearer $CRON_SECRET): it gets
  * 200 when the app can reach its database, 503 when it can't, and what needs the owner: episodes with open reports,
  * complaints and takedown requests waiting (/report), companion replies reported (lib/companion-reports.ts), dates stuck
@@ -37,6 +39,12 @@ export const GET = handle(async (req: Request) => {
   if (!internalJobAuthorized(req)) {
     const sha = commitSha();
     const commit = sha ? { commit: sha } : {};
+    if (new URL(req.url).searchParams.get("jobs") === "1") {
+      // Minutes since the hourly and daily jobs last finished well (lib/job-meter.ts jobHeartbeat), for the Worker
+      // that alerts from off the Mac when they go quiet.
+      const ages = await publicJobHeartbeat(async () => jobHeartbeat(await getDb())).catch(() => null);
+      return ages ? json({ ok: true, ...ages, ...commit }) : json({ ok: false, ...commit }, 503);
+    }
     if (new URL(req.url).searchParams.get("db") === "1") {
       return (await databaseReachable()) ? json({ ok: true, db: "ok", ...commit }) : json({ ok: false, db: "unreachable", ...commit }, 503);
     }

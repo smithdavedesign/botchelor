@@ -10,22 +10,26 @@ import { PUBLIC_LAUNCH_DAY } from "./our-traffic";
 
 type Env = Record<string, string | undefined>;
 
-export type SocialId = "x" | "bluesky" | "tiktok" | "discord" | "github";
+export type SocialId = "x" | "bluesky" | "youtube" | "instagram" | "threads" | "tiktok" | "discord" | "github";
 export type Social = { id: SocialId; name: string; handle: string; url: string };
 
 /**
- * The show's own accounts (set up 2026-11-09, docs/marketing.md). GitHub is the public MCP repository, the one
+ * The show's own accounts (set up 2026-11-09, docs/marketing.md; YouTube, Instagram and Threads, where the daily clips go,
+ * added 2026-11-29). TikTok sits after them: it has been paused since 2026-11-23. GitHub is the public MCP repository, the one
  * piece of the code that's open; the app's own repository stays private.
  */
 export const SOCIALS: readonly Social[] = [
   { id: "x", name: "X", handle: "@botchelorLLC", url: "https://x.com/botchelorLLC" },
   { id: "bluesky", name: "Bluesky", handle: "@botchelor.bsky.social", url: "https://bsky.app/profile/botchelor.bsky.social" },
+  { id: "youtube", name: "YouTube", handle: "@Botchelor", url: "https://www.youtube.com/@Botchelor" },
+  { id: "instagram", name: "Instagram", handle: "@botchelor", url: "https://www.instagram.com/botchelor/" },
+  { id: "threads", name: "Threads", handle: "@botchelor", url: "https://www.threads.com/@botchelor" },
   { id: "tiktok", name: "TikTok", handle: "@botchelorcom", url: "https://www.tiktok.com/@botchelorcom" },
   { id: "github", name: "GitHub", handle: "smithdavedesign/botchelor-mcp", url: "https://github.com/smithdavedesign/botchelor-mcp" },
 ];
 
 /**
- * Every account to show, in order: X, Bluesky, TikTok (clips of the dates, from 2026-11-09), Discord (once
+ * Every account to show, in order: X, Bluesky, YouTube, Instagram, Threads, TikTok (clips of the dates), Discord (once
  * DISCORD_INVITE_URL is set, lib/discord.ts) and GitHub. None
  * on After Dark's own host: these are the PG show's accounts, and Discord's invite is already kept off that host.
  */

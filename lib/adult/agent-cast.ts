@@ -19,6 +19,7 @@ import { jsonOf } from "../companion-prompt";
 import { sheetRefusal } from "../franchises";
 import type { Model } from "../model";
 import { loadHouseIds } from "../our-traffic";
+import { recordBaseAge } from "./base-age";
 import { DELETED_OWNER } from "../rules";
 import { siteUrl } from "../site";
 import { checkMedia } from "./moderation";
@@ -146,9 +147,14 @@ export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promi
     }
     await db.query(`update adult_cast_checks set portrait_ok = $2, portrait_reason = $3, portrait_checked_at = now() where character_id = $1`, [r.id, ok, reason]);
     if (ok) {
-      await db.query(`update characters set after_dark_open = true, age_hold = false where id = $1`, [r.id]);
+      await db.query(`update characters set after_dark_open = true, age_hold = false, base_age_ok = true, base_age_source = 'hive', base_age_at = now()
+                         where id = $1 and not coalesce(base_age_ok = false and base_age_source like 'admin:%', false)`, [r.id]);
       opened++;
-    } else failed++;
+    } else {
+      // Hive said they could be under 18 (or there's no portrait to ask about): no pass on their base image.
+      if (r.asset) await recordBaseAge(db, r.id, false, "hive");
+      failed++;
+    }
   }
   return { checked: opened + failed, opened, failed, stopped: null };
 }

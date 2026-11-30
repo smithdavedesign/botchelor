@@ -17,6 +17,7 @@
 import { REPLICATE_MODEL_ID } from "../replicate-model";
 import { logRequest } from "./request-log";
 import { assertGenerating } from "../compute";
+import { CHECK_TIMEOUT_MS, DOWNLOAD_TIMEOUT_MS, GENERATE_TIMEOUT_MS, readCapped, timeoutSignal, TooLargeError } from "../fetch-limits";
 
 export const REPLICATE = "https://api.replicate.com/v1";
 
@@ -97,6 +98,8 @@ async function call(token: string, url: string, method: "GET" | "POST", body?: u
     method,
     headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }), ...extra },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    // A start may hold the reply up to 60 s (createPrediction's wait); a status read is a small reply.
+    signal: timeoutSignal(method === "POST" ? GENERATE_TIMEOUT_MS : CHECK_TIMEOUT_MS),
   });
   if (!res.ok) throw new ReplicateError(`Replicate ${res.status}: ${await why(res)}`, res.status, retryAfterMs(res.headers.get("retry-after")));
   return res.json();
@@ -193,13 +196,17 @@ export async function downloadOutput(url: string, token: string, maxBytes: numbe
   }
   const api = at.hostname === "api.replicate.com";
   if (at.protocol !== "https:" || (!api && !DELIVERY.test(at.hostname))) throw new ReplicateError(`Replicate's file is on a host we don't fetch from (${at.hostname})`);
-  const res = await doFetch(at.toString(), api ? { headers: { authorization: `Bearer ${token}` } } : {});
+  const res = await doFetch(at.toString(), { ...(api ? { headers: { authorization: `Bearer ${token}` } } : {}), signal: timeoutSignal(DOWNLOAD_TIMEOUT_MS) });
   if (!res.ok) throw new ReplicateError(`Replicate's file couldn't be downloaded (${res.status})`, res.status);
-  if (Number(res.headers.get("content-length") ?? 0) > maxBytes) throw new ReplicateError("Replicate's file was too large");
+  // Counted as it streams in (lib/fetch-limits.ts): a declared length over the cap is refused before a byte is read, and a
+  // body with no length, or longer than it said, stops at the cap instead of being held whole.
+  const bytes = await readCapped(res, maxBytes).catch((err: unknown) => {
+    throw err instanceof TooLargeError ? new ReplicateError("Replicate's file was too large") : err;
+  });
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   const byName = EXT[at.pathname.split(".").pop()?.toLowerCase() ?? ""];
   const mime = type && type !== "application/octet-stream" && type !== "binary/octet-stream" ? type : (byName ?? "application/octet-stream");
-  return sized(Buffer.from(await res.arrayBuffer()), SAME_TYPE[mime] ?? mime);
+  return sized(bytes, SAME_TYPE[mime] ?? mime);
 }
 
 /**

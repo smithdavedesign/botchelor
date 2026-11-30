@@ -185,6 +185,8 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
     move: merge(["season_id"], { set: "status = 'withdrawn', decided_at = now()" }, "status <> 'withdrawn'"),
   },
   { table: "casting_invites", column: "used_by", export: at("casting_invites_used"), delete: cleared("null"), move: REASSIGN },
+  // Audition tapes (lib/audition-tape.ts): the clips they filmed of their characters. Made things follow them.
+  { table: "audition_tapes", column: "owner_id", export: at("audition_tapes"), delete: ROWS, move: REASSIGN },
   { table: "companion_threads", column: "user_id", export: at("companion_conversations"), delete: ROWS, move: merge(["character_id"]) },
   // The level between them and each companion (lib/companion-bond.ts): follows the conversation it comes from.
   { table: "companion_bonds", column: "user_id", export: at("companion_levels"), delete: ROWS, move: merge(["character_id"]) },

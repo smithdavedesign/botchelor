@@ -214,5 +214,12 @@ export async function recordPayout(db: Db, paidBy: string, input: { user_id: unk
   const note = typeof input.note === "string" ? input.note.trim().slice(0, 200) : "";
   const id = `po_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
   await db.query(`insert into creator_payouts (id, user_id, amount_cents, note, paid_by) values ($1, $2, $3, $4, $5)`, [id, userId, amount, note, paidBy]);
+  // The check above and the insert are two statements: two payouts recorded at once could both pass it. Checked again
+  // with this one counted, and taken back if together they came to more than was owed.
+  const now = await earningsOf(db, userId, 0);
+  if (now.paid_out_cents > now.earned_cents) {
+    await db.query(`delete from creator_payouts where id = $1`, [id]);
+    return { ok: false, code: "over", error: "Another payout was recorded at the same moment; together they're more than they're owed. Check the balance and try again." };
+  }
   return { ok: true, id };
 }

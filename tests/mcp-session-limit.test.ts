@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as mcpPost } from "@/app/api/mcp/route";
 import { visitorKey } from "@/lib/limits";
-import { checkRateLimit, rateLimitInfo, resetRateLimitsForTests } from "@/lib/rate-limit";
+import { checkRateLimitDb, rateLimitInfo, resetRateLimitsForTests } from "@/lib/rate-limit";
 import { BASE_URL, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 // 2026-11-22 audit: every MCP initialize writes a session row, and nothing limited how many one address could open.
@@ -30,7 +30,7 @@ describe("new MCP sessions per address", () => {
     expect((await post(initialize(1))).status).toBe(200);
     // The rest of this hour's allowance, spent as other initializes from the same address would.
     const key = visitorKey(new Headers(ADDRESS))!;
-    for (let i = 1; i < rateLimitInfo("mcp_initialize").max; i++) checkRateLimit(key, "mcp_initialize");
+    for (let i = 1; i < rateLimitInfo("mcp_initialize").max; i++) await checkRateLimitDb(t.db, key, "mcp_initialize");
     const res = await post(initialize(2));
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
@@ -45,5 +45,19 @@ describe("new MCP sessions per address", () => {
 
   it("holds a day's worth too", () => {
     expect(rateLimitInfo("mcp_initialize_day")).toEqual({ windowSeconds: 86_400, max: 1_500 });
+  });
+
+  it("keeps counting across a deploy: a fresh module instance still refuses the address", async () => {
+    const key = visitorKey(new Headers(ADDRESS))!;
+    for (let i = 0; i < rateLimitInfo("mcp_initialize").max; i++) await checkRateLimitDb(t.db, key, "mcp_initialize");
+    resetRateLimitsForTests();
+    vi.resetModules();
+    // The new instance's own lib/db, pointed at the same database (as a deploy's new process opens the same one).
+    (await import("@/lib/db")).setDbForTests(t.db);
+    const { POST: freshPost } = await import("@/app/api/mcp/route");
+    const res = await freshPost(
+      new Request(`${BASE_URL}/api/mcp`, { method: "POST", headers: { "content-type": "application/json", "user-agent": "someones-agent/1.0", ...ADDRESS }, body: JSON.stringify(initialize(5)) }),
+    );
+    expect(res.status).toBe(429);
   });
 });

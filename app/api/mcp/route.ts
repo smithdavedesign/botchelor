@@ -6,7 +6,7 @@ import { isCheckerSession } from "@/lib/mcp/probe-log";
 import { MAX_STREAMS_PER_VISITOR, openStream, sseFrame } from "@/lib/mcp-stream";
 import { visitorKey } from "@/lib/limits";
 import { frontierAuthorized } from "@/lib/model";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitDb } from "@/lib/rate-limit";
 import { requestBase } from "@/lib/site";
 
 /**
@@ -39,13 +39,14 @@ const rpcError = (code: number, message: string, status = 200) =>
  * New sessions are limited per address (2026-11-22 audit: every initialize writes a session row, with no limit): a
  * 429 once an address has opened more than lib/rate-limit's mcp_initialize allows in an hour, or mcp_initialize_day
  * in a day. Calls on a session already open never count. Null while there's room (or with no address: local runs).
+ * Counted in the database (lib/rate-limit.ts checkRateLimitDb), so a deploy or a second instance doesn't start them again.
  */
-function tooManySessions(body: unknown, visitor: string | null): Response | null {
+async function tooManySessions(body: unknown, visitor: string | null): Promise<Response | null> {
   const msgs = Array.isArray(body) ? body : [body];
   const init = msgs.find((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "initialize") as { id?: unknown } | undefined;
   if (!init || !visitor) return null;
   for (const kind of ["mcp_initialize", "mcp_initialize_day"] as const) {
-    const d = checkRateLimit(visitor, kind);
+    const d = await checkRateLimitDb(await getDb(), visitor, kind);
     if (d.ok) continue;
     const when = d.retry_after_seconds < 120 ? `${d.retry_after_seconds} seconds` : `${Math.ceil(d.retry_after_seconds / 60)} minutes`;
     const message = `Too many new sessions from this address: try again in ${when}. A session you already have keeps working, and initialize with params.agent_id resumes your identity.`;
@@ -88,7 +89,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const visitor = visitorKey(req.headers);
-  const limited = tooManySessions(body, visitor);
+  const limited = await tooManySessions(body, visitor);
   if (limited) return limited;
   const ctx: McpContext = {
     sessionId: req.headers.get("mcp-session-id"),

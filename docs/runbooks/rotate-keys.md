@@ -35,7 +35,7 @@ sealed in the database: no deploy, nothing in DigitalOcean), **Mac** is the keyc
 | Ours: jobs | `CRON_SECRET` | show, AD, job (the same value), Mac (RepoHQ's monitor sends it for the deep health check) | Change all three in one go: until they match, the hourly job's calls fail (`FAILED:` in its run). |
 | Ours: admin | `WATCH_ADMIN_TOKEN`, `FRONTIER_PASSWORD` | show; `FRONTIER_PASSWORD` on AD too | Internal job token, and the admin tools' password. |
 | OpenRouter | `FRONTIER_LLM_API_KEY` | show (the show's dates; kept as `OPENROUTER_SHOW_KEY` in the keychain, per `.do/show.yaml`) | openrouter.ai → Keys → create with a credit limit ($50 now), then delete the old key. After Dark's OpenRouter key is separate: AD Settings. |
-| After Dark's house keys | OpenRouter, Venice, Hive, fal, Replicate, Sightengine, the moderation endpoint | AD Settings | Paste the new key and save, then revoke the old one at the provider. Venice tops itself up; the others are prepaid. |
+| After Dark's house keys | OpenRouter, Venice, Hive, fal, Replicate, Sightengine, the moderation endpoint | AD Settings | Paste the new key and save, then revoke the old one at the provider. A new Venice key gets the same $50 a month cap as the old one (since 2026-11-29; auto top-up is David's setting); the others are prepaid. |
 | Google | `GOOGLE_API_KEY`, `EVAL_GOOGLE_API_KEY`, `EMBED_API_KEY` | show | Google Cloud console → APIs & Services → Credentials: a new key restricted to the APIs it needs, then delete the old one. |
 | Google sign-in | `GOOGLE_OAUTH_CLIENT_SECRET` | show | Credentials → the OAuth client → add a secret, deploy it, then disable the old one (two can be live at once). |
 | Stripe | `STRIPE_WEBHOOK_SECRET`, `STRIPE_PLANS_WEBHOOK_SECRET`, `OPERATOR_PASS_WEBHOOK_SECRET` | show | Developers → Webhooks → the endpoint → Roll secret; Stripe can keep the old one valid for a while, so set the new one before it ends. Payments use links: there's no Stripe API key on the apps. |
@@ -48,7 +48,7 @@ sealed in the database: no deploy, nothing in DigitalOcean), **Mac** is the keyc
 | Simli, Runpod | `SIMLI_API_KEY`; `RUNPOD_API_KEY` (app-level) | show | Each dashboard's API keys. Runpod is prepaid. |
 | Cloudflare Workers AI | `WORKERS_AI_KEY` | show, and the `botchelor-images` Worker's `GATE_KEY` | Both sides: [workers/cf-images/README.md](../../workers/cf-images/README.md). |
 | DigitalOcean billing | `DO_BILLING_TOKEN` | show | DigitalOcean → API → Tokens: a read-only token. |
-| Discord | `DISCORD_WEBHOOK_URL` | show | The channel → Integrations → Webhooks: a new one, then delete the old. |
+| Discord | `DISCORD_WEBHOOK_URL`, `DISCORD_WEBHOOK_DROPS`, `DISCORD_WEBHOOK_VOTES`, `DISCORD_WEBHOOK_BOARD` | show | Each is a channel's webhook ([../discord.md](../discord.md)): the channel → Integrations → Webhooks: a new one, then delete the old. A `CHANGE_ME` one falls back to `DISCORD_WEBHOOK_URL`. |
 | IndexNow | `INDEXNOW_KEY` | show | Any new random 32-hex value; the app serves it at `/indexnow-key.txt`. |
 | Web push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | show | A pair, changed together. A new pair ends every push subscription (people turn notifications on again): only if it leaked. |
 | DigitalOcean API | `DO_APPS_TOKEN` | Mac (the agents' deploy and rollback scripts) | **Expires 2026-11-29.** DigitalOcean → API → Tokens → Generate New Token, the app scopes it needs and an expiry, then `secrets add botchelor DO_APPS_TOKEN`. The old one lapses on its own. |

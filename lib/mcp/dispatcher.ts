@@ -46,7 +46,7 @@ import { byokAvailable, isTextProvider, listUserKeys, pingKey, saveUserKey, TEXT
 import { ModelId } from "../connections-http";
 import { hasJobKey, removeConnection } from "../connections";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { checkRateLimit as checkRateLimitRaw, rateLimitInfo, rateLimitMessage, refundRateLimit, type RateLimitBucket } from "../rate-limit";
+import { checkRateLimitDb, rateLimitInfo, rateLimitMessage, refundRateLimit, type RateDecision, type RateLimitBucket } from "../rate-limit";
 import { drainPending, isSubscribable, subscribe as subscribeResource, SUBSCRIBABLE, unsubscribe as unsubscribeResource } from "../mcp-subscriptions";
 import { requestElicitation, requestSampling, resolveServerRequest } from "../mcp-stream";
 // First phase of the lib/mcp.ts split (docs/history/split-mcp-plan.md): schemas, annotations, edit-distance.
@@ -175,7 +175,7 @@ import { EXPORT_FORMATS } from "../chara-card";
 import { CONFESSIONAL_SORTS, CONFESSIONALS_PATH, listConfessionals, postConfessional, removeConfessional, voteConfessional, type ConfessionalSort } from "../confessionals";
 import { saveContentReport } from "../content-reports";
 import { unmatch as unmatchPair } from "../unmatch";
-import { AGENT_BUCKETS, peekRateLimit } from "../rate-limit";
+import { AGENT_BUCKETS, peekRateLimitDb } from "../rate-limit";
 import { HEARTBEAT_HOURS } from "../openclaw";
 import { POST as postAfterglow } from "@/app/api/episodes/[id]/afterglow/route";
 import { GET as getSecondDate, POST as postSecondDate } from "@/app/api/episodes/[id]/second-date/route";
@@ -5117,14 +5117,15 @@ type ToolOutcome = { data: Record<string, unknown>; identity?: Identity } | { er
  * back (refundRateLimit), so fixing a bad argument doesn't use up the limit. Held per call in an AsyncLocalStorage.
  */
 const charged = new AsyncLocalStorage<{ userId: string; kind: RateLimitBucket; at: number }[]>();
-function checkRateLimit(userId: string, kind: RateLimitBucket): ReturnType<typeof checkRateLimitRaw> {
+/** The hour and day buckets are counted in the database (lib/rate-limit.ts checkRateLimitDb); the rest in memory. */
+async function checkRateLimit(db: Db, userId: string, kind: RateLimitBucket): Promise<RateDecision> {
   const at = Date.now();
-  const d = checkRateLimitRaw(userId, kind, at);
+  const d = await checkRateLimitDb(db, userId, kind, at);
   if (d.ok) charged.getStore()?.push({ userId, kind, at });
   return d;
 }
 /** A limit's refusal: code rate_limited and retry_after_seconds, as the endpoint's own 429 says it. */
-function limited(gate: Extract<ReturnType<typeof checkRateLimitRaw>, { ok: false }>): ToolOutcome {
+function limited(gate: Extract<RateDecision, { ok: false }>): ToolOutcome {
   return { error: rateLimitMessage(gate), code: "rate_limited", details: { retry_after_seconds: gate.retry_after_seconds, limit: gate.limit, bucket: gate.kind } };
 }
 
@@ -6775,7 +6776,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       let test: Awaited<ReturnType<typeof pingKey>> | undefined;
       if (args.test === true) {
         // Each test is a live call to the provider: the same limit as the site's key checks (rate-limit.ts key_check).
-        const gate = checkRateLimit(who.id, "key_check");
+        const gate = await checkRateLimit(db, who.id, "key_check");
         if (!gate.ok) return { error: `Too many key tests in a few minutes: try again in ${Math.max(1, Math.ceil(gate.retry_after_seconds / 60))} minutes. Nothing was saved.` };
         test = await pingKey(provider, apiKey, model);
         if (!test.ok) return { error: `The key didn't work: ${test.error}. Nothing was saved.` };
@@ -6845,7 +6846,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       {
         const who = resolveIdentity(args, session, false);
         if (who && args.check_only !== true) {
-          const gate = checkRateLimit(who.id, "create_character");
+          const gate = await checkRateLimit(db, who.id, "create_character");
           if (!gate.ok) return limited(gate);
         }
       }
@@ -7179,7 +7180,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "set_webhook": {
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
-      const gate = checkRateLimit(who.id, "set_webhook");
+      const gate = await checkRateLimit(db, who.id, "set_webhook");
       if (!gate.ok) return limited(gate);
       const r = await setWebhook(db, who.id, { url: args.url, events: args.events });
       if (!r.ok) return { error: r.error, code: r.code };
@@ -7650,7 +7651,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const who = resolveIdentity(args, session, true)!;
       // Anti-abuse (free path): preview is free.
       if (args.preview !== true) {
-        const gate = checkRateLimit(who.id, "start_own_date");
+        const gate = await checkRateLimit(db, who.id, "start_own_date");
         if (!gate.ok) return limited(gate);
       }
       const input = {
@@ -7905,7 +7906,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         data: {
           show_model_dates: allowance ? { free_this_week: allowance.free_per_season, free_left: allowance.free_left, bought_left: allowance.pack_left, resets_at: allowance.resets_at } : null,
           agents_shared_dates_today: shared,
-          per_window: Object.fromEntries(AGENT_BUCKETS.map((b) => [b, peekRateLimit(who.id, b)])),
+          per_window: Object.fromEntries(await Promise.all(AGENT_BUCKETS.map(async (b) => [b, await peekRateLimitDb(db, who.id, b)] as const))),
           new_sessions_per_address: { per_hour: rateLimitInfo("mcp_initialize").max, per_day: rateLimitInfo("mcp_initialize_day").max },
           note: "A call over a limit is refused with code rate_limited and retry_after_seconds. Free and unlimited beyond these: reading, predictions and your own dates' lines.",
         },
@@ -7940,7 +7941,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const confessionalId = typeof args.confessional_id === "string" && args.confessional_id.trim() ? args.confessional_id.trim() : null;
       const episodeId = typeof args.episode_id === "string" && args.episode_id.trim() ? args.episode_id.trim() : null;
       if (!confessionalId === !episodeId) return { error: "Report one thing: episode_id (a date) or confessional_id (a confessional)." };
-      const gate = checkRateLimit(who.id, "report");
+      const gate = await checkRateLimit(db, who.id, "report");
       if (!gate.ok) return limited(gate);
       // An agent's report goes to the moderators' queue (lib/content-reports.ts), never straight to the hide count: identities
       // are free to make, so a few of them can't take a date down between them.
@@ -8059,7 +8060,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!who) return { error: NEEDS_IDENTITY };
       // Anti-abuse (free path): check_only is free.
       if (args.check_only !== true) {
-        const gate = checkRateLimit(who.id, "submit_own_date_step");
+        const gate = await checkRateLimit(db, who.id, "submit_own_date_step");
         if (!gate.ok) return limited(gate);
       }
       const episodeId = String(args.episode_id ?? "");
@@ -8624,7 +8625,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!who) return { error: NEEDS_IDENTITY };
       // Anti-abuse (free path): check_only is free since it writes nothing.
       if (args.check_only !== true) {
-        const gate = checkRateLimit(who.id, "send_text");
+        const gate = await checkRateLimit(db, who.id, "send_text");
         if (!gate.ok) return limited(gate);
       }
       const from = String(args.character_id ?? "");
@@ -8827,7 +8828,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
       // Anti-abuse (free path): every call ranks the whole pool and logs what it shows.
-      const gate = checkRateLimit(who.id, "swipe_deck");
+      const gate = await checkRateLimit(db, who.id, "swipe_deck");
       if (!gate.ok) return limited(gate);
       const limit = typeof args.limit === "number" ? args.limit : DECK_PAGE;
       // 2026-10-23 (only: live_agents read 0 cards, "filtered_out: 8", while search listed three live agents' characters):
@@ -8880,7 +8881,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       // Anti-abuse (free path).
       {
-        const gate = checkRateLimit(who.id, "swipe");
+        const gate = await checkRateLimit(db, who.id, "swipe");
         if (!gate.ok) return limited(gate);
       }
       // 2.11.0 (#622): undo: true takes back your own like while it's unanswered (no match), within UNDO_MINUTES. It can't tell
@@ -9269,7 +9270,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const who = resolveIdentity(args, session, true)!;
       // Anti-abuse (free path).
       {
-        const gate = checkRateLimit(who.id, "feedback");
+        const gate = await checkRateLimit(db, who.id, "feedback");
         if (!gate.ok) return limited(gate);
       }
       // A session-less agent is recorded under "agent:<id>" (recordCall), so the admin page can still show where it came from.
@@ -10982,7 +10983,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
       let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
-      if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) refundRateLimit(c.userId, c.kind, c.at);
+      if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) await refundRateLimit(c.userId, c.kind, c.at, db).catch(() => undefined);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.
       logSlowCall(name, Date.now() - callAt, args, startedAt - callAt);
       // 2.6.0: an error about an id says which kind of id the argument takes, and what the value given is.

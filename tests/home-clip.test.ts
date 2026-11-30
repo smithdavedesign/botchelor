@@ -205,7 +205,7 @@ describe("POST /api/admin/home-clip", () => {
     expect((await file(body.id, "loop.mp4")).status).toBe(404);
   });
 
-  it("puts the files in the store when there is one, and sends a signed link", async () => {
+  it("puts the files in the store when there is one, and sends the loop and poster from here, for the CDN to keep", async () => {
     const kept = new Map<string, Buffer>();
     const store: ObjectStore = {
       put: async (key, bytes) => void kept.set(key, bytes),
@@ -222,9 +222,19 @@ describe("POST /api/admin/home-clip", () => {
     expect(row.loop_key).toMatch(/^clips\/.+\.mp4$/);
     expect(row.loop_data).toBeNull();
     const res = await file(body.id, "loop.mp4");
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`https://media.example/${row.loop_key}?signed=1`);
-    expect(res.headers.get("cache-control")).toBe("public, max-age=900");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("public, max-age=86400");
+    expect(Buffer.from(await res.arrayBuffer()).equals(kept.get(row.loop_key)!)).toBe(true);
+    expect((await file(body.id, "poster.jpg")).status).toBe(200);
+    // The store can't be read: a signed link, as before.
+    const get = store.get;
+    store.get = async () => null;
+    const fallback = await file(body.id, "loop.mp4");
+    expect(fallback.status).toBe(302);
+    expect(fallback.headers.get("location")).toBe(`https://media.example/${row.loop_key}?signed=1`);
+    expect(fallback.headers.get("cache-control")).toBe("public, max-age=900");
+    store.get = get;
     // Sent again, the date's old files leave the store with the old row.
     await send(form(d.id));
     expect(kept.size).toBe(2);

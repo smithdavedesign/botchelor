@@ -42,6 +42,7 @@ import { identityPackOf, keepIdentityView, type IdentityPack } from "./identity-
 import { photoPartners, pinnedOf, unpinPhoto } from "./profile-photos";
 import { IDENTITY_VIEW_IDS, identityPrice, identityViewPrompt, type IdentityViewId } from "./identity-views";
 import { assertGenerating } from "../compute";
+import { GENERATE_TIMEOUT_MS, readCapped, TooLargeError, timeoutSignal } from "../fetch-limits";
 
 export type PgFail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): PgFail => ({ ok: false, status, error, message });
@@ -118,11 +119,13 @@ export async function drawPg(key: string, config: PgConfig, prompt: string, imag
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({ modelId: config.edit_model, prompt, images, safe_mode: true, aspect_ratio: askRatio(ratio, ratiosFor("venice", config.edit_model)), output_format: "png" }),
+        signal: timeoutSignal(GENERATE_TIMEOUT_MS),
       })
     : await doFetch(`${VENICE}/image/generate`, {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({ model: config.new_model, prompt, negative_prompt: PG_NEGATIVE, ...veniceSize(config.new_model, size.width, size.height, ratio), format: "png", safe_mode: true, hide_watermark: true }),
+        signal: timeoutSignal(GENERATE_TIMEOUT_MS),
       });
   if (!res.ok) throw new Error(`Venice ${res.status}: ${(await res.text().catch(() => "")).slice(0, 160)}`);
   // Venice's safe mode blurs what it judges adult and says so: never kept.
@@ -131,7 +134,8 @@ export async function drawPg(key: string, config: PgConfig, prompt: string, imag
   let bytes: Buffer;
   let mime = "image/png";
   if (type.startsWith("image/")) {
-    bytes = Buffer.from(await res.arrayBuffer());
+    // Counted as it streams in: over MAX_BYTES it is refused below as no usable picture.
+    bytes = await readCapped(res, MAX_BYTES).catch((err: unknown) => (err instanceof TooLargeError ? Buffer.alloc(0) : Promise.reject(err)));
     mime = type;
   } else {
     const b64 = ((await res.json().catch(() => ({}))) as { images?: string[] }).images?.[0];

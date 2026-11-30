@@ -10,6 +10,7 @@
  *
  * A pair's timeline (the panel's "Show what happened") is cached the same way, per pair, under the same tag.
  */
+import { gunzipSync, gzipSync } from "node:zlib";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getDb, type Db } from "./db";
 import { clearSharedCache } from "./shared-cache";
@@ -22,11 +23,58 @@ export const GRAPH_STALE_SECONDS = 600;
 
 type Stamped<T> = { at: number; data: T };
 
-// v3: edges carry stage_id (the sky's line styles), so an entry built before it is never served.
-const cachedSky = unstable_cache(async (): Promise<Stamped<GraphData>> => ({ at: Date.now(), data: await constellation(await getDb()) }), ["constellation", "v3"], {
-  revalidate: GRAPH_TTL_SECONDS,
-  tags: [GRAPH_TAG],
-});
+/**
+ * Next's data cache won't keep an entry past 2 MB: it logs one line and stores nothing, so every visit builds the sky
+ * from the database again (lib/graph.ts skyCounts). It measures the entry as JSON of the cached JSON
+ * (node_modules/next/dist/server/lib/incremental-cache/index.js), so `entryBytes` does too.
+ */
+export const CACHE_ENTRY_LIMIT = 2 * 1024 * 1024;
+/** Past this the sky still caches as it is, with a warning line, so the climb to the limit shows in the logs first. */
+export const SKY_WARN_BYTES = 1.5 * 1024 * 1024;
+
+/** A sky too big to cache as it is, kept gzipped (about a tenth of the size); unpacked on the way out, so a visit sees the same sky. */
+type PackedSky = { gz: string };
+
+export const entryBytes = (value: unknown): number => JSON.stringify(JSON.stringify(value)).length;
+const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+
+/**
+ * What goes in the cache for one build: the sky itself while it fits (the entry is what it always was), else the sky
+ * gzipped. Either way past SKY_WARN_BYTES it says so in one `[graph]` line. If even the packed sky is past the limit, Next
+ * skips caching it as before, and the line says that too.
+ */
+export function packSky(stamped: Stamped<GraphData>, warn: (line: string) => void = console.warn): Stamped<GraphData | PackedSky> {
+  const bytes = entryBytes(stamped);
+  if (bytes <= SKY_WARN_BYTES) return stamped;
+  const who = `${stamped.data.nodes.length} characters, ${stamped.data.edges.length} couples`;
+  if (bytes <= CACHE_ENTRY_LIMIT) {
+    warn(`[graph] constellation cache entry ${mb(bytes)} (${who}), nearing the ${mb(CACHE_ENTRY_LIMIT)} cache limit`);
+    return stamped;
+  }
+  const packed: Stamped<PackedSky> = { at: stamped.at, data: { gz: gzipSync(JSON.stringify(stamped.data)).toString("base64") } };
+  const packedBytes = entryBytes(packed);
+  warn(
+    packedBytes <= CACHE_ENTRY_LIMIT
+      ? `[graph] constellation cache entry ${mb(bytes)} (${who}) is past the ${mb(CACHE_ENTRY_LIMIT)} cache limit: cached gzipped, ${mb(packedBytes)}`
+      : `[graph] constellation cache entry ${mb(bytes)} (${who}) is past the ${mb(CACHE_ENTRY_LIMIT)} cache limit even gzipped (${mb(packedBytes)}): not cached, every visit builds it`,
+  );
+  return packed;
+}
+
+/** The sky a cache entry holds, unpacked if it was packed. */
+export function unpackSky(stamped: Stamped<GraphData | PackedSky>): Stamped<GraphData> {
+  const d = stamped.data;
+  return "gz" in d ? { at: stamped.at, data: JSON.parse(gunzipSync(Buffer.from(d.gz, "base64")).toString("utf8")) as GraphData } : (stamped as Stamped<GraphData>);
+}
+
+// v3: edges carry stage_id (the sky's line styles), so an entry built before it is never served. A packed entry is a
+// new shape beside the old one (unpackSky tells them apart), so it needs no new version.
+const cachedSkyEntry = unstable_cache(
+  async (): Promise<Stamped<GraphData | PackedSky>> => packSky({ at: Date.now(), data: await constellation(await getDb()) }),
+  ["constellation", "v3"],
+  { revalidate: GRAPH_TTL_SECONDS, tags: [GRAPH_TAG] },
+);
+const cachedSky = async (): Promise<Stamped<GraphData>> => unpackSky(await cachedSkyEntry());
 const cachedPair = unstable_cache(
   async (lo: string, hi: string): Promise<Stamped<PairTimeline | null>> => ({ at: Date.now(), data: await pairTimeline(await getDb(), lo, hi) }),
   ["constellation-pair", "v1"],

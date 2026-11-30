@@ -732,7 +732,7 @@ The current single sources, one per subject:
 - [Launch readiness](docs/launch-readiness.md): status, spend and abuse guards, report review, monitoring, the live end-to-end check, owner decisions
 - [After Dark](docs/after-dark.md): the 18+ side, what is built (moderation, entitlement, billing, age checks) and its rules
 - [Hosting](docs/hosting.md): where it runs (DigitalOcean App Platform since 2026-10-30, off Vercel), deploys, scheduled jobs, DNS and settings
-- [The latest audit](docs/audits/2026-11-20-visual-pop-audit.md): the visual pop audit of 2026-11-20 (36 pages, effects, video, motion); every dated review is in [docs/audits/](docs/audits/)
+- [The latest review](docs/audits/2026-11-28-field-research.md): the field research of 2026-11-28 (companions, shows, adult roleplay, data and media tech); every dated review is in [docs/audits/](docs/audits/)
 
 Also current:
 
@@ -774,92 +774,20 @@ upgrade-cost proposal, the image strategy, the competitive scorecard and competi
 simulation and best-practices review, the marketing pipeline plan, the revenue angles of 2026-10-22, and After Dark's
 research on processors, moderation past Hive's cap and competitors.
 
-## Installation & Setup
+## Run it locally
 
-### Prerequisites
-- Node.js (v20.9 or higher)
-- npm
+The full, current steps are in [BUILD.md, "Run it locally"](BUILD.md#run-it-locally), with every check and simulation
+under ["Checks and simulations"](BUILD.md#checks-and-simulations). In short:
 
-### Installation
-Clone the repository and install dependencies:
-
-```bash
-git clone https://github.com/smithdavedesign/botchelor
-cd botchelor
-npm install
-```
-
-### Environment Configuration
-The application is configured to run locally out of the box without required external services:
-- **Database:** Defaults to a local file-backed PGlite database in `.data/pglite`. To connect to PostgreSQL, set `DATABASE_URL`.
-- **AI Model:** Set `GOOGLE_API_KEY`, or configure `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` to point to an OpenAI-compatible endpoint. Frontier model settings use `FRONTIER_LLM_API_KEY`, `FRONTIER_LLM_BASE_URL`, and `FRONTIER_LLM_MODEL`.
-- **Optional Settings:**
-  - `SESSION_SECRET`: Secret key for session management
-  - `FRONTIER_PASSWORD`: Password for admin panel access (`/admin`)
-  - `STRIPE_PAYMENT_LINK` & `STRIPE_WEBHOOK_SECRET`: Stripe payment processing
-  - `RESEND_API_KEY` & `EMAIL_FROM`: Email notifications
-
-## Usage
-
-### Development & Production
-- Start the local development server (`http://localhost:3000`):
-  ```bash
-  npm run dev
-  ```
-- Build the production bundle:
-  ```bash
-  npm run build
-  ```
-- Start the production server:
-  ```bash
-  npm run start
-  ```
-- Production runs on DigitalOcean App Platform (since 2026-10-30): every push to `main` deploys. See [docs/hosting.md](docs/hosting.md).
-
-### Testing & Code Quality
-- Run unit and route tests:
-  ```bash
-  npm run test
-  ```
-- Run TypeScript type checking:
-  ```bash
-  npm run typecheck
-  ```
-- Run end-to-end test suites:
-  ```bash
-  npm run e2e
-  npm run e2e:after-dark
-  npm run e2e:after-dark-scene
-  npm run e2e:studio
-  npm run e2e:visual
-  npm run e2e:live
-  ```
-
-### Database Seeding
-- Seed initial database records and prompt libraries:
-  ```bash
-  npm run seed
-  npm run seed:prompts
-  ```
-
-### Simulations
-- Run relationship and visitor simulations:
-  ```bash
-  npm run sim:relationships
-  npm run sim:after-dark
-  npm run sim:visitors
-  ```
-
-### Media & Screenshot Generation
-- Generate screenshots and visual assets:
-  ```bash
-  npm run screenshots          # the launch screenshots (README "Screenshots")
-  npm run screenshots:season   # the whole show, screen by screen
-  npm run check:launch         # search, sharing, legal and Buy checks on the production build
-  ```
-
-### Payments
-- Test live payment integration:
-  ```bash
-  npm run payment:live
-  ```
+- **Node 24** (`package.json` `engines`) and npm. Clone, then `npm install`.
+- `npm run dev` serves http://localhost:3000. With no `DATABASE_URL` it uses a file-backed PGlite in `.data/pglite`.
+- **Dates need a model key:** without one they fail closed. Set a free `GOOGLE_API_KEY`, or point `LLM_BASE_URL`,
+  `LLM_API_KEY` and `LLM_MODEL` at any OpenAI-compatible endpoint. Everything else is optional
+  ([docs/switches.md](docs/switches.md) lists every name).
+- `FRONTIER_PASSWORD` is the admin key that scripts and the MCP's admin tools send. The admin pages need a signed-in
+  admin account instead ([docs/launch-readiness.md](docs/launch-readiness.md), `lib/admins.ts`).
+- **Tests:** `npx vitest run --maxWorkers=1` (one worker on a shared machine), `npm run typecheck`, and before a pull
+  request `npm run gate`. The browser suites (`npm run e2e` and the other `e2e:*` scripts) need `CHROMIUM_PATH` set to
+  a local Chromium; they never download one.
+- Production runs on DigitalOcean App Platform (since 2026-10-30) and every merge to `main` deploys:
+  [docs/hosting.md](docs/hosting.md).

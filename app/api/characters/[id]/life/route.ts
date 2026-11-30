@@ -3,7 +3,7 @@ import { handle, json, readJsonOr, session } from "@/lib/http";
 import { addEntry, loadLifeAll, removeEntry } from "@/lib/life-record";
 import { setGoal, updateGoal, vetoShift } from "@/lib/life-days";
 import { GOAL_STATUSES, type GoalStatus } from "@/lib/life-record-shared";
-import { ownsCharacter } from "@/lib/souls";
+import { hiddenCharacter, ownsCharacter } from "@/lib/souls";
 import { requestFeature } from "@/lib/feature-requests";
 import { extCards, setExtData } from "@/lib/persona-ext-host";
 import { getModel } from "@/lib/model";
@@ -23,6 +23,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   const sess = session(req);
   const db = await getDb();
   const owner = await ownsCharacter(db, id, sess.userId);
+  // A private character's life is its owner's: goals, days and diary included.
+  if (!owner && (await hiddenCharacter(db, id, sess.authenticated ? sess.userId : null))) return json({ error: "not_found" }, 404, sess);
   const all = await loadLifeAll(db, id, { asks: owner });
   return json(
     {

@@ -67,6 +67,22 @@ describe("a creator's earnings", () => {
     expect(after.paid_out_cents).toBe(500);
     expect(after.owed_cents).toBe(111);
     expect(after.payouts[0]).toMatchObject({ amount_cents: 500, note: "PayPal" });
+    // Two recorded at once: the other lands between this one's check and its insert. Together they'd overpay, so this
+    // one is taken back and the balance stays at zero, not below.
+    let raced = false;
+    const racing = {
+      ...t.db,
+      query: async (sql: string, params?: unknown[]) => {
+        if (!raced && sql.startsWith("insert into creator_payouts")) {
+          raced = true;
+          await t.db.query(`insert into creator_payouts (id, user_id, amount_cents, note, paid_by) values ('po_other', 'alice', 100, '', 'owner')`);
+        }
+        return t.db.query(sql, params);
+      },
+    } as typeof t.db;
+    expect(await recordPayout(racing, "owner", { user_id: "alice", amount_cents: 100 })).toMatchObject({ ok: false, code: "over" });
+    expect((await earningsOf(t.db, "alice")).owed_cents).toBe(11);
+    await t.db.query(`delete from creator_payouts where id = 'po_other'`);
 
     const show = await showEarnings(t.db);
     expect(show.gross_cents).toBe(800);

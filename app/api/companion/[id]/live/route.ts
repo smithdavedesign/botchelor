@@ -9,6 +9,7 @@ import {
   countLiveTurn,
   endLiveCall,
   LIVE_START_LIMITS,
+  LIVE_TOKEN_LIMITS,
   liveCall,
   liveCallsOn,
   liveMaxMinutes,
@@ -160,6 +161,11 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   }
 
   if (input.action === "token") {
+    // A fresh token is for a dropped line coming back, a few times a call; each one opens speech-to-text that nothing
+    // here meters, so a call gets only so many (LIVE_TOKEN_LIMITS), not one per ask.
+    if (await overLimit(db, "companion_live_token", call.id, LIVE_TOKEN_LIMITS)) {
+      return json({ error: "rate_limited", message: "The line dropped too many times. End the call and start again." }, 429, sess);
+    }
     const token = await mintSttToken();
     if (!token) return json({ error: "live_down", message: "Live calls aren't working right now." }, 503, sess);
     const view = await getThread(db, sess.userId, id);

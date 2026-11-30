@@ -57,9 +57,9 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("the show's accounts", () => {
   it("lists X, Bluesky and GitHub, and Discord only once its invite is set", () => {
-    expect(socialLinks({}).map((s) => s.id)).toEqual(["x", "bluesky", "tiktok", "github"]);
-    expect(socialLinks({ DISCORD_INVITE_URL: INVITE }).map((s) => s.id)).toEqual(["x", "bluesky", "tiktok", "discord", "github"]);
-    expect(socialLinks({ DISCORD_INVITE_URL: "CHANGE_ME" }).map((s) => s.id)).toEqual(["x", "bluesky", "tiktok", "github"]);
+    expect(socialLinks({}).map((s) => s.id)).toEqual(["x", "bluesky", "youtube", "instagram", "threads", "tiktok", "github"]);
+    expect(socialLinks({ DISCORD_INVITE_URL: INVITE }).map((s) => s.id)).toEqual(["x", "bluesky", "youtube", "instagram", "threads", "tiktok", "discord", "github"]);
+    expect(socialLinks({ DISCORD_INVITE_URL: "CHANGE_ME" }).map((s) => s.id)).toEqual(["x", "bluesky", "youtube", "instagram", "threads", "tiktok", "github"]);
   });
 
   it("shows none on After Dark's host", () => {
@@ -69,7 +69,7 @@ describe("the show's accounts", () => {
 
   it("are https addresses on each network's own site", () => {
     for (const s of SOCIALS) expect(new URL(s.url).protocol).toBe("https:");
-    expect(SOCIALS.map((s) => new URL(s.url).hostname)).toEqual(["x.com", "bsky.app", "www.tiktok.com", "github.com"]);
+    expect(SOCIALS.map((s) => new URL(s.url).hostname)).toEqual(["x.com", "bsky.app", "www.youtube.com", "www.instagram.com", "www.threads.com", "www.tiktok.com", "github.com"]);
   });
 
   it("render as links that say where they go, opening in a new tab", () => {
@@ -104,7 +104,7 @@ describe("the footer", () => {
 describe("the Organization in every page's JSON-LD", () => {
   it("names the accounts as sameAs and the founder", () => {
     const org = organizationJsonLd("https://botchelor.com", { DISCORD_INVITE_URL: INVITE });
-    expect(org.sameAs).toEqual([...SOCIALS.slice(0, 3).map((s) => s.url), INVITE, SOCIALS[3].url]);
+    expect(org.sameAs).toEqual([...SOCIALS.slice(0, -1).map((s) => s.url), INVITE, SOCIALS[SOCIALS.length - 1].url]);
     expect(org.founder).toEqual({ "@type": "Person", name: "David Smith" });
     expect(org.legalName).toBe("Botchelor LLC");
     // A raster logo at 512px (Google's logo guidance), and the file is there.

@@ -18,7 +18,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { readyToDate, stillMissing } from "@/lib/import-character";
 import { EXPRESS_DRAFT_ALL_LIMITS, EXPRESS_DRAFT_IP_LIMITS, EXPRESS_DRAFT_LIMITS, overLimit, visitorKey } from "@/lib/limits";
 import { getModel } from "@/lib/model";
-import { nameCheck } from "@/lib/name-check";
+import { nameCheck, takenNamesWith } from "@/lib/name-check";
 import { SPARE_FIRST_NAMES } from "@/lib/names";
 import { sheetPgIssue } from "@/lib/safety";
 
@@ -67,7 +67,8 @@ async function freeName(db: Db, wanted: string, seedText: string): Promise<strin
     const free = (await freeNames()).find((n) => !sheetPgIssue(n) && !house.has(firstOf(n)));
     if (free) return free;
   }
-  const taken = new Set((await db.query<{ name: string }>(`select lower(trim(name)) as name from characters`)).rows.map((r) => r.name));
+  // Only the names holding a spare first name can rule one out (lib/name-check.ts takenNamesWith); a "you" counts here.
+  const taken = await takenNamesWith(db, SPARE_FIRST_NAMES, { personas: true });
   const firsts = new Set([...taken].map((n) => n.split(/\s+/)[0]));
   let seed = 0;
   for (const ch of seedText) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
