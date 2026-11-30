@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 import { GET as adminGet, POST as adminPost } from "@/app/api/admin/live-face/route";
 import { POST as liveRoute } from "@/app/api/companion/[id]/live/route";
 import { POST as openRoute } from "@/app/api/companion/route";
@@ -20,8 +21,12 @@ vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackgr
 // A character's live face (lib/live-face; docs/PRDs/digital-human.md Tier 1): built at Simli (faked) from the kit's
 // portrait, followed until ready, and a session minted for a call when it's on for the person.
 let t: Awaited<ReturnType<typeof startTestDb>>;
+/** Their approved portrait as the ledger keeps a made one (a data URL): the kit's portrait is it, as it is. */
+let PORTRAIT_URL: string;
 beforeAll(async () => {
   t = await startTestDb();
+  const face = await sharp({ create: { width: 96, height: 128, channels: 3, background: { r: 200, g: 150, b: 120 } } }).png().toBuffer();
+  PORTRAIT_URL = `data:image/png;base64,${face.toString("base64")}`;
 });
 afterAll(async () => {
   await t.close();
@@ -98,10 +103,10 @@ function fakeSimli(script: { status?: string[]; outOfFaces?: boolean; listed?: s
 
 async function withKit(owner: string = newUserCookie()): Promise<string> {
   const id = (await (await api.createCharacter(validCharacter({ name: "Mara Quill" }), owner)).json()).id as string;
-  await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', $3, 'approved', 'pg')`, [`asset-${id}`, id, "/cast/house-juniper-v3.webp"]);
+  await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', $3, 'approved', 'pg')`, [`asset-${id}`, id, PORTRAIT_URL]);
   fakeReplicate();
   const made = await makeFaceKit(t.db, id, BASE_URL);
-  if (!made.ok || made.made < 1) throw new Error("no kit");
+  if (!made.ok || made.failed.length) throw new Error("no kit");
   return id;
 }
 /** The status rows are polled only once a minute: pretend the last poll was long ago. */
@@ -139,8 +144,10 @@ describe("live faces", () => {
     expect(await liveFaceState(t.db, id, BASE_URL)).toBeNull();
     const r = await buildLiveFace(t.db, id, BASE_URL);
     expect(r).toEqual({ ok: true, face_id: "face-1", status: "making" });
-    // The picture sent is the kit's own portrait (its bytes, not the ledger's file).
-    expect(asked[0].body).toMatchObject({ image: PNG.length });
+    // The picture sent is the kit's own portrait (its bytes: their portrait made square and small, not the ledger's file).
+    const kept = (await t.db.query<{ data: Buffer }>(`select data from face_kits where character_id = $1 and part = 'portrait'`, [id])).rows[0].data;
+    expect(asked[0].body).toMatchObject({ image: kept.length });
+    expect(kept.length).not.toBe(Buffer.from(PORTRAIT_URL.split(",")[1], "base64").length);
     expect(await liveFaceState(t.db, id, BASE_URL)).toMatchObject({ provider: "simli", provider_face_id: "face-1", status: "making" });
     // Built again? No: the one on its way stands.
     expect(await buildLiveFace(t.db, id, BASE_URL)).toEqual({ ok: true, face_id: "face-1", status: "making" });

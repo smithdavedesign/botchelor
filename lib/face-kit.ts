@@ -47,7 +47,10 @@ export { FACE_PARTS, FACE_STILLS, TALK_STILL, type FaceKit, type FacePart, type 
 
 const SAME = "Make one photograph of the person in Picture 1: exactly the same person, the same face, features, hair, skin tone, clothes, framing, light and background.";
 
-/** Their portrait, the base of the kit: a plain, fully clothed head-and-shoulders picture with the mouth closed. */
+/**
+ * The redraw a kit's portrait fell back to until 2026-11-30. No kit draws it now (their own portrait or no kit): it
+ * could come out as someone else. Kept so the prompts' PG and style checks still cover it.
+ */
 export const FACE_PORTRAIT_PROMPT =
   "Make one photograph of the person in Picture 1: exactly the same person, the same face, features, hair and skin tone. " +
   "A close head-and-shoulders portrait from the collarbones up, centred, facing the camera, looking into the lens with a calm, friendly, relaxed expression, " +
@@ -146,7 +149,16 @@ const STILL_WIDTH = 512;
 
 export const faceKitUrl = (id: string) => `/api/face-kit/${encodeURIComponent(id)}`;
 
-type Row = { id: string; part: FacePart; status: "making" | "ready" | "failed"; error: string | null; queue_id: string | null; updated_at: Date | string; created_at: Date | string };
+type Row = { id: string; part: FacePart; status: "making" | "ready" | "failed"; model: string | null; error: string | null; queue_id: string | null; updated_at: Date | string; created_at: Date | string };
+
+/** The model a kit's portrait is kept under when it's their own approved portrait as it is (never a redraw). */
+const OWN_PORTRAIT = "base";
+/**
+ * A kit whose portrait was redrawn by the edit model rather than being their own (the fallback until 2026-11-30): the
+ * redraw could come out as someone else (a woman's companion who looked like a man on the call, David 2026-11-30), and
+ * the loop was made from it. Such a kit is never shown, and the next call makes it again from their own portrait.
+ */
+const redrawn = (rows: Row[]): boolean => rows.some((r) => r.part === "portrait" && r.status === "ready" && r.model != null && r.model !== OWN_PORTRAIT);
 
 /** Marks a kit drawn in a drawn style in its key (faceSource's id: "#anime", "#semi_real"), so one drawn as a photograph never stands in for it. */
 const styleKey = (id: string, style: ArtStyle): string => (isDrawnStyle(style) ? `${id}#${style}` : id);
@@ -156,7 +168,7 @@ const styleKey = (id: string, style: ArtStyle): string => (isDrawnStyle(style) ?
  * reviewed file. `id` keys the kit (and the live face built from it): the portrait's, plus their style when they're
  * drawn (styleKey), so the kit follows the style as it follows the portrait.
  */
-export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle } | null> {
+export async function faceSource(db: Db, characterId: string, baseUrl: string): Promise<{ id: string; url: string; style: ArtStyle; assetId: string | null } | null> {
   const [{ rows }, who] = await Promise.all([
     db.query<{ id: string; url: string }>(
       `select id, url from character_assets where character_id = $1 and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' and url is not null
@@ -168,13 +180,16 @@ export async function faceSource(db: Db, characterId: string, baseUrl: string): 
   ]);
   const style = artStyleFrom(who.rows[0]?.style);
   const a = rows[0];
-  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style };
+  // The face the companion page shows (characterPortrait first, then their newest approved one), so the call starts
+  // from the picture on their profile: a house character's reviewed file, unless the ledger's row is that very file.
   const house = characterPortrait(characterId);
-  return house ? { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style } : null;
+  if (house && a?.url !== house) return { id: styleKey(`static:${house}`, style), url: new URL(house, baseUrl).toString(), style, assetId: null };
+  if (a) return { id: styleKey(a.id, style), url: new URL(a.url.startsWith("/") ? a.url : `/api/assets/${a.id}`, baseUrl).toString(), style, assetId: a.url.startsWith("/") ? null : a.id };
+  return null;
 }
 
 async function rowsFor(db: Db, characterId: string, sourceId: string): Promise<Row[]> {
-  const { rows } = await db.query<Row>(`select id, part, status, error, queue_id, updated_at, created_at from face_kits where character_id = $1 and source_id = $2`, [characterId, sourceId]);
+  const { rows } = await db.query<Row>(`select id, part, status, model, error, queue_id, updated_at, created_at from face_kits where character_id = $1 and source_id = $2`, [characterId, sourceId]);
   return rows.map((r): Row => {
     if (r.status !== "making") return r;
     const age = Date.now() - new Date(r.updated_at).getTime();
@@ -210,7 +225,8 @@ function kitOf(all: Row[]): FaceKit | null {
 export async function faceKitOf(db: Db, characterId: string, baseUrl = "http://localhost"): Promise<FaceKit | null> {
   const source = await faceSource(db, characterId, baseUrl);
   if (!source) return null;
-  return kitOf(await rowsFor(db, characterId, source.id));
+  const rows = await rowsFor(db, characterId, source.id);
+  return redrawn(rows) ? null : kitOf(rows);
 }
 
 export type FaceKitBlocked = { ok: false; status: number; error: string; message: string };
@@ -243,26 +259,39 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
   // `redo`: start over from the portrait as it is now (a kit drawn the old way, or one that lost what makes them them).
   if (opts.redo) await db.query(`delete from face_kits where character_id = $1`, [characterId]);
   let have = await rowsFor(db, characterId, source.id);
+  if (redrawn(have)) {
+    await db.query(`delete from face_kits where character_id = $1`, [characterId]);
+    have = [];
+  }
   const done = (part: FacePart) => have.some((r) => r.part === part && r.status !== "failed");
   const failed: string[] = [];
   let made = 0;
   const startedAt = Date.now();
 
-  /** The approved portrait itself as the kit's portrait (square from the top, WebP, PG-checked), or null. */
-  const ownPortrait = async (d: Db, character: string, src: { id: string; url: string }): Promise<string | null> => {
+  /**
+   * The approved portrait itself as the kit's portrait (square from the top, WebP, PG-checked): the picture on their
+   * profile, never a redraw of it. Its bytes come straight from the ledger when it's stored there (a private
+   * character's portrait isn't served to an anonymous fetch), else from its file. Why it couldn't be used, otherwise.
+   */
+  const ownPortrait = async (d: Db, character: string, src: { id: string; url: string; assetId: string | null }): Promise<{ id: string } | { error: string }> => {
     try {
-      const res = await fetch(src.url, { signal: AbortSignal.timeout(20_000) });
-      const mime = res.headers.get("content-type")?.split(";")[0] ?? "";
-      if (!res.ok || !mime.startsWith("image/")) return null;
-      const bytes = Buffer.from(await res.arrayBuffer());
-      if (bytes.length > 25 * 1024 * 1024) return null;
+      let bytes: Buffer | null = null;
+      const stored = src.assetId ? (await d.query<{ url: string | null }>(`select url from character_assets where id = $1`, [src.assetId])).rows[0]?.url : null;
+      if (stored && /^data:image\/[a-z+]+;base64,/.test(stored)) bytes = Buffer.from(stored.slice(stored.indexOf(",") + 1), "base64");
+      else {
+        const res = await fetch(src.url, { signal: AbortSignal.timeout(20_000) });
+        const mime = res.headers.get("content-type")?.split(";")[0] ?? "";
+        if (!res.ok || !mime.startsWith("image/")) return { error: `their portrait couldn't be read (${res.status} ${mime || "no type"})` };
+        bytes = Buffer.from(await res.arrayBuffer());
+      }
+      if (bytes.length > 25 * 1024 * 1024) return { error: "their portrait is too big to use" };
       const small = await resizedWebp(bytes, STILL_WIDTH, { square: true, top: true });
-      if (!small) return null;
+      if (!small) return { error: "their portrait couldn't be resized" };
       const v = await checkRating(d, { base64: small.toString("base64"), mime: "image/webp" });
-      if (!v.ok || v.rating !== "pg") return null;
-      return await upsert(d, { character, source: src.id, part: "portrait", status: "ready", model: "base", file: { bytes: small, mime: "image/webp" } });
-    } catch {
-      return null;
+      if (!v.ok || v.rating !== "pg") return { error: v.ok ? `their portrait came out ${v.clothing.toLowerCase()}` : v.reason };
+      return { id: await upsert(d, { character, source: src.id, part: "portrait", status: "ready", model: OWN_PORTRAIT, file: { bytes: small, mime: "image/webp" } }) };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message.slice(0, 200) : "error" };
     }
   };
 
@@ -294,10 +323,16 @@ export async function makeFaceKit(db: Db, characterId: string, baseUrl: string, 
   // The portrait, the base of the rest.
   let portrait = have.find((r) => r.part === "portrait" && r.status === "ready")?.id ?? null;
   if (!portrait) {
-    await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "making", model: editModel });
-    // Their own approved portrait, as it is: the edit below strips an outfit and anything not a plain face (ears, tails,
-    // a kimono), so it's only the fallback when the picture can't be read or doesn't pass the PG check by itself.
-    portrait = (await ownPortrait(db, characterId, source)) ?? (await still("portrait", styled(FACE_PORTRAIT_PROMPT), source.url));
+    await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "making", model: OWN_PORTRAIT });
+    // Their own approved portrait, as it is, and nothing else: the call starts from the face on their profile. A redraw
+    // (the fallback until 2026-11-30) could come out as someone else, and the loop drawn from it with it. When it can't
+    // be used, there's no kit: the call shows their portrait itself (CompanionCall).
+    const own = await ownPortrait(db, characterId, source);
+    if ("error" in own) {
+      await upsert(db, { character: characterId, source: source.id, part: "portrait", status: "failed", model: OWN_PORTRAIT, error: own.error });
+      failed.push(`portrait: ${own.error}`);
+    }
+    portrait = "id" in own ? own.id : null;
     if (!portrait) {
       track("face_kit", { character_id: characterId, made: 0, failed: failed.length, ms: Date.now() - startedAt });
       return { ok: true, made: 0, queued: false, failed };
@@ -440,8 +475,9 @@ async function ensureKitParts(db: Db, characterId: string, baseUrl: string, env:
   // Only what a kit is made of now counts: a still an older kit holds (a mouth shape that failed, say) is neither here nor there.
   const parts = kitParts(env);
   const have = (await rowsFor(db, characterId, source.id)).filter((r) => parts.includes(r.part));
-  if (have.length && have.every((r) => r.status === "ready") && parts.every((p) => have.some((r) => r.part === p))) return null;
-  if (have.some((r) => r.status === "making")) return null;
+  const old = redrawn(have);
+  if (!old && have.length && have.every((r) => r.status === "ready") && parts.every((p) => have.some((r) => r.part === p))) return null;
+  if (!old && have.some((r) => r.status === "making")) return null;
   const lately = have.filter((r) => r.status === "failed" && !UNCOLLECTED.test(r.error ?? "") && Date.now() - new Date(r.updated_at).getTime() < RETRY_AFTER_MS);
   if (lately.length) return null;
   const made = await makeFaceKit(db, characterId, baseUrl, { count: true, env });

@@ -305,7 +305,7 @@ describe("Ditto, our second worker", () => {
 
   it("renders a character's idle and reactions once (silence with a pose motion, fading in and out at the still), keeps them, serves them, and gives a Ditto session their URLs", async () => {
     const { userId } = someone();
-    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', $3, 'approved', 'pg')`, [`asset-${RAFE}`, RAFE, "/cast/house-juniper-v3.webp"]);
+    await t.db.query(`insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating) values ($1, $2, 'portrait', 'generated', 'm', $3, 'approved', 'pg')`, [`asset-${RAFE}`, RAFE, `/cast/${RAFE}-v5.webp`]);
     await t.db.query(`insert into face_kits (id, character_id, source_id, part, status, mime, data) values ($1, $2, $3, 'portrait', 'ready', 'image/webp', $4)`, [`kit-portrait-${RAFE}`, RAFE, `asset-${RAFE}`, Buffer.from("webp")]);
     const asked = fakeChainEndpoint();
     const env = { RUNPOD_API_KEY: "placeholder-runpod", LIVE_FACE_DITTO_ENDPOINT: "ep-d", LIVE_FACE_PROVIDER: "ditto" };
