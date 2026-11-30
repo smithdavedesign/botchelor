@@ -279,7 +279,7 @@ async function bodyReferences(db: Db, ownerId: string, ids: readonly string[]): 
 type BodyReference = { id: string; nude: boolean };
 
 /** Why a picture wasn't kept; `pausedErr` when a baseline made first found Hive out. */
-export type KeepFailure = { ok: false; status: number; error: "hive_paused" | "check_busy" | "discarded" | "not_made"; message: string; pausedErr?: HivePausedError };
+export type KeepFailure = { ok: false; status: number; error: "hive_paused" | "check_busy" | "discarded" | "not_made"; message: string; pausedErr?: HivePausedError; /** Why the check gave no verdict (a checker's own words, never the scene's), for the step log. */ detail?: string };
 
 type KeepContext = {
   keys: Awaited<ReturnType<typeof adultKeys>>;
@@ -347,7 +347,7 @@ async function checkAndKeep(
     const busy = verdict.reason.startsWith("the check couldn't run");
     if (!busy) await reject(verdict.reason);
     return busy
-      ? { ok: false, status: 503, error: "check_busy", message: "The safety check couldn't look at it just now, so it wasn't kept. Try again in a few minutes." }
+      ? { ok: false, status: 503, error: "check_busy", message: "The safety check couldn't look at it just now, so it wasn't kept. Try again in a few minutes.", detail: verdict.reason.slice(0, 300) }
       : { ok: false, status: 422, error: "discarded", message: `The safety check discarded that picture (${verdict.reason}).` };
   }
   const id = crypto.randomUUID();

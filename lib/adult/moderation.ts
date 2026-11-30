@@ -262,7 +262,15 @@ export async function checkMedia(db: Db, media: Checkable, kind: MediaKind, who:
   const m = (await getAdultSettings(db)).moderation;
   const keys = await adultKeys(db);
   if (devModerationOff()) return devCheck(m, keys, media, kind, who);
-  if (await adminOnAlts(db, m, keys, kind, who)) return runAlts(m, keys, media, kind);
+  if (await adminOnAlts(db, m, keys, kind, who)) {
+    const a = await runAlts(m, keys, media, kind);
+    if (a.ok || !noVerdict(a)) return a;
+    // The alternatives gave no verdict (the Venice vision model erred, ran out of credit or wasn't reached): Hive checks
+    // it instead, as it does everyone's, rather than every admin picture being drawn and thrown away (David,
+    // 2026-11-30: Step in's "Picture this" made nothing). Still fails closed when Hive gives none either.
+    const h = await hiveCheck(db, keys, media, kind);
+    return h.ok || !noVerdict(h) ? h : { ...h, reason: `${a.reason}; then ${h.reason.replace(/^the check couldn't run /, "")}` };
+  }
   if (isPg(kind)) return pgOnAlts(m, keys) ? runAlts(m, keys, media, kind, who) : explicitOnHive(await hiveCheck(db, keys, media, kind), kind, who);
   if (m.mode === "alt") return runAlts(m, keys, media, kind);
   const h = await hiveCheck(db, keys, media, kind);
