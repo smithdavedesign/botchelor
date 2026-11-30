@@ -311,6 +311,8 @@ export type AuditionCard = {
   creator_name: string | null;
   /** Their newest audition tape, to play on the card; null when they have none. */
   tape_url: string | null;
+  /** What they say on it, shown under it on the card (the tape has no captions); null with no tape. */
+  tape_line: string | null;
   /** Their owner pasted where they posted the tape: with a tape and a shortlisting, that is what the prize asks for. */
   posted: boolean;
 };
@@ -324,10 +326,14 @@ export async function castingBoard(db: Db, viewerId: string | null, now: Date = 
             ${portraitPathSql("c")} as portrait,
             a.status, (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes,
             ${AIRED_SQL("c")} as aired, cp.handle as creator_handle, cp.display_name as creator_name,
-            (select t.id from audition_tapes t where t.character_id = a.character_id and t.status = 'ready' order by t.ready_at desc nulls last, t.created_at desc limit 1) as tape_id,
+            tape.id as tape_id, tape.line as tape_line,
             a.post_url is not null as posted
        from cast_auditions a join characters c on c.id = a.character_id
        left join creator_profiles cp on cp.user_id = a.owner_id and not cp.hidden
+       left join lateral (
+         select t.id, t.line from audition_tapes t where t.character_id = a.character_id and t.status = 'ready'
+          order by t.ready_at desc nulls last, t.created_at desc limit 1
+       ) tape on true
       where a.season_id = $1 and a.status in ('open', 'approved') and c.visibility = 'public' and c.owner_id = a.owner_id
       order by votes desc, (a.status = 'approved') desc, a.created_at`,
     [season],

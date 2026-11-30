@@ -2,6 +2,7 @@
    document without that class: zero specificity, so the real ones always win. */
 :where(:root) {
   --font-display: "Fraunces";
+  --font-display-italic: "Fraunces";
   --font-body: "Inter";
 }
 
@@ -12232,7 +12233,7 @@ main:has(> .episode-page) {
 /* The title card's own pieces (docs/show-style.md): the episode's title, and the cold open above the card. */
 .episode-hero-title {
   margin: 0;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   font-weight: 600;
   font-size: var(--text-xl);
@@ -12274,7 +12275,7 @@ main:has(> .episode-page) {
 }
 /* An episode's title on a list row: the billing, not another badge. */
 .episode-item-title {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   font-weight: 600;
   color: var(--accent-text);
@@ -16088,7 +16089,7 @@ button.confessional-clip:hover:not(:disabled) {
   text-decoration: none;
 }
 .episode-shelf-title {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
@@ -16217,7 +16218,7 @@ button.confessional-clip:hover:not(:disabled) {
   margin: 0;
 }
 .couple-date-venue {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   color: var(--accent-text);
 }

@@ -423,7 +423,7 @@
 }
 .season-now-clock {
   margin: var(--space-1) 0 0;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   font-size: var(--text-lg);
   color: color-mix(in srgb, var(--on-photo) 90%, transparent);
@@ -728,6 +728,12 @@
 .casting-tape {
   align-self: center;
 }
+/* What they say on the tape, under it: it has no captions. */
+.casting-tape-line {
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+}
 .casting-prize {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
@@ -1022,7 +1028,7 @@
 }
 .season-live .set-hero .season-now-clock {
   margin: var(--space-2) 0 0;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display-italic), var(--font-display), Georgia, serif;
   font-style: italic;
   font-size: var(--text-md);
   color: var(--on-photo);

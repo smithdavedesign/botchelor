@@ -395,7 +395,10 @@
 
 /* ---------------- 3. Wide screens: a character beside their tabs, pricing three across ---------------- */
 @media (min-width: 1100px) {
-  main:has(> .character-page) {
+  /* Its loading outline too (app/characters/[id]/loading.tsx, width "split"): a narrow outline widened main when the
+     page replaced it, and everything on screen moved. */
+  main:has(> .character-page),
+  main:has(> .page-skeleton.page-split) {
     max-width: var(--page-wide);
   }
   .character-page {
