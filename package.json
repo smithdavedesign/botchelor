@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "MALLOC_ARENA_MAX=2 next start",
     "test": "vitest run",
+    "test:pg": "vitest run --config tests-pg/vitest.config.mts",
     "sdk:types": "UPDATE_SDK=1 vitest run tests/sdk.test.ts -t \"match the server\"",
     "gate": "node scripts/gate.mjs",
     "coverage": "vitest run --coverage --maxWorkers=1",

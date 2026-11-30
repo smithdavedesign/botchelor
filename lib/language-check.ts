@@ -8,7 +8,7 @@
  */
 import { getDb, type Db } from "./db";
 import { detectLanguage, languageName } from "./language";
-import { atLimit, countHit } from "./limits";
+import { overLimit, uncountHit } from "./limits";
 import { getModel, type Model } from "./model";
 import { checkFields, type SafetyResult } from "./safety";
 
@@ -120,10 +120,14 @@ export async function takeTranslation(who: string | undefined, now = Date.now(),
   try {
     const store = db ?? (await getDb());
     const at = new Date(now);
-    if (await atLimit(store, TRANSLATE_ALL_BUCKET, "all", translateAllLimits(), at)) return false;
-    if (who && (await atLimit(store, TRANSLATE_WHO_BUCKET, who, translateLimits(), at))) return false;
-    await countHit(store, TRANSLATE_ALL_BUCKET, "all", at);
-    if (who) await countHit(store, TRANSLATE_WHO_BUCKET, who, at);
+    // Counted first and checked after (lib/limits.ts overLimit), never read then counted: requests at once would all
+    // read the same count and all go through. The person's cap first, so one held at theirs never touches the site's;
+    // past the site's, the person's use is given back.
+    if (who && (await overLimit(store, TRANSLATE_WHO_BUCKET, who, translateLimits(), at))) return false;
+    if (await overLimit(store, TRANSLATE_ALL_BUCKET, "all", translateAllLimits(), at)) {
+      if (who) await uncountHit(store, TRANSLATE_WHO_BUCKET, who, at);
+      return false;
+    }
     return true;
   } catch (err) {
     console.error("[translate] budget unreadable:", err instanceof Error ? err.message : "unknown");
