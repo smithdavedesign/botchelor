@@ -3,7 +3,8 @@
  * gets there, then fail every CI run (2026-11-28: a fixed premiere start, 2026-12-06, would have stopped every merge from
  * that evening on). A new test with a date still ahead pins its clock (`vi.useFakeTimers({ now, toFake: ["Date"] })`,
  * `vi.setSystemTime`) or builds its dates from now. KNOWN lists the files that did neither on 2026-11-28; the weekly
- * clock-ahead workflow (.github/workflows/clock-ahead.yml) runs the whole suite 14, 45 and 90 days ahead, which is what
+ * clock-ahead workflow (.github/workflows/clock-ahead.yml) runs the whole suite 14, 45 and 90 days ahead (and at the
+ * month's, year's and week's edges, scripts/clock-edges.mjs), which is what
  * says whether one of them really breaks. The list may only shrink. As the real clock passes a file's dates it stops
  * counting, so this test can't start failing by itself.
  */

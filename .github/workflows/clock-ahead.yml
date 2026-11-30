@@ -1,13 +1,16 @@
-# The unit suite as if it were 14, 45 and 90 days later (tests/setup-clock-ahead.ts moves the wall clock, and so the
-# test database's now(), ahead; timers stay real). A test that passes today and fails here hard-codes a date the real
-# clock will pass: on 2026-11-28 a fixed premiere start would have failed every CI run from 2026-12-06 on, and since all
-# four test shards are required checks, nothing could merge until someone fixed it. A red run here says "this breaks
-# within N days" while there is still time: fix the test to pin its clock (vi.useFakeTimers({ now, toFake: ["Date"] }))
-# or to build its dates from now.
+# The unit suite as if it were 14, 45 and 90 days later, and at the next of each calendar edge: a month's last afternoon
+# and last half hour, the 1st's first half hour, the year's last half hour, a Sunday night and the end of February
+# (scripts/clock-edges.mjs works them out when the run starts). tests/setup-clock-ahead.ts moves the wall clock, and so
+# the test database's now(); timers stay real. A test that passes today and fails here hard-codes a date the real clock
+# will pass, or breaks at an edge the real clock will reach: on 2026-11-28 a fixed premiere start would have failed every
+# CI run from 2026-12-06 on, and on 2026-11-30 a month-end test turned main red from 15:00 UTC (whole days ahead land at
+# 07:17, so they never saw it). Since all four test shards are required checks, nothing can merge until it's fixed. A red
+# run here says "this breaks on that date" while there is still time: fix the test to pin its clock
+# (vi.useFakeTimers({ now, toFake: ["Date"] })) or to build its dates from now.
 #
-# Not a required check. Weekly, by hand (workflow_dispatch), and on a pull request that changes this file or the clock
-# setup. A red scheduled run opens (or comments on) the issue "Tests fail with the clock moved ahead", which GitHub emails
-# to the owner.
+# Not a required check. Weekly, by hand (workflow_dispatch), and on a pull request that changes this file, the clock
+# setup or the edges. A red scheduled run opens (or comments on) the issue "Tests fail with the clock moved ahead", which
+# GitHub emails to the owner.
 name: Clock ahead
 
 on:
@@ -18,6 +21,7 @@ on:
     paths:
       - .github/workflows/clock-ahead.yml
       - tests/setup-clock-ahead.ts
+      - scripts/clock-edges.mjs
 
 concurrency:
   group: clock-ahead-${{ github.ref }}
@@ -27,15 +31,29 @@ permissions:
   contents: read
 
 jobs:
+  # The clocks to run at: [{ name, days } | { name, at }], worked out from today.
+  clocks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.edges.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - id: edges
+        run: echo "list=$(node scripts/clock-edges.mjs)" >> "$GITHUB_OUTPUT"
+
   ahead:
+    needs: [clocks]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        days: [14, 45, 90]
+        clock: ${{ fromJSON(needs.clocks.outputs.list) }}
         shard: [1, 2, 3, 4]
-    name: ahead ${{ matrix.days }}d (${{ matrix.shard }}/4)
+    name: ahead ${{ matrix.clock.name }} (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -49,10 +67,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends zsh > /dev/null
       - run: npx vitest run --shard=${{ matrix.shard }}/4
         env:
-          CLOCK_AHEAD_DAYS: ${{ matrix.days }}
+          CLOCK_AHEAD_DAYS: ${{ matrix.clock.days }}
+          CLOCK_AT: ${{ matrix.clock.at }}
 
   alert:
-    needs: [ahead]
+    needs: [clocks, ahead]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,6 +85,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          body=$(printf 'With the clock moved ahead, some tests fail: they will fail on every CI run once the real date gets there.\n\nRun: %s/%s/actions/runs/%s\n\nThe job names say how many days ahead. Pin the test'"'"'s clock or build its dates from now.\n' \
+          body=$(printf 'With the clock moved ahead, some tests fail: they will fail on every CI run once the real date gets there.\n\nRun: %s/%s/actions/runs/%s\n\nThe job names say how many days ahead, or the moment the clock was set to. Pin the test'"'"'s clock or build its dates from now.\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           bash .github/scripts/alert-issue.sh open "Tests fail with the clock moved ahead" "$body"

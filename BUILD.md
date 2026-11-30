@@ -98,7 +98,21 @@ and then for HH:30–HH:45 UTC of 01, 05, 09, 13, 17 or 21 (since 2026-11-30; a 
 of the :20 lobby job; how long a deploy takes is in [docs/hosting.md](docs/hosting.md#deploys)). `pg-races` is as
 required as the rest: `main`'s ruleset lists all 8, so a red race suite blocks the merge. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
 Never a bare `gh pr merge`. A push to main that
-fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job), since it deploys anyway.
+fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job, and `pg-races.yml`'s `pg-races-red`), since it
+deploys anyway.
+
+**A red main.** Branches don't have to be up to date with main before they merge (that would put a window's merges in
+a queue, each waiting on a fresh CI run), so each PR is tested against the main it branched from, and main's own run
+after the merge is the only test of the PRs a window merged together. Two PRs that pass alone can fail together: a
+count-based ratchet (the silent-catch budget, i18n counts, dead exports, the untested-routes baseline) is the usual one.
+When "Main is red" opens:
+1. Merge nothing else until main is green again: every PR's run would be tested against a broken main, and each merge
+   deploys.
+2. Check the live site first ([docs/runbooks/incident.md](docs/runbooks/incident.md)): the red commit is deployed.
+3. Fix forward with a small PR when the cause is clear (a ratchet's number, a test two PRs both touched), merged with
+   `BZ_MERGE_NOW=1` once its own checks are green. Otherwise revert the merge that broke it, in a PR
+   (`git revert -m 1 <merge sha>`), and reopen that work on a fresh branch.
+4. Close the issue with the fixing PR linked once main's run is green (the next green run doesn't close it by itself).
 
 The other workflows aren't required checks; each that alarms opens (or comments on) a GitHub issue by its title
 ([docs/runbooks/incident.md](docs/runbooks/incident.md) lists them, and the ones that never alarm):
@@ -109,8 +123,10 @@ The other workflows aren't required checks; each that alarms opens (or comments 
   Security tab. Never on a PR.
 - `dependency-review.yml`, on a PR that changes `package.json` or `package-lock.json`: refuses a package added or moved
   to a version with a known high or critical advisory against it.
-- `clock-ahead.yml`, weekly: the suite 14, 45 and 90 days ahead (`CLOCK_AHEAD_DAYS=<n> npx vitest run --maxWorkers=1
-  <files>` does the same locally), so a test with a hard-coded date fails there weeks before it would fail every PR.
+- `clock-ahead.yml`, weekly: the suite 14, 45 and 90 days ahead, and at the next month end (15:30 and 23:30 UTC), 1st
+  (00:30), year end, Sunday night and end of February (`scripts/clock-edges.mjs`). `CLOCK_AHEAD_DAYS=<n>` or
+  `CLOCK_AT=<ISO instant>` before `npx vitest run --maxWorkers=1 <files>` does the same locally, so a test with a
+  hard-coded date, or one that breaks in a month's last hours, fails there before it would fail every PR.
 - `browser-suites.yml`, weekly: `e2e:companion-plan` and `e2e:after-dark`. `npm run e2e:visual` is no longer a per-PR gate: run it
 (or `ONLY=<route>` for one page) when a change is mostly layout.
 - `live-face-check.yml`, on a PR or push to main that touches `workers/live-face*`: compiles the live-face workers'

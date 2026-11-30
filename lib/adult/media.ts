@@ -34,7 +34,7 @@ import { attireOf, nudeSql, wearsSomething } from "./attire";
 import { PICTURE_PRESETS, type PresetId } from "./rating-tags";
 import { runModel } from "./replicate";
 import { choosePreset, faceReferenceId, NO_STEERING, steeringFor, withSteering } from "./steering";
-import { countUse, overCap } from "./usage";
+import { countUse, giveBackUse, overCap, takeUse } from "./usage";
 import { adultKeys, getAdultSettings } from "./settings";
 import { cleanBody, currentRequests, logRequest, requestJson, withRequestLog } from "./request-log";
 import { showsLabel } from "./tag-labels";
@@ -476,8 +476,25 @@ type PictureOpts = { prompt: string; kind: "baseline" | "scene"; character_id: s
 
 async function makePictureLogged(db: Db, ownerId: string, opts: PictureOpts): Promise<Media> {
   if (!(await outputCheckReady(db))) throw new Error(PICTURES_OFF_NOTE);
-  const capped = await overCap(db, ownerId, "pictures");
-  if (capped) throw new Error(capped);
+  return takingAPicture(db, ownerId, () => drawAndKeepPicture(db, ownerId, opts));
+}
+
+/**
+ * Runs `make` with one of the month's pictures taken first (lib/adult/usage.ts takeUse: requests at once can't all slip
+ * under the cap) and given back when it throws: a refused or discarded picture, or a provider's failure, isn't counted.
+ */
+async function takingAPicture<T>(db: Db, ownerId: string, make: () => Promise<T>): Promise<T> {
+  const took = await takeUse(db, ownerId, "pictures");
+  if ("capped" in took) throw new Error(took.capped);
+  try {
+    return await make();
+  } catch (err) {
+    await giveBackUse(db, ownerId, "pictures", took.month).catch(soft("pictures: give back the month's picture"));
+    throw err;
+  }
+}
+
+async function drawAndKeepPicture(db: Db, ownerId: string, opts: PictureOpts): Promise<Media> {
   const steer = await steeringFor(db, ownerId, [opts.character_id, opts.character_b]).catch(() => NO_STEERING);
   const preset =
     opts.kind === "baseline"
@@ -542,7 +559,7 @@ async function makePictureLogged(db: Db, ownerId: string, opts: PictureOpts): Pr
   return storePicture(db, ownerId, opts, await download(url), url, { provider: "fal", fell_back: false, model });
 }
 
-/** Stores a picture that passed the output check, and counts it. */
+/** Stores a picture that passed the output check (counted already: takingAPicture). */
 async function storePicture(
   db: Db,
   ownerId: string,
@@ -551,7 +568,6 @@ async function storePicture(
   url: string | null,
   made: { provider: string; fell_back: boolean; model?: string | null },
 ): Promise<Media> {
-  await countUse(db, ownerId, "pictures");
   const id = crypto.randomUUID();
   const kept = await keepBytes("after-dark", id, file.bytes, file.mime);
   const chapter = opts.scene_chapter ?? null;
@@ -591,7 +607,7 @@ export async function drawBaselineChoices(db: Db, ownerId: string, c: Character,
               await portraitOrWords(db, ownerId, c, undefined, p),
       );
     } catch (e) {
-      // Hive out for the day, or this month's pictures used up (lib/adult/usage.ts overCap): the rest would fail the same way.
+      // Hive out for the day, or this month's pictures used up (lib/adult/usage.ts takeUse): the rest would fail the same way.
       if (e instanceof HivePausedError) throw e;
       failed.push(e instanceof Error ? e.message : String(e));
       if (/this month's .* reset on the 1st/i.test(String((e as Error)?.message))) break;
@@ -629,8 +645,9 @@ export function baselineFromPortraitPrompt(c: Character, viewer?: string | null,
 /** The baseline edited from the show portrait at `url`, held to the same lines, limits and output check as any picture. */
 async function baselineFromPortrait(db: Db, ownerId: string, c: Character, url: string, edit: PortraitEdit, preset?: (typeof PICTURE_PRESETS)[number]): Promise<Media> {
   if (!(await outputCheckReady(db))) throw new Error(PICTURES_OFF_NOTE);
-  const capped = await overCap(db, ownerId, "pictures");
-  if (capped) throw new Error(capped);
+  return takingAPicture(db, ownerId, () => baselineFromPortraitTaken(db, ownerId, c, url, edit, preset));
+}
+async function baselineFromPortraitTaken(db: Db, ownerId: string, c: Character, url: string, edit: PortraitEdit, preset?: (typeof PICTURE_PRESETS)[number]): Promise<Media> {
   const prompt = baselineFromPortraitPrompt(c, ownerId, preset?.light);
   const check = checkAdultText({ prompt });
   if (!check.ok) throw new Error(`That picture crosses one of the two lines (${check.reason}).`);
@@ -799,8 +816,9 @@ export function nudeFromFacePrompt(c: Character, viewer?: string | null, light =
 /** The nude baseline edited from `faceId`, held to the same lines, limits and output check as any picture. */
 async function nudeFromFace(db: Db, ownerId: string, c: Character, faceId: string, edit: FaceEdit, preset?: (typeof PICTURE_PRESETS)[number]): Promise<Media> {
   if (!(await outputCheckReady(db))) throw new Error(PICTURES_OFF_NOTE);
-  const capped = await overCap(db, ownerId, "pictures");
-  if (capped) throw new Error(capped);
+  return takingAPicture(db, ownerId, () => nudeFromFaceTaken(db, ownerId, c, faceId, edit, preset));
+}
+async function nudeFromFaceTaken(db: Db, ownerId: string, c: Character, faceId: string, edit: FaceEdit, preset?: (typeof PICTURE_PRESETS)[number]): Promise<Media> {
   const prompt = nudeFromFacePrompt(c, ownerId, preset?.light);
   const check = checkAdultText({ prompt });
   if (!check.ok) throw new Error(`That picture crosses one of the two lines (${check.reason}).`);

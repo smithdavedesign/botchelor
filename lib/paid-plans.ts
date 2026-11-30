@@ -145,6 +145,29 @@ const plusMonth = (from: Date): Date => {
   return d;
 };
 
+/** How long a plan event's claim holds before a retry may take it over (the attempt that claimed it died, or threw). */
+const PLAN_CLAIM_MINUTES = 10;
+
+/**
+ * Claims one Stripe subscription event for this attempt (the plans webhook): "fresh" to apply it, "in_progress" while
+ * another attempt holds a fresh claim (answer 409 so Stripe retries later), "done" once it was applied (answer 200). One
+ * statement, so the same event delivered several times at once is applied once. A claim older than ten minutes is taken
+ * over, so an attempt that threw is retried.
+ */
+export async function claimPlanEvent(db: Db, eventId: string, type: string): Promise<"fresh" | "in_progress" | "done"> {
+  const id = eventId.slice(0, 120);
+  const fresh = await db.query(
+    `insert into plan_events (event_id, type, outcome) values ($1, $2, 'received')
+     on conflict (event_id) do update set received_at = now()
+       where plan_events.outcome = 'received' and plan_events.received_at < now() - interval '${PLAN_CLAIM_MINUTES} minutes'
+     returning event_id`,
+    [id, type.slice(0, 80)],
+  );
+  if (fresh.rows.length) return "fresh";
+  const prior = (await db.query<{ outcome: string }>(`select outcome from plan_events where event_id = $1`, [id])).rows[0];
+  return prior?.outcome === "received" ? "in_progress" : "done";
+}
+
 /**
  * Applies one subscription event: initial and rebill make it active to the period's end (Stripe's when it says, else a
  * month on from the later of now and the paid-up date); cancel keeps it to the end; resume undoes a cancel; expiry

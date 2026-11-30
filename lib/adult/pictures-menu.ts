@@ -21,6 +21,7 @@ import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { keepBytes } from "../object-store";
 import { checkAdultText } from "../safety";
+import { soft } from "../soft";
 import { actById, actFor, actLocked, actMenu, actRuledOut, crossesTaboo, FRAMING_WORDS, FRAMINGS, povFor, type Eyes, type Framing, type MediaLimits, type MenuAct } from "./acts";
 import { fallbackNote, runMedia } from "./fallback";
 import { hivePausedErrorMessage, hivePausedMessage, HivePausedError } from "./hive-limit";
@@ -37,7 +38,7 @@ import { eligiblePair } from "./scenes";
 import { adultKeys, getAdultSettings, type MediaProvider } from "./settings";
 import { requestJson, withRequestLog } from "./request-log";
 import { STAGES } from "./stages";
-import { countUse, overCap, usageLeft } from "./usage";
+import { countUse, giveBackUse, takeUse, usageLeft } from "./usage";
 
 const UNDRESSING = STAGES.indexOf("undressing");
 const LAST = STAGES.length - 1;
@@ -240,19 +241,27 @@ export async function makeMenuPicture(db: Db, ownerId: string, x: string, y: str
     await reject(gate.reason);
     return { ok: false, status: 503, error: "hive_paused", message: gate.message };
   }
-  const capped = await overCap(db, ownerId, "pictures");
-  if (capped) return { ok: false, status: 429, error: "over_cap", message: capped };
+  // Taken from the month's pictures now, in one statement, so pictures asked for at once can't all slip under the cap;
+  // given back on every way out that doesn't keep one.
+  const took = await takeUse(db, ownerId, "pictures");
+  if ("capped" in took) return { ok: false, status: 429, error: "over_cap", message: took.capped };
+  const untake = () => giveBackUse(db, ownerId, "pictures", took.month).catch(soft("menu picture: give back the month's picture"));
   // Free for an admin, included with a subscription (#1005; David, 2026-10-30), else menu_picture_tokens.
   const price = (await includedPrice(db, ownerId, settings.menu_picture_tokens)).tokens;
   const pays = price > 0;
   if (pays && price > 0 && !(await spendAdTokens(db, ownerId, price))) {
+    await untake();
     return { ok: false, status: 402, error: "needs_tokens", message: `A picture from the menu costs ${price} token${price === 1 ? "" : "s"}. ${moreTokensLine()}` };
   }
   const giveBack = async () => {
+    await untake();
     if (pays && price > 0) await refundAdTokens(db, ownerId, price);
   };
   const tokensBack = pays && price > 0 ? ` Your token${price === 1 ? " is" : "s are"} back.` : "";
-  const kept = await keepPictureOfBoth(db, ownerId, [ca, cb], plan, { keys, settings, baseUrl, reject });
+  const kept = await keepPictureOfBoth(db, ownerId, [ca, cb], plan, { keys, settings, baseUrl, reject, taken: true }).catch(async (err: unknown) => {
+    await untake();
+    throw err;
+  });
   if (!kept.ok) {
     await giveBack();
     if (kept.error === "hive_paused" && kept.pausedErr) return { ok: false, status: 503, error: "hive_paused", message: hivePausedErrorMessage(kept.pausedErr, pays && price > 0) };
@@ -287,6 +296,8 @@ type KeepContext = {
   settings: Awaited<ReturnType<typeof getAdultSettings>>;
   baseUrl: string;
   reject: (reason: string) => Promise<unknown>;
+  /** The caller took this picture from the month's cap already (lib/adult/usage.ts takeUse), so it isn't counted again. */
+  taken?: boolean;
 };
 
 /**
@@ -335,7 +346,7 @@ async function checkAndKeep(
     /** A Step in scene's picture: the scene and the reply it's of (lib/adult/step-in-picture.ts). */
     stepIn?: { scene: string; message: string };
   },
-  ctx: Pick<KeepContext, "settings" | "reject">,
+  ctx: Pick<KeepContext, "settings" | "reject" | "taken">,
 ): Promise<{ ok: true; picture: Media } | KeepFailure> {
   const { settings, reject } = ctx;
   const verdict = await checkMedia(db, { base64: file.bytes.toString("base64"), mime: file.mime }, "image", { owner: ownerId });
@@ -369,7 +380,7 @@ async function checkAndKeep(
   if (typeof row.stage === "number") await db.query(`update adult_images set level = $2 where id = $1`, [id, levelForStage(row.stage)]);
   // …and the rest of what it shows (its place), now rather than when it's next looked up.
   await tagNow(db, [id]);
-  await countUse(db, ownerId, "pictures");
+  if (!ctx.taken) await countUse(db, ownerId, "pictures");
   return {
     ok: true,
     picture: {

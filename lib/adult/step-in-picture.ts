@@ -33,6 +33,7 @@ import { createHash } from "node:crypto";
 import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { checkAdultText } from "../safety";
+import { soft } from "../soft";
 import { besideOf, bringsInViewer, MOMENT_PICTURE_CLAIM_MINUTES, type MomentPictures } from "../moment-picture";
 import { normalizeScene, venueName } from "../venues";
 import { crossesTaboo } from "./acts";
@@ -59,7 +60,7 @@ import { placeInSentence } from "./step-in-shared";
 import { storedTracker } from "./step-in-tracker";
 import { logStep, STEP_IN_PARTNER } from "./steps";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
-import { overCap, usageLeft } from "./usage";
+import { giveBackUse, takeUse, usageLeft } from "./usage";
 
 const KISSING = STAGES.indexOf("kissing");
 const UNDRESSING = STAGES.indexOf("undressing");
@@ -629,14 +630,23 @@ export async function drawStepInPicture(db: Db, viewer: string, sceneId: string,
         await reject(gate.reason);
         return refused(fail(503, "hive_paused", gate.message));
       }
-      const capped = await overCap(db, viewer, "pictures");
-      if (capped) return refused(fail(429, "over_cap", capped));
+      // Taken from the month's pictures in one statement, so pictures asked for at once can't all slip under the cap;
+      // given back on every way out that doesn't keep one.
+      const took = await takeUse(db, viewer, "pictures");
+      if ("capped" in took) return refused(fail(429, "over_cap", took.capped));
+      const untake = () => giveBackUse(db, viewer, "pictures", took.month).catch(soft("step in picture: give back the month's picture"));
       // Free for an admin, included with a subscription, else the menu picture's tokens (lib/adult/pricing.ts).
       const price = (await includedPrice(db, viewer, settings.menu_picture_tokens)).tokens;
-      if (price > 0 && !(await spendAdTokens(db, viewer, price))) return refused(fail(402, "needs_tokens", `A picture costs ${price} token${price === 1 ? "" : "s"}. ${moreTokensLine()}`));
+      if (price > 0 && !(await spendAdTokens(db, viewer, price))) {
+        await untake();
+        return refused(fail(402, "needs_tokens", `A picture costs ${price} token${price === 1 ? "" : "s"}. ${moreTokensLine()}`));
+      }
       const back = price > 0 ? ` Your token${price === 1 ? " is" : "s are"} back.` : "";
       const draw = (older: boolean) =>
-        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, shows: plan.shows, fromNude: plan.stage >= UNDRESSING, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id } });
+        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, shows: plan.shows, fromNude: plan.stage >= UNDRESSING, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id }, taken: true }).catch(async (err: unknown) => {
+          await untake();
+          throw err;
+        });
       let kept = await draw(false);
       // An age check read them as young: once more, drawn plainly older, through the same check (it never lowers the bar).
       let retried = false;
@@ -645,6 +655,7 @@ export async function drawStepInPicture(db: Db, viewer: string, sceneId: string,
         kept = await draw(true);
       }
       if (!kept.ok) {
+        await untake();
         if (price > 0) await refundAdTokens(db, viewer, price);
         const message = kept.error === "hive_paused" && kept.pausedErr ? hivePausedErrorMessage(kept.pausedErr, price > 0) : `${kept.message}${back}`;
         return refused(fail(kept.status, kept.error, message), { stage: plan.stage, retried, ...(kept.detail ? { detail: kept.detail } : {}) });
