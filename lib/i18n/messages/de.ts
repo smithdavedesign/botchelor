@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n} Sekunden",
     "What they say (leave it empty and they say this)": "Was gesagt wird (leer lassen für diesen Text)",
     "Film it, free": "Kostenlos drehen",
-    "Film it for {n} tokens": "Für {n} Tokens drehen"
+    "Film it for {n} tokens": "Für {n} Tokens drehen",
+    "Network error. Nothing was deleted: try again.": "Netzwerkfehler. Es wurde nichts gelöscht: Versuch es noch mal.",
+    "Some of your data may already be deleted. Try again to finish.": "Ein Teil deiner Daten ist vielleicht schon gelöscht. Versuch es noch mal, um es abzuschließen.",
+    "Nothing was deleted.": "Es wurde nichts gelöscht.",
+    "Payment records are kept, without your name, as tax rules require.": "Zahlungsbelege werden ohne deinen Namen aufbewahrt, wie es die Steuerregeln verlangen."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",

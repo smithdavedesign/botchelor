@@ -17,6 +17,7 @@ import { sendDailyTexts } from "@/lib/between-dates";
 import { sendDigests } from "@/lib/email";
 import { sendRenewalReminders } from "@/lib/adult/billing";
 import { prunePlanCheckouts, sendPlanReminders } from "@/lib/paid-plans";
+import { unlinkEndedPlans } from "@/lib/account";
 import { pruneCompanionUsage } from "@/lib/companion-plan";
 import { pruneExtrasUsage } from "@/lib/companion-extras";
 import { pruneLiveCalls } from "@/lib/companion-live";
@@ -102,6 +103,8 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   await step("live_calls", () => pruneLiveCalls(db).catch(soft("live_calls")));
   await step("voices", () => deleteUnusedVoices(db).catch(soft("voices", 0)));
   await step("plan_checkouts", () => prunePlanCheckouts(db).catch(soft("plan_checkouts")));
+  // A deleted account's plan that has stopped renewing loses its id and email (lib/account.ts unlinkEndedPlans).
+  await step("deleted_plans", () => unlinkEndedPlans(db).catch(soft("deleted_plans", 0)));
   await step("server_errors", () => pruneServerErrors(db).catch(soft("server_errors")));
   // The servers' own log (lib/ops-log.ts): 30 days.
   await step("ops_log", () => pruneOpsLog(db).catch(soft("ops_log")));

@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n} detik",
     "What they say (leave it empty and they say this)": "Yang diucapkan (kosongkan dan ini yang diucapkan)",
     "Film it, free": "Rekam, gratis",
-    "Film it for {n} tokens": "Rekam dengan {n} token"
+    "Film it for {n} tokens": "Rekam dengan {n} token",
+    "Network error. Nothing was deleted: try again.": "Kesalahan jaringan. Tidak ada yang dihapus: coba lagi.",
+    "Some of your data may already be deleted. Try again to finish.": "Sebagian datamu mungkin sudah dihapus. Coba lagi untuk menyelesaikannya.",
+    "Nothing was deleted.": "Tidak ada yang dihapus.",
+    "Payment records are kept, without your name, as tax rules require.": "Catatan pembayaran disimpan, tanpa namamu, sesuai aturan pajak."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

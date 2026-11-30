@@ -1350,7 +1350,11 @@ const catalog: Catalog = {
     "{n} seconds": "{n}초",
     "What they say (leave it empty and they say this)": "대사(비워 두면 이 대사를 말해요)",
     "Film it, free": "무료로 촬영",
-    "Film it for {n} tokens": "토큰 {n}개로 촬영"
+    "Film it for {n} tokens": "토큰 {n}개로 촬영",
+    "Network error. Nothing was deleted: try again.": "네트워크 오류입니다. 아무것도 삭제되지 않았어요. 다시 시도해 주세요.",
+    "Some of your data may already be deleted. Try again to finish.": "데이터 일부가 이미 삭제되었을 수 있어요. 다시 시도하면 마무리돼요.",
+    "Nothing was deleted.": "아무것도 삭제되지 않았어요.",
+    "Payment records are kept, without your name, as tax rules require.": "결제 기록은 세법에 따라 이름 없이 보관돼요."
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
