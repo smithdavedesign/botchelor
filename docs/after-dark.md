@@ -4954,5 +4954,15 @@ portrait (David: "use the anime or style as baseline and give them context"). `s
 prompt's photograph words into the style's and closes it with `drawnStyleLine`, the style's `editFinish`, which holds
 them to grown-adult features. It's applied to the baselines (from words, from the portrait, nude), menu and night
 pictures, Step in, the reels' and clips' keyframes, every Studio shoot (headshot, body, shoot, restyle, variations,
-carousel, animate, keep-going), the living portrait's faces, fixes and SFW twins. The house cast keep their photographed
-After Dark portrait.
+carousel, animate, keep-going), the living portrait's faces, fixes and SFW twins. A drawn style opens the prompt too
+("Style: …"), since picture models weigh the opening words most.
+
+The house cast are drawn in their 2.5D house look (David, 2026-11-30: "Yes, 2.5D house look"): After Dark starts them
+from the show's own house-look portrait (lib/portraits.ts afterDarkPortrait; before, their photographed v3/v4 portrait)
+and `promptStyleOf` reads them as `semi_real`. A viewer's kept copy of the old portrait, and the face picked from it, move
+to the new one before their next picture (lib/adult/media.ts refreshPortraitFace). A face they picked themselves from
+another baseline stays theirs. Tests keep the photographed look unless they turn it on (lib/house-portrait-ids.ts).
+
+Step in from the sex stage on: the viewer's own body may show at the edge of the frame, first person, never a face
+(lib/adult/step-in-picture.ts). Before, "nobody else, not even a hand" made the model swap what the line was about for
+an object.

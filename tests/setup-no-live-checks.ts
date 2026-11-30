@@ -5,6 +5,7 @@ import { setBriefModelForTests } from "@/lib/adult/picture-brief";
 import { setTrackerModelForTests } from "@/lib/adult/step-in-tracker-model";
 import { setCompanionReaderForTests } from "@/lib/companion-reader";
 import { setGiftsOnAirForTests } from "@/lib/gift-catalog";
+import { setHouseLookInAfterDarkForTests } from "@/lib/house-portrait-ids";
 
 // No test calls a picture checker's alternative for real (lib/adult/moderation.ts: Venice's vision model, Sightengine,
 // an endpoint): each starts with them stubbed to refuse, never a network call; a test's own setModerationFetchForTests
@@ -20,7 +21,10 @@ import { setGiftsOnAirForTests } from "@/lib/gift-catalog";
 // scripts them (tests/companion-story.test.ts).
 // And saving a roleplay drafts no story card for it (lib/adult/own-roleplay-card.ts: it would ask the test's scripted
 // model for one behind its back, or a model on this machine): tests/after-dark-step-in-own-roleplay.test.ts turns it on.
+// And After Dark draws the house cast photographed, as before 2026-11-30 (lib/house-portrait-ids.ts): most tests use
+// a house character as a plain fixture; tests/after-dark-any-style.test.ts covers the house look.
 beforeEach(() => {
+  setHouseLookInAfterDarkForTests(false);
   setGiftsOnAirForTests(false);
   setOwnCardOnSaveForTests(false);
   setBriefModelForTests(null);

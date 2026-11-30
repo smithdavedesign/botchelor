@@ -652,8 +652,8 @@ async function baselineFromPortrait(db: Db, ownerId: string, c: Character, url: 
 /**
  * The show portrait a baseline starts from: a house character's file, else their newest approved pg portrait that a
  * model drew (never an uploaded one). Without the second, a people's or recast character's baseline was drawn from words,
- * a stranger (2026-11-04: Carson Vallis kept his pre-recast face in After Dark). Never a house-look one: After Dark only
- * draws photographs, so the house cast starts from their portrait before the 2.5D redraw (lib/portraits.ts).
+ * a stranger (2026-11-04: Carson Vallis kept his pre-recast face in After Dark). The fixed house cast start from their
+ * 2.5D house-look portrait since 2026-11-30 (lib/portraits.ts afterDarkPortrait).
  */
 export async function showPortrait(db: Db, c: Character): Promise<string | null> {
   const house = afterDarkPortrait(c.id);
@@ -683,8 +683,31 @@ async function portraitOrWords(db: Db, ownerId: string, c: Character, edit: Port
   return makePicture(db, ownerId, { prompt: baselinePrompt(c, ownerId, preset?.light), kind: "baseline", character_id: c.id, ...(preset ? { preset: preset.id } : {}) });
 }
 
+/**
+ * A viewer's copy of an earlier show portrait (the house cast's photograph before 2026-11-30, when After Dark moved them
+ * to their 2.5D house look: lib/portraits.ts afterDarkPortrait) is moved to the current one before a picture is drawn,
+ * with the face picked from it (lib/adult/portrait-face.ts ensurePortraitFace), so nights and Step in follow without a
+ * Studio visit. Only for a viewer who has such a copy: nothing is kept for anyone who never had one.
+ */
+async function refreshPortraitFace(db: Db, ownerId: string, c: Character): Promise<void> {
+  const portrait = await showPortrait(db, c);
+  if (!portrait) return;
+  const stale = await db
+    .query(
+      `select 1 from adult_images where owner_id = $1 and character_id = $2 and provider = 'portrait' and kind = 'baseline' and status = 'ready'
+          and superseded_by is null and from_portrait is distinct from $3 limit 1`,
+      [ownerId, c.id, portrait],
+    )
+    .catch(() => ({ rows: [] }));
+  if (!stale.rows.length) return;
+  await (await import("./portrait-face")).ensurePortraitFace(db, ownerId, c).catch((err) => {
+    console.log(JSON.stringify({ event: "after_dark_portrait_refresh_failed", detail: err instanceof Error ? err.message.slice(0, 200) : "error" }));
+  });
+}
+
 /** The character's baseline, making it the first time it's needed: from their show portrait when they have one (#1158). */
 export async function ensureBaseline(db: Db, ownerId: string, c: Character, edit?: PortraitEdit | null): Promise<Media | null> {
+  await refreshPortraitFace(db, ownerId, c);
   const have = (await db.query<{ id: string }>(`select id from adult_images where character_id = $1 and kind = 'baseline' and status = 'ready' limit 1`, [c.id])).rows[0];
   if (have) return null;
   return portraitOrWords(db, ownerId, c, edit);

@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { claimAdmin } from "@/lib/admins";
 import { eligibleIds, listSwitchable, setAdultSwitch } from "@/lib/adult/characters";
-import { drawnStyleLine, styledPrompt } from "@/lib/art-style";
+import { drawnStyleLine, promptStyleOf, styledPrompt } from "@/lib/art-style";
+import { setHouseLookInAfterDarkForTests } from "@/lib/house-portrait-ids";
+import { afterDarkPortrait, characterPortrait } from "@/lib/portraits";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 import { setSwitchCheckModelForTests } from "@/lib/adult/switch-check";
 
@@ -85,5 +87,15 @@ describe("every art style in After Dark", () => {
     expect(styledPrompt(out, [anime])).toBe(out);
     expect(styledPrompt("Uncensored adult photograph. Uncensored, photorealistic. Everyone shown is an adult.", [anime])).toMatch(/ Uncensored adult anime illustration\. Uncensored\. Everyone/);
     expect(styledPrompt(p, [{ extras: {} }])).toBe(p);
+  });
+  it("draws the house cast in their 2.5D house look, from the show's own portrait (David, 2026-11-30)", () => {
+    setHouseLookInAfterDarkForTests(true);
+    expect(afterDarkPortrait("house-ines")).toBe(characterPortrait("house-ines"));
+    expect(promptStyleOf({ id: "house-ines", extras: {} })).toBe("semi_real");
+    expect(styledPrompt("Make one photograph of the woman from Picture 1. Photorealistic. An adult.", [{ id: "house-ines", extras: {} }])).toMatch(/^Style: semi-realistic painterly 2\.5d digital illustration.* Make one 2\.5D illustration of the woman/);
+    expect(promptStyleOf({ id: "someone", extras: {} })).toBe("realistic");
+    setHouseLookInAfterDarkForTests(false);
+    expect(afterDarkPortrait("house-ines")).toMatch(/house-ines-v3\.webp$/);
+    expect(promptStyleOf({ id: "house-ines", extras: {} })).toBe("realistic");
   });
 });
