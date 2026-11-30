@@ -1,11 +1,13 @@
 import { AI_HEADERS, aiBody } from "@/lib/ai-mark";
-import { PUBLIC_CACHE } from "@/lib/asset-gate";
-import { tapeFile, tapeKey } from "@/lib/audition-tape-read";
+import { tapeFile, tapeKey, tapeVisibleTo } from "@/lib/audition-tape-read";
 import { getDb } from "@/lib/db";
-import { handle, json } from "@/lib/http";
+import { authFromRequest, handle, json } from "@/lib/http";
 import { cdnLink } from "@/lib/object-store";
 
 type Ctx = { params: Promise<{ id: string; file: string }> };
+
+/** A public tape is kept an hour at most, so one taken down (or its character made private) is gone within the hour. */
+const TAPE_CACHE = "public, max-age=3600";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,10 @@ export const dynamic = "force-dynamic";
 const saveAs = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "audition"}-audition-tape.mp4`;
 
 /**
- * An audition tape's clip (lib/audition-tape.ts): `tape.mp4`, a ready one only. A tape never changes once it's ready,
- * so it is cached for a year, and it is marked AI-generated like every clip a model made here. Its id is a UUID nobody
- * is told except by the page that shows it; a character's page shows it only to who may see the character.
+ * An audition tape's clip (lib/audition-tape.ts): `tape.mp4`, a ready one only, marked AI-generated like every clip a
+ * model made here. A public character's tape is anyone's to watch and is cached an hour, no longer, so a tape an admin
+ * takes down (or a character made private) is gone from caches within the hour. A private character's tape answers 404
+ * to everyone but its owner and the admins, and is never cached for anyone else.
  *
  * As the cast intros are served (app/api/cast-intro): a clip on Bunny's CDN is a redirect to a signed link there, which
  * answers byte ranges from the edge; one in the bucket or Postgres is sent from here, with ranges (Safari won't play a
@@ -27,20 +30,22 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   if (file !== "tape.mp4") return json({ error: "not_found" }, 404);
   const db = await getDb();
   const kept = await tapeKey(db, id);
-  if (!kept) return json({ error: "not_found" }, 404);
+  if (!kept || !(await tapeVisibleTo(db, kept, authFromRequest(req)?.userId ?? null))) return json({ error: "not_found" }, 404);
+  // Only a public character's tape may sit in a shared cache.
+  const cache = kept.open ? TAPE_CACHE : "private, no-store";
   const download = new URL(req.url).searchParams.get("download") === "1";
   if (!download) {
     const link = kept.key ? await cdnLink(kept.key) : null;
     if (link) {
       // Kept no longer than the link is handed out for, so a kept redirect never points at a dead one.
-      return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `public, max-age=${Math.min(3600, link.maxAge)}`, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
+      return new Response(null, { status: 302, headers: { location: link.url, "cache-control": kept.open ? `public, max-age=${Math.min(3600, link.maxAge)}` : cache, "referrer-policy": "no-referrer", "x-robots-tag": "noindex" } });
     }
   }
   const clip = await tapeFile(db, id);
   if (!clip) return json({ error: "not_found" }, 404);
   const body = aiBody(clip.bytes, clip.mime);
   const size = body.length;
-  const headers: Record<string, string> = { "content-type": clip.mime, "cache-control": download ? "private, no-store" : PUBLIC_CACHE, "accept-ranges": "bytes", "x-robots-tag": "noindex", ...AI_HEADERS };
+  const headers: Record<string, string> = { "content-type": clip.mime, "cache-control": download ? "private, no-store" : cache, "accept-ranges": "bytes", "x-robots-tag": "noindex", ...AI_HEADERS };
   if (download) headers["content-disposition"] = `attachment; filename="${saveAs(kept.name)}"`;
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (range && (range[1] || range[2])) {

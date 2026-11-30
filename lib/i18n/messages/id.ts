@@ -2566,7 +2566,7 @@ const catalog: Catalog = {
     "🏆 ${usd} for the most-voted tape": "🏆 ${usd} untuk video dengan suara terbanyak",
     "Make a character and film its audition tape on its page. The first tape is free.": "Buat karakter dan rekam video audisinya di halamannya. Video pertama gratis.",
     "Audition it for {month}, post the tape somewhere public with #BotchelorCasting #contest, and paste the link to your post on its page.": "Ikutkan dia di audisi {month}, unggah videonya di tempat publik dengan #BotchelorCasting #contest, lalu tempel tautan unggahanmu di halamannya.",
-    "The shortlisted audition with the most votes when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak saat {month} dimulai pada {day} menang.",
+    "The shortlisted audition with the most votes from signed-in accounts when {month} starts on {day} wins.": "Audisi terpilih dengan suara terbanyak dari akun yang masuk saat {month} dimulai pada {day} menang.",
     "Free to enter, 18 and over.": "Gratis untuk ikut, 18 tahun ke atas.",
     "Read the rules": "Baca aturannya",
     "{name} on camera": "{name} di depan kamera",
