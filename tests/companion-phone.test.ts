@@ -12,6 +12,7 @@ import CompanionPhone, { BEAT_MS, PHONE_FACE, rowStates, typingMs } from "@/app/
 import { TILE_FACE } from "@/app/companion/CompanionBrowser";
 import { castOpenerLines } from "@/lib/cast-opener";
 import { previewFrom, type PreviewCandidate } from "@/lib/companion-preview";
+import { portraitAt } from "@/lib/portraits";
 import type { LastDate } from "@/lib/last-date";
 
 const root = join(__dirname, "..");
@@ -94,7 +95,9 @@ describe("the phone at rest", () => {
     expect(html).toMatch(/phone-msg phone-msg-them companion-phone-msg is-said starts/);
     expect(html).toMatch(/phone-msg phone-msg-them companion-phone-msg is-said ends/);
     expect(PHONE_FACE).toBeGreaterThan(64);
-    expect(html).toContain('src="/cast/house-juniper-v5.webp"');
+    // The face's small copy of the portrait (lib/portraits.ts portraitAt), not the 768px file.
+    expect(html).toContain(`src="${portraitAt("/cast/house-juniper-v5.webp", PHONE_FACE)}"`);
+    expect(portraitAt("/cast/house-juniper-v5.webp", PHONE_FACE)).toMatch(/^\/cast\/house-juniper-v5-(128|256|384)\.webp$/);
     expect(html).toContain("Juniper&#x27;s real first message.");
   });
 });
@@ -121,7 +124,9 @@ describe("the wiring", () => {
   });
 
   it("only lands bubbles where motion is welcome, and sits beside the header on a wide screen", () => {
-    const css = read("app", "ux", "companion.css");
+    // The phone mock shows on the front page too, so its rules load everywhere (companion-shared.css); the rest of the
+    // companion look loads with the companion pages (companion.css).
+    const css = read("app", "ux", "companion-shared.css") + read("app", "ux", "companion.css");
     const parts = css.split("@media (prefers-reduced-motion: no-preference)");
     const atRest = parts[0] + parts.slice(1).map((b) => b.slice(b.indexOf("\n}") + 2)).join("");
     expect(atRest).not.toMatch(/\.companion-phone[^{]*\{[^}]*animation/);

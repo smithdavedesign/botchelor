@@ -210,7 +210,7 @@ describe("the votes on the way in (GPT review 2026-11-16: \"Last vote: 1 of 1\",
       season_id: "2026-12",
       label: "December 2026",
       closes_at: new Date(Date.now() + 86_400_000).toISOString(),
-      auditions: [{ character_id: "a", name: "Ambrose Fenn", bio: "Runs a library.", hue: 10, portrait: null, status: "open", votes, aired: 6, creator_handle: null, creator_name: null, tape_url: null, posted: false }],
+      auditions: [{ character_id: "a", name: "Ambrose Fenn", bio: "Runs a library.", hue: 10, portrait: null, status: "open", votes, aired: 6, creator_handle: null, creator_name: null, tape_url: null, tape_line: null, posted: false }],
       my_vote: null,
       prize: null,
     });

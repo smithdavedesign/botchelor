@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { PrivacySections } from "@/app/legal/sections";
 import { deleteAccount, deleteCharacter, exportAccount, TRACE_SOUL_PATHS } from "@/lib/account";
 import { setLineVote } from "@/lib/line-feedback";
-import { deleteInBatches, pruneAddressHashes, pruneKeptData, RETENTION_DAYS } from "@/lib/retention";
+import { AUDITION_HASH_HOLD_DAYS, deleteInBatches, pruneAddressHashes, pruneKeptData, RETENTION_DAYS } from "@/lib/retention";
 import { slidingDoors } from "@/lib/simulation";
 import { logTurnDraft } from "@/lib/turn-drafts";
 import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -25,6 +25,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** An owner's date with a house character, booked through the real route; the real engine unless told otherwise. */
@@ -135,6 +136,9 @@ describe("retention (lib/retention.ts)", () => {
       await t.db.query(`insert into relationship_events (character_a, character_b, layer, to_stage, at) values ($1, $2, 'all', 'met', $3)`, [lo, hi, when]);
       await t.db.query(`insert into language_seen (day, surface, lang, actor) values ($1::timestamptz::date, 'web_text', 'es', 'fan')`, [when]);
       await t.db.query(`insert into web_events (visitor, session, event, path, at) values ('v', 's', 'page_view', '/', $1)`, [when]);
+      // Open casting's votes and the agent funnel's events: 400 days too.
+      await t.db.query(`insert into audition_votes (season_id, voter_id, character_id, created_at, updated_at) values ($1::timestamptz::date::text, 'fan', $2, $1, $1)`, [when, d.partner]);
+      await t.db.query(`insert into analytics_events (user_id, event, created_at) values ('agent-1', 'agent_tool_call', $1)`, [when]);
     }
     const variation = (name: string, when: string) =>
       t.db.query(
@@ -186,7 +190,12 @@ describe("retention (lib/retention.ts)", () => {
       mcp_sessions: 1,
       email_sends: 1,
       watch_presence: 1,
+      audition_votes: 1,
+      analytics_events: 1,
     });
+    expect(await count(`select 1 from audition_votes where updated_at < $1`, [recent])).toBe(0);
+    expect(await count(`select 1 from analytics_events where created_at < $1`, [recent])).toBe(0);
+    expect(await count(`select 1 from analytics_events`, [])).toBe(1);
     expect((await t.db.query(`select id from email_sends`)).rows).toEqual([{ id: "e-new" }]);
     expect((await t.db.query(`select user_id from watch_presence`)).rows).toEqual([{ user_id: "fan-2" }]);
     expect((await t.db.query(`select id from mcp_sessions order by id`)).rows.map((r) => r.id)).toEqual(["s-lone", "s-new"]);
@@ -221,14 +230,54 @@ describe("address hashes (lib/retention.ts pruneAddressHashes): two days, as the
     const htmlSays = renderToStaticMarkup(createElement(PrivacySections));
     expect(htmlSays).toMatch(/keyed hash of your IP address[^<]*two days/);
 
-    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 1, bans: 1 });
+    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 1, bans: 1, audition_votes: 0 });
     // The session stays (it says the identity is an agent's); only the hash goes.
     expect((await t.db.query(`select id, visitor from mcp_sessions order by id`)).rows).toEqual([
       { id: "s-idle", visitor: null },
       { id: "s-live", visitor: "hash-1" },
     ]);
     expect((await t.db.query(`select target from bans order by target`)).rows.map((r) => r.target)).toEqual(["acct-ended", "addr-forever", "addr-just-ended"]);
-    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 0, bans: 0 });
+    expect(await pruneAddressHashes(t.db, now)).toEqual({ mcp_sessions: 0, bans: 0, audition_votes: 0 });
+  });
+
+  it("clears an audition vote's address hash two days after the season's voting closed; a prize season's once an admin confirmed it", async () => {
+    // Every "now" below is passed in; the clock is pinned too, so nothing here depends on today's date.
+    vi.useFakeTimers({ now: new Date("2026-12-04T12:00:00Z"), toFake: ["Date"] });
+    // Votes and prizes outlive a reset (tests/helpers.ts): start from none.
+    await t.db.query(`delete from audition_votes`);
+    await t.db.query(`delete from casting_prizes`);
+    const vote = (season: string, voter: string) =>
+      t.db.query(`insert into audition_votes (season_id, voter_id, character_id, account, visitor_key) values ($1, $2, 'c-1', true, 'hash-' || $2)`, [season, voter]);
+    const hashes = async () =>
+      Object.fromEntries((await t.db.query<{ voter_id: string; visitor_key: string | null }>(`select voter_id, visitor_key from audition_votes`)).rows.map((r) => [r.voter_id, r.visitor_key]));
+    // A season without a prize: voting closed 2026-12-01.
+    await vote("2026-12-01", "dec");
+    // January 2027 carries a prize (lib/casting-prize.ts CASTING_PRIZES).
+    await vote("2027-01-01", "jan");
+    // Next season, still voting.
+    await vote("2027-02-01", "feb");
+
+    // A day after December's voting closed: everything stays.
+    expect(await pruneAddressHashes(t.db, new Date("2026-12-02T12:00:00Z"))).toMatchObject({ audition_votes: 0 });
+    // Three days after: December's hash goes.
+    expect(await pruneAddressHashes(t.db, new Date("2026-12-04T12:00:00Z"))).toMatchObject({ audition_votes: 1 });
+    expect(await hashes()).toEqual({ dec: null, jan: "hash-jan", feb: "hash-feb" });
+    // January's prize: decided but not yet confirmed, its hashes stay while an admin looks.
+    await t.db.query(`insert into casting_prizes (season_id, character_id, votes, usd) values ('2027-01-01', null, 1, 10)`);
+    expect(await pruneAddressHashes(t.db, new Date("2027-01-05T12:00:00Z"))).toMatchObject({ audition_votes: 0 });
+    // Confirmed: they go.
+    await t.db.query(`update casting_prizes set confirmed_at = now() where season_id = '2027-01-01'`);
+    expect(await pruneAddressHashes(t.db, new Date("2027-01-06T12:00:00Z"))).toMatchObject({ audition_votes: 1 });
+    expect(await hashes()).toEqual({ dec: null, jan: null, feb: "hash-feb" });
+  });
+
+  it("never holds a prize season's audition hashes past the hold, confirmed or not", async () => {
+    vi.useFakeTimers({ now: new Date("2027-01-20T00:00:00Z"), toFake: ["Date"] });
+    await t.db.query(`delete from audition_votes`);
+    await t.db.query(`delete from casting_prizes`);
+    await t.db.query(`insert into audition_votes (season_id, voter_id, character_id, account, visitor_key) values ('2027-01-01', 'jan', 'c-1', true, 'hash-jan')`);
+    expect(await pruneAddressHashes(t.db, new Date("2027-01-20T00:00:00Z"))).toMatchObject({ audition_votes: 0 });
+    expect(await pruneAddressHashes(t.db, new Date(Date.parse("2027-01-01T00:00:00Z") + (AUDITION_HASH_HOLD_DAYS + 1) * 86_400_000))).toMatchObject({ audition_votes: 1 });
   });
 });
 

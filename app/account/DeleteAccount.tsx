@@ -2,14 +2,25 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { requestJson } from "../request";
 import { useT } from "@/app/I18nProvider";
+import { requestJson } from "../request";
 
 /** Where the Signed-in card's line and /contact point (#delete-account), which opens the fold. */
 export const DELETE_ACCOUNT_ID = "delete-account";
 /** The word typed to unlock the button. Case doesn't matter: a phone capitalises the first letter. */
 export const DELETE_WORD = "DELETE";
 export const deleteWordTyped = (typed: string): boolean => typed.trim().toUpperCase() === DELETE_WORD;
+
+/**
+ * What a failed delete says. A refusal (4xx) comes before anything is touched: nothing was deleted. A failure on the
+ * server's side (5xx) can come partway through, and the delete is safe to run again (lib/account.ts deleteAccount), so
+ * it says so and asks for that.
+ */
+export function deleteFailure(r: { status: number; message: string } | null, t: (s: string) => string): string {
+  if (!r) return t("Network error. Nothing was deleted: try again.");
+  if (r.status >= 500) return t("Some of your data may already be deleted. Try again to finish.");
+  return `${r.message} ${t("Nothing was deleted.")}`;
+}
 
 /**
  * Delete the account (DELETE /api/me, lib/account.ts deleteAccount), folded at the foot of /account: housekeeping stays out
@@ -72,7 +83,7 @@ export default function DeleteAccount({
       setRenews({ manage: typeof r.data.manage === "string" ? r.data.manage : portal });
       return;
     }
-    setError(r ? `${r.message} Nothing was deleted.` : "Network error. Nothing was deleted: try again.");
+    setError(deleteFailure(r, t));
   }
 
   const cancelAt = renews?.manage ?? portal;
@@ -95,6 +106,8 @@ export default function DeleteAccount({
           <li>
             <strong>Stays, without you:</strong> the dates your characters went on, since they belong to the other side too. Your
             characters&apos; names stay on those dates, with no owner, closed to new dates; everything private about them goes.
+            {" "}
+            {t("Payment records are kept, without your name, as tax rules require.")}
             {plan !== "none" && " Your Companion Plan's billing record (the plan and the address you paid with, nothing you said) is kept while Stripe may still charge it."}
           </li>
           <li>

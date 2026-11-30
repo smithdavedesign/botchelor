@@ -9,7 +9,7 @@ import { adTokenBalance } from "@/lib/adult/tokens";
 import { afterDarkHref, afterDarkOnly, afterDarkOrigin } from "@/lib/after-dark-host";
 import { afterDarkDoors } from "@/lib/adult/doors";
 import { NO_AD_DOORS } from "@/lib/adult/door-links";
-import { analyticsConsent, CONSENT_COOKIE, consentDefaultScript } from "@/lib/consent";
+import { analyticsConsent, CONSENT_COOKIE, consentDefaultScript, googleTagsTiming } from "@/lib/consent";
 import { companionOpen } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
 import { socialLinks } from "@/lib/company";
@@ -28,6 +28,7 @@ import { showHome, siteUrl } from "@/lib/site";
 import { trackingConfig } from "@/lib/tracking";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import ConsentBanner from "./ConsentBanner";
+import GoogleTagsOnConsent from "./GoogleTagsOnConsent";
 import FeedbackDock, { FeedbackLink } from "./FeedbackDock";
 import EngagementBeacon from "./EngagementBeacon";
 import FunnelBeacon from "./FunnelBeacon";
@@ -58,22 +59,20 @@ import I18nProvider from "./I18nProvider";
 import { clientMessages, getLocale, tFor } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import "./globals.css";
-// The UX audit's per-area styles (2026-10-23), after the globals so they win ties.
-import "./ux/after-dark.css";
+// The UX audit's per-area styles (2026-10-23), after the globals so they win ties. A sheet only one area of the site
+// uses loads from that area's own layout instead (app/after-dark, companion, step-in, studio, showcase, creators, agents,
+// calls, prompts, episodes, watch, admin), so the first visit to any other page doesn't wait on it.
+import "./ux/after-dark-shared.css";
 import "./ux/create.css";
 import "./ux/show.css";
 import "./ux/agents-footer.css";
-import "./ux/studio-media.css";
-import "./ux/showcase.css";
 import "./ux/seasons.css";
-import "./ux/step-in.css";
-import "./ux/companion.css";
+import "./ux/step-in-shared.css";
+import "./ux/companion-shared.css";
 import "./ux/filters.css";
 import "./ux/front.css";
 import "./ux/company.css";
 import "./ux/money.css";
-import "./ux/thin.css";
-import "./ux/prompts.css";
 import "./ux/phone.css";
 import "./ux/photo-viewer.css";
 // The motion kit (pass 2 of the visual pop audit): fill, rise, sheen, slide together, tilt, count-up.
@@ -81,8 +80,6 @@ import "./ux/motion.css";
 import "./ux/finish.css";
 import "./ux/show-nights.css";
 import "./ux/broadcast.css";
-import "./ux/theater-stage.css";
-import "./ux/theater-show.css";
 import Spotlight from "./motion/Spotlight";
 import NightBar from "./motion/NightBar";
 import OnAirBar from "./motion/OnAirBar";
@@ -213,10 +210,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const dates = count.allowance;
   const hasCharacter = mine.length > 0;
   const afterDark = door.door;
-  // Google tags wait for consent in the EEA/UK/CH (Consent Mode v2); Vercel sets the visitor's country header.
+  // Google tags wait for consent in the EEA/UK/CH: none load until it's given (lib/consent.ts googleTagsTiming); the
+  // edge sets the visitor's country header.
   const google = Boolean(TRACKING.gaId || TRACKING.gtmId);
   const requestHeaders = await headers();
-  const consent = analyticsConsent(cookieStore.get(CONSENT_COOKIE)?.value, placeFromEdge(requestHeaders)?.country);
+  const storedConsent = cookieStore.get(CONSENT_COOKIE)?.value;
+  const country = placeFromEdge(requestHeaders)?.country;
+  const consent = analyticsConsent(storedConsent, country);
+  const tagsNow = googleTagsTiming(storedConsent, country) === "now";
   // This load's nonce (proxy.ts, lib/security-headers.ts): Next puts it on its own scripts, these get it by hand.
   const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
   // The page's language (docs/i18n.md): the nav's pick, else the browser's, else English; always English on After Dark's host.
@@ -230,14 +231,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <>
             {/* Before the Google tags load: GA stays off on After Dark's pages, and in a tab after it (lib/ga-guard.ts). */}
             <script nonce={nonce} dangerouslySetInnerHTML={{ __html: gaGuardScript(TRACKING.gaId) }} />
-            <script nonce={nonce} dangerouslySetInnerHTML={{ __html: consentDefaultScript(consent.granted) }} />
+            {tagsNow && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: consentDefaultScript(consent.granted) }} />}
           </>
         )}
         {/* The RSS feed and llms.txt on every page of the show, whatever its own metadata says (SITE_FEEDS). */}
         {!adHost && Object.entries(SITE_FEEDS).map(([type, href]) => <link key={href} rel="alternate" type={type} href={href} />)}
       </head>
-      {TRACKING.gtmId && <GoogleTagManager gtmId={TRACKING.gtmId} nonce={nonce} />}
-      {TRACKING.gaId && <GoogleAnalytics gaId={TRACKING.gaId} nonce={nonce} />}
+      {tagsNow && TRACKING.gtmId && <GoogleTagManager gtmId={TRACKING.gtmId} nonce={nonce} />}
+      {tagsNow && TRACKING.gaId && <GoogleAnalytics gaId={TRACKING.gaId} nonce={nonce} />}
+      {google && !tagsNow && <GoogleTagsOnConsent gaId={TRACKING.gaId} gtmId={TRACKING.gtmId} nonce={nonce} />}
       {/* After Dark's own host is night from edge to edge (the design kit's After Dark frame): app/ux/after-dark.css body.ad-host. */}
       <body className={adHost ? "ad-host" : undefined}>
         <I18nProvider locale={locale} messages={clientMessages(locale)}>

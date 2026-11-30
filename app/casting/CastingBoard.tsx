@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Avatar from "@/app/Avatar";
+import Avatar, { tapePoster } from "@/app/Avatar";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import VoteCast from "@/app/motion/VoteCast";
@@ -34,11 +34,16 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
           const mine = board.my_vote === a.character_id;
           return (
             <li key={a.character_id} className={`card casting-card${mine ? " is-voted" : ""}`}>
-              {/* Their audition tape (lib/audition-tape.ts), the portrait as its poster: nothing loads until it's played. */}
+              {/* Their audition tape (lib/audition-tape.ts), a small copy of the portrait as its poster (the original is
+                  1024px): nothing else loads until it's played. What they say shows under it, for anyone watching
+                  without sound or not at all. */}
               {a.tape_url && (
-                <video className="tape-video casting-tape" controls playsInline preload="none" poster={a.portrait ?? undefined} aria-label={t("{name}'s audition tape", { name: a.name })} data-track="casting-tape-play">
-                  <source src={a.tape_url} type="video/mp4" />
-                </video>
+                <>
+                  <video className="tape-video casting-tape" controls playsInline preload="none" poster={tapePoster(a.portrait)} aria-label={t("{name}'s audition tape", { name: a.name })} data-track="casting-tape-play">
+                    <source src={a.tape_url} type="video/mp4" />
+                  </video>
+                  {a.tape_line && <p className="small casting-tape-line">{`“${a.tape_line}”`}</p>}
+                </>
               )}
               <Link href={`/characters/${a.character_id}`} className="casting-face">
                 <Avatar seed={a.character_id} name={a.name} hue={a.hue} size={96} portraitSrc={a.portrait} decorative />

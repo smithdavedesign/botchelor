@@ -75,7 +75,8 @@ Usually nothing: the site runs. If it's going to be off for days:
 
 1. `launchctl list | grep -E "botchelor|repohq|localai|idea-market"`: each job loaded (a `-` status is fine for one
    that hasn't run yet; a non-zero number is its last exit code).
-2. **The backup:** the newest file in `~/backups/botchelor/` is from last night, about 1.2–1.3 GB. If not, run
+2. **The backup:** the newest file in `~/backups/botchelor/` is from last night, about 1.7 GB (2026-11-30;
+   it grows about 50 MB a day). If not, run
    `~/ai-stack/bin/db-backup botchelor`.
 3. **The monitor:** RepoHQ shows fresh health checks for botchelor.com and ad.botchelor.com.
 4. **Ollama** answers (`curl -s localhost:11434/api/tags`), then the crowd's next pass texts (its logs are in

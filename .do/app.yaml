@@ -156,6 +156,9 @@ jobs:
       sleep 45; done; fi; call ad.botchelor.com showcase-check; fi; exit $fail'
     instance_size_slug: apps-s-1vcpu-0.5gb
     instance_count: 1
+    # No alert rule here: DigitalOcean's app spec reference (checked 2026-11-30) lists none for a failed job run, only
+    # CPU, memory and restarts for a component. A failed run shows in the app's Activity, and backup-watch (ai-stack
+    # workers/backup-watch) posts the lobby's and daily job's failed steps in #team-agents each day.
     envs:
       # One day's daily job at another hour, "YYYY-MM-DD:HH" (UTC; later than 16 only: the day's parts count from 16:00,
       # lib/daily-parts.ts). That day the 16:20 run and the resume passes before the new hour are skipped, so a launch

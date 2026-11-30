@@ -275,6 +275,8 @@ export type VoteResult = { ok: true; character_id: string } | { ok: false; statu
  * A viewer's vote for one audition this season (a second vote moves it). Not for your own character. `from` says who
  * cast it: a signed-in account or a guest, and the hashed address it came from (lib/limits.ts visitorKey). Every vote
  * counts toward the cast; only an account's counts toward the casting prize, once an address (lib/casting-prize.ts).
+ * So only an account's vote keeps the address hash (a guest's would never be read), and lib/retention.ts
+ * pruneAddressHashes clears it once the season's prize no longer needs it.
  */
 export async function voteAudition(
   db: Db,
@@ -292,7 +294,7 @@ export async function voteAudition(
      on conflict (season_id, voter_id) do update
        set character_id = excluded.character_id, updated_at = now(),
            account = audition_votes.account or excluded.account, visitor_key = coalesce(audition_votes.visitor_key, excluded.visitor_key)`,
-    [season, voterId, characterId, from.account, from.visitorKey],
+    [season, voterId, characterId, from.account, from.account ? from.visitorKey : null],
   );
   return { ok: true, character_id: characterId };
 }
@@ -311,6 +313,8 @@ export type AuditionCard = {
   creator_name: string | null;
   /** Their newest audition tape, to play on the card; null when they have none. */
   tape_url: string | null;
+  /** What they say on it, shown under it on the card (the tape has no captions); null with no tape. */
+  tape_line: string | null;
   /** Their owner pasted where they posted the tape: with a tape and a shortlisting, that is what the prize asks for. */
   posted: boolean;
 };
@@ -324,10 +328,14 @@ export async function castingBoard(db: Db, viewerId: string | null, now: Date = 
             ${portraitPathSql("c")} as portrait,
             a.status, (select count(*)::int from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) as votes,
             ${AIRED_SQL("c")} as aired, cp.handle as creator_handle, cp.display_name as creator_name,
-            (select t.id from audition_tapes t where t.character_id = a.character_id and t.status = 'ready' order by t.ready_at desc nulls last, t.created_at desc limit 1) as tape_id,
+            tape.id as tape_id, tape.line as tape_line,
             a.post_url is not null as posted
        from cast_auditions a join characters c on c.id = a.character_id
        left join creator_profiles cp on cp.user_id = a.owner_id and not cp.hidden
+       left join lateral (
+         select t.id, t.line from audition_tapes t where t.character_id = a.character_id and t.status = 'ready'
+          order by t.ready_at desc nulls last, t.created_at desc limit 1
+       ) tape on true
       where a.season_id = $1 and a.status in ('open', 'approved') and c.visibility = 'public' and c.owner_id = a.owner_id
       order by votes desc, (a.status = 'approved') desc, a.created_at`,
     [season],

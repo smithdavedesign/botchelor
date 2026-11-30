@@ -94,7 +94,8 @@ push to main, on GitHub's free runners (the repo is public), with the whole proj
 both apps and restarts the single-instance show, so agents merge through `bz-merge-when-green.sh <pr> <head-sha>` (on
 the Mac, `~/.claude/botchelor-bin/`), which waits for all 8 required checks (typecheck, the 4 test shards, build, e2e, and `pg-races` from
 `pg-races.yml`: the race suite and a schema upgrade over seeded rows on a real Postgres)
-and then for the first 20 minutes of 01, 05, 09, 13, 17 or 21 UTC. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
+and then for HH:30–HH:45 UTC of 01, 05, 09, 13, 17 or 21 (since 2026-11-30; a deploy of about 9 minutes is live by
+about HH:55, clear of the :20 lobby job). `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
 Never a bare `gh pr merge`. A push to main that
 fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job), since it deploys anyway.
 
