@@ -78,6 +78,7 @@ import { companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
+import { soft } from "@/lib/soft";
 import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
 
@@ -88,7 +89,7 @@ export const dynamic = "force-dynamic";
  * The poster's address names the season, so a kept preview of "/" is fetched again when it changes.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(() => null);
+  const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(soft("home: season share card", null));
   return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", ...(card ? { image: card } : {}) });
 }
 
