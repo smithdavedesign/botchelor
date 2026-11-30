@@ -16,6 +16,8 @@ export type CrowdStats = {
   texts: number;
   dates_started: number;
   errors: number;
+  /** Bots refused a session this pass (initialize answered with none): they played on by agent_id (#2381). */
+  no_session: number;
 };
 export function runCrowdPass(opts: {
   transport: Transport;
