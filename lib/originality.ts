@@ -612,7 +612,11 @@ const jobsOnly = (rows: SheetDraft[]): SheetDraft[] => rows.map((r) => ({ extras
 export async function unusedJobs(db: Db, sheet: SheetDraft, n = 3, by: string | null = null): Promise<string[]> {
   // #1518: through the look-alike pass too, so each job dealt is one the save's word check would take on this sheet.
   const [{ rows }, pass] = await Promise.all([
-    db.query<{ occupation: string | null; bio: string | null }>(`select extras->>'occupation' as occupation, bio from characters`),
+    // Each distinct job once (2026-11-29: it read every character's bio). A bio is only read for its job (jobOf) when there's
+    // no occupation, so it rides along only then: an occupation with a letter or digit is never blank once trimmed.
+    db.query<{ occupation: string | null; bio: string | null }>(
+      `select distinct extras->>'occupation' as occupation, case when extras->>'occupation' ~ '[A-Za-z0-9]' then null else bio end as bio from characters`,
+    ),
     lookalikesWithRecent(db, sheet, null, 3),
   ]);
   return dealJobs(db, sheet, jobsOnly(rows.map((r) => ({ bio: r.bio ?? "", extras: { occupation: r.occupation ?? "" } }))), n, by, pass.fits);
