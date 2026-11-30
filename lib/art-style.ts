@@ -10,6 +10,8 @@
  * Pure data, no server imports: the builder, the companions browser and the API share it.
  */
 
+import { HOUSE_PORTRAIT_IDS, houseLookInAfterDarkOn } from "./house-portrait-ids";
+
 /**
  * The first three are the builder's style tiles (lib/looks.ts). The rest (David, 2026-11-18: "feel free to expand art
  * styles") came with the catalog of 5,000 house pictures, whose top styles reach past anime and 2.5D: an agent, the API
@@ -162,8 +164,17 @@ export const STYLE_WORDS: Record<ArtStyle, StyleWords> = {
  * adult features (DRAWN_ADULT_WORDS, in every editFinish). The first drawn one of `people` sets the style; "" when all
  * are photographed. The output check still asks its age question of every picture.
  */
-export function drawnStyleLine(people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
-  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+/** Someone in a picture, as After Dark's prompts read their style: their id (the house cast) and their looks. */
+type StyleSource = { id?: string; extras?: { looks?: { style?: string } | null } | null } | null | undefined;
+
+/**
+ * The style After Dark draws someone in: the house cast in their 2.5D house look (David, 2026-11-30: "Yes, 2.5D house
+ * look"), everyone else in their own style.
+ */
+export const promptStyleOf = (c: StyleSource): ArtStyle => (c?.id && houseLookInAfterDarkOn() && HOUSE_PORTRAIT_IDS.has(c.id) ? "semi_real" : artStyleOf(c));
+
+export function drawnStyleLine(people: readonly StyleSource[]): string {
+  const style = people.map((c) => promptStyleOf(c)).find(isDrawnStyle);
   return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not photographic, never a real-looking person.` : "";
 }
 
@@ -174,8 +185,8 @@ export function drawnStyleLine(people: readonly ({ extras?: { looks?: { style?: 
  * (Studio shoots, clips' keyframes, presence, fixes, baselines) is drawn the same way as their portrait. Unchanged for
  * photographed people. `people`: everyone in the picture; the first drawn one sets the style.
  */
-export function styledPrompt(prompt: string, people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
-  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+export function styledPrompt(prompt: string, people: readonly StyleSource[]): string {
+  const style = people.map((c) => promptStyleOf(c)).find(isDrawnStyle);
   if (!style) return prompt;
   const noun = STYLE_WORDS[style].noun;
   const an = /^[aeiou]/i.test(noun) ? "an" : "a";
@@ -187,7 +198,10 @@ export function styledPrompt(prompt: string, people: readonly ({ extras?: { look
     .replace(/\bA photograph\b/g, `${an.charAt(0).toUpperCase()}${an.slice(1)} ${noun}`)
     .replace(/\bphotographs\b/g, `${noun}s`)
     .replace(/\bphotograph\b/g, noun);
-  return out.includes("never a real-looking person") ? out : `${out.trimEnd()}${drawnStyleLine(people)}`;
+  if (out.includes("never a real-looking person")) return out;
+  // The style leads too: picture models weigh a prompt's opening words most.
+  const lead = `Style: ${STYLE_WORDS[style].medium.toLowerCase()}, drawn exactly like their reference picture: the same linework, shading, palette and face, so every picture of them looks the same.`;
+  return `${lead} ${out.trimEnd()}${drawnStyleLine(people)}`;
 }
 
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */
