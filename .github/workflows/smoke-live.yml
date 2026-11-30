@@ -1,24 +1,61 @@
-# The live site, read only, every 30 minutes (scripts/smoke-live.mjs): about fifteen GETs of real pages on both hosts.
+# The live site, read only, every 30 minutes (scripts/smoke-live.mjs): about fifteen GETs of real pages on both hosts and
+# three unsigned POSTs to the Stripe webhooks (each must refuse the missing signature: 500 means its secret is gone).
 # The deploy health checks only look at /api/health, so a deploy that breaks a page passed every check until this.
 # A failure opens (or comments on) the issue "Live smoke check failing", which GitHub emails to the owner; the next pass
 # closes it. Free: the repo is public, so Actions minutes cost nothing. Nothing is written to the site and no model runs.
+# It also runs after every push to main, once both apps report that commit from /api/health (`commit`; DigitalOcean's
+# deploy takes about six minutes): the wait job polls for at most 15 minutes, then the check runs anyway with a warning.
 name: Live smoke
 
 on:
   schedule:
     - cron: "7,37 * * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
 
+# Timer runs queue behind each other; a newer push cancels the older push's run (its deploy is superseded anyway).
 concurrency:
-  group: smoke-live
-  cancel-in-progress: false
+  group: smoke-live-${{ github.event_name == 'push' && 'push' || 'timer' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
   issues: write
 
 jobs:
+  wait-deploy:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    permissions:
+      contents: read
+    steps:
+      - name: Wait until both apps run this commit
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          deadline=$(( $(date +%s) + 15 * 60 ))
+          while :; do
+            ready=0
+            for host in botchelor.com ad.botchelor.com; do
+              live=$(curl -fsS --max-time 10 -A "botchelor-live-check/1.0 (smoke; deploy wait)" "https://$host/api/health" \
+                | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' || true)
+              case "$SHA" in "$live"*) [ -n "$live" ] && ready=$((ready + 1)) ;; esac
+              echo "$(date -u +%T) $host runs ${live:-unknown}"
+            done
+            [ "$ready" = 2 ] && { echo "both apps run $SHA"; exit 0; }
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::warning::$SHA wasn't live on both apps after 15 minutes; checking the site as it is"
+              exit 0
+            fi
+            sleep 30
+          done
+
   smoke:
+    needs: wait-deploy
+    # Runs after the wait on a push, and on its own (the wait skipped) for the timer and by hand.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
