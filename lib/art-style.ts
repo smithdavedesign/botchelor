@@ -4,9 +4,8 @@
  * looks builder's style step (lib/looks.ts). A character with no style, or one this file doesn't know, is realistic.
  *
  * Every picture of a character follows its style: the portrait, the recast, PG Studio, the identity views and the
- * face kit. After Dark only draws photographs, so both drawn styles stay out of it until the PRD's phase 8 gates are met
- * (notDrawnSql, lib/adult/characters.ts): a character made in a drawn style on purpose is never drawn as a real-looking
- * person (David, 2026-11-13).
+ * face kit, and After Dark too since 2026-11-30 (styledPrompt; drawn styles were kept out of it from 2026-11-13): a
+ * character made in a drawn style on purpose is never drawn as a real-looking person.
  *
  * Pure data, no server imports: the builder, the companions browser and the API share it.
  */
@@ -15,7 +14,7 @@
  * The first three are the builder's style tiles (lib/looks.ts). The rest (David, 2026-11-18: "feel free to expand art
  * styles") came with the catalog of 5,000 house pictures, whose top styles reach past anime and 2.5D: an agent, the API
  * and the house cast can pick them now; the builder shows them once their tiles are drawn. Every one but realistic is
- * drawn, so After Dark leaves them all out (notDrawnSql).
+ * drawn, and After Dark draws each in its own style (styledPrompt).
  */
 export const ART_STYLES = ["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel"] as const;
 /** The styles the builder has tiles for. */
@@ -49,17 +48,6 @@ export const artStyleOf = (c: { extras?: { looks?: { style?: string } | null } |
 /** Drawn rather than photographed: every style but realistic. */
 export const isDrawnStyle = (s: ArtStyle): s is DrawnStyle => s !== "realistic";
 
-/** A drawn style as a sentence names it: "drawn in anime", "drawn in 2.5D". */
-export const DRAWN_IN: Record<DrawnStyle, string> = {
-  anime: "anime",
-  semi_real: "2.5D",
-  oil_painting: "oil paint",
-  render_3d: "3D",
-  comic: "comic style",
-  ink: "ink",
-  pixel: "pixel art",
-};
-
 /** SQL on `alias`: the character's style, realistic when unset or unknown. */
 export const artStyleSql = (alias: string): string =>
   `(case when ${alias}.extras->'looks'->>'style' in (${DRAWN_STYLES.map((s) => `'${s}'`).join(", ")}) then ${alias}.extras->'looks'->>'style' else 'realistic' end)`;
@@ -71,9 +59,6 @@ export const artStyleSql = (alias: string): string =>
  * (lib/adult/media.ts showPortrait), until phase 8's gates let drawn styles in.
  */
 export const HOUSE_LOOK_VERSION = "house-look-a";
-
-/** SQL on `alias`: the character is photographed, not drawn, so After Dark may draw them. */
-export const notDrawnSql = (alias: string): string => `coalesce(${alias}.extras->'looks'->>'style', '') not in (${DRAWN_STYLES.map((s) => `'${s}'`).join(", ")})`;
 
 /**
  * The 2.5D house look, in words (look A of the pilot: the brief's style tokens). Every 2.5D picture carries them, so
