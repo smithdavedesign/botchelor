@@ -15,8 +15,9 @@ import { avatarGradientCss, avatarPalette, initials } from "@/lib/avatar";
 import { castJpeg, portraitJpeg, smallJpeg } from "@/lib/date-photo";
 import type { Db } from "@/lib/db";
 import { shortName } from "@/lib/names";
-import { liveSeasonFormat, loadSeasonPoster, type PosterFace, type SeasonPosterData } from "@/lib/season-page";
-import { seasonRef } from "@/lib/season-ref";
+import { liveSeasonFormat, loadSeasonPoster, seasonPageLiveOn, type PosterFace, type SeasonPosterData } from "@/lib/season-page";
+import { isMonthlySeason, seasonRef } from "@/lib/season-ref";
+import { seasonIdOf } from "@/lib/season-window";
 import { showSetPath } from "@/lib/show-sets";
 import { shotFile, shotsFor } from "@/lib/show-shots";
 
@@ -39,6 +40,19 @@ export const POSTER_ALT = "The season's poster: the lead, the suitors and when t
  */
 export function posterCard(path: string, phase: "preseason" | "season" | "finale") {
   return { url: `${path}/opengraph-image?phase=${phase}`, ...POSTER_FORMATS.og, alt: POSTER_ALT, type: "image/jpeg" };
+}
+
+/**
+ * The home page's link preview while a season with a lead is running (the link posted on launch day): that season's
+ * poster, at its season page's address, which names the season and its phase, so a site that kept the site's card for
+ * "/" fetches the poster when the season starts and the card again after. Null otherwise: the site's own card.
+ */
+export async function runningSeasonCard(db: Db, now: Date = new Date()): Promise<ReturnType<typeof posterCard> | null> {
+  if (!seasonPageLiveOn()) return null;
+  const id = seasonIdOf(now);
+  if (!isMonthlySeason(id)) return null;
+  const live = await liveSeasonFormat(db, id, now);
+  return live?.phase === "season" ? posterCard(seasonRef(id).path, live.phase) : null;
 }
 
 const PINK = "#ff4f8b";

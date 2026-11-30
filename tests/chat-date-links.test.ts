@@ -99,7 +99,7 @@ describe("the date a tag names (pure)", () => {
     expect(db).toContain("create index if not exists companion_messages_episode_idx on companion_messages (episode_id) where episode_id is not null;");
     expect(db).not.toMatch(/update companion_messages set episode_id/);
     // The hourly job fills old rows (app/api/jobs/lobby/route.ts), like the shown stages.
-    expect(readFileSync(join(process.cwd(), "app/api/jobs/lobby/route.ts"), "utf8")).toContain('await backfillMessageEpisodes(db).catch(failures.soft("message_episodes", null))');
+    expect(readFileSync(join(process.cwd(), "app/api/jobs/lobby/route.ts"), "utf8")).toContain('await step("message_episodes", () => backfillMessageEpisodes(db), null)');
   });
 });
 

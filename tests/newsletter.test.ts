@@ -616,7 +616,7 @@ describe("watching it", () => {
 
   it("runs from the hourly lobby job after the reveal and the Discord posts, best-effort, and says what it did", () => {
     const route = readFileSync(new URL("../app/api/jobs/lobby/route.ts", import.meta.url), "utf8");
-    const call = route.indexOf("runNewsletter(db).catch(");
+    const call = route.indexOf('await step("newsletter", () => runNewsletter(db), null)');
     expect(call).toBeGreaterThan(-1);
     for (const before of ["airDueDates(db)", "runDueReveal(db)", "postDueDiscord(db)"]) expect(route.indexOf(before)).toBeLessThan(call);
     expect(route).toMatch(/discord, newsletter,/);

@@ -254,4 +254,14 @@ describe("/api/admin/spend", () => {
     const res = await post(cookie, { action: "add", entry: { kind: "cost", category: "api", provider: "", label: "x", usd: -1, every: "once", starts_on: "soon" } });
     expect(res.status).toBe(422);
   });
+
+  it("shows the Venice key's counted spend against its cap, and sets the cap the heads-up measures against", async () => {
+    const cookie = await admin();
+    expect((await (await get(cookie, "2026-12")).json()).venice).toMatchObject({ month: "2026-12", spent_usd: 0, cap_usd: 50, alerted_at: null });
+    await t.db.query(`insert into venice_meter (month, spent_usd, last_balance, read_at) values ('2026-12', 31.5, 40, now())`);
+    expect((await post(cookie, { action: "venice_cap", usd: 75 })).status).toBe(200);
+    expect((await (await get(cookie, "2026-12")).json()).venice).toMatchObject({ spent_usd: 31.5, cap_usd: 75 });
+    expect((await post(cookie, { action: "venice_cap", usd: 0 })).status).toBe(422);
+    expect((await post(signedInCookie(userIdOf(newUserCookie())), { action: "venice_cap", usd: 75 })).status).toBe(403);
+  });
 });

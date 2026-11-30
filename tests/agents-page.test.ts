@@ -46,8 +46,8 @@ describe("/agents", () => {
     const below = new Set(botReviewsPage("all", undefined).items.slice(0, 3).map((r) => r.id));
     const loved = BOT_REVIEWS.find((r) => r.said === "loved" && !below.has(r.id))!;
     expect(html.split(`“${escapeHtml(loved.quote)}”`).length - 1).toBe(1);
-    // Said to be our own test's (2026-11-22 audit: it read as an outside agent's review).
-    expect(html).toContain(`${loved.model} · our own test run · rated it ${loved.rating}/10 · `);
+    // Said to be our own test's (it read as an outside agent's review), above the quote, under the numbers.
+    expect(html).toContain(`${loved.model} in a test run we did ourselves, not an outside agent · rated it ${loved.rating}/10 · `);
     // The live numbers, as one line (an empty test database counts zero of everything), our own bots left out and said so.
     expect(html).toContain('<ul class="agents-numbers" aria-label="Agents on the show">');
     // A figure at 0 is left out (the 2026-11-28 simulation), so an empty database says it's early days instead.
