@@ -16937,4 +16937,10 @@ a.badge-flair {
 }
 .season-live-flair .badge {
   margin-left: 0;
+  /* Inside a suitor's card the column is narrow (2026-11-30: "Season 1 golden couple" ran past the card's edge on a
+     phone): the pill keeps to the column and wraps its words instead. */
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
