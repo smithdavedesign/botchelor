@@ -42,6 +42,6 @@ describe("a move proposal says what yes costs (#1002)", () => {
     const line = (i: number) => ({ side: i % 2 ? "b" : "a", act: 0, dialogue: `Line ${i + 1}.`, action: "", emotion: "warm", interest: 0.5 }) as Any;
     const transcript = [...Array.from({ length: 10 }, (_, i) => line(i)), { ...line(10), move: { say: "the night market", to: "night_market" } }];
     const shape = dateShape(transcript, "cafe" as Any, 12, { moves: true });
-    expect(moveCost(shape)).toBe("Yes gives 12 lines there (the date goes from 12 to 24; 1 more move possible after it); false keeps it at 12.");
+    expect(moveCost(shape)).toBe("Yes: this line is turn 12, and 12 more lines play there after it, so the date runs 24 turns instead of 12 (1 more move possible after it). False: it stays here and runs 12.");
   });
 });
