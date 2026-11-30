@@ -122,6 +122,13 @@ function keptChoices(kept: ShootChoices | undefined, s: StudioState): ShootChoic
  * (restyle, recast, body reference, limits, strength), their gallery, where a picture can be made more of, made larger,
  * animated or shared, and the setups saved to run again. Every action answers with the Studio's state after it.
  */
+/** How much of an own-words box is used, once it's nearly full (a paste stops at the limit: this says why). */
+function WordsLeft({ value, max }: { value: string | undefined; max: number }) {
+  const n = value?.length ?? 0;
+  if (n < max * 0.8) return null;
+  return <span className={`small ${n >= max ? "error" : "muted"} ad-studio-words-left`} aria-live="polite">{n >= max ? `${max} of ${max} characters: the most it takes` : `${n} of ${max} characters`}</span>;
+}
+
 export default function Studio({ initial, admin = false }: { initial: StudioState; admin?: boolean }) {
   const [s, setS] = useState(initial);
   // The creator suite (2026-10-26): pictures picked to export together, and the export open for them.
@@ -726,6 +733,7 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
                 </div>
                 {/* Guide the clip (David, 2026-10-24): what should happen, what they say, and the lines around the moment. */}
                 <textarea className="ad-studio-custom" aria-label="What should happen in the clip (optional)" rows={2} maxLength={CUSTOM_MAX} value={anim.guide ?? ""} placeholder="Guide it — what should actually happen (optional, leads the clip)" disabled={Boolean(busy)} onChange={(e) => setAnimating({ ...anim, guide: e.target.value || undefined })} />
+                <WordsLeft value={anim.guide} max={CUSTOM_MAX} />
                 <input className="ad-studio-own" type="text" aria-label="What they say in the clip (optional)" maxLength={DIALOG_MAX} value={anim.dialog ?? ""} placeholder="Dialog — what they say (optional)" disabled={Boolean(busy)} onChange={(e) => setAnimating({ ...anim, dialog: e.target.value || undefined })} />
                 <textarea className="ad-studio-custom" aria-label="The lines around this moment (optional)" rows={2} maxLength={TRANSCRIPT_MAX} value={anim.transcript ?? ""} placeholder="Transcript — the lines around this moment, for the mood (optional; a date already has one)" disabled={Boolean(busy)} onChange={(e) => setAnimating({ ...anim, transcript: e.target.value || undefined })} />
                 <button
@@ -1006,6 +1014,7 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
               disabled={Boolean(busy)}
               onChange={(e) => setCustom(e.target.value)}
             />
+            <WordsLeft value={choices.custom} max={CUSTOM_MAX} />
             {s.my_prompts.length > 0 && (
               <p className="create-ideas ad-my-prompts">
                 <span className="muted small">✨ Your prompts:</span>
@@ -1236,6 +1245,7 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
                   Your own words <span className="muted small">— this leads the picture, so it does the exact scene</span>
                 </legend>
                 <textarea className="ad-studio-custom" aria-label="Your own words for the picture of the two of them" rows={2} maxLength={CUSTOM_MAX} value={pairPick.custom ?? ""} placeholder="Describe exactly what the two of them are doing, in your words. It comes first in the prompt." disabled={Boolean(busy)} onChange={(e) => setPairPick((x) => ({ ...x, custom: e.target.value || undefined }))} />
+                <WordsLeft value={pairPick.custom} max={CUSTOM_MAX} />
                 <input className="ad-studio-own" type="text" aria-label="Dialog for a speech bubble (optional)" maxLength={DIALOG_MAX} value={pairPick.dialog ?? ""} placeholder="Dialog — a short line for a speech bubble (optional; how it reads depends on the model)" disabled={Boolean(busy)} onChange={(e) => setPairPick((x) => ({ ...x, dialog: e.target.value || undefined }))} />
               </fieldset>
               {pairPick.reference && (

@@ -5114,3 +5114,8 @@ button.ad-si-pick.on {
 .ad-studio-head .ad-cast-switch {
   margin-left: auto;
 }
+/* Under an own-words box once it's nearly full (Studio.tsx WordsLeft): a paste that stops at the limit says why. */
+.ad-studio-words-left {
+  display: block;
+  margin-top: var(--space-1);
+}
