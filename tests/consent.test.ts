@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { analyticsConsent, consentDefaultScript, consentRequired } from "@/lib/consent";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import GoogleTagsOnConsent from "@/app/GoogleTagsOnConsent";
+import { analyticsConsent, CONSENT_EVENT, consentDefaultScript, consentRequired, googleTagsTiming, saveConsent, startGrantedConsent } from "@/lib/consent";
 
 describe("analytics cookie consent", () => {
   it("asks in the EEA, the UK and Switzerland, and when the country is unknown", () => {
@@ -25,5 +28,48 @@ describe("analytics cookie consent", () => {
     expect(denied).toContain('"analytics_storage":"denied"');
     expect(denied).toContain('"ad_storage":"denied"');
     expect(consentDefaultScript(true)).toContain('"analytics_storage":"granted"');
+  });
+});
+
+describe("Google tags in consent regions (basic consent mode)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("load with the page outside consent regions, whatever the stored choice (consent mode keeps them cookieless)", () => {
+    expect(googleTagsTiming(undefined, "US")).toBe("now");
+    expect(googleTagsTiming("denied", "US")).toBe("now");
+    expect(googleTagsTiming("granted", "US")).toBe("now");
+  });
+
+  it("in the EEA, the UK, Switzerland or an unknown country, load only once allowed", () => {
+    for (const c of ["DE", "GB", "CH", null]) {
+      expect(googleTagsTiming(undefined, c)).toBe("after_grant");
+      expect(googleTagsTiming("denied", c)).toBe("after_grant");
+      expect(googleTagsTiming("junk", c)).toBe("after_grant");
+      expect(googleTagsTiming("granted", c)).toBe("now");
+    }
+  });
+
+  it("the waiting tags render nothing on the server, before any choice", () => {
+    expect(renderToStaticMarkup(createElement(GoogleTagsOnConsent, { gaId: "G-TEST123", gtmId: "GTM-TEST1" }))).toBe("");
+  });
+
+  it("a grant tells the waiting tags, and their dataLayer starts granted (ads still denied)", () => {
+    const events: Event[] = [];
+    const doc = { cookie: "" };
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", { dispatchEvent: (e: Event) => events.push(e) });
+    saveConsent(true);
+    expect(doc.cookie).toContain("bz_consent=granted");
+    expect(events.map((e) => [e.type, (e as CustomEvent).detail])).toEqual([[CONSENT_EVENT, { granted: true }]]);
+    saveConsent(false);
+    expect((events[1] as CustomEvent).detail).toEqual({ granted: false });
+
+    const w = {} as { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void };
+    startGrantedConsent(w as unknown as Window);
+    expect(typeof w.gtag).toBe("function");
+    const [first] = w.dataLayer as ArrayLike<unknown>[];
+    expect(Array.from(first)).toEqual(["consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" }]);
   });
 });
