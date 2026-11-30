@@ -133,7 +133,7 @@ export async function reviewReports(db: Db, episodeId: string, decision: ReviewD
   // Cleared or removed, the date's place in the relationship graph's public layer may have changed.
   if (rows.length) {
     await refreshEpisodePair(db, episodeId).catch(() => {});
-    invalidateGraph(); // the Constellation counts the same dates (lib/graph-cache.ts)
+    invalidateGraph({ soft: decision === "cleared" }); // the Constellation counts the same dates (lib/graph-cache.ts); a removal leaves at once
   }
   return rows.length;
 }

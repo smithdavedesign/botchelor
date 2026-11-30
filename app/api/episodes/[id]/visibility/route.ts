@@ -59,7 +59,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   }
   // The relationship graph's public layer counts only public dates.
   await refreshEpisodePair(db, id).catch(() => {});
-  invalidateGraph(); // and so does the Constellation, at once (lib/graph-cache.ts)
+  // And so does the Constellation (lib/graph-cache.ts): off it at once; a date made public shows on the next refresh.
+  invalidateGraph({ soft: visibility === "public" });
   // The stored memory (and the public arc it shows) counts aired public dates: taking one offline takes it out.
   const pair = (await db.query<{ a: string; b: string }>(`select character_a as a, character_b as b from episodes where id = $1`, [id])).rows[0];
   if (pair) await Promise.all([updateCharacterMemory(db, pair.a), updateCharacterMemory(db, pair.b)]).catch(() => {});
