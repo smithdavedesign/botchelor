@@ -186,8 +186,11 @@ date, then a disaster) and the rest didn't click; of 6 going steady, 3 are offic
   page is in the sitemap, so crawlers hit it. Anything that can take something off the public sky drops the cache at
   once (`invalidateGraph`): a character's edit, visibility or deletion, a date's visibility, a report, a moderation
   decision, an admin removal or a deleted account. Anything else (a date airing, an agent deleting over MCP) shows
-  within the minute: an entry older than that is rebuilt rather than served. It reads only the public layer's columns
-  and one JSON path of each public date's setup, never a pair's stored detail.
+  within the minute: an entry older than that is rebuilt rather than served. A change that only adds or puts something
+  back (a date made public or aired, a report cleared, a claimed account) calls `invalidateGraph({ soft: true })`: the
+  old sky serves while one rebuild runs. Visits that miss together wait on one build, and a sky past 2 MB (kept
+  gzipped) is unpacked once per build, not per visit. It reads only the public layer's columns and one JSON path of
+  each public date's setup, never a pair's stored detail.
 
   **Each line says where its pair stands** (2026-11-20, [the social network](PRDs/social-network.md) Phase 1). Every
   edge carries `stage_id`, the shown stage's id next to its label (null while masked), and the sky draws it as one of

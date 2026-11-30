@@ -67,14 +67,54 @@ export function unpackSky(stamped: Stamped<GraphData | PackedSky>): Stamped<Grap
   return "gz" in d ? { at: stamped.at, data: JSON.parse(gunzipSync(Buffer.from(d.gz, "base64")).toString("utf8")) as GraphData } : (stamped as Stamped<GraphData>);
 }
 
+/**
+ * The build behind both ways to the sky (the data cache's refresh and a visit that can't use the entry it got): one at
+ * a time per database, so the visits that miss together (after invalidateGraph, a restart, a stale entry) wait on one
+ * build of ~1.8 s instead of each running their own. A hard invalidate moves `skyGeneration` on, so a build that was on
+ * its way when something left the sky is never shared with anyone asking after it, nor kept.
+ */
+let skyGeneration = 0;
+const skyBuilds = new WeakMap<object, { gen: number; flight: Promise<Stamped<GraphData>> }>();
+
+function buildSky(db: Db): Promise<Stamped<GraphData>> {
+  const going = skyBuilds.get(db);
+  if (going && going.gen === skyGeneration) return going.flight;
+  const gen = skyGeneration;
+  const flight = (async () => ({ at: Date.now(), data: await constellation(db) }))();
+  skyBuilds.set(db, { gen, flight });
+  const done = () => {
+    if (skyBuilds.get(db)?.flight === flight) skyBuilds.delete(db);
+  };
+  flight.then(done, done);
+  return flight;
+}
+
+/**
+ * The sky as it was last unpacked, by the build time of the entry it came from: a packed entry (past 2 MB) is gunzipped
+ * and parsed once per build, not once per visit. And `refreshed`: a build made because the entry was past
+ * GRAPH_STALE_SECONDS, served in place of that same old entry until the data cache has a newer one, so the next visits
+ * don't each build again. Both go on a hard invalidate. The sky handed out this way is the same object for every
+ * caller: they only read it (lib/graph.ts firstSky and groupSky, app/graph/teaser.ts, copy before they sort).
+ */
+let unpacked: { at: number; sky: Stamped<GraphData> } | null = null;
+let refreshed: { forAt: number; gen: number; sky: Stamped<GraphData> } | null = null;
+
 // v3: edges carry stage_id (the sky's line styles), so an entry built before it is never served. A packed entry is a
 // new shape beside the old one (unpackSky tells them apart), so it needs no new version.
 const cachedSkyEntry = unstable_cache(
-  async (): Promise<Stamped<GraphData | PackedSky>> => packSky({ at: Date.now(), data: await constellation(await getDb()) }),
+  async (): Promise<Stamped<GraphData | PackedSky>> => packSky(await buildSky(await getDb())),
   ["constellation", "v3"],
   { revalidate: GRAPH_TTL_SECONDS, tags: [GRAPH_TAG] },
 );
-const cachedSky = async (): Promise<Stamped<GraphData>> => unpackSky(await cachedSkyEntry());
+const cachedSky = async (): Promise<Stamped<GraphData>> => {
+  const entry = await cachedSkyEntry();
+  if (refreshed && refreshed.gen === skyGeneration && refreshed.forAt === entry.at) return refreshed.sky;
+  if (!("gz" in entry.data)) return entry as Stamped<GraphData>;
+  if (unpacked?.at === entry.at) return unpacked.sky;
+  const sky = unpackSky(entry);
+  unpacked = { at: entry.at, sky };
+  return sky;
+};
 const cachedPair = unstable_cache(
   async (lo: string, hi: string): Promise<Stamped<PairTimeline | null>> => ({ at: Date.now(), data: await pairTimeline(await getDb(), lo, hi) }),
   ["constellation-pair", "v1"],
@@ -101,7 +141,19 @@ async function withinWindow<T>(read: () => Promise<Stamped<T>>, build: () => Pro
 
 /** The public constellation, at most GRAPH_STALE_SECONDS old (GRAPH_TTL_SECONDS once anyone's visited). */
 export async function cachedConstellation(db?: Db): Promise<GraphData> {
-  return withinWindow(cachedSky, async () => constellation(db ?? (await getDb())));
+  let staleAt: number | null = null;
+  const read = async () => {
+    const hit = await cachedSky();
+    staleAt = hit.at;
+    return hit;
+  };
+  return withinWindow(read, async () => {
+    const gen = skyGeneration;
+    const sky = await buildSky(db ?? (await getDb()));
+    // Past the stale cap: what this visit built stands in for that old entry, for the visits after it too.
+    if (staleAt !== null && gen === skyGeneration) refreshed = { forAt: staleAt, gen, sky };
+    return sky.data;
+  });
 }
 
 /**
@@ -119,14 +171,21 @@ export async function cachedPairTimeline(a: string, b: string, db?: Db): Promise
 }
 
 /**
- * Drop the cached constellation now (the next visit rebuilds it), and the signed-out pages' shared copies with it
- * (lib/shared-cache.ts): whatever takes something off the public sky takes it off those too. Safe anywhere: outside a
- * request there's nothing to drop.
+ * Drop the cached constellation now (the next visit rebuilds it, one build for everyone waiting), and the signed-out
+ * pages' shared copies with it (lib/shared-cache.ts, a hard clear): whatever takes something off the public sky takes it
+ * off those too, and nothing from before is served again. `soft` is for a change that only adds or puts something back
+ * (a date aired, a report cleared): the next visit still gets the old sky while one rebuild runs, and the shared copies
+ * refresh the same way. Safe anywhere: outside a request there's nothing to drop.
  */
-export function invalidateGraph(): void {
-  clearSharedCache();
+export function invalidateGraph({ soft = false }: { soft?: boolean } = {}): void {
+  clearSharedCache({ hard: !soft });
+  if (!soft) {
+    skyGeneration++;
+    unpacked = null;
+    refreshed = null;
+  }
   try {
-    revalidateTag(GRAPH_TAG, { expire: 0 });
+    revalidateTag(GRAPH_TAG, soft ? "max" : { expire: 0 });
   } catch {
     /* not in a route handler or server action (tests, scripts, a render): no cache to drop */
   }
