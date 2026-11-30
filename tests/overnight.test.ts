@@ -499,7 +499,7 @@ describe("booking: two house characters (the lobby job)", () => {
 
   it("the lobby job is where it runs", () => {
     const job = source("app/api/jobs/lobby/route.ts");
-    expect(job).toContain("await bookHouseOvernight(db)");
+    expect(job).toContain('await step("overnight", () => bookHouseOvernight(db), null)');
     expect(job.indexOf("bookHouseOvernight(db)")).toBeLessThan(job.indexOf("refreshLobby(db, new Date(), { ensureFresh: true })"));
   });
 });

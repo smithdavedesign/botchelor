@@ -28,6 +28,7 @@ export default function SpendPanel() {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [cap, setCap] = useState("");
 
   const load = useCallback(async (m: string) => {
     const res = await fetch(`/api/admin/spend?month=${m}`).catch(() => null);
@@ -199,6 +200,37 @@ export default function SpendPanel() {
           </table>
         </div>
         )}
+      </section>
+
+      {/* The Venice key's monthly limit (lib/venice-meter.ts): counted from the balance's drops each hour, so #team-agents
+          hears before the key stops (2026-11-29: it hit its limit with no warning). */}
+      <section className="card" data-venice-cap>
+        <h2>Venice&apos;s monthly limit</h2>
+        <p>
+          {usd(view.venice.spent_usd)} spent in {monthName(month)} of the {usd(view.venice.cap_usd)} cap
+          {view.venice.alerted_at ? `; #team-agents was told on ${view.venice.alerted_at.slice(0, 10)}` : ""}.
+        </p>
+        <p className="muted small">
+          Counted from the account balance&apos;s drops between hourly readings (a rise is a top-up), so it runs a little high if another key spends.
+          #team-agents hears once a month at 80%. Keep this cap the same as the key&apos;s own limit at Venice.
+        </p>
+        <form
+          className="spend-cap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(cap);
+            if (!Number.isFinite(n) || n < 1) return setNote("The cap needs to be a number of dollars, 1 or more.");
+            void post({ action: "venice_cap", usd: n }, () => `Venice's cap is ${usd(n)} a month.`).then((ok) => ok && setCap(""));
+          }}
+        >
+          <label>
+            Cap (USD a month)
+            <input type="number" min={1} step="1" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={String(view.venice.cap_usd)} />
+          </label>{" "}
+          <button type="submit" className="secondary" disabled={busy || !cap}>
+            Save
+          </button>
+        </form>
       </section>
 
       <section className="card">

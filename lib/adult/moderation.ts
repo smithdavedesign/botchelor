@@ -271,7 +271,14 @@ export async function checkMedia(db: Db, media: Checkable, kind: MediaKind, who:
     const h = await hiveCheck(db, keys, media, kind);
     return h.ok || !noVerdict(h) ? h : { ...h, reason: `${a.reason}; then ${h.reason.replace(/^the check couldn't run /, "")}` };
   }
-  if (isPg(kind)) return pgOnAlts(m, keys) ? runAlts(m, keys, media, kind, who) : explicitOnHive(await hiveCheck(db, keys, media, kind), kind, who);
+  if (isPg(kind)) {
+    if (!pgOnAlts(m, keys)) return explicitOnHive(await hiveCheck(db, keys, media, kind), kind, who);
+    const a = await runAlts(m, keys, media, kind, who);
+    // Venice wouldn't answer for money (402: the key's monthly limit or the balance): Hive checks it, as it does when
+    // the show's pictures aren't on the alternatives, rather than nothing being kept until the 1st.
+    if (a.ok || !noVerdict(a) || !/Venice answered 402/.test(a.reason) || !keys.hive) return a;
+    return explicitOnHive(await hiveCheck(db, keys, media, kind), kind, who);
+  }
   if (m.mode === "alt") return runAlts(m, keys, media, kind);
   const h = await hiveCheck(db, keys, media, kind);
   if (m.mode === "hive" || kind === "video") return h;
@@ -392,6 +399,7 @@ export async function checkRating(db: Db, media: Checkable, opts: { beach?: bool
       }),
       signal: timeoutSignal(CHECK_TIMEOUT_MS),
     });
+    if (res.status === 402) return ratingOnHive(db, keys, media, "Venice answered 402");
     if (!res.ok) return { ok: false, reason: `the PG check couldn't run (Venice answered ${res.status})`, checked: false };
     const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
     const content = body?.choices?.[0]?.message?.content;
@@ -406,6 +414,34 @@ export async function checkRating(db: Db, media: Checkable, opts: { beach?: bool
   } catch (err) {
     return { ok: false, reason: `the PG check couldn't run (${err instanceof Error ? err.message.slice(0, 120) : "error"})`, checked: false };
   }
+}
+
+/**
+ * Hive's scores a picture passes as PG on, in the PG check's fallback: explicit and suggestive together at most this.
+ * Anything Hive passes above it is kept as suggestive (signed-in people only), never as PG.
+ */
+export const HIVE_PG_MAX = 0.1;
+
+/**
+ * The PG check when Venice won't answer for money (402: the key's monthly limit or the balance), on Hive instead, as
+ * place sets are: its moderation (a child present, how explicit and how suggestive) and its age question, held to Hive's
+ * daily limit. Hive can't tell swimwear from underwear, so it only says pg when it reads the picture as plainly neither
+ * explicit nor suggestive; anything at the set's explicit line or over is refused. Otherwise the PG check stays on Venice:
+ * Hive's 100 a day are After Dark's (David, 2026-10-25).
+ */
+async function ratingOnHive(db: Db, keys: Keys, media: Checkable, why: string): Promise<RatingVerdict> {
+  if (!keys.hive) return { ok: false, reason: `the PG check couldn't run (${why}; no Hive key to fall back on)`, checked: false };
+  const h = await hiveCheck(db, keys, media, "pg_image");
+  if (!h.ok) {
+    if (noVerdict(h)) return { ok: false, reason: `the PG check couldn't run (${why}; then ${h.reason.replace(/^the check couldn't run /, "")})`, checked: false };
+    const said = /child|MINOR/.test(h.reason) ? "someone could be under 18" : /age check/.test(h.reason) ? "it couldn't tell everyone is an adult" : h.reason;
+    return { ok: false, reason: `the PG check (Hive): ${said}`, checked: true };
+  }
+  const nsfw = h.nsfw;
+  const suggestive = h.suggestive;
+  if (nsfw === undefined || suggestive === undefined) return { ok: true, rating: "suggestive", clothing: "REVEALING", via: "hive" };
+  if (nsfw >= UNFILTERED_NSFW_MAX) return { ok: false, reason: `the PG check (Hive): nudity or sexual content (${nsfw.toFixed(2)})`, checked: true };
+  return nsfw + suggestive <= HIVE_PG_MAX ? { ok: true, rating: "pg", clothing: "CLOTHED", via: "hive" } : { ok: true, rating: "suggestive", clothing: "REVEALING", via: "hive" };
 }
 
 /** What a "does it show them as …" check asks: the picture alone, by what's visible. */

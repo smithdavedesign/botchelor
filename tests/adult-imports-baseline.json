@@ -285,5 +285,8 @@
     "replicate",
     "request-log",
     "settings"
+  ],
+  "lib/venice-meter.ts": [
+    "settings"
   ]
 }

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkRating, ratingFromLabels, setModerationFetchForTests, VENICE_CHAT } from "@/lib/adult/moderation";
+import { HIVE_MODERATION, HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";
+import { checkMedia, checkRating, ratingFromLabels, setModerationFetchForTests, VENICE_CHAT } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { checkPgPictureText } from "@/lib/safety";
 import { startTestDb } from "./helpers";
@@ -57,6 +58,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   setModerationFetchForTests(null);
+  setCheckFetchForTests(null);
 });
 
 const PIC = { base64: Buffer.from([137, 80, 78, 71]).toString("base64"), mime: "image/png" };
@@ -88,5 +90,58 @@ describe("checkRating", () => {
     expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: false });
     replying({ choices: [{ message: { content: "sure, looks fine" } }] });
     expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: false });
+  });
+});
+
+// 2026-11-29: the Venice key hit its monthly limit and answered every call 402, so every PG picture (PG Studio, portraits,
+// uploads, audition tapes) was refused until the 1st. A 402 now falls back to Hive, as place sets are checked.
+describe("when Venice won't answer for money (402)", () => {
+  const scores = (nsfw: number, suggestive: number, child = 0.01) => ({
+    output: [{ classes: [{ class: "yes_child_present", value: child }, { class: "no_child_present", value: 1 - child }, { class: "general_nsfw", value: nsfw }, { class: "general_suggestive", value: suggestive }] }],
+  });
+  const vlm = (answer: string) => ({ choices: [{ message: { role: "assistant", content: JSON.stringify({ answer }) } }] });
+  /** Hive answers with these scores and this age answer; what it was asked is kept. */
+  const hive = (mod: unknown, age = "ADULTS") => {
+    const asked: string[] = [];
+    setCheckFetchForTests(async (input: RequestInfo | URL) => {
+      asked.push(String(input));
+      return Response.json(String(input) === HIVE_VLM ? vlm(age) : mod);
+    });
+    return asked;
+  };
+
+  it("checks on Hive: pg only when it reads plainly neither explicit nor suggestive, suggestive above that, refused when explicit or a minor", async () => {
+    await saveAdultSettings(t.db, { venice_key: "placeholder-venice", hive_key: "placeholder-hive" });
+    replying({}, 402);
+    const asked = hive(scores(0.01, 0.03));
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: true, rating: "pg", via: "hive" });
+    expect(asked).toEqual([HIVE_MODERATION, HIVE_VLM]);
+    hive(scores(0.05, 0.6));
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: true, rating: "suggestive", via: "hive" });
+    hive(scores(0.9, 0.05));
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: true });
+    hive(scores(0.01, 0.01, 0.6));
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: true, reason: expect.stringContaining("under 18") });
+    hive(scores(0.01, 0.01), "UNSURE");
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: true });
+  });
+
+  it("still fails closed with no Hive key, and other Venice errors don't go to Hive", async () => {
+    await saveAdultSettings(t.db, { venice_key: "placeholder-venice" });
+    replying({}, 402);
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: false, reason: expect.stringContaining("402") });
+    await saveAdultSettings(t.db, { hive_key: "placeholder-hive" });
+    const asked = hive(scores(0.01, 0.01));
+    replying({}, 500);
+    expect(await checkRating(t.db, PIC)).toMatchObject({ ok: false, checked: false });
+    expect(asked).toEqual([]);
+  });
+
+  it("the show's own pictures checked by the alternatives go to Hive too", async () => {
+    await saveAdultSettings(t.db, { venice_key: "placeholder-venice", hive_key: "placeholder-hive" });
+    replying({}, 402);
+    const asked = hive(scores(0.01, 0.01));
+    expect(await checkMedia(t.db, PIC, "pg_image")).toMatchObject({ ok: true });
+    expect(asked).toContain(HIVE_MODERATION);
   });
 });

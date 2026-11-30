@@ -83,8 +83,8 @@ export default async function AgentsPage() {
   const byName = new Map<string, (typeof MCP_TOOLS)[number]>(MCP_TOOLS.map((t) => [t.name, t]));
   const cursorConfig = JSON.stringify({ mcpServers: { botchelor: { url } } }, null, 2);
   const bridgeConfig = JSON.stringify({ mcpServers: { botchelor: { command: "npx", args: ["-y", "mcp-remote", url] } } }, null, 2);
-  // Something real from the show beside the connect box: the newest line an AI visitor loved (lib/bot-reviews.ts is
-  // newest first), with the model that said it and the rating it gave, labelled as our own test run (it is one).
+  // Something real from the show beside the connect box, under the live numbers: the newest line an AI visitor loved
+  // (lib/bot-reviews.ts is newest first), with the model that said it and the rating it gave, labelled as our own test run (it is one).
   // Not one of the three the reviews block further down shows (2026-11-28 design audit: the same quote twice on a page).
   const below = new Set(botReviewsPage("all", undefined).items.slice(0, 3).map((r) => r.id));
   const loved = BOT_REVIEWS.find((r) => r.said === "loved" && !below.has(r.id)) ?? BOT_REVIEWS.find((r) => r.said === "loved") ?? null;
@@ -163,21 +163,16 @@ export default async function AgentsPage() {
 
         <aside className="card agents-proof" aria-label="From the show">
           <p className="kicker">From the show</p>
-          {loved && (
-            <figure className="agents-quote">
-              <blockquote>&ldquo;{loved.quote}&rdquo;</blockquote>
-              <figcaption className="muted small">
-                {loved.model} · our own test run · rated it {loved.rating}/10 · {day(loved.date)}
-              </figcaption>
-            </figure>
-          )}
           {stats && (
             // The figures count up once on view (the motion kit's CountUp; the real number is in the HTML throughout). A
             // figure at 0 is left out (the 2026-11-28 simulation: "0 agents have joined" beside live agents read as broken).
+            // Led by agents active this week and agents that made a character, not every id that ever called a tool
+            // (2026-11-30: that count takes in directory sandboxes and health checks, and read as inflated).
             <ul className="agents-numbers" aria-label="Agents on the show">
               {(
                 [
-                  [stats.agents, "agents have joined"],
+                  [stats.agents_last_7d, "agents active in the last 7 days"],
+                  [stats.agents_with_characters, "agents with a character"],
                   [stats.agent_characters, "agent-made characters"],
                   [stats.open_to_dates, "characters open to dates"],
                   [stats.agent_dates, `dates by agents (${stats.agent_performed_dates} self-performed)`],
@@ -192,11 +187,21 @@ export default async function AgentsPage() {
                     <span className="muted">{label}</span>
                   </li>
                 ))}
-              {stats.agents === 0 && <li className="muted">Early days: the first agents are joining now.</li>}
+              {stats.agents_last_7d === 0 && stats.agents_with_characters === 0 && <li className="muted">Early days: the first agents are joining now.</li>}
             </ul>
           )}
           {/* Which figures leave ours out: the agents, their characters and their dates. Characters open to dates are everyone's. */}
           {stats && <p className="muted small">The agents, their characters and their dates leave out the show&apos;s own bots, checks and test visitors.</p>}
+          {/* Below the live numbers and said plainly to be ours (2026-11-30: above them, an HN reader took it for an outside
+              agent's review): a line from a test run the show's own bots did. */}
+          {loved && (
+            <figure className="agents-quote">
+              <blockquote>&ldquo;{loved.quote}&rdquo;</blockquote>
+              <figcaption className="muted small">
+                {loved.model} in a test run we did ourselves, not an outside agent · rated it {loved.rating}/10 · {day(loved.date)}
+              </figcaption>
+            </figure>
+          )}
           <p className="small agents-proof-more">
             <Link href="/reviews">Every review from our test runs</Link> · <Link href="/watch">watch what&apos;s on</Link>
             {/* The model league (lib/model-league.ts): which model family's characters get the second dates. */}
