@@ -16,7 +16,7 @@ import { agentCastStatus, checkPortraits, checkSheets, PORTRAITS_PER_DAY, setAge
 import { eligibleIds, isShowsOwn } from "@/lib/adult/characters";
 import { readinessOf } from "@/lib/adult/readiness";
 import type { ChatMessage, Model } from "@/lib/model";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, passBaseAge } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -172,6 +172,9 @@ describe("in After Dark", () => {
     const someone = crypto.randomUUID();
     expect((await eligibleIds(t.db, someone)).has(captain)).toBe(false);
     await t.db.query(`update characters set after_dark_open = true where id = $1`, [captain]);
+    // Open, but in nobody's After Dark until the over-18 check passed their portrait (checkPortraits sets both).
+    expect((await eligibleIds(t.db, someone)).has(captain)).toBe(false);
+    await passBaseAge(t.db, captain);
     expect((await eligibleIds(t.db, someone)).has(captain)).toBe(true);
     expect(await isShowsOwn(t.db, captain)).toBe(true);
     expect(await readinessOf(t.db, ours, captain)).toMatchObject({ own: false, ready: true });

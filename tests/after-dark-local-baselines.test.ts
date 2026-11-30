@@ -8,7 +8,7 @@ import { HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";
 import { faceReferenceId } from "@/lib/adult/steering";
 import { claimAdmin } from "@/lib/admins";
 import { sessionCookies } from "@/lib/http";
-import { BASE_URL, newUserCookie, startTestDb, userIdOf } from "./helpers";
+import { BASE_URL, newUserCookie, startTestDb, userIdOf, passBaseAge } from "./helpers";
 
 // An agent-cast character's After Dark baseline drawn free on the admin's Mac (David, 2026-11-12) and sent up as bytes:
 // kept only through the same checks as a baseline from the portrait, read as nude, and every viewer's default face.
@@ -69,6 +69,8 @@ async function castMember(owner: string, open = true): Promise<string> {
      values ($1, $2, 'portrait', 'generated', 'test-model', 'https://files.example/p.webp', 'approved', 'pg')`,
     [`asset-${id}`, id],
   );
+  // Opened by the agent cast's checks, which pass the portrait's over-18 check too (lib/adult/agent-cast.ts checkPortraits).
+  if (open) await passBaseAge(t.db, id);
   return id;
 }
 const send = (cookie: string | null, q: Record<string, string>, body: Uint8Array = PNG, type = "image/png") =>

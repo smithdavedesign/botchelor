@@ -50,7 +50,7 @@ import { STAGES } from "@/lib/relationship-stages";
 import { checkFamilyTalk } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { clearSharedCache } from "@/lib/shared-cache";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, switchInPassed } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -135,7 +135,7 @@ const optIn = (thread: string, user: string, characterId: string, extra: { muted
 async function entitle(user: string, switchIn: string[] = [], provider = "beta") {
   await t.db.query(`insert into adult_entitlements (user_id, subscription_status, age_verified_at, provider, period_end) values ($1, 'active', now(), $2, now() + interval '30 days')`, [user, provider]);
   await t.db.query(`insert into adult_viewer_places (user_id, mode, country, region, seen_at) values ($1, 'open', 'CA', 'ON', now())`, [user]);
-  for (const c of switchIn) await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [user, c]);
+  for (const c of switchIn) await switchInPassed(t.db, user, c);
 }
 const texts = async (thread: string) =>
   (await t.db.query<{ text: string; action: string; role: string; via: string; media_url: string | null }>(`select text, action, role, via, media_url from companion_messages where thread_id = $1 order by created_at, id`, [thread])).rows;

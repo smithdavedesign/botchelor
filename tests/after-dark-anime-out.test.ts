@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { claimAdmin } from "@/lib/admins";
 import { drawnOutMessage, eligibleIds, listSwitchable, setAdultSwitch } from "@/lib/adult/characters";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, switchInPassed, passBaseAge } from "./helpers";
 import { setSwitchCheckModelForTests } from "@/lib/adult/switch-check";
 
 // David, 2026-11-13: a character made in anime on purpose is never drawn as a real-looking person. After Dark draws
@@ -66,9 +66,10 @@ describe("anime characters in After Dark", () => {
   it("drops one switched on before they were drawn in anime, and an opened agent-cast one, from everyone's scenes", async () => {
     const owner = randomUUID();
     const earlier = await character(owner, "Ambrose Fenn");
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, earlier]);
+    await switchInPassed(t.db, owner, earlier);
     const opened = await character(randomUUID(), "Kaede Ren", "anime");
     await t.db.query(`update characters set after_dark_open = true where id = $1`, [opened]);
+    await passBaseAge(t.db, opened);
     expect((await eligibleIds(t.db, owner)).has(earlier)).toBe(true);
 
     await t.db.query(`update characters set extras = jsonb_set(extras, '{looks}', '{"style":"anime"}'::jsonb) where id = $1`, [earlier]);
@@ -94,6 +95,7 @@ describe("anime characters in After Dark", () => {
     expect((await listSwitchable(t.db, owner)).find((c) => c.id === painted)).toMatchObject({ on: false, drawn: "semi_real" });
     // Opened for everyone before it was drawn in 2.5D: out of every scene once it is.
     await t.db.query(`update characters set after_dark_open = true where id = $1`, [painted]);
+    await passBaseAge(t.db, painted);
     expect((await eligibleIds(t.db, randomUUID())).has(painted)).toBe(false);
   });
 });

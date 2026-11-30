@@ -12,6 +12,7 @@
  */
 import { artStyleFrom, artStyleSql, DRAWN_IN, isDrawnStyle, notDrawnSql, type DrawnStyle } from "../art-style";
 import type { Db } from "../db";
+import { baseAgeHoldsSql } from "./base-age";
 import { sheetRefusal } from "../franchises";
 import { portraitPathSql } from "../portrait-sql";
 import { HOUSE_CHARACTERS } from "../house";
@@ -51,11 +52,16 @@ export async function isShowsOwn(db: Db, characterId: string): Promise<boolean> 
   return (await db.query(`select 1 from characters c where c.id = $1 and ${showsOwnSql("c")}`, [characterId])).rows.length > 0;
 }
 
-/** Everyone who can be in this person's scenes: the house cast, the agent cast that's open, and the characters they've switched on. */
+/**
+ * Everyone who can be in this person's scenes: the house cast, the agent cast that's open, and the characters they've
+ * switched on. Only a character whose portrait now is the one that passed the over-18 check (lib/adult/base-age.ts), or
+ * a house one: a switch or an opening without that pass lets nobody in.
+ */
 export async function eligibleIds(db: Db, ownerId: string): Promise<Set<string>> {
   const { rows } = await db.query<{ id: string }>(
-    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id where a.owner_id = $1 and not c.age_hold and c.base_age_ok is distinct from false and ${notDrawnSql("c")}
-     union select c.id from characters c where c.after_dark_open and not c.age_hold and c.base_age_ok is distinct from false and c.visibility <> 'private' and ${notDrawnSql("c")}`,
+    `select a.character_id as id from adult_switches a join characters c on c.id = a.character_id
+      where a.owner_id = $1 and not c.age_hold and ((c.is_house and c.base_age_ok is distinct from false) or ${baseAgeHoldsSql("c")}) and ${notDrawnSql("c")}
+     union select c.id from characters c where c.after_dark_open and not c.age_hold and ${baseAgeHoldsSql("c")} and c.visibility <> 'private' and ${notDrawnSql("c")}`,
     [ownerId],
   );
   return new Set([...afterDarkHouseIds(), ...rows.map((r) => r.id)]);
@@ -173,11 +179,18 @@ export async function ageHeld(db: Db, characterId: string): Promise<boolean> {
   return (await db.query(`select 1 from characters where id = $1 and age_hold`, [characterId])).rows.length > 0;
 }
 
+/** Whether the over-18 check passed the portrait they have now (lib/adult/base-age.ts), or they're one of the house cast. */
+async function baseAgePassed(db: Db, characterId: string): Promise<boolean> {
+  return (await db.query(`select 1 from characters c where c.id = $1 and (c.is_house or ${baseAgeHoldsSql("c")})`, [characterId])).rows.length > 0;
+}
+
+/** Turns a switch on or off. On only for a character the over-18 check passed (baseAgePassed): ask switchAgeCheck first. */
 export async function setAdultSwitch(db: Db, ownerId: string, characterId: string, on: boolean): Promise<boolean> {
   if (on && (await franchiseOut(db, characterId))) return false;
   if (!(await mayFlip(db, ownerId, characterId))) return false;
   if (on && (await drawnStyleOf(db, characterId))) return false;
   if (on && (await ageHeld(db, characterId))) return false;
+  if (on && !(await baseAgePassed(db, characterId))) return false;
   if (on) await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2) on conflict do nothing`, [ownerId, characterId]);
   else await db.query(`delete from adult_switches where owner_id = $1 and character_id = $2`, [ownerId, characterId]);
   return true;

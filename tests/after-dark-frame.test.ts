@@ -35,7 +35,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { pairPath } from "@/lib/adult/pair-pick";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { A, B, C, publishNight, session, wholeNight } from "./after-dark-shorts-fixtures";
-import { signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { signedInCookie, startTestDb, TEST_SESSION_SECRET, passBaseAge } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -151,6 +151,7 @@ describe("the Studio door", () => {
     expect(html).toContain("Ines Valdecasas-Rook");
     expect(html).toContain("1 of yours isn&#x27;t in yet.");
     expect(html).not.toContain(`href="/after-dark/studio/${ines}"`);
+    await passBaseAge(t.db, ines);
     await setAdultSwitch(t.db, id, ines, true);
     html = renderToStaticMarkup(await AfterDarkStudio());
     expect(html).toContain(`data-studio-card="${ines}"`);

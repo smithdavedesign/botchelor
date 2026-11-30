@@ -20,7 +20,7 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { askRatio, FORMATS, ratioOf, ratiosFor, sizeFor } from "@/lib/studio/formats";
 import { PG_CAROUSEL_ANGLES, pgCarouselPrompt } from "@/lib/studio/pg-catalog";
 import { setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
-import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // Native sizes and carousels (the creator suite, 2026-10-26: lib/studio/formats.ts). No live calls: Venice, Hive and
 // the PG check are stubbed; the pictures are real PNGs, so the cut to a shape is real too.
@@ -142,7 +142,7 @@ async function setup(opts: { admin?: boolean } = {}) {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     ...(opts.admin ? {} : { studio: { open_to: "entitled" } }),
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character.id]);
+  await switchInPassed(t.db, owner, character.id);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [owner, character.id, await png(300, 400)]);
   return { owner, cookie: signedInCookie(owner), character: character.id };
 }

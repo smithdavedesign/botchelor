@@ -38,7 +38,7 @@ import type { ChatMessage } from "@/lib/model";
 import { setPersona } from "@/lib/persona";
 import { setPlaceForTests } from "@/lib/place";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, switchInPassed } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -538,7 +538,7 @@ describe("whose it is, and when", () => {
        values ('own-ivy', $1, false, 'Ivy Marsh', 29, 'A florist who closes late.', '["warm"]'::jsonb, 'x', 'x', 'she/her', $2::jsonb)`,
       [a.id, JSON.stringify({ looks: { gender: "woman", age: 29, style: "photoreal", body: "average", hair_color: "brunette" } })],
     );
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, 'own-ivy')`, [a.id]);
+    await switchInPassed(t.db, a.id, "own-ivy");
     const mine = await scene(a.id, { who: "own-ivy" });
     const blocked = await draw(a.id, mine);
     expect(blocked).toMatchObject({ ok: false, status: 409, error: "not_ready" });

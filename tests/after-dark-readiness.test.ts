@@ -11,7 +11,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
 import type { ChatMessage } from "@/lib/model";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { BASE_URL, newUserCookie, refusedFetch, startTestDb, userIdOf } from "./helpers";
+import { BASE_URL, newUserCookie, refusedFetch, startTestDb, userIdOf, switchInPassed } from "./helpers";
 
 // David, 2026-10-25: "force the user to go to the studio and set up the baseline face and body images, so when we go
 // after dark it is not guessing for new characters … creation → image bases → after dark". Sweet thang (18, no face or
@@ -65,7 +65,7 @@ async function setup() {
      values ($1, $2, false, 'Sweet thang', 18, 'One of the hottest women in the world.', '["bold"]'::jsonb, 'x', 'x', 'she/her', $3::jsonb)`,
     [SWEET, id, JSON.stringify({ looks: { gender: "woman", age: 18, style: "photoreal", body: "average", hair_color: "brunette" } })],
   );
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [id, SWEET]);
+  await switchInPassed(t.db, id, SWEET);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('base-rafe', $1, $2, 'baseline', 'p', 'image/png', $3)`, [id, RAFE, Buffer.from(PNG)]);
   return { id, cookie };
 }

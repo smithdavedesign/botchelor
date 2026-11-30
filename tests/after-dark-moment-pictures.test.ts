@@ -3,7 +3,7 @@ import { stagePicture } from "@/app/after-dark/[a]/[b]/useMomentPictures";
 import { setAdultSwitch } from "@/lib/adult/characters";
 import { momentPictures } from "@/lib/adult/scene-match";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, newUserCookie, startTestDb, userIdOf, validCharacter, passBaseAge } from "./helpers";
 
 // Pictures that feel instant (docs/PRDs/theater-immersion.md #5): a moment being drawn is on the stage at once, as the
 // closest picture the pair already has, and its own when it lands. No live calls.
@@ -25,7 +25,9 @@ async function pair() {
   const owner = userIdOf(cookie);
   const a = ((await (await api.createCharacter(validCharacter({ name: "Mara Quell", pronouns: "she/her", age: 29 }), cookie)).json()) as { id: string }).id;
   const b = ((await (await api.createCharacter(validCharacter({ name: "Dex Orin", pronouns: "he/him", age: 31 }), cookie)).json()) as { id: string }).id;
+  await passBaseAge(t.db, a);
   await setAdultSwitch(t.db, owner, a, true);
+  await passBaseAge(t.db, b);
   await setAdultSwitch(t.db, owner, b, true);
   const [lo, hi] = [a, b].sort();
   await t.db.query(`insert into adult_scenes (id, owner_id, character_a, character_b, lines, stage, place) values ($1, $2, $3, $4, '[]'::jsonb, 4, 'her bedroom')`, [`sc-${lo}`, owner, lo, hi]);

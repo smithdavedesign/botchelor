@@ -12,7 +12,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { pgTagsOf } from "@/lib/studio/pg-catalog";
 import { setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // Tagged as it's made (David, 2026-10-29: "always tag assets on creation to help with filtering and showing in theater").
 // No live calls: Venice, Hive and the PG check are stubbed.
@@ -63,7 +63,7 @@ describe("tagged as it's made", () => {
     const character = (await (await api.createCharacter(validCharacter({ name: "Mara Quill", pronouns: "she/her" }), raw)).json()).id as string;
     await claimAdmin(t.db, owner);
     await saveAdultSettings(t.db, { enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false });
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character]);
+    await switchInPassed(t.db, owner, character);
     await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [owner, character, Buffer.from(PNG)]);
     setCheckFetchForTests(async (input: RequestInfo | URL) => Response.json(String(input) === HIVE_VLM ? { choices: [{ message: { role: "assistant", content: JSON.stringify({ answer: "ADULTS" }) } }] } : CLEAN_MOD));
     setReelFetchForTests(async () => new Response(new Uint8Array(PNG), { headers: { "content-type": "image/png" } }));

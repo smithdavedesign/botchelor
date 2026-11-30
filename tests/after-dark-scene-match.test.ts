@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { setAdultSwitch } from "@/lib/adult/characters";
 import { currentAct, sceneBackdrop, sceneClip, sceneMatch } from "@/lib/adult/scene-match";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, newUserCookie, startTestDb, userIdOf, validCharacter, passBaseAge } from "./helpers";
 
 // A picture the pair already has of what's happening now, offered in the theater (lib/adult/scene-match.ts; David,
 // 2026-10-24). No live calls.
@@ -38,7 +38,9 @@ describe("a matching picture", () => {
     const owner = userIdOf(cookie);
     const a = ((await (await api.createCharacter(validCharacter({ name: "Mara Quell", pronouns: "she/her", age: 29 }), cookie)).json()) as { id: string }).id;
     const b = ((await (await api.createCharacter(validCharacter({ name: "Dex Orin", pronouns: "he/him", age: 31 }), cookie)).json()) as { id: string }).id;
+    await passBaseAge(t.db, a);
     await setAdultSwitch(t.db, owner, a, true);
+    await passBaseAge(t.db, b);
     await setAdultSwitch(t.db, owner, b, true);
     const [lo, hi] = [a, b].sort();
     return { owner, a, b, lo, hi };

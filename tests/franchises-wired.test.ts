@@ -4,7 +4,7 @@ import { checkSheets, setAgentCastModelForTests } from "@/lib/adult/agent-cast";
 import { franchiseOut, setAdultSwitch } from "@/lib/adult/characters";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import type { ChatMessage, Model } from "@/lib/model";
-import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, passBaseAge } from "./helpers";
 
 // Originals only (lib/franchises.ts, PRD styles-and-storylines phase 5), where it's wired: every save refuses a copy
 // (since 2026-11-28; a person's character was only warned before), the show's own are refused (the house crowd over MCP, the recast, the After Dark agent cast), and After Dark takes no
@@ -95,6 +95,7 @@ describe("After Dark", () => {
     expect(await franchiseOut(t.db, copy)).toMatch(/^After Dark keeps to original characters: the name says "Tifa Lockhart"/);
     expect(await franchiseOut(t.db, original)).toBeNull();
     expect(await setAdultSwitch(t.db, owner, copy, true)).toBe(false);
+    await passBaseAge(t.db, copy, original);
     expect(await setAdultSwitch(t.db, owner, original, true)).toBe(true);
     const switched = (await t.db.query<{ character_id: string }>(`select character_id from adult_switches where owner_id = $1`, [owner])).rows.map((r) => r.character_id);
     expect(switched).toEqual([original]);

@@ -35,6 +35,7 @@ import { POST as postReaction } from "@/app/api/watch-parties/[id]/reactions/rou
 import { POST as postVote } from "@/app/api/watch-parties/[id]/votes/route";
 import { catalogItem, CURRENCY } from "@/lib/catalog";
 import { ensureSchema, pgliteDb, setDbForTests, type Db } from "@/lib/db";
+import { approvedPortraitSelect } from "@/lib/portrait-sql";
 import { resetCheckerLogForTests } from "@/lib/mcp/probe-log";
 import { fixedEngine, setEngineForTests, type Outcome } from "@/lib/engine";
 import { ALL_HOUSE_CHARACTERS, HOUSE_CHARACTERS } from "@/lib/house";
@@ -908,4 +909,22 @@ export function planJson(overrides: Record<string, unknown> = {}): string {
     acts: [act("They meet and size each other up."), act("A small crisis tests them."), act("They decide how the night ends.")],
     ...overrides,
   });
+}
+
+/**
+ * Characters the over-18 check passed on the portrait they have now (lib/adult/base-age.ts), as a switch-in's check
+ * records it: After Dark lets nobody in without that. Call it after their portrait is in.
+ */
+export async function passBaseAge(db: Db, ...ids: string[]): Promise<void> {
+  await db.query(
+    `update characters c set base_age_ok = true, base_age_source = 'hive', base_age_at = now(), base_age_asset_id = (${approvedPortraitSelect("c.id")})
+      where c.id = any($1::text[])`,
+    [ids],
+  );
+}
+
+/** A character switched into this person's After Dark, passed by the over-18 check first (passBaseAge). */
+export async function switchInPassed(db: Db, ownerId: string, characterId: string): Promise<void> {
+  await passBaseAge(db, characterId);
+  await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [ownerId, characterId]);
 }

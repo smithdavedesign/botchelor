@@ -19,7 +19,7 @@ import { sessionCookies } from "@/lib/http";
 import { checkAdultText } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { loadChain } from "@/lib/text-chain";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // Studio v2 and v3 (lib/adult/studio.ts, lib/adult/shares.ts, docs/PRDs/studio.md): pair shoots, more like this,
 // upscaling, own keys, sharing; saved setups, face strength, animate. No live calls: Venice, Replicate and Hive are stubbed.
@@ -164,7 +164,7 @@ async function setup(opts: { admin?: boolean } = {}) {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     studio: { open_to: "entitled" },
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [me.id, me.character]);
+  await switchInPassed(t.db, me.id, me.character);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [me.id, me.character, Buffer.from(PNG)]);
   return me;
 }

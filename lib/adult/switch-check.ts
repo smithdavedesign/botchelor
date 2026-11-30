@@ -9,7 +9,8 @@
  * A verdict is kept (adult_switch_checks) with a signature of the sheet and the portrait it read, so it's asked again
  * only when one of them changes. When a check can't run (the model didn't answer, Hive is out for the day or paused,
  * or this person has asked too many times today) nothing is kept and the switch stays off with "pending": try later.
- * The house cast and the agent cast After Dark already opened are curated, and pass without a check.
+ * The house cast and the agent cast After Dark already opened are curated, and pass without a check (the agent cast
+ * only while their over-18 pass is for the portrait they have now, lib/adult/base-age.ts).
  *
  * The same call also asks whether the sheet is modelled on a real person (the question the agent cast answers too), so
  * a lookalike the word lists don't know stays out at no extra cost. And an edit that changes what the verdict was read
@@ -23,7 +24,7 @@ import { overLimit } from "../limits";
 import type { Model } from "../model";
 import { namedLookalike } from "../safety";
 import { siteUrl } from "../site";
-import { recordBaseAge } from "./base-age";
+import { currentPortraitSql, recordBaseAge } from "./base-age";
 import { checkMedia } from "./moderation";
 
 /** Checks a person may start an hour and a day: each can cost one of Hive's 100 a day, shared by all of After Dark. */
@@ -89,6 +90,7 @@ type Row = {
   extras: unknown;
   is_house: boolean;
   after_dark_open: boolean;
+  /** The over-18 flag as it stands for the portrait they have now (lib/adult/base-age.ts): one given for another image is null. */
   base_age_ok: boolean | null;
   portrait: string | null;
 };
@@ -115,12 +117,21 @@ const realPerson = (name: string, words?: string): SwitchAgeCheck => ({
   message: `${name}'s profile reads like a real person${words ? ` ("${words}")` : ""}. After Dark only has original characters, never anyone's real face: describe their own look instead, then try again.`,
 });
 
-const ROW_SQL = `select c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.voice, c.extras, c.is_house, c.after_dark_open, c.base_age_ok,
-              (select a.id from character_assets a
-                where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.url is not null and a.content_rating = 'pg'
-                order by a.created_at desc limit 1) as portrait
-         from characters c where c.id = $1`;
-const loadRow = async (db: Db, characterId: string): Promise<Row | undefined> => (await db.query<Row>(ROW_SQL, [characterId])).rows[0];
+// A flag given for another image counts as none, except an admin's refusal, which keeps them out whatever they look like now.
+const ROW_SQL = `select r.*, case when r.base_age_asset_id is not distinct from r.portrait then r.raw_ok
+                                 when r.raw_ok = false and r.base_age_source like 'admin:%' then false end as base_age_ok
+    from (select c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.voice, c.extras, c.is_house, c.after_dark_open,
+                 c.base_age_ok as raw_ok, c.base_age_source, c.base_age_asset_id, ${currentPortraitSql("c")} as portrait
+            from characters c where c.id = $1) r`;
+/** The columns the signature and the checks read (the rest of ROW_SQL's row is how base_age_ok was worked out). */
+const rowOf = (x: Row & Record<string, unknown>): Row => ({
+  name: x.name, age: x.age, bio: x.bio, traits: x.traits, want: x.want, dealbreaker: x.dealbreaker, appearance: x.appearance, voice: x.voice,
+  extras: x.extras, is_house: x.is_house, after_dark_open: x.after_dark_open, base_age_ok: x.base_age_ok, portrait: x.portrait,
+});
+const loadRow = async (db: Db, characterId: string): Promise<Row | undefined> => {
+  const r = (await db.query<Row & Record<string, unknown>>(ROW_SQL, [characterId])).rows[0];
+  return r ? rowOf(r) : undefined;
+};
 
 /** What a verdict for this character would be read from now (switchSignature), or null when there's no such character. */
 export async function switchSignatureOf(db: Db, characterId: string): Promise<string | null> {
@@ -150,13 +161,14 @@ export async function switchAgeCheck(db: Db, ownerId: string, characterId: strin
   if (r.is_house) return { state: "passed" };
   // An admin's refusal, or a check that said they could be under 18, keeps anyone out, the agent cast included.
   if (r.base_age_ok === false) return tooYoung(r.name, PORTRAIT_WHY);
-  if (r.after_dark_open) return { state: "passed" };
+  // The agent cast After Dark opened, while the portrait their pass was for is still the one they have.
+  if (r.after_dark_open && r.base_age_ok === true) return { state: "passed" };
   const sig = switchSignature(r);
   const kept = (await db.query<{ ok: boolean; reason: string }>(`select ok, reason from adult_switch_checks where character_id = $1 and sig = $2`, [characterId, sig])).rows[0];
   if (kept && kept.ok) {
     // A kept pass read this portrait (the signature covers it), so Hive passed it then.
     if (r.portrait && r.base_age_ok !== true) {
-      await recordBaseAge(db, characterId, true, "hive");
+      await recordBaseAge(db, characterId, true, "hive", r.portrait);
       r.base_age_ok = true;
     }
     return byBaseAge(r);
@@ -211,10 +223,10 @@ export async function switchAgeCheck(db: Db, ownerId: string, characterId: strin
     }
     if (!v.ok) {
       await keep(false, "portrait");
-      await recordBaseAge(db, characterId, false, "hive");
+      await recordBaseAge(db, characterId, false, "hive", r.portrait);
       return tooYoung(r.name, PORTRAIT_WHY);
     }
-    await recordBaseAge(db, characterId, true, "hive");
+    await recordBaseAge(db, characterId, true, "hive", r.portrait);
     r.base_age_ok = true;
   }
   await keep(true, "passed");

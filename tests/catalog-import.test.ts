@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST } from "@/app/api/admin/recast/route";
 import { eligibleIds, setAdultSwitch } from "@/lib/adult/characters";
 import { looksLikeImage } from "@/lib/catalog-import";
-import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, passBaseAge } from "./helpers";
 
 // The GPU catalog's pictures as portraits (lib/catalog-import.ts; David, 2026-11-29): PG show only, held out of After Dark
 // and Studio until the automated age check passes.
@@ -56,6 +56,7 @@ describe("catalog_portrait", () => {
     expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(false);
     // The age check's pass lifts the hold (lib/adult/agent-cast.ts checkPortraits sets both).
     await t.db.query(`update characters set after_dark_open = true, age_hold = false where id = $1`, [c.id]);
+    await passBaseAge(t.db, c.id);
     expect((await eligibleIds(t.db, c.owner)).has(c.id)).toBe(true);
   });
 

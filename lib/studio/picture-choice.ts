@@ -9,11 +9,14 @@
  *    chosen again becomes the newest (the newest approved pg portrait is the face everywhere).
  *  - **their After Dark face** (the baseline every After Dark picture and video starts from, lib/adult/steering.ts): for
  *    someone After Dark is open to, with the character switched into their After Dark. The picture is copied into their
- *    After Dark media and kept as the face, as "Use this face" does there.
+ *    After Dark media and kept as the face, as "Use this face" does there, once it passes the age question every After
+ *    Dark picture is asked (the Studio's PG check isn't that one).
  *
  * The owner's own characters only.
  */
+import { baseImageChanged } from "../adult/base-age";
 import { tagNow } from "../adult/media-tags";
+import { checkMedia } from "../adult/moderation";
 import { recordAsset, reviewAsset } from "../assets";
 import { eligibleIds } from "../adult/characters";
 import { canAfterDark } from "../adult/entitlement";
@@ -106,7 +109,10 @@ export async function usePicture(db: Db, viewer: string, characterId: string, in
       `update character_assets set created_at = now() where id = $1 and character_id = $2 and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' returning id`,
       [input.id, characterId],
     );
-    return r.rows.length ? { ok: true, portrait_path: `/api/assets/${input.id}` } : fail(404, "No such portrait.");
+    if (!r.rows.length) return fail(404, "No such portrait.");
+    // A different base image: its over-18 flag is for the one before (lib/adult/base-age.ts).
+    await baseImageChanged(db, characterId);
+    return { ok: true, portrait_path: `/api/assets/${input.id}` };
   }
   const p = await picked(db, viewer, characterId, input.source, input.id);
   if (!p) return fail(404, "No such picture of them.");
@@ -129,6 +135,11 @@ export async function usePicture(db: Db, viewer: string, characterId: string, in
     return { ok: true, portrait_path: `/api/assets/${assetId}` };
   }
   if (!(await afterDarkFor(db, viewer, characterId))) return fail(403, "Their After Dark face is for After Dark: switch them into your After Dark first.");
+  // Every After Dark picture of them starts from this face, so it gets the same age question as every After Dark picture
+  // (lib/adult/moderation.ts) before it's kept: the Studio's own check is the show's, not that one.
+  const verdict = await checkMedia(db, { base64: p.bytes.toString("base64"), mime: p.mime }, "image", { owner: viewer });
+  if (!verdict.ok && (verdict.unavailable || verdict.paused)) return fail(503, "That picture can't be checked for After Dark right now. Try again later.");
+  if (!verdict.ok) return fail(422, "That picture didn't pass After Dark's check, so it can't be their After Dark face. Choose another.");
   const id = crypto.randomUUID();
   const kept = await keepBytes("after-dark", id, p.bytes, p.mime);
   await db.query(

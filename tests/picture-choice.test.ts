@@ -1,9 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+// After Dark's age check on a picture chosen as their face (lib/adult/moderation.ts): passes here.
+vi.mock("@/lib/adult/moderation", async (orig) => ({ ...((await orig()) as object), checkMedia: async () => ({ ok: true }) }));
 import { GET, POST } from "@/app/api/characters/[id]/pictures/route";
 import { faceReferenceId } from "@/lib/adult/steering";
 import { claimAdmin } from "@/lib/admins";
 import { approvedPortraitId, recordAsset, reviewAsset } from "@/lib/assets";
-import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter, switchInPassed } from "./helpers";
 
 // Choose their picture (lib/studio/picture-choice.ts; David, 2026-10-25): any picture already made for the character, as
 // their profile picture (pg only) or After Dark face (where After Dark is open to them). No uploads.
@@ -64,7 +66,7 @@ describe("choosing their picture", () => {
     const me = await owner();
     expect((await post(me.id, { source: "studio", id: me.pg, as: "face" }, me.cookie)).status).toBe(403);
     await claimAdmin(t.db, me.uid);
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [me.uid, me.id]);
+    await switchInPassed(t.db, me.uid, me.id);
     const r = await (await post(me.id, { source: "studio", id: me.sug, as: "face" }, me.cookie)).json();
     expect(await faceReferenceId(t.db, me.uid, me.id)).toBe(r.face_id);
     const c = await (await get(me.id, me.cookie)).json();

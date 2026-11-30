@@ -70,7 +70,7 @@ import { setSeasonCastForTests } from "@/lib/season-cast";
 import { assembleDate, buildDate, DEFAULT_DATE_REQUEST } from "@/lib/simulation";
 import { showSince } from "@/lib/show-since";
 import { DATE_VENUES, venuePhrase } from "@/lib/venues";
-import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -761,7 +761,7 @@ async function admitted(opts: { how?: "admin" | "beta" | "none"; switchIn?: bool
   const c = await airedOvernight("second_date");
   if ((opts.how ?? "admin") === "admin") await claimAdmin(t.db, c.me);
   if (opts.how === "beta") await t.db.query(`insert into adult_entitlements (user_id, subscription_status, age_verified_at, provider, period_end) values ($1, 'active', now(), 'beta', now() + interval '30 days')`, [c.me]);
-  if (opts.switchIn !== false) await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [c.me, c.mine]);
+  if (opts.switchIn !== false) await switchInPassed(t.db, c.me, c.mine);
   return { ...c, auth: { userId: c.me, authenticated: true }, cookie: `bz_sess=${signSession({ uid: c.me, authenticated: true })}` };
 }
 const sees = (c: { auth: { userId: string; authenticated: boolean }; overnight: string }, o: { headers?: Headers; attested?: boolean; env?: Record<string, string | undefined>; episode?: string } = {}) =>
@@ -811,7 +811,7 @@ describe("who sees it, for real (lib/adult/overnight.ts viewerContinue)", () => 
     // Their own character isn't switched into After Dark: its owner hasn't said yes for it.
     const out = await admitted({ switchIn: false });
     expect(await sees(out)).toBeNull();
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [out.me, out.mine]);
+    await switchInPassed(t.db, out.me, out.mine);
     expect(await sees(out)).not.toBeNull();
     // An admitted stranger who owns neither character.
     const stranger = userIdOf(newUserCookie());
@@ -830,7 +830,7 @@ describe("who sees it, for real (lib/adult/overnight.ts viewerContinue)", () => 
     // Both owners are admitted, and each has their OWN character switched in for themselves.
     for (const [owner, character] of [[c.me, c.mine], [c.partnerId, c.theirs]] as const) {
       await claimAdmin(t.db, owner);
-      await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character]);
+      await switchInPassed(t.db, owner, character);
     }
     for (const owner of [c.me, c.partnerId]) {
       expect(await viewerContinue(t.db, { userId: owner, authenticated: true }, BROWSER, NO_COOKIES, true, overnight), owner).toBeNull();
@@ -858,7 +858,7 @@ describe("who sees it, for real (lib/adult/overnight.ts viewerContinue)", () => 
     // It ended some other way.
     const friends = await airedOvernight("friends");
     await claimAdmin(t.db, friends.me);
-    await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [friends.me, friends.mine]);
+    await switchInPassed(t.db, friends.me, friends.mine);
     expect(await viewerContinue(t.db, { userId: friends.me, authenticated: true }, BROWSER, NO_COOKIES, true, friends.overnight)).toBeNull();
   });
 

@@ -1112,6 +1112,19 @@ update characters c set base_age_ok = false, base_age_source = 'hive (backfill)'
         or exists (select 1 from adult_cast_checks k where k.character_id = c.id and k.portrait_ok = false));
 update characters set base_age_ok = true, base_age_source = 'backfill', base_age_at = now()
  where base_age_ok is null and not age_hold and created_at < timestamptz '2026-11-29 20:00:00+00';
+-- The image a verdict was given for (lib/adult/base-age.ts): the newest approved PG portrait then. A new one puts the flag
+-- back to null (baseImageChanged), and a flag for another image is never read as a pass. Added once, with everyone's
+-- verdict so far recorded against the portrait they have now, so nothing changes for them on the day it lands.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'characters' and column_name = 'base_age_asset_id') then
+    alter table characters add column base_age_asset_id text;
+    update characters c set base_age_asset_id = (
+      select pa.id from character_assets pa
+       where pa.character_id = c.id and pa.kind = 'portrait' and pa.review_status = 'approved' and pa.url is not null and pa.content_rating = 'pg'
+       order by pa.created_at desc limit 1)
+     where c.base_age_ok is not null;
+  end if;
+end $$;
 create table if not exists companion_threads (
   id text primary key,
   user_id text not null,

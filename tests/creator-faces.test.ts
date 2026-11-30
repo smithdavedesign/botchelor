@@ -20,7 +20,7 @@ import { checkAdultText, checkPgPictureText } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { faceKey, setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
 import { IDENTITY_VIEW_IDS, IDENTITY_VIEWS, identityPrice, identityViewPrompt, pickView, viewFor } from "@/lib/studio/identity-views";
-import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // Fix faces and the identity pack (the creator suite, 2026-10-26: lib/adult/fix-faces.ts, lib/studio/identity-*.ts).
 // No live calls: Venice, Replicate, Hive and the PG check are stubbed.
@@ -176,7 +176,7 @@ async function setup(opts: { admin?: boolean } = {}) {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     ...(opts.admin ? {} : { studio: { open_to: "entitled" } }),
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character.id]);
+  await switchInPassed(t.db, owner, character.id);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [owner, character.id, Buffer.from(PNG)]);
   return { owner, cookie: signedInCookie(owner), character: character.id };
 }

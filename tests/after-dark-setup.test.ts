@@ -12,7 +12,7 @@ import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // "Set up for pictures" (#1207; David, 2026-11-01: each character's first setup included, later ones at today's prices),
 // and the no-spend fixes: drawn body references kept on Identity after a reload, and a readiness note that names what's
@@ -97,7 +97,7 @@ async function setup(opts: { admin?: boolean } = {}) {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     studio: { open_to: "entitled" },
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character.id]);
+  await switchInPassed(t.db, owner, character.id);
   return { owner, cookie: signedIn(owner), character: character.id };
 }
 

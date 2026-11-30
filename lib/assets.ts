@@ -13,6 +13,7 @@ import { markAiDataUrl } from "./ai-mark";
 import { compactImageDataUrl } from "./compact-image";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
+import { baseImageChanged } from "./adult/base-age";
 
 export const ASSET_KINDS = ["portrait", "expression", "background", "decoration", "clip", "photo"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -114,17 +115,22 @@ export async function recordAsset(db: Db, asset: NewAsset): Promise<string> {
   return id;
 }
 
-/** A human's decision on one asset. Approving needs a url to serve (enforced in the schema too). */
+/**
+ * A human's decision on one asset. Approving needs a url to serve (enforced in the schema too). A portrait's decision can
+ * change which one is the character's base image, so the over-18 flag is looked at again (lib/adult/base-age.ts).
+ */
 export async function reviewAsset(
   db: Db,
   id: string,
   status: Exclude<AssetReviewStatus, "pending">,
   note?: string,
 ): Promise<void> {
-  await db.query(
-    "update character_assets set review_status = $2, reviewed_at = now(), reviewed_note = $3 where id = $1",
+  const { rows } = await db.query<{ character_id: string | null; kind: string }>(
+    "update character_assets set review_status = $2, reviewed_at = now(), reviewed_note = $3 where id = $1 returning character_id, kind",
     [id, status, note ?? null],
   );
+  const portraitOf = rows[0]?.kind === "portrait" ? rows[0].character_id : null;
+  if (portraitOf) await baseImageChanged(db, portraitOf);
 }
 
 /** The approved assets for a character (or the shared ones, with `null`). Never returns unreviewed rows. */

@@ -20,7 +20,7 @@ import { claimAdmin } from "@/lib/admins";
 import { setAdultSwitch } from "@/lib/adult/characters";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { signedInCookie, startTestDb, TEST_SESSION_SECRET, passBaseAge } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -68,6 +68,7 @@ describe("#1176: bringing a new character into After Dark", () => {
 
   it("once in, it says so and where to go next", async () => {
     const { id, ines } = await me();
+    await passBaseAge(t.db, ines);
     await setAdultSwitch(t.db, id, ines, true);
     const html = await home({ bring: ines });
     expect(html).toContain(`<h2>Ines Valdecasas-Rook is in</h2>`);
@@ -83,6 +84,7 @@ describe("#1176: bringing a new character into After Dark", () => {
   it("a line points to who's in (the Studio door's page) while one of theirs is Out, and goes once all are in", async () => {
     const { id, ines } = await me();
     expect(await home()).toMatch(/data-yours-out[\s\S]*href="\/after-dark\/studio"/);
+    await passBaseAge(t.db, ines);
     await setAdultSwitch(t.db, id, ines, true);
     expect(await home()).not.toContain("data-yours-out");
   });
