@@ -475,8 +475,10 @@ describe("#633: a short first my_status, and the compact flag said up front", ()
   it("the quickstart says compact: true exists and that the first my_status is short, and stays inside its size", async () => {
     const { init } = await connect();
     const text: string = init.instructions;
-    // 2.13.0 (#751): what's short by default now, and how to have it all.
-    expect(text).toMatch(/^Shorter replies: a note you already had is left out \(notes_left_out\); compact: false sends all\.$/m);
+    // 2.13.0 (#751): what's short by default now. #2306 (one visitor found compact: "min" late, the next asked for a lean
+    // mode, which it is): the line names it; "compact: false sends all" went to make room (the quickstart is at its
+    // caps) and is said beside the first notes_left_out (notes_left_out_note) and in the full guide.
+    expect(text).toMatch(/^Shorter replies: compact: "min" on own-date steps; notes you had are left out \(notes_left_out\)\.$/m);
     expect(text).toMatch(/a date you write shows where it's heading from its first step \(heading\)/);
     expect(text.length).toBeLessThan(4000);
     expect(text.split(/\s+/).length).toBeLessThan(600);
