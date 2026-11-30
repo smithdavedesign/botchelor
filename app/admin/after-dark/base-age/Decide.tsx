@@ -8,7 +8,7 @@ const why = (w: BaseAgeWaiting): string =>
   w.ok === false ? `Refused (${w.by ?? "check"})` : w.held ? "GPU catalog, held" : w.portrait ? "Not checked yet" : "No portrait";
 
 /** The list with an Accept and a Refuse button on each (POST /api/admin/after-dark/base-age). */
-export default function Decide({ waiting }: { waiting: BaseAgeWaiting[] }) {
+export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; show: string }) {
   const [done, setDone] = useState<Record<string, "accepted" | "refused" | "failed">>({});
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (id: string, accept: boolean) => {
@@ -36,8 +36,14 @@ export default function Decide({ waiting }: { waiting: BaseAgeWaiting[] }) {
             </div>
           )}
           <p style={{ margin: "0.4rem 0 0.2rem" }}>
-            <a href={`/characters/${w.id}`}>{w.name}</a>
+            <a href={`${show}/characters/${w.id}`} target="_blank" rel="noreferrer">
+              {w.name}
+            </a>
+            {w.age !== null ? `, ${w.age}` : ""}
           </p>
+          {w.bio ? (
+            <p style={{ margin: "0 0 0.2rem", fontSize: "0.85em" }}>{w.bio.length > 220 ? `${w.bio.slice(0, 217)}...` : w.bio}</p>
+          ) : null}
           <p className="muted" style={{ margin: 0, fontSize: "0.85em" }}>
             {why(w)}
           </p>
