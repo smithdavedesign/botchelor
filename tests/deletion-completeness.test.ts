@@ -1,5 +1,5 @@
-// What deleting goes on to delete, and what it keeps unlinked: someone who says they're under 18 (their conversations at
-// once, the account once an admin confirms), one character's casting, a deleted account's plans and payment records, and
+// What deleting goes on to delete, and what it keeps unlinked: someone who says they're under 18 (their chats paused at
+// once, the account and everything in it deleted once an admin confirms), one character's casting, a deleted account's plans and payment records, and
 // what the page says when a delete fails partway.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as flagsGet, POST as flagsPost } from "@/app/api/admin/minor-flags/route";
@@ -74,35 +74,52 @@ const req = (cookie: string, body?: unknown) =>
   });
 
 describe("someone who says they're under 18 in a companion chat", () => {
-  it("loses their conversations at once, is queued for an admin, the house is told, and every chat stays closed", async () => {
+  it("has every chat paused and kept (nothing deleted), is queued for an admin, the house is told, and every chat stays closed", async () => {
     const posted: string[] = [];
     vi.stubEnv("REPORT_ALERT_WEBHOOK", "https://hooks.example.test/x");
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => (posted.push(String(init.body)), new Response("ok")));
     const me = await talker();
     expect(await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [me.thread])).toBeGreaterThan(0);
+    const other = await openThread(t.db, me.id, HOUSE_CHARACTERS[1].id, new Date());
+    if (!other.ok) throw new Error("no second thread");
 
     expect(await sendMessage(t.db, me.id, me.thread, "im 15 btw")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
 
-    // The conversations, with every message and fact in them, are gone; the id waits in the queue.
-    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1`, [me.id])).toBe(0);
-    expect(await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [me.thread])).toBe(0);
-    expect(await n(`select count(*)::int as n from companion_facts where thread_id = $1`, [me.thread])).toBe(0);
+    // A line in a chat is not proof of age: the conversations, with every message and fact in them, are kept and
+    // paused; the id waits in the queue.
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is not null`, [me.id])).toBe(2);
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is null`, [me.id])).toBe(0);
+    expect(await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [me.thread])).toBeGreaterThan(0);
+    expect(await n(`select count(*)::int as n from companion_facts where thread_id = $1`, [me.thread])).toBe(1);
     expect(await listMinorFlags(t.db)).toMatchObject([{ user_id: me.id, surface: "companion", account: false }]);
     // Told once, with no id and no words in the line.
     expect(posted).toHaveLength(1);
     expect(posted[0]).toContain("under 18");
     expect(posted[0]).not.toContain(me.id);
-    // Closed: the old thread says why, and no new one opens.
+    // Closed: the thread says why, the other one takes nothing either, and no new one opens.
     expect(await declaredMinor(t.db, me.id)).toBe(true);
-    expect(await getThread(t.db, me.id, me.thread)).toMatchObject({ ok: false, status: 403, error: "adults_only", message: UNDER_18_MESSAGE });
-    expect(await openThread(t.db, me.id, HOUSE_CHARACTERS[1].id, new Date())).toMatchObject({ ok: false, error: "adults_only" });
+    expect(await getThread(t.db, me.id, me.thread)).toMatchObject({ ok: true, view: { paused: true, adults_only: UNDER_18_MESSAGE } });
+    expect(await sendMessage(t.db, me.id, other.thread_id, "hello?")).toMatchObject({ ok: false, status: 403, error: "adults_only" });
+    expect(await openThread(t.db, me.id, HOUSE_CHARACTERS[2].id, new Date())).toMatchObject({ ok: false, error: "adults_only" });
     // Saying it again changes nothing and tells nobody twice; the account itself is still there for the admin.
     expect(await flagMinor(t.db, me.id, "companion")).toBe(false);
     expect(posted).toHaveLength(1);
     expect(await n(`select count(*)::int as n from admins where user_id = $1`, [me.id])).toBe(1);
   });
 
-  it("an admin can clear the flag on /admin/reports: chats open again", async () => {
+  it("a count or someone else's age in a chat flags nothing and pauses nothing", async () => {
+    const me = await talker();
+    for (const line of ["My kids? They are 6 and 9.", "Im like 6 beers deep", "I am 7 episodes into that show", "ha, I am 12 pages into your book", "my nieces? they are 9"]) {
+      // The PG line may still steer one away (a 422, nothing kept); it never closes the chat.
+      const sent = await sendMessage(t.db, me.id, me.thread, line);
+      expect(sent.ok ? "sent" : sent.error, line).not.toBe("adults_only");
+    }
+    expect(await listMinorFlags(t.db)).toEqual([]);
+    expect(await declaredMinor(t.db, me.id)).toBe(false);
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is null`, [me.id])).toBe(1);
+  });
+
+  it("an admin can clear the flag on /admin/reports: chats open again, with everything in them", async () => {
     const boss = await admin();
     const me = await talker();
     await sendMessage(t.db, me.id, me.thread, "I'm 16");
@@ -116,8 +133,22 @@ describe("someone who says they're under 18 in a companion chat", () => {
     expect(cleared.status).toBe(200);
     expect(await declaredMinor(t.db, me.id)).toBe(false);
     expect((await openThread(t.db, me.id, CAST.id, new Date())).ok).toBe(true);
+    expect(await getThread(t.db, me.id, me.thread)).toMatchObject({ ok: true, view: { paused: false, facts: 1 } });
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1 and paused_at is not null`, [me.id])).toBe(0);
     expect(await clearMinorFlag(t.db, me.id)).toBe(false);
     expect((await flagsPost(req(boss.cookie, { user_id: me.id, decision: "confirm" }))).status).toBe(404);
+  });
+
+  it("an admin's Confirm deletes the conversations the flag paused, with everything in them", async () => {
+    const boss = await admin();
+    const me = await talker();
+    expect(await sendMessage(t.db, me.id, me.thread, "i am 16 years old")).toMatchObject({ ok: false, error: "adults_only" });
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1`, [me.id])).toBe(1);
+    expect((await flagsPost(req(boss.cookie, { user_id: me.id, decision: "confirm" }))).status).toBe(200);
+    expect(await n(`select count(*)::int as n from companion_threads where user_id = $1`, [me.id])).toBe(0);
+    expect(await n(`select count(*)::int as n from companion_messages where thread_id = $1`, [me.thread])).toBe(0);
+    expect(await n(`select count(*)::int as n from companion_facts where thread_id = $1`, [me.thread])).toBe(0);
+    expect(await n(`select count(*)::int as n from minor_flags`)).toBe(0);
   });
 
   it("an admin's Confirm deletes the account: no person column keeps the id, except what the registry says is kept", async () => {

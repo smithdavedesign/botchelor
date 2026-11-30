@@ -282,7 +282,7 @@ describe("the face a moment starts from", () => {
     await setFaceReference(t.db, id, JUNIPER, "face-1");
     await setFaceReference(t.db, id, JUNIPER, "nude-of-1");
     // The face moves on behind the pick's back (a new portrait, picks cleared by hand): the nude pick stays in the table.
-    await t.db.query(`update adult_face_refs set image_id = 'face-2' where owner_id = $1`, [id]);
+    await t.db.query(`update adult_face_refs set image_id = 'face-2', set_at = now() + interval '1 second' where owner_id = $1`, [id]);
     expect((await t.db.query(`select 1 from adult_nude_refs`)).rows).toHaveLength(1);
     expect(await faceReferenceId(t.db, id, JUNIPER, { nude: true })).toBeNull();
     await baseline("nude-of-2", id, JUNIPER, NUDE, 5);

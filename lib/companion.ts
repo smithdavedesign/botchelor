@@ -1189,9 +1189,11 @@ export type CompanionSend = { ok: true; view: CompanionThreadView; replied?: fal
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface): Promise<CompanionFail | null> {
   const { crisis } = await lineInCrisis(text, surface, await modelFor(db));
   if (crisis) return pauseForCrisis(db, t.id, surface, now);
-  // Someone who says they're under 18 (2026-11-28): the chat closes, and nothing they said is kept.
-  // Since 2026-11-30 their conversations are deleted then and there, and an admin confirms or clears (lib/minor-flags.ts).
+  // Someone who says they're under 18 (2026-11-28): every chat of theirs pauses and closes, nothing they said is kept,
+  // and an admin confirms (the account is deleted) or clears (the chats open again as they were): lib/minor-flags.ts.
   if (saysUnder18(text)) {
+    await db.query(`update companion_threads set paused_at = $2, minor_declared_at = coalesce(minor_declared_at, $2) where id = $1`, [t.id, now.toISOString()]);
+    await db.query(`update companion_threads set paused_at = $2 where user_id = $1`, [t.user_id, now.toISOString()]);
     await flagMinor(db, t.user_id, surface === "mcp_companion" ? "mcp_companion" : "companion", now);
     return fail(403, "adults_only", UNDER_18_MESSAGE);
   }

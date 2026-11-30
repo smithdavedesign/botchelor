@@ -104,7 +104,7 @@ export function firstPickOn(day: string, cast: readonly string[]): [string, stri
  * The stored cast this instance has loaded, and when (refreshSeasonCast): the house ids, the fan picks still on, and
  * on a Botchelor season the lead (lib/ceremony.ts).
  */
-let stored: { season: string; ids: string[]; fans: string[]; lead: string | null; prizes: HousePrize[]; at: number } | null = null;
+let stored: { season: string; ids: string[]; fans: string[]; lead: string | null; suitors: string[]; prizes: HousePrize[]; at: number } | null = null;
 const FRESH_MS = 60_000;
 
 /** The house ids on this season's show, in billing order (the fan picks: seasonFanCastIds). */
@@ -143,19 +143,27 @@ export const SURVIVORS = 2;
 export type CastSource = "dealt" | "survivor" | "new" | "fan" | "lead" | "suitor";
 export type CastSlot = { character_id: string; slot: number; source: CastSource };
 
-/** A season's stored cast by who's who: house characters, the fan picks (and suitors) still on, and the lead if any. */
-async function castKinds(db: Db, season: string): Promise<{ house: string[]; fans: string[]; lead: string | null }> {
-  const { rows } = await db.query<{ character_id: string; is_house: boolean; is_on: boolean; source: CastSource }>(
+/**
+ * A season's stored cast by who's who: house characters, the fan picks still on, the lead if any, and a Botchelor
+ * season's suitors still in. A suitor is any row cast as one (source 'suitor'), a house character or not, and it's in
+ * while it hasn't been sent home or withdrawn, is public and not deleted (lib/ceremony.ts houseOf, the same test): a
+ * producers' pick from the house isn't open to dates and doesn't need to be. A house suitor sent home leaves the house
+ * side too.
+ */
+async function castKinds(db: Db, season: string): Promise<{ house: string[]; fans: string[]; lead: string | null; suitors: string[] }> {
+  const { rows } = await db.query<{ character_id: string; is_house: boolean; is_on: boolean; in_play: boolean; source: CastSource }>(
     `select s.character_id, c.is_house, s.source,
-            (s.withdrawn_at is null and c.visibility = 'public' and c.open_to_dates and c.owner_id is distinct from 'deleted') as is_on
+            (s.withdrawn_at is null and c.visibility = 'public' and c.open_to_dates and c.owner_id is distinct from 'deleted') as is_on,
+            (s.withdrawn_at is null and c.visibility = 'public' and c.owner_id is distinct from 'deleted') as in_play
        from season_casts s join characters c on c.id = s.character_id
       where s.season_id = $1 order by s.slot`,
     [season],
   );
   return {
-    house: rows.filter((r) => r.is_house).map((r) => r.character_id),
+    house: rows.filter((r) => r.is_house && (r.source !== "suitor" || r.in_play)).map((r) => r.character_id),
     fans: rows.filter((r) => !r.is_house && r.is_on).map((r) => r.character_id),
     lead: rows.find((r) => r.source === "lead")?.character_id ?? null,
+    suitors: rows.filter((r) => r.source === "suitor" && r.in_play).map((r) => r.character_id),
   };
 }
 
@@ -194,7 +202,8 @@ async function pickCast(db: Db, now: Date, size: number): Promise<CastSlot[]> {
   // A lead format (The Botchelor): the lead, then the suitors; imported here, lib/season-format-store.ts reads the ballot.
   const { seasonFormatSlug } = await import("./season-format-store");
   const { seasonFormat } = await import("./season-format");
-  const def = seasonFormat(await seasonFormatSlug(db, season).catch(() => null));
+  // A failed read fails the pick (ensureSeasonCast lets the next read try again) rather than casting a classic month.
+  const def = seasonFormat(await seasonFormatSlug(db, season));
   if (def.lead) {
     const houseRanked = ranked.map((p) => p.id).filter((id) => lastKinds.house.includes(id) || ROSTER.includes(id));
     return pickLeadCast(db, season, def.lead, houseRanked.length ? houseRanked : dealt(lastId, size));
@@ -328,15 +337,15 @@ export async function setLeadOverride(db: Db, season: string, characterId: strin
 }
 
 /**
- * A Botchelor season's lead and the suitors still in, from the loaded cast (sync, like seasonCastIds): the lead is the
- * house side, the suitors are the fan side still on (a suitor sent home leaves the cast like a withdrawal). Null when
+ * A Botchelor season's lead and the suitors still in, from the loaded cast (sync, like seasonCastIds): every row cast
+ * as a suitor, house characters included, until sent home (castKinds; a suitor sent home leaves like a withdrawal). Null when
  * the loaded cast has no lead (every other format), so callers fall through to the classic pairing.
  */
 export function leadAndSuitors(now: Date = new Date()): { lead: string; suitors: string[] } | null {
   if (override) return leadForTests ? { lead: leadForTests, suitors: fanOverride ?? [] } : null;
   const season = seasonIdAt(now);
   if (stored?.season !== season || !stored.lead) return null;
-  return { lead: stored.lead, suitors: stored.fans };
+  return { lead: stored.lead, suitors: stored.suitors };
 }
 
 /**
@@ -374,17 +383,45 @@ export function suitorInTurn(now: Date, offset = 0): [string, string] | null {
 /**
  * The season's stored cast, choosing it on the season's first read. One caller claims the rotation
  * (season_cast_rotations) so two cold starts can't pick two casts; the other gets what the first stored, or, in the
- * moment before it lands, nothing (and the caller keeps the stand-in).
+ * moment before it lands, nothing (and the caller keeps the stand-in). The cast is stored in one statement, so it lands
+ * whole or not at all. A pick that fails gives the claim back, and a claim that never stored a cast (the instance went
+ * away mid-pick) lapses after CLAIM_LAPSE_MS, so the next read picks again instead of the month going without one.
  */
+export const CLAIM_LAPSE_MS = 2 * 60_000;
 export async function ensureSeasonCast(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<CastSlot[]> {
   const season = seasonIdOf(now);
   const have = await storedCast(db, season);
   if (have.length) return have;
-  const claimed = (await db.query(`insert into season_cast_rotations (season_id) values ($1) on conflict do nothing returning season_id`, [season])).rows.length > 0;
+  const claimed =
+    (
+      await db.query(
+        `insert into season_cast_rotations (season_id) values ($1)
+         on conflict (season_id) do update set rotated_at = now()
+           where season_cast_rotations.rotated_at < now() - $2::int * interval '1 millisecond'
+             and not exists (select 1 from season_casts where season_id = $1)
+         returning season_id`,
+        [season, CLAIM_LAPSE_MS],
+      )
+    ).rows.length > 0;
   if (!claimed) return storedCast(db, season);
-  const picks = await pickCast(db, now, seasonCastSize(env));
-  for (const p of picks) {
-    await db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, $4) on conflict do nothing`, [season, p.character_id, p.slot, p.source]);
+  let picks: CastSlot[];
+  try {
+    picks = await pickCast(db, now, seasonCastSize(env));
+    // Only onto an empty season: a claim that lapsed while its picker was still at work can't mix two casts.
+    const landed = await db.query(
+      `insert into season_casts (season_id, character_id, slot, source)
+       select $1, x.character_id, x.slot, x.source from unnest($2::text[], $3::int[], $4::text[]) as x(character_id, slot, source)
+        where not exists (select 1 from season_casts where season_id = $1)
+       on conflict do nothing returning character_id`,
+      [season, picks.map((p) => p.character_id), picks.map((p) => p.slot), picks.map((p) => p.source)],
+    );
+    if (picks.length && !landed.rows.length) return storedCast(db, season);
+  } catch (err) {
+    // Give the claim back, so the next read picks again (unless a cast landed after all).
+    await db
+      .query(`delete from season_cast_rotations where season_id = $1 and not exists (select 1 from season_casts where season_id = $1)`, [season])
+      .catch(soft("season cast: release claim"));
+    throw err;
   }
   const { tellCastOwners } = await import("./auditions");
   await tellCastOwners(db, season, picks).catch(() => {});
@@ -400,13 +437,13 @@ export async function refreshSeasonCast(db: Db, now: Date = new Date()): Promise
   const season = seasonIdOf(now);
   if (stored?.season === season && Date.now() - stored.at < FRESH_MS) return;
   await ensureSeasonCast(db, now);
-  const { house, fans, lead } = await castKinds(db, season);
+  const { house, fans, lead, suitors } = await castKinds(db, season);
   // The season's challenge prizes (lib/house-conflict.ts): a failed read leaves the rotation as it always was.
   const prizes = await db
     .query<HousePrize>(`select day, winner_id as winner, with_id as "with", kind, title, scene_id as scene from house_prizes where season_id = $1 order by day`, [season])
     .then((r) => r.rows)
     .catch(() => [] as HousePrize[]);
-  stored = { season, ids: house, fans, lead, prizes, at: Date.now() };
+  stored = { season, ids: house, fans, lead, suitors, prizes, at: Date.now() };
 }
 
 /** Forget the loaded cast, so the next getDb loads it again (a fan pick that left the cast leaves at once here). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { characterCopy } from "@/lib/franchises";
-import { checkAdultText, checkFamilyTalk, checkFields, checkSheetText, checkShowText, saysUnder18, sheetPgIssue, sheetPgIssues } from "@/lib/safety";
+import { checkAdultText, checkFamilyTalk, checkFields, checkSheetText, checkShowText, factSaysUnder18, saysUnder18, sheetPgIssue, sheetPgIssues } from "@/lib/safety";
 
 // 2026-11-28 (David): hate and every -ism, telling anyone to hurt themselves, real threats and personal info are refused
 // on every surface; insults and trash talk stay allowed, since villains and show drama need them.
@@ -172,6 +172,27 @@ describe("minors (2026-11-28)", () => {
     expect(checkFamilyTalk("My son is 15 and obsessed with dinosaurs.").ok).toBe(true);
     expect(saysUnder18("I'm 15 minutes away")).toBe(false);
     expect(saysUnder18("I'm 34 and a nurse")).toBe(false);
+  });
+
+  // 2026-11-30: a count, or someone else's age, said in a chat by an adult.
+  it.each(["My kids? They are 6 and 9.", "Im like 6 beers deep", "I am 7 episodes into that show", "ha, I am 12 pages into your book", "my nieces? they are 9", "jk I am 22"])(
+    "a chat line %j isn't someone saying they're under 18",
+    (text) => {
+      expect(saysUnder18(text)).toBe(false);
+    },
+  );
+
+  it.each(["I'm 15", "i am 16 years old", "im 14 lol", "honestly I'm 15 lol", "I'm 9.", "im 12 years old", "I'm 7 and a half", "i'm twelve", "I'm sixteen, why"])(
+    "a chat line %j is someone saying they're under 18",
+    (text) => {
+      expect(saysUnder18(text)).toBe(true);
+    },
+  );
+
+  it("a kept fact still counts the person said to be under 18", () => {
+    expect(factSaysUnder18("The user is 15")).toBe(true);
+    expect(factSaysUnder18("they are 16 years old")).toBe(true);
+    expect(saysUnder18("The user is 15")).toBe(false);
   });
 
   it.each(["An 18-year-old high school junior who wears her school uniform.", "Body of a twelve-year-old.", "Still in eighth grade.", "A sixteen year old runaway.", "Lost her virginity in a hayloft."])("refuses %j on a sheet", (bio) => {
