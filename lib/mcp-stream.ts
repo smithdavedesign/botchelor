@@ -39,6 +39,16 @@ export function queueFor(sessionId: SessionId, msg: OutgoingMessage): void {
   QUEUES.set(sessionId, q);
 }
 
+/** Whether a session has a stream open now. */
+export function hasOpenStream(sessionId: SessionId): boolean {
+  return WRITERS.has(sessionId);
+}
+
+/** Drops what is queued for a session that is gone (lib/mcp-subscriptions.ts forgets quiet sessions). */
+export function dropQueue(sessionId: SessionId): void {
+  QUEUES.delete(sessionId);
+}
+
 /** Attach a stream to a session: the writer is called for every outbound message. Returns a detach function. */
 export function attachStream(sessionId: SessionId, writer: (msg: OutgoingMessage) => void): () => void {
   // Drain anything queued before this stream opened.

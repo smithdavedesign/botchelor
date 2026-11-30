@@ -40,3 +40,13 @@ Raising it gives a burst more room but doesn't fix a route that holds connection
 Neon compute's limit (0.25 CU, about 100 connections, `lib/db.ts`), shared by the show, After Dark (each pool per
 process, plus each health check's one), the hourly job and the Mac's jobs (the crowd, the nightly backup, scripts). Keep
 the sum of all of them well under that limit. Setting it on an app redeploys that app.
+
+## Statement and idle-in-transaction limits
+
+Each pooled connection ends a statement that runs past 2 minutes and a transaction left idle as long
+(`lib/db.ts` `poolLimitsSql`; `DB_STATEMENT_TIMEOUT_MS` changes both, `0` turns them off). A statement they end logs
+`[db] <route> statement timeout after <time>: <the first 120 characters of its SQL>` (`lib/db-watch.ts`; string
+literals hidden, parameters never logged), and a transaction left open logs `idle-in-transaction timeout` in its place
+(`… closed a connection last used by <route>: <SQL>` when the connection was already back in the pool). The route is
+the one to fix: a query that slow holds one of the ten connections the whole time. Idle connections stay in the pool a
+minute (`IDLE_CLOSE_MS`), so a quiet spell doesn't make the next requests open new ones.

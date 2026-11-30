@@ -1,4 +1,5 @@
 import { pingDb } from "./db";
+import type { JobHeartbeat } from "./job-meter";
 
 /**
  * The public database check (GET /api/health?db=1) for an outside uptime monitor, which must never hold the cron secret.
@@ -43,13 +44,13 @@ export function forgetDatabaseCheckForTests(): void {
 
 /**
  * The public job heartbeat (GET /api/health?jobs=1): minutes since the hourly lobby and the daily job last finished
- * well, nothing else, read at most once a minute per instance. No secret: the Worker watching from off the Mac
- * (ai-stack workers/backup-watch) holds none of the app's, and ages say nothing a visitor could use.
+ * well, and the names of the steps their latest runs carried on past (step names from the code, no error, no content), read at most once a minute per instance. No secret: the Worker watching from off the Mac
+ * (ai-stack workers/backup-watch) holds none of the app's, and ages and step names say nothing a visitor could use.
  */
 const HEARTBEAT_TTL_MS = 60_000;
-let beat: { at: number; value: Promise<{ lobby_min: number | null; daily_min: number | null }> } | null = null;
+let beat: { at: number; value: Promise<JobHeartbeat> } | null = null;
 
-export function publicJobHeartbeat(read: () => Promise<{ lobby_min: number | null; daily_min: number | null }>, now = Date.now()) {
+export function publicJobHeartbeat(read: () => Promise<JobHeartbeat>, now = Date.now()) {
   if (beat && now - beat.at < HEARTBEAT_TTL_MS) return beat.value;
   const entry = { at: now, value: read() };
   beat = entry;

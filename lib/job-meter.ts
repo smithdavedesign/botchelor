@@ -1,5 +1,6 @@
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
+import { DAILY_PARTS } from "./daily-parts";
 import type { Db } from "./db";
 import { logSoft } from "./soft";
 
@@ -30,6 +31,8 @@ export type JobReport = {
   steps: StepReport[];
   /** Whether the run finished its work (the answer's ok: true); a run kept from a finally block after a throw says false. */
   ok?: boolean;
+  /** The names of the steps that failed and were carried on past, for a job whose steps aren't metered one by one (the lobby). */
+  failed_steps?: string[];
 };
 
 /**
@@ -132,21 +135,78 @@ export async function recordJobRun(db: Db, job: string, part: string, report: Jo
 }
 
 /**
+ * The hourly lobby steps whose failure means the pass didn't do its job: what the off-Mac watch's alert says has stopped
+ * (airing, the producer, the reveals) and the open room itself.
+ */
+const LOBBY_CORE_STEPS = ["aired", "premiere", "reveal", "producer", "lobby"];
+/** Other lobby steps that may fail in one pass before it stops counting as a good one. */
+const LOBBY_OTHER_FAILURES_OK = 2;
+
+/**
+ * Whether an hourly lobby pass counts as finished well for the heartbeat. Not when any step failed: one step that leans
+ * on an outside service (a provider's monthly cap, a checker's 429) can fail every pass for days, and the watch would then
+ * say the whole job stopped. So a pass is good when no core step failed and at most a couple of others did; the steps
+ * that did fail are named in the heartbeat either way (jobHeartbeat's lobby_failed).
+ */
+export function lobbyPassOk(failed: readonly string[]): boolean {
+  if (failed.some((step) => LOBBY_CORE_STEPS.includes(step))) return false;
+  return failed.length <= LOBBY_OTHER_FAILURES_OK;
+}
+
+export type JobHeartbeat = {
+  lobby_min: number | null;
+  daily_min: number | null;
+  /** The steps the latest lobby pass carried on past (names only). */
+  lobby_failed: string[];
+  /** The steps the latest run of each daily part in the last day carried on past, as "<part>: <step>". */
+  daily_failed: string[];
+};
+
+/** How far back a good run counts for the heartbeat: older than this, the job is said never to have finished well. */
+const HEARTBEAT_DAYS = 14;
+
+/**
  * How long ago each scheduled job last finished well, in minutes (null: not in the last two weeks), for the public
  * heartbeat (GET /api/health?jobs=1): the Worker that watches from off the Mac (ai-stack workers/backup-watch) alerts
  * when the hourly lobby or the daily job goes quiet. A run recorded before \`ok\` was kept counts as fine.
+ * The daily job runs in parts (lib/daily-parts.ts), so its age is that of the part whose last good run is the oldest (a
+ * run of all four counts for each): a good upkeep part must not hide the show, people or growth part failing for days.
+ * Also the names of the steps the latest runs carried on past, so a step that fails every day shows without the secret.
  */
-export async function jobHeartbeat(db: Db, now = new Date()): Promise<{ lobby_min: number | null; daily_min: number | null }> {
-  const { rows } = await db.query<{ job: string; at: Date | string }>(
-    `select job, max(at) as at from job_runs
-      where job in ('lobby', 'daily') and coalesce((report->>'ok')::boolean, true)
-      group by job`,
-  );
-  const age = (job: string) => {
-    const at = rows.find((r) => r.job === job)?.at;
-    return at ? Math.max(0, Math.round((now.getTime() - new Date(at).getTime()) / 60_000)) : null;
+export async function jobHeartbeat(db: Db, now = new Date()): Promise<JobHeartbeat> {
+  const [good, latest] = await Promise.all([
+    db.query<{ job: string; part: string; at: Date | string }>(
+      `select job, part, max(at) as at from job_runs
+        where job in ('lobby', 'daily') and coalesce((report->>'ok')::boolean, true)
+          and at > now() - make_interval(days => $1)
+        group by job, part`,
+      [HEARTBEAT_DAYS],
+    ),
+    db.query<{ job: string; part: string; at: Date | string; failed: string[] | null; steps: { step: string; failed?: boolean }[] | null }>(
+      `select distinct on (job, part) job, part, at, report->'failed_steps' as failed, report->'steps' as steps from job_runs
+        where job in ('lobby', 'daily') and at > now() - interval '26 hours'
+        order by job, part, at desc`,
+    ),
+  ]);
+  const minutes = (at: Date | string | undefined) => (at ? Math.max(0, Math.round((now.getTime() - new Date(at).getTime()) / 60_000)) : null);
+  const lastGood = (job: string, parts?: readonly string[]) => {
+    const times = good.rows.filter((r) => r.job === job && (!parts || parts.includes(r.part))).map((r) => new Date(r.at).getTime());
+    return times.length ? Math.max(...times) : undefined;
   };
-  return { lobby_min: age("lobby"), daily_min: age("daily") };
+  const lobby = lastGood("lobby");
+  // Each daily part's last good run; the heartbeat is the oldest of them, or null when any part has none.
+  const partTimes = DAILY_PARTS.map((part) => lastGood("daily", [part, "all"]));
+  const daily = partTimes.every((at) => at !== undefined) ? Math.min(...(partTimes as number[])) : undefined;
+  const failedOf = (r: (typeof latest.rows)[number]): string[] =>
+    Array.isArray(r.failed) ? r.failed.map(String) : (r.steps ?? []).filter((s) => s.failed).map((s) => String(s.step));
+  // The lobby keeps one part ("pass"); the newest of its rows, whatever the part.
+  const lobbyRow = latest.rows.filter((r) => r.job === "lobby").sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())[0];
+  return {
+    lobby_min: minutes(lobby === undefined ? undefined : new Date(lobby)),
+    daily_min: minutes(daily === undefined ? undefined : new Date(daily)),
+    lobby_failed: lobbyRow ? failedOf(lobbyRow) : [],
+    daily_failed: latest.rows.filter((r) => r.job === "daily").flatMap((r) => failedOf(r).map((step) => `${r.part}: ${step}`)),
+  };
 }
 
 /** Each part's latest run of a job in the last day, without its step list: what the health check shows. */

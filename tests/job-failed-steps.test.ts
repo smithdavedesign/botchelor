@@ -194,5 +194,9 @@ describe("the scheduled routes name the steps that failed, and still answer ok: 
     expect(body.failed_steps).toContain("aired");
     expect(body.aired).toBe(0); // [] as before, counted
     expect(logged).toContain("[soft] lobby: aired: Error: air broke");
+    // Kept in job_runs as not ok (airing failed), with the steps that failed: the heartbeat doesn't count it as good.
+    const kept = (await t.db.query<{ report: { ok: boolean; failed_steps: string[] } }>(`select report from job_runs where job = 'lobby' order by at desc limit 1`)).rows;
+    expect(kept[0].report.ok).toBe(false);
+    expect(kept[0].report.failed_steps).toEqual(body.failed_steps);
   });
 });
