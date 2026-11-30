@@ -62,7 +62,7 @@ clearly adult show format is an open lane.
   character's own hero card is the only reference picture.
 - **Originals only:** no franchise characters, real people or brands.
 - **No new spend.** The free tier comes first, and today's paid paths stay as fallbacks inside today's caps.
-- **After Dark keeps drawn styles out** until phase 8's gates are met.
+- **After Dark keeps drawn styles out** until phase 8's gates are met. *Lifted 2026-11-30 by David ("I want any style to be open in after dark"): docs/after-dark.md "Every art style".*
 
 ## 1. Free pictures and the 2.5D pilot
 
@@ -119,7 +119,7 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
   proportions, mature features". The 2.5D words are look A's (the brief's tokens) until David picks.
 - Every `isAnime` check reads `artStyleOf` instead: portraits, recast, PG Studio, identity views, the face kit,
   companions and After Dark. PG Studio's shoots and carousels follow the style too (they were always photographs).
-- After Dark refuses both drawn styles until phase 8, and says which style keeps them out.
+- ~~After Dark refuses both drawn styles until phase 8~~ (lifted 2026-11-30, docs/after-dark.md "Every art style").
 - **/create:** a third tile, 2.5D, in the looks builder's style step. Its tiles are drawn free. The quick start reads
   "2.5D", "semi-realistic" or "painterly" in a description as 2.5D.
 - **Filters and MCP:**

@@ -17,6 +17,7 @@
  * once per face: a new face kept makes the old one's presence stale, and the theater shows the plain face until it's
  * made again. Counted in the month's pictures and clips.
  */
+import { styledPrompt } from "../art-style";
 import { loadCharacter } from "../character";
 import type { Db } from "../db";
 import { keepBytes, readBytes } from "../object-store";
@@ -141,6 +142,8 @@ export async function makePresence(db: Db, viewer: string, characterId: string, 
   const face = (await faceReferenceId(db, viewer, characterId))!;
   const keys = await adultKeys(db);
   const settings = await getAdultSettings(db);
+  // Drawn in a drawn style: their portrait and faces are drawn in it too (lib/art-style.ts styledPrompt).
+  const who = [await loadCharacter(db, characterId)];
   let have = await rowsFor(db, viewer, characterId, face);
   const done = (part: Row["part"], expression: Expression | null) => have.some((r) => r.part === part && r.expression === expression && r.status !== "failed");
   const failed: string[] = [];
@@ -152,7 +155,7 @@ export async function makePresence(db: Db, viewer: string, characterId: string, 
     const gate = await mediaGate(db, { owner: viewer });
     if (!gate.ok) return { ok: false, status: 503, error: "paused", message: gate.message };
     try {
-      const { bytes, mime, model } = await edit(PORTRAIT_PROMPT, signedMediaUrl(face, baseUrl));
+      const { bytes, mime, model } = await edit(styledPrompt(PORTRAIT_PROMPT, who), signedMediaUrl(face, baseUrl));
       const verdict = await checkMedia(db, { base64: bytes.toString("base64"), mime }, "image", { owner: viewer });
       if (!verdict.ok) {
         await rejected(db, viewer, `presence portrait: ${verdict.reason}`);
@@ -198,7 +201,7 @@ export async function makePresence(db: Db, viewer: string, characterId: string, 
     const set = (status: Row["status"], more: { model?: string; error?: string; file?: { bytes: Buffer; mime: string } } = {}) =>
       upsert(db, { owner: viewer, character: characterId, face, part: "expression", expression, status, ...more });
     try {
-      const { bytes, mime, model } = await edit(expressionPrompt(expression), base);
+      const { bytes, mime, model } = await edit(styledPrompt(expressionPrompt(expression), who), base);
       const verdict = await checkMedia(db, { base64: bytes.toString("base64"), mime }, "image", { owner: viewer });
       if (!verdict.ok) {
         await rejected(db, viewer, `presence ${expression}: ${verdict.reason}`);

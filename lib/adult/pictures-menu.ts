@@ -16,6 +16,7 @@
 import { picturesBlocked } from "./readiness";
 import { includedPrice } from "./pricing";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
+import { styledPrompt } from "../art-style";
 import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { keepBytes } from "../object-store";
@@ -279,7 +280,7 @@ async function bodyReferences(db: Db, ownerId: string, ids: readonly string[]): 
 type BodyReference = { id: string; nude: boolean };
 
 /** Why a picture wasn't kept; `pausedErr` when a baseline made first found Hive out. */
-export type KeepFailure = { ok: false; status: number; error: "hive_paused" | "check_busy" | "discarded" | "not_made"; message: string; pausedErr?: HivePausedError };
+export type KeepFailure = { ok: false; status: number; error: "hive_paused" | "check_busy" | "discarded" | "not_made"; message: string; pausedErr?: HivePausedError; /** Why the check gave no verdict (a checker's own words, never the scene's), for the step log. */ detail?: string };
 
 type KeepContext = {
   keys: Awaited<ReturnType<typeof adultKeys>>;
@@ -347,7 +348,7 @@ async function checkAndKeep(
     const busy = verdict.reason.startsWith("the check couldn't run");
     if (!busy) await reject(verdict.reason);
     return busy
-      ? { ok: false, status: 503, error: "check_busy", message: "The safety check couldn't look at it just now, so it wasn't kept. Try again in a few minutes." }
+      ? { ok: false, status: 503, error: "check_busy", message: "The safety check couldn't look at it just now, so it wasn't kept. Try again in a few minutes.", detail: verdict.reason.slice(0, 300) }
       : { ok: false, status: 422, error: "discarded", message: `The safety check discarded that picture (${verdict.reason}).` };
   }
   const id = crypto.randomUUID();
@@ -412,7 +413,7 @@ export async function keepPictureOfBoth(
     const faces = plan.eyes ? [both[plan.eyes === "a" ? 1 : 0]] : both;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 3, the prompt says to keep its room and its light.
-    prompt = plan.promptFor(Boolean(set));
+    prompt = styledPrompt(plan.promptFor(Boolean(set)), plan.eyes ? [plan.eyes === "a" ? cb : ca] : [ca, cb]);
     // One picture, one job: drawn on the other provider when the configured one is limited (lib/adult/fallback.ts).
     drawn = await editFromPictures(db, ctx, prompt, faces, set, plan.place);
   } catch (err) {
@@ -461,7 +462,7 @@ export async function keepPictureOfOne(
     const from = body && (body.nude || stage < NUDE_FROM) ? body.id : face;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 2, the prompt says to keep its room and its light.
-    prompt = plan.promptFor(Boolean(set));
+    prompt = styledPrompt(plan.promptFor(Boolean(set)), [c]);
     drawn = await editFromPictures(db, ctx, prompt, [signedMediaUrl(from, baseUrl)], set, plan.place);
   } catch (err) {
     return notMade(err);

@@ -479,7 +479,7 @@ there; everyone else is one tap from the way in. The show's half (who is sent it
   a request also has to say yes (`mediaAllowedFor`), and both characters have to be in THEIR After Dark: an owner whose
   character isn't switched in is not sent it (that yes is theirs, and this never asks for it). For everyone, the pair's
   night has to be able to open at all: each of the two is in After Dark for everyone (the house cast, the open agent
-  cast) or is that person's own, and neither is drawn in anime. A text about a night with another person's character is
+  cast) or is that person's own (any art style since 2026-11-30). A text about a night with another person's character is
   never sent: there is no consent for that character to be in someone else's After Dark.
 - **Counting, without content.** Sent: the server's `locked_picture_sent` (what set it off, which tile, whether it is
   their own character). Shown: the engagement log's `ad_locked_picture_shown` (the state). Tapped: the link's
@@ -2158,9 +2158,7 @@ been read, so none of the newer cast could be opened (the portrait job only asks
 Dark's daily job now reads up to `SHEETS_PER_DAY` (100) sheets before it asks about portraits
 (`app/api/jobs/after-dark-daily/route.ts`, `agent_cast_sheets`), about a tenth of a cent each; the show's hourly job
 opens the same cast as companions (`cast_opened`, [companions.md](companions.md)). What the rule doesn't move: a
-person's own character and an outside agent's stay theirs alone (their makers never agreed to this); a character
-drawn in anime or 2.5D stays on the show (After Dark never draws a drawn style, and drawings read young to every age
-check); and one that fails the sheet or the portrait check stays out. On the day: 43 waiting sheets read (all
+person's own character and an outside agent's stay theirs alone (their makers never agreed to this); and one that fails the sheet or the portrait check stays out. On the day: 43 waiting sheets read (all
 passed), 30 portraits asked and opened, 239 of the 273 in After Dark, the last 13 with that day's job.
 
 Admin route `/api/admin/after-dark/agent-cast`: GET where it stands (waiting, passed, failed with reasons, open);
@@ -4898,7 +4896,7 @@ its door says **Who's in** (it was "Characters", the old name of that page: `lib
   `characters`, `lib/adult/preview.ts`: the Studio's single-character tiles, blurred, and the way in, `?source=characters`).
   A character's page sends them there. A member gets a not-found for anyone After Dark won't pair them with, an
   id that doesn't exist, and while the PIN is unentered. The title never names the character.
-- **Left out:** age on the cards, and a style filter (drawn styles never reach After Dark). ⭐ (`FavoriteStar`) stars
+- **Left out:** age on the cards, and a style filter. ⭐ (`FavoriteStar`) stars
   pictures, not people, so a character's page has no star. Followers, likes and chat counts, as joi shows them, have
   no data behind them here.
 
@@ -4944,3 +4942,17 @@ A switch-in needs true (`switchAgeCheck` answers `needs_admin` otherwise, e.g. a
 one out of `eligibleIds` even if they were in, and the house cast is always in. Admins: `GET /api/admin/after-dark/base-age`
 lists who's waiting, `POST {character_id, accept}` records the call with who and when (an acceptance also lifts the GPU
 catalog's `age_hold`). Hive never overrides an admin's call.
+
+## Every art style (2026-11-30)
+
+David, 2026-11-30: "I want any style to be open in after dark". Anime, 2.5D and every other drawn style (lib/art-style.ts)
+switch on, open with the agent cast and play like a photographed character; from 2026-11-13 they were kept out. What
+holds every style: the switch-on age check (lib/adult/switch-check.ts), the base-age flag (lib/adult/base-age.ts), and
+the output check's age question on every picture. A drawn character's pictures (menu, nights, Step in, baselines) are
+drawn in their own style, never as a real-looking person, so every picture of them comes out consistent with their
+portrait (David: "use the anime or style as baseline and give them context"). `styledPrompt` (lib/art-style.ts) turns a
+prompt's photograph words into the style's and closes it with `drawnStyleLine`, the style's `editFinish`, which holds
+them to grown-adult features. It's applied to the baselines (from words, from the portrait, nude), menu and night
+pictures, Step in, the reels' and clips' keyframes, every Studio shoot (headshot, body, shoot, restyle, variations,
+carousel, animate, keep-going), the living portrait's faces, fixes and SFW twins. The house cast keep their photographed
+After Dark portrait.

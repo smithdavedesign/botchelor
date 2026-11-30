@@ -4,9 +4,8 @@
  * looks builder's style step (lib/looks.ts). A character with no style, or one this file doesn't know, is realistic.
  *
  * Every picture of a character follows its style: the portrait, the recast, PG Studio, the identity views and the
- * face kit. After Dark only draws photographs, so both drawn styles stay out of it until the PRD's phase 8 gates are met
- * (notDrawnSql, lib/adult/characters.ts): a character made in a drawn style on purpose is never drawn as a real-looking
- * person (David, 2026-11-13).
+ * face kit, and After Dark too since 2026-11-30 (styledPrompt; drawn styles were kept out of it from 2026-11-13): a
+ * character made in a drawn style on purpose is never drawn as a real-looking person.
  *
  * Pure data, no server imports: the builder, the companions browser and the API share it.
  */
@@ -15,7 +14,7 @@
  * The first three are the builder's style tiles (lib/looks.ts). The rest (David, 2026-11-18: "feel free to expand art
  * styles") came with the catalog of 5,000 house pictures, whose top styles reach past anime and 2.5D: an agent, the API
  * and the house cast can pick them now; the builder shows them once their tiles are drawn. Every one but realistic is
- * drawn, so After Dark leaves them all out (notDrawnSql).
+ * drawn, and After Dark draws each in its own style (styledPrompt).
  */
 export const ART_STYLES = ["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel"] as const;
 /** The styles the builder has tiles for. */
@@ -49,17 +48,6 @@ export const artStyleOf = (c: { extras?: { looks?: { style?: string } | null } |
 /** Drawn rather than photographed: every style but realistic. */
 export const isDrawnStyle = (s: ArtStyle): s is DrawnStyle => s !== "realistic";
 
-/** A drawn style as a sentence names it: "drawn in anime", "drawn in 2.5D". */
-export const DRAWN_IN: Record<DrawnStyle, string> = {
-  anime: "anime",
-  semi_real: "2.5D",
-  oil_painting: "oil paint",
-  render_3d: "3D",
-  comic: "comic style",
-  ink: "ink",
-  pixel: "pixel art",
-};
-
 /** SQL on `alias`: the character's style, realistic when unset or unknown. */
 export const artStyleSql = (alias: string): string =>
   `(case when ${alias}.extras->'looks'->>'style' in (${DRAWN_STYLES.map((s) => `'${s}'`).join(", ")}) then ${alias}.extras->'looks'->>'style' else 'realistic' end)`;
@@ -71,9 +59,6 @@ export const artStyleSql = (alias: string): string =>
  * (lib/adult/media.ts showPortrait), until phase 8's gates let drawn styles in.
  */
 export const HOUSE_LOOK_VERSION = "house-look-a";
-
-/** SQL on `alias`: the character is photographed, not drawn, so After Dark may draw them. */
-export const notDrawnSql = (alias: string): string => `coalesce(${alias}.extras->'looks'->>'style', '') not in (${DRAWN_STYLES.map((s) => `'${s}'`).join(", ")})`;
 
 /**
  * The 2.5D house look, in words (look A of the pilot: the brief's style tokens). Every 2.5D picture carries them, so
@@ -170,6 +155,40 @@ export const STYLE_WORDS: Record<ArtStyle, StyleWords> = {
     appearance: "pixel-art",
   },
 };
+
+/**
+ * After Dark's closing line for a picture of someone drawn in a drawn style (David, 2026-11-30: "I want any style to be
+ * open in after dark"): it's drawn in their style, never turned into a real-looking person, and holds them to grown
+ * adult features (DRAWN_ADULT_WORDS, in every editFinish). The first drawn one of `people` sets the style; "" when all
+ * are photographed. The output check still asks its age question of every picture.
+ */
+export function drawnStyleLine(people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
+  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+  return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not photographic, never a real-looking person.` : "";
+}
+
+/**
+ * Any After Dark prompt made for someone drawn in a drawn style (David, 2026-11-30: "use the anime or style as baseline
+ * and give them context. So we get consistent results"): its photograph words become the style's (a "photograph" is an
+ * "anime illustration", "photorealistic" and skin texture go), and drawnStyleLine closes it, so every picture of them
+ * (Studio shoots, clips' keyframes, presence, fixes, baselines) is drawn the same way as their portrait. Unchanged for
+ * photographed people. `people`: everyone in the picture; the first drawn one sets the style.
+ */
+export function styledPrompt(prompt: string, people: readonly ({ extras?: { looks?: { style?: string } | null } | null } | null | undefined)[]): string {
+  const style = people.map((c) => artStyleOf(c)).find(isDrawnStyle);
+  if (!style) return prompt;
+  const noun = STYLE_WORDS[style].noun;
+  const an = /^[aeiou]/i.test(noun) ? "an" : "a";
+  const out = prompt
+    .replace(/,\s*natural skin texture/gi, "")
+    .replace(/,\s*photorealistic\b/gi, "")
+    .replace(/\bphotorealistic\b[.,]?\s*/gi, "")
+    .replace(/\ba photograph\b/g, `${an} ${noun}`)
+    .replace(/\bA photograph\b/g, `${an.charAt(0).toUpperCase()}${an.slice(1)} ${noun}`)
+    .replace(/\bphotographs\b/g, `${noun}s`)
+    .replace(/\bphotograph\b/g, noun);
+  return out.includes("never a real-looking person") ? out : `${out.trimEnd()}${drawnStyleLine(people)}`;
+}
 
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */
 export function artStyleInWords(words: string): ArtStyle {

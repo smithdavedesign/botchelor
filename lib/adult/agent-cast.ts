@@ -12,7 +12,6 @@
  * Passing both sets characters.after_dark_open. An outside agent's character never joins: its maker never agreed to it.
  * Every verdict is kept in adult_cast_checks, with why, and a character that fails isn't asked again.
  */
-import { notDrawnSql } from "../art-style";
 import type { Db } from "../db";
 import { companionModel } from "../companion";
 import { jsonOf } from "../companion-prompt";
@@ -35,10 +34,10 @@ export const SHEETS_PER_DAY = 100;
 
 /**
  * The show's own agent-made characters, by the same rule companions open them by (lib/companion.ts openOurAgentCast),
- * except the ones drawn in anime or 2.5D (lib/art-style.ts; the show's anime cast, 2026-11-08): After Dark never draws a
- * drawn style, and drawings read young to every age check, so they stay on the show and are never asked about here.
+ * in any art style since 2026-11-30 (David: "I want any style to be open in after dark"; drawn ones were kept out
+ * before). The same sheet and portrait age checks decide for every style.
  */
-const OURS = `c.created_via = 'mcp' and not c.is_house and c.owner_id = any($1::text[]) and c.owner_id <> $2 and c.visibility <> 'private' and ${notDrawnSql("c")}`;
+const OURS = `c.created_via = 'mcp' and not c.is_house and c.owner_id = any($1::text[]) and c.owner_id <> $2 and c.visibility <> 'private'`;
 
 export type SheetVerdict = { ok: boolean; reason: string };
 

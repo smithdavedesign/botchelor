@@ -622,7 +622,7 @@ export async function drawStepInPicture(db: Db, viewer: string, sceneId: string,
       if (!kept.ok) {
         if (price > 0) await refundAdTokens(db, viewer, price);
         const message = kept.error === "hive_paused" && kept.pausedErr ? hivePausedErrorMessage(kept.pausedErr, price > 0) : `${kept.message}${back}`;
-        return refused(fail(kept.status, kept.error, message), { stage: plan.stage, retried });
+        return refused(fail(kept.status, kept.error, message), { stage: plan.stage, retried, ...(kept.detail ? { detail: kept.detail } : {}) });
       }
       await logPicture(db, s, { ok: true, flags: { stage: plan.stage, briefed: plan.briefed, public: plan.publicPlace, retried, provider: kept.picture.provider ?? null, fell_back: kept.picture.fell_back ?? false } });
       return { id: kept.picture.id };
