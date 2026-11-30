@@ -63,7 +63,9 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 20, not 15: a shard takes 7 to 12.5 minutes depending on the runner it draws, and a slow one hit 15 with every
+    # test still passing (2026-11-30). A real hang still stops here.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
