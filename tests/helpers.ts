@@ -450,6 +450,8 @@ export async function startTestDb() {
         "companion_voice",
         "companion_live_calls",
         "companion_bonds",
+        // Someone who said they're under 18, waiting for an admin (lib/minor-flags.ts).
+        "minor_flags",
         "face_kits",
         // The show kit's shots (lib/show-shots.ts): the house cast outlives a reset, so its shots would too.
         "show_shots",

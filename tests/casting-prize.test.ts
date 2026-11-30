@@ -123,7 +123,10 @@ describe("an audition tape", () => {
     const card = (id: string) => board.auditions.find((a) => a.character_id === id)!;
     expect(card(withTape.id).tape_url).toMatch(/^\/api\/audition-tape\/[0-9a-f-]+\/tape\.mp4$/);
     expect(card(withTape.id).posted).toBe(false);
+    // What they say on it shows under it (the tape has no captions).
+    expect(card(withTape.id).tape_line).toBe("Hi.");
     expect(card(without.id).tape_url).toBeNull();
+    expect(card(without.id).tape_line).toBeNull();
     // A month with no prize says so.
     expect((await castingBoard(t.db, null, new Date("2027-02-10T12:00:00Z"))).prize).toBeNull();
     expect(castingPrize("2026-12-01")).toBeNull();
@@ -299,7 +302,7 @@ describe("the prize", () => {
     expect((await post({ season: JAN, action: "paid" }, signedInCookie(admin))).status).toBe(200);
   });
 
-  it("the vote route marks a signed-in vote as the prize's and a guest's as not, with the address it came from", async () => {
+  it("the vote route marks a signed-in vote as the prize's, with the address it came from, and a guest's as not, with none", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(DEC);
     try {
@@ -323,8 +326,13 @@ describe("the prize", () => {
       const rows = (await t.db.query<{ voter_id: string; account: boolean; visitor_key: string | null }>(`select voter_id, account, visitor_key from audition_votes where character_id = $1 order by account desc`, [p.id])).rows;
       expect(rows.map((r) => r.account)).toEqual([true, false]);
       expect(rows[0].voter_id).toBe(fan);
-      expect(rows.every((r) => typeof r.visitor_key === "string" && r.visitor_key.length === 32)).toBe(true);
-      expect(rows[0].visitor_key).not.toBe(rows[1].visitor_key);
+      // Only the account's vote keeps the address hash: a guest's never counts for the prize, so it isn't kept.
+      expect(typeof rows[0].visitor_key === "string" && rows[0].visitor_key.length === 32).toBe(true);
+      expect(rows[1].visitor_key).toBeNull();
+      // Even handed one, a guest's vote stores no address hash.
+      const other = randomUUID();
+      expect((await voteAudition(t.db, other, p.id, DEC, { account: false, visitorKey: "addr-guest" })).ok).toBe(true);
+      expect((await t.db.query(`select visitor_key from audition_votes where voter_id = $1`, [other])).rows).toEqual([{ visitor_key: null }]);
     } finally {
       vi.useRealTimers();
     }

@@ -435,7 +435,7 @@ export async function keepPictureOfOne(
   db: Db,
   ownerId: string,
   c: Character,
-  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number },
+  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number; fromNude?: boolean },
   ctx: KeepContext & { stepIn?: { scene: string; message: string } },
 ): Promise<{ ok: true; picture: Media } | KeepFailure> {
   const { baseUrl } = ctx;
@@ -445,9 +445,11 @@ export async function keepPictureOfOne(
   try {
     await ensureBaseline(db, ownerId, c);
     // At sex (NUDE_FROM), from their nude baseline (made first for one who wears something and has none yet): an edit
-    // keeps what the picture it starts from wears. When it can't be had, the dressed face, as for two.
+    // keeps what the picture it starts from wears. When it can't be had, the dressed face, as for two. `fromNude`: half
+    // dressed too (Step in, 2026-11-30: told "jeans and a cap, only that", an edit from her dressed portrait kept the shirt).
+    const startNude = stage >= NUDE_FROM || Boolean(plan.fromNude);
     let nude: string | null = null;
-    if (stage >= NUDE_FROM) {
+    if (startNude) {
       try {
         await ensureNudeBaseline(db, ownerId, c, faceEdit(db, baseUrl));
       } catch (err) {
@@ -459,7 +461,7 @@ export async function keepPictureOfOne(
     const face = nude ?? (await faceReferenceId(db, ownerId, c.id));
     if (!face) throw new Error("a picture of them is needed first");
     const body = stage >= BODY_FROM ? (await bodyReferences(db, ownerId, [c.id]))[0] : null;
-    const from = body && (body.nude || stage < NUDE_FROM) ? body.id : face;
+    const from = body && (body.nude || !startNude || !nude) ? body.id : face;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 2, the prompt says to keep its room and its light.
     prompt = styledPrompt(plan.promptFor(Boolean(set)), [c]);

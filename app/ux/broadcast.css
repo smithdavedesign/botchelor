@@ -88,7 +88,7 @@
   border-radius: var(--radius-sm);
   background: var(--bars-plate);
   color: var(--bars-plate-ink);
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display-italic, inherit), var(--font-display, inherit);
   font-size: var(--text-lg);
   font-style: italic;
   font-weight: 700;
@@ -234,13 +234,31 @@
   background: linear-gradient(90deg, var(--on-air-red), var(--on-air-bg) 70%);
 }
 .on-air-bar.is-week {
-  /* The rest of the week it's a chip at the right, on wide screens only. It hangs below the season strip, never in the
-     header's row (David 2026-11-28: there it shifted the nav items) and never on the strip (it covered its link). */
-  left: auto;
-  right: var(--space-4);
-  margin-top: var(--space-2);
+  /* The rest of the week it's a chip on wide screens only, in the header's empty middle between the logo and the nav.
+     Absolutely placed (left: --on-air-x, set by OnAirBar.tsx), so it never shifts the nav items the way a flex item in
+     the row did; never on the season strip (it covered its link) or on the page (it covered the character page's tabs
+     and the pricing hero). Where the middle is too narrow it drops its name, then stays out (data-fit). */
+  top: 50%;
+  left: var(--on-air-x, 0px);
+  right: auto;
+  transform: translateY(-50%);
   padding: 0;
   background: transparent;
+  white-space: nowrap;
+}
+.on-air-bar.is-week[data-fit="measure"],
+.on-air-bar.is-week[data-fit="none"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.on-air-name {
+  display: inline-block;
+}
+.on-air-bar.is-week[data-fit="short"] .on-air-name {
+  max-width: 0;
+  overflow: hidden;
+  /* And the chip's flex gap after it. */
+  margin-right: calc(-1 * var(--space-2));
 }
 .on-air-bar > strong {
   font-weight: 800;
@@ -299,7 +317,12 @@
   cursor: pointer;
 }
 .on-air-bar.is-week .on-air-close {
-  margin-left: 0;
+  /* On the header's paper, not the night bar: the bar's light ink was a blank disc there, and the buttons' top margin
+     (globals.css) set the chip below the nav's middle. */
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
 }
 @media (max-width: 760px) {
   .on-air-bar.is-week {
@@ -401,7 +424,8 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  /* Small text: the accent's text shade, which keeps 4.5:1 on paper (--accent itself is 4.15:1). */
+  color: var(--accent-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

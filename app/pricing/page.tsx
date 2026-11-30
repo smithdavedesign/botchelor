@@ -19,7 +19,7 @@ import { paymentLinkFromEnv } from "@/lib/stripe";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { characterPortrait } from "@/lib/portraits";
+import { characterPortrait, portraitAt } from "@/lib/portraits";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 
@@ -39,7 +39,7 @@ export const dynamic = "force-dynamic";
 /** In the page's language (docs/i18n.md); the prices stay in US dollars. */
 /** Five of the house cast, for the Free card's picture row. */
 const FREE_CAST = HOUSE_CHARACTERS.slice(0, 5)
-  .map((c) => ({ id: c.id, src: characterPortrait(c.id) }))
+  .map((c) => ({ id: c.id, src: portraitAt(characterPortrait(c.id), 96) }))
   .filter((c): c is { id: string; src: string } => Boolean(c.src));
 
 export default async function PricingPage() {

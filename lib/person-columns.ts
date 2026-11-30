@@ -190,6 +190,14 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "companion_threads", column: "user_id", export: at("companion_conversations"), delete: ROWS, move: merge(["character_id"]) },
   // The level between them and each companion (lib/companion-bond.ts): follows the conversation it comes from.
   { table: "companion_bonds", column: "user_id", export: at("companion_levels"), delete: ROWS, move: merge(["character_id"]) },
+  // Someone who said they're under 18 (lib/minor-flags.ts): the flag waits for an admin, and goes with the account.
+  {
+    table: "minor_flags",
+    column: "user_id",
+    export: out("the house's own safety flag, waiting for an admin; what it closed (their companion chats) says so to them"),
+    delete: ROWS,
+    move: merge([]),
+  },
   { table: "companion_prefs", column: "user_id", export: at("companion_settings"), delete: ROWS, move: SETTING },
 
   // The Studio and the Gallery: what they made there.
@@ -295,16 +303,19 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "companion_credits", column: "user_id", export: at("usage.companion_credits"), delete: ROWS, move: ALLOWANCE },
   { table: "companion_live_calls", column: "user_id", export: at("companion_calls"), delete: ROWS, move: skip("a call's minutes are charged to the id that called; calls need a plan, so an identity with no sign-in has none") },
   { table: "scene_suggestions", column: "user_id", export: at("scene_suggestions"), delete: ROWS, move: skip("a paid suggestion settles, or refunds, to the id that paid for it") },
-  { table: "orders", column: "user_id", export: at("orders"), delete: ROWS, move: MONEY },
+  // A payment record is kept as tax rules ask (the privacy notice), unlinked: it holds our ids, the sku, amounts and dates.
+  { table: "orders", column: "user_id", export: at("orders"), delete: cleared("null"), move: MONEY },
   {
     table: "plan_entitlements",
     column: "user_id",
     export: at("plans"),
-    delete: kept("a plan's billing record stays while Stripe may still renew it: the yearly reminder is owed (lib/paid-plans.ts)"),
+    // A plan that no longer renews is unlinked at once (dates kept, the address cleared); one Stripe may still renew keeps
+    // both (the yearly reminder is owed, lib/paid-plans.ts) until it stops: lib/account.ts unlinkEndedPlans, daily.
+    delete: cleared("a fresh id of no one, with the email cleared, once the plan no longer renews"),
     move: MONEY,
   },
   { table: "plan_checkouts", column: "user_id", export: out("a click on Subscribe, counted: the plan it led to is exported"), delete: ROWS, move: MONEY },
-  { table: "plan_events", column: "user_id", export: out("Stripe's event ids, each applied once: the plan they led to is exported"), delete: kept("with plan_entitlements: the record of what Stripe sent for a plan that may still renew"), move: MONEY },
+  { table: "plan_events", column: "user_id", export: out("Stripe's event ids, each applied once: the plan they led to is exported"), delete: cleared("null, with its plan's row (unlinkEndedPlans)"), move: MONEY },
   { table: "operator_entitlements", column: "user_id", export: at("operator_pass.entitlement"), delete: ROWS, move: MONEY },
   { table: "operator_date_usage", column: "user_id", export: at("operator_pass.usage"), delete: ROWS, move: ALLOWANCE },
   { table: "operator_pass_events", column: "user_id", export: out("Stripe's event ids, each applied once: the pass they led to is exported"), delete: cleared("null"), move: MONEY },

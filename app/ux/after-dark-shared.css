@@ -1,0 +1,178 @@
+/* The After Dark pieces that show outside After Dark (the Threshold crossing, the theater tool row and scene-change
+   divider the show's own theaters use, the verdict bridge, the After Dark host's body rules), so they load on every page
+   (app/layout.tsx). The rest of After Dark's look is app/ux/after-dark.css, loaded by app/after-dark/layout.tsx. */
+
+/* Every control in the tool row the same height (the round icons are 2.2rem), so their tops line up — the pills (Clip,
+   Video, Exit) are .secondary.small and were a touch taller (David, 2026-10-25: buttons slightly misaligned at the top). */
+/* One height for the whole row (2.2rem; 2.75rem on touch screens, where the round icons grow), and no margin: the base
+   button's margin-top pushed the round icons a rem below ✍️ and Exit (David, 2026-10-25: "bottom align them"). */
+.theater-tools {
+  --tool-h: 2.2rem;
+  align-items: center;
+}
+@media (pointer: coarse) {
+  .theater-tools {
+    --tool-h: 2.75rem;
+  }
+}
+.theater-tools button,
+.theater-tools .button,
+.theater-tools .theater-icon {
+  margin: 0;
+}
+.theater-tools .theater-icon {
+  width: var(--tool-h);
+  min-width: var(--tool-h);
+  height: var(--tool-h);
+}
+/* #1121: a button with a word in it ("📜 Story") is a pill, sized to its words, not clamped to the icon square. */
+.theater-tools .theater-icon:has(.theater-icon-word) {
+  width: auto;
+  min-width: var(--tool-h);
+  padding: 0 0.75rem;
+}
+.theater-tools .secondary.small {
+  height: var(--tool-h);
+  min-height: var(--tool-h);
+  padding-top: 0;
+  padding-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+}
+/* A disabled filled button at night: the site's rule paints it --ink, which at night is near white, so a white label
+   (the light theme's) vanished on Step in's Send and the Start buttons (audit 2026-11-22). A dim night solid with night's
+   ink instead: about 4:1 under the 55% fade. */
+.after-dark-mode button:disabled:not(.chosen, [aria-pressed="true"]),
+body.ad-host button:disabled:not(.chosen, [aria-pressed="true"]) {
+  --grad: #4a3a66;
+  --accent-ink: var(--night-ink);
+}
+.theater-tools .secondary.small {
+  white-space: nowrap;
+}
+
+/* #1030: where a paid scene change (Set the scene) starts. In the thread, a divider across it with the Next hint under it;
+   on the stage, the same card in place of the old place's bubbles until their first line there. */
+.chat-divider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: var(--space-3) 0 var(--space-2);
+}
+.chat-divider .chat-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 700;
+  color: var(--night-ink);
+}
+.chat-divider .chat-note::before,
+.chat-divider .chat-note::after {
+  content: "";
+  flex: 1 1 0;
+  border-top: 1px solid rgba(199, 146, 255, 0.45);
+}
+.chat-divider-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.7);
+}
+.chat-light .chat-divider .chat-note {
+  color: var(--text);
+}
+.chat-light .chat-divider-hint {
+  color: var(--muted);
+}
+
+/* The crossing between the show and After Dark (app/Threshold.tsx, the design kit's Threshold): opaque, edge to edge,
+   so the place left behind is gone for a beat. Night on the way in, the show's paper on the way back. */
+.threshold {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1.5rem;
+  text-align: center;
+  background: var(--night-bg);
+  color: var(--night-ink);
+  animation: threshold-in 220ms ease-out;
+}
+.threshold--show {
+  background: var(--paper);
+  color: var(--ink);
+}
+.threshold .kicker {
+  margin: 0;
+  color: var(--night-muted);
+}
+.threshold--show .kicker {
+  color: var(--muted);
+}
+.threshold-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--night-line);
+  color: var(--night-accent-text);
+  font-size: var(--text-xl);
+}
+.threshold--show .threshold-mark {
+  border-color: var(--line);
+  color: var(--accent);
+}
+.threshold-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.05;
+}
+.threshold-note {
+  margin: 0 0 0.75rem;
+  color: var(--night-muted);
+}
+.threshold--show .threshold-note {
+  color: var(--muted);
+}
+@keyframes threshold-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .threshold {
+    animation: none;
+  }
+}
+
+/* ---------------- the After Dark bridge on the show's verdict card (app/episodes/[id]/AfterDarkBridge.tsx) ----------------
+   One quiet line under the card's own actions, on the theater's dark stage: the stage's muted white, the link in the
+   stage's own text colour and underlined, never a button (the card's next step stays "Hear from"). */
+.verdict-after-dark {
+  margin: 0;
+}
+.verdict-after-dark a {
+  color: var(--on-photo);
+  text-decoration: underline;
+}
+/* Before the night starts the bar holds nothing (no steer yet, mobile audit C2), so it takes no room. */
+.ad-theater-bar:empty {
+  display: none;
+}
+
+/* A face still loading at night (Avatar.tsx): a dim night tile, not the bright gradient the show uses to say whose face
+   is coming (the 2026-11-22 audit: rows of saturated tiles before the faces). The gradient is the tile's inline style,
+   so this outranks it; a loaded face covers the tile either way. */
+.after-dark-mode .avatar-portrait,
+body.ad-host .avatar-portrait,
+body:has(.ad-discreet) .avatar-portrait {
+  background: var(--night-card) !important;
+}

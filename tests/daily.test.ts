@@ -389,6 +389,7 @@ describe("GET /api/jobs/daily", () => {
       "live_calls",
       "voices",
       "plan_checkouts",
+      "deleted_plans",
       "server_errors",
       "ops_log",
       "low_balances",

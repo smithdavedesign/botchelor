@@ -103,7 +103,7 @@
   mask: radial-gradient(circle, black 30%, transparent 70%);
 }
 .ceremony-verdict {
-  font-family: var(--font-display);
+  font-family: var(--font-display-italic), var(--font-display);
   font-size: var(--text-lg);
   font-style: italic;
   font-variation-settings:
@@ -137,7 +137,7 @@
 
 /* One rose left, two faces: a face-off across the last rose. */
 .ceremony-hush {
-  font-family: var(--font-display);
+  font-family: var(--font-display-italic), var(--font-display);
   font-style: italic;
   letter-spacing: 0.01em;
 }
@@ -583,7 +583,7 @@
   border-left: 4px solid var(--accent);
   background: color-mix(in srgb, var(--card-dark) 70%, transparent);
   color: var(--on-photo);
-  font-family: var(--font-display);
+  font-family: var(--font-display-italic), var(--font-display);
   font-style: italic;
   letter-spacing: 0.04em;
   text-transform: none;
@@ -591,7 +591,7 @@
 }
 .previously-on .previously-line {
   margin: 0 0 var(--space-2);
-  font-family: var(--font-display);
+  font-family: var(--font-display-italic), var(--font-display);
   font-size: var(--text-lg);
   font-style: italic;
   line-height: 1.35;

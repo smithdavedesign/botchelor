@@ -20,9 +20,10 @@ const Lines = ({ widths }: { widths: number[] }) => (
  *
  * `width` is the page's own: "wide" for a page whose root is a wide page (.page-wide, an episode, a couple, the watch
  * room), "full" for a whole-screen one (.page-full). Without it the outline sat in the reading column and main widened
- * under the page when it arrived, a layout shift (2026-11-22 audit).
+ * under the page when it arrived, a layout shift (2026-11-22 audit). "split" is for a page that is the reading column
+ * on a phone and wide from 1100px (a character's page, two columns there: app/ux/design-pass.css).
  */
-export default function PageLoading({ shape, label, width }: { shape: PageShape; label: string; width?: "wide" | "full" }) {
+export default function PageLoading({ shape, label, width }: { shape: PageShape; label: string; width?: "wide" | "full" | "split" }) {
   // The cut (2026-11-27): the outline coming in and the page replacing it are view transitions (React's
   // <ViewTransition>, app/ux/motion.css .page-cut), so a tap dissolves to the outline and the outline to the page, like
   // a cut on television, instead of swapping in one frame. Only here: a page refreshing itself never shows the outline,

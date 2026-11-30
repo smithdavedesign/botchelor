@@ -10,7 +10,7 @@ The database is Neon project `cool-boat-29098893` (Postgres 18, `aws-us-west-2`)
 |---|---|---|
 | **Point in time** on `main` | any moment of the last **7 days** | `history_retention_seconds` 604800 (it was 6 hours until 2026-11-22) |
 | **Snapshots** of `main` | daily at 11:00 UTC, kept **14 days**; weekly at 11:00 UTC, kept **35 days** | Neon's snapshot schedule on `main`; the first is 2026-11-22 11:00 UTC |
-| **The nightly dump** on David's Mac | each night's copy for 7 nights, then one a week for a month | ai-stack `bin/db-backup botchelor` at 03:40 Mac time (launchd), `~/backups/botchelor/botchelor-YYYY-MM-DD.dump`, about 1.2–1.3 GB |
+| **The nightly dump** on David's Mac | each night's copy for 7 nights, then one a week for a month | ai-stack `bin/db-backup botchelor` at 03:40 Mac time (launchd), `~/backups/botchelor/botchelor-YYYY-MM-DD.dump`, about 1.7 GB (2026-11-30), growing about 50 MB a day |
 
 The dump runs late when the Mac sleeps, and it is the only copy that doesn't live at Neon. Bunny's media (After Dark)
 has no versions: a deleted file there is gone.
@@ -18,8 +18,9 @@ has no versions: a deleted file there is gone.
 **Restoring `main` replaces it.** Everything written after the moment you pick leaves `main` (it's kept in the preserved
 branch, below), so that is David's call. Looking at the past on a side branch changes nothing and is the first step.
 
-The commands use the Neon CLI (`neon`, signed in to the account that owns the project) with
-`--project-id cool-boat-29098893` on each. A side branch's compute bills by the hour it runs ($0.106 a CU-hour on
+The commands use the Neon CLI (`neon`) with `--project-id cool-boat-29098893 --profile davejobs-agent` on each: the
+CLI's default profile is a different account and answers "project not found". Check the CLI sees the project first:
+`neon projects get cool-boat-29098893 --profile davejobs-agent`. A side branch's compute bills by the hour it runs ($0.106 a CU-hour on
 Launch): delete it when you're done.
 
 ## 1. Pick the moment
@@ -30,7 +31,8 @@ bad job part ran (`ops_log`, `job_runs`), or the time in the report. Take a minu
 ## 2. Look at it on a side branch first
 
 ```sh
-P="--project-id cool-boat-29098893"
+P="--project-id cool-boat-29098893 --profile davejobs-agent"
+neon projects get cool-boat-29098893 --profile davejobs-agent             # the CLI sees the project
 neon branches create $P --name restore-check --parent 2026-11-22T10:00:00Z   # a timestamp: main as it was then
 # Older than 7 days: a snapshot instead
 neon snapshots list $P
@@ -80,12 +82,14 @@ lost.
 ### Off-Mac copy (when the Mac is gone too)
 
 Since 2026-11-29 the backup job also sends a copy off this Mac (ai-stack `bin/db-backup-offsite`), into the private R2
-bucket `botchelor-db-backups` in Cloudflare:
+bucket `botchelor-db-backups` in Cloudflare. Under launchd it failed every night until 2026-11-30 (it ran in `/`, where
+wrangler can't make its cache folder); the script now works in its own temp folder, so the first good heartbeat and
+weekly copy are from 2026-11-30 on:
 
 - `heartbeat/botchelor.json`, every good night: the date and size of that night's dump.
 - `weekly/botchelor/<date>/`, on Sundays: the dump in 256 MB parts (`part-aa`, `part-ab`, …) and a `manifest.json` that
-  lists every part with its sha256, plus the whole dump's. R2 deletes weekly copies after 22 days, so about three are
-  there. A folder without `manifest.json` is an upload that didn't finish: use an older one.
+  lists every part with its sha256, plus the whole dump's. R2 deletes weekly copies after 15 days (lifecycle rule `weekly-15d`, since
+  2026-11-30), so about three are there. A folder without `manifest.json` is an upload that didn't finish: use an older one.
 
 The Worker `backup-watch` (ai-stack `workers/backup-watch`) checks this daily at 14:00 UTC. It posts in #team-agents when
 the heartbeat is over 30 hours old, the newest finished weekly copy is over 8½ days old, or R2 holds more than 8 GB (the
