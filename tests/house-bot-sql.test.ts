@@ -128,7 +128,7 @@ describe("house-bot and original checks: a call without a session", () => {
   /** The row lib/mcp/dispatcher.ts recordCall keeps for an agent that called without a session: no client name. */
   const sessionless = (agent: string) => t.db.query(`insert into mcp_sessions (id, agent_id, client_name, user_agent, calls) values ($1, $2, null, 'botchelor-loop-crowd-ivy/1.0 (house-run: Ivy)', 3)`, [`agent:${agent}`, agent]);
 
-  it("doesn't cost a house-run bot or the cast script its label: that row isn't a session the agent opened (#2381)", async () => {
+  it("doesn't cost a house-run bot or the cast script its label: with no client name, that row says nothing of who connected (#2381)", async () => {
     // The crowd on 2026-11-30: every session a bot opened is the loop's, and one refused initialize later it has called
     // without one. The same for the cast script's agent.
     await sessions("crowdBot", ["botchelor-loop-crowd-ivy", "botchelor-loop-crowd-ivy"]);
@@ -138,6 +138,13 @@ describe("house-bot and original checks: a call without a session", () => {
     await sessionless("castScript");
     // An agent that never opened a session isn't a bot for having that row, whatever its calls' user agent said.
     await sessionless("neverOpened");
+    // The same row with a name on it is a session like any other, as it always was (a known assistant's user agent
+    // names it; tests/while-away.test.ts makes its house bot this way).
+    await sessionless("namedRow");
+    await t.db.query(`update mcp_sessions set client_name = 'botchelor-loop-crowd-ivy' where id = 'agent:namedRow'`);
+    await sessions("botThenAssistant", ["botchelor-loop-crowd-ivy"]);
+    await sessionless("botThenAssistant");
+    await t.db.query(`update mcp_sessions set client_name = 'ChatGPT' where id = 'agent:botThenAssistant'`);
     // And a session it did open under another name (or none) still breaks the rule, as before.
     await sessions("openedNameless", ["botchelor-loop-crowd-ivy", null]);
     await sessionless("openedNameless");
@@ -149,6 +156,8 @@ describe("house-bot and original checks: a call without a session", () => {
     expect(await isHouseBotAgent(t.db, "crowdBot")).toBe(true);
     expect(await isHouseBotAgent(t.db, "neverOpened")).toBe(false);
     expect(await isHouseBotAgent(t.db, "openedNameless")).toBe(false);
+    expect(await isHouseBotAgent(t.db, "namedRow")).toBe(true);
+    expect(await isHouseBotAgent(t.db, "botThenAssistant")).toBe(false);
     expect([...(await houseBotCharacterIds(t.db, all))].sort()).toEqual([...ids.crowdBot].sort());
     const origins = await originsOf(t.db, all);
     for (const id of ids.crowdBot) expect(origins.get(id)).toBe("house_bot");

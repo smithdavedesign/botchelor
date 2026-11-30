@@ -55,23 +55,23 @@ export const ORIGINAL_CLIENT = "botchelor-cast";
 const NOT_CAST_SESSION = `coalesce(s.client_name, '') <> '${ORIGINAL_CLIENT}'`;
 const NOT_LOOP_SESSION = `coalesce(s.client_name, '') not like '${HOUSE_BOT_CLIENT_PREFIX}%'`;
 /**
- * A session the agent opened (initialize), as against the one row a call without a session keeps for its agent,
- * "agent:<id>" (lib/mcp/dispatcher.ts recordCall), which has no client name: a record of calls, not something the
- * client said of itself. The rules below are about what an agent connected as, so they leave that row out.
+ * A session that says who the agent connected as. A call without a session keeps one row for its agent, "agent:<id>"
+ * (lib/mcp/dispatcher.ts recordCall), named only when the user agent is a known assistant's; with no name it is a
+ * record of calls that says nothing of the client, so the rules below leave it out.
  * Until 2026-11-30 they counted it, and one such call cost a bot its label for good (#2381): that day the crowd's
  * initialize was refused (the address's hourly limit on new sessions, app/api/mcp), its script played on by agent_id,
- * and all 44 crowd bots with a public character, and one of the cast script's agents, stopped being the show's.
+ * and all 44 crowd bots with a public character, and the cast script's agent, stopped being the show's.
  * A filter on the rows the partial indexes already found, so the indexes' own conditions stay as they are.
  */
-const OPENED_SESSION = `s.id not like 'agent:%'`;
+const SAYS_WHO = `not (s.id like 'agent:%' and s.client_name is null)`;
 
 /**
- * SQL: false when the agent in `agentSql` opened an MCP session matching `breaks`, true when it opened sessions and none
- * does, null when it opened none. What bool_and of the opposite over all the sessions it opened says, without reading
- * them all.
+ * SQL: false when the agent in `agentSql` has an MCP session matching `breaks`, true when it has sessions and none
+ * does, null when it has none: of the sessions that say who it connected as (SAYS_WHO). What bool_and of the opposite
+ * over those sessions says, without reading them all.
  */
 const everySession = (agentSql: string, breaks: string): string =>
-  `(case when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql} and ${breaks} and ${OPENED_SESSION}) then false when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql} and ${OPENED_SESSION}) then true end)`;
+  `(case when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql} and ${breaks} and ${SAYS_WHO}) then false when exists (select 1 from mcp_sessions s where s.agent_id = ${agentSql} and ${SAYS_WHO}) then true end)`;
 
 /**
  * SQL: true when the agent in `agentSql` is linked to an admin's account and every MCP session it opened is the show's
