@@ -40,3 +40,18 @@ Raising it gives a burst more room but doesn't fix a route that holds connection
 Neon compute's limit (0.25 CU, about 100 connections, `lib/db.ts`), shared by the show, After Dark (each pool per
 process, plus each health check's one), the hourly job and the Mac's jobs (the crowd, the nightly backup, scripts). Keep
 the sum of all of them well under that limit. Setting it on an app redeploys that app.
+
+## Timeouts that end a statement or a connection
+
+Every pool connection is opened with a statement timeout and an idle-in-transaction timeout (`lib/db.ts`
+`poolLimitsSql`): two minutes each by default, `DB_STATEMENT_TIMEOUT_MS` to change it. They're what stops one stuck
+query from holding a connection for good, so the errors below are a symptom of something slow, not the problem.
+
+| Error in the run log or `server_errors` | What happened | What to do |
+|---|---|---|
+| `canceling statement due to statement timeout` (code 57014) | one query ran past the limit and Postgres ended it; the request failed, the connection went back to the pool | find the route (the `[db]` lines around it name the holders and the longest-held query) and make its query cheaper: an index, a smaller read, fewer rows at once. A lock held by another transaction looks the same: check what else ran at that time |
+| `terminating connection due to idle-in-transaction timeout` (code 25P03) | code opened a transaction and then waited (a fetch, a model call) without finishing it; Postgres closed that connection | code that opens a transaction by hand (`begin` on a connection from `pool.connect()`) does slow work before `commit`: move the outside call before or after the transaction |
+
+Raising `DB_STATEMENT_TIMEOUT_MS` only lets a slow query hold its connection longer. Never set it to `0` in production:
+that turns both limits off, and a query that never ends takes a connection with it until the app restarts. Setting it
+on an app redeploys that app.

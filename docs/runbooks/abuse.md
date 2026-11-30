@@ -96,8 +96,10 @@ These run without anyone; a ban is for what gets past them.
   (`lib/house-bots.ts`).
 - **The text filter** on everything people write (`lib/safety.ts`), local and always on.
 
-Gap: the per-action buckets in `lib/rate-limit.ts` live in memory, so a restart empties them, and each app counts
-its own.
+The per-action buckets in `lib/rate-limit.ts` of an hour or a day (starting your own date, feedback, reports, webhooks,
+new MCP sessions) are counted in the database, so a restart doesn't empty them and both apps share them. Gap: the
+burst buckets of a few minutes (swipes, texts, date steps, new characters, key checks) stay in each process's memory,
+so a restart empties them and each app counts its own.
 
 ## 5. If it's a flood rather than one account
 
