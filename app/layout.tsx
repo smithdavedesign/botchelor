@@ -58,22 +58,20 @@ import I18nProvider from "./I18nProvider";
 import { clientMessages, getLocale, tFor } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import "./globals.css";
-// The UX audit's per-area styles (2026-10-23), after the globals so they win ties.
-import "./ux/after-dark.css";
+// The UX audit's per-area styles (2026-10-23), after the globals so they win ties. A sheet only one area of the site
+// uses loads from that area's own layout instead (app/after-dark, companion, step-in, studio, showcase, creators, agents,
+// calls, prompts, episodes, watch, admin), so the first visit to any other page doesn't wait on it.
+import "./ux/after-dark-shared.css";
 import "./ux/create.css";
 import "./ux/show.css";
 import "./ux/agents-footer.css";
-import "./ux/studio-media.css";
-import "./ux/showcase.css";
 import "./ux/seasons.css";
-import "./ux/step-in.css";
-import "./ux/companion.css";
+import "./ux/step-in-shared.css";
+import "./ux/companion-shared.css";
 import "./ux/filters.css";
 import "./ux/front.css";
 import "./ux/company.css";
 import "./ux/money.css";
-import "./ux/thin.css";
-import "./ux/prompts.css";
 import "./ux/phone.css";
 import "./ux/photo-viewer.css";
 // The motion kit (pass 2 of the visual pop audit): fill, rise, sheen, slide together, tilt, count-up.
@@ -81,8 +79,6 @@ import "./ux/motion.css";
 import "./ux/finish.css";
 import "./ux/show-nights.css";
 import "./ux/broadcast.css";
-import "./ux/theater-stage.css";
-import "./ux/theater-show.css";
 import Spotlight from "./motion/Spotlight";
 import NightBar from "./motion/NightBar";
 import OnAirBar from "./motion/OnAirBar";

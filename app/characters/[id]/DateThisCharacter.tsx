@@ -7,13 +7,17 @@ import { trackConversion } from "@/app/conversion";
 import DateConfirm from "@/app/DateConfirm";
 import { requestJson, watchLinkOf } from "@/app/request";
 import { saySpent } from "@/app/spent";
-import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/RoleplayPicker";
+import dynamic from "next/dynamic";
+import { choiceReady, roleplayFields, type RoleplayChoice } from "@/app/roleplay-choice";
 import { openingField, type OpeningChoice } from "@/lib/opening-choice";
 import type { DateCta } from "@/lib/date-cta";
 import { shortName } from "@/lib/names";
 import { takenNote } from "@/lib/partners-shared";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+
+// The roleplay list (lib/roleplays.ts) is big and only shows once "Add a roleplay" is tapped: it loads then.
+const RoleplayPicker = dynamic(() => import("@/app/RoleplayPicker"));
 
 /**
  * "Date this character", right under the contestant header (lib/date-cta.ts says which version shows). Sending one of

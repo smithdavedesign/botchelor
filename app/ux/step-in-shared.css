@@ -1,0 +1,39 @@
+/* The "Step into the date" card on the character pages, loaded on every page (app/layout.tsx). The stage itself is
+   app/ux/step-in.css, loaded by app/step-in/layout.tsx. */
+
+.stepin-entry-or {
+  flex-basis: 100%;
+}
+/* The entry on cast pages and the cast tab. */
+.stepin-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.stepin-entry h2 {
+  margin: 0;
+}
+.stepin-entry p {
+  margin: 0;
+}
+.stepin-entry-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+.stepin-entry-faces a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0.25rem 0.8rem 0.25rem 0.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+}

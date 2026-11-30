@@ -12,6 +12,7 @@ vi.mock("next/navigation", async (original) => ({
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
 }));
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerenderToNodeStream } from "react-dom/static";
 import CharactersPage from "@/app/characters/(list)/page";
 import CastPage from "@/app/cast/page";
 import { CAST_LIST_MAX, castListItems, DIRECTORY_PAGE, DIRECTORY_QUERY_MAX, directoryEntries, mostDatedCharacters, likeWord, listTab, offSeasonHouse, parseDirectoryQuery, searchDirectory, tabCounts } from "@/lib/directory";
@@ -357,7 +358,11 @@ describe("a private character", () => {
     const page = async (cookie: string | null) => {
       jar.cookies.clear();
       if (cookie) jar.cookies.set(cookie.split("=")[0], cookie.split("=")[1]);
-      return renderToStaticMarkup(await CharacterPage({ params: Promise.resolve({ id: hidden.id }) }));
+      // A prerender waits for the owner's controls, which load on demand (OwnerControlsLazy.tsx) like on the site.
+      const { prelude } = await prerenderToNodeStream(await CharacterPage({ params: Promise.resolve({ id: hidden.id }) }));
+      let html = "";
+      for await (const chunk of prelude) html += chunk;
+      return html;
     };
     const stranger = await page(newUserCookie());
     expect(stranger).toContain("Quiet Type");
