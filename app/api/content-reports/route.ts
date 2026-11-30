@@ -64,7 +64,7 @@ export const POST = handle(async (req) => {
   const saved = await saveContentReport(
     db,
     { category: input.category, target, details, email: input.email ?? null },
-    { userId: sess.userId, account: sess.authenticated, userAgent: req.headers.get("user-agent") },
+    { userId: sess.userId, account: sess.authenticated, userAgent: req.headers.get("user-agent"), address: visitor },
   );
   track("content_reported", { target: "takedown", reason: input.category, urgent: saved.urgent, flagged: saved.flagged });
   return json({ ok: true, id: saved.id, urgent: saved.urgent, promise: saved.promise }, 201, sess);
