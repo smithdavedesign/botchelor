@@ -64,7 +64,7 @@ import { reviewableNow, reviewSummary } from "@/lib/reviews";
 import OwnerControls from "./OwnerControls";
 import AuditionPanel from "./AuditionPanel";
 import TapePanel from "./TapePanel";
-import { newestTape, tapeStateFor } from "@/lib/audition-tape-read";
+import { newestTape, tapeStateFor, tapesOff } from "@/lib/audition-tape-read";
 import { myAudition } from "@/lib/auditions";
 import { showIdeasOn } from "@/lib/show-ideas-switch";
 import { INVITE_COOKIE, inviteFromCookie, invitePath } from "@/lib/casting-invite-shared";
@@ -1013,6 +1013,20 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <summary>{t("Manage {name}", { name: shortName(c.name) })}</summary>
             {ownerTools}
           </details>
+          {/* The audition tape is among the tools above, and it's the one the rest of the site sends people here for
+              (/casting: "film its audition tape on its page"; the "your tape is ready" notification), while a closed
+              fold doesn't say it's there. So one quiet line does, as a new offer should (a line, not a card): pressing
+              it opens Manage at the tape (PageTabs opens the fold a link points into), and it goes while Manage is
+              open (app/ux/seasons.css). Nothing shows when filming is off and there's no take to watch. Found on
+              production on 2026-11-30: the owner's card couldn't be seen without opening Manage. */}
+          {tapePanel && (tapePanel.making || tapePanel.tapes.length > 0 || !tapesOff(tapePanel.admin)) ? (
+            <p className="casting-invite-nudge tape-nudge">
+              <a href="#tape" data-track="tape-nudge">
+                🎬 {tapePanel.making || tapePanel.tapes.length > 0 ? t("{name}'s audition tape", { name: shortName(c.name) }) : t("Put {name} on camera", { name: shortName(c.name) })} →
+              </a>
+              {!tapePanel.making && tapePanel.tapes.length === 0 && tapePanel.free ? <span className="muted small"> {t("Your first one is free.")}</span> : null}
+            </p>
+          ) : null}
         </section>
       ) : (
         ownerTools

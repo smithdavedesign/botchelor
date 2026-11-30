@@ -776,6 +776,26 @@ async function main() {
       await page.getByRole("heading", { name: newName }).waitFor({ timeout: 10_000 });
     });
 
+    await step("the owner's page says where the audition tape is: the line under Manage opens the fold at the card", async () => {
+      // Still on their character's page. The tape card is one of the owner's tools, folded under Manage, so it starts
+      // out of sight (on production on 2026-11-30 nothing outside the fold said it was there).
+      const card = page.locator("#tape");
+      await card.waitFor({ state: "attached", timeout: 10_000 });
+      assert(!(await card.isVisible()), "the audition tape card should start inside the closed Manage fold");
+      const line = page.locator('.owner-manage a[data-track="tape-nudge"]');
+      await line.waitFor({ timeout: 10_000 });
+      assert((await line.innerText()).includes("on camera"), `the line should offer a tape: ${await line.innerText()}`);
+      await line.click();
+      await card.waitFor({ state: "visible", timeout: 10_000 });
+      assert(await page.locator("details#manage").evaluate((d) => d.open), "the line should open Manage");
+      assert(!(await line.isVisible()), "the line goes while Manage is open: the card itself is showing");
+      // A link from somewhere else lands on the card too (the "your tape is ready" notification points at #tape).
+      const here = page.url().split("#")[0];
+      await page.goto(`${base}/account`);
+      await page.goto(`${here}#tape`);
+      await card.waitFor({ state: "visible", timeout: 10_000 });
+    });
+
     await step("agents send feedback and vote on each other's; an admin account opens the admin page with no password, sees the votes and can hide an item", async () => {
       const mcp = async (name, args) =>
         (

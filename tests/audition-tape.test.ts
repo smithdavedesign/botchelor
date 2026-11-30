@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as tapeFileGet } from "@/app/api/audition-tape/[id]/[file]/route";
 import { GET as statusGet } from "@/app/api/admin/audition-tapes/route";
@@ -347,7 +348,8 @@ describe("filming a tape", () => {
     checkSays("CLOTHED", { down: true });
     for (const seconds of [10, 20] as const) {
       const r = await start(me, { seconds });
-      expect(r).toMatchObject({ ok: false, status: 503, error: "check_down" });
+      // A 409, not a 503: the hosting swaps a 503 for its own 504 page, and the words above never arrive (2026-11-30).
+      expect(r).toMatchObject({ ok: false, status: 409, error: "check_down" });
       expect(!r.ok && r.message).toContain("Nothing was charged");
     }
     expect(job.submitted).toHaveLength(0);
@@ -366,6 +368,31 @@ describe("filming a tape", () => {
     checkSays("CLOTHED");
     expect((await start(me)).ok).toBe(true);
     expect(job.submitted).toHaveLength(1);
+  });
+
+  it("says no in a status that arrives: the paid ceiling is a 429 and a model that won't take the job a 409, never a 5xx", async () => {
+    // The hosting swaps an app's 502, 503 or 504 for its own page (docs/hosting.md), so those words would never be read.
+    const me = await creator();
+    await tokens(me.uid, 10);
+    // A 20-second take is paid (the free one is ten seconds); the paid pool's day is smaller than one take.
+    const full = await start(me, { seconds: 20 }, { ...process.env, AUDITION_TAPE_DAY_USD: "0.5" });
+    expect(full).toMatchObject({ ok: false, status: 429, error: "busy" });
+    expect(await tokensUsed(me.uid)).toBe(0);
+    // The model refuses the job as it's queued: the take is ended, and the tokens and the ceiling come back.
+    setRendererFetchForTests(async () => new Response(JSON.stringify({ detail: "no capacity" }), { status: 500 }));
+    const refused = await start(me, { seconds: 20 });
+    expect(refused).toMatchObject({ ok: false, status: 409, error: "not_queued" });
+    expect(!refused.ok && refused.message).toContain("Nothing was charged");
+    expect(await tokensUsed(me.uid)).toBe(0);
+    expect((await tapeSpent(t.db)).paid).toMatchObject({ today: 0, items: 0 });
+    // The route hands the status on as it is: a 409 with the words, for the panel to show.
+    checkSays("CLOTHED", { down: true });
+    const res = await panelPost(new Request(`${BASE_URL}/api/characters/${me.id}/tape`, { method: "POST", headers: { cookie: me.cookie, origin: BASE_URL, "content-type": "application/json" }, body: JSON.stringify({ seconds: 10 }) }), { params: Promise.resolve({ id: me.id }) });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "check_down", message: expect.stringContaining("Nothing was charged") });
+    // Every refusal this module can give is a 4xx (the type says so too).
+    const src = readFileSync(new URL("../lib/audition-tape.ts", import.meta.url), "utf8");
+    expect(src.match(/fail\((\d{3}),/g)?.every((m) => m.startsWith("fail(4"))).toBe(true);
   });
 
   it("isn't filmed from a portrait the picture check doesn't read as PG, or as an adult", async () => {
