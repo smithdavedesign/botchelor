@@ -10,6 +10,7 @@ import { configuredProcessors, sendRenewalReminders, shownStatus, subscriptionSt
 import { parseSegpayPostback, segpayPayPageUrl } from "@/lib/adult/billing-segpay";
 import { verotelSignature, verotelSignatureValid, verotelStartOrderUrl } from "@/lib/adult/billing-verotel";
 import { canAfterDark } from "@/lib/adult/entitlement";
+import { endedPass } from "@/lib/adult/lapsed";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { setPlaceForTests } from "@/lib/place";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
@@ -328,6 +329,55 @@ describe("Verotel's postbacks", () => {
     const stray = await verotelPostback({ event: "initial", referenceID: "ado_000000000000000000000000", saleID: "999" });
     expect(stray.status).toBe(400);
     expect((await t.db.query(`select outcome from adult_billing_events where sale_id = '999'`)).rows[0]).toEqual({ outcome: "unknown_order" });
+  });
+
+  it("extend: the added days move the end; a cancelled one stays cancelled; with no date the end stays", async () => {
+    const who = await subscribed();
+    const end = async () => (await entitlement(who.id)).period_end?.toISOString();
+    await verotelPostback({ event: "extend", referenceID: who.orderId, saleID: "501", nextChargeOn: "2099-01-15" });
+    expect(await entitlement(who.id)).toMatchObject({ subscription_status: "active" });
+    expect(await end()).toBe("2099-01-16T00:00:00.000Z");
+    await verotelPostback({ event: "extend", referenceID: who.orderId, saleID: "501" });
+    expect(await end()).toBe("2099-01-16T00:00:00.000Z");
+    // Cancelled, then extended: still no more charges, open to the new end, then over.
+    await verotelPostback({ event: "cancel", referenceID: who.orderId, saleID: "501", expiresOn: "2099-01-15", cancelledBy: "user" });
+    await verotelPostback({ event: "extend", referenceID: who.orderId, saleID: "501", expiresOn: "2099-01-20" });
+    expect(await entitlement(who.id)).toMatchObject({ subscription_status: "cancelled" });
+    expect(await end()).toBe("2099-01-21T00:00:00.000Z");
+    expect(await access(who.id, new Date("2099-01-18T00:00:00Z"))).toEqual({ ok: true, why: "subscribed" });
+    expect(await access(who.id, new Date("2099-01-21T01:00:00Z"))).toEqual({ ok: false, why: "needs_subscription" });
+  });
+
+  it("a rebill with no date from a paid-up 31st runs to the next month's last day", async () => {
+    const who = await subscribed();
+    await t.db.query(`update adult_entitlements set period_end = '2099-01-31T00:00:00Z' where user_id = $1`, [who.id]);
+    await verotelPostback({ event: "rebill", referenceID: who.orderId, saleID: "501", transactionID: "7010", amount: "12.99", currency: "USD" });
+    expect((await entitlement(who.id)).period_end?.toISOString()).toBe("2099-02-28T00:00:00.000Z");
+  });
+
+  it("a rebill that lands late: a paying subscriber stays in for the renewal grace, then it's over; a cancelled one and a pass end on their date", async () => {
+    const who = await subscribed(); // paid up to 2099-01-02
+    const end = Date.parse("2099-01-02T00:00:00Z");
+    const hour = 3_600_000;
+    const afterHour = new Date(end + hour);
+    const afterThreeDays = new Date(end + 3 * 24 * hour);
+    expect(await access(who.id, afterHour)).toEqual({ ok: true, why: "subscribed" });
+    expect((await subscriptionState(t.db, who.id, afterHour)).status).toBe("active");
+    expect(await endedPass(t.db, who.id, afterHour)).toBeNull();
+    expect(await access(who.id, afterThreeDays)).toEqual({ ok: false, why: "needs_subscription" });
+    expect((await subscriptionState(t.db, who.id, afterThreeDays)).status).toBe("lapsed");
+    expect(await endedPass(t.db, who.id, afterThreeDays)).toMatchObject({ kind: "subscription" });
+    // The rebill lands inside the grace: in again, to the date it paid for.
+    await verotelPostback({ event: "rebill", referenceID: who.orderId, saleID: "501", transactionID: "7011", amount: "12.99", currency: "USD", nextChargeOn: "2099-02-01" });
+    expect(await access(who.id, afterThreeDays)).toEqual({ ok: true, why: "subscribed" });
+    // A cancelled subscription gets no grace: nothing more is coming.
+    await verotelPostback({ event: "cancel", referenceID: who.orderId, saleID: "501", expiresOn: "2099-02-01", cancelledBy: "user" });
+    expect(await access(who.id, new Date(Date.parse("2099-02-02T00:00:00Z") + hour))).toEqual({ ok: false, why: "needs_subscription" });
+    // Nor does a free pass: it ends on its date.
+    const beta = person();
+    await t.db.query(`insert into adult_entitlements (user_id, subscription_status, period_end, provider, age_verified_at) values ($1, 'active', '2099-01-02T00:00:00Z', 'beta', now())`, [beta.id]);
+    expect(await access(beta.id, new Date(end - hour))).toEqual({ ok: true, why: "beta" });
+    expect(await access(beta.id, afterHour)).toEqual({ ok: false, why: "needs_subscription" });
   });
 });
 

@@ -85,3 +85,36 @@ describe("tests with a date still ahead pin their clock", () => {
     expect(datesIn("new Date(2027, 0)")).toEqual([Date.UTC(2027, 0, 1)]);
   });
 });
+
+/**
+ * A test that takes today's day or month from the real clock (`new Date().toISOString().slice(0, 10)`, or `0, 7`) and
+ * compares it with the one the code reads from its own clock later fails when the run crosses 00:00 UTC (at a month's
+ * end, for the month keys). Hold the clock still for that test (`vi.useFakeTimers({ now: new Date(), toFake: ["Date"] })`)
+ * or pass one `now` to both. KNOWN_TODAY lists the files that did neither on 2026-11-30; it may only shrink.
+ */
+const TODAY_FROM_CLOCK = /new Date\(\)\.toISOString\(\)\.slice\(0,\s*(?:7|10)\)/;
+
+function todayFromClock(): string[] {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".test.ts") ? [join(dir, e.name)] : []));
+  return files(join(ROOT, "tests"))
+    .filter((f) => f !== __filename && TODAY_FROM_CLOCK.test(readFileSync(f, "utf8")) && !PINS_CLOCK.test(readFileSync(f, "utf8")))
+    .map((f) => relative(ROOT, f))
+    .sort();
+}
+
+/** 2026-11-30. Remove a file when you hold its clock; never add one. */
+const KNOWN_TODAY = new Set<string>(["tests/group-b-2026-11-08.test.ts"]);
+
+describe("tests that take today from the real clock hold it still", () => {
+  it("no file outside the known list builds today's day or month key from an unpinned clock", () => {
+    const fresh = todayFromClock().filter((f) => !KNOWN_TODAY.has(f));
+    expect(fresh, 'hold the clock (vi.useFakeTimers({ now: new Date(), toFake: ["Date"] })) or pass one fixed now to the test and the code').toEqual([]);
+  });
+
+  it("reads the day and the month spellings", () => {
+    expect(TODAY_FROM_CLOCK.test("[me.id, new Date().toISOString().slice(0, 10)]")).toBe(true);
+    expect(TODAY_FROM_CLOCK.test("`${new Date().toISOString().slice(0, 7)}-01`")).toBe(true);
+    expect(TODAY_FROM_CLOCK.test("new Date(at).toISOString().slice(0, 10)")).toBe(false);
+  });
+});

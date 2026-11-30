@@ -312,6 +312,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   setCompanionModelForTests(null);
   vi.unstubAllEnvs();
 });
@@ -454,6 +455,7 @@ describe("POST /api/companion/:id/ideas", () => {
   });
 
   it("draws nothing for someone out of replies (they couldn't send one)", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     const me = member();
     const id = await thread(me.cookie);
     await t.db.query(

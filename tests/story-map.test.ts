@@ -297,6 +297,8 @@ describe("the read, the switch and the pages", () => {
   beforeAll(async () => {
     t = await startTestDb();
     setSeasonCastForTests(["house-nell", "house-juniper", "house-teo", "house-sable"]);
+    // Held still for these tests: the rows are written for today and the pages read today, even across 00:00 UTC.
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
     now = new Date();
     today = now.toISOString().slice(0, 10);
     const season = seasonIdOf(now);
@@ -344,6 +346,7 @@ describe("the read, the switch and the pages", () => {
     delete process.env.STORY_MAP;
   });
   afterAll(async () => {
+    vi.useRealTimers();
     setSeasonCastForTests(null);
     await t.close();
   });

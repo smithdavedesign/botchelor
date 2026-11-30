@@ -21,6 +21,7 @@
  * pack's postbacks touches the subscription.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { plusMonth } from "../billing-dates";
 import type { Db } from "../db";
 import { sendAccountEmail } from "../email";
 import { readBodyText } from "../http";
@@ -29,6 +30,7 @@ import { PROCESSORS } from "../legal-entity";
 import { ccbillConfig, ccbillPayUrl, ccbillSinglePayUrl } from "./billing-ccbill";
 import { segpayConfig, segpayPayPageUrl, segpayTokenPricePoints } from "./billing-segpay";
 import { verotelCancelUrl, verotelConfig, verotelPurchaseUrl, verotelStartOrderUrl, type ParsedPostback } from "./billing-verotel";
+import { paidUp } from "./entitlement";
 import { grantOrderTokens, revokeOrderTokens, tokenPack, tokenProcessors } from "./tokens";
 
 export type Processor = "ccbill" | "segpay" | "verotel";
@@ -150,11 +152,6 @@ export async function clearBillingFlag(db: Db, userId: string, adminId: string):
 export type ApplyOutcome = "applied" | "duplicate" | "ignored" | "unknown_order" | "no_account";
 
 const MONTH_MS = 30 * 86_400_000;
-const plusMonth = (from: Date): Date => {
-  const d = new Date(from.getTime());
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-};
 
 /** A stable fingerprint of a postback's kept parameters: two deliveries of the same message match. */
 function fingerprint(processor: Processor, ev: ParsedPostback): string {
@@ -334,7 +331,8 @@ export async function subscriptionState(db: Db, userId: string, now: Date = new 
   if (!e || !processor || e.subscription_status === "none") return { status: "none", periodEnd: null, processor: null, cancelUrl: null, flagged };
   const end = e.period_end ? new Date(e.period_end) : null;
   let status = e.subscription_status as SubscriptionState["status"];
-  if ((status === "active" || status === "cancelled") && end && end <= now) status = "lapsed";
+  // Past its end (an active one past the renewal grace too, as canAfterDark reads it): lapsed.
+  if ((status === "active" || status === "cancelled") && end && !paidUp(e, now)) status = "lapsed";
   let cancelUrl: string | null = null;
   if (status === "active") {
     if (processor === "ccbill") cancelUrl = PROCESSOR_INFO.ccbill.cancelUrl;
