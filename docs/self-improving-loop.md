@@ -166,7 +166,7 @@ reinstall with `LOOP_HOUR` and `LOOP_MINUTE`.
    `david-approved`. With none, the fixer doesn't run. Up to 3 issues a run, one at a time:
    - claim it with the `in-progress` label;
    - branch, fix it with a test, and pass the type check and every test;
-   - open a PR and merge it through `bz-merge-when-green.sh`, which waits for all 7 required checks (CI runs on every
+   - open a PR and merge it through `bz-merge-when-green.sh`, which waits for all 8 required checks (CI runs on every
      PR since #1818) and for a merge window (AGENTS.md);
    - check production reached the merge: `/api/health`'s `commit` is the merge or a later commit on main.
 
