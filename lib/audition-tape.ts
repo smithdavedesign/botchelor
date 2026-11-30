@@ -176,9 +176,17 @@ export function tapeInput(o: { prompt: string; face: string; voice: string | nul
 
 /* ------------------------------------------------- filming ------------------------------------------------- */
 
-export type TapeFail = { ok: false; status: number; error: string; message: string };
+/**
+ * A refusal's status: a 4xx, always. A 502, 503 or 504 from the app doesn't reach the person as written on this hosting
+ * (docs/hosting.md "Answers that don't arrive"): DigitalOcean's proxy answers 504 for an app's 503 and Cloudflare swaps
+ * an origin's 502 or 504 for its own page, so the words are lost and the panel can only say "Something went wrong".
+ * Found on production on 2026-11-30: `check_down` left the app as a 503 and arrived as a 504. "Not right now" is a 409,
+ * "used up for now" a 429.
+ */
+type RefusalStatus = 402 | 404 | 409 | 422 | 429;
+export type TapeFail = { ok: false; status: RefusalStatus; error: string; message: string };
 export type TapeStart = { ok: true; tape: TapeView } | TapeFail;
-const fail = (status: number, error: string, message: string): TapeFail => ({ ok: false, status, error, message });
+const fail = (status: RefusalStatus, error: string, message: string): TapeFail => ({ ok: false, status, error, message });
 
 const holdOf = (r: Pick<TapeRow, "hold_day" | "pool" | "held_usd">): TapeHold | null => (r.hold_day && r.held_usd > 0 ? { day: r.hold_day, pool: r.pool, held: Number(r.held_usd) } : null);
 
@@ -271,7 +279,7 @@ export async function startTape(
   if (!portrait.ok && !portrait.checked) {
     console.error(`[audition-tape] not filming ${characterId}: ${portrait.reason}`);
     track("tape_failed", { why: "check_down" });
-    return fail(503, "check_down", "Audition tapes are paused for the moment: the picture check every tape goes through isn't answering. Nothing was charged. Try again later.");
+    return fail(409, "check_down", "Audition tapes are paused for the moment: the picture check every tape goes through isn't answering. Nothing was charged. Try again later.");
   }
   if (!portrait.ok || portrait.rating !== "pg") {
     console.error(`[audition-tape] not filming ${characterId}: its portrait, ${portrait.ok ? `rated ${portrait.rating}` : portrait.reason}`);
@@ -288,7 +296,7 @@ export async function startTape(
   if (!hold) {
     return pool === "free" && !admin
       ? fail(429, "free_gone", `Today's free tapes are all filmed. Come back tomorrow, or film one now for ${TAPE_TOKENS[seconds]} tokens.`)
-      : fail(503, "busy", "The studio is booked out for today. Try again tomorrow.");
+      : fail(429, "busy", "The studio is booked out for today. Try again tomorrow.");
   }
   if (tokens > 0 && !(await spendBoughtTokens(db, who.userId, tokens))) {
     await settleTapeBudget(db, hold, 0);
@@ -322,7 +330,7 @@ export async function startTape(
     await db.query(`update audition_tapes set status = 'failed', error = $2, updated_at = now() where id = $1`, [id, why.slice(0, 300)]);
     await undo();
     track("tape_failed", { why: "failed" });
-    return fail(502, "not_queued", "The studio couldn't take that just now. Nothing was charged; try again in a minute.");
+    return fail(409, "not_queued", "The studio couldn't take that just now. Nothing was charged; try again in a minute.");
   }
   track("tape_started", { seconds, free, own_words: own });
   const row = (await db.query<TapeRow>(`select ${TAPE_COLS} from audition_tapes where id = $1`, [id])).rows[0];

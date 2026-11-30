@@ -631,6 +631,16 @@
 .tape-panel {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
+/* A link lands on it (#tape: the line under Manage, the "your tape is ready" notification): clear of the sticky header. */
+.tape-panel,
+.tape-public {
+  scroll-margin-top: 5rem;
+}
+/* The line under Manage that leads to it (app/characters/[id]/page.tsx): only while Manage is closed, since an open
+   Manage shows the card itself. */
+.owner-manage-more[open] + .tape-nudge {
+  display: none;
+}
 .tape-ready {
   display: grid;
   gap: var(--space-4);

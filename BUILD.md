@@ -74,6 +74,8 @@ npm run typecheck
 | Command | What it does |
 |---|---|
 | `npm test` | Unit and route tests (vitest) |
+| `npm run coverage` | The suite with V8 coverage, one worker: a text summary of lib/ and app/ (statements, branches, functions, lines), the per-file table in `coverage/coverage.txt`. `npm run coverage -- tests/x.test.ts` for some files. Not in the gate or CI (it slows the run); run it when you want the number |
+| `npm run routes:untested` | Every `app/**/route.ts` no test imports or names by URL; `-- --baseline` rewrites `tests/untested-routes-baseline.json`, which `tests/untested-routes.test.ts` holds the list to (it only shrinks: a new route comes with a test) |
 | `npm run e2e` | Playwright end to end on a local production build (34 steps; needs `CHROMIUM_PATH`) |
 | `npm run e2e:visual` | A visual audit of every page state, desktop and phone |
 | `npm run e2e:live` | The same journey against botchelor.com (the purchase step is skipped on the live link) |

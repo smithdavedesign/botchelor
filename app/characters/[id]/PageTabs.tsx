@@ -39,12 +39,17 @@ export default function PageTabs({ tabs }: { tabs: PageTab[] }) {
     const panel =
       el?.closest<HTMLElement>("[data-panel]")?.dataset.panel ??
       (tabs.some((tab) => tab.id === target) ? target : null);
-    if (panel) {
-      show(panel);
-      // A link to a fold, or to something inside one, opens it: a closed <details> has nothing to scroll to.
-      for (let fold = el?.closest("details"); fold; fold = fold.parentElement?.closest("details")) fold.open = true;
-      requestAnimationFrame(() => el?.scrollIntoView({ block: "start" }));
+    if (panel) show(panel);
+    // A link to a fold, or to something inside one, opens it: a closed <details> has nothing to scroll to. That holds
+    // outside the tabs too: the owner's tools fold under Manage (#manage), the audition tape among them (#tape, where
+    // the "your tape is ready" notification and the line under Manage point). Before 2026-11-30 only a panel's folds
+    // opened, so those links landed on a closed fold.
+    let opened = false;
+    for (let fold = el?.closest("details"); fold; fold = fold.parentElement?.closest("details")) {
+      if (!fold.open) opened = true;
+      fold.open = true;
     }
+    if (panel || opened) requestAnimationFrame(() => el?.scrollIntoView({ block: "start" }));
   }, [show, tabs]);
 
   useEffect(() => {
