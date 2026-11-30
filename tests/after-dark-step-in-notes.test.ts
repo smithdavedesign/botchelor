@@ -167,8 +167,10 @@ function scripted(...notes: (string | Error)[]) {
 }
 
 const rows = async (sql: string, params: unknown[] = []) => (await t.db.query<Record<string, unknown>>(sql, params)).rows;
-// Summed over months: later(9) can land in next month, which counts in a new row.
-const replies = async (id: string) => Number((await rows(`select coalesce(sum(step_in), 0) as n from adult_usage where owner_id = $1`, [id]))[0]?.n ?? 0);
+// Replies are counted by calendar month, in the month of the moment they were written (lib/adult/usage.ts). A pass nine
+// hours on is in next month for the last nine hours of every month, so this adds the months up: "counted once" is the
+// claim, whichever month it fell in. Reading one month's row turned main red at 15:00 UTC on 2026-11-30.
+const replies = async (id: string) => Number((await rows(`select coalesce(sum(step_in), 0) as n from adult_usage where owner_id = $1`, [id]))[0].n);
 const kinds = async (scene: string) => (await rows(`select role, kind from adult_step_in_messages where scene_id = $1 and replaced_by is null order by created_at, id`, [scene])).map((r) => `${r.role}${r.kind ? `:${r.kind}` : ""}`);
 const sceneRow = async (id: string) => (await rows(`select note_at, notes_off, notes_claimed_at, last_at from adult_step_in_scenes where id = $1`, [id]))[0];
 const viewOf = async (viewer: string, id: string) => {
@@ -506,11 +508,12 @@ describe("the pass", () => {
     // Off (how it starts): not a candidate.
     expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 0, written: 0 });
     await on(sub.id);
-    // The month's replies are used (an opening, a reply, and one more).
+    // The month's replies are used (an opening, a reply, and one more). The cap that counts is the month's the pass runs
+    // in, so the count is put there: on a month's last evening, nine hours on is a new month with nothing used yet.
     await sendStepInLine(t.db, sub.id, id, "And the olives?");
-    // The pass counts the month it runs in: late on a month's last day, later(9) is next month, so the count goes with it.
-    if (monthOf(later(9)) !== monthOf()) await t.db.query(`update adult_usage set month = $2 where owner_id = $1 and month = $3`, [sub.id, monthOf(later(9)), monthOf()]);
-    expect(await writeDueNotes(t.db, later(9))).toMatchObject({ looked: 1, written: 0, skipped: { capped: 1 } });
+    const capped = later(9);
+    await t.db.query(`update adult_usage set month = $2 where owner_id = $1`, [sub.id, monthOf(capped)]);
+    expect(await writeDueNotes(t.db, capped)).toMatchObject({ looked: 1, written: 0, skipped: { capped: 1 } });
     await saveAdultSettings(t.db, { caps: { step_in: 50 } });
     // Step in closed to them again (the switch back on admins only): nothing is written for a scene they can't open.
     await saveAdultSettings(t.db, { rollout: { companion: "admins" } });
