@@ -6,7 +6,7 @@ import { POST as reelPost } from "@/app/api/admin/after-dark/reel/route";
 import { HIVE_VLM, setCheckFetchForTests, setCheckSleepForTests } from "@/lib/adult/check";
 import { setMediaFetchForTests } from "@/lib/adult/media";
 import { setModerationFetchForTests } from "@/lib/adult/moderation";
-import { setReelFetchForTests, setReelPausesForTests, settleIfDone, type Reel, type ReelShot } from "@/lib/adult/reels";
+import { advanceReel, setReelFetchForTests, setReelPausesForTests, settleIfDone, type Reel, type ReelShot } from "@/lib/adult/reels";
 import { setReplicatePausesForTests } from "@/lib/adult/replicate";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { setStudioPausesForTests } from "@/lib/adult/studio";
@@ -144,7 +144,7 @@ function fakeVenice() {
 }
 
 type Me = { id: string; cookie: string; character: string };
-type Studio = { animating: unknown[]; shoots: { kind: string; status: string; pictures: string[] }[]; animation_links: AnimationLinks; studio_gallery: { id: string }[] };
+type Studio = { animating: unknown[]; shoots: { kind: string; status: string; pictures: string[] }[]; animation_links: AnimationLinks; studio_gallery: { id: string }[]; dates_gallery: { id: string }[]; date_video_fixes: string[] };
 const studio = (body: unknown, cookie: string) =>
   studioPost(new Request(`${BASE_URL}/api/admin/after-dark/studio`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }));
 const moments = (body: unknown, cookie: string) =>
@@ -466,5 +466,68 @@ describe("🩹 Fix on a shot of a night's video", () => {
     const plain = String(venice.video.queued.at(-1)!.prompt);
     expect(plain).toMatch(/^Most important, do exactly this: they dance slowly\. Two people only/);
     expect(String(venice.video.queued.at(-1)!.negative_prompt)).not.toContain("a face swap");
+  });
+});
+
+describe("🩹 Fix on a date's video, from the Studio", () => {
+  // David, 2026-11-30: "Is there a reason I can't fix al assets? … I see some from dates I can't fix, videos images."
+  it("films a night's shot again from the Studio's sheet, an archived one too, from its start as kept; the new video takes the old one's place", async () => {
+    const me = await setup({ pictures: false });
+    fakeHive();
+    const venice = fakeVenice();
+    const [a, b] = [me.character, HOUSE_CHARACTERS[0].id].sort();
+    for (const id of ["vid-1", "vid-2", "vid-3"]) {
+      await t.db.query(`insert into adult_images (id, owner_id, character_id, character_b, kind, prompt, mime, data) values ($1, $2, $3, $4, 'video', 'p', 'video/mp4', $5)`, [id, me.id, a, b, MP4]);
+    }
+    // Shot 2's start picture was mended with 🩹 Fix and the fix kept: the video is filmed from the kept one.
+    for (const id of ["frame-2", "frame-2b"]) {
+      await t.db.query(`insert into adult_images (id, owner_id, character_id, character_b, kind, prompt, mime, data) values ($1, $2, $3, $4, 'scene', 'p', 'image/png', $5)`, [id, me.id, a, b, Buffer.from(PNG)]);
+    }
+    await t.db.query(`update adult_images set superseded_by = 'frame-2b' where id = 'frame-2'`);
+    const shots = [
+      { line: 0, who: "a", text: "Placeholder line 0.", motion: "they hold hands", status: "ready", media_id: "vid-1", frame_id: "frame-1" },
+      // 👎'd, so archived by the rating: the one most in need of a fix.
+      { line: 1, who: "b", text: "Placeholder line 1.", motion: "they kiss", status: "ready", media_id: "vid-2", frame_id: "frame-2", archived_at: new Date().toISOString(), archived_by: "rating" },
+      // A video they picked for the shot: no start picture to film it from.
+      { line: 2, who: "a", text: "Placeholder line 2.", motion: "they laugh", status: "ready", media_id: "vid-3", frame_id: "vid-3", from_video: true },
+    ];
+    await t.db.query(`insert into adult_reels (id, owner_id, character_a, character_b, status, tokens, shots, kind) values ('reel-d', $1, $2, $3, 'ready', 10, $4::jsonb, 'night')`, [me.id, a, b, JSON.stringify(shots)]);
+
+    // The Studio offers 🩹 Fix on the two filmed from a picture, not on the one that is a picked video.
+    expect((await studioState(me)).date_video_fixes.sort()).toEqual(["vid-1", "vid-2"]);
+    expect((await fixState(me, "vid-3")).status).toBe(404);
+
+    const st = await fixState(me, "vid-2");
+    expect(st.status).toBe(200);
+    expect(st.state).toMatchObject({ from: "date", making: false, free: true, price: 4, start: "frame-2b", versions: [{ id: "vid-2" }] });
+    expect((await fix(me, { media_id: "vid-2" })).status).toBe(422);
+
+    // Marked broken: free (the video's free fix), from the kept start picture, and back out of the Archive.
+    const sent = await fix(me, { media_id: "vid-2", problems: ["wrong_person"] });
+    expect(sent.status).toBe(200);
+    expect(sent.body.state).toMatchObject({ from: "date", making: true });
+    expect(await used(me.id)).toBe(0);
+    expect(String(venice.video.queued.at(-1)!.image_url)).toContain("/media/frame-2b.png?until=");
+    expect(String(venice.video.queued.at(-1)!.prompt)).toContain(VIDEO_PROBLEMS.wrong_person.lead);
+    const queued = (await t.db.query<{ shots: ReelShot[] }>(`select shots from adult_reels where id = 'reel-d'`)).rows[0].shots[1];
+    expect(queued).toMatchObject({ status: "queued", replaces: "vid-2", frame_id: "frame-2b", fix: ["wrong_person"] });
+    expect(queued.archived_at).toBeUndefined();
+    // While it's filmed, the old tile's sheet says so, and a second fix waits.
+    expect((await fixState(me, "vid-2")).state.making).toBe(true);
+    expect((await fix(me, { media_id: "vid-2", problems: ["blurry"] })).status).toBe(409);
+
+    // It lands: the shot plays the new video, and the old one leaves the gallery for it.
+    venice.video.ready = true;
+    const done = await advanceReel(t.db, me.id, "reel-d");
+    const landed = done!.shots[1];
+    expect(landed.status).toBe("ready");
+    expect(landed.media_id).not.toBe("vid-2");
+    expect(landed.replaces).toBeUndefined();
+    expect((await t.db.query<{ superseded_by: string | null }>(`select superseded_by from adult_images where id = 'vid-2'`)).rows[0].superseded_by).toBe(landed.media_id);
+    const after = await studioState(me);
+    const shown = after.dates_gallery.map((m) => m.id);
+    expect(shown).not.toContain("vid-2");
+    expect(shown).toContain(landed.media_id);
+    expect(after.date_video_fixes).toContain(landed.media_id);
   });
 });

@@ -7,7 +7,7 @@ import FixButton from "./FixSheet";
 import TokenPrice from "./TokenPrice";
 
 /**
- * 🩹 Fix for a Studio animation (lib/adult/video-fix.ts; David, 2026-11-24: "There is no way to fix a video"): the
+ * 🩹 Fix for a Studio animation or a date's video (lib/adult/video-fix.ts; David, 2026-11-24: "There is no way to fix a video"): the
  * button beside a video's rating, bolder once they've said what's off, and the sheet it opens. Say what went wrong (the
  * chips, started on what the 👎 said) and, if they like, change what happens; it's filmed again from where it started,
  * and lands in the gallery as a new version beside the one it fixed. The first fix of a video marked broken is free.
@@ -223,7 +223,8 @@ function VideoFixSheet({
       <div className="ad-storyboard ad-fixsheet">
         <div className="ad-storyboard-head">
           <strong>🩹 Fix the video</strong>
-          {state && <span className="small muted">{left > 0 ? `${left} fix${left === 1 ? "" : "es"} left for this video` : "No fixes left for this video"}</span>}
+          {/* A date's video has no count: it's filmed again in its place, as the night player's 🩹 Fix does. */}
+          {state && state.from === "studio" && <span className="small muted">{left > 0 ? `${left} fix${left === 1 ? "" : "es"} left for this video` : "No fixes left for this video"}</span>}
           <button type="button" className="button-ghost small" onClick={onClose} ref={closeButton}>
             Close
           </button>
@@ -265,7 +266,10 @@ function VideoFixSheet({
             </div>
 
             <div className="ad-fixsheet-form">
-              <p className="small muted">What went wrong? Pick any: it&apos;s filmed again from where it started, told to put that right.</p>
+              <p className="small muted">
+                What went wrong? Pick any: it&apos;s filmed again from where it started, told to put that right.
+                {state.from === "date" && " The new one takes its place in the date's video and the gallery."}
+              </p>
               <div className="ad-chip-row" role="group" aria-label="What went wrong">
                 {state.problems.map((p) => {
                   const on = problems.includes(p.id);

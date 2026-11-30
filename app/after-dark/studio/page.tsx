@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
-import { listSwitchable } from "@/lib/adult/characters";
+import { listSwitchable, studioCast } from "@/lib/adult/characters";
 import { afterDarkTitle } from "@/lib/adult/discreet";
 import { studioDoorLabel } from "@/lib/adult/door-links";
 import { afterDarkDoors } from "@/lib/adult/doors";
@@ -16,6 +16,7 @@ import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import LockedPreview from "../LockedPreview";
 import Switches from "../Switches";
+import StudioCastPicker from "./StudioCastPicker";
 import { currentView } from "../view";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * After Dark's Studio door (David, 2026-11-15: "shouldn't we have an easier way to get to the studio?"): every character
- * whose Studio is theirs to use, as a card that opens it (lib/adult/studio.ts studioAccess: their own that are in, and
- * for an admin the house cast that's in), then who's in (a switch each: the house cast is always in, their own
+ * whose Studio is theirs to use (lib/adult/studio.ts studioAccess): their own that are in as cards, then the show's
+ * cast, the originals and the agent cast, in a picker with a search (2026-11-30), then who's in (a switch each: the house cast is always in, their own
  * start Out). It was the Characters page too until 2026-11-20, when Characters became its own door (everyone they can
  * have a night with, a page each: app/after-dark/characters). Where the Studio isn't open to them yet, only the
  * switches, and the door says "Who's in". Someone After
@@ -45,8 +46,11 @@ export default async function AfterDarkStudioPage({ searchParams }: { searchPara
   if (!(await adultAvailable(db)) && !admin) notFound();
   const owner = auth!.userId;
   const [switchable, doors] = await Promise.all([listSwitchable(db, owner), afterDarkDoors(db, owner)]);
-  // Whose Studio is theirs to use: their own that are in, and for an admin the house cast that's in too.
-  const studio = doors.studio ? switchable.filter((c) => c.on && (!c.house || admin)) : [];
+  // Whose Studio is theirs to use (2026-11-30): their own that are in, the originals (the house cast) and the agent
+  // cast After Dark opened, for everyone the Studio is open to; never another creator's (lib/adult/characters.ts).
+  const cast = doors.studio ? await studioCast(db, owner) : [];
+  // Their own as cards (each says whether it's ready to shoot); everyone else in the picker under them.
+  const studio = cast.filter((c) => c.group === "yours");
   const ready = new Map((await Promise.all(studio.map((c) => readinessOf(db, owner, c.id)))).filter((r) => r).map((r) => [r!.id, r!]));
   // Switches keeps what it was given, so the list remounts with the new state after a switch.
   const onKey = switchable.filter((c) => c.on).map((c) => c.id).join(",");
@@ -76,7 +80,7 @@ export default async function AfterDarkStudioPage({ searchParams }: { searchPara
             <ul className="ad-studio-cards" data-studio-list>
               {studio.map((c) => {
                 const r = ready.get(c.id);
-                const note = c.house ? "This season's cast" : r && !r.ready ? (!r.face ? "Pick their face first" : "Set their body reference first") : "Ready to shoot";
+                const note = r && !r.ready ? (!r.face ? "Pick their face first" : "Set their body reference first") : "Ready to shoot";
                 return (
                   <li key={c.id} className="card" data-studio-card={c.id}>
                     <Link href={`/after-dark/studio/${c.id}`} className="ad-studio-card-link">
@@ -96,9 +100,19 @@ export default async function AfterDarkStudioPage({ searchParams }: { searchPara
             <p className="card muted" data-studio-empty>
               {yours.length
                 ? "Add one of yours below and their Studio opens here."
-                : "The Studio is for your own characters. Once you've made one on the show and added them below, their Studio opens here."}
+                : "Once you've made a character of your own on the show and added them below, their Studio opens here too."}
             </p>
           ))}
+        {doors.studio && cast.some((c) => c.group !== "yours") && (
+          <section aria-labelledby="ad-studio-cast" data-studio-cast-list>
+            <h2 id="ad-studio-cast">The show&apos;s cast</h2>
+            <p className="muted small">
+              The originals and the agent cast have a Studio for you too. What you make of them is yours alone: your own face and body for them, and
+              your gallery.
+            </p>
+            <StudioCastPicker cast={cast.filter((c) => c.group !== "yours")} inline />
+          </section>
+        )}
         {/* One "Who's in" heading: the switches' own card holds it (and the anchor the pair page links to). */}
         {switchable.length ? (
           <div data-whos-in>

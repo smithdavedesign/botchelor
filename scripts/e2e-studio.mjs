@@ -537,6 +537,57 @@ async function main() {
         await sheet.getByRole("button", { name: "Close", exact: true }).click();
         await sheet.waitFor({ state: "detached", timeout: 5_000 });
       });
+      // 🩹 Fix on a date's video (2026-11-30, David: "I see some from dates I can't fix"): the seeded night's shot, in the
+      // gallery's After Dark tab, opens the same sheet, filmed again in its place (lib/adult/reels.ts refilmShot). Sent
+      // once, on the phone: it's being filmed after, and the stub never finishes it.
+      await step(`${size}: Gallery: 🩹 Fix on a date's video opens the sheet, with no count of fixes, and sends the picks`, async () => {
+        await tab("Gallery");
+        await page.getByRole("tablist", { name: "Where it was made" }).getByRole("tab", { name: /^After Dark \(\d+\)$/ }).click();
+        const item = page.locator(".ad-studio-item").filter({ has: page.locator('video[src*="e2e-night-shot"]') }).first();
+        await item.waitFor({ timeout: 10_000 });
+        await item.getByRole("button", { name: "🩹 Fix", exact: true }).click();
+        const sheet = page.locator(".ad-fixsheet", { hasText: "🩹 Fix the video" });
+        await sheet.locator(".ad-fixsheet-body").waitFor({ timeout: 15_000 });
+        const text = (await sheet.innerText()).replace(/\s+/g, " ");
+        assert(!/fixes? left for this video/.test(text), `a date's video has no count of fixes: "${text.slice(0, 160)}"`);
+        assert(/takes its place in the date's video and the gallery/.test(text), `no word of where the new one goes: "${text.slice(0, 400)}"`);
+        const film = sheet.getByRole("button", { name: /^🎬 Film it again/ });
+        assert(await film.isDisabled(), "Film it again is on before anything's said wrong");
+        await sheet.getByRole("button", { name: "Barely moves", exact: true }).click();
+        await shotOf(`video-fix-date-${size}`, true);
+        if (size === "phone") {
+          await noSideways("a date video's Fix sheet");
+          const answered = page.waitForResponse((r) => r.url().includes("/api/admin/after-dark/video-fix") && r.request().method() === "POST", { timeout: 30_000 });
+          await film.click();
+          const res = await answered;
+          const body = await res.json().catch(() => ({}));
+          // The stub's Venice may queue it (200) or be busy with Animate's clip (409): either way it reached the shot.
+          assert(res.status() === 200 || res.status() === 409, `filming a date's video again: HTTP ${res.status()} ${JSON.stringify(body).slice(0, 200)}`);
+        }
+        await sheet.getByRole("button", { name: "Close", exact: true }).click();
+        await sheet.waitFor({ state: "detached", timeout: 5_000 });
+        await page.getByRole("tablist", { name: "Where it was made" }).getByRole("tab", { name: /^Studio \(\d+\)$/ }).click();
+      });
+
+      // ↔ Switch (app/after-dark/studio/StudioCastPicker.tsx; David, 2026-11-30): another character's Studio in a tap.
+      await step(`${size}: ↔ Switch opens whose Studio: the originals under their tab, a search, and a face that opens theirs`, async () => {
+        await page.locator("[data-studio-switch]").click();
+        const sheet = page.getByRole("dialog", { name: "Switch to another character's Studio" });
+        await sheet.locator(".ad-cast-grid").waitFor({ timeout: 15_000 });
+        const originals = sheet.locator('[data-studio-group="originals"]');
+        assert((await originals.getAttribute("aria-selected")) === "true", "it opens on the tab of the character on screen (an original)");
+        assert((await sheet.locator(`[data-studio-cast="${HER}"][aria-current="page"]`).count()) === 1, "the one on screen is marked");
+        await shotOf(`studio-switch-${size}`, true);
+        if (size === "phone") await noSideways("the ↔ Switch sheet");
+        const him = await page.evaluate(async (id) => (await (await fetch("/api/admin/after-dark/studio?cast=1")).json()).cast.find((c) => c.id === id)?.name, HIM);
+        assert(him, "his Studio is in the cast");
+        await sheet.getByRole("searchbox").fill(him.split(" ")[0]);
+        await sheet.locator(`[data-studio-cast="${HIM}"]`).click();
+        await page.waitForURL(`**/after-dark/studio/${HIM}`, { timeout: 30_000 });
+        await page.locator(".ad-studio-group").first().waitFor({ timeout: 30_000 });
+        await page.goto(studio);
+        await page.locator(".ad-studio-group").first().waitFor({ timeout: 30_000 });
+      });
       // 🩹 Fix (lib/adult/fix.ts, app/after-dark/FixSheet.tsx): two fixes a size, of the five one picture can have.
       await step(`${size}: Gallery: 🩹 Fix repairs a marked spot, makes a change from that, keeps one, and goes back to the original`, async () => {
         try {
@@ -675,6 +726,21 @@ async function main() {
 
     console.log("\nAfter Dark around the Studio");
     await page.setViewportSize({ width: 1280, height: 900 });
+    await step("the Studio's page: the show's cast in a picker, under Originals and Agent cast, found by name", async () => {
+      await page.goto(`${app.base}/after-dark/studio`);
+      const list = page.locator("[data-studio-cast-list]");
+      await list.waitFor({ timeout: 15_000 });
+      assert((await list.locator(`[data-studio-cast="${HER}"]`).count()) === 1, "she's among the originals");
+      await shotOf("studio-cast-desktop", true);
+      await list.getByRole("searchbox").fill("zzzz-nobody");
+      await list.getByText("Nobody by that name.").waitFor({ timeout: 5_000 });
+    });
+    await step("an After Dark character page has a way to their Studio", async () => {
+      await page.goto(`${app.base}/after-dark/characters/${HIM}`);
+      const link = page.locator("[data-ad-character-studio]");
+      await link.waitFor({ timeout: 15_000 });
+      assert((await link.getAttribute("href"))?.endsWith(`/after-dark/studio/${HIM}`), `the link goes to ${await link.getAttribute("href")}`);
+    });
     await step("the character page offers the Studio (an admin, a house character)", async () => {
       await page.goto(`${app.base}/characters/${HER}`);
       const card = page.locator("section.character-studio-after-dark");

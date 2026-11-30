@@ -57,6 +57,28 @@ export async function eligibleIds(db: Db, ownerId: string): Promise<Set<string>>
   return new Set([...afterDarkHouseIds(), ...rows.map((r) => r.id)]);
 }
 
+/** Where a character sits in the Studio's picker: the viewer's own, the show's originals (the house cast), the agent cast. */
+export type StudioCastGroup = "yours" | "originals" | "agents";
+export type StudioCastMember = { id: string; name: string; hue: number | null; portrait: string | null; house: boolean; group: StudioCastGroup };
+
+/**
+ * Everyone whose Studio this viewer may open (lib/adult/studio.ts studioAccess; David, 2026-11-30: "We should have
+ * access to the originals and agent made characters and ours"): After Dark's own cast for them (eligibleIds), which
+ * holds their own switched on, the house cast and the agent cast that's open, and never another creator's. Lean: a name
+ * and a face each, for the picker (app/after-dark/studio/StudioCastPicker.tsx), A to Z.
+ */
+export async function studioCast(db: Db, viewer: string): Promise<StudioCastMember[]> {
+  const ids = [...(await eligibleIds(db, viewer))];
+  const { rows } = await db.query<{ id: string; name: string; hue: number | null; portrait: string | null; is_house: boolean; mine: boolean }>(
+    `select c.id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house, c.owner_id is not distinct from $2 as mine
+       from characters c
+      where c.id = any($1) and (c.owner_id is not distinct from $2 or ${showsOwnSql("c")})
+      order by c.name`,
+    [ids, viewer],
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, hue: r.hue, portrait: r.portrait, house: r.is_house, group: r.mine ? "yours" : r.is_house ? "originals" : "agents" }));
+}
+
 /**
  * A pair this person keeps from an earlier cast (#1132; David, 2026-11-01: "keep them playable"): they already have
  * nights of it (a scene with lines or a chapter filed, or a saved night), and one or both of the two are house

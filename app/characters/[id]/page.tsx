@@ -307,9 +307,12 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // house cast asks. Their card says so ("December's lead"), not "Contestant card" (GPT review, 2026-11-16).
   const castingLeadP: Promise<Casting | null> = c.house ? shared("casting-lead", () => castingLead(db)).catch(() => null) : Promise.resolve(null);
   // The After Dark Studio for this character (lib/adult/studio.ts; David, 2026-10-24): its owner (or an admin, for the
-  // house cast), where After Dark is open to them and pictures are allowed where they are (lib/jurisdiction.ts).
+  // house cast), where After Dark is open to them and pictures are allowed where they are (lib/jurisdiction.ts). Anyone
+  // may open the Studio of the show's cast since 2026-11-30, but from After Dark (its Studio page, ↔ Switch): this show
+  // page keeps the card to the owner and an admin, so After Dark doesn't come to the show's side for everyone.
   const studioP = (async () => {
     if (!auth?.authenticated) return null;
+    if (!isOwner && !(await isAdmin(db, auth.userId))) return null;
     const here = await accessHere(db, auth).catch(() => null);
     if (!here?.entitled.ok || !mediaAllowed(here) || !(await adultAvailable(db))) return null;
     const r = await studioAccess(db, auth.userId, id);

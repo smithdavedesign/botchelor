@@ -139,6 +139,12 @@ export default async function AfterDarkCharacterPage({ params }: Props) {
               <Link className={stepIn ? "button-ghost" : "button"} href={`/after-dark?with=${encodeURIComponent(c.id)}#scenes`} data-start-night>
                 <Icon name="moon" /> A night with {name}
               </Link>
+              {/* Their Studio (2026-11-30: everyone in After Dark has one, never another creator's): a quiet way, not a third loud button. */}
+              {doors.studio && here.mode !== "text_only" && (
+                <Link className="button-ghost" href={`/after-dark/studio/${encodeURIComponent(c.id)}`} data-ad-character-studio>
+                  🎨 Studio
+                </Link>
+              )}
             </p>
             {stepIn && (
               <p className="muted small ad-char-setup-line">

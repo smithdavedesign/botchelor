@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { CAMERA_MOVE_IDS, type CameraMoveId } from "@/lib/adult/camera-moves";
 import { FRAMINGS } from "@/lib/adult/acts";
+import { studioCast } from "@/lib/adult/characters";
+import { afterDarkDoors } from "@/lib/adult/doors";
 import { adultViewer } from "@/lib/adult/mode";
 import { mediaRefusal } from "@/lib/adult/place";
 import { removeShare, sharePicture } from "@/lib/adult/shares";
@@ -174,6 +176,11 @@ export const GET = handle(async (req: Request) => {
   const refused = await mediaRefusal(db, viewer);
   if (refused) return refused;
   const q = new URL(req.url).searchParams;
+  // Who they can open the Studio for (the Studio's ↔ Switch, app/after-dark/studio/StudioCastPicker.tsx).
+  if (q.get("cast") === "1") {
+    if (!(await afterDarkDoors(db, viewer)).studio) return hidden();
+    return json({ cast: await studioCast(db, viewer) });
+  }
   const character = q.get("character") ?? "";
   const partner = q.get("partner");
   if (partner) {

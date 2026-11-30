@@ -5035,3 +5035,82 @@ button.ad-si-pick.on {
 .ad-waitlist[open] > summary {
   margin-bottom: var(--space-2);
 }
+
+/* Whose Studio (app/after-dark/studio/StudioCastPicker.tsx; 2026-11-30): yours, the originals and the agent cast, as
+   faces under three tabs and a search; inline on the Studio's page, a full-screen sheet from ↔ Switch in a Studio. */
+.ad-cast-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+.ad-cast-picker-inline {
+  margin: var(--space-3) 0 var(--space-4);
+}
+.ad-cast-search {
+  width: 100%;
+  margin: 0;
+}
+.after-dark-mode .ad-cast-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: var(--control-h-sm);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--ad-line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ad-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.after-dark-mode .ad-cast-tabs button.on {
+  border-color: var(--ad-accent);
+  background: color-mix(in srgb, var(--ad-accent) 22%, var(--ad-card));
+}
+.ad-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.after-dark-mode a.ad-cast-tile {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+.after-dark-mode a.ad-cast-tile:hover,
+.after-dark-mode a.ad-cast-tile:focus-visible {
+  border-color: var(--ad-line);
+}
+.after-dark-mode a.ad-cast-tile[aria-current="page"] {
+  border-color: var(--ad-accent);
+}
+.ad-cast-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* On a phone the sheet is the whole screen. */
+@media (max-width: 40rem) {
+  .ad-cast-backdrop {
+    padding: 0;
+  }
+  .ad-cast-backdrop .ad-cast-picker {
+    min-height: 100%;
+    border-radius: 0;
+  }
+}
+/* In a Studio's head: ↔ Switch sits beside ⛶ Full screen, on the right. */
+.ad-studio-head .ad-cast-switch {
+  margin-left: auto;
+}

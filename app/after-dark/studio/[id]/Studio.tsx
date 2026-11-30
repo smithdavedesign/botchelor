@@ -28,6 +28,7 @@ import LocalTime from "../../LocalTime";
 import TrimmableClip from "../../TrimmableClip";
 import FixButton, { FixHost, fixNudge } from "../../FixSheet";
 import VideoFixButton, { VideoFixHost, videoFixNudge } from "../../VideoFixSheet";
+import StudioCastPicker from "../StudioCastPicker";
 import IdentityPackGrid from "@/app/studio/IdentityPackGrid";
 import { identityPrice } from "@/lib/studio/identity-views";
 import FormatChips, { tileRatio } from "@/app/studio/FormatChips";
@@ -556,7 +557,8 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
                 rating={p.rating ?? null}
                 tags={p.tags ?? []}
                 // 🩹 Fix (lib/adult/fix.ts): repair, faces, a change or undressed; bolder once they say what's off. One of
-                // their Studio animations: filmed again, told what went wrong (lib/adult/video-fix.ts).
+                // their Studio animations, or a date's video filmed from a picture: filmed again, told what went wrong
+                // (lib/adult/video-fix.ts).
                 extra={(r) =>
                   p.kind === "scene" ? (
                     <FixButton
@@ -568,7 +570,7 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
                       nudge={fixNudge(r.rating, r.tags)}
                       said={r.rating === -1 ? r.tags : []}
                     />
-                  ) : video && s.animation_links?.[p.id] ? (
+                  ) : video && (s.animation_links?.[p.id] || s.date_video_fixes?.includes(p.id)) ? (
                     <VideoFixButton
                       id={p.id}
                       src={media}
@@ -896,6 +898,8 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
           ←
         </Link>
         <h1>🎨 {c.name}&apos;s Studio</h1>
+        {/* Another character's Studio in one tap: yours, the originals or the agent cast (StudioCastPicker.tsx). */}
+        <StudioCastPicker current={c.id} />
         <button type="button" className="button-ghost small ad-studio-full-toggle" aria-pressed={full} onClick={() => setFull((x) => !x)} title={full ? "Back to the page (Esc)" : "The Studio on the whole screen"}>
           {full ? "✕ Exit full screen" : "⛶ Full screen"}
         </button>

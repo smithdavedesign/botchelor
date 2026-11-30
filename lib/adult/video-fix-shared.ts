@@ -116,4 +116,9 @@ export type VideoFixState = {
   words_max: number;
   /** The version Keep last made the one shown, or null before any Keep. */
   kept: string | null;
+  /**
+   * Where the video is from: a Studio animation (versions, Keep, VIDEO_FIXES_MAX), or a shot of a night's video or a
+   * clip from a date (lib/adult/reels.ts refilmShot: filmed again in its place, no versions to keep or count).
+   */
+  from: "studio" | "date";
 };

@@ -2,8 +2,12 @@
  * The After Dark Studio (docs/PRDs/studio.md; David, 2026-10-24): a private photo studio for an owner's own character,
  * and the workshop for the identity every later picture and video keeps.
  *
- *  - **Who:** the owner of a character switched into their After Dark; an admin also the season's house cast. Who may
- *    open it at all is a setting (`studio.open_to`: admins until payments and age checks are live).
+ *  - **Who:** anyone After Dark is open to, on any character in their After Dark (lib/adult/characters.ts eligibleIds):
+ *    their own they switched on, the house cast and the agent cast After Dark opened (David, 2026-11-30: "We should have
+ *    access to the originals and agent made characters and ours. Only ones we shouldn't have access to is other
+ *    creators characters"). Everything made is the viewer's own (their face, body and gallery of them), so one person's
+ *    Studio never changes the show's character for anyone else; saving a look and sharing stay with the owner (an admin
+ *    curates the show's own). Who may open it at all is a setting (`studio.open_to`).
  *  - **Shoot:** the character alone, composed from the menus (lib/adult/studio-catalog.ts), made `shoot_size` times by the
  *    multi-image edit from the face they keep (Picture 1), their body reference (Picture 2, when there is one) and the
  *    place's drawn set (when there is one). The viewer's ratings steer it (lib/adult/steering.ts); their light test picks
@@ -65,6 +69,7 @@ import {
   queueVideo,
   reelCast,
   reelNight,
+  fixableDateVideos,
   releaseVideo,
   replicateKeyframeInput,
   replicateSetImage,
@@ -141,7 +146,8 @@ export const nounOf = (c: Pick<Character, "pronouns">): Noun => (c.pronouns?.sta
 
 /**
  * Whether the viewer may use the Studio on this character: the Studio open to them (`open_to`), and the character
- * their own and switched into their After Dark, or, for an admin, one of the house cast in it. Never another person's.
+ * their own and switched into their After Dark, or the show's own (a house character, or the agent cast After Dark
+ * opened) in it. Never another creator's (a way for a creator to let others use theirs would be its own switch, later).
  */
 export async function studioAccess(db: Db, viewer: string, characterId: string): Promise<StudioAccess> {
   const settings = await getAdultSettings(db);
@@ -151,7 +157,7 @@ export async function studioAccess(db: Db, viewer: string, characterId: string):
   const c = await loadCharacter(db, characterId);
   if (!c) return fail(404, "not_found", "No character with that id.");
   const own = c.ownerId === viewer;
-  if (!own && !(admin && (c.house || (await isShowsOwn(db, c.id))))) return fail(404, "not_found", "The Studio is for your own characters.");
+  if (!own && !(c.house || (await isShowsOwn(db, c.id)))) return fail(404, "not_found", "The Studio is for your own characters and the show's.");
   if (!(await eligibleIds(db, viewer)).has(c.id)) return fail(409, "not_switched_on", `Switch ${c.name} into After Dark first.`);
   const picked = c.extras?.looks?.gender;
   const noun = nounOf(c);
@@ -1241,7 +1247,7 @@ export async function setUpForPictures(db: Db, viewer: string, characterId: stri
   if (!access.ok) return access;
   const c = access.character;
   const first = c.name.split(/\s+/)[0];
-  if (c.ownerId !== viewer) return fail(409, "not_yours", `${first} is one of the house cast: always ready for pictures.`);
+  if (c.ownerId !== viewer) return fail(409, "not_yours", `${first} is one of the show's cast: always ready for pictures.`);
   const plan = await setupPlan(db, viewer, access);
   if (!plan) return fail(409, "already_ready", `${first} is already set up for pictures.`);
   if (plan.drawing) return fail(409, "setting_up", `${first}'s setup is still drawing: it lands in a minute or two.`);
@@ -2064,6 +2070,8 @@ export type StudioState = {
    * it, so a chain plays as one film, and Keep going is offered while the chain has room (lib/adult/studio-keep-going.ts).
    */
   animation_links: AnimationLinks;
+  /** Their videos from dates (a night's shot, a clip) that 🩹 Fix can film again (lib/adult/reels.ts fixableDateVideos). */
+  date_video_fixes: string[];
   /** Their identity pack's views (the creator suite): each one's picture, and whether it was drawn from an earlier face. */
   identity_pack: IdentityPack;
   /** Bigger shoots still landing (the page looks again every few seconds while there are), and the sizes on offer. */
@@ -2176,6 +2184,7 @@ export async function studioState(db: Db, viewer: string, characterId: string): 
       motions: ANIMATE_MOTIONS.filter((m) => !config.disabled_options.includes(`motion.${m.id}`)).map(({ id, label }) => ({ id, label })),
       animating: shoots.filter((x) => x.kind === "animate" && x.status === "making"),
       animation_links: await animationLinks(db, viewer, c.id),
+      date_video_fixes: await fixableDateVideos(db, viewer, everything.filter((m) => m.kind === "video").map((m) => m.id)),
       identity_pack: await identityPackOf(db, viewer, c.id, "after_dark", identity.face),
       shooting: shoots.filter((x) => x.background && x.status === "making"),
       shoot_sizes: [config.shoot_size, ...config.shoot_sizes.filter((n) => n !== config.shoot_size)],
