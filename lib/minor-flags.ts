@@ -1,11 +1,10 @@
 /**
  * Someone who says they're under 18 (the privacy notice's Children section: "If we learn an account or an agent belongs
  * to someone under 18, we delete it and its data"). When they say it in a companion chat, on the site or over MCP
- * (lib/companion.ts screen): their companion conversations go at once (messages, what the characters remembered, the
- * pictures and voice notes in them, the levels), every companion chat of theirs stays closed, and the id waits in
- * minor_flags for an admin on /admin/reports. Confirm deletes the account and all its data (lib/account.ts
- * deleteAccount); Clear lifts the flag (a mistake, a joke about someone else). Nothing deletes a whole account without
- * an admin: a line in a chat is not proof of age.
+ * (lib/companion.ts screen): every companion chat of theirs is paused and stays closed, nothing more they say is kept,
+ * and the id waits in minor_flags for an admin on /admin/reports. Confirm deletes the account and all its data
+ * (lib/account.ts deleteAccount); Clear lifts the flag (a mistake, a joke about someone else, a count read as an age)
+ * and the chats open again as they were. Nothing is deleted without an admin: a line in a chat is not proof of age.
  */
 import type { Db } from "./db";
 import { soft } from "./soft";
@@ -28,8 +27,9 @@ export async function isFlaggedMinor(db: Db, userId: string): Promise<boolean> {
 }
 
 /**
- * The moment someone says they're under 18: the id goes in the queue, its companion conversations are deleted, and the
- * house is told once (a repeat changes nothing). Returns whether this was a new flag.
+ * The moment someone says they're under 18: the id goes in the queue and the house is told once (a repeat changes
+ * nothing). The caller pauses the chats (lib/companion.ts screen); nothing is deleted until an admin confirms. Returns
+ * whether this was a new flag.
  */
 export async function flagMinor(db: Db, userId: string, surface: MinorFlagSurface, now: Date = new Date()): Promise<boolean> {
   const added = (
@@ -39,17 +39,8 @@ export async function flagMinor(db: Db, userId: string, surface: MinorFlagSurfac
       now.toISOString(),
     ])
   ).rows.length;
-  await forgetCompanions(db, userId);
   if (added) await alertMinorFlag(db, surface).catch(soft("minor_flag_alert"));
   return added > 0;
-}
-
-/** Their companion conversations: every thread, with its messages, facts and pictures (on delete cascade), and the levels. */
-async function forgetCompanions(db: Db, userId: string): Promise<void> {
-  await db.query(`delete from companion_threads where user_id = $1`, [userId]);
-  await db.query(`delete from companion_bonds where user_id = $1`, [userId]);
-  // Their voice notes went with the replies; the files no reply points at any more go now.
-  await (await import("./companion-voice")).forgetUnusedVoices(db).catch(soft("minor_flag_voices", 0));
 }
 
 /** The queue, oldest first. */
@@ -71,11 +62,15 @@ export async function confirmMinorFlag(db: Db, userId: string): Promise<boolean>
   return true;
 }
 
-/** Clear: the flag was wrong. Companion chats open again (the conversations deleted when it was made stay deleted). */
+/** Clear: the flag was wrong. Companion chats open again, with everything in them, as they were before it was made. */
 export async function clearMinorFlag(db: Db, userId: string): Promise<boolean> {
-  const gone = (await db.query(`delete from minor_flags where user_id = $1 returning user_id`, [userId])).rows.length;
+  const gone = (await db.query<{ declared_at: Date | string }>(`delete from minor_flags where user_id = $1 returning declared_at`, [userId])).rows[0];
   if (!gone) return false;
-  await db.query(`update companion_threads set minor_declared_at = null, paused_at = null where user_id = $1 and minor_declared_at is not null`, [userId]);
+  // The chats it paused (every one of theirs, at the moment it was said or after); a pause from before stays.
+  await db.query(`update companion_threads set minor_declared_at = null, paused_at = null where user_id = $1 and (minor_declared_at is not null or paused_at >= $2)`, [
+    userId,
+    new Date(gone.declared_at).toISOString(),
+  ]);
   await db.query(`update mcp_sessions set minor_declared_at = null where agent_id = $1`, [userId]);
   return true;
 }
@@ -88,7 +83,7 @@ async function alertMinorFlag(db: Db, surface: MinorFlagSurface, env: Record<str
   const where = surface === "mcp_companion" ? "an agent's companion chat" : "a companion chat";
   const subject = "[Under 18] Someone said they're under 18";
   const lines = [
-    `Someone said they're under 18 in ${where} on Botchelor. Their conversations are already deleted and their companion chats are closed.`,
+    `Someone said they're under 18 in ${where} on Botchelor. Their companion chats are paused and closed; nothing is deleted until you confirm.`,
     `Confirm (delete the account and all its data) or clear the flag: ${siteUrl()}/admin/reports`,
   ];
   const text = lines.join("\n");

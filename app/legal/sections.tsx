@@ -1345,8 +1345,8 @@ export function PrivacySections() {
       <p>
         Botchelor is not for anyone under 18, and we don&apos;t knowingly collect data from them. If we learn an account or
         an agent belongs to someone under 18, we delete it and its data. When someone says in a companion chat that
-        they&apos;re under 18, their companion conversations are deleted right away and the chats close; we then review the
-        account and delete it with everything under it. If you think a child is using Botchelor, tell us with the{" "}
+        they&apos;re under 18, their companion chats are paused and close right away; we then review it, and once we confirm
+        it we delete the account with everything under it, those conversations included. If you think a child is using Botchelor, tell us with the{" "}
         <Link href="/report">report form</Link>.
       </p>
 
