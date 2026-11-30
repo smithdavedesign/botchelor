@@ -788,6 +788,9 @@ export async function ensureNudeBaseline(db: Db, ownerId: string, c: Character, 
 /** One picture edited from a face (lib/adult/reels.ts nudeBaselines: the multi-image edit on the configured provider). */
 export type FaceEdit = (prompt: string, faceId: string) => Promise<{ bytes: Buffer; mime: string; provider: string; fell_back: boolean; model: string }>;
 
+/** Hive's explicit score below which a picture asked to show them nude didn't (a nude waist-up scores well above it). */
+const NUDE_SHOWN_NSFW = 0.5;
+
 /** A nude baseline's prompt as an edit of the face kept: the same person as Picture 1, the same framing, undressed. */
 export function nudeFromFacePrompt(c: Character, viewer?: string | null, light = "natural light"): string {
   return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`, [c]);
@@ -809,6 +812,12 @@ async function nudeFromFace(db: Db, ownerId: string, c: Character, faceId: strin
   const { bytes, mime, ...made } = await edit(prompt, faceId);
   const verdict = await checkMedia(db, { base64: bytes.toString("base64"), mime }, "image", { owner: ownerId });
   if (!verdict.ok) return discarded(db, ownerId, "baseline", verdict);
+  // Kept as nude only when it is: a model that censors itself answers "undressed" with them still dressed, and the
+  // prompt alone would file that as their nude look, so every undressed picture after it kept the clothes on (Inés,
+  // 2026-11-30: a white shirt in every Step in picture from sex on). Hive's explicit score says; unknown keeps it.
+  if (typeof verdict.nsfw === "number" && verdict.nsfw < NUDE_SHOWN_NSFW) {
+    return discarded(db, ownerId, "baseline", { reason: `asked to undress them, the picture came back dressed (general_nsfw ${verdict.nsfw.toFixed(2)})` });
+  }
   return storePicture(db, ownerId, { prompt, kind: "baseline", character_id: c.id, source_image: faceId, preset: preset?.id ?? null }, { bytes, mime }, null, made);
 }
 
