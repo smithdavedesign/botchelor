@@ -177,6 +177,10 @@ export async function grantPlan(
       await put("active", opts.periodEnd ?? plusMonth(now));
       break;
     case "rebill":
+      // A lapsed plan's subscription is gone (Stripe's subscription.deleted): a renewal that arrives after it is a late
+      // or retried delivery, not a payment for a new month, and mustn't switch the plan back on. A new subscription
+      // comes in as "initial".
+      if (cur?.status === "lapsed") break;
       await put("active", opts.periodEnd ?? plusMonth(running && curEnd ? curEnd : now));
       break;
     case "cancel":

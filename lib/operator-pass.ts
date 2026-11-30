@@ -149,6 +149,8 @@ export async function grantOperatorPass(
       await upsert("active", opts.periodEnd ?? plusMonth(now));
       break;
     case "rebill": {
+      // As lib/paid-plans.ts: a renewal after the subscription ended is a late delivery, never a new month.
+      if (cur?.subscription_status === "lapsed") break;
       const from = running && curEnd ? curEnd : now;
       await upsert("active", opts.periodEnd ?? plusMonth(from));
       break;
