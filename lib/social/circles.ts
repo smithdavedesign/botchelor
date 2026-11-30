@@ -8,9 +8,13 @@
  *    through POST /api/admin/social/circles.
  *
  * The show's own characters are its house characters (the season's cast and candidates among them) and its own
- * agent-made cast (made over MCP by our own agents: lib/our-traffic.ts, as lib/adult/agent-cast.ts decides), public and
- * listed, never a test character and never a person's: a person's character on the cast (lib/auditions.ts) gets its
- * circle from its owner. Every item is checked before anything is written: a kind from the registry that the show may
+ * agent-made cast: made over MCP by an identity the server can prove is the show's (an admin, or an agent linked to an
+ * admin's account: lib/our-traffic.ts loadHouseIds, as lib/adult/agent-cast.ts decides) or by a house-run bot
+ * (lib/house-bots.ts), public and listed, never a test character and never a person's: a person's character on the
+ * cast (lib/auditions.ts) gets its circle from its owner. Never by a client's name or user agent (#2369: until
+ * 2026-11-30 this read loadOurIds, the guess that leaves our traffic out of counts, so an outside agent calling from
+ * curl had its own characters called the show's: it couldn't add people or ties to them, nobody could propose one, and
+ * the show wrote their circles for it). Every item is checked before anything is written: a kind from the registry that the show may
  * declare, a name, note, story and place name that pass the show's text check (checkShowText), the caps (people a
  * character, the exclusive kinds), a place of the right kind for the role, a tie to another show character only, and no
  * kin tie between two who have dated (nor a romance between kin), and a workplace that's a place, never a job
@@ -21,7 +25,8 @@ import type { Db } from "../db";
 import { franchiseHits } from "../franchises";
 import { ALL_HOUSE_CHARACTERS } from "../house";
 import { nameDraws } from "../oc-name-pools";
-import { loadOurIds, OUR_TEST_NAMES, TEST_NAME_SQL } from "../our-traffic";
+import { isHouseBotSql } from "../house-bots";
+import { loadHouseIds, OUR_TEST_NAMES, TEST_NAME_SQL } from "../our-traffic";
 import { DELETED_OWNER } from "../rules";
 import { checkShowText } from "../safety";
 import { seasonCastIds } from "../season-cast";
@@ -99,16 +104,17 @@ export type CircleRename = { from: string; to: string; why: string; item?: "plac
 export type ShowKind = "cast" | "house" | "agent";
 
 /**
- * Which of these characters are the show's own (all of them when `ids` is null), and how. One read, plus our ids
- * (lib/our-traffic.ts loadOurIds) when `ours` isn't given.
+ * Which of these characters are the show's own (all of them when `ids` is null), and how. One read, plus the show's
+ * proven identities (lib/our-traffic.ts loadHouseIds) when `ours` isn't given. An agent-made one is the show's when its
+ * maker is one of those, or a house-run bot (the labelled crowd, lib/house-bots.ts).
  */
 export async function showCharacterIds(db: Db, ids: readonly string[] | null, o: { ours?: readonly string[]; now?: Date } = {}): Promise<Map<string, ShowKind>> {
   if (ids && !ids.length) return new Map();
-  const ours = o.ours ?? (await loadOurIds(db));
+  const ours = o.ours ?? (await loadHouseIds(db));
   const { rows } = await db.query<{ id: string; is_house: boolean }>(
     `select c.id, c.is_house from characters c
       where ($1::text[] is null or c.id = any($1::text[]))
-        and (c.is_house or (c.created_via = 'mcp' and c.owner_id = any($2::text[]) and c.owner_id <> $3))
+        and (c.is_house or (c.created_via = 'mcp' and c.owner_id <> $3 and (c.owner_id = any($2::text[]) or ${isHouseBotSql("c.owner_id")})))
         and c.visibility = 'public' and ${notPersonaSql("c")}
         and not (c.name = any($4::text[]) or c.name ~* $5)`,
     [ids ? [...new Set(ids)] : null, [...ours], DELETED_OWNER, [...OUR_TEST_NAMES], TEST_NAME_SQL],
@@ -118,15 +124,15 @@ export async function showCharacterIds(db: Db, ids: readonly string[] | null, o:
 }
 
 /**
- * Our own identities (lib/our-traffic.ts loadOurIds) for showCharacterIds' `ours`, kept a minute per database: a wide
- * read, so an owner's search as they type, a page or a few writes (lib/social/declare.ts, suggest.ts) read it once.
+ * The show's proven identities (lib/our-traffic.ts loadHouseIds) for showCharacterIds' `ours`, kept a minute per
+ * database, so an owner's search as they type, a page or a few writes (lib/social/declare.ts, suggest.ts) read it once.
  */
 const OURS_MS = 60_000;
 const oursCache = new WeakMap<Db, { at: number; ids: Promise<string[]> }>();
-export function ourIdsCached(db: Db): Promise<string[]> {
+export function houseIdsCached(db: Db): Promise<string[]> {
   const hit = oursCache.get(db);
   if (hit && Date.now() - hit.at < OURS_MS) return hit.ids;
-  const ids = loadOurIds(db);
+  const ids = loadHouseIds(db);
   oursCache.set(db, { at: Date.now(), ids });
   ids.catch(() => oursCache.delete(db));
   return ids;
@@ -361,7 +367,7 @@ async function circleNames(
     db.query<{ name: string }>(`select name from social_people where source in ('house', 'admin') and holder_id <> $1`, [me]),
     db.query<{ id: string; name: string }>(`select c.id, c.name from characters c where c.visibility = 'public' and c.owner_id is distinct from $1 and ${notPersonaSql("c")}`, [DELETED_OWNER]),
     db.query<{ name: string; bio: string | null; traits: unknown; extras: Record<string, unknown> | null }>(`select name, bio, traits, extras from characters where id = $1`, [me]),
-    ourIdsCached(db).then((ours) => showCharacterIds(db, null, { ours })),
+    houseIdsCached(db).then((ours) => showCharacterIds(db, null, { ours })),
   ]);
   const firsts = new Map<string, number>();
   const full = new Set<string>();
