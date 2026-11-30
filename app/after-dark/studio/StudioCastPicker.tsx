@@ -7,6 +7,8 @@ import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
 import type { StudioCastMember, StudioCastGroup } from "@/lib/adult/characters";
 import { fold } from "@/lib/adult/pair-pick";
+import { shortName } from "@/lib/names";
+import { okJson } from "@/lib/ok-json";
 
 /** How many faces a tab shows before a search: the agent cast is hundreds, and a search finds any of them. */
 const SHOWN = 48;
@@ -16,8 +18,6 @@ const GROUPS: { id: StudioCastGroup; label: string }[] = [
   { id: "originals", label: "Originals" },
   { id: "agents", label: "Agent cast" },
 ];
-
-const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
 
 /**
  * Who to open the Studio for (David, 2026-11-30: "it's not easy to switch to any original agent made character in
@@ -40,10 +40,10 @@ export default function StudioCastPicker({ cast: given, current, inline = false 
     if (inline || !open || cast) return;
     let live = true;
     fetch("/api/admin/after-dark/studio?cast=1")
-      .then(async (r) => ({ ok: r.ok, body: (await r.json().catch(() => ({}))) as { cast?: StudioCastMember[] } }))
-      .then(({ ok, body }) => {
+      .then(okJson)
+      .then((body: { cast?: StudioCastMember[] } | null) => {
         if (!live) return;
-        if (ok && body.cast) setCast(body.cast);
+        if (body?.cast) setCast(body.cast);
         else setError("The characters couldn't be loaded. Close this and try again.");
       })
       .catch(() => live && setError("That didn't reach the server. Close this and try again."));
@@ -113,7 +113,7 @@ function CastList({ cast, current, searchRef }: { cast: StudioCastMember[]; curr
             <li key={c.id}>
               <Link href={`/after-dark/studio/${encodeURIComponent(c.id)}`} className="ad-cast-tile" aria-current={c.id === current ? "page" : undefined} data-studio-cast={c.id} title={c.name}>
                 <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={72} decorative />
-                <span className="ad-cast-name">{firstName(c.name)}</span>
+                <span className="ad-cast-name">{shortName(c.name)}</span>
                 {query && <span className="small muted">{GROUPS.find((g) => g.id === c.group)?.label}</span>}
               </Link>
             </li>
