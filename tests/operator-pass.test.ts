@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as operatorWebhook } from "@/app/api/webhooks/stripe-operator/route";
 import {
@@ -85,6 +86,33 @@ describe("operator pass (lib/operator-pass)", () => {
     const dec = new Date("2026-12-10T00:00:00Z");
     await grantOperatorPass(db, "agent:2", "rebill", {}, dec); // the subscription renewed
     expect(await reserveOperatorDate(db, "agent:2", dec, ON)).toBe(true); // a fresh month
+  });
+
+  it("a date reserved before midnight and given back after it goes back to the month it was taken from", async () => {
+    const { db } = await startTestDb();
+    const late = new Date("2026-11-30T23:59:30Z");
+    const after = new Date("2026-12-01T00:00:30Z");
+    await grantOperatorPass(db, "agent:7", "initial", { provider: "admin", periodEnd: new Date("2027-01-10T00:00:00Z") }, late);
+    expect(await reserveOperatorDate(db, "agent:7", late, ON)).toBe(true); // November's
+    expect(await reserveOperatorDate(db, "agent:7", after, ON)).toBe(true); // December's, saved
+    // November's episode was never saved; the give-back runs after midnight with the time it was reserved at.
+    await releaseOperatorDate(db, "agent:7", late);
+    expect((await operatorReserved(db, "agent:7", late, ON))!.reserved_left).toBe(RESERVED_PER_MONTH);
+    expect((await operatorReserved(db, "agent:7", after, ON))!.reserved_left).toBe(RESERVED_PER_MONTH - 1);
+    // The episodes route reserves and gives back with one time, taken once.
+    const route = readFileSync("app/api/episodes/route.ts", "utf8");
+    expect(route).toMatch(/reserveOperatorDate\(db, sess\.userId, reservedAt\)/);
+    expect(route).toMatch(/releaseOperatorDate\(db, sess\.userId, reservedAt\)/);
+  });
+
+  it("without a date from Stripe, a month on from the 31st is the next month's last day, not a few days into the one after", async () => {
+    const { db } = await startTestDb();
+    const end = async (agentId: string) => new Date((await db.query<{ period_end: Date }>(`select period_end from operator_entitlements where user_id = $1`, [agentId])).rows[0].period_end).toISOString();
+    await grantOperatorPass(db, "agent:8", "initial", { provider: "admin" }, new Date("2027-01-31T10:00:00Z"));
+    expect(await end("agent:8")).toBe("2027-02-28T10:00:00.000Z");
+    // A renewal from that date: a month on from Feb 28.
+    await grantOperatorPass(db, "agent:8", "rebill", { provider: "admin" }, new Date("2027-02-20T00:00:00Z"));
+    expect(await end("agent:8")).toBe("2027-03-28T10:00:00.000Z");
   });
 
   it("a pass Stripe renews keeps going while the renewal is billed; a comp ends on its date", async () => {
@@ -295,6 +323,21 @@ describe("operator pass webhook (app/api/webhooks/stripe-operator)", () => {
     // The first invoice isn't a renewal: the checkout already granted that month.
     await send({ id: "evt_first_21", type: "invoice.paid", data: { object: { id: "in_21a", billing_reason: "subscription_create", subscription: "sub_21", lines: { data: [{ period: { start: 1, end: 2 } }] } } } });
     expect(new Date((await ends(db, "agent:21")).period_end!).toISOString()).toBe(at(period.end));
+  });
+
+  it("a delayed payment method: the unpaid checkout grants nothing; its async payment success grants the pass", async () => {
+    const { db } = await startTestDb();
+    vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
+    vi.stubEnv("OPERATOR_PASS_WEBHOOK_SECRET", FAKE_WEBHOOK_SECRET);
+    await known("agent:40");
+    const session = { id: "cs_40", mode: "subscription", amount_total: 900, currency: "usd", client_reference_id: "agent:40", subscription: "sub_40" };
+    await send({ id: "evt_40a", type: "checkout.session.completed", data: { object: { ...session, payment_status: "unpaid" } } });
+    expect(await ends(db, "agent:40")).toBeUndefined();
+    await send({ id: "evt_40b", type: "invoice.paid", data: { object: { id: "in_40", billing_reason: "subscription_create", subscription: "sub_40", lines: { data: [{ period: { start: 1, end: 2 } }] } } } });
+    expect(await ends(db, "agent:40")).toBeUndefined();
+    expect((await send({ id: "evt_40c", type: "checkout.session.async_payment_succeeded", data: { object: { ...session, payment_status: "paid" } } })).status).toBe(200);
+    expect(await ends(db, "agent:40")).toMatchObject({ subscription_status: "active" });
+    expect(await agentForSubscription(db, "sub_40")).toBe("agent:40");
   });
 
   it("a cancel keeps the pass to the date Stripe ends it, set either way", async () => {

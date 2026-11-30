@@ -12,6 +12,7 @@
  */
 import type { Db } from "./db";
 import { isTestModeLink, RENEWAL_GRACE_MS } from "./stripe";
+import { plusMonth } from "./billing-dates";
 import { isProductionDeploy } from "./deploy";
 
 /** Reserved show-model dates a pass gives each month (docs/pricing-and-byok.md). */
@@ -56,12 +57,6 @@ export function operatorPassPriceCents(env: Env = process.env): number {
 
 /** "YYYY-MM" in UTC: the month a reserved date belongs to (reserved dates reset on the UTC month). */
 export const monthKey = (now: Date = new Date()): string => now.toISOString().slice(0, 7);
-
-const plusMonth = (from: Date): Date => {
-  const d = new Date(from.getTime());
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-};
 
 export type PassStatus = "none" | "active" | "lapsed" | "cancelled";
 
@@ -112,9 +107,13 @@ export async function reserveOperatorDate(db: Db, agentId: string, now: Date = n
   return r.rows.length > 0;
 }
 
-/** Gives back a reserved date whose episode was never saved. Never below zero. */
-export async function releaseOperatorDate(db: Db, agentId: string, now: Date = new Date()): Promise<void> {
-  await db.query(`update operator_date_usage set used = used - 1 where user_id = $1 and period_month = $2 and used > 0`, [agentId, monthKey(now)]);
+/**
+ * Gives back a reserved date whose episode was never saved, to the month it was taken from: `reservedAt` is the time
+ * passed to reserveOperatorDate, so one taken at 23:59 on the month's last day and given back after midnight lowers that
+ * month, not the new one. Never below zero.
+ */
+export async function releaseOperatorDate(db: Db, agentId: string, reservedAt: Date): Promise<void> {
+  await db.query(`update operator_date_usage set used = used - 1 where user_id = $1 and period_month = $2 and used > 0`, [agentId, monthKey(reservedAt)]);
 }
 
 export type PassEventKind = "initial" | "rebill" | "cancel" | "expiry";

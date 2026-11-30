@@ -18,6 +18,9 @@ const V3 = "33333333-3333-4333-8333-333333333333";
 const S3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+// The day the events land on and the day asked for are one: the clock is held still for each test, so a run that
+// crosses 00:00 UTC can't put them on two days.
+let today: string;
 beforeAll(async () => {
   t = await startTestDb();
 });
@@ -30,8 +33,11 @@ beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("FRONTIER_PASSWORD", PASSWORD);
   setPlaceForTests({ country: "CA", region: "ON" });
+  vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
+  today = new Date().toISOString().slice(0, 10);
 });
 afterEach(() => {
+  vi.useRealTimers();
   setPlaceForTests(null);
   vi.unstubAllEnvs();
 });
@@ -45,7 +51,6 @@ const send = (body: unknown, opts: { ua?: string; cookie?: string; ip?: string }
     }),
   );
 const rows = async () => (await t.db.query(`select * from web_events order by id`)).rows;
-const today = new Date().toISOString().slice(0, 10);
 
 describe("the funnel's step filters", () => {
   it("counts a step's events, minus the gate's own page for the 'entered' step", async () => {
@@ -249,7 +254,7 @@ describe("the Engagement tab", () => {
     await order("o-ours", admin, "paid", new Date());
     await order("o-old", buyer, "paid", new Date(Date.now() - 40 * 86_400_000));
     for (const user of [buyer, admin]) {
-      await t.db.query(`insert into plan_entitlements (user_id, plan, status, subscribed_at) values ($1, 'companion', 'active', now())`, [user]);
+      await t.db.query(`insert into plan_entitlements (user_id, plan, status, subscribed_at) values ($1, 'companion', 'active', $2)`, [user, new Date()]);
     }
     expect((await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" })).paid).toEqual({ orders: 1, plans: 1 });
     expect((await loadEngagement(t.db, { from: today, to: today, includeOurs: true, host: "all" })).paid).toEqual({ orders: 2, plans: 2 });

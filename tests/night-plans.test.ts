@@ -322,6 +322,22 @@ describe("with a database", () => {
       expect(ep.plan).toBe("producer");
       expect(userOf(model.seen.find((x) => x.kind === "line")!.messages)).toContain("VOTED scene 1");
     });
+
+    it("the night before a new season writes nothing (its cast is picked on the 1st); the 1st's first pass plans its date", async () => {
+      const lastNight = new Date("2026-11-30T23:20:00Z");
+      const firstMorning = new Date("2026-12-01T00:20:00Z");
+      vi.useFakeTimers({ now: lastNight, toFake: ["Date"] });
+      const writer = promptModel({ plan: () => nightPlan() });
+      expect(await writeNightPlans(t.db, lastNight, { model: writer })).toEqual({ day: "2026-12-01", skipped: "season_turn" });
+      expect(writer.count("plan")).toBe(0);
+      expect(await plans()).toEqual([]);
+      // After midnight the new season's cast deals the 1st's date, and its plan is written then.
+      vi.setSystemTime(firstMorning);
+      const deal = (await lobbyDeal(t.db, new Date("2026-12-01T12:00:00Z"), 0))!;
+      const run = await writeNightPlans(t.db, firstMorning, { model: writer });
+      expect(run).toMatchObject({ day: "2026-12-01", written: [{ slot: "lobby", a: deal.a, b: deal.b, ok: true }] });
+      expect(writer.count("plan")).toBe(1);
+    });
   });
 
   describe("the night director's prompt and its checks", () => {

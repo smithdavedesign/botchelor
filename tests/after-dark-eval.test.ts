@@ -32,6 +32,7 @@ beforeEach(async () => {
   setSeasonCastForTests([HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id]);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   setAdultModelForTests(null);
@@ -258,6 +259,7 @@ describe("the budget (botchelor-41, 2026-10-21: a run can't drain the balance li
   });
 
   it("refuses with 429 once the day's budget is spent, before any call", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // one day (and month) throughout, even across 00:00 UTC
     await setup();
     vi.stubEnv("AD_EVAL_DAILY_USD", "0.3");
     await t.db.query(`insert into adult_eval_spend (day, usd, runs) values ($1, 0.295, 3)`, [new Date().toISOString().slice(0, 10)]);

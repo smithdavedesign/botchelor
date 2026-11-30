@@ -38,6 +38,9 @@ const CheckoutSession = z.object({
   currency: z.string().nullish(),
 });
 
+/** The checkout events that can grant the pass, as in the token packs' webhook. */
+const GRANTING_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded"]);
+
 const invalidPayload = () => json({ error: "invalid_payload" }, 400);
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
@@ -47,7 +50,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  * is switched on (lib/operator-pass operatorPassOn), so it doesn't exist until the owner provisions it. The signature
  * is checked over the raw text; each Stripe event is applied once (operator_pass_events). A subscription-mode checkout
  * that paid at least the pass's price (operatorPassPriceCents; less is recorded as `underpaid`) for an agent the show knows
- * (agentKnown; else `unknown_agent`, alerted, nothing granted) grants the first month; invoice.paid renews to the period it paid for; a subscription cancel/delete ends it. Renewals
+ * (agentKnown; else `unknown_agent`, alerted, nothing granted) grants the first month once it is paid (checkout.session.completed,
+ * or async_payment_succeeded for a delayed payment method); invoice.paid renews to the period it paid for; a subscription cancel/delete ends it. Renewals
  * and cancels are read through lib/stripe.ts, since the endpoint gets the account's API version and the invoice's
  * subscription and the period's end moved in 2025-03-31.
  */
@@ -97,7 +101,9 @@ export const POST = handle(async (req) => {
   let subId: string | null = null;
   let outcome = "ignored";
 
-  if (event.data.type === "checkout.session.completed") {
+  // A delayed payment method completes its checkout unpaid and pays later, in async_payment_succeeded with the same
+  // session: either one, once paid, grants the pass. The first invoice's invoice.paid (subscription_create) grants nothing.
+  if (GRANTING_EVENTS.has(event.data.type)) {
     const s = CheckoutSession.safeParse(obj);
     if (s.success && s.data.mode === "subscription" && s.data.payment_status === "paid" && s.data.client_reference_id && !paidAtLeast(obj, operatorPassPriceCents())) {
       // Another Payment Link (a cheaper one) carrying an agent's id: what it paid isn't the pass's price.
