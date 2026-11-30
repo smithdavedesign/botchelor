@@ -2185,7 +2185,10 @@ export async function submitOwnDateStep(
         ? !shape.enabled
           ? `accept_move did nothing: this date doesn't change places (it has no moves), so it stays at ${venueName(shape.place)}.`
           : `accept_move did nothing: there was no suggestion to answer (${shortName(names.other)}'s last line proposed no move the show took: a move counts only with "move" set and the place said in that line), so the date stays at ${venueName(shape.place)}. To go somewhere, suggest it yourself: "move" with the place, said in your line.`
-        : null;
+        : // #2371 (the 2026-11-30-0610 run: "a move suggested on a speed_date was silently dropped"): a date without moves says so.
+          !shape.enabled && typeof parsed.reply.move === "string" && parsed.reply.move.trim()
+          ? `move did nothing: this date doesn't change places (it has no moves), so the line went in and the date stays at ${venueName(shape.place)}.`
+          : null;
     const kept: Partial<Extract<OwnDateResult, { ok: true }>> = {
       // #1362: every accepted line says whose it went in as, so a line that landed on a later turn than meant shows.
       filled: { turn_number: current.turn_number, who: speaker.name },
