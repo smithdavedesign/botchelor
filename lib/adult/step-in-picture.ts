@@ -67,7 +67,11 @@ const SEX = STAGES.indexOf("sex");
 
 /** A reply's picture still being drawn after this long was cut off: it can be asked for again (the show's companion's too: lib/moment-picture.ts). */
 export const PICTURE_CLAIM_MINUTES = MOMENT_PICTURE_CLAIM_MINUTES;
-/** The scene's last turns a brief reads, the reply included, and the most of each (the reply itself gets more). */
+/**
+ * The scene's last turns a brief reads, the reply included, and the most of each. The character's own turns are read
+ * whole: their narration is where clothes come off (David, 2026-11-30: her polo and bra came off two replies back, past
+ * the old 900-character cut, and the picture drew her in a shirt). The viewer's lines keep the shorter cut.
+ */
 const BRIEF_TURNS = 10;
 const TURN_CHARS = 900;
 const REPLY_CHARS = 2400;
@@ -264,7 +268,7 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
   const turns = input.turns.slice(-BRIEF_TURNS);
   const last = turns.length;
   const line = (t: (typeof turns)[number], i: number) => {
-    const text = t.text.replace(/\s+/g, " ").trim().slice(0, i === last - 1 ? REPLY_CHARS : TURN_CHARS);
+    const text = t.text.replace(/\s+/g, " ").trim().slice(0, i === last - 1 || t.who === "character" ? REPLY_CHARS : TURN_CHARS);
     return `${i + 1}. ${t.who === "viewer" ? "You" : t.who === "place" ? "(The scene moves)" : name}: ${text}`;
   };
   return [
@@ -293,7 +297,7 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
         "",
         `Write each field about ${name} at the moment, line ${last}:`,
         `- place: where ${name} is at that moment and what's around them that the photograph should show, in one sentence, without names (the sofa in her living room), and not what they're doing.`,
-        `- wearing: what ${name} has on at that moment, piece by piece, as the lines have it: a costume or an outfit exactly (its pieces, its colours), what has come off and what is still on. Their usual clothes only where the lines say nothing else.`,
+        `- wearing: what ${name} has on at that moment, piece by piece, as the lines have it: a costume or an outfit exactly (its pieces, its colours), what has come off and what is still on. Their usual clothes only where the lines say nothing else. Read the narration of every line, not only the last: a piece that came off earlier stays off unless a line puts it back on, and a piece put back on (a cap, a pair of glasses) is on.`,
         `- kept_on: once ${name} is undressed, the pieces still on (stockings, a necklace); "" when nothing is, or they aren't undressed.`,
         `- happening: ${name} at that moment, concrete and physical, in one or two sentences: how they're posed, where their own hands are, the look on their face and where they're looking. Only ${name}.`,
         "- mood: a few words: the feeling of the moment.",
@@ -508,7 +512,9 @@ export async function planStepInPicture(
         : undefined
       : stage >= UNDRESSING
         ? brief?.wearing
-          ? noStop(brief.wearing)
+          ? // Only what's named: the face a picture starts from is dressed, and an edit told "jeans and a cap" put the
+            // shirt back on (2026-11-30).
+            `${noStop(brief.wearing)}, only that, none of the other clothes from their picture`
           : undefined
         : // Dressed is said twice over: the face a picture starts from is often an undressed one (a house character's
           // baseline), and an edit told only what they wear has left the top off (lib/adult/reels.ts clothesAt).
