@@ -173,7 +173,10 @@ export function addressKey(ip: string, secret = process.env.SESSION_SECRET || "b
 
 /**
  * Whether this visitor has used up `bucket` in the last hour or day. When it hasn't, this use is counted.
- * Count-then-insert isn't atomic, so two simultaneous requests can both pass at the edge: fine for an abuse limit.
+ * The use goes in first and is counted with the others, then taken back if that went over: counted first and inserted
+ * after, every request in flight at the cap passed it, which for the caps across everyone that bound a spend (pictures,
+ * voices, dates, drafts) let a burst through all at once. At the edge, requests at the same moment may now all be
+ * refused, the safe way round. A refused request still uses nothing.
  */
 export async function overLimit(
   db: Db,
@@ -182,8 +185,21 @@ export async function overLimit(
   limits: { perHour: number; perDay: number },
   now = new Date(),
 ): Promise<boolean> {
-  if (await atLimit(db, bucket, key, limits, now)) return true;
-  await countHit(db, bucket, key, now);
+  // Two statements on purpose: the insert is committed before the count, whose own snapshot then sees every use that
+  // landed first, this one's included. (One statement can't: its snapshot misses a use committed beside it.)
+  const hit = (await db.query<{ hit: string }>(`insert into rate_hits (bucket, key, at) values ($1, $2, $3) returning ctid::text as hit`, [bucket, key, now.toISOString()])).rows[0]?.hit;
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const { rows } = await db.query<{ hour: number; day: number }>(
+    `select count(*) filter (where at > $3)::int as hour, count(*)::int as day
+       from rate_hits where bucket = $1 and key = $2 and at > $4`,
+    [bucket, key, hourAgo, dayAgo],
+  );
+  const used = rows[0] ?? { hour: Infinity, day: Infinity };
+  if (used.hour > limits.perHour || used.day > limits.perDay) {
+    if (hit) await db.query(`delete from rate_hits where ctid = $1::tid`, [hit]);
+    return true;
+  }
   return false;
 }
 
