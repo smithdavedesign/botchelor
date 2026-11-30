@@ -36,7 +36,7 @@ import { sessionCookies } from "@/lib/http";
 import { ModelError } from "@/lib/model";
 import { checkAdultText } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
+import { api, BASE_URL, newUserCookie, passBaseAge, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // The After Dark Studio (lib/adult/studio*.ts, docs/PRDs/studio.md; David, 2026-10-24). No live calls: Venice, Replicate
 // and Hive are stubbed, and every option's words are stand-ins written to the lines.
@@ -324,7 +324,7 @@ async function setup(opts: { admin?: boolean; openTo?: "admins" | "entitled" } =
 const used = async (who: string) => (await t.db.query<{ used: number }>(`select used from pack_episode_usage where user_id = $1`, [who])).rows[0]?.used ?? 0;
 
 describe("who may use the Studio", () => {
-  it("is admins only by default, then everyone After Dark is open to; never on another person's character", async () => {
+  it("is admins only by default, then everyone After Dark is open to: their own, the house cast and the opened agent cast; never another person's character", async () => {
     const { owner, cookie, character, adminCookie } = await setup();
     expect((await state(cookie, character)).status).toBe(404);
     await saveAdultSettings(t.db, { studio: { open_to: "entitled" } });
@@ -332,6 +332,17 @@ describe("who may use the Studio", () => {
     // An admin can't use another person's character; the house cast, yes.
     expect((await state(adminCookie, character)).status).toBe(404);
     expect((await state(adminCookie, HOUSE_CHARACTERS[0].id)).status).toBe(200);
+    // Anyone the Studio is open to (David, 2026-11-30): the house cast and the agent cast After Dark opened too, never
+    // another creator's character, opened or not to After Dark's switches.
+    expect((await state(cookie, HOUSE_CHARACTERS[0].id)).status).toBe(200);
+    const someone = newUserCookie();
+    const agent = (await (await api.createCharacter(validCharacter({ name: "Ilse Varga", pronouns: "she/her", age: 31 }), someone)).json()) as { id: string };
+    await t.db.query(`update characters set after_dark_open = true where id = $1`, [agent.id]);
+    await passBaseAge(t.db, agent.id);
+    expect((await state(cookie, agent.id)).status).toBe(200);
+    const theirs = (await (await api.createCharacter(validCharacter({ name: "Odile Marsh", pronouns: "she/her", age: 29 }), someone)).json()) as { id: string };
+    await switchInPassed(t.db, userIdOf(someone), theirs.id);
+    expect((await state(cookie, theirs.id)).status).toBe(404);
     // Switched out of After Dark: refused, with why.
     await t.db.query(`delete from adult_switches where owner_id = $1`, [owner]);
     expect((await studioAccess(t.db, owner, character)).ok).toBe(false);

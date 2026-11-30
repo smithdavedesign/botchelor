@@ -331,8 +331,12 @@ export type ShootChoices = Partial<Record<Exclude<GroupId, "accessories">, strin
   dialog?: string;
 };
 
-/** The most the owner's own words can run, in each custom field. */
-export const CUSTOM_MAX = 400;
+/**
+ * The most the owner's own words can run, in each custom field. Doubled from 400 (David, 2026-11-30: "too short for
+ * prompt length, the max needs to be double. it stops a paste"): they lead the prompt's middle, which fit() cuts from
+ * the end, so 800 of their words still reach the model whole within STUDIO_PROMPT_MAX.
+ */
+export const CUSTOM_MAX = 800;
 export const EXTRA_MAX = 120;
 export const DIALOG_MAX = 200;
 export const TRANSCRIPT_MAX = 600;

@@ -9,6 +9,7 @@ import { faceReferenceId } from "@/lib/adult/steering";
 import { claimAdmin } from "@/lib/admins";
 import { sessionCookies } from "@/lib/http";
 import { BASE_URL, newUserCookie, startTestDb, userIdOf, passBaseAge } from "./helpers";
+import { CUSTOM_MAX } from "@/lib/adult/studio-catalog";
 
 // An agent-cast character's After Dark baseline drawn free on the admin's Mac (David, 2026-11-12) and sent up as bytes:
 // kept only through the same checks as a baseline from the portrait, read as nude, and every viewer's default face.
@@ -149,7 +150,7 @@ describe("a local baseline for the agent cast", () => {
     const choices = { pose: "standing", custom: "a slow smile over the shoulder" };
     expect((await post(null, { character_id: id, owner_id: a.id, choices })).status).toBe(403);
     expect((await post(a.cookie, { character_id: id, owner_id: crypto.randomUUID(), choices })).status).toBe(400);
-    expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, custom: "x".repeat(401) } })).status).toBe(422);
+    expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, custom: "x".repeat(CUSTOM_MAX + 1) } })).status).toBe(422);
     expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, not_a_group: "x" } })).status).toBe(422);
     // A size the Studio doesn't offer is the Studio's own refusal, before anything is drawn.
     const odd = await post(a.cookie, { character_id: id, owner_id: a.id, choices, size: 3 });
@@ -202,7 +203,7 @@ describe("an editor-drawn baseline for the agent cast", () => {
     const choices = { pose: "standing", custom: "a slow smile over the shoulder" };
     expect((await post(null, { character_id: id, owner_id: a.id, choices })).status).toBe(403);
     expect((await post(a.cookie, { character_id: id, owner_id: crypto.randomUUID(), choices })).status).toBe(400);
-    expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, custom: "x".repeat(401) } })).status).toBe(422);
+    expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, custom: "x".repeat(CUSTOM_MAX + 1) } })).status).toBe(422);
     expect((await post(a.cookie, { character_id: id, owner_id: a.id, choices: { ...choices, not_a_group: "x" } })).status).toBe(422);
     // A size the Studio doesn't offer is the Studio's own refusal, before anything is drawn.
     const odd = await post(a.cookie, { character_id: id, owner_id: a.id, choices, size: 3 });

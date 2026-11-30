@@ -7,7 +7,8 @@ import type { SceneCategory } from "../adult/scene-catalog";
 export const LIBRARY_MODES = ["safe", "after_dark"] as const;
 export type LibraryMode = (typeof LIBRARY_MODES)[number];
 export const LIBRARY_MAX = 60;
-export const PROMPT_MAX = 500;
+/** A saved prompt: as long as the After Dark Studio's own words (lib/adult/studio-catalog.ts CUSTOM_MAX), so one saved there fits back. */
+export const PROMPT_MAX = 800;
 export const PLACE_NAME_MAX = 40;
 export const PLACE_DESCRIPTION_MAX = 240;
 export const ROLEPLAY_TITLE_MAX = 60;

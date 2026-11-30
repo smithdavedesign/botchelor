@@ -278,6 +278,11 @@ export type ReelShot = {
   fix_free?: boolean;
   /** The film being made now is that free fix: if it doesn't come through, the free one is back (settleIfDone). */
   refilm_free?: boolean;
+  /**
+   * Re-filmed (refilmShot): the video the film being made replaces. Once the new one is in, the old one leaves the
+   * galleries (`superseded_by`, as a fixed picture's Keep does), so the Studio shows the fix in its place.
+   */
+  replaces?: string;
   /** Read with the reel for the one watching, never stored in it: their 👍/👎 on the shot and what was off (lib/adult/steering.ts). */
   rating?: 1 | -1 | null;
   tags?: string[];
@@ -2364,8 +2369,16 @@ async function keepShotVideo(db: Db, ownerId: string, pair: { character_a: strin
   );
 }
 
-/** A shot whose video is in: what it waited on goes. */
-function shotIn(s: ReelShot, mediaId: string): void {
+/**
+ * A shot whose video is in: what it waited on goes. A re-filmed shot's old video leaves the galleries for the new one
+ * (ReelShot.replaces, `superseded_by`), so a 🩹 Fix shows in the old one's place.
+ */
+async function shotIn(db: Db, ownerId: string, s: ReelShot, mediaId: string): Promise<void> {
+  const old = s.replaces;
+  if (old && old !== mediaId) {
+    await db.query(`update adult_images set superseded_by = $3 where id = $1 and owner_id = $2 and superseded_by is null`, [old, ownerId, mediaId]);
+  }
+  delete s.replaces;
   s.status = "ready";
   s.media_id = mediaId;
   delete s.request;
@@ -2448,7 +2461,7 @@ async function collectReplicateShot(
   const got = (await kept(db, mediaId)) ? "in" : await fetchReplicateShot(db, ownerId, pair, s, keys, now, mediaId);
   if (got !== "in" && got !== "checked") return got;
   if (s.status === "discarded" || s.status === "failed") return got;
-  shotIn(s, mediaId);
+  await shotIn(db, ownerId, s, mediaId);
   // A clip with no line in it (an act from the menu) stays silent; a talking shot said its line itself.
   if (!s.text.trim() || s.speaks) return got;
   // Made silent after the speech model couldn't: the voice said for it plays beside it, not a second one.
@@ -2689,7 +2702,7 @@ export async function advanceReel(db: Db, ownerId: string, id: string): Promise<
         }
         await keepShotVideo(db, ownerId, row, s, mediaId, got.bytes, "venice");
       }
-      shotIn(s, mediaId);
+      await shotIn(db, ownerId, s, mediaId);
       if ((await save(k)) && s.own) await recordJobSpend(db, ownerId, "after_dark_video", "venice", ownShotUsd(s));
       // Ours is kept: Venice's copy can go.
       await releaseVideo(veniceKey, model, queueId);
@@ -3153,6 +3166,21 @@ export async function useShotVideo(db: Db, ownerId: string, reelId: string, shot
 }
 
 /**
+ * Which of these videos are a date's that 🩹 Fix can film again (lib/adult/video-fix.ts dateShotOf), for the Studio's tiles: one query for a
+ * whole gallery.
+ */
+export async function fixableDateVideos(db: Db, viewer: string, ids: readonly string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ id: string }>(
+    `select distinct x.id from adult_reels r, jsonb_array_elements(r.shots) s, lateral (select coalesce(nullif(s->>'replaces', ''), s->>'media_id') as id) x
+      where r.owner_id = $1 and (s->>'media_id' = any($2) or s->>'replaces' = any($2)) and x.id = any($2)
+        and s ? 'frame_id' and coalesce((s->>'from_video')::boolean, false) = false`,
+    [viewer, ids],
+  );
+  return rows.map((r) => r.id);
+}
+
+/**
  * Film one shot of a finished reel again from its own start picture (David, 2026-10-24: "a way to regenerate the
  * video"): its share of the reel's price (admins free), given back if the new video fails. The old video is let go.
  * Only once the reel is done (ready or failed), one reel at a time as ever.
@@ -3161,7 +3189,10 @@ export async function refilmShot(db: Db, ownerId: string, reelId: string, mediaI
   const r = (await db.query<{ owner_id: string; status: string; character_a: string; character_b: string; shots: ReelShot[]; kind: string | null }>(`select owner_id, status, character_a, character_b, shots, kind from adult_reels where id = $1`, [reelId])).rows[0];
   if (!r || r.owner_id !== ownerId) return { ok: false, status: 404, error: "not_found", message: "That video isn't here." };
   if (r.status !== "ready" && r.status !== "failed") return { ok: false, status: 409, error: "not_done", message: "Wait for this video to finish first." };
-  const shot = r.shots.find((s) => s.media_id === mediaId && s.frame_id && !s.archived_at && (s.status === "ready" || s.status === "failed" || s.status === "discarded"));
+  // An archived shot too (David, 2026-11-30: "Is there a reason I can't fix all assets?"): a 👎 archives a shot by
+  // itself (shotsFollowRating), so the videos most in need of a fix were the ones it refused. Filmed again, it's back.
+  // Never a shot that IS a video they picked (useShotVideo): it has no start picture to film from.
+  const shot = r.shots.find((s) => s.media_id === mediaId && s.frame_id && !s.from_video && (s.status === "ready" || s.status === "failed" || s.status === "discarded"));
   if (!shot) return { ok: false, status: 404, error: "not_found", message: "There's no such shot to film again." };
   // New words for what happens (David, 2026-11-09), held to the lines before anything is spent; none keeps the old.
   const words = videoWords === undefined ? null : shotWords(videoWords);
@@ -3189,8 +3220,16 @@ export async function refilmShot(db: Db, ownerId: string, reelId: string, mediaI
     const { places, stages } = shotGrids(r.shots);
     const bases = (await baselines(db, r.character_a, r.character_b, ownerId)) ?? (["", ""] as [string, string]);
     const ctx = await withSteering(db, ownerId, { pair: [r.character_a, r.character_b], cast: reelCast(ca, cb, ownerId), places, stages, bases, hive: keys.hive!, baseUrl, ...where.media });
+    // The video it replaces, which leaves the galleries once the new one is in (shotIn); a shot that failed or was
+    // discarded since keeps the video it had before that.
+    if (shot.status === "ready" && shot.media_id !== shot.frame_id) shot.replaces = shot.media_id;
+    // Its start picture as it's kept now: a picture mended with 🩹 Fix and kept is the one it starts from.
+    const start = (await db.query<{ id: string }>(`select coalesce(superseded_by, id) as id from adult_images where id = $1 and owner_id = $2`, [shot.frame_id, ownerId])).rows[0]?.id;
+    if (start) shot.frame_id = start;
     // Back to its start picture, queued again; the reel is being made until it's in.
     Object.assign(shot, { status: "frame_ready" as const, media_id: shot.frame_id, refilm_tokens: price });
+    delete shot.archived_at;
+    delete shot.archived_by;
     if (words?.ok) {
       if (words.words) shot.video_words = words.words;
       else delete shot.video_words;
