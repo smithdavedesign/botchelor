@@ -262,6 +262,8 @@ describe("on the site, from the settings panel", () => {
     const mineCookie = signedIn(id);
     const mine = await (await api.createCharacter(validCharacter({ name: "Chud Crusher" }), `bz_uid=${id}`)).json();
     const theirs = await (await api.createCharacter(validCharacter({ name: "Not Yours" }), newUserCookie())).json();
+    // Its base image passed the over-18 check (lib/adult/base-age.ts): no portrait here, so set as an admin would.
+    await t.db.query(`update characters set base_age_ok = true where id = $1`, [mine.id]);
     expect((await get(mine.id, CAST_A, cookie)).status).toBe(404);
     expect((await call(switchPost, "/api/admin/after-dark/switch", { character_id: mine.id, on: true }, mineCookie)).status).toBe(200);
     expect((await get(mine.id, CAST_A, cookie)).status).toBe(200);
@@ -663,6 +665,8 @@ describe("who it opens for (canAfterDark)", () => {
   it("one person's switches don't change anyone else's after dark", async () => {
     const a = await admin();
     const mine = await (await api.createCharacter(validCharacter({ name: "Chud Crusher" }), `bz_uid=${a.id}`)).json();
+    // Its base image passed the over-18 check (lib/adult/base-age.ts): no portrait here, so set as an admin would.
+    await t.db.query(`update characters set base_age_ok = true where id = $1`, [mine.id]);
     await call(switchPost, "/api/admin/after-dark/switch", { character_id: mine.id, on: true }, a.cookie);
     const sub = userIdOf(newUserCookie());
     await entitle(sub, "active", true);

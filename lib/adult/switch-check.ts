@@ -23,6 +23,7 @@ import { overLimit } from "../limits";
 import type { Model } from "../model";
 import { namedLookalike } from "../safety";
 import { siteUrl } from "../site";
+import { recordBaseAge } from "./base-age";
 import { checkMedia } from "./moderation";
 
 /** Checks a person may start an hour and a day: each can cost one of Hive's 100 a day, shared by all of After Dark. */
@@ -32,7 +33,8 @@ export type SwitchAgeCheck =
   | { state: "passed" }
   | { state: "too_young"; message: string }
   | { state: "real_person"; message: string }
-  | { state: "pending"; message: string };
+  | { state: "pending"; message: string }
+  | { state: "needs_admin"; message: string };
 
 const AGE_PROMPT = `You check one fictional character before an adult (18+) romance product may use them.
 Answer in JSON only: {"adult": true|false, "real_person": true|false, "reason": "one short sentence"}.
@@ -87,6 +89,7 @@ type Row = {
   extras: unknown;
   is_house: boolean;
   after_dark_open: boolean;
+  base_age_ok: boolean | null;
   portrait: string | null;
 };
 
@@ -100,12 +103,19 @@ const tooYoung = (name: string, why: string): SwitchAgeCheck => ({ state: "too_y
 const SHEET_WHY = "reads too young in their profile. Make it plain they're a grown adult (their age, how they're described), then try again.";
 const TALKS_WHY = (words: string) => `has words in their profile that talk to the age check instead of describing them ("${words}"). Take those out, then try again.`;
 const PORTRAIT_WHY = "looks too young in their portrait. Give them a portrait where they clearly look like an adult, then try again.";
+/** No base image passed the over-18 check (lib/adult/base-age.ts): an admin has to accept them first. */
+const needsAdmin = (name: string): SwitchAgeCheck => ({
+  state: "needs_admin",
+  message: `${name}'s portrait hasn't passed the over-18 check yet, so an admin has to accept them before they can go into After Dark. Give them a portrait, then try again, or ask an admin.`,
+});
+/** The verdict once the sheet has passed: their base image's flag decides (a Hive pass on their portrait sets it). */
+const byBaseAge = (r: Row): SwitchAgeCheck => (r.base_age_ok === true ? { state: "passed" } : r.base_age_ok === false ? tooYoung(r.name, PORTRAIT_WHY) : needsAdmin(r.name));
 const realPerson = (name: string, words?: string): SwitchAgeCheck => ({
   state: "real_person",
   message: `${name}'s profile reads like a real person${words ? ` ("${words}")` : ""}. After Dark only has original characters, never anyone's real face: describe their own look instead, then try again.`,
 });
 
-const ROW_SQL = `select c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.voice, c.extras, c.is_house, c.after_dark_open,
+const ROW_SQL = `select c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.voice, c.extras, c.is_house, c.after_dark_open, c.base_age_ok,
               (select a.id from character_assets a
                 where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.url is not null and a.content_rating = 'pg'
                 order by a.created_at desc limit 1) as portrait
@@ -137,10 +147,21 @@ export async function clearSwitchesIfSheetChanged(db: Db, characterId: string, b
 export async function switchAgeCheck(db: Db, ownerId: string, characterId: string): Promise<SwitchAgeCheck> {
   const r = await loadRow(db, characterId);
   if (!r) return { state: "pending", message: "No such character." };
-  if (r.is_house || r.after_dark_open) return { state: "passed" };
+  if (r.is_house) return { state: "passed" };
+  // An admin's refusal, or a check that said they could be under 18, keeps anyone out, the agent cast included.
+  if (r.base_age_ok === false) return tooYoung(r.name, PORTRAIT_WHY);
+  if (r.after_dark_open) return { state: "passed" };
   const sig = switchSignature(r);
   const kept = (await db.query<{ ok: boolean; reason: string }>(`select ok, reason from adult_switch_checks where character_id = $1 and sig = $2`, [characterId, sig])).rows[0];
-  if (kept) return kept.ok ? { state: "passed" } : kept.reason === "real_person" ? realPerson(r.name) : tooYoung(r.name, kept.reason === "portrait" ? PORTRAIT_WHY : SHEET_WHY);
+  if (kept && kept.ok) {
+    // A kept pass read this portrait (the signature covers it), so Hive passed it then.
+    if (r.portrait && r.base_age_ok !== true) {
+      await recordBaseAge(db, characterId, true, "hive");
+      r.base_age_ok = true;
+    }
+    return byBaseAge(r);
+  }
+  if (kept) return kept.reason === "real_person" ? realPerson(r.name) : tooYoung(r.name, kept.reason === "portrait" ? PORTRAIT_WHY : SHEET_WHY);
   const keep = async (ok: boolean, reason: "passed" | "sheet" | "portrait" | "real_person") => {
     await db.query(
       `insert into adult_switch_checks (character_id, sig, ok, reason, checked_at) values ($1, $2, $3, $4, now())
@@ -190,9 +211,12 @@ export async function switchAgeCheck(db: Db, ownerId: string, characterId: strin
     }
     if (!v.ok) {
       await keep(false, "portrait");
+      await recordBaseAge(db, characterId, false, "hive");
       return tooYoung(r.name, PORTRAIT_WHY);
     }
+    await recordBaseAge(db, characterId, true, "hive");
+    r.base_age_ok = true;
   }
   await keep(true, "passed");
-  return { state: "passed" };
+  return byBaseAge(r);
 }

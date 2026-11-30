@@ -43,6 +43,8 @@ describe("anime characters in After Dark", () => {
     await claimAdmin(t.db, owner);
     const anime = await character(owner, "Tsukiha Aoi", "anime");
     const real = await character(owner, "Mara Quill", "photoreal");
+    // Its base image passed the over-18 check (lib/adult/base-age.ts): no portrait here, so set as an admin would.
+    await t.db.query(`update characters set base_age_ok = true where id = $1`, [real]);
 
     const post = (character_id: string, on: boolean) =>
       switchPost(new Request(`${BASE_URL}/api/admin/after-dark/switch`, { method: "POST", headers: { cookie: signedInCookie(owner), "content-type": "application/json" }, body: JSON.stringify({ character_id, on }) }));
