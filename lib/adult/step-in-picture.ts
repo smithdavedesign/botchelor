@@ -429,7 +429,17 @@ const noStop = (s: string) => s.trim().replace(/[.\s]+$/, "");
 export const OLDER_ONE = "A grown adult, clearly in their late twenties or older: a mature adult face and body, adult proportions, nothing youthful or childlike about them.";
 
 export type StepInPicturePlan =
-  | { ok: true; stage: number; place: string | null; publicPlace: boolean; briefed: boolean; promptFor: (withSet: boolean, older?: boolean) => string }
+  | {
+      ok: true;
+      /** How undressed they are: what they wear in it, and the face it starts from. */
+      stage: number;
+      /** How far the moment goes (a blowjob in jeans is sex): the picture's level, kept on it for Fix and what's made next. */
+      shows: number;
+      place: string | null;
+      publicPlace: boolean;
+      briefed: boolean;
+      promptFor: (withSet: boolean, older?: boolean) => string;
+    }
   | StepInPictureFail;
 
 /**
@@ -538,7 +548,7 @@ export async function planStepInPicture(
     });
   const prompt = promptFor(false);
   if (!checkAdultText({ prompt }).ok) return fail(422, "lines", "That moment can't be drawn: it crosses one of the lines After Dark never crosses.");
-  return { ok: true, stage, place: label, publicPlace, briefed: Boolean(brief), promptFor };
+  return { ok: true, stage, shows: act, place: label, publicPlace, briefed: Boolean(brief), promptFor };
 }
 
 /* ------------------------------------------------ the picture, drawn ------------------------------------------------ */
@@ -626,7 +636,7 @@ export async function drawStepInPicture(db: Db, viewer: string, sceneId: string,
       if (price > 0 && !(await spendAdTokens(db, viewer, price))) return refused(fail(402, "needs_tokens", `A picture costs ${price} token${price === 1 ? "" : "s"}. ${moreTokensLine()}`));
       const back = price > 0 ? ` Your token${price === 1 ? " is" : "s are"} back.` : "";
       const draw = (older: boolean) =>
-        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, fromNude: plan.stage >= UNDRESSING, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id } });
+        keepPictureOfOne(db, viewer, character, { place: plan.place, stage: plan.stage, shows: plan.shows, fromNude: plan.stage >= UNDRESSING, promptFor: (withSet) => plan.promptFor(withSet, older) }, { keys, settings, baseUrl, reject, stepIn: { scene: s.id, message: target.id } });
       let kept = await draw(false);
       // An age check read them as young: once more, drawn plainly older, through the same check (it never lowers the bar).
       let retried = false;

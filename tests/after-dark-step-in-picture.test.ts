@@ -24,6 +24,7 @@ import { GET as pictureGet, POST as picturePost, PUT as picturePut } from "@/app
 import { DELETE as sceneDelete } from "@/app/api/admin/after-dark/step-in/[id]/route";
 import { claimAdmin } from "@/lib/admins";
 import { HIVE_VLM, setCheckFetchForTests, setCheckSleepForTests } from "@/lib/adult/check";
+import { levelOfWords } from "@/lib/adult/fix";
 import { ownMedia } from "@/lib/adult/media";
 import { setAdultModelForTests } from "@/lib/adult/mode";
 import { setBriefModelForTests } from "@/lib/adult/picture-brief";
@@ -860,6 +861,12 @@ describe("the scene's own picture, in the character's place", () => {
     expect(venice[0].body.prompt).toContain("at most their own body seen from their eyes");
     expect(venice[0].body.prompt).not.toContain("not even a hand");
     expect(venice[0].body.prompt).toContain("jeans and a cap, fully clothed");
+    // Kept at the level the moment goes to, not the clothes': a 🩹 Fix of it may say "blowjob" (it was kept as Spicy, and
+    // Fix said those words would take it further).
+    const id = (r as { id: string }).id;
+    expect((await rows(`select level from adult_images where id = $1`, [id]))[0]).toMatchObject({ level: 3 });
+    expect(await rows(`select value from adult_media_tags where media_id = $1 and kind = 'stage' and not removed`, [id])).toEqual([{ value: "3" }]);
+    expect(levelOfWords("she's still giving him a blowjob, but with her jeans on")).toBe(3);
   });
   it("reads the character's narration whole, and says clothes that came off stay off", () => {
     const long = `${"She talks about the plants. ".repeat(40)}She lets the bra fall to the floor.`;

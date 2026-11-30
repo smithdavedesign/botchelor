@@ -435,7 +435,8 @@ export async function keepPictureOfOne(
   db: Db,
   ownerId: string,
   c: Character,
-  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number; fromNude?: boolean },
+  // `shows`: how far the moment goes, when that's further than the clothes say (a blowjob in jeans): the level it's kept at.
+  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number; shows?: number; fromNude?: boolean },
   ctx: KeepContext & { stepIn?: { scene: string; message: string } },
 ): Promise<{ ok: true; picture: Media } | KeepFailure> {
   const { baseUrl } = ctx;
@@ -469,5 +470,5 @@ export async function keepPictureOfOne(
   } catch (err) {
     return notMade(err);
   }
-  return checkAndKeep(db, ownerId, drawn.file, drawn.made, { a: c.id, b: null, prompt, sent: drawn.sent, scene: { chapter: null, place: plan.place }, stage: plan.stage, stepIn: ctx.stepIn }, ctx);
+  return checkAndKeep(db, ownerId, drawn.file, drawn.made, { a: c.id, b: null, prompt, sent: drawn.sent, scene: { chapter: null, place: plan.place }, stage: plan.shows === undefined ? plan.stage : Math.max(plan.stage ?? 0, plan.shows), stepIn: ctx.stepIn }, ctx);
 }
