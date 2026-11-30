@@ -850,5 +850,6 @@ describe("the scene's own picture, in the character's place", () => {
     const msgs = stepInBriefMessages({ owner: "o", scene: "s", message: "m", name: "Juniper Vale", pronouns: "she/her", usual: "a cardigan", place: "", roleplay: null, turns: [{ who: "character", text: long }, { who: "viewer", text: "Hi" }, { who: "character", text: "She kneels." }] });
     expect(msgs[1].content).toContain("She lets the bra fall to the floor.");
     expect(msgs[1].content).toContain("a piece that came off earlier stays off");
+    expect(msgs[0].content).toContain("with no word for whose it is");
   });
 });

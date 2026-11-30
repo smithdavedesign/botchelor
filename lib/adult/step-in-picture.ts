@@ -277,7 +277,7 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
       content: [
         `You read a private, adults-only scene between two consenting adults and describe one moment of it for a photographer who will take a single photograph of ONE of them, ${name}, alone, exactly as the other one sees them at that moment. You say what is true at that moment, plainly, as facts.`,
         'Only what the lines say or plainly imply, and only what you\'re sure of: never "likely", "maybe" or "probably". Add nothing: no new act, nothing more explicit than the lines are.',
-        `The photograph shows only ${name}. The other person ("You" in the lines) is where the camera is and is never in the photograph: never describe them, their body, their hands, their clothes or anything they do, never name them, and never write "you". Where the lines have the two of them touching, say only how ${name} is posed and where ${name} is looking ("leaning in close to the camera", "looking up into the camera").`,
+        `The photograph shows only ${name}. The other person ("You" in the lines) is where the camera is and is never in the photograph: never describe them, their body, their hands, their clothes or anything they do, never name them, and never write "you". Where the lines have the two of them touching, say only how ${name} is posed and where ${name} is looking ("leaning in close to the camera", "looking up into the camera"). But where what ${name} is doing is with the other one's body (their hand or mouth on it), say that plainly too, as the camera sees it, with no word for whose it is ("her lips around a cock, seen from above", "her hand flat on a bare chest"), and nothing else about them.`,
         `${name} is an adult. Never write anything that makes them seem under 18.`,
         'Reply with JSON only, nothing else: {"place": "...", "wearing": "...", "kept_on": "...", "happening": "...", "mood": "...", "state": "dressed" | "half" | "naked"}',
       ].join("\n"),
@@ -346,7 +346,7 @@ const briefKey = (input: StepInBriefInput) =>
   createHash("sha256")
     // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found. "step_in_2":
     // read again since the narration is read whole, 2026-11-30, so a brief that missed clothes coming off isn't kept.)
-    .update(JSON.stringify(["step_in_2", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
+    .update(JSON.stringify(["step_in_3", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
     .digest("hex")
     .slice(0, 40);
 
@@ -489,8 +489,9 @@ export async function planStepInPicture(
     : Math.max(shown, ...upTo.slice(-5).map((m) => (m.role === "system" ? 0 : Math.min(SEX, shownStage(m.text)))));
   // How far what's drawn goes: the clothes say `stage`, but a dressed moment can still be sex (David, 2026-11-30: a
   // blowjob in jeans read as "dressed", so the picture was told nobody else was in it and drew her holding an object).
-  // The brief's own words for the moment count too, for the limits, the public rule and whether the viewer may show.
-  const act = Math.max(stage, brief?.happening ? Math.min(SEX, shownStage(brief.happening)) : 0);
+  // The brief's own words for the moment and the reply's own (the narration: the brief reads as "half" a reply that is
+  // plainly oral sex) count too, for the limits, the public rule and whether the viewer may show.
+  const act = Math.max(stage, shown, brief?.happening ? Math.min(SEX, shownStage(brief.happening)) : 0);
   if (act > limits.maxStage) {
     const level = INTENSITY[intensityOf(scene.intensity)];
     return fail(422, "past_limits", `A picture of that moment would go past ${STAGES[level.maxStage]}, as far as ${level.label.toLowerCase()} goes. Turn the intensity up first, or pick an earlier moment.`);
