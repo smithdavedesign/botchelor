@@ -36,7 +36,7 @@ import { sessionCookies } from "@/lib/http";
 import { ModelError } from "@/lib/model";
 import { checkAdultText } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // The After Dark Studio (lib/adult/studio*.ts, docs/PRDs/studio.md; David, 2026-10-24). No live calls: Venice, Replicate
 // and Hive are stubbed, and every option's words are stand-ins written to the lines.
@@ -317,7 +317,7 @@ async function setup(opts: { admin?: boolean; openTo?: "admins" | "entitled" } =
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     ...(opts.openTo ? { studio: { open_to: opts.openTo } } : {}),
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character.id]);
+  await switchInPassed(t.db, owner, character.id);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [owner, character.id, Buffer.from(PNG)]);
   return { owner, cookie: signedIn(owner), character: character.id, adminCookie: signedIn(adminId) };
 }

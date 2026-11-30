@@ -33,7 +33,7 @@ import { PREVIEW_SOURCE, PREVIEW_TILES } from "@/lib/adult/preview";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setPlaceForTests } from "@/lib/place";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { signedInCookie, startTestDb, TEST_SESSION_SECRET, passBaseAge, switchInPassed } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -108,9 +108,11 @@ async function character(owner: string, name: string, opts: { visibility?: strin
      values ($1, $2, false, $3, 31, $4, '["dry"]'::jsonb, 'x', 'x', $5, $6)`,
     [id, owner, name, opts.bio ?? "Restores clocks in a shop that smells of oil.", opts.visibility ?? "public", opts.open ?? false],
   );
+  // Opened by the agent cast's checks, which pass their portrait's over-18 check too.
+  if (opts.open) await passBaseAge(t.db, id);
   return id;
 }
-const switchIn = (owner: string, id: string) => t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, id]);
+const switchIn = (owner: string, id: string) => switchInPassed(t.db, owner, id);
 async function night(owner: string, x: string, y: string, lines = 2): Promise<void> {
   const [a, b] = [x, y].sort();
   const said = Array.from({ length: lines }, (_, i) => ({ who: i % 2 ? "b" : "a", text: `*smiles* Line ${i + 1} by the harbour.` }));

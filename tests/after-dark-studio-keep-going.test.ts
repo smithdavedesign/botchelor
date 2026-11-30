@@ -17,7 +17,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
 import { runFfmpeg } from "@/lib/media-tools/ffmpeg";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // ▶▶ Keep going for the Studio's animations (lib/adult/studio-keep-going.ts, David 2026-11-09): the end frame cut by the
 // moments route (the real ffmpeg on a real little clip), then the next link animated from it. Venice, Hive and the
@@ -192,7 +192,7 @@ async function setup(): Promise<Me> {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     studio: { open_to: "entitled" },
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [id, c.id]);
+  await switchInPassed(t.db, id, c.id);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [id, c.id, Buffer.from(PNG)]);
   return { id, cookie: signedIn(id), character: c.id };
 }

@@ -4943,6 +4943,15 @@ one out of `eligibleIds` even if they were in, and the house cast is always in. 
 lists who's waiting, `POST {character_id, accept}` records the call with who and when (an acceptance also lifts the GPU
 catalog's `age_hold`). Hive never overrides an admin's call.
 
+The flag is for one image (`base_age_asset_id`, 2026-11-30): the newest approved PG portrait when the verdict was given.
+Every portrait decision goes through `reviewAsset`, which calls `baseImageChanged`, as does the Studio choosing an earlier
+portrait again: when the newest portrait isn't the checked one, the flag goes back to null (an admin's refusal stays),
+the character's `adult_switches` go, and the agent cast's portrait check is asked again (`checkPortraits`); a person's
+own character is asked at their next switch-in. `eligibleIds` and `setAdultSwitch` need a pass for the portrait they
+have now (the house cast excepted), so a portrait that skips the ledger still keeps them out. A Studio picture chosen
+as their After Dark face is asked After Dark's age question before it's kept. Rows flagged before the column existed
+were recorded against their portrait then, once.
+
 ## Every art style (2026-11-30)
 
 David, 2026-11-30: "I want any style to be open in after dark". Anime, 2.5D and every other drawn style (lib/art-style.ts)

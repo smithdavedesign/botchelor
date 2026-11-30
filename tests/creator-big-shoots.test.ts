@@ -11,7 +11,7 @@ import { spendBoughtTokens } from "@/lib/allowance";
 import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter, switchInPassed } from "./helpers";
 
 // Bigger shoots (the creator suite, 2026-10-26: lib/adult/studio.ts advanceShoot). No live calls: Venice and Hive are
 // stubbed. Outside a request there's no after(), so a shoot's batches run before the answer: what's checked here is
@@ -98,7 +98,7 @@ async function setup(opts: { admin?: boolean } = {}) {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     ...(opts.admin ? {} : { studio: { open_to: "entitled" } }),
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, character.id]);
+  await switchInPassed(t.db, owner, character.id);
   await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [owner, character.id, Buffer.from(PNG)]);
   return { owner, cookie: signedInCookie(owner), character: character.id };
 }

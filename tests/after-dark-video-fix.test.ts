@@ -16,7 +16,7 @@ import { cleanProblems, fixLead, fixNegative, fixNote, problemsFromTags, VIDEO_F
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { runFfmpeg } from "@/lib/media-tools/ffmpeg";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter, switchInPassed } from "./helpers";
 
 // 🩹 Fix for a Studio animation (lib/adult/video-fix.ts, David 2026-11-24: "There is no way to fix a video"): filmed again
 // from where it started, told what went wrong; the first fix of a video marked broken free, once; each fix a new version
@@ -177,7 +177,7 @@ async function setup(opts: { pictures?: boolean } = {}): Promise<Me> {
     enabled: true, openrouter_key: "placeholder-text-ABCD", venice_key: "placeholder-venice", hive_key: "placeholder-hive", image_provider: "venice", auto_scene_pictures: false,
     studio: { open_to: "entitled" },
   });
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [id, c.id]);
+  await switchInPassed(t.db, id, c.id);
   if (opts.pictures !== false) {
     await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('face-1', $1, $2, 'baseline', 'p', 'image/png', $3)`, [id, c.id, Buffer.from(PNG)]);
     await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ('pic-1', $1, $2, 'scene', 'p', 'image/png', $3)`, [id, c.id, Buffer.from(PNG)]);

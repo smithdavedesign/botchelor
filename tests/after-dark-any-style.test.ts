@@ -6,7 +6,7 @@ import { eligibleIds, listSwitchable, setAdultSwitch } from "@/lib/adult/charact
 import { drawnStyleLine, promptStyleOf, styledPrompt } from "@/lib/art-style";
 import { setHouseLookInAfterDarkForTests } from "@/lib/house-portrait-ids";
 import { afterDarkPortrait, characterPortrait } from "@/lib/portraits";
-import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { BASE_URL, passBaseAge, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 import { setSwitchCheckModelForTests } from "@/lib/adult/switch-check";
 
 // David, 2026-11-30: "I want any style to be open in after dark". Anime, 2.5D and every other drawn style switch on like
@@ -66,6 +66,8 @@ describe("every art style in After Dark", () => {
   it("keeps an opened agent-cast anime character in, and still keeps out one whose base image failed the age check", async () => {
     const opened = await character(randomUUID(), "Kaede Ren", "anime");
     await t.db.query(`update characters set after_dark_open = true where id = $1`, [opened]);
+    // Opened by the agent cast's checks, which pass the over-18 check too.
+    await passBaseAge(t.db, opened);
     expect((await eligibleIds(t.db, randomUUID())).has(opened)).toBe(true);
     await t.db.query(`update characters set base_age_ok = false where id = $1`, [opened]);
     expect((await eligibleIds(t.db, randomUUID())).has(opened)).toBe(false);

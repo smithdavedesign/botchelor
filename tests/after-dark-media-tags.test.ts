@@ -8,7 +8,7 @@ import { sceneBackdrop, sceneClip, sceneMatch } from "@/lib/adult/scene-match";
 import { showsLabel } from "@/lib/adult/tag-labels";
 import { sessionCookies } from "@/lib/http";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, userIdOf, validCharacter, passBaseAge } from "./helpers";
 
 // What each After Dark picture and clip shows, as tags, and the theater's matching by them (lib/adult/media-tags.ts;
 // David, 2026-10-25: "Star has a blowjob video in the movie theater … tag the assets so we can map them in theater
@@ -37,7 +37,9 @@ async function pair() {
   const owner = userIdOf(cookie);
   const star = ((await (await api.createCharacter(validCharacter({ name: "Star Dust", pronouns: "she/her", age: 24 }), cookie)).json()) as { id: string }).id;
   const chud = ((await (await api.createCharacter(validCharacter({ name: "Chud Crusher", pronouns: "he/him", age: 30 }), cookie)).json()) as { id: string }).id;
+  await passBaseAge(t.db, star);
   await setAdultSwitch(t.db, owner, star, true);
+  await passBaseAge(t.db, chud);
   await setAdultSwitch(t.db, owner, chud, true);
   const [lo, hi] = [star, chud].sort();
   return { owner, star, chud, lo, hi };

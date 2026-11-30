@@ -11,7 +11,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
 import type { ChatMessage } from "@/lib/model";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { BASE_URL, newUserCookie, startTestDb, userIdOf } from "./helpers";
+import { BASE_URL, newUserCookie, startTestDb, userIdOf, switchInPassed } from "./helpers";
 
 // David, 2026-11-03: "draw ahead can change what they're wearing in the same chapter … what they're wearing should be
 // defined at the start of chapter one", "if there is a roleplay set (boss and employee, office attire) … that should also
@@ -67,7 +67,7 @@ async function setup(lines: { who: "a" | "b"; text: string; stage: number }[], p
     `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, pronouns, extras) values ($1, $2, false, 'Lexi', 26, 'Bakes.', '["warm"]'::jsonb, 'x', 'x', 'she/her', $3::jsonb)`,
     [LEXI, id, JSON.stringify({ looks })],
   );
-  await t.db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [id, LEXI]);
+  await switchInPassed(t.db, id, LEXI);
   for (const [pid, c, kind] of [["base-lexi", LEXI, "baseline"], ["base-rafe", RAFE, "baseline"], ["body-lexi", LEXI, "scene"]] as const) {
     await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data) values ($1, $2, $3, $4, 'p', 'image/png', $5)`, [pid, id, c, kind, Buffer.from(PNG)]);
   }

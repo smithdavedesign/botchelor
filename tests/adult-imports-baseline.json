@@ -130,6 +130,9 @@
     "mode",
     "place"
   ],
+  "lib/assets.ts": [
+    "base-age"
+  ],
   "lib/audition-tape.ts": [
     "moderation",
     "settings"
@@ -263,9 +266,11 @@
     "settings"
   ],
   "lib/studio/picture-choice.ts": [
+    "base-age",
     "characters",
     "entitlement",
     "media-tags",
+    "moderation",
     "steering"
   ],
   "lib/studio/profile-photos.ts": [

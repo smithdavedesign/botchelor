@@ -29,7 +29,7 @@ import { listShorts, teaserShorts } from "@/lib/adult/shorts";
 import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
-import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
+import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, passBaseAge } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -164,6 +164,7 @@ describe("#1132: a pair with someone who left the cast", () => {
       `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, pronouns) values ($1, $2, false, 'Lexi', 26, 'Bakes.', '["warm"]'::jsonb, 'x', 'x', 'she/her')`,
       [mine, me.id],
     );
+    await passBaseAge(t.db, mine);
     await setAdultSwitch(t.db, me.id, mine, true);
     scripted(LINES);
     expect((await post({ a: H0, b: mine }, me.cookie)).status).toBe(200);
