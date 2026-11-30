@@ -4336,16 +4336,22 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const mine = { your_line: yours };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
+    // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
+    // following them is refused"): a pending suggestion is answered in the reply, so the summary asks for accept_move.
+    const answering = Boolean(step.answer_their_suggestion);
+    const suggested = answering ? " They suggested a move (answer_their_suggestion): the reply needs \"accept_move\": true to go or false to stay, so hand an object." : "";
     if (step.see_again) {
       return {
         ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
-        summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", "see_again": true or false} (a bare string can't carry see_again).`,
+        summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", ${answering ? '"accept_move": true or false, ' : ""}"see_again": true or false} (a bare string can't carry see_again).${suggested}`,
         last_line: true,
       };
     }
     return {
       ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
-      summary: `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
+      summary: answering
+        ? `Your move: ${turnWords}, ${step.speaker.name} speaks. Hand submit_own_date_step {"dialogue": "…", "accept_move": true or false}.${suggested}`
+        : `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
     };
   }
   if (step.stage === "recap") {
@@ -4503,11 +4509,16 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
             "submit_own_date_step",
             {
               episode_id: id,
-              output: step.see_again ? { dialogue: `<${step.speaker.name}'s line>`, see_again: `<true or false: does ${step.speaker.name} want another date?>` } : `<${step.speaker.name}'s line>`,
+              // #2370: a pending suggestion's answer (accept_move) rides in the call, beside see_again on a last line.
+              output: step.answer_their_suggestion
+                ? { dialogue: `<${step.speaker.name}'s line, answering their suggestion>`, accept_move: "<true to go, false to stay>", ...(step.see_again ? { see_again: `<true or false: does ${step.speaker.name} want another date?>` } : {}) }
+                : step.see_again
+                  ? { dialogue: `<${step.speaker.name}'s line>`, see_again: `<true or false: does ${step.speaker.name} want another date?>` }
+                  : `<${step.speaker.name}'s line>`,
               // #1362: you play both sides, so the call names whose line it is: one that lands on the other's turn is refused.
               ...(step.ending ? { character_id: step.speaker.id } : { wait_seconds: WAIT_MAX_SECONDS }),
             },
-            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
+            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
           ),
         ]
       : step.stage === "recap"

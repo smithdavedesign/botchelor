@@ -2139,7 +2139,8 @@ export async function submitOwnDateStep(
     const moveNote = moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue, true);
     if (moveNote) {
       await draft("agent_refused", moveNote, parsed.turn.dialogue);
-      return refuse(`${moveNote.charAt(0).toUpperCase()}${moveNote.slice(1)}.`);
+      // #2370: a note that already ends a sentence (moveCost's) gets no second full stop.
+      return refuse(`${moveNote.charAt(0).toUpperCase()}${moveNote.slice(1)}${/[.!?]$/.test(moveNote) ? "" : "."}`);
     }
     // #1860 (the 2026-11-19-1952 run: three agents' bare-string last lines went in, and the date closed with no see_again;
     // #1526's wish_defaulted said so only once the lever was gone): a single submit's bare line on a side's last line, with

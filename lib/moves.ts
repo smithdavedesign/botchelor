@@ -67,7 +67,9 @@ export function moveCost(shape: DateShape): string {
   const total = shape.next + 1 + there;
   const left = Math.max(0, MAX_MOVES - shape.segments.length);
   const after = left ? `${left} more move${left === 1 ? "" : "s"} possible after it` : "no more moves after it";
-  return `Yes gives ${there} lines there (the date goes from ${shape.total} to ${total}; ${after}); false keeps it at ${shape.total}.`;
+  // #2370 (the 2026-11-30-0610 run: "Yes gives 12 lines, goes from 12 to 14" read as confusing): the new total as the
+  // lines played up to this one plus the new place's.
+  return `Yes: this line is turn ${shape.next + 1}, and ${there} more lines play there after it, so the date runs ${total} turns instead of ${shape.total} (${after}). False: it stays here and runs ${shape.total}.`;
 }
 
 /** Where the date stands before its next line, from the transcript so far. */
