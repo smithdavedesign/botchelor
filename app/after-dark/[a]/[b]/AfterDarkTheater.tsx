@@ -22,7 +22,7 @@ import SceneBackdrop from "./SceneBackdrop";
 import { useSceneMedia } from "./useSceneMedia";
 import { presenceUrl, usePresence } from "./usePresence";
 import { talkUrl, useTalks } from "./useTalks";
-import { stagePicture, useMomentPictures } from "./useMomentPictures";
+import { stagePicture, threadPictures, useMomentPictures } from "./useMomentPictures";
 import { useDrawAhead } from "./useDrawAhead";
 import TalkPlayer from "./TalkPlayer";
 import LivingFace from "../../LivingFace";
@@ -491,8 +491,11 @@ export default function AfterDarkTheater({
   const sceneMedia = useSceneMedia(a.id, b.id, shown.length, live);
   // A moment being pictured is on the stage when its line comes (docs/PRDs/theater-immersion.md #5): its picture when
   // it's drawn, the closest one they already have until then; otherwise the scene's own backdrop.
-  const moments = useMomentPictures(a.id, b.id, beats, live);
+  // A saved chapter played again shows its own drawn moments too, on the stage and in the thread (David, 2026-12-01).
+  const replayNight = live ? null : (feedbackRef ?? null);
+  const moments = useMomentPictures(a.id, b.id, beats, live || Boolean(replayNight), replayNight);
   const momentOnStage = stagePicture(moments, shown.length - 1);
+  const linePictures = useMemo(() => threadPictures(moments, shown.length - 1).map((p) => ({ at: p.at, src: `/api/admin/after-dark/media/${p.id}` })), [moments, shown.length]);
   // Pictures drawn in the background (Draw ahead) land on the stage here first; the gallery is told, or they'd only show
   // up there on the next reload (David, 2026-11-03: "I dont see these images saved to the gallery during the date").
   const drawnSeen = useRef<Set<string> | null>(null);
@@ -899,7 +902,7 @@ export default function AfterDarkTheater({
         style={mediaShape ? ({ "--ad-media-ar": String(mediaShape) } as CSSProperties) : undefined}
       >
         <div className="theater-scene-area">
-          {live && <SceneBackdrop backdrop={backdrop} onShape={setMediaShape} />}
+          {(live || momentOnStage) && <SceneBackdrop backdrop={backdrop} onShape={setMediaShape} />}
           {picture === "drawing" ? (
             <p className="ad-moment-drawing" role="status">
               📸 Drawing your picture… about half a minute
@@ -1071,7 +1074,7 @@ export default function AfterDarkTheater({
         </div>
         <div className="theater-convo">
           {/* #1040: meta shows each line's actions beside that line, and an action-only line as a stage direction. */}
-          <ChatThread characters={characters} turns={shown} typing={busy ? null : replay.typing} tone="dark" follow meta empty={waiting ? null : "The scene appears here, line by line."} feedback={feedback} dividers={dividers} nameEvery />
+          <ChatThread characters={characters} turns={shown} typing={busy ? null : replay.typing} tone="dark" follow meta empty={waiting ? null : "The scene appears here, line by line."} feedback={feedback} dividers={dividers} pictures={linePictures} nameEvery />
         </div>
 
         <header className="theater-hud">

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { stagePicture } from "@/app/after-dark/[a]/[b]/useMomentPictures";
+import { stagePicture, threadPictures } from "@/app/after-dark/[a]/[b]/useMomentPictures";
 import { setAdultSwitch } from "@/lib/adult/characters";
 import { momentPictures } from "@/lib/adult/scene-match";
 import { setSeasonCastForTests } from "@/lib/season-cast";
@@ -67,6 +67,30 @@ describe("a moment's picture on the stage", () => {
     expect(stagePicture(moments, 1)).toEqual({ id: "new-kiss", drawing: false });
     expect(stagePicture(moments, 4)).toEqual({ id: "old-on-top", drawing: true });
     expect(stagePicture(moments, 3 + 9)).toBeNull();
+  });
+
+  it("of a saved chapter, drawn ahead or not, is there when it's played again, and under its line in the thread (2026-12-01)", async () => {
+    const { owner, lo, hi } = await pair();
+    await beat(owner, lo, hi, "n1", 2, "kiss", "drawn", "pic-kiss");
+    await beat(owner, lo, hi, "n2", 6, "on_top", "drawn", "pic-top");
+    await beat(owner, lo, hi, "n3", 9, "behind", "failed");
+    await beat(owner, lo, hi, "live", 1, "kiss", "drawn", "pic-live");
+    await t.db.query(`update adult_beats set night_id = 'night-1' where id in ('n1', 'n2', 'n3')`);
+    await t.db.query(`update adult_beats set ahead_at = now() where id = 'n2'`);
+    const saved = await momentPictures(t.db, owner, lo, hi, { night: "night-1" });
+    expect(saved).toEqual([
+      { id: "n1", line: 2, status: "drawn", picture_id: "pic-kiss", stand_in: null },
+      { id: "n2", line: 6, status: "drawn", picture_id: "pic-top", stand_in: null },
+    ]);
+    // The running chapter's stay its own; another viewer gets nothing of the saved one.
+    expect((await momentPictures(t.db, owner, lo, hi)).map((m) => m.id)).toEqual(["live"]);
+    expect(await momentPictures(t.db, userIdOf(newUserCookie()), lo, hi, { night: "night-1" })).toEqual([]);
+    // In the thread, each under its own line once playback has reached it.
+    expect(threadPictures(saved, 1)).toEqual([]);
+    expect(threadPictures(saved, 6)).toEqual([
+      { at: 2, id: "pic-kiss" },
+      { at: 6, id: "pic-top" },
+    ]);
   });
 
   it("is nothing for a pair that isn't theirs, or a scene with no moments", async () => {
