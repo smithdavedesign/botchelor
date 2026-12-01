@@ -270,15 +270,17 @@ export function templateChapter(texts: readonly string[]): string {
 
 /**
  * Folds one character's oldest live rows into a chapter when it has more than EPISODES_LIVE: at most FOLD_BATCH rows at
- * least FOLD_MIN_AGE_DAYS old. Returns how many rows it folded (0 when nothing was due).
+ * least FOLD_MIN_AGE_DAYS old. Returns how many rows it folded (0 when nothing was due). Never an After Dark note: it is
+ * kept in step with its pair's note (lib/adult/memory.ts, rewritten, edited and deleted with it), and a chapter would
+ * keep its words after the note itself was gone, in front of whoever reads the chapter.
  */
 export async function foldCharacter(db: Db, characterId: string, model: Model | null, now: Date = new Date()): Promise<number> {
-  const { rows: live } = await db.query<{ n: number }>(`select count(*)::int as n from character_episodes where character_id = $1 and room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk')`, [characterId]);
+  const { rows: live } = await db.query<{ n: number }>(`select count(*)::int as n from character_episodes where character_id = $1 and room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk', 'after_dark_note')`, [characterId]);
   const over = (live[0]?.n ?? 0) - EPISODES_LIVE;
   if (over <= 0) return 0;
   const { rows } = await db.query<{ id: string; text: string; visibility: EpisodeVisibility }>(
     `select id, text, visibility from character_episodes
-      where character_id = $1 and room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk') and created_at < $2
+      where character_id = $1 and room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk', 'after_dark_note') and created_at < $2
       order by created_at asc limit $3`,
     [characterId, new Date(now.getTime() - FOLD_MIN_AGE_DAYS * DAY_MS).toISOString(), Math.min(FOLD_BATCH, Math.max(over, 2))],
   );
@@ -319,7 +321,7 @@ export async function foldCharacter(db: Db, characterId: string, model: Model | 
 export async function consolidateMemories(db: Db, model: Model | null, now: Date = new Date(), opts: { deadline?: number } = {}): Promise<{ characters: number; folded: number }> {
   if (!episodesOn()) return { characters: 0, folded: 0 };
   const { rows } = await db.query<{ character_id: string }>(
-    `select character_id from character_episodes where room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk')
+    `select character_id from character_episodes where room = 'sfw' and folded_into is null and source not in ('chapter', 'companion_talk', 'after_dark_note')
       group by character_id having count(*) > $1 order by count(*) desc limit $2`,
     [EPISODES_LIVE, FOLDS_PER_DAY],
   );
