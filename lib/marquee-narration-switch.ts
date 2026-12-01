@@ -1,6 +1,6 @@
 /**
- * Narration on the show's marquee dates, and the companion's taste of it: the switches (lib/narrate-date.ts
- * narrateMarquee and lib/narrated-taste.ts have the rest). A leaf, so anything may ask without loading the narrator.
+ * Narration on the show's marquee dates, and the companion's taste of it: the switches (lib/watch.ts createTemplateParty
+ * `marquee` and lib/narrated-taste.ts have the rest). A leaf, so anything may ask without loading the narrator.
  */
 type Env = Record<string, string | undefined>;
 
