@@ -44,6 +44,7 @@ import type { SideOutcome } from "@/lib/engine";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { isOvernight, loadOvernight, nightTogetherFact, overnightAired, overnightMarks, overnightOffer, recordNightTogether } from "@/lib/overnight";
 import { bookHouseOvernight } from "@/lib/overnight-house";
+import { seasonWindow } from "@/lib/season-window";
 import {
   leftTogether,
   OVERNIGHT_COPY,
@@ -263,7 +264,7 @@ const episode = async (id: string) =>
   (await t.db.query<Any>(`select id, ending, status, visibility, followup_of, setup, creator_id, character_a, character_b, revealed_at from episodes where id = $1`, [id])).rows[0];
 const events = async (kind: string) =>
   (await t.db.query<Any>(`select character_a, character_b, layer, kind, from_stage, to_stage, episode_id, at from relationship_events where kind = $1 order by id`, [kind])).rows;
-const milestoneOf = async (c: { mine: string; theirs: string }) => (await loadOvernight(t.db, c.mine, c.theirs))!.milestone;
+const milestoneOf = async (c: { mine: string; theirs: string }, now?: Date) => (await loadOvernight(t.db, c.mine, c.theirs, now))!.milestone;
 
 describe("the milestone, read from the database: aired, public dates only", () => {
   it("earned after three aired dates with the last two ending in another date and both saying yes", async () => {
@@ -321,13 +322,20 @@ describe("the milestone, read from the database: aired, public dates only", () =
     const c = await couple(EARNING);
     const had = await cloneDate(c.dates[0], {});
     await setDate(had, { daysAgo: 6, ending: "friends" });
-    await t.db.query(`update episodes set setup = setup || '{"overnight": true}'::jsonb, created_at = date_trunc('month', now()) + interval '1 minute' where id = $1`, [had]);
-    await t.db.query(`update episodes set revealed_at = created_at + interval '5 minutes' where id = $1`, [had]);
+    // The clock is said, not read: the milestone is asked about the middle of a season (loadOvernight's `now`), and every
+    // date is placed by that moment. On the real clock this failed in a month's first half hour: the earlier date sat a
+    // minute after the month began and the others twenty to thirty minutes before now, so the order turned round and
+    // main went red at 00:00 UTC on 2026-12-01 (#2405). The month was also cut in the database's own time zone, so on
+    // a Mac in California it failed for eight hours more.
+    const now = new Date("2026-11-15T12:00:00Z");
+    const season = seasonWindow(now);
+    const at = (from: Date, minutes: number) => new Date(from.getTime() + minutes * 60_000).toISOString();
+    await t.db.query(`update episodes set setup = setup || '{"overnight": true}'::jsonb, created_at = $2, revealed_at = $3 where id = $1`, [had, at(season.start, 1), at(season.start, 6)]);
     // The dates after it still earn the milestone's other rules; only "had one" stands in the way.
-    for (const [i, id] of c.dates.entries()) await t.db.query(`update episodes set created_at = now() - make_interval(mins => $2), revealed_at = now() - make_interval(mins => $2) where id = $1`, [id, 30 - i * 5]);
-    expect(await milestoneOf(c)).toEqual({ ok: false, why: "had_one" });
-    await t.db.query(`update episodes set created_at = date_trunc('month', now()) - interval '3 days', revealed_at = date_trunc('month', now()) - interval '3 days' where id = $1`, [had]);
-    expect(await milestoneOf(c)).toMatchObject({ ok: true });
+    for (const [i, id] of c.dates.entries()) await t.db.query(`update episodes set created_at = $2, revealed_at = $2 where id = $1`, [id, at(now, -(30 - i * 5))]);
+    expect(await milestoneOf(c, now)).toEqual({ ok: false, why: "had_one" });
+    await t.db.query(`update episodes set created_at = $2, revealed_at = $2 where id = $1`, [had, at(season.start, -3 * 24 * 60)]);
+    expect(await milestoneOf(c, now)).toMatchObject({ ok: true });
   });
 });
 
