@@ -2,7 +2,8 @@
 
 _Written 2026-10-21; updated 2026-10-24 (Venice's auto-pay, the scene writer measured: GLM-4.6 against DeepSeek V3.1,
 and admins' picture checks) 2026-10-30 (the move off Vercel: DigitalOcean, Bunny, Cloudflare; `docs/hosting.md`) 2026-11-08 (Cloudflare Workers Paid), 2026-11-15 (a live call's minute, part by part) and 2026-11-22 (the show's
-larger size, Neon's real bill, the balances, the backup's size; each date's cost kept in `ops_log`). It covers what each operation costs, what the infrastructure costs every month, and what
+larger size, Neon's real bill, the balances, the backup's size; each date's cost kept in `ops_log`) and 2026-12-01 (what November
+actually cost, from the billing emails and the providers). It covers what each operation costs, what the infrastructure costs every month, and what
 the project has spent so far. All amounts are in US dollars._
 
 A date's token use, as measured on 2026-10-15, is "Per-date token use" below; After Dark's provider prices and token
@@ -190,6 +191,33 @@ so ~$45–50; the move is ~$10 a month cheaper and puts After Dark on a host who
 **Neon media transfer:** copying After Dark's media to Bunny on 2026-10-30 read 1.35 GB from the media bucket (Neon
 Object Storage), of its 4.5 GB a month.
 
+### What November cost (read 2026-12-01)
+
+From the billing emails (1426davejobs), the `/admin/spend` ledger and live balances, Google Cloud's billing report and
+the Render, Vercel and Supabase dashboards. Cash paid, or the bill where it's usage-billed:
+
+| | November 2026 | Source |
+|---|---|---|
+| DigitalOcean (the show $12 to 11-21 then $25, After Dark $10, the job) | ~$27 (from December ~$36) | instance prices; the live reading on /admin/spend |
+| Neon | ~$26 | the estimate above; the invoice goes to the other Google account |
+| Cloudflare Workers Paid | $5.00 | invoice IN-87925711, 2026-11-08 |
+| Bunny | $0 new (prepaid $25 on 10-30) | no recharge receipt |
+| Google Cloud (Gemini) | $26.12 | billing report |
+| Venice | $35.00 | auto top-up receipt, 2026-11-23 |
+| Runpod | $25.00 | ledger, 2026-11-13 |
+| Replicate | $10.01 on 11-04, plus a purchase on 11-23 (amount not in the email) | ledger; Replicate's email |
+| OpenRouter | ~$30–45 used (balance $50 on 10-21, $3.99 on 11-22); refilled $52.97 on 2026-12-01 | receipt; shared with OpenClaw and LiteLLM |
+| Stripe | $0.56 (the live test's fee); no outside sales | ledger |
+| Vercel, Supabase, GitHub, Resend | $0 | Vercel has no charges since Hobby; the one Supabase project is paused |
+| **Running total** | **~$190–210**, plus the LLC's $70 filing (one-off) | |
+
+**A month from here on: ~$170–220.** About $72 fixed (DigitalOcean $36, Neon ~$26, Cloudflare $5, Bunny ~$1–6, the
+domain ~$2) plus ~$100–150 of models and media as they're used. California's $800 franchise tax (about $67 a month) starts
+in 2027.
+
+Outside Botchelor but on the same card: Render's `agent-hq-redis` (Starter, $10 a month, the factory queue of RepoHQ that
+builds this repo).
+
 ## Prepaid provider balances
 
 Every model provider is prepaid with auto-recharge off, so the balance is the most a key can spend, except Venice: it has **auto-pay** (David's call, 2026-10-22; confirmed 2026-10-24): whenever the balance drops under $10 it tops itself up, so it never runs dry (it was $12 on 2026-10-24). Since 2026-11-29 the Venice key has a **$50 a month cap**, so a month's spend through it stops there; whether auto top-up is still on is David's setting in Venice's billing page, so check there rather than assume. Each top-up comes out of the owner budget below.
@@ -200,7 +228,7 @@ Every model provider is prepaid with auto-recharge off, so the balance is the mo
 | Hive | $111 | Moderation and age checks on every picture, tile and clip | ~$1.50 |
 | fal.ai | $50 (2026-10-19); $45.05 left on 2026-11-04 | Show tiles, portraits, sets | ~$3. That includes ~$0.70 of tiles thrown away by the Hive-429 bug, fixed in #310. |
 | OpenRouter | **$50** (David, 2026-10-21); **$3.99 left on 2026-11-22** | The show's dates (their own key since 2026-10-31, `FRONTIER_LLM_*` in `.do/show.yaml`, with a $50 limit), After Dark scene text, the After Dark eval/A-B runs (`/api/jobs/eval-after-dark`), companion replies, and two keys outside botchelor on the same account (OpenClaw, and LiteLLM/RepoHQ) | **$3.99 is about 160–300 more dates** at 1.3–2.5¢ each; once it's spent, dates fall back to the free model and the other calls on it fail. A top-up, with a limit, is David's call. On 2026-10-22 it was **the whole account: $1.50** (OpenRouter's dashboard, 2026-10-22: 2K requests, 8.84M tokens, $0.17 per million blended). By key: NSFW Botchelor 3.93M tokens (most of the $1.50: the eval runs' $0.90 on pricier models, plus the scenes), OpenClaw 2.59M, LiteLLM + RepoHQ 2.33M. So almost all of the $50 is still there, shared by the three keys. The balance had been empty before the top-up because little was ever loaded, not because something spent it. |
-| Google (Gemini) | Pay as you go, billed to the Botchelor project in Google Cloud | The free model the show falls back to, embeddings and evals | Not in the ledger: its bill is in Google Cloud's billing. In October ~$1–2.50 (100 dates, 70 of them on the paid daily quota). |
+| Google (Gemini) | Pay as you go, billed to the Botchelor project in Google Cloud | The free model the show falls back to, embeddings and evals | **$24.46 in October and $26.12 in November** (Google Cloud's billing report, read 2026-11-30; this page said ~$1–2.50 for October, which was wrong). $10.44 of November was one batch on 11-18; since the show moved to Haiku on 11-20 it's about 18¢ a day, so December should be ~$5–6. Both months are on the ledger since 2026-12-01. Gemini 3.6/3.8 Flash list prices double on 2027-01-01. |
 | Replicate | Credit bought as needed: $74.07 in six purchases, 2026-10-23 to 11-04 | After Dark's second media provider, face kits, voice notes | Purchases after 2026-11-04 aren't in the ledger yet. |
 | Runpod | $25 on 2026-11-13; auto-pay adds $25 when the balance drops under $15 | The moving face on calls | ~$9 from 11-13 to 11-15 ($16.01 left then). |
 

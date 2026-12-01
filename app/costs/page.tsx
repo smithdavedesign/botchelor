@@ -21,7 +21,7 @@ export const metadata: Metadata = pageMetadata({
 type Row = { what: string; cost: string; note?: string };
 
 /**
- * The running costs (docs/costs.md, "Steady-state fixed cost", updated 2026-11-23): update both together. Plain monthly
+ * The running costs (docs/costs.md, "Steady-state fixed cost" and "What November cost", updated 2026-12-01): update both together. Plain monthly
  * ranges; the ledger above them is the record.
  */
 const MONTHLY: Row[] = [
@@ -29,6 +29,7 @@ const MONTHLY: Row[] = [
   { what: "Neon Postgres", cost: "about $26", note: "The database. Nearly all of it is compute: visits and jobs keep it awake around the clock." },
   { what: "Bunny", cost: "about $1–6", note: "After Dark's media storage and delivery, capped at 500 GB of traffic a month." },
   { what: "Cloudflare", cost: "$5", note: "DNS and the proxy are free; the $5 Workers plan is shared with the founder's other products." },
+  { what: "AI models, pictures and video, as they're used", cost: "about $100–150", note: "Mostly prepaid credit, so it rises and falls with use. November 2026: about $26 of Google's Gemini, $35 of Venice, $25 of Runpod, $10–20 of Replicate and $30–45 of OpenRouter." },
   { what: "GitHub, Resend, Google Analytics and Search Console", cost: "$0", note: "Free plans: code, email and search." },
   { what: "The domain", cost: "about $15–25 a year" },
   { what: "Botchelor LLC", cost: "$800 a year", note: "California's yearly franchise tax, first due February 2027. Forming the company cost $70 in November 2026." },
@@ -38,7 +39,7 @@ const MONTHLY: Row[] = [
 
 /** What one of each costs us to make (docs/costs.md, docs/after-dark-costs.md). Measured, so ranges. */
 const EACH: Row[] = [
-  { what: "A date written by our model", cost: "1.3–2.5¢", note: "About 15 model calls." },
+  { what: "A date written by our model", cost: "1.4–1.8¢", note: "About 16–27 calls to Claude Haiku." },
   { what: "A text reply", cost: "under 0.1¢" },
   { what: "A companion's voice note", cost: "0.04–0.2¢" },
   { what: "A companion's picture of the moment", cost: "about 3¢", note: "Including its PG check." },
@@ -114,7 +115,7 @@ export default async function CostsPage() {
 
       <section id="monthly">
         <h2>Every month, to keep it running</h2>
-        <p className="muted">Small, cheap and boring on purpose: about $70–75 a month before anyone uses it, plus the company's $800 a year.</p>
+        <p className="muted">Small, cheap and boring on purpose: about $70–75 a month before anyone uses it, about $170–220 with the models in use, plus the company's $800 a year.</p>
         <Table rows={MONTHLY} caption="Monthly running costs" />
       </section>
 
