@@ -9,13 +9,18 @@
  * - **Which model:** a character with looks picked is drawn from them on our fal key, Hive-screened, free to them
  *   (lib/looks-draw.ts drawLooksPortrait, capped per day). Anyone else, or a looks draw that was refused or over its cap, gets the
  *   show's own: Venice safe mode from their written look or bio, PG-checked (lib/agent-portraits.ts drawShowPortrait).
- * - **Never replaces:** a character with any portrait is left alone, and their creator can still draw another.
+ * - **Never replaces:** a character with a portrait is left alone, and their creator can still draw another. A rejected
+ *   one doesn't count (2026-11-30: a blur taken down left Clementine Brack with no face, and nothing drew another).
+ * - **Until one lands:** the show's own goes down its ladder at once (lib/agent-portraits.ts: first, stricter, plain),
+ *   so a refused first picture doesn't wait an hour for the sweep. A busy provider leaves it to the sweep.
  *
  * DEFAULT_PORTRAITS=0 turns it off. Tests leave it off unless one turns it on (setDefaultPortraitsForTests).
  */
 import type { Db } from "./db";
-import { drawShowPortrait, portraitTargets } from "./agent-portraits";
+import { drawShowPortrait, nextTryDue, portraitTargets } from "./agent-portraits";
+import { reviewAsset } from "./assets";
 import { drawLooksPortrait } from "./looks-draw";
+import { dataUrlLooksBlurred } from "./picture-blur";
 import { DELETED_OWNER } from "./rules";
 
 /** How many a sweep draws; the lobby job runs hourly. */
@@ -33,6 +38,9 @@ export function defaultPortraitsEnabled(env: Record<string, string | undefined> 
   return env.DEFAULT_PORTRAITS !== "0";
 }
 
+/** The show's own portrait's tries in one go: the first, the stricter second, the plain last (lib/agent-portraits.ts). */
+const SHOW_TRIES = 3;
+
 export type EnsureResult = "has" | "looks" | "show" | { failed: string };
 
 /** One character's headshot: nothing if they have one, else drawn from their looks, else the show's own. Never throws. */
@@ -41,7 +49,7 @@ export async function ensurePortrait(db: Db, characterId: string): Promise<Ensur
     const c = (
       await db.query<{ owner_id: string | null; has: boolean; gender: string | null }>(
         `select ch.owner_id, ch.extras #>> '{looks,gender}' as gender,
-                exists (select 1 from character_assets a where a.character_id = ch.id and a.kind = 'portrait') as has
+                exists (select 1 from character_assets a where a.character_id = ch.id and a.kind = 'portrait' and a.review_status <> 'rejected') as has
            from characters ch where ch.id = $1`,
         [characterId],
       )
@@ -53,8 +61,15 @@ export async function ensurePortrait(db: Db, characterId: string): Promise<Ensur
       const r = await drawLooksPortrait(db, characterId);
       if (r.ok) return "looks";
     }
-    const shown = await drawShowPortrait(db, characterId);
-    return shown.ok ? "show" : { failed: shown.reason };
+    // At most the three rungs: a recorded failure with a next try due goes straight on to it.
+    let reason = "error";
+    for (let rung = 0; rung < SHOW_TRIES; rung++) {
+      const shown = await drawShowPortrait(db, characterId);
+      if (shown.ok) return "show";
+      reason = shown.reason;
+      if (shown.again || !(await nextTryDue(db, characterId))) break;
+    }
+    return { failed: reason };
   } catch (err) {
     return { failed: err instanceof Error ? err.message.slice(0, 160) : "error" };
   }
@@ -86,4 +101,29 @@ export async function portraitSweep(db: Db, size = PORTRAIT_SWEEP): Promise<{ dr
   const results = await Promise.all(todo.map((id) => ensurePortrait(db, id)));
   const drawn = results.filter((r) => r === "looks" || r === "show").length;
   return { drawn, failed: results.filter((r) => typeof r === "object").length, left: Math.max(0, (await portraitTargets(db, 1000, { all: true })).length) };
+}
+
+/** The note on a portrait taken down for being a blur (lib/picture-blur.ts). */
+export const BLURRED_NOTE = "A blur, not a picture: the picture model's safe mode blurred it. Taken down so the show draws a real one.";
+
+/**
+ * An admin's "Redraw portrait" on a face that's a blur (the over-18 approvals page): each of the character's approved
+ * portraits that is a blur (lib/picture-blur.ts) is taken down (reviewAsset, so their over-18 flag follows), and a
+ * character left with no portrait gets one drawn after the response (schedulePortrait). Only blurs: a real picture is
+ * never taken down here. How many went.
+ */
+export async function retireBlurredPortraits(db: Db, characterId: string): Promise<number> {
+  const { rows } = await db.query<{ id: string; url: string | null }>(
+    `select id, url from character_assets
+      where character_id = $1 and kind = 'portrait' and review_status = 'approved' and url like 'data:image/%' and octet_length(url) <= 1200000`,
+    [characterId],
+  );
+  let retired = 0;
+  for (const r of rows) {
+    if (!(await dataUrlLooksBlurred(r.url))) continue;
+    await reviewAsset(db, r.id, "rejected", BLURRED_NOTE);
+    retired++;
+  }
+  if (retired) await schedulePortrait(db, characterId);
+  return retired;
 }

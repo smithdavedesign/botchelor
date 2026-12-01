@@ -4,7 +4,8 @@ import { AFTER_DARK_SPARKS, SPARKS } from "@/lib/sparks";
 import { ExtrasInput } from "@/lib/extras";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { BIO_MAX, DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX, APPEARANCE_MAX } from "@/lib/field-limits";
-import { pickSample, SAMPLE_TRIES } from "@/app/create/CreateWizard";
+import { pickSample, SAMPLE_TRIES, SAMPLES } from "@/app/create/CreateWizard";
+import { personLikeName } from "@/lib/names";
 
 const all = [...SPARKS, ...AFTER_DARK_SPARKS];
 
@@ -12,6 +13,10 @@ describe("the sparks (2026-11-20)", () => {
   it("are thirteen for the builder and one kept for After Dark", () => {
     expect(SPARKS).toHaveLength(13);
     expect(AFTER_DARK_SPARKS).toHaveLength(1);
+  });
+
+  it("each has a name a person could have, the robot's too (2026-11-30: home's quick create dealt \"Unit 7\")", () => {
+    for (const s of [...all, ...SAMPLES]) expect(personLikeName(s.name), s.name).toBe(true);
   });
 
   it("fit every field's limit, are adults and carry valid extras", () => {

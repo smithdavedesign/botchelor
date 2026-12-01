@@ -67,3 +67,18 @@ export function suggestFreeNames(wanted: string, taken: ReadonlySet<string>, cou
   }
   return out;
 }
+
+/** First words that make a label, not a name: "Unit 9", "Model Seven", "Subject Zero". */
+const NOT_A_GIVEN_NAME = new Set(["unit", "model", "subject", "specimen", "prototype", "robot", "android", "bot", "droid", "serial", "number", "series", "type", "version", "mark", "user", "player", "character", "anon", "anonymous", "unknown", "nameless", "untitled"]);
+
+/**
+ * Whether a name reads like a person's (2026-11-30, David: home's quick create named a robot "Unit 9", "that's odd"):
+ * one to four words of letters (an apostrophe, hyphen or full stop inside a word is fine, any script), no digits, and not
+ * a label like "Unit" or "Model" up front. For a name the show invents; a name someone typed is theirs. Pure.
+ */
+export function personLikeName(name: string): boolean {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 4) return false;
+  if (NOT_A_GIVEN_NAME.has(words[0].toLowerCase().replace(/[.,]+$/, ""))) return false;
+  return words.every((w) => /^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w));
+}

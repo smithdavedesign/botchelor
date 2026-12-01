@@ -17,6 +17,7 @@
  */
 import { artStyleInWords } from "./art-style";
 import { NAME_MAX } from "./field-limits";
+import { personLikeName } from "./names";
 import { importFromFields, readyToDate, statedAge, stillMissing, SOURCE_KEYS, type ImportedDraft, type SourceFields } from "./import-character";
 import { DRAWN_MAX_AGE, hasWorkOutfit, LOOK_STEPS, optionsFor, type Gender, type Looks } from "./looks";
 import { CHARACTER_REJECTION_MESSAGES, checkSheetText, isPastPg, type RejectReason } from "./safety";
@@ -59,7 +60,8 @@ export function expressCreateOn(env: Record<string, string | undefined> = proces
  */
 export const EXPRESS_PROMPT =
   "You draft a character for a PG dating show from one or two sentences someone wrote. Reply with ONLY a JSON object with " +
-  "these string keys: name (a first name and a surname that fit them and sound invented; if the text names them, that name), " +
+  "these string keys: name (a first name and a surname that fit them and sound invented, a name a person could have even for " +
+  "a robot, a creature or a god, never a number, code or label like Unit 9; if the text names them, that name), " +
   "age (a number, 18 or over: the text's own age when it gives one, otherwise an adult age that fits; never under 18), " +
   "gender (woman, man or nonbinary, only when the text says or clearly implies it, otherwise an empty string), " +
   "description (their bio: one or two sentences in the third person, keeping the text's own details, at most 300 characters), " +
@@ -309,7 +311,12 @@ export function draftFromReading(reading: SourceFields, text: string, givenName 
   const age = adultAge(text, reading.age);
   const fields: SourceFields = { ...reading, age: age ? String(age.age) : undefined };
   if (typed) fields.name = typed;
-  else if (fields.name) fields.name = tidyNameCase(fields.name);
+  else if (fields.name) {
+    // An invented name reads like a person's ("Unit 9" for a robot doesn't): else the route picks a free one. A name
+    // their own words gave is theirs, whatever it looks like.
+    const tidy = tidyNameCase(fields.name);
+    fields.name = personLikeName(tidy) || text.toLowerCase().includes(tidy.toLowerCase()) ? tidy : "";
+  }
   if (!fields.description?.trim()) fields.description = text;
   const result = importFromFields("free_text", fields, `${text}\n${typed}`);
   if (!result.ok) {

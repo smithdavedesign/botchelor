@@ -94,7 +94,7 @@ describe("the show's own portraits", () => {
     expect((await loopTargets(t.db, owner, BASE_URL, { agents: true })).map((x) => x.character_id)).not.toContain(gone);
   });
 
-  it("keep nothing the PG check doesn't call PG; give that one a second, stricter try, then leave it for its creator", async () => {
+  it("keep nothing the PG check doesn't call PG; give that one a second, stricter try, then a plain one, then leave it", async () => {
     const jax = await agent("Jax Holloway", { bio: "Surf instructor on the north shore.", pronouns: "he/him" });
     fakes("REVEALING");
     const r = await portraitBatch(t.db);
@@ -105,6 +105,12 @@ describe("the show's own portraits", () => {
     const asked = fakes("REVEALING");
     await portraitBatch(t.db);
     expect(asked[0]).toMatch(/^Head-and-shoulders portrait photograph of a man of .*, a surf instructor on the north shore\. .*covered up to the neck/);
+    // The last, plain try: nobody's words, only their age and pronouns (2026-11-30: never a character with no picture).
+    expect(await portraitTargets(t.db)).toEqual([jax]);
+    const plain = fakes("REVEALING");
+    await portraitBatch(t.db);
+    expect(plain[0]).toMatch(/^Head-and-shoulders portrait photograph of a man of \d+\. Clearly \d+ years old/);
+    expect(plain[0]).not.toMatch(/surf/);
     expect(await portraitTargets(t.db)).toEqual([]);
     // Had the second passed, it would have been kept.
     await t.db.query(`update show_portrait_tries set note = 'the PG check rated it suggestive' where character_id = $1`, [jax]);
