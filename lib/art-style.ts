@@ -17,15 +17,23 @@ import { HOUSE_PORTRAIT_IDS, houseLookInAfterDarkOn } from "./house-portrait-ids
  * styles") came with the catalog of 5,000 house pictures, whose top styles reach past anime and 2.5D: an agent, the API
  * and the house cast can pick them now; the builder shows them once their tiles are drawn. Every one but realistic is
  * drawn, and After Dark draws each in its own style (styledPrompt).
+ *
+ * The last three (David, 2026-12-01: "if there are more styles that came from our characters generated let's add them")
+ * are the GPU catalog's own looks that none of the others drew: detailed anime (an anime face with painterly cinematic
+ * light, a full background and grain; Dani Vosk's portrait), ink and watercolour on paper, and flat minimalist 2D. Their
+ * words are the catalog templates' own (~/Research/prompt-mining/templates), so a catalog character's next picture
+ * matches the portrait it came with.
  */
-export const ART_STYLES = ["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel"] as const;
+export const ART_STYLES = ["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel", "anime_detailed", "watercolor", "flat"] as const;
 /** The styles the builder has tiles for. */
 export const BUILDER_ART_STYLES = ["realistic", "anime", "semi_real"] as const;
 export type ArtStyle = (typeof ART_STYLES)[number];
 
 /** The drawn styles: anything but a photograph. */
 export type DrawnStyle = Exclude<ArtStyle, "realistic">;
-export const DRAWN_STYLES: readonly DrawnStyle[] = ["anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel"];
+// Detailed anime comes before anime: pictureStyleOf takes the first whose words a prompt has, and "anime illustration" is
+// in both.
+export const DRAWN_STYLES: readonly DrawnStyle[] = ["anime_detailed", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel", "watercolor", "flat"];
 
 /** Each style's name on a page. */
 export const ART_STYLE_LABEL: Record<ArtStyle, string> = {
@@ -37,6 +45,9 @@ export const ART_STYLE_LABEL: Record<ArtStyle, string> = {
   comic: "Comic",
   ink: "Ink",
   pixel: "Pixel art",
+  anime_detailed: "Detailed anime",
+  watercolor: "Watercolour",
+  flat: "Flat illustration",
 };
 
 export const isArtStyle = (v: unknown): v is ArtStyle => typeof v === "string" && (ART_STYLES as readonly string[]).includes(v);
@@ -156,6 +167,30 @@ export const STYLE_WORDS: Record<ArtStyle, StyleWords> = {
     editFinish: `Detailed pixel art in the same style as Picture 1: crisp pixels, a limited palette, ${DRAWN_ADULT_WORDS}.`,
     appearance: "pixel-art",
   },
+  anime_detailed: {
+    medium: "Detailed anime illustration",
+    noun: "detailed anime illustration",
+    finish: `Painterly cinematic lighting with glowing light sources, a rich detailed background, soft volumetric haze, subtle film grain, anime eyes and face, ${DRAWN_ADULT_WORDS}`,
+    short: "Detailed anime illustration, painterly cinematic light, a rich background, subtle grain, mature adult features and proportions.",
+    editFinish: `Detailed anime illustration in the same style as Picture 1: painterly cinematic light, a rich detailed background, subtle grain, ${DRAWN_ADULT_WORDS}.`,
+    appearance: "detailed anime-style",
+  },
+  watercolor: {
+    medium: "Ink and watercolour painting on textured paper",
+    noun: "watercolour painting",
+    finish: `Soft watercolour washes, loose expressive ink linework, ink splashes, visible paper texture, ${DRAWN_ADULT_WORDS}`,
+    short: "Ink and watercolour painting, soft washes, loose ink linework, paper texture, mature adult features and proportions.",
+    editFinish: `Ink and watercolour painting in the same style as Picture 1: soft washes, loose ink linework, paper texture, ${DRAWN_ADULT_WORDS}.`,
+    appearance: "watercolour-painted",
+  },
+  flat: {
+    medium: "Flat minimalist 2D illustration",
+    noun: "flat illustration",
+    finish: `Clean solid shapes, smooth gentle gradients, soft shading, minimal outlines, generous empty space, ${DRAWN_ADULT_WORDS}`,
+    short: "Flat minimalist 2D illustration, clean solid shapes, smooth gradients, mature adult features and proportions.",
+    editFinish: `Flat minimalist 2D illustration in the same style as Picture 1: clean solid shapes, smooth gradients, soft shading, ${DRAWN_ADULT_WORDS}.`,
+    appearance: "flat-illustrated",
+  },
 };
 
 /**
@@ -235,5 +270,7 @@ export function artStyleInWords(words: string): ArtStyle {
   if (/\b(comic[- ]book style|comic style|drawn like a comic)\b/.test(w)) return "comic";
   if (/\b(pen[- ]and[- ]ink|ink drawing|ink wash|ink[- ]drawn|line art)\b/.test(w)) return "ink";
   if (/\b(pixel[- ]art|8-?bit style|16-?bit style)\b/.test(w)) return "pixel";
+  if (/\b(watercolou?r[- ](style|painted|painting of|illustration|portrait)|in watercolou?rs?)\b/.test(w)) return "watercolor";
+  if (/\b(flat (2d |minimalist )?illustration|flat design style)\b/.test(w)) return "flat";
   return "realistic";
 }

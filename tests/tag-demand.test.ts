@@ -167,6 +167,10 @@ describe("facets that aren't tags (art style, lineup; PRD styles-and-storylines 
       comic: 1,
       ink: 1,
       pixel: 1,
+      // The GPU catalog's own looks (2026-12-01): an even prior too.
+      anime_detailed: 1,
+      watercolor: 1,
+      flat: 1,
     });
     // Anime is a fifth of what's on offer and gets half the picks: two and a half times its share.
     const d = facetDemand("art_style", new Map([["realistic", 5], ["anime", 5]]), supply, ART_STYLE_VALUES);
