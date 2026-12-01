@@ -735,11 +735,21 @@ async function refreshPortraitFace(db: Db, ownerId: string, c: Character): Promi
   });
 }
 
-/** The character's baseline, making it the first time it's needed: from their show portrait when they have one (#1158). */
+/**
+ * The character's baseline, the first time it's needed. With a show portrait it is the portrait itself, kept as is
+ * (lib/adult/portrait-face.ts): nothing is drawn (2026-12-01: starting a roleplay with Dani Vosk and Kenta Morioka
+ * redrew both as Venice edits of their portraits, a slightly different person and a paid picture each). Only without a
+ * portrait, or when it can't be read, is one drawn: an edit of the portrait, else words (#1158). `edit` given (a test,
+ * or null for words) or setPortraitBaselinesForTests(false) skips the copy and draws as before.
+ */
 export async function ensureBaseline(db: Db, ownerId: string, c: Character, edit?: PortraitEdit | null): Promise<Media | null> {
   await refreshPortraitFace(db, ownerId, c);
   const have = (await db.query<{ id: string }>(`select id from adult_images where character_id = $1 and kind = 'baseline' and status = 'ready' limit 1`, [c.id])).rows[0];
   if (have) return null;
+  if (edit === undefined && portraitBaselines) {
+    const kept = await (await import("./portrait-face")).ensurePortraitFace(db, ownerId, c).catch(soft("ensureBaseline.portraitFace", null));
+    if (kept) return null;
+  }
   return portraitOrWords(db, ownerId, c, edit);
 }
 

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import FaceRibbon from "@/app/FaceRibbon";
 import type { Db } from "@/lib/db";
-import { listShowcase, MEDIUM_LABEL, seenFilters, showcaseFacets, sideOf, type Filters, type ShowcaseViewer } from "@/lib/showcase";
+import { GENDER_LABEL, listShowcase, MEDIUM_LABEL, seenFilters, showcaseFacets, sideOf, WHOSE_LABEL, type Filters, type Gender, type ShowcaseViewer, type Whose } from "@/lib/showcase";
+import { ART_STYLE_LABEL, isArtStyle } from "@/lib/art-style";
 import { madeInFilter } from "@/lib/made-in";
 import { actLabel, placeLabel, shapeLabel } from "@/lib/showcase-labels";
 import FilterForm from "./FilterForm";
@@ -10,6 +11,7 @@ import { shared } from "@/lib/shared-cache";
 import { characterCredits, characterCreditsOn, creditLine } from "@/lib/profile/credits";
 import { afterDarkHref } from "@/lib/after-dark-host";
 import { showcasePaths, type ShowcasePlace } from "@/lib/showcase-paths";
+import { getT } from "@/lib/i18n/server";
 
 type Key = keyof Omit<Filters, "page">;
 
@@ -62,6 +64,7 @@ export default async function ShowcaseBrowser({
     return [list, counts, lines] as const;
   };
   const [{ posts, more }, facets, credits] = await (alike ? shared(alike, load) : load());
+  const t = await getT();
   const query = (patch: Partial<Record<Key | "page", string | number | boolean | undefined>>, keep: Filters = filters, skipFixed = true) => {
     const q = new URLSearchParams();
     const next: Record<string, unknown> = { ...keep, page: undefined, ...patch };
@@ -123,10 +126,14 @@ export default async function ShowcaseBrowser({
   if (filters.act) picked.push(["act", actLabel(filters.act)]);
   if (filters.place) picked.push(["place", placeLabel(filters.place)]);
   if (filters.shape) picked.push(["shape", shapeLabel(filters.shape)]);
+  if (filters.whose) picked.push(["whose", t(WHOSE_LABEL[filters.whose])]);
+  if (filters.style) picked.push(["style", isArtStyle(filters.style) ? ART_STYLE_LABEL[filters.style] : filters.style]);
+  if (filters.gender) picked.push(["gender", t(GENDER_LABEL[filters.gender])]);
+  if (filters.q) picked.push(["q", `“${filters.q}”`]);
   // Switching sides starts the other side afresh: its poses, places and people aren't this side's.
   const sideKeep: Filters = { sort: filters.sort, following: filters.following };
   // The dropdowns' form carries what's set by the bars and the page's own filters it doesn't show.
-  const formKeys = new Set<string>(["character", "place", "act", "from", "pov", "shape"]);
+  const formKeys = new Set<string>(["character", "place", "act", "from", "pov", "shape", "whose", "style", "gender"]);
   // The dropdowns' own picks: their fold below opens when any is set.
   const formPicked = [...formKeys].filter((k) => filters[k as Key] !== undefined && filters[k as Key] !== false).length;
   const keep = Object.entries(filters).flatMap(([k, v]): [string, string][] =>
@@ -138,7 +145,15 @@ export default async function ShowcaseBrowser({
     select("act", "Any pose", facets.act.map(([k, n]) => [k, actLabel(k), n])),
     facets.from.length > 1 || f.from ? select("from", "Made any way", facets.from.map(([k, n]) => [k, FROM_LABEL[k] ?? k, n])) : null,
     select("shape", "Any shape", facets.shape.map(([k, n]) => [k, shapeLabel(k), n])),
+    // The library growing again (2026-12-01): whose character, its style, women or men.
+    select("whose", t("Anyone's characters"), facets.whose.map(([k, n]) => [k, t(WHOSE_LABEL[k as Whose] ?? k), n])),
+    select("style", t("Any style"), facets.style.map(([k, n]) => [k, isArtStyle(k) ? ART_STYLE_LABEL[k] : k, n])),
+    select("gender", t("Women and men"), facets.gender.map(([k, n]) => [k, t(GENDER_LABEL[k as Gender] ?? k), n])),
   ].filter(Boolean);
+  // A name to find: its own form, sent on Enter (the dropdowns' form goes on every change), carrying every other filter.
+  const searchKeep = Object.entries(filters).flatMap(([k, v]): [string, string][] =>
+    v === undefined || v === false || k === "page" || k === "q" || k in fixed ? [] : [[k, v === true ? "1" : String(v)]],
+  );
   const pov = facets.pov > 0 || f.pov;
   const filtered = Object.keys(filters).some((k) => k !== "page" && filters[k as Key] !== undefined);
   return (
@@ -164,6 +179,15 @@ export default async function ShowcaseBrowser({
             </div>
           )}
         </div>
+        <form method="get" action={base} className="showcase-search" role="search">
+          {searchKeep.map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
+          <input type="search" name="q" defaultValue={f.q ?? ""} maxLength={40} placeholder={t("Find a character by name")} aria-label={t("Find a character by name")} />
+          <button type="submit" className="button-ghost small">
+            {t("Find")}
+          </button>
+        </form>
         {(selects.length > 0 || pov) && (
           // On a phone the dropdowns fold under one "Filters" row, open when one is set (the 2026-11-22 audit: they stood
           // between the top of the page and its first picture); a wider screen shows them as before (showcase.css).

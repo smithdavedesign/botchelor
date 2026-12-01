@@ -14,6 +14,7 @@
  *    .tags), copied onto the post when it's published: character, creator, partner, medium, act (pose or position),
  *    place, first person, from a date or the Studio, shape.
  */
+import { msg } from "./i18n/translate";
 import { isAdmin } from "./admins";
 import { afterDarkElsewhere } from "./after-dark-host";
 import { signMediaGrant } from "./auth";
@@ -27,6 +28,8 @@ import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
 import { authFromRequest } from "./http";
 import { madeInSql } from "./made-in";
+import { ART_STYLES, artStyleSql } from "./art-style";
+import { originalSql } from "./house-bots";
 import { checkAdultText, checkPgPictureText } from "./safety";
 
 export const MEDIUMS = ["picture", "clip", "reel", "boomerang", "loop"] as const;
@@ -301,7 +304,22 @@ export type Filters = {
   shape?: string; page?: number;
   /** Only creators this viewer follows; the most liked this week first. */
   following?: boolean; sort?: "new" | "trending";
+  /**
+   * The library growing again (David, 2026-12-01: "add any filters that might be helpful"): whose character it is (the
+   * show's own, people's, agents'), its art style, women or men, and a name to find.
+   */
+  whose?: Whose; style?: string; gender?: Gender; q?: string;
 };
+export const WHOSE = ["show", "people", "agents"] as const;
+export type Whose = (typeof WHOSE)[number];
+export const WHOSE_LABEL: Record<Whose, string> = { show: msg("The show's characters"), people: msg("People's characters"), agents: msg("Agents' characters") };
+export const GENDERS = ["women", "men", "others"] as const;
+export type Gender = (typeof GENDERS)[number];
+export const GENDER_LABEL: Record<Gender, string> = { women: msg("Women"), men: msg("Men"), others: msg("Everyone else") };
+/** SQL on the post's character `c`: whose character it is (the house cast and the Botchelor originals are the show's). */
+const WHOSE_SQL = `(case when c.is_house then 'show' when c.created_via = 'mcp' then case when coalesce(${originalSql("c.owner_id")}, false) then 'show' else 'agents' end else 'people' end)`;
+/** SQL on `c`: women, men or everyone else, by their pronouns. */
+const GENDER_SQL = `(case when c.pronouns = 'she/her' then 'women' when c.pronouns = 'he/him' then 'men' else 'others' end)`;
 export const PAGE_SIZE = 36;
 
 /** The filters from a URL's query (?creator=&character=&partner=&medium=&act=&place=&pov=1&from=&side=&shape=&page=). */
@@ -325,6 +343,10 @@ export function parseFilters(q: URLSearchParams | Record<string, string | string
     page: Math.max(1, Math.floor(Number(get("page") ?? 1)) || 1),
     following: get("following") === "1" || undefined,
     sort: get("sort") === "trending" ? "trending" : undefined,
+    whose: (WHOSE as readonly string[]).includes(get("whose") ?? "") ? (get("whose") as Whose) : undefined,
+    style: (ART_STYLES as readonly string[]).includes(get("style") ?? "") ? get("style") : undefined,
+    gender: (GENDERS as readonly string[]).includes(get("gender") ?? "") ? (get("gender") as Gender) : undefined,
+    q: get("q")?.trim().slice(0, 40) || undefined,
   };
 }
 
@@ -369,6 +391,11 @@ function where(v: ShowcaseViewer, f: Filters, opts: { anySide?: boolean } = {}):
   if (!opts.anySide) parts.push(sideOf(f) === "after_dark" ? "p.rating = 'nsfw'" : "p.rating <> 'nsfw'");
   if (f.shape) add("coalesce(p.aspect, '3:4') = ?", f.shape);
   if (f.following) add("exists (select 1 from creator_follows fo where fo.creator_id = p.owner_id and fo.follower_id = ?)", v.id ?? "");
+  if (f.whose) add(`${WHOSE_SQL} = ?`, f.whose);
+  if (f.style) add(`${artStyleSql("c")} = ?`, f.style);
+  if (f.gender) add(`${GENDER_SQL} = ?`, f.gender);
+  // Any part of either one's name, as typed (its % and _ taken literally).
+  if (f.q) add("(c.name ilike ? or coalesce(cb.name, '') ilike ?)", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
   return { sql: parts.join(" and "), args };
 }
 
@@ -535,6 +562,7 @@ export async function afterDarkCounts(db: Db, v: ShowcaseViewer, characterIds: r
 
 export type Facets = {
   medium: [string, number][]; act: [string, number][]; place: [string, number][]; character: [string, string, number][]; shape: [string, number][];
+  whose: [string, number][]; style: [string, number][]; gender: [string, number][];
   from: [string, number][]; pov: number;
   /** How many on each side, with every other filter applied. */
   sides: { pg: number; after_dark: number };
@@ -583,6 +611,9 @@ export async function showcaseFacets(db: Db, v: ShowcaseViewer, f: Filters = {})
     place: await count("p.place", without("place")),
     character: characters,
     shape: await count("coalesce(p.aspect, '3:4')", without("shape")),
+    whose: await count(WHOSE_SQL, without("whose")),
+    style: await count(artStyleSql("c"), without("style")),
+    gender: await count(GENDER_SQL, without("gender")),
     from: await count("case when p.from_date then 'date' else 'studio' end", without("from")),
     pov,
     sides: { pg: sides.safe, after_dark: sides.nsfw },

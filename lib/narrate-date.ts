@@ -6,8 +6,10 @@
 import type { Character } from "./character";
 import type { Turn } from "./conversation";
 import { frontierConfigured, getDirectorModel, getFrontierModel, type Model, type Usage } from "./model";
-import { narrate, type NarrateLine, type Narration } from "./narration";
+import { NARRATE_BATCH, narrate, type NarrateLine, type Narration } from "./narration";
 import { shortName } from "./names";
+import { summarizeUsage, type DateUsage } from "./pricing";
+import { soft } from "./soft";
 import { venueName } from "./venues";
 
 /** Sent with every narrator call on the frontier: prose needs no thinking, which bills (and counts) as output. */
@@ -47,6 +49,8 @@ export async function narrateDate(
   characters: readonly [Pick<Character, "name" | "persona" | "age">, Pick<Character, "name" | "persona" | "age">],
   venue: string | null | undefined,
   onUsage?: (u: Usage) => void,
+  /** The lines' private thoughts are shown beside them (a 💭 each): the prose stays outside their heads. */
+  opts: { outside?: boolean } = {},
 ): Promise<{ turns: Turn[]; narration: Narration }> {
   const names = { a: shortName(characters[0].name), b: shortName(characters[1].name) };
   const narration = await narrate(
@@ -59,8 +63,48 @@ export async function narrateDate(
       ],
       place: placeOf(venue),
       lines: turns.map((t) => turnToNarrate(t, names)),
+      ...(opts.outside ? { outside: true } : {}),
     },
     onUsage ? { onUsage } : {},
   );
   return { turns: turns.map((t, i) => (narration.beats[i] ? { ...t, beat: narration.beats[i]! } : t)), narration };
+}
+
+/** What narrating a date did, kept beside it (episodes.generated_with.narration; docs/writing-styles.md reads it). */
+export type NarrationRecord =
+  | { beats: number; of: number; held: number; worn: number; failed: boolean; ms: number; usage: DateUsage; models: string[] }
+  | { failed: true; of: number };
+
+/**
+ * A finished date's lines narrated before it's saved, with the record of what it did and cost: the turns with their
+ * beats, or the turns as they were when the narrator failed outright (never throws: a date always saves). `label`
+ * names the caller in the run log. The models that wrote the prose are kept apart from the lines' own writers.
+ */
+export async function narrateForSave(
+  narrator: Model,
+  turns: readonly Turn[],
+  characters: readonly [Pick<Character, "name" | "persona" | "age">, Pick<Character, "name" | "persona" | "age">],
+  venue: string | null | undefined,
+  label: string,
+  opts: { outside?: boolean } = {},
+): Promise<{ turns: Turn[]; record: NarrationRecord }> {
+  const used: Usage[] = [];
+  const t0 = Date.now();
+  const narratedBy = new Set<string>();
+  const recording: Model = { complete: (m, o) => narrator.complete(m, { ...o, onModel: (id) => (narratedBy.add(id), o?.onModel?.(id)) }) };
+  const done = await narrateDate(recording, turns, characters, venue, (u) => void used.push(u), opts).catch(soft(label, null));
+  if (!done) return { turns: [...turns], record: { failed: true, of: turns.length } };
+  return {
+    turns: done.turns,
+    record: {
+      beats: done.narration.beats.filter(Boolean).length,
+      of: turns.length,
+      held: done.narration.held,
+      worn: done.narration.worn,
+      failed: done.narration.failed,
+      ms: Date.now() - t0,
+      usage: summarizeUsage(used, Math.ceil(turns.length / NARRATE_BATCH)),
+      models: [...narratedBy],
+    },
+  };
 }

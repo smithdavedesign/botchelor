@@ -30,8 +30,54 @@ And **stories**: a finished show date, or an After Dark chapter, told again as p
 | Companion scenes | Same picker as show dates | A scene reply is **written as prose in one call** (story mode, since 2026-11-17: [companions.md](companions.md), "Story mode"). Texting and calls aren't, and the voice reads only what's said out loud. |
 | After Dark scenes | /after-dark/account, "Writing style" | Every step's new lines get prose. The theater and the 📖 Reader show it. |
 | Stories | The date page ("📖 Read it as a story") and the After Dark 📖 Reader | One call tells the whole date or chapter as prose. |
+| Marquee dates (the Sunday premiere: pilot, weekly, finale) | None: narrated for everyone, `MARQUEE_NARRATION` | The date's lines get prose before it's saved, and its story is written and kept. "Marquee dates" below. |
 
-Not narrated: step-in dates (a person plays one side), agents' own dates over MCP, house rooms and evals.
+Not narrated: step-in dates (a person plays one side), agents' own dates over MCP, house rooms other than a marquee date's, and evals.
+
+## Marquee dates (2026-11-30)
+
+The show's big night is narrated for everyone who watches it, from the 2026-12-06 premiere on (David, 2026-11-30: "bring
+After Dark's subtext narrator onto the show's marquee dates"). A marquee date is one the show builds as an appointment
+for everyone at once: every **Sunday premiere** (`lib/sunday-premiere.ts`): the pilot ("Meet the lead"), each weekly
+last-chance date, and the finale's (the season's last Sunday). Nothing else in the code is a headline date: the lobby's
+house rooms, the weekly reveal's and a situation's rooms are everyday rooms, and a creator's own scheduled premiere
+already has its creator's style.
+
+- **The pass.** `lib/watch.ts` `createTemplateParty` with `marquee: true` (`lib/sunday-premiere.ts` asks for it): after
+  the take that airs is chosen (the showcase retake included), `lib/narrate-date.ts` `narrateForSave` narrates its
+  lines with the same shared narrator as a booked narrated date (`narrate`, the PG rule, the narrator's guard), before
+  the date is saved. Then `lib/stories.ts` `houseStory` tells it as a story, kept for everyone.
+- **Outside their heads.** A show date's lines carry their private thoughts (a 💭 each, `lib/inner-life.ts`), so the
+  marquee narrator is told to stay outside their heads (`narrate`'s `outside`, `CLOSE_ON_OUTSIDE` in
+  `lib/narration.ts`): the prose is the subtext between the lines (a pause before an answer, where the eyes go), never a
+  thought said twice. The rest of the prompt is the same prompt. A narrated date someone books keeps the flicker of
+  thought it always had.
+- **Never fails the date.** A narrator that's down, a beat that fails a check, a story that doesn't come: the line is a
+  script line, the date has no story, and it airs on time. What happened is on `generated_with.narration` (`failed`,
+  `held`, the usage), beside `generated_with.marquee: true`.
+- **Where it shows.** Everywhere the date's lines show, since the prose is stored on each line (`beat`): the watch
+  room's thread under the stage and in its side panel while it plays live (`app/ChatThread.tsx`), the date page's
+  theater and its line-by-line read once it airs, and its story ("📖 Read it as a story") on the date page, free for
+  everyone who can see the lines. The stage itself plays the spoken line, as it always has.
+- **The model and the budget.** The frontier with its thinking off (`showNarrator`) when the date had a paid slot of
+  the daily cap (`lib/limits.ts` `claimPaidDate`, which the premiere's date takes anyway; no second slot is taken),
+  else the free director. Measured on narrated show dates in production (Claude Haiku 5.5, 2026-11-17 → 11-29): 5–28
+  lines, 1–4 calls, about 0.2¢ for 28 lines. A premiere's date runs 12–30 lines, so its narration is about 0.1–0.2¢ and
+  its story about as much: **under half a cent a premiere**, five or six premieres a month, about 2¢ a month. Nothing
+  here touches Venice (`lib/venice-meter.ts` meters pictures and voices only); the frontier key's cap is at OpenRouter.
+- **The switch.** `MARQUEE_NARRATION` (the show's app; on unless `0`): `0` builds the next premiere as script lines
+  with no story, without a deploy. `WRITING_STYLES=0` stops it too.
+
+## A taste in a companion's scenes (2026-11-30)
+
+Narrated companion scenes are the Companion Plan's. Without the plan, someone gets a taste: their first
+`COMPANION_NARRATED_TASTE` scene replies a UTC day (3 by default) are told as prose, then the scene goes on as script
+lines until tomorrow (`lib/narrated-taste.ts`). It's the show's own story mode, word for word (the PG scene prompt, the
+show's line checks, the narrator's PG guard): nothing of After Dark's is read, and the taste adds no model call (a told
+reply is the one call a script reply would have been, a few hundred tokens longer). The line under the box says how
+many are left today and, for an account, links the plan. A plan member or an admin has the style itself and picks it;
+one who picked script stays on script. Off with `COMPANION_NARRATED_TASTE=0`, with `WRITING_STYLES` set to `admins` or
+`0`, and with `COMPANION_STORY_MODE=0`.
 
 ## How it works
 
@@ -128,6 +174,8 @@ select created_at, flags->'narration' from adult_steps where flags ? 'narration'
 
 - **`WRITING_STYLES`** (env, both apps): unset or `members` is the plan's members and admins on the show; `admins` is admins only; `0` turns Narrated and new stories off everywhere (kept stories still read). See `docs/hosting.md`.
 - **`COMPANION_STORY_MODE`** (env, the show's app; on unless `0`): `0` puts every companion scene reply back to the script, whatever the person's style.
+- **`MARQUEE_NARRATION`** (env, the show's app; on unless `0`): the Sunday premiere's dates narrated for everyone, with their story. "Marquee dates" above.
+- **`COMPANION_NARRATED_TASTE`** (env, the show's app; a whole number, default 3, `0` for none): the told scene replies a day someone without the plan gets. "A taste in a companion's scenes" above.
 - **After Dark's "narrated" rollout switch** (`lib/adult/rollout.ts`, Settings → Rollout): `admins` until flipped to `everyone`.
 - `stylesOpen` in `lib/writing-style.ts` is the one gate the show's pickers, routes and jobs ask; `adultNarratedOpen` in `lib/adult/narrate-scene.ts` is After Dark's. The show never imports After Dark's code, so each side has its own style route (`/api/writing-style`, `/api/admin/after-dark/writing-style`).
 
@@ -136,7 +184,8 @@ select created_at, flags->'narration' from adult_steps where flags ? 'narration'
 - `lib/narration.ts`: styles, the beat and story prompts, parsing, checks and the guard; story mode's craft, parsing and guard.
 - `lib/story-reply.ts`: a stored story reply read back (paragraphs, quoted speech, runs). Client-safe.
 - `lib/writing-style.ts`: per-person styles (the `writing_prefs` table), the gate and the prices.
-- `lib/narrate-date.ts`, `lib/adult/narrate-scene.ts`: each surface's pass.
+- `lib/narrate-date.ts`, `lib/adult/narrate-scene.ts`: each surface's pass (`narrateForSave`: a show date's, booked or marquee).
+- `lib/marquee-narration-switch.ts`, `lib/narrated-taste.ts`: the marquee dates' switch and the companion's taste.
 - `lib/stories.ts`, `app/api/episodes/[id]/story`, `app/api/admin/after-dark/story`: stories (the `stories` table).
 - `app/ChatThread.tsx` (`.chat-beat`), `app/after-dark/[a]/[b]/Reader.tsx`, `app/companion/[id]/CompanionChat.tsx`: where the prose shows.
 - `app/WritingStylePicker.tsx`, `app/StoryButton.tsx`, `app/api/writing-style`.

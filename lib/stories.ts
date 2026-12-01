@@ -13,6 +13,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { refundBoughtTokens, spendBoughtTokens } from "./allowance";
+import type { Turn } from "./conversation";
 import type { Db } from "./db";
 import { getEpisodeView } from "./game";
 import type { Model, Usage } from "./model";
@@ -99,6 +100,38 @@ export async function episodeStory(db: Db, episodeId: string, viewer: string, op
   }
   const u = summarizeUsage(used, 1);
   return { ok: true, story: await keep(db, "episode", episodeId, null, told.story, u.models[0] ?? null, u.cost_usd), made: true };
+}
+
+/**
+ * A marquee date's story (lib/watch.ts createTemplateParty, the Sunday premiere's), written once as the date is built
+ * and kept for everyone: the date is the show's own, so nobody has to make it, and it reads free like any kept story
+ * once the date's lines are out (the episode page shows it only then). Best effort: false when it didn't come, and the
+ * date is the same date without it. Never while WRITING_STYLES is off.
+ */
+export async function houseStory(
+  db: Db,
+  episodeId: string,
+  input: { names: { a: string; b: string }; venue: string | null; setting: string | null; turns: readonly Turn[] },
+  model: Model,
+): Promise<boolean> {
+  if (stylesAudience() === "off" || !input.turns.length) return false;
+  const names = { a: shortName(input.names.a), b: shortName(input.names.b) };
+  const used: Usage[] = [];
+  const told = await tellStory(
+    model,
+    {
+      rating: "pg",
+      people: [{ name: names.a }, { name: names.b }],
+      place: input.venue ? safeVenue(input.venue) : null,
+      context: input.setting,
+      lines: input.turns.map((t) => turnToNarrate(t, names)),
+    },
+    { onUsage: (u) => void used.push(u) },
+  );
+  if (!told.ok) return false;
+  const u = summarizeUsage(used, 1);
+  await keep(db, "episode", episodeId, null, told.story, u.models[0] ?? null, u.cost_usd);
+  return true;
 }
 
 function safeVenue(v: string): string {

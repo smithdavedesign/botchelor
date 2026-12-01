@@ -32,6 +32,8 @@ import {
   thinksForThePerson,
   WORN_RULE,
 } from "@/lib/narration";
+import { NARRATED_TASTE_PER_DAY } from "@/lib/marquee-narration-switch";
+import { narratedTaste, sceneTold, toldToday } from "@/lib/narrated-taste";
 import { grantPlan } from "@/lib/paid-plans";
 import { setVoiceFetchForTests } from "@/lib/voice";
 import { setStyle } from "@/lib/writing-style";
@@ -241,6 +243,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   setCompanionModelForTests(null);
   setVoiceFetchForTests(null);
   vi.restoreAllMocks();
@@ -259,7 +262,8 @@ const person = async (kind: "admin" | "member" | "plain") => {
   return { id, cookie: `${signedInCookie(id)}; bz_adult=1` };
 };
 const open = async (cookie: string) => ((await (await openRoute(req("/api/companion", { character_id: CAST.id }, cookie))).json()) as Any).thread_id as string;
-const act = async (cookie: string, id: string, body: Record<string, unknown>) => {
+const act = async (cookie: string, id: string, body: Record<string, unknown>) => actOn(cookie, id, body);
+const actOn = async (cookie: string, id: string, body: Record<string, unknown>) => {
   const res = await actRoute(req(`/api/companion/${id}`, body, cookie), ctx(id));
   return { status: res.status, body: (await res.json()) as Any };
 };
@@ -307,7 +311,9 @@ describe("story mode in a companion scene", () => {
     expect(texted.body.view.messages.at(-1).form ?? null).toBeNull();
     expect(calls.at(-1)!.kind).toBe("text");
 
-    // Someone the style isn't open to (their stored pick doesn't count): the script line with what they do.
+    // Someone the style isn't open to (their stored pick doesn't count), past today's taste (none here): the script line
+    // with what they do.
+    vi.stubEnv("COMPANION_NARRATED_TASTE", "0");
     const other = await person("plain");
     const theirs = await open(other.cookie);
     const r = await act(other.cookie, theirs, { action: "scene", place: PLACE });
@@ -321,6 +327,52 @@ describe("story mode in a companion scene", () => {
     await act(admin.cookie, mine, { action: "scene", place: PLACE });
     expect(calls.at(-1)!.kind).toBe("script");
     expect((await rows(mine)).at(-1)).toMatchObject({ form: null, action: "leans on the railing" });
+  });
+
+  it("without the plan, a taste: the first few scene replies a UTC day are told, then script lines until tomorrow; the line under the box says so", async () => {
+    // The clock pinned, and moved a minute before each step so the thread's lines keep their order.
+    let clock = Date.parse("2026-12-02T09:00:00Z");
+    vi.useFakeTimers({ now: clock, toFake: ["Date"] });
+    expect(NARRATED_TASTE_PER_DAY).toBe(3);
+    const me = await person("plain");
+    const id = await open(me.cookie);
+    const act = (cookie: string, thread: string, body: Record<string, unknown>) => (vi.setSystemTime((clock += 60_000)), actOn(cookie, thread, body));
+    // Texting: no taste is spent and none is shown.
+    const texted = await act(me.cookie, id, { action: "send", text: "Hi there." });
+    expect(texted.body.view.narrated_taste).toBeUndefined();
+    expect(texted.body.view.messages.at(-1).form ?? null).toBeNull();
+    const first = await act(me.cookie, id, { action: "scene", place: PLACE });
+    expect(first.body.view.messages.at(-1)).toMatchObject({ role: "character", form: "story" });
+    expect(first.body.view.narrated_taste).toEqual({ left: 2, per_day: 3 });
+    // The show's own story mode, word for word: the PG scene prompt, nothing of After Dark's.
+    const system = calls.at(-1)!.messages[0].content;
+    expect(system).toContain(STORY_MODE_ANSWER);
+    expect(system).toContain("Keep it PG, like the show");
+    expect(system).not.toContain("adults-only");
+    for (const text of ["And then?", "Go on."]) expect((await act(me.cookie, id, { action: "send", text })).body.view.messages.at(-1).form).toBe("story");
+    expect(await toldToday(t.db, me.id)).toBe(3);
+    // Spent: the scene goes on as script lines, and the line under the box says when it's back.
+    const after = await act(me.cookie, id, { action: "send", text: "What now?" });
+    expect(after.body.view.messages.at(-1)).toMatchObject({ role: "character", action: "leans on the railing" });
+    expect(after.body.view.messages.at(-1).form ?? null).toBeNull();
+    expect(calls.at(-1)!.kind).toBe("script");
+    expect(after.body.view.narrated_taste).toEqual({ left: 0, per_day: 3 });
+    // The next UTC day it's back.
+    clock = Date.parse("2026-12-03T00:05:00Z");
+    vi.setSystemTime(clock);
+    expect(await narratedTaste(t.db, me.id)).toEqual({ left: 3, per_day: 3 });
+    expect((await act(me.cookie, id, { action: "send", text: "Morning." })).body.view.messages.at(-1).form).toBe("story");
+    // A member has the real thing: no taste counted or shown. Nobody gets one while it's 0, or with WRITING_STYLES admins-only or off.
+    const member = await person("member");
+    expect(await narratedTaste(t.db, member.id)).toBeNull();
+    expect(await narratedTaste(t.db, me.id, new Date(), { COMPANION_NARRATED_TASTE: "0" })).toBeNull();
+    expect(await narratedTaste(t.db, me.id, new Date(), { WRITING_STYLES: "admins" })).toBeNull();
+    expect(await sceneTold(t.db, me.id, new Date(), { WRITING_STYLES: "0" })).toBe(false);
+    expect(await sceneTold(t.db, me.id, new Date(), {})).toBe(true);
+    // A member who picked script stays on script.
+    await setStyle(t.db, member.id, "show", "script");
+    expect(await sceneTold(t.db, member.id)).toBe(false);
+    vi.useRealTimers();
   });
 
   it("is checked like a script reply first, then by the guard; a draw that can't be used is drawn once more", async () => {

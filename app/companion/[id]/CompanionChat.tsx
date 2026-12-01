@@ -1558,6 +1558,25 @@ export default function CompanionChat({
                   )}
                 </>
               )}
+              {/* A taste of Narrated (lib/narrated-taste.ts): the first few scene replies a day told as prose without the plan. */}
+              {!forNextTime && view.scene && view.narrated_taste && (
+                <span className="companion-taste">
+                  {" · ✍️\u00a0"}
+                  {view.narrated_taste.left === 0
+                    ? t("Narrated again tomorrow")
+                    : view.narrated_taste.left === 1
+                      ? t("1 narrated reply left today")
+                      : t("{n} narrated replies left today", { n: view.narrated_taste.left })}
+                  {!allowance.guest && allowance.on_sale && (
+                    <>
+                      {" · "}
+                      <Link href="/companion/plan" data-track="companion-taste-plan">
+                        {t("Every scene narrated with the plan")}
+                      </Link>
+                    </>
+                  )}
+                </span>
+              )}
             </span>
             <button type="submit" className="button" disabled={busy || !draft.trim() || overBy > 0} data-track={forNextTime ? "companion-next-time-send" : "companion-send"}>
               {forNextTime ? t("Leave the note") : editing ? t("Send again") : view.scene ? t("Say it") : t("Send")}

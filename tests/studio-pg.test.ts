@@ -5,7 +5,7 @@ import { setModerationFetchForTests } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { claimAdmin } from "@/lib/admins";
 import { planPgShoot, pgShootPrompt, PG_GROUPS } from "@/lib/studio/pg-catalog";
-import { setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
+import { pgShowCast, setPgStudioFetchForTests, setPgStudioPausesForTests } from "@/lib/studio/pg";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { api, BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
@@ -86,10 +86,35 @@ describe("who may open it", () => {
     expect((await state(me.id, me.cookie)).status).toBe(200);
     const other = await owner();
     expect((await state(me.id, other.cookie)).status).toBe(404);
-    expect((await state(HOUSE_CHARACTERS[0].id, me.cookie)).status).toBe(404);
     await claimAdmin(t.db, other.uid);
     const house = await (await state(HOUSE_CHARACTERS[0].id, other.cookie)).json();
-    expect(house).toMatchObject({ character: { id: HOUSE_CHARACTERS[0].id, face: true, private: false }, free: true, admin: true });
+    expect(house).toMatchObject({ character: { id: HOUSE_CHARACTERS[0].id, face: true, private: false, own: false }, free: true, admin: true });
+  });
+
+  it("is open to everyone signed in for the show's own, the house cast and the originals, never another creator's (David, 2026-12-01)", async () => {
+    const me = await owner();
+    expect((await (await state(me.id, me.cookie)).json()).character).toMatchObject({ own: true });
+    // The house cast: theirs to shoot, but its profile, Photos and texts aren't (no partners to send to).
+    const house = await (await state(HOUSE_CHARACTERS[0].id, me.cookie)).json();
+    expect(house).toMatchObject({ character: { id: HOUSE_CHARACTERS[0].id, own: false }, admin: false, partners: [] });
+    // A Botchelor original: made by the show's cast script, its agent linked to an admin.
+    const original = await owner();
+    await t.db.query(`update characters set created_via = 'mcp' where id = $1`, [original.id]);
+    await t.db.query(`insert into mcp_sessions (id, agent_id, client_name) values ($1, $2, 'botchelor-cast')`, [`s-${original.id}`, original.uid]);
+    await claimAdmin(t.db, `admin-${original.id}`);
+    await t.db.query(`insert into agent_links (agent_id, user_id) values ($1, $2)`, [original.uid, `admin-${original.id}`]);
+    expect((await (await state(original.id, me.cookie)).json()).character).toMatchObject({ id: original.id, own: false });
+    expect((await pgShowCast(t.db)).find((c) => c.id === original.id)).toMatchObject({ group: "originals" });
+    expect((await pgShowCast(t.db)).find((c) => c.id === HOUSE_CHARACTERS[0].id)).toMatchObject({ group: "cast", house: true });
+    // Another agent's character, and another person's: not theirs, not the show's.
+    const outside = await owner();
+    await t.db.query(`update characters set created_via = 'mcp' where id = $1`, [outside.id]);
+    await t.db.query(`insert into mcp_sessions (id, agent_id, client_name) values ($1, $2, 'claude-code')`, [`s-${outside.id}`, outside.uid]);
+    expect((await state(outside.id, me.cookie)).status).toBe(404);
+    expect((await state((await owner()).id, me.cookie)).status).toBe(404);
+    // An original made private is out of everyone's Studio but the owner's.
+    await t.db.query(`update characters set visibility = 'private' where id = $1`, [original.id]);
+    expect((await state(original.id, me.cookie)).status).toBe(404);
   });
 
   it("says when the character is private, so the page offers no Publish for its pictures", async () => {

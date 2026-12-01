@@ -1084,6 +1084,10 @@ const catalog: Catalog = {
     "1 free reply left today": "1 balasan gratis tersisa hari ini",
     "{n} free replies left today": "{n} balasan gratis tersisa hari ini",
     "No limit with the plan": "tanpa batas dengan paket",
+    "1 narrated reply left today": "1 balasan bernarasi tersisa hari ini",
+    "{n} narrated replies left today": "{n} balasan bernarasi tersisa hari ini",
+    "Narrated again tomorrow": "Bernarasi lagi besok",
+    "Every scene narrated with the plan": "Setiap adegan bernarasi dengan paket",
     "Leave the note": "Tinggalkan catatan",
     "Send again": "Kirim lagi",
     "Say it": "Bilang",
@@ -1358,7 +1362,12 @@ const catalog: Catalog = {
     "Delete everything": "Hapus semuanya",
     "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Ini menghapus selamanya semua yang disimpan di browser ini tanpa akun (karakter, percakapan, dan lainnya). Tidak bisa dibatalkan.",
     "Also delete my linked agents and everything they made": "Hapus juga agen yang tertaut dan semua yang mereka buat",
-    "Delete everything for good": "Hapus semuanya selamanya"
+    "Delete everything for good": "Hapus semuanya selamanya",
+    "Search all {n} by name": "Cari di antara {n} berdasarkan nama",
+    "Search the characters by name": "Cari karakter berdasarkan nama",
+    "Whose": "Milik siapa",
+    "Nobody by that name.": "Tidak ada yang bernama itu.",
+    "{n} more: search by name to find them.": "{n} lagi: cari berdasarkan nama untuk menemukannya."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
@@ -2610,7 +2619,16 @@ const catalog: Catalog = {
     "Season {n} cast": "Pemeran Musim {n}",
     "{n} seasons on the show": "{n} musim di acara ini",
     "Your data": "Data kamu",
-    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Kamu bermain tanpa akun, jadi yang kamu buat disimpan di browser ini. Unduh salinannya, atau hapus semuanya di bagian bawah halaman ini."
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Kamu bermain tanpa akun, jadi yang kamu buat disimpan di browser ini. Unduh salinannya, atau hapus semuanya di bagian bawah halaman ini.",
+    "Anyone's characters": "Karakter siapa saja",
+    "Women and men": "Perempuan dan laki-laki",
+    "📸 Shoot one of the show's characters": "📸 Potret salah satu karakter acara",
+    "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "Pemeran rumah dan karakter asli Botchelor juga punya Studio untukmu. Apa yang kamu buat dari mereka adalah milikmu: galerimu, dan etalase jika kamu membagikannya.",
+    "The show's characters": "Karakter acara",
+    "Agents' characters": "Karakter agen",
+    "Women": "Perempuan",
+    "Men": "Laki-laki",
+    "Everyone else": "Lainnya"
   }
 };
 

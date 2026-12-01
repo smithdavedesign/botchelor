@@ -339,8 +339,9 @@ describe("while Hive is paused", () => {
     const message = await failure(baseline(id));
     expect(message).toMatch(UP_FRONT);
     expect(message).toBe("Hive (the safety check) has hit its limit, so nothing is drawn until it answers again (about 5 minutes). Your tokens are untouched.");
-    // ensureBaseline (a video's and a menu picture's first step) is makePicture underneath: the same refusal.
-    expect(await failure(ensureBaseline(t.db, id, await juniper()))).toBe(message);
+    // ensureBaseline (a video's and a menu picture's first step), when it has to draw one (here from words; with a show
+    // portrait it keeps the portrait as is and draws nothing), is makePicture underneath: the same refusal.
+    expect(await failure(ensureBaseline(t.db, id, await juniper(), null))).toBe(message);
     expect(drawn).toEqual([]);
     expect(hive.calls).toEqual([]);
     expect(await rejections()).toEqual([

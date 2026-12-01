@@ -11,9 +11,7 @@
  * hook and the cron from double-running the same job.
  */
 import { releaseEpisode, type Reservation } from "./allowance";
-import { narrateDate, showNarrator } from "./narrate-date";
-import { NARRATE_BATCH } from "./narration";
-import { summarizeUsage } from "./pricing";
+import { narrateForSave, showNarrator, type NarrationRecord } from "./narrate-date";
 import { track, trackDateQuality } from "./analytics";
 import { trackEpisodeCostKept, trackKept } from "./ops-log";
 import { ConversationError } from "./conversation";
@@ -51,7 +49,7 @@ async function sideSettings(
 import { decideTraced, type CharacterSheet } from "./engine";
 import { DEFAULT_FORMAT, format as showFormat, formatContextOf } from "./formats";
 import { claimPaidDate } from "./limits";
-import { frontierConfigured, getDirectorModel, getFrontierModel, getModel, roleReasoning, type Usage } from "./model";
+import { frontierConfigured, getDirectorModel, getFrontierModel, getModel, roleReasoning } from "./model";
 import { buildKeyForSide } from "./keys";
 import { isTalkLevel, talkFor, type TalkLevel } from "./talk";
 import { soulText } from "./souls";
@@ -409,31 +407,15 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
     // The narrated style (lib/narration.ts): the finished lines wrapped in prose on the show's director model, before the
     // date is saved. Never on a partial date (the backfill finishes it as script), and never fails the date: a line
     // whose prose didn't come stays a script line. What it cost is kept beside the date's own usage.
-    let narration: Record<string, unknown> | null = null;
+    let narration: NarrationRecord | null = null;
     if (row.setup?.style === "narrated" && !partial && kept.length) {
-      const used: Usage[] = [];
-      const n0 = Date.now();
       // A few more calls before the date is saved: the lease covers them.
       void renewLease(db, episodeId, row.attempts, AFTER_OUTCOME_LEASE_SECONDS).catch(soft("date job: renew lease"));
       // The show's narrator (lib/narrate-date.ts): the frontier with its thinking off when this date ran on it, else the director.
       // Which models wrote the prose (generated_with.narration.models): the lines' own writers are in turn_meta.
-      const narrator = frontier ? showNarrator() : models.director;
-      const narratedBy = new Set<string>();
-      const recordingNarrator: typeof narrator = { complete: (m, o) => narrator.complete(m, { ...o, onModel: (id) => (narratedBy.add(id), o?.onModel?.(id)) }) };
-      const done = await narrateDate(recordingNarrator, kept, built.characters, built.setup.venue, (u) => void used.push(u)).catch(soft("date job: narration", null));
-      if (done) {
-        kept = done.turns;
-        narration = {
-          beats: done.narration.beats.filter(Boolean).length,
-          of: kept.length,
-          held: done.narration.held,
-          worn: done.narration.worn,
-          failed: done.narration.failed,
-          ms: Date.now() - n0,
-          usage: summarizeUsage(used, Math.ceil(kept.length / NARRATE_BATCH)),
-          models: [...narratedBy],
-        };
-      } else narration = { failed: true, of: kept.length };
+      const done = await narrateForSave(frontier ? showNarrator() : models.director, kept, built.characters, built.setup.venue, "date job: narration");
+      kept = done.turns;
+      narration = done.record;
     }
     // The stored lines' (empty when nothing came out, like the transcript; a backfill fills both later).
     const turnMeta = metaOf(kept, new Date().toISOString());

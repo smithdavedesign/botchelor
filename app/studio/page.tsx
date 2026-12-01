@@ -12,10 +12,12 @@ import { listMyDatingProfiles } from "@/lib/dating";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
 import { siteUrl } from "@/lib/site";
-import { pgState } from "@/lib/studio/pg";
+import { pgShowCast, pgState } from "@/lib/studio/pg";
 import { shortName } from "@/lib/names";
 import { shared } from "@/lib/shared-cache";
+import { soft } from "@/lib/soft";
 import { sameCharacterProof } from "@/lib/showcase";
+import ShowCastPicker from "./ShowCastPicker";
 import StudioTabs from "./StudioTabs";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +31,9 @@ type Props = { searchParams?: Promise<{ character?: string | string[] }> };
  * they were working with (the header's face, lib/current-character.ts), else their newest. Someone with several
  * switches with the header's face, or its name in the heading, which opens that picker.
  *
- * The Studio's own rule decides who may use it (pgState: signed in, their own character; an admin also the house
- * cast, by its address). Anyone else gets the way in: sign in, or make a character.
+ * The Studio's own rule decides who may use it (pgState: signed in, their own character, or one of the show's own:
+ * the house cast and the Botchelor originals, picked under the Studio (ShowCastPicker) or by address). Anyone else gets
+ * the way in: sign in, or make a character.
  */
 export default async function MyStudioPage({ searchParams }: Props = {}) {
   const sp = (await searchParams) ?? {};
@@ -40,9 +43,12 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   const db = await getDb();
   const mine = auth ? await listMyDatingProfiles(db, auth.userId).catch(() => []) : [];
   const picked = pickCharacter(mine, asked, rememberedCharacter(store));
-  // An admin's way to a house character's Studio is its address: it isn't one of "mine", so it has no face in the row.
-  const id = mine.some((c) => c.id === asked) ? asked : (picked?.id ?? asked);
+  // One of the show's own (or, for an admin, the house cast) is opened by its address: it isn't one of "mine", so it has
+  // no face in the row. Asked for nobody: theirs.
+  const id = asked ?? picked?.id ?? null;
   const r = id && auth?.authenticated ? await pgState(db, auth.userId, id, siteUrl(process.env)) : null;
+  // The show's own characters, for anyone signed in (a few seconds' shared copy: the same list for everyone).
+  const showCast = auth?.authenticated ? await shared("studio:show-cast", () => pgShowCast(db)).catch(soft("studio: show cast", [])) : [];
   // For someone with no character yet: one public character in several scenes, from the Gallery (lib/showcase.ts).
   const proof = !r?.ok && mine.length === 0 ? await shared("studio:proof", () => sameCharacterProof(db)).catch(() => null) : null;
 
@@ -95,6 +101,8 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
             <p>{r?.message ?? "The Studio isn't open for this character."}</p>
           )}
         </section>
+        {/* Signed in with nothing of their own open here: the show's own are. */}
+        <ShowCastPicker cast={showCast} open />
       </article>
     );
   }
@@ -120,6 +128,7 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
       </p>
       {/* Keyed by the character, so picking another starts its own Studio rather than keeping the last one's picks. */}
       <PgStudio key={c.id} initial={r.state} />
+      <ShowCastPicker cast={showCast} current={c.id} open={!c.own} />
       {adDoor && (
         <section className="card pg-studio-ad-door" data-ad-studio-door={adDoor.state} aria-labelledby="pg-studio-ad-door">
           <h2 id="pg-studio-ad-door">

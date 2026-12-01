@@ -82,3 +82,6 @@ export function personLikeName(name: string): boolean {
   if (NOT_A_GIVEN_NAME.has(words[0].toLowerCase().replace(/[.,]+$/, ""))) return false;
   return words.every((w) => /^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w));
 }
+
+/** A name as it's searched: lower case, accents off ("Inès" is found by "ines"). */
+export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();

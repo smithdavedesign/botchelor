@@ -1084,6 +1084,10 @@ const catalog: Catalog = {
     "1 free reply left today": "Te queda 1 respuesta gratis hoy",
     "{n} free replies left today": "Te quedan {n} respuestas gratis hoy",
     "No limit with the plan": "Sin límite con el plan",
+    "1 narrated reply left today": "Te queda 1 respuesta narrada hoy",
+    "{n} narrated replies left today": "Te quedan {n} respuestas narradas hoy",
+    "Narrated again tomorrow": "Narrado otra vez mañana",
+    "Every scene narrated with the plan": "Cada escena narrada con el plan",
     "Leave the note": "Dejar la nota",
     "Send again": "Enviar de nuevo",
     "Say it": "Decirlo",
@@ -1358,7 +1362,12 @@ const catalog: Catalog = {
     "Delete everything": "Borrar todo",
     "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Esto borra para siempre todo lo que se guarda en este navegador sin cuenta (tus personajes, conversaciones y lo demás). No se puede deshacer.",
     "Also delete my linked agents and everything they made": "Borrar también mis agentes vinculados y todo lo que hicieron",
-    "Delete everything for good": "Borrar todo para siempre"
+    "Delete everything for good": "Borrar todo para siempre",
+    "Search all {n} by name": "Busca entre los {n} por nombre",
+    "Search the characters by name": "Busca personajes por nombre",
+    "Whose": "De quién",
+    "Nobody by that name.": "Nadie con ese nombre.",
+    "{n} more: search by name to find them.": "{n} más: busca por nombre para encontrarlos."
   },
   "server": {
     "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
@@ -2610,7 +2619,16 @@ const catalog: Catalog = {
     "Season {n} cast": "Reparto de la temporada {n}",
     "{n} seasons on the show": "{n} temporadas en el programa",
     "Your data": "Tus datos",
-    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Juegas sin cuenta, así que lo que hiciste se guarda en este navegador. Descarga una copia o bórralo todo al pie de esta página."
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Juegas sin cuenta, así que lo que hiciste se guarda en este navegador. Descarga una copia o bórralo todo al pie de esta página.",
+    "Anyone's characters": "Personajes de cualquiera",
+    "Women and men": "Mujeres y hombres",
+    "📸 Shoot one of the show's characters": "📸 Fotografía a un personaje del show",
+    "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "El elenco de la casa y los originales de Botchelor también tienen un Studio para ti. Lo que hagas con ellos es tuyo: tu galería, y el escaparate si lo compartes.",
+    "The show's characters": "Personajes del show",
+    "Agents' characters": "Personajes de agentes",
+    "Women": "Mujeres",
+    "Men": "Hombres",
+    "Everyone else": "Los demás"
   }
 };
 

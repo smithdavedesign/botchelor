@@ -29,6 +29,9 @@ import { portraitPathSql } from "./assets";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
 import { getDirectorModel, getModel, paidDefaultOn } from "./model";
+import { marqueeNarrationOn } from "./marquee-narration-switch";
+import { soft } from "./soft";
+import { narrateForSave, showNarrator, type NarrationRecord } from "./narrate-date";
 import { generateDate } from "./pipeline";
 import { claimNightPlan, datePlanAtNightOn, lobbyPlanOn, planIfFits } from "./night-plans";
 import { lopsidedEnding, producerSwayOn, recentHouseDates, swayAvoidVenues, swayPick, SWAY_CANDIDATES, type Previewed } from "./casting-sway";
@@ -882,6 +885,12 @@ export type TemplateOpts = {
    * sway previewed the date under it, so the preview is the date). Left out, a fresh id.
    */
   episodeId?: string;
+  /**
+   * createTemplateParty only: a marquee date, the show's big night (the Sunday premiere's: pilot, weekly, finale;
+   * lib/sunday-premiere.ts). While MARQUEE_NARRATION is on its lines are narrated for everyone who watches (between-lines
+   * subtext, never the thoughts its 💭 already shows) and its story is written, both on the date's own model budget.
+   */
+  marquee?: boolean;
 };
 
 /**
@@ -1011,7 +1020,20 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
     transcript_turns: gen.transcript.length,
     usage: gen.usage,
   });
-  const { draft, transcript } = gen;
+  const { draft } = gen;
+  let transcript = gen.transcript;
+  // A marquee date (opts.marquee): the take that airs is narrated before it's saved. On the frontier with its thinking
+  // off when this date had a paid slot (no second slot is claimed), else the free director. The prose stays outside their
+  // heads when the lines carry thoughts (each shows as a 💭). Never fails the date: a line without prose is a script line.
+  const narrateIt = opts.marquee === true && marqueeNarrationOn() && transcript.length > 0;
+  const narrator = narrateIt ? (paid ? showNarrator() : getDirectorModel(process.env, undefined, false)) : null;
+  let narration: NarrationRecord | null = null;
+  if (narrator) {
+    const done = await narrateForSave(narrator, transcript, built.characters, built.setup.venue, "marquee date: narration", { outside: Boolean(gen.inner) });
+    transcript = done.turns;
+    narration = done.record;
+    if ("beats" in narration && narration.beats > 0) built.setup.style = "narrated";
+  }
   // turn_meta (episodes.turn_meta), line for line with the transcript: a template room's lines are all the show's.
   const at = new Date().toISOString();
 
@@ -1042,7 +1064,8 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
       JSON.stringify(built.setup),
       JSON.stringify(transcript),
       // Which plan it played from, like a booked date's (lib/jobs.ts): "producer" | "rules", or "director" with the switch off.
-      JSON.stringify({ ...gen.generatedWith, plan: gen.plan?.source ?? null, turn: gen.plan?.turn?.kind ?? null }),
+      // A marquee date's narration, as a booked narrated date keeps it (docs/writing-styles.md reads its cost there).
+      JSON.stringify({ ...gen.generatedWith, plan: gen.plan?.source ?? null, turn: gen.plan?.turn?.kind ?? null, ...(opts.marquee ? { marquee: true } : {}), ...(narration ? { narration } : {}) }),
       trace ? JSON.stringify(trace) : null,
       JSON.stringify(transcript.map(() => ({ at, by: "show" }))),
       // Living dates: the lines' private thoughts, shown once the room airs it (lib/inner-life.ts).
@@ -1054,6 +1077,12 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   if (gen.afterglowError) console.warn("[watch] morning-after texts cut short for", episodeId, `(kept ${gen.afterglow.length}):`, failureReason(gen.afterglowError));
   if (gen.slips.length) await recordSlips(db, episodeId, gen.slips).catch(() => {});
   await rememberDate(db, a.id, b.id).catch(() => {});
+  // A marquee date's story, told once from its narrated lines and kept for everyone (lib/stories.ts houseStory): it
+  // reads on the date's page once the lines are out. Best effort; the date is the same date without it.
+  if (narrator) {
+    const { houseStory } = await import("./stories");
+    await houseStory(db, episodeId, { names: { a: a.name, b: b.name }, venue: built.setup.venue, setting: draft.setting || null, turns: transcript }, narrator).catch(soft("marquee date: story", false));
+  }
   // M14: learned memory is recomputed when the room airs the date (below), not now — a template date is
   // unrevealed until its clock reaches the decision, and its arc is public, so counting it early would spoil.
 
