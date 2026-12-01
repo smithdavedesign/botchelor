@@ -88,6 +88,35 @@ export async function countUse(db: Db, ownerId: string, kind: UsageKind, now: Da
 }
 
 /**
+ * Takes `n` of a kind from this month's cap, if they fit: `{ month }` (to give them back to, giveBackUse) or the
+ * sentence a full cap says. overCap then countUse checks first and counts later, so requests that land together all see
+ * the same count and all get through; this is one statement (as takeIncludedClip), so they can't. Admins are counted and
+ * never capped; a free taste's own allowance (writes, Step in) is checked as overCap does.
+ */
+export async function takeUse(db: Db, ownerId: string, kind: UsageKind, now: Date = new Date(), n = 1): Promise<{ month: string } | { capped: string }> {
+  const month = monthOf(now);
+  if ((await isAdmin(db, ownerId)) || (TASTED.includes(kind) && (await isTasting(db, ownerId)))) {
+    const capped = await overCap(db, ownerId, kind, now);
+    if (capped) return { capped };
+    await countUse(db, ownerId, kind, now, n);
+    return { month };
+  }
+  const cap = `(select cap_${kind} from adult_settings where id = 1)`;
+  const { rows } = await db.query(
+    `insert into adult_usage as u (owner_id, month, ${kind}) select $1, $2, $3::int where $3::int <= ${cap}
+     on conflict (owner_id, month) do update set ${kind} = u.${kind} + $3::int where u.${kind} + $3::int <= ${cap}
+     returning ${kind}`,
+    [ownerId, month, n],
+  );
+  return rows.length ? { month } : { capped: capSentence(await capOf(db, kind), kind) };
+}
+
+/** What takeUse took and didn't use (the picture was refused or never came), given back to its month. Never below zero. */
+export async function giveBackUse(db: Db, ownerId: string, kind: UsageKind, month: string, n = 1): Promise<void> {
+  await db.query(`update adult_usage set ${kind} = greatest(0, ${kind} - $3::int) where owner_id = $1 and month = $2`, [ownerId, month, n]);
+}
+
+/**
  * A subscriber's included clips (#1005; David, 2026-10-30: "a subscription that includes an allowance, tokens for
  * extras"): the first `allowance` clips on demand each calendar month cost no tokens (lib/adult/pricing.ts). Counted in
  * adult_usage.included_clips, apart from the clips cap (which also counts presence loops, talking moments and Studio

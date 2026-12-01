@@ -3,12 +3,20 @@
 // these pass whether or not the code is safe; here a count-then-insert cap lets several extra through at once.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
+import { giveBackUse, monthOf, takeIncludedClip, takeUse } from "@/lib/adult/usage";
+import { spendBoughtTokens } from "@/lib/allowance";
+import { claimPrize } from "@/lib/cast-date";
+import { takeExtra } from "@/lib/companion-extras";
+import { takeReply } from "@/lib/companion-plan";
 import { ensureSchema, pgPoolDb, type Db } from "@/lib/db";
 import { takeTranslation } from "@/lib/language-check";
 import { overLimit } from "@/lib/limits";
 import { earningsOf, recordPayout } from "@/lib/money/earnings";
 import { startTip } from "@/lib/money/tips";
+import { claimPlanEvent } from "@/lib/paid-plans";
+import { claimPaymentEvent } from "@/lib/payment-disputes";
 import { grantOrder } from "@/lib/payments";
+import { seasonCastIds } from "@/lib/season-cast";
 
 const URL = process.env.PG_RACE_URL;
 // Locally the suite skips itself without a database; in CI (GitHub sets CI=true) a missing URL would turn every test
@@ -117,6 +125,106 @@ describe.skipIf(!URL)("races on a real Postgres", () => {
       }
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+
+  // The money and allowance writes that take one in a single statement: however many land at once, they take exactly
+  // what there is, never one more.
+  const n = async (sql: string, params: unknown[]) => (await db.query<{ n: number }>(sql, params)).rows[0]?.n ?? 0;
+
+  it("spendBoughtTokens spends exactly the dates bought, never more", async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("buyer");
+      await db.query(
+        `insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes, paid_at) values ($1, $2, 'episode_pack_5', 'episode_pack', 400, 'usd', 'paid', 5, now())`,
+        [fresh("order"), who],
+      );
+      const spent = await together(PARALLEL, () => spendBoughtTokens(db, who, 1));
+      expect(spent.filter(Boolean).length).toBe(5);
+      expect(await n(`select used as n from pack_episode_usage where user_id = $1`, [who])).toBe(5);
+    }
+  });
+
+  it("takeIncludedClip takes exactly the month's included clips", async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("clips");
+      const took = await together(PARALLEL, () => takeIncludedClip(db, who, 3));
+      expect(took.filter(Boolean).length).toBe(3);
+      expect(await n(`select included_clips as n from adult_usage where owner_id = $1`, [who])).toBe(3);
+    }
+  });
+
+  it("takeUse holds After Dark's monthly cap: pictures asked for at once take exactly what's left", async () => {
+    await db.query(`insert into adult_settings (id) values (1) on conflict (id) do nothing`);
+    await db.query(`update adult_settings set cap_pictures = 5 where id = 1`);
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("pictures");
+      // Four used already: one left, and sixteen ask for it at once (overCap then countUse let all sixteen through).
+      await db.query(`insert into adult_usage (owner_id, month, pictures) values ($1, $2, 4)`, [who, monthOf()]);
+      const took = await together(PARALLEL, () => takeUse(db, who, "pictures"));
+      const taken = took.filter((t) => "month" in t);
+      expect(taken.length).toBe(1);
+      expect(took.filter((t) => "capped" in t).every((t) => "capped" in t && /this month's 5 pictures/.test(t.capped))).toBe(true);
+      expect(await n(`select pictures as n from adult_usage where owner_id = $1`, [who])).toBe(5);
+      // Given back, the one is there to take again.
+      await giveBackUse(db, who, "pictures", monthOf());
+      const again = await together(PARALLEL, () => takeUse(db, who, "pictures"));
+      expect(again.filter((t) => "month" in t).length).toBe(1);
+    }
+  });
+
+  it("claimPaymentEvent and claimPlanEvent apply the same Stripe event once, however many deliveries land together", async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const payment = fresh("evt_pay");
+      const pay = await together(PARALLEL, () => claimPaymentEvent(db, payment, "charge.refunded"));
+      expect(pay.filter((x) => x === "fresh").length).toBe(1);
+      expect(pay.filter((x) => x === "fresh" || x === "in_progress").length).toBe(PARALLEL);
+      const plan = fresh("evt_plan");
+      const plans = await together(PARALLEL, () => claimPlanEvent(db, plan, "invoice.paid"));
+      expect(plans.filter((x) => x === "fresh").length).toBe(1);
+      expect(plans.filter((x) => x === "fresh" || x === "in_progress").length).toBe(PARALLEL);
+      // Once applied, a late delivery is told it's done.
+      await db.query(`update plan_events set outcome = 'initial' where event_id = $1`, [plan]);
+      expect(await claimPlanEvent(db, plan, "invoice.paid")).toBe("done");
+    }
+  });
+
+  it("claimPrize books one date with a prize, however many taps land together", async () => {
+    const castId = seasonCastIds()[0];
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("winner");
+      await db.query(`insert into cast_date_weeks (week_id, user_id, expires_at) values ($1, $2, now() + interval '7 days')`, [fresh("week"), who]);
+      const claims = await together(PARALLEL, () => claimPrize(db, who, castId));
+      expect(claims.filter((c) => c.ok).length).toBe(1);
+    }
+  });
+
+  it("takeExtra spends exactly the credits there are", async () => {
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("voice");
+      await db.query(`insert into companion_credits (user_id, kind, credits) values ($1, 'voice', 3)`, [who]);
+      const took = await together(PARALLEL, () => takeExtra(db, who, "voice"));
+      expect(took.filter((t) => t.ok && t.source === "credit").length).toBe(3);
+      expect(await n(`select credits as n from companion_credits where user_id = $1 and kind = 'voice'`, [who])).toBe(0);
+    }
+  });
+
+  it("takeReply holds one person to today's free replies, and everyone to the site's", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("talker");
+      const env = { COMPANION_FREE_PER_DAY: "3", COMPANION_FREE_ALL_PER_DAY: "100000000" };
+      const took = await together(PARALLEL, () => takeReply(db, who, new Date(), env));
+      expect(took.filter((t) => t.ok).length).toBe(3);
+      expect(await n(`select replies as n from companion_usage where user_id = $1 and day = $2`, [who, day])).toBe(3);
+    }
+    // The site-wide count: many people at once, each well under their own, with four left for everyone.
+    for (let r = 0; r < ROUNDS; r++) {
+      const before = await n(`select replies as n from companion_usage where user_id = '*free*' and day = $1`, [day]);
+      const env = { COMPANION_FREE_PER_DAY: "1000", COMPANION_FREE_ALL_PER_DAY: String(before + 4) };
+      const took = await together(PARALLEL, (i) => takeReply(db, fresh(`crowd${i}`), new Date(), env));
+      expect(took.filter((t) => t.ok).length).toBe(4);
+      expect(await n(`select replies as n from companion_usage where user_id = '*free*' and day = $1`, [day])).toBe(before + 4);
     }
   });
 });

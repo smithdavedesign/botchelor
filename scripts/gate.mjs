@@ -44,7 +44,8 @@ for (const m of modules) {
 for (const f of changed) for (const [t, src] of sources) if (src.includes(f)) picked.add(t);
 // The ratchets that read the whole tree as text: no import names the change, so the rules above never pick them, and
 // they caused 15 of 40 failed CI jobs in three days (2026-11-25 → 11-28): a dead export, an undocumented switch, a copied
-// helper, each found 10+ minutes later on CI. Together they take seconds. tests/gate-always.test.ts checks each exists.
+// helper, each found 10+ minutes later on CI. Together they take seconds. tests/gate-always.test.ts checks each exists,
+// and that every tests/*-ratchet.test.ts and *-budget.test.ts is here.
 const ALWAYS = [
   "tests/dead-exports.test.ts",
   "tests/switches-doc.test.ts",
@@ -58,6 +59,14 @@ const ALWAYS = [
   "tests/silent-catch-budget.test.ts",
   "tests/clock-pins.test.ts",
   "tests/untested-routes.test.ts",
+  // 7 of 24 failed CI runs on 11-28 → 11-30 were these two; with the rest of the ratchets and budgets, each 6–35 ms.
+  "tests/i18n-coverage.test.ts",
+  "tests/copied-helpers-ratchet.test.ts",
+  "tests/accent-text-ratchet.test.ts",
+  "tests/job-catches-ratchet.test.ts",
+  "tests/summary-shape-init-budget.test.ts",
+  "tests/translate-budget.test.ts",
+  "tests/pause-everything.test.ts",
 ];
 if (changed.length) ALWAYS.forEach((f) => picked.add(f));
 const targets = [...picked].sort();

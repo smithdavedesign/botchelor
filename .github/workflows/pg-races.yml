@@ -1,5 +1,6 @@
-# The race suite (tests-pg/): the caps two requests at once could slip past (lib/limits.ts overLimit, the translation
-# budget in lib/language-check.ts, lib/money/earnings.ts recordPayout), run against a real Postgres with many connections
+# The race suite (tests-pg/): the caps and claims two requests at once could slip past (rate limits, the translation
+# budget, payouts, bought tokens, included clips, After Dark's monthly caps, Stripe event claims, prizes, companion
+# extras and free replies; tests-pg/races.test.ts lists them), run against a real Postgres with many connections
 # firing together. The main suite runs on PGlite, which has one connection, so a race test there passes whether or not
 # the code is safe. A throwaway Postgres in a service container (trust auth, no password); the suite builds the app's
 # schema there itself (lib/db.ts ensureSchema). Before it, scripts/schema-upgrade-check.mjs applies the base commit's

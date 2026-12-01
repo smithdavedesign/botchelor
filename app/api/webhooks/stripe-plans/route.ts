@@ -2,7 +2,7 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { handle, json, readBodyText } from "@/lib/http";
-import { checkoutOwner, grantPlan, planPriceCents, plansOn, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
+import { checkoutOwner, claimPlanEvent, grantPlan, planPriceCents, plansOn, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
 import {
   invoicePeriodEnd,
   invoiceSubscription,
@@ -15,9 +15,6 @@ import {
 
 /** Subscription events are a few KB; anything this big isn't one. */
 const MAX_WEBHOOK_BYTES = 256 * 1024;
-/** How long an event's claim holds before a retry may take it over (the attempt that claimed it died, or threw). */
-const CLAIM_MINUTES = 10;
-
 const StripeEvent = z.object({
   id: z.string(),
   type: z.string(),
@@ -69,17 +66,9 @@ export const POST = handle(async (req) => {
   // while the claim is fresh, a retry is told to come back later (409); ten minutes on, a retry takes it over and the
   // grant runs again (grantPlan sets the plan to what the event says, the period it paid for). 2026-11-22 audit: the
   // event was marked done before the grant, so a grant that failed was answered 200 on every retry and never made.
-  const fresh = await db.query(
-    `insert into plan_events (event_id, type, outcome) values ($1, $2, 'received')
-     on conflict (event_id) do update set received_at = now()
-       where plan_events.outcome = 'received' and plan_events.received_at < now() - interval '${CLAIM_MINUTES} minutes'
-     returning event_id`,
-    [event.data.id.slice(0, 120), event.data.type.slice(0, 80)],
-  );
-  if (!fresh.rows.length) {
-    const prior = (await db.query<{ outcome: string }>(`select outcome from plan_events where event_id = $1`, [event.data.id.slice(0, 120)])).rows[0];
-    return prior?.outcome === "received" ? json({ error: "in_progress", message: "This event is being applied: try again later." }, 409) : json({ received: true });
-  }
+  const claim = await claimPlanEvent(db, event.data.id, event.data.type);
+  if (claim === "in_progress") return json({ error: "in_progress", message: "This event is being applied: try again later." }, 409);
+  if (claim === "done") return json({ received: true });
 
   const o = event.data.data.object;
   let owner: PlanOwner | null = null;

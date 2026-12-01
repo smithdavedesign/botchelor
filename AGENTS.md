@@ -58,5 +58,5 @@ off, abuse, takedowns, data breaches, payments, a full database pool). Dated sec
   - a `.catch` that carries on past an error goes through `soft("<where>", fallback)` (`lib/soft.ts`), never
     `.catch(() => null)`: the count of silent ones may only fall (`tests/silent-catch-budget.test.ts`);
   - a test that hard-codes a date pins its clock (`vi.useFakeTimers({ now, toFake: ["Date"] })`) or builds its dates
-    from now: the weekly clock-ahead workflow runs the suite 14, 45 and 90 days ahead (`CLOCK_AHEAD_DAYS=<n>` locally),
-    and `tests/clock-pins.test.ts` holds the list of files that compare a future date with the real clock.
+    from now: the weekly clock-ahead workflow runs the suite 14, 45 and 90 days ahead and at the month's, year's and
+    week's edges (`CLOCK_AHEAD_DAYS=<n>` or `CLOCK_AT=<ISO instant>` locally), and `tests/clock-pins.test.ts` holds the list of files that compare a future date with the real clock.

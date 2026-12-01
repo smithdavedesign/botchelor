@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetTouchesForTests } from "@/lib/activity";
 import { castSecrets, cleanSecret, dealtSecrets, ensureCastSecrets, newestSecretOut, parseSecrets, SECRET_EVERY, SECRET_POOL, SECRETS_PER_CAST } from "@/lib/cast-secrets";
 import type { Model } from "@/lib/model";
@@ -15,11 +15,16 @@ afterAll(async () => {
   await t.close();
 });
 beforeEach(async () => {
+  // Mid-season (the 15th of this month, noon UTC), running on from there: the dates aired() makes reach back up to a
+  // quarter of an hour, which in a season's first minutes would fall in the season before and not count.
+  const d = new Date();
+  vi.useFakeTimers({ now: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 15, 12), toFake: ["Date"], shouldAdvanceTime: true });
   await t.reset();
   forgetTouchesForTests();
   setSeasonCastForTests([HOUSE_PARTNER_ID]);
 });
 afterEach(() => {
+  vi.useRealTimers();
   setSeasonCastForTests(null);
 });
 
