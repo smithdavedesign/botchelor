@@ -237,7 +237,7 @@ describe("the brief's parts", () => {
     const [system, user] = briefMessages(input);
     expect(system.content).toMatch(/adults-only/);
     expect(user.content).toContain("The two of them: Lexi Moon (she/her) and Rafe.");
-    expect(user.content).toContain("This chapter's roleplay: Rivals.");
+    expect(user.content).toContain("Tonight's roleplay: Rivals.");
     expect(user.content).not.toContain("What each usually wears");
     expect(user.content).toContain("3. Lexi: *steps closer");
   });

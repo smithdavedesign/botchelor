@@ -1307,7 +1307,10 @@ export function roleplayRule(rp: Roleplay, names: { a: string; b: string }, swap
   const first = (n: string) => n.split(/\s+/)[0];
   const roles = rolesLine(rp, { a: first(names.a), b: first(names.b) }, swap);
   return (
-    `- This chapter is the roleplay the viewer chose: ${rp.title}.${roles ? ` ${roles}.` : ""} Every line plays it, in their own voices: they act, talk and want as ${roles ? "their roles" : "its premise has them"}, and ${place} becomes part of it (the roleplay's world laid over where they are), never a reason to drop it. Stepping out of the roleplay is something a line does on purpose and says so; the next line can step back in.` +
+    `- Tonight is the roleplay the viewer chose: ${rp.title}.${roles ? ` ${roles}.` : ""} Every line plays it, in their own voices: they act, talk and want as ${roles ? "their roles" : "its premise has them"}, and ${place} becomes part of it (the roleplay's world laid over where they are), never a reason to drop it. Stepping out of the roleplay is something a line does on purpose and says so; the next line can step back in.` +
+    // David, 2026-12-01: the visitor written as "a virgin" led everything, the servant drove her home, and the cellar's
+    // world (its objects, its rules, its secrets) was waved off in his second line.
+    ` Play the part the premise gives each of them, not just its name: one new to this is unsure, asks, hesitates and is surprised by things, and doesn't lead until the story gives them the nerve; one in service offers, waits to be asked and keeps the place's rules; one in charge decides. Who leads comes from the roles. The premise's world is real to them: its place, objects, rules and secrets are things to use, never something either of them waves away. Leaving the premise's place is a turn the roles take once its story has played out, in character, never a quick way out in the first lines.` +
     // David, 2026-10-29: Star × Sweet's "Rivals" never competed once; it was flirting from line 4 and undressing by 32.
     ` The roleplay is the story, not a way into sex: its stakes, its power between them and what each role wants drive what happens, and plenty of lines are about that and nothing more. If it turns intimate, it's because the roles got them there, and they stay in their roles while it does (how a rival, a captain or a vampire would want, tease and give in), so the roleplay is never dropped for the explicit.` +
     // The card's beats are story beats (lib/scene-cards.ts): something to play, never a pace to keep or a stage to reach.
@@ -1343,7 +1346,10 @@ export function roleplayLine(rp: Roleplay, names: { a: string; b: string }, swap
   const first = (n: string) => n.split(/\s+/)[0];
   const [x, y] = (swap ? [names.b, names.a] : [names.a, names.b]).map(first);
   const fill = (text: string) => fillCardText(text, { a: x, b: y });
-  const line = `This chapter's roleplay, chosen by the viewer: ${rp.title}. ${fill(rp.premise)} The premise is where the night starts, not where it has to end. They play it as themselves, in their own voices. Both of them are adults who chose this, and either can stop at any time.`;
+  // David, 2026-12-01 ("did it stay true to the roleplay?"): Dani, cast as "a virgin" visiting a black-market cellar, took
+  // charge from her sixth line and had them out of the cellar by the 23rd. Who the premise makes them, and its world,
+  // hold; "as themselves" is their voices, not a way out of the part.
+  const line = `Tonight's roleplay, chosen by the viewer: ${rp.title}. ${fill(rp.premise)} What the premise makes each of them is who they play all night: new to this, in charge, in service, rivals, whatever it says. That's how they act, want and react, in their own voices (their personality colours the part, it never replaces it). The premise is where the night starts: where it goes from there comes out of the roles. Both of them are adults who chose this, and either can stop at any time.`;
   const card = rp.card;
   if (!card) return line;
   return [

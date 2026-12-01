@@ -109,28 +109,33 @@ describe("roleplays for a chapter", () => {
     expect(roleplayLine(ROLEPLAYS.find((r) => r.id === "boss")!, { a: "Juniper", b: "Rafe" }, true)).toContain("Rafe runs the team and Juniper is on it.");
   });
 
-  it("go with the place, feed every prompt of the chapter with who plays what, and end with the chapter or Start over", async () => {
+  it("go with the place, feed every prompt of the night with who plays what, carry into its later chapters, and end with Start over", async () => {
     const { cookie } = await admin();
     const prompts = scripted();
     await post({ a: CAST_A, b: CAST_B }, cookie);
     const r = await (await post({ a: CAST_A, b: CAST_B, set_scene: "the empty office after hours", roleplay: { id: "boss", swap: true } }, cookie)).json();
     expect(r.scene).toMatchObject({ set_place: "the empty office after hours", roleplay: { id: "boss", swap: true } });
     await post({ a: CAST_A, b: CAST_B }, cookie);
-    expect(prompts.at(-1)![0].content).toContain("This chapter's roleplay, chosen by the viewer: Boss and employee, after hours. Late at the office, everyone else gone home. Rafe runs the team and Juniper is on it.");
+    expect(prompts.at(-1)![0].content).toContain("Tonight's roleplay, chosen by the viewer: Boss and employee, after hours. Late at the office, everyone else gone home. Rafe runs the team and Juniper is on it.");
     // On its own: changed without moving them, or ended.
     expect((await (await post({ a: CAST_A, b: CAST_B, roleplay: { id: "neighbours" } }, cookie)).json()).scene.roleplay).toEqual({ id: "neighbours", swap: false });
     expect((await (await post({ a: CAST_A, b: CAST_B, roleplay: null }, cookie)).json()).scene.roleplay).toBeNull();
     expect((await post({ a: CAST_A, b: CAST_B, roleplay: { id: "stepmom" } }, cookie)).status).toBe(422);
-    // A new chapter starts without it.
-    await post({ a: CAST_A, b: CAST_B, roleplay: { id: "roommates" } }, cookie);
-    expect((await get(cookie)).scene.roleplay).toEqual({ id: "roommates", swap: false });
-    await t.db.query(`update adult_scenes set chapter = chapter + 1`);
-    expect((await get(cookie)).scene.roleplay).toBeNull();
+    // The night's later chapters carry it (David, 2026-12-01: a three-chapter night kept it for the first alone), the
+    // part each plays with it, and its opening isn't played again at the top of the new chapter.
+    await post({ a: CAST_A, b: CAST_B, roleplay: { id: "rivals", opening: 2 } }, cookie);
+    expect((await get(cookie)).scene.roleplay).toEqual({ id: "rivals", swap: false, opening: 2 });
+    await t.db.query(`update adult_scenes set chapter = chapter + 1, lines = '[]'::jsonb`);
+    expect((await get(cookie)).scene.roleplay).toEqual({ id: "rivals", swap: false, opening: 2 });
     await post({ a: CAST_A, b: CAST_B }, cookie);
-    expect(prompts.at(-1)![0].content).not.toContain("This chapter's roleplay");
-    // Start over clears it too.
-    await post({ a: CAST_A, b: CAST_B, roleplay: { id: "exes" } }, cookie);
+    const carried = prompts.at(-1)![0].content;
+    expect(carried).toContain("Tonight's roleplay, chosen by the viewer: Rivals.");
+    expect(carried).toContain("Play the part the premise gives each of them, not just its name");
+    expect(carried).not.toContain("How it opens");
+    // Start over (a new night) clears it.
     expect((await (await post({ a: CAST_A, b: CAST_B, reset: true }, cookie)).json()).scene.roleplay).toBeNull();
+    await post({ a: CAST_A, b: CAST_B }, cookie);
+    expect(prompts.at(-1)![0].content).not.toContain("Tonight's roleplay");
   });
 
   it("bring their scene card to the writer, with the opening the viewer picked on the first lines after it and never again", async () => {
@@ -188,7 +193,7 @@ describe("roleplays for a chapter", () => {
     expect((await get(cookie)).scene.roleplay).toEqual({ id: "exes", swap: true });
     from = prompts.length;
     await post({ a: CAST_A, b: CAST_B }, cookie);
-    expect(wrote(from)).toContain("This chapter's roleplay, chosen by the viewer: Exes, one more night. Rafe and Juniper broke up years ago.");
+    expect(wrote(from)).toContain("Tonight's roleplay, chosen by the viewer: Exes, one more night. Rafe and Juniper broke up years ago.");
     expect(wrote(from)).toContain("- What Rafe wants: Rafe wants to know whether the pull is nostalgia or still real");
     expect(wrote(from)).not.toContain("How it opens");
   });

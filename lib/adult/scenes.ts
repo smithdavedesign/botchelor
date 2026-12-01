@@ -227,9 +227,10 @@ export type AdultScene = {
   framing: FramingId | null;
   scenario: string | null;
   /**
-   * This chapter's roleplay (lib/adult/roleplays.ts), picked in Set the scene: it ends when the chapter does. `opening`
-   * is which of its card's three openings it plays (1 or 2; left out, the first). `at` is how many lines the chapter had
-   * when it was picked: its opening is for the lines written right after, and the page never sees it (publicScene).
+   * The night's roleplay (lib/adult/roleplays.ts), picked in Set the scene: it runs through the night's later chapters
+   * until another is picked or the night is reset (David, 2026-12-01). `opening` is which of its card's three openings it
+   * plays (1 or 2; left out, the first). `at` is how many lines the chapter had when it was picked (-1 in a later
+   * chapter): its opening is for the lines written right after, and the page never sees it (publicScene).
    */
   roleplay?: { id: string; swap: boolean; opening?: number; at?: number } | null;
   /**
@@ -583,15 +584,17 @@ async function loadScene(db: Db, adminId: string, x: string, y: string): Promise
     hard_nos: storedHardNos(row.hard_nos),
     framing: framingOf(row.framing),
     scenario: row.scenario && scenarioById(row.scenario) ? row.scenario : null,
-    // Only the chapter it was picked for: a new chapter starts without it.
+    // The night's, from the chapter it was picked in on (David, 2026-12-01: Dani × Kenta's "The virgin and the servant"
+    // was gone after chapter 1 of a three-chapter night). A reset (a new night) clears it; a pick replaces it. A later
+    // chapter carries it with `at` -1, so its opening isn't played again at the top of that chapter.
     roleplay:
       // One of the show's, or one of the owner's own ("u:<id>", lib/studio/library.ts: checked theirs when it was picked).
-      row.roleplay && (roleplayById(String(row.roleplay.id)) || USER_ROLEPLAY.test(String(row.roleplay.id))) && row.roleplay.chapter === (row.chapter ?? 1)
+      row.roleplay && (roleplayById(String(row.roleplay.id)) || USER_ROLEPLAY.test(String(row.roleplay.id))) && Number(row.roleplay.chapter) <= (row.chapter ?? 1)
         ? {
             id: String(row.roleplay.id),
             swap: row.roleplay.swap === true,
             ...(row.roleplay.opening === 1 || row.roleplay.opening === 2 ? { opening: row.roleplay.opening } : {}),
-            ...(typeof row.roleplay.at === "number" ? { at: row.roleplay.at } : {}),
+            ...(Number(row.roleplay.chapter) < (row.chapter ?? 1) ? { at: -1 } : typeof row.roleplay.at === "number" ? { at: row.roleplay.at } : {}),
           }
         : null,
     beats: await chapterBeats(db, row.id, row.chapter ?? 1),
@@ -3421,8 +3424,8 @@ export async function saveFraming(db: Db, ownerId: string, x: string, y: string,
 }
 
 /**
- * This chapter's roleplay (lib/adult/roleplays.ts), or none: stored with the chapter it's for, so it ends with it. `swap`
- * gives the second character the first role. `opening` is which of its card's three openings the next lines play.
+ * The night's roleplay (lib/adult/roleplays.ts), or none: stored with the chapter it was picked in, and carried through
+ * the later ones (loadScene). `swap` gives the second character the first role. `opening` is which of its card's three openings the next lines play.
  */
 export async function setRoleplay(db: Db, ownerId: string, x: string, y: string, pick: { id: string; swap?: boolean; opening?: number } | null): Promise<AdultScene | null> {
   const scene = await loadScene(db, ownerId, x, y);

@@ -85,7 +85,7 @@ export function briefMessages(input: BriefInput): { role: "system" | "user"; con
         ...(input.usual ? [`What each usually wears: ${input.usual}.`] : []),
         `Where the night is: ${input.place || "not said"}.`,
         ...(input.scenario ? [`Tonight's scenario: ${input.scenario}`] : []),
-        ...(input.roleplay ? [`This chapter's roleplay: ${input.roleplay}`] : []),
+        ...(input.roleplay ? [`Tonight's roleplay: ${input.roleplay}`] : []),
         `How far it has gone by the moment: ${input.dressed}.`,
         `The photograph shows: ${input.shows}.`,
         "",

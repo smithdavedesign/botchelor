@@ -74,7 +74,7 @@ const Input = z.object({
   // Start a night from a scenario (lib/adult/scenarios.ts); how the viewer frames the pair; a character's turn-ons.
   scenario: z.enum(SCENARIOS.map((x) => x.id) as [string, ...string[]]).optional(),
   framing: z.enum(FRAMING_IDS as [string, ...string[]]).nullable().optional(),
-  // This chapter's roleplay (lib/adult/roleplays.ts), sent with set_scene from the scene picker, or on its own (null clears it).
+  // The night's roleplay (lib/adult/roleplays.ts), sent with set_scene from the scene picker, or on its own (null clears it).
   // `opening`: which of its card's three openings the first lines play (lib/scene-cards.ts); left out, the first.
   roleplay: z
     .object({ id: z.union([z.enum(ROLEPLAY_IDS), z.string().regex(USER_ROLEPLAY)]), swap: z.boolean().optional(), opening: z.number().int().min(0).max(2).optional() })

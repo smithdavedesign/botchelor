@@ -221,7 +221,7 @@ describe("in After Dark", () => {
     await post({ a: CAST_A, b: CAST_B, start: true }, me.cookie).catch(() => null);
     await post({ a: CAST_A, b: CAST_B }, me.cookie);
     const system = prompts.at(-1)![0].content;
-    expect(system).toContain("This chapter's roleplay, chosen by the viewer: Rival food trucks. Rafe and Juniper run food trucks side by side.");
+    expect(system).toContain("Tonight's roleplay, chosen by the viewer: Rival food trucks. Rafe and Juniper run food trucks side by side.");
     expect(system).toContain("Tonight's situation: The night market alley: steam and lanterns, a dozen stalls closing up.");
     // Another person's roleplay id is never taken.
     const other = person();
