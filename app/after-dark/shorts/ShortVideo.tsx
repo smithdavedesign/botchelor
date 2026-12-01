@@ -8,8 +8,27 @@ import { AiTag } from "@/app/AiLabel";
  * A Short's video of the night (lib/adult/shorts.ts): its shots one after another, each with its line as a caption. A
  * shot made silent (on Replicate) has its line said by a voice beside it, which starts and pauses with the shot; the next
  * shot waits for a line that runs longer than its own. The files come from the Short's own media route.
+ *
+ * Once the night is joined into one film (`film`: its shots one after another, voices laid in), that plays instead, as
+ * one video with the browser's own controls: seek, full screen, picture in picture.
  */
-export default function ShortVideo({ shots }: { shots: ShortShot[] }) {
+export default function ShortVideo({ shots, film, poster }: { shots: ShortShot[]; film?: string | null; poster?: string | null }) {
+  if (film) return <ShortFilm src={film} poster={poster ?? shots[0]?.poster ?? null} />;
+  return <ShortShots shots={shots} />;
+}
+
+function ShortFilm({ src, poster }: { src: string; poster: string | null }) {
+  return (
+    <figure className="after-dark-reel">
+      <div className="ad-reel-stage">
+        <AiTag over />
+        <video className="on" src={src} poster={poster ?? undefined} controls playsInline preload="metadata" aria-label="The whole night, as one video" />
+      </div>
+    </figure>
+  );
+}
+
+function ShortShots({ shots }: { shots: ShortShot[] }) {
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);

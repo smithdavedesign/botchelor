@@ -111,7 +111,8 @@ export default async function ShortPage({ params }: Props) {
         <ShortEpisode
           id={short.id}
           characters={characters}
-          initial={textOnly && short.episode ? { ...short.episode, video: [] } : short.episode}
+          initial={textOnly && short.episode ? { ...short.episode, video: [], film: null } : short.episode}
+          cover={short.cover}
           canCall={!(await cantCall(db, access.viewer, short.id))}
           call={short.owner || access.admin ? null : await callOf(db, access.viewer, short.id)}
           // What happened only once the night is theirs to see (after play, or theirs): never in the page before.

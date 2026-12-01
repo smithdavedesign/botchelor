@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/admin/after-dark/moments": FFMPEG,
     "/api/admin/after-dark/export": FFMPEG,
+    // Publishing an episode joins the night's shots into one film (lib/adult/shorts.ts nightFilm → moments.ts joinClips).
+    "/api/admin/after-dark/shorts": FFMPEG,
     // Living portraits (lib/showcase-loops.ts): three frames of each clip, cut for the PG check.
     "/api/admin/showcase/animate": FFMPEG,
     // The PG check on After Dark posts still rated explicit (lib/showcase-check.ts): three frames of each clip.

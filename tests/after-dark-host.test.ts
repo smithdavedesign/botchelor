@@ -106,6 +106,7 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
       outputFileTracingIncludes: {
         "/api/admin/after-dark/moments": ffmpeg,
         "/api/admin/after-dark/export": ffmpeg,
+        "/api/admin/after-dark/shorts": ffmpeg,
         "/api/admin/showcase/animate": ffmpeg,
         "/api/jobs/showcase-check": ffmpeg,
         "/api/face-kit": ffmpeg,

@@ -1949,6 +1949,12 @@ changes once it's up; what it points at is fixed when it's published (`adult_sho
 - The night's video: for each chapter, the newest video of the night (never a clip) whose every kept shot says one of the
   chapter's lines, by the same one of them, at its place (`filmed`; a reel doesn't record which night it filmed). On by
   default when there is one; the panel can leave it out.
+- **One film** (David, 2026-12-01: "make it into a video … posted as one long video, maybe putting a paywall on it"):
+  publishing with the video joins its shots into one mp4 (`nightFilm` → `lib/adult/moments.ts` `joinClips`, in the
+  background, voices laid in; `adult_shorts.video_id`). The episode plays that, with the browser's own controls, once it's
+  in, and shot by shot with captions until then (or when the join failed). Its file goes only where the shots' do: to
+  whoever pressed play, the owner and admins. The paywall is the episode's own (members watch, everyone else gets the
+  teaser); selling one film on its own waits for After Dark tokens (a payment processor).
 - **The undo:** Take it down (on the panel or the Short's page) hides it from viewers and from the teaser; Publish it again
   puts it back with its first publish time. Publishing the same night again changes its title, cover or video in place.
 
