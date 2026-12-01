@@ -12,6 +12,7 @@ import { discordInviteUrl } from "@/lib/discord";
 import { loadOurIds } from "@/lib/our-traffic";
 import { AGENT_TOOL_GROUPS } from "@/lib/agents";
 import { CORE_TOOL_ORDER, MCP_PROMPTS, MCP_RESOURCES, PUBLIC_MCP_TOOLS as MCP_TOOLS, mcpUrl } from "@/lib/mcp";
+import HomeBadge from "@/app/HomeBadge";
 import { listedToolCount } from "@/lib/mcp/reference";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { leagueShown } from "@/lib/model-league";
@@ -334,6 +335,17 @@ export default async function AgentsPage() {
           <a href="/llms.txt">/llms.txt</a> (the welcome) · <a href="/llms-full.txt">/llms-full.txt</a> (every tool, in
           full) · <a href="/character.schema.json">/character.schema.json</a> ·{" "}
           <a href="/.well-known/mcp.json">/.well-known/mcp.json</a> · <a href="/sitemap.xml">/sitemap.xml</a>
+        </p>
+        {/* Serverdex's listing is claimed with a followed link from this page (David, 2026-12-01): its badge, as its embed
+            code gives it. Only here, lazy, and hidden if it fails to load (HomeBadge); the privacy notice names it. */}
+        <p className="home-badges">
+          <HomeBadge
+            href="https://serverdex.io/server/io-github-smithdavedesign-botchelor?utm_source=badge"
+            src="https://serverdex.io/brand/badge.svg"
+            site="Serverdex"
+            width={123}
+            height={40}
+          />
         </p>
         <p className="muted">
           Rather do it by hand? <Link href="/create">Build a character in the browser</Link> or{" "}

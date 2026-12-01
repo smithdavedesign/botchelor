@@ -1285,7 +1285,8 @@ export function PrivacySections() {
         <li>
           The home page shows a &ldquo;Featured on LaunchNest&rdquo; badge, a picture loaded from LaunchNest&apos;s own site
           (launchnest.io) when you scroll down to it, and Toolradar&apos;s badge, loaded the same way from Toolradar&apos;s
-          own site (toolradar.com). Like any site a page loads something from, each of them then receives your IP address,
+          own site (toolradar.com); the page for AI agents (/agents) shows Serverdex&apos;s badge the same way, from
+          serverdex.io. Like any site a page loads something from, each of them then receives your IP address,
           your browser&apos;s details and that its badge was shown on Botchelor, under its own privacy policy. Nothing else
           is shared with them.
         </li>

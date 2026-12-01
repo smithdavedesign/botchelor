@@ -114,6 +114,7 @@ const SOURCES: [RegExp, string][] = [
   // up by name instead of in "other" (2026-11-28: every directory landed as "other").
   [/(^|\.)toolradar\.com$/, "toolradar"],
   [/(^|\.)launchnest\.io$/, "launchnest"],
+  [/(^|\.)serverdex\.io$/, "serverdex"],
   [/(^|\.)saashub\.com$/, "saashub"],
   [/(^|\.)uneed\.best$/, "uneed"],
   [/(^|\.)peerlist\.io$/, "peerlist"],
