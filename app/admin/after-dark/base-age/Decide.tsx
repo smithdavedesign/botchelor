@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { okJson } from "@/lib/ok-json";
 import type { BaseAgeWaiting } from "@/lib/adult/base-age";
+import { OWN_VEIL_ATTR } from "@/lib/adult/discreet";
 
 /** Why a character is waiting, in a few words. */
 const why = (w: BaseAgeWaiting): string =>
@@ -20,7 +21,8 @@ const DONE_LINE: Record<Done, string> = {
 /**
  * The list with an Accept and a Refuse button on each (POST /api/admin/after-dark/base-age). A portrait that's a blur
  * (2026-11-30, David: "the asset is blury or missing") says so and offers Redraw instead of Accept: nobody can tell an
- * age from a blur.
+ * age from a blur. For the same reason the list steps out of After Dark's discreet blur (OWN_VEIL_ATTR,
+ * app/after-dark/discreet.css): an admin with blur on saw every face here blurred until tapped, one by one.
  */
 export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; show: string }) {
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -42,7 +44,7 @@ export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; s
   const redraw = (id: string) => post(id, { redraw: true }, (b) => ((b.retired ?? 0) > 0 ? "redrawing" : "failed"));
   if (!waiting.length) return <p>Nobody is waiting.</p>;
   return (
-    <ul className="base-age-grid" style={{ listStyle: "none", padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", gap: "1rem" }}>
+    <ul className="base-age-grid" {...{ [OWN_VEIL_ATTR]: "review" }} style={{ listStyle: "none", padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", gap: "1rem" }}>
       {waiting.map((w) => (
         <li key={w.id} style={{ border: "1px solid var(--line, #ddd)", borderRadius: 8, padding: "0.5rem" }}>
           {w.portrait ? (

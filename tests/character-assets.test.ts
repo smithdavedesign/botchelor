@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as baseAgePost } from "@/app/api/admin/after-dark/base-age/route";
@@ -221,6 +223,14 @@ describe("over-18 approvals: an admin sees a real face", () => {
     expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([409, "portrait_blurred"]);
     expect((await baseAgeOf(t.db, blur))?.ok).toBe(false);
     expect((await post({ character_id: clear, accept: true })).status).toBe(200);
+  });
+
+  it("steps out of After Dark's discreet blur: the faces are there to be judged, not tapped one by one", async () => {
+    const { BLURRED_MEDIA_SELECTORS, OWN_VEIL_ATTR } = await import("@/lib/adult/discreet");
+    const decide = readFileSync(join(process.cwd(), "app", "admin", "after-dark", "base-age", "Decide.tsx"), "utf8");
+    expect(decide).toMatch(/<ul className="base-age-grid" \{\.\.\.\{ \[OWN_VEIL_ATTR\]: "review" \}\}/);
+    // Every blurred selector spares what sits under that attribute.
+    for (const selector of BLURRED_MEDIA_SELECTORS) expect(selector).toContain(`:not([${OWN_VEIL_ATTR}] *)`);
   });
 
   it("Redraw takes the blur down and draws a real one; a real picture is never taken down", async () => {

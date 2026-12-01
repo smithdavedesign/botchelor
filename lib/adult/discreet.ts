@@ -17,7 +17,9 @@ export const SHOWN_ATTR = "data-ad-shown";
 /**
  * On a wrapper whose pictures and videos keep a veil of their own, which this blur steps aside for: the showcase's reels
  * (app/after-dark/showcase/reels), blurred until one tap shows the feed, as on the show (David, 2026-11-18: "keep the
- * reel page as is"). Blurring each reel again under it would ask for a tap on every swipe.
+ * reel page as is"). Blurring each reel again under it would ask for a tap on every swipe. Also the over-18 approvals
+ * list (app/admin/after-dark/base-age/Decide.tsx), whose faces an admin is there to judge (2026-11-30, David: "the asset
+ * is blury").
  */
 export const OWN_VEIL_ATTR = "data-ad-own-veil";
 
