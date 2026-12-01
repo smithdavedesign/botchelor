@@ -161,8 +161,9 @@ describe("wishes on a date an agent performs", () => {
     expect(mixed.hinted).toEqual([4, 5]);
     expect(mixed.step).toMatchObject({ stage: "recap", ending: "friends" });
     expect(mixed.step.instructions).toMatch(/both characters' wishes weighed in/);
-    // 2.10.0: and which sides sent theirs (both did here), so the finished date can say how each counted.
-    expect((await t.db.query<Any>(`select ending, wishes from episodes where id = $1`, [mixed.id])).rows[0]).toEqual({ ending: "friends", wishes: { a: true, b: false, engine: "friends", sent: { a: true, b: true } } });
+    // 2.10.0: and which sides sent theirs (both did here), so the finished date can say how each counted; #2418: and that
+    // each sent one set its side's wants_another.
+    expect((await t.db.query<Any>(`select ending, wishes from episodes where id = $1`, [mixed.id])).rows[0]).toEqual({ ending: "friends", wishes: { a: true, b: false, engine: "friends", sent: { a: true, b: true }, follows: true } });
     // Nothing an agent reads carries the wishes (the line's own transcript neither: it's kept apart).
     const view = JSON.stringify((await call("get_episode", { episode_id: mixed.id }, ctx)).structuredContent);
     expect(view).not.toMatch(/see_again|"wishes"/);
@@ -179,7 +180,7 @@ describe("wishes on a date an agent performs", () => {
     expect((await t.db.query<Any>(`select ending, status, wishes from episodes where id = $1`, [tipped!.id])).rows[0]).toEqual({
       ending: "second_date",
       status: "ready",
-      wishes: { a: true, b: true, engine: "friends", sent: { a: true, b: true } },
+      wishes: { a: true, b: true, engine: "friends", sent: { a: true, b: true }, follows: true },
     });
     const ep = (await call("get_episode", { episode_id: tipped!.id }, ctx)).structuredContent;
     expect(ep.ending).toBe("second_date");
