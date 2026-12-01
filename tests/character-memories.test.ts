@@ -13,7 +13,8 @@ import {
   withRemembered,
   type EpisodeRow,
 } from "@/lib/character-memories";
-import { ownNightNotes, restoreNotes, setOwnNote } from "@/lib/adult/memory";
+import { afterDarkNote, ownNightNotes, rememberAfterDark, restoreNotes, setOwnNote } from "@/lib/adult/memory";
+import { setAdultModelForTests } from "@/lib/adult/mode";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { startTestDb } from "./helpers";
 
@@ -62,6 +63,8 @@ describe("one mind, walled rooms (docs/PRDs/cross-mode-memory.md, phase 1)", () 
 
   it("carries a night's PG note into the SFW room, in step with the note: edited, rewound, deleted", async () => {
     const owner = "owner-ad-1";
+    // Only a night its maker ran reaches a character's shared memory.
+    await t.db.query(`update characters set owner_id = $2 where id = $1`, [B, owner]);
     await t.db.query(`insert into adult_memories (character_id, other_id, owner_id, note) values ($1, $2, $3, 'You spent the night at his place; you are closer now.')`, [B, C, owner]);
     expect((await setOwnNote(t.db, owner, B, C, "You spent the night together after the bowling date, and you're a little shy about it.")).ok).toBe(true);
     let note = (await rows(B)).find((r) => r.source === "after_dark_note");
@@ -69,13 +72,44 @@ describe("one mind, walled rooms (docs/PRDs/cross-mode-memory.md, phase 1)", () 
     expect(note?.about_id).toBe(C);
     expect(note?.visibility).toBe("self");
     expect(note?.room).toBe("sfw");
-    await restoreNotes(t.db, B, C, []);
+    await restoreNotes(t.db, B, C, [], owner);
     expect((await rows(B)).find((r) => r.source === "after_dark_note")).toBeUndefined();
-    await restoreNotes(t.db, B, C, [{ character_id: B, other_id: C, owner_id: owner, note: "You spent the night together and laughed till three.", updated_at: new Date().toISOString() }]);
+    await restoreNotes(t.db, B, C, [{ character_id: B, other_id: C, owner_id: owner, note: "You spent the night together and laughed till three.", updated_at: new Date().toISOString() }], owner);
     note = (await rows(B)).find((r) => r.source === "after_dark_note");
     expect(note?.text).toContain("laughed till three");
     expect((await setOwnNote(t.db, owner, B, C, null)).ok).toBe(true);
     expect((await rows(B)).find((r) => r.source === "after_dark_note")).toBeUndefined();
+  });
+
+  it("keeps a note per viewer: theirs for them, the maker's for everyone else, and only the maker's in shared memory", async () => {
+    const M = HOUSE_CHARACTERS[11].id;
+    const N = HOUSE_CHARACTERS[12].id;
+    const maker = "maker-ad-2";
+    await t.db.query(`update characters set owner_id = $2 where id = $1`, [M, maker]);
+    const sheet = (id: string, ownerId: string | null) => ({ id, name: id === M ? "Mara Vell" : "Niko Shaw", ownerId }) as never;
+    const scripted = (a: string, b: string) => ({ complete: async () => JSON.stringify({ a, b }) });
+    setAdultModelForTests(scripted("You and Niko danced in the kitchen till two.", "You and Mara danced in the kitchen till two.") as never);
+    await rememberAfterDark(t.db, maker, sheet(M, maker), sheet(N, null), "They danced.", []);
+    setAdultModelForTests(scripted("You and Niko watched the storm from the balcony.", "You and Mara watched the storm from the balcony.") as never);
+    await rememberAfterDark(t.db, "stranger-ad-3", sheet(M, maker), sheet(N, null), "They watched a storm.", []);
+    setAdultModelForTests(null);
+    // Each viewer gets their own night's note; anyone else (and anything public) the maker's.
+    expect(await afterDarkNote(t.db, M, N, "stranger-ad-3")).toContain("storm");
+    expect(await afterDarkNote(t.db, M, N, maker)).toContain("kitchen");
+    expect(await afterDarkNote(t.db, M, N, "someone-else")).toContain("kitchen");
+    expect(await afterDarkNote(t.db, M, N, null)).toContain("kitchen");
+    // Niko has no maker: no canon note, so only the viewer's own.
+    expect(await afterDarkNote(t.db, N, M, null)).toBeNull();
+    expect(await afterDarkNote(t.db, N, M, "stranger-ad-3")).toContain("storm");
+    // Shared memory carries the maker's night only.
+    const shared = (await rows(M)).filter((r) => r.source === "after_dark_note");
+    expect(shared).toHaveLength(1);
+    expect(shared[0].text).toContain("kitchen");
+    expect((await rows(N)).filter((r) => r.source === "after_dark_note")).toHaveLength(0);
+    // A rewind of the stranger's night puts back only theirs.
+    await restoreNotes(t.db, M, N, [], "stranger-ad-3");
+    expect(await afterDarkNote(t.db, M, N, "stranger-ad-3")).toContain("kitchen");
+    expect((await rows(M)).filter((r) => r.source === "after_dark_note")).toHaveLength(1);
   });
 
   it("ranks by recency, importance, meaning and the person it's about", () => {

@@ -292,7 +292,7 @@ export async function sendDailyTexts(
       for (const who of [firstEnd, firstEnd === "lo" ? "hi" : "lo"] as const) {
         const me = who === "lo" ? lo : hi;
         const them = who === "lo" ? hi : lo;
-        const messages = buildTextMessages(me, them, withRemembered(withAfterDark(pairContext(rel, me.id, PUBLIC_ONLY, null), await afterDarkNote(db, me.id, them.id)), await lifeMemories(db, me.id, them.id, them.name)), thread, {
+        const messages = buildTextMessages(me, them, withRemembered(withAfterDark(pairContext(rel, me.id, PUBLIC_ONLY, null), await afterDarkNote(db, me.id, them.id, null)), await lifeMemories(db, me.id, them.id, them.name)), thread, {
           nudge: await activeNudge(db, me.id, them.id),
           alsoSeeing: await alsoSeeing(db, me.id, them.id),
         });

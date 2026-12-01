@@ -82,11 +82,11 @@ export async function rememberAfterDark(
     await db
       .query(
         `insert into adult_memories (character_id, other_id, owner_id, note) values ($1, $2, $3, $4)
-         on conflict (character_id, other_id) do update set note = excluded.note, owner_id = excluded.owner_id, updated_at = now()`,
+         on conflict (character_id, other_id, owner_id) do update set note = excluded.note, updated_at = now()`,
         [self.id, other.id, ownerId, note],
       )
       .catch(() => {});
-    await noteEpisode(db, self.id, other.id, note, other.name);
+    if (self.ownerId === ownerId) await noteEpisode(db, self.id, other.id, note, other.name);
   }
 }
 
@@ -94,7 +94,8 @@ export async function rememberAfterDark(
  * The note joins the character's shared memory (lib/character-memories.ts) in the SFW room, as the only thing of After
  * Dark that ever does (David, 2026-11-26: "the nsfw nights should have some context back to sfw like they spent the
  * night together"), one row per pair kept in step with the note: rewritten, edited, rewound or deleted with it. It
- * passed the show's check already, and rememberSfw checks it again. Private (self). Best-effort.
+ * passed the show's check already, and rememberSfw checks it again. Private (self). Best-effort. Only ever the note of
+ * a night its maker ran (2026-12-01): a night someone else ran is theirs, and stays in their own note (afterDarkNote).
  */
 async function noteEpisode(db: Db, selfId: string, otherId: string, note: string | null, otherName?: string): Promise<void> {
   if (!note) {
@@ -108,42 +109,52 @@ async function noteEpisode(db: Db, selfId: string, otherId: string, note: string
 /** One side's PG note as stored, for a rewind to put back as it was (restoreNotes). */
 export type NoteRow = { character_id: string; other_id: string; owner_id: string; note: string; updated_at: string };
 
-/** The pair's PG notes as they stand, both ways (none, one or two). */
-export async function notesBetween(db: Db, aId: string, bId: string): Promise<NoteRow[]> {
+/** The pair's PG notes this viewer's nights wrote, as they stand, both ways (none, one or two). */
+export async function notesBetween(db: Db, aId: string, bId: string, ownerId: string): Promise<NoteRow[]> {
   const r = await db
     .query<{ character_id: string; other_id: string; owner_id: string; note: string; updated_at: string | Date }>(
-      `select character_id, other_id, owner_id, note, updated_at from adult_memories where (character_id = $1 and other_id = $2) or (character_id = $2 and other_id = $1)`,
-      [aId, bId],
+      `select character_id, other_id, owner_id, note, updated_at from adult_memories
+        where owner_id = $3 and ((character_id = $1 and other_id = $2) or (character_id = $2 and other_id = $1))`,
+      [aId, bId, ownerId],
     )
     .catch(() => ({ rows: [] as { character_id: string; other_id: string; owner_id: string; note: string; updated_at: string | Date }[] }));
   return r.rows.map((x) => ({ ...x, updated_at: new Date(x.updated_at).toISOString() }));
 }
 
 /**
- * The pair's PG notes put back as they were (a rewound chapter close wrote new ones): each side's note as it was, or
- * none when it had none. Never throws.
+ * This viewer's PG notes for the pair put back as they were (a rewound chapter close wrote new ones): each side's note as
+ * it was, or none when it had none. Nobody else's note is touched. Never throws.
  */
-export async function restoreNotes(db: Db, aId: string, bId: string, before: readonly NoteRow[]): Promise<void> {
+export async function restoreNotes(db: Db, aId: string, bId: string, before: readonly NoteRow[], ownerId: string): Promise<void> {
+  const makers = await makersOf(db, [aId, bId]);
   for (const [self, other] of [
     [aId, bId],
     [bId, aId],
   ] as const) {
-    const was = before.find((n) => n.character_id === self && n.other_id === other);
+    const was = before.find((n) => n.character_id === self && n.other_id === other && n.owner_id === ownerId);
     await (was
       ? db.query(
           `insert into adult_memories (character_id, other_id, owner_id, note, updated_at) values ($1, $2, $3, $4, $5)
-           on conflict (character_id, other_id) do update set note = excluded.note, owner_id = excluded.owner_id, updated_at = excluded.updated_at`,
-          [self, other, was.owner_id, was.note, was.updated_at],
+           on conflict (character_id, other_id, owner_id) do update set note = excluded.note, updated_at = excluded.updated_at`,
+          [self, other, ownerId, was.note, was.updated_at],
         )
-      : db.query(`delete from adult_memories where character_id = $1 and other_id = $2`, [self, other])
+      : db.query(`delete from adult_memories where character_id = $1 and other_id = $2 and owner_id = $3`, [self, other, ownerId])
     ).catch(() => {});
-    await noteEpisode(db, self, other, was?.note ?? null);
+    if (makers.get(self) === ownerId) await noteEpisode(db, self, other, was?.note ?? null);
   }
+}
+
+/** Who made each character (characters.owner_id; none for the house's), for whose night reaches its shared memory. */
+async function makersOf(db: Db, ids: readonly string[]): Promise<Map<string, string | null>> {
+  const r = await db
+    .query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters where id = any($1)`, [[...ids]])
+    .catch(() => ({ rows: [] as { id: string; owner_id: string | null }[] }));
+  return new Map(r.rows.map((x) => [x.id, x.owner_id]));
 }
 
 /** The pair's PG notes this viewer's own nights wrote (both ways): what they see, and may edit, of it. */
 export async function ownNotes(db: Db, ownerId: string, aId: string, bId: string): Promise<NoteRow[]> {
-  return (await notesBetween(db, aId, bId)).filter((n) => n.owner_id === ownerId);
+  return notesBetween(db, aId, bId, ownerId);
 }
 
 /**
@@ -160,9 +171,10 @@ export async function setOwnNote(
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   const mine = (await ownNotes(db, ownerId, selfId, otherId)).find((n) => n.character_id === selfId);
   if (!mine) return { ok: false, status: 404, message: "There's no note of yours to change there." };
+  const maker = (await makersOf(db, [selfId])).get(selfId) === ownerId;
   if (text === null) {
     await db.query(`delete from adult_memories where character_id = $1 and other_id = $2 and owner_id = $3`, [selfId, otherId, ownerId]);
-    await noteEpisode(db, selfId, otherId, null);
+    if (maker) await noteEpisode(db, selfId, otherId, null);
     return { ok: true };
   }
   if (text.length > NOTE_MAX) return { ok: false, status: 400, message: `Keep the note to ${NOTE_MAX} characters.` };
@@ -170,13 +182,25 @@ export async function setOwnNote(
     return { ok: false, status: 422, message: "This note goes into their public dates and texts, so it has to stay PG: nothing sexual, nothing explicit, no innuendo." };
   }
   await db.query(`update adult_memories set note = $4, updated_at = now() where character_id = $1 and other_id = $2 and owner_id = $3`, [selfId, otherId, ownerId, text]);
-  await noteEpisode(db, selfId, otherId, text);
+  if (maker) await noteEpisode(db, selfId, otherId, text);
   return { ok: true };
 }
 
-/** What one character remembers of After Dark with another, or null. Only ever the PG note. */
-export async function afterDarkNote(db: Db, selfId: string, otherId: string): Promise<string | null> {
-  const r = await db.query<{ note: string }>(`select note from adult_memories where character_id = $1 and other_id = $2`, [selfId, otherId]).catch(() => ({ rows: [] }));
+/**
+ * What one character remembers of After Dark with another, or null. Only ever the PG note, and only one someone may know
+ * of (2026-12-01: a note was kept per pair, so one viewer's night reached everyone's dates and texts): the note of this
+ * viewer's own night (`viewerId`: the date's or text's creator, the night's owner), else the canon one, from a night
+ * its maker ran. A viewer of null (something anyone sees) gets the canon note only.
+ */
+export async function afterDarkNote(db: Db, selfId: string, otherId: string, viewerId: string | null): Promise<string | null> {
+  const r = await db
+    .query<{ note: string }>(
+      `select m.note from adult_memories m join characters c on c.id = m.character_id
+        where m.character_id = $1 and m.other_id = $2 and (m.owner_id = $3 or m.owner_id = c.owner_id)
+        order by (m.owner_id = $3) desc, m.updated_at desc limit 1`,
+      [selfId, otherId, viewerId ?? ""],
+    )
+    .catch(() => ({ rows: [] as { note: string }[] }));
   const note = r.rows[0]?.note ?? null;
   // Checked again on the way out: the show never carries a note that doesn't pass its own text check.
   return note && checkShowText({ note }).ok ? note : null;

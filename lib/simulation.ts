@@ -536,7 +536,8 @@ export async function buildDate(
     alsoSeeing(db, a.id, b.id).catch(() => []),
     alsoSeeing(db, b.id, a.id).catch(() => []),
   ]);
-  const afterDark = { a: await afterDarkNote(db, a.id, b.id), b: await afterDarkNote(db, b.id, a.id) };
+  // The note of the creator's own night, else the canon one (lib/adult/memory.ts afterDarkNote).
+  const afterDark = { a: await afterDarkNote(db, a.id, b.id, opts.creatorId ?? null), b: await afterDarkNote(db, b.id, a.id, opts.creatorId ?? null) };
   const nightTogether = await nightTogetherFact(db, a.id, b.id);
   const link = await linkBetween(db, a.id, b.id).catch(() => null);
   // What each has leaned on across its recent aired dates (lib/memory.ts), so a voice tic doesn't recur every date.
