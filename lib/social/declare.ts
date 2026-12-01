@@ -38,8 +38,10 @@ import {
   mayDeclareTie,
   NEW_PLACE_FOR,
   parseChoice,
+  personChoices,
   ROLE_PLACES,
   ROLE_WORDS,
+  tieChoices,
   tieFromWords,
   tieLine,
   type DeclaredRole,
@@ -166,6 +168,14 @@ function tieRefusal(reason: TieRefusal, kind: TieKindId): Refusal {
   }
 }
 
+/**
+ * A relation that isn't one we know, refused with the ones that are (#2419, run 2026-12-01-0610: "pick one from the list"
+ * over MCP, where no list was shown): the ids this declarer may use here, and that plain words for one work too.
+ */
+const unknownRelation = (relation: string, ids: readonly string[]): Refusal =>
+  no(422, "invalid_relation", `"${clean(relation)}" isn't a relation we know. Use one of: ${ids.join(", ")}; or plain words for one ("older sister", "boss").`);
+const personIds = (by: DeclareBy): string[] => personChoices(by.source).map((c) => c.id);
+
 /** The relation an owner gives an off-screen person: a kind's id (the form's list), or free words ("mum", "older sister"). */
 function personKindOf(relation: string, by: DeclareBy): TieKindId | null {
   const choice = parseChoice(clean(relation));
@@ -192,7 +202,7 @@ export async function addPersonFor(db: Db, by: DeclareBy, characterId: string, p
   const e = await editable(db, by, characterId, env);
   if (!e.ok) return e;
   const kind = personKindOf(p.relation, by);
-  if (!kind) return no(422, "invalid_relation", `"${clean(p.relation)}" isn't a relation we know: pick one from the list.`);
+  if (!kind) return unknownRelation(p.relation, personIds(by));
   const words = tieText(p.story, p.since);
   if (!words.ok) return words;
   const visibility = p.visibility ?? "public";
@@ -235,7 +245,7 @@ export async function editPersonFor(db: Db, by: DeclareBy, personId: string, pat
   const words = tieText(patch.story, patch.since);
   if (!words.ok) return words;
   const kind = patch.relation === undefined ? null : personKindOf(patch.relation, by);
-  if (patch.relation !== undefined && !kind) return no(422, "invalid_relation", `"${clean(patch.relation)}" isn't a relation we know: pick one from the list.`);
+  if (patch.relation !== undefined && !kind) return unknownRelation(patch.relation, personIds(by));
   const before = await personTie(db, person);
   const visibility = patch.visibility ?? (person.visibility === "private" ? "owner" : person.visibility);
   const story = patch.story === undefined ? undefined : words.story;
@@ -322,7 +332,7 @@ export async function declareTie(db: Db, by: DeclareBy, characterId: string, t: 
   }
   if (await isShows(db, other)) return no(409, "show_character", `${first(other)} is one of the show's: their ties come from the show.`);
   const read = parseChoice(clean(t.relation)) ?? tieFromWords(t.relation);
-  if (!read) return no(422, "invalid_relation", `"${clean(t.relation)}" isn't a relation we know: pick one from the list.`);
+  if (!read) return unknownRelation(t.relation, tieChoices(by.source, { own }).map((c) => c.id));
   if (!mayDeclareTie(read.kind, by.source, { own })) {
     return own || !TIE_KINDS[read.kind].negative
       ? no(422, "invalid_relation", `"${clean(t.relation)}" comes from what airs, not from a form.`)
@@ -452,7 +462,11 @@ export async function endTieFor(db: Db, by: DeclareBy, tieId: string, env: Env =
   const tie = await getTie(db, tieId);
   const chars = tie ? await charactersOf(db, [tie.from_id, tie.to_id]) : new Map<string, CharRow>();
   const mine = tie ? [tie.from_id, tie.to_id].filter((id): id is string => Boolean(id) && chars.get(id!)?.owner_id === by.userId) : [];
-  if (!tie || tie.status === "declined" || !mine.length) return no(404, "tie_not_found", "No tie of theirs with that id.");
+  if (!tie || !mine.length) return no(404, "tie_not_found", "No tie of theirs with that id.");
+  // #2419: the owner who asked is told their proposal didn't happen, not that it was never there.
+  if (tie.status === "declined") {
+    return no(409, "declined", `That was a proposal, and it didn't happen: their owner said no, or it lapsed with no answer. There's nothing to end; it can be asked again ${REASK_DAYS} days after.`);
+  }
   if (tie.to_person_id) return no(409, "person_tie", "That's who an off-screen person is: change the relation, or take the person off.");
   if (tie.source !== "owner" && tie.source !== "agent") {
     return no(409, "not_declared", tie.source === "derived" ? "That one comes from what aired: it can't be ended by hand." : "That one is the show's.");
