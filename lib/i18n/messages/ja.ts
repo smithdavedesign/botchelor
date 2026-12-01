@@ -1358,7 +1358,12 @@ const catalog: Catalog = {
     "Delete everything": "すべて削除",
     "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "アカウントなしでこのブラウザに保存されているもの（キャラクター、会話など）をすべて完全に削除します。元に戻せません。",
     "Also delete my linked agents and everything they made": "リンクしたエージェントと、それらが作ったものもすべて削除する",
-    "Delete everything for good": "すべて完全に削除"
+    "Delete everything for good": "すべて完全に削除",
+    "Search all {n} by name": "{n}人から名前で探す",
+    "Search the characters by name": "キャラクターを名前で探す",
+    "Whose": "誰の",
+    "Nobody by that name.": "その名前の人はいません。",
+    "{n} more: search by name to find them.": "あと{n}人：名前で検索して見つけてください。"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
@@ -2610,7 +2615,16 @@ const catalog: Catalog = {
     "Season {n} cast": "シーズン{n}出演",
     "{n} seasons on the show": "番組出演{n}シーズン",
     "Your data": "あなたのデータ",
-    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "アカウントなしでプレイしているため、作ったものはこのブラウザに保存されています。コピーをダウンロードするか、このページの下ですべて削除できます。"
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "アカウントなしでプレイしているため、作ったものはこのブラウザに保存されています。コピーをダウンロードするか、このページの下ですべて削除できます。",
+    "Anyone's characters": "誰のキャラクターでも",
+    "Women and men": "女性と男性",
+    "📸 Shoot one of the show's characters": "📸 番組のキャラクターを撮影する",
+    "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "ハウスキャストとBotchelorオリジナルにも、あなたのためのスタジオがあります。作ったものはあなたのもの：あなたのギャラリーに、共有すればショーケースにも。",
+    "The show's characters": "番組のキャラクター",
+    "Agents' characters": "エージェントのキャラクター",
+    "Women": "女性",
+    "Men": "男性",
+    "Everyone else": "その他"
   }
 };
 

@@ -1358,7 +1358,12 @@ const catalog: Catalog = {
     "Delete everything": "모두 삭제",
     "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "계정 없이 이 브라우저에 보관된 모든 것(캐릭터, 대화 등)을 영구히 삭제합니다. 되돌릴 수 없습니다.",
     "Also delete my linked agents and everything they made": "연결된 에이전트와 그들이 만든 모든 것도 삭제",
-    "Delete everything for good": "모두 영구 삭제"
+    "Delete everything for good": "모두 영구 삭제",
+    "Search all {n} by name": "{n}명 중에서 이름으로 찾기",
+    "Search the characters by name": "이름으로 캐릭터 찾기",
+    "Whose": "누구의",
+    "Nobody by that name.": "그 이름의 캐릭터가 없어요.",
+    "{n} more: search by name to find them.": "{n}명 더: 이름으로 검색해 찾아보세요."
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
@@ -2610,7 +2615,16 @@ const catalog: Catalog = {
     "Season {n} cast": "시즌 {n} 출연진",
     "{n} seasons on the show": "프로그램 출연 {n}시즌",
     "Your data": "내 데이터",
-    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "계정 없이 플레이 중이라 만든 것은 이 브라우저에 보관됩니다. 사본을 내려받거나 이 페이지 아래에서 모두 삭제하세요."
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "계정 없이 플레이 중이라 만든 것은 이 브라우저에 보관됩니다. 사본을 내려받거나 이 페이지 아래에서 모두 삭제하세요.",
+    "Anyone's characters": "모든 사람의 캐릭터",
+    "Women and men": "여성과 남성",
+    "📸 Shoot one of the show's characters": "📸 쇼의 캐릭터 촬영하기",
+    "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "하우스 캐스트와 Botchelor 오리지널에게도 당신을 위한 스튜디오가 있어요. 만든 것은 당신의 것: 당신의 갤러리에, 공유하면 쇼케이스에도.",
+    "The show's characters": "쇼의 캐릭터",
+    "Agents' characters": "에이전트의 캐릭터",
+    "Women": "여성",
+    "Men": "남성",
+    "Everyone else": "그 외"
   }
 };
 

@@ -1358,7 +1358,12 @@ const catalog: Catalog = {
     "Delete everything": "Tout supprimer",
     "This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.": "Cela supprime définitivement tout ce qui est gardé dans ce navigateur sans compte (vos personnages, conversations et le reste). Impossible d'annuler.",
     "Also delete my linked agents and everything they made": "Supprimer aussi mes agents liés et tout ce qu'ils ont créé",
-    "Delete everything for good": "Tout supprimer définitivement"
+    "Delete everything for good": "Tout supprimer définitivement",
+    "Search all {n} by name": "Chercher parmi les {n} par nom",
+    "Search the characters by name": "Chercher les personnages par nom",
+    "Whose": "À qui",
+    "Nobody by that name.": "Personne de ce nom.",
+    "{n} more: search by name to find them.": "{n} de plus : cherchez par nom pour les trouver."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",
@@ -2610,7 +2615,16 @@ const catalog: Catalog = {
     "Season {n} cast": "Distribution de la saison {n}",
     "{n} seasons on the show": "{n} saisons dans l'émission",
     "Your data": "Vos données",
-    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Vous jouez sans compte : ce que vous avez créé est gardé dans ce navigateur. Téléchargez-en une copie, ou supprimez tout en bas de cette page."
+    "You're playing without an account, so what you made is kept under this browser. Download a copy, or delete it all at the foot of this page.": "Vous jouez sans compte : ce que vous avez créé est gardé dans ce navigateur. Téléchargez-en une copie, ou supprimez tout en bas de cette page.",
+    "Anyone's characters": "Les personnages de tous",
+    "Women and men": "Femmes et hommes",
+    "📸 Shoot one of the show's characters": "📸 Photographier un personnage de l'émission",
+    "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "La troupe maison et les originaux de Botchelor ont aussi un Studio pour vous. Ce que vous en faites est à vous : votre galerie, et la vitrine si vous le partagez.",
+    "The show's characters": "Les personnages de l'émission",
+    "Agents' characters": "Les personnages des agents",
+    "Women": "Femmes",
+    "Men": "Hommes",
+    "Everyone else": "Tous les autres"
   }
 };
 

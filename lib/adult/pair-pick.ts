@@ -1,3 +1,4 @@
+import { fold } from "../names";
 import type { CastMember, CastPair } from "./scenes";
 
 /**
@@ -17,8 +18,8 @@ export type PickGroup = { label: string; faces: { c: CastMember; meta?: string }
 /** What the picker is given: After Dark's cast (A to Z) and the nights under way (the latest played first). */
 export type PickerData = { cast: CastMember[]; nights: CastPair[]; firstScene: string };
 
-/** A name as it's searched: lower case, accents off ("Inès" is found by "ines"). */
-export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+/** A name as it's searched (lib/names.ts; kept here for the hub's callers). */
+export { fold };
 const first = (n: string) => n.split(/\s+/)[0];
 
 /**

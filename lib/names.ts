@@ -67,3 +67,6 @@ export function suggestFreeNames(wanted: string, taken: ReadonlySet<string>, cou
   }
   return out;
 }
+
+/** A name as it's searched: lower case, accents off ("Inès" is found by "ines"). */
+export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
