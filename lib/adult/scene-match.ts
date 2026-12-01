@@ -107,7 +107,10 @@ export async function sceneClip(db: Db, ownerId: string, x: string, y: string): 
   return best ? { media_id: best.id, act } : null;
 }
 
-/** A moment of the running chapter being pictured (lib/adult/beats.ts), for the stage: its picture, or a stand-in until it lands. */
+/**
+ * A moment of the running chapter being pictured (lib/adult/beats.ts), for the stage and the thread: its picture, or a
+ * stand-in until it lands. A saved chapter's are only those drawn.
+ */
 export type MomentPicture = { id: string; line: number; status: "drawing" | "drawn" | "failed"; picture_id: string | null; stand_in: string | null };
 
 /**
@@ -116,10 +119,21 @@ export type MomentPicture = { id: string; line: number; status: "drawing" | "dra
  * the two of them the pair already has for that moment (its act, place and stage, scored as the backdrop is), swapped
  * for the new one when it lands.
  */
-export async function momentPictures(db: Db, ownerId: string, x: string, y: string): Promise<MomentPicture[]> {
+export async function momentPictures(db: Db, ownerId: string, x: string, y: string, opts: { night?: string | null } = {}): Promise<MomentPicture[]> {
   const pair = await eligiblePair(db, ownerId, x, y);
   if (!pair) return [];
   const [a, b] = pair;
+  // A saved chapter played again (David, 2026-12-01: "if an asset is made from draw ahead it should appear in the date
+  // and in the date text thread and/or the playback"): its drawn moments, filed with it (fileBeats), at their lines.
+  if (opts.night) {
+    const { rows } = await db.query<{ id: string; line: number; picture_id: string }>(
+      `select b.id, b.line, b.picture_id from adult_beats b
+        where b.night_id = $1 and b.owner_id = $2 and b.character_a = $3 and b.character_b = $4 and b.status = 'drawn' and b.picture_id is not null
+        order by b.line, b.created_at`,
+      [opts.night, ownerId, a, b],
+    );
+    return rows.map((r) => ({ id: r.id, line: r.line, status: "drawn", picture_id: r.picture_id, stand_in: null }));
+  }
   const scene = (await db.query<{ id: string; chapter: number }>(`select id, chapter from adult_scenes where owner_id = $1 and character_a = $2 and character_b = $3`, [ownerId, a, b])).rows[0];
   if (!scene) return [];
   const { rows } = await db.query<{ id: string; line: number; status: MomentPicture["status"]; picture_id: string | null; act: string; place: string | null; stage: number }>(

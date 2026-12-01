@@ -49,6 +49,11 @@ type Props = {
    * reading along doesn't spoil the next line.
    */
   thoughts?: readonly (string | null)[] | null;
+  /**
+   * Pictures under the line they're of (After Dark's moments, lib/adult/beats.ts, drawn ahead or not; David, 2026-12-01):
+   * `at` is the line, `src` the picture. Only those playback has reached.
+   */
+  pictures?: readonly { at: number; src: string; alt?: string }[];
 };
 
 const NEAR_BOTTOM_PX = 80;
@@ -111,7 +116,7 @@ export function LineVoteButtons({
  * replay, the episode replay and the episode page's record of the date. With `feedback`, each line gets a quiet 👍/👎
  * (David, 2026-10-21: real-user signals) beside its caption.
  */
-export default function ChatThread({ characters, turns, typing = null, challenge, tone = "light", follow = false, meta = true, empty, feedback = null, dividers = [], nameEvery = false, thoughts = null }: Props) {
+export default function ChatThread({ characters, turns, typing = null, challenge, tone = "light", follow = false, meta = true, empty, feedback = null, dividers = [], nameEvery = false, thoughts = null, pictures }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const lineVotes = useLineVotes(feedback);
@@ -130,7 +135,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
   useLayoutEffect(() => {
     const el = box.current;
     if (el && follow && pinned.current) el.scrollTop = el.scrollHeight;
-  }, [follow, turns.length, typing, dividers.length]);
+  }, [follow, turns.length, typing, dividers.length, pictures?.length]);
 
   const [a, b] = characters;
   const who = (side: "a" | "b") => (side === "a" ? a : b);
@@ -201,6 +206,14 @@ export default function ChatThread({ characters, turns, typing = null, challenge
             {t.moved_to && <p className="chat-note chat-move">📍 They head to {venuePhrase(t.moved_to)}</p>}
             {/* More endings (lib/ending-detail.ts): the speaker walked out, and the date ended on this line. */}
             {t.walked_out && <p className="chat-note chat-move chat-walkout">🚪 {c.name.split(/\s+/)[0]} walks out</p>}
+            {pictures
+              ?.filter((p) => p.at === i)
+              .map((p) => (
+                <figure key={`p${i}:${p.src}`} className="chat-picture">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private, presigned media */}
+                  <img src={p.src} alt={p.alt ?? "A picture of this moment"} loading="lazy" decoding="async" />
+                </figure>
+              ))}
           </div>
         );
       })}

@@ -12,9 +12,9 @@ const POLL_FOR_MS = 4 * 60_000;
 /**
  * The running chapter's moments being pictured (lib/adult/scene-match.ts momentPictures; docs/PRDs/theater-immersion.md
  * #5): asked whenever the scene's beats change, and every POLL_MS while one is being drawn, so the stage shows the new
- * picture within seconds of it landing, and a stand-in until then.
+ * picture within seconds of it landing, and a stand-in until then. With `night`, a saved chapter's drawn ones, once.
  */
-export function useMomentPictures(a: string, b: string, beats: readonly PublicBeat[], enabled = true): MomentPicture[] {
+export function useMomentPictures(a: string, b: string, beats: readonly PublicBeat[], enabled = true, night: string | null = null): MomentPicture[] {
   const [moments, setMoments] = useState<MomentPicture[]>([]);
   const [tick, setTick] = useState(0);
   // The beats' statuses as the scene last gave them: a change (one answered, one drawn) asks again.
@@ -22,14 +22,14 @@ export function useMomentPictures(a: string, b: string, beats: readonly PublicBe
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    fetch(`/api/admin/after-dark/moment-pictures?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)
+    fetch(`/api/admin/after-dark/moment-pictures?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${night ? `&night=${encodeURIComponent(night)}` : ""}`)
       .then(okJson)
       .then((d: { moments?: MomentPicture[] } | null) => live && d && setMoments(d.moments ?? []))
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [a, b, enabled, said, tick]);
+  }, [a, b, enabled, said, tick, night]);
   const drawing = moments.some((m) => m.status === "drawing") || beats.some((x) => x.status === "drawing");
   const [since, setSince] = useState(0);
   useEffect(() => {
@@ -59,4 +59,9 @@ export function stagePicture(moments: readonly MomentPicture[], onStage: number)
     if (m.status === "drawing" && m.stand_in) return { id: m.stand_in, drawing: true };
   }
   return null;
+}
+
+/** The moments drawn by the line on screen, for the thread: each under its own line, once playback has reached it. */
+export function threadPictures(moments: readonly MomentPicture[], onStage: number): { at: number; id: string }[] {
+  return moments.flatMap((m) => (m.status === "drawn" && m.picture_id && m.line <= onStage ? [{ at: m.line, id: m.picture_id }] : []));
 }

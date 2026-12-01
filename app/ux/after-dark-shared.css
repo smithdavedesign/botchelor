@@ -176,3 +176,19 @@ body.ad-host .avatar-portrait,
 body:has(.ad-discreet) .avatar-portrait {
   background: var(--night-card) !important;
 }
+
+/* A moment's picture under its line in the thread (David, 2026-12-01: drawn-ahead pictures belong in the date's thread
+   and its playback), live and in a saved chapter's replay. */
+.chat-picture {
+  margin: var(--space-2) 0 var(--space-1);
+  display: flex;
+  justify-content: center;
+}
+.chat-picture img {
+  display: block;
+  max-width: min(100%, 320px);
+  max-height: 360px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
