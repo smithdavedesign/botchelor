@@ -57,7 +57,9 @@ export default function Thread({ items, me, characters, today }: { items: readon
     const mineSide = who === me;
     const c = characters[who];
     return (
-      <div key={key} className={`phone-msg ${mineSide ? "phone-msg-me" : "phone-msg-them"}${edges}`}>
+      // Someone watching (no phone of their own): the second of the two sits on the right in its own colour, so the
+      // two sides read apart (2026-12-01: both were grey on the left).
+      <div key={key} className={`phone-msg ${mineSide ? "phone-msg-me" : "phone-msg-them"}${me === null && who === "hi" ? " phone-msg-other" : ""}${edges}`}>
         {!mineSide && <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={26} />}
         {body}
       </div>

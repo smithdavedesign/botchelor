@@ -88,6 +88,14 @@ describe("tonight's situation: the date it makes", () => {
     expect((await t.db.query("select 1 from watch_parties")).rows).toHaveLength(0);
   });
 
+  it("doesn't play a season's last night on the next season's first day (2026-12-01: November's pair in December)", async () => {
+    const lastNight = new Date("2026-11-30T15:00:00Z");
+    await voteSituation(t.db, "fan-a", situationChoices("2026-11-30")[0].id, lastNight);
+    expect(await playVotedSituation(t.db, new Date("2026-12-01T00:20:00Z"))).toEqual({ played: false, day: "2026-11-30", reason: "season_turn" });
+    expect((await t.db.query("select 1 from watch_parties")).rows).toHaveLength(0);
+    expect((await t.db.query("select 1 from situation_nights")).rows).toHaveLength(0);
+  });
+
   it("after the vote closes, plays the winner once as a lobby room, and tells every voter", async () => {
     const choices = situationChoices("2026-11-01");
     await voteSituation(t.db, "fan-a", choices[1].id, DAY);

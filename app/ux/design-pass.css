@@ -73,6 +73,10 @@
 .watch-tonight .watch-lobby {
   margin: 0;
 }
+/* The cards stay light on the dark set: their text takes the page's ink, not the set's (2026-12-01: names were white on white). */
+.watch-tonight .card {
+  color: var(--ink);
+}
 /* A venue with no photo yet: the booth set, greyed and tinted by the venue's gradient underneath. */
 .venue-photo > img[data-set] {
   opacity: 0.55;

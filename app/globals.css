@@ -3683,6 +3683,25 @@ button.phone-earlier-btn:hover:not(:disabled) {
 .phone-msg-them.ends .phone-bubble {
   border-bottom-left-radius: var(--radius-xs);
 }
+/* A watched thread's second character (Thread.tsx, me = null): on the right, face beside it, a tinted bubble. */
+.phone-msg-them.phone-msg-other {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+.phone-msg-them.phone-msg-other .phone-bubble {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  border-top-left-radius: var(--radius);
+  border-bottom-left-radius: var(--radius);
+}
+.phone-msg-other:not(.starts) .phone-bubble {
+  border-top-right-radius: var(--radius-sm);
+}
+.phone-msg-other:not(.ends) .phone-bubble {
+  border-bottom-right-radius: var(--radius-sm);
+}
+.phone-msg-other.ends .phone-bubble {
+  border-bottom-right-radius: var(--radius-xs);
+}
 
 button.phone-jump {
   position: absolute;

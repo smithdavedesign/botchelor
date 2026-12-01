@@ -31,6 +31,7 @@ import { DATE_ROLEPLAYS, fillPremise, termsFor, type DateRoleplay, type DateRole
 import { firstPickOn, seasonCastIds, suitorInTurn } from "./season-cast";
 import type { SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
+import { seasonIdOf } from "./season-window";
 import { createTemplateParty, type TemplateOpts } from "./watch";
 import { swayAvoidVenues } from "./casting-sway";
 import { beatFor, stagedPair, stageOf, twistsFor, type Twist } from "./producer";
@@ -110,7 +111,7 @@ export function winnerOf<C extends { id: string }>(choices: readonly C[], tally:
 
 export type SituationPlayed =
   | { played: true; day: string; pick: string | null; dare: string | null; party_id: string; room_path: string }
-  | { played: false; day: string; reason: "already" | "no_votes" | "no_cast" | "failed" };
+  | { played: false; day: string; reason: "already" | "no_votes" | "no_cast" | "failed" | "season_turn" };
 
 export type SituationDeal =
   | { ok: false; reason: "no_votes" | "no_cast" }
@@ -172,6 +173,11 @@ export async function situationDeal(db: Db, day: string): Promise<SituationDeal>
  */
 export async function playVotedSituation(db: Db, now: Date = new Date()): Promise<SituationPlayed> {
   const day = utcDay(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  // A season's last night's vote isn't played on the next season's first day (2026-12-01: November's last vote dealt
+  // Sable x Marisol, two of December's suitors, into the new season's Live now, and its open room kept the lobby from
+  // making Teo's first date). The pair was dealt from the old cast and format, so it fits neither. Same rule as the
+  // producer's season_turn.
+  if (seasonIdOf(new Date(`${day}T12:00:00Z`)) !== seasonIdOf(now)) return { played: false, day, reason: "season_turn" };
   const deal = await situationDeal(db, day);
   if (!deal.ok) return { played: false, day, reason: deal.reason };
   const { winner, twist, dare, dared, pair, tally, dareTally, total } = deal;
