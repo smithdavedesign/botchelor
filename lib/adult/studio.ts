@@ -38,7 +38,7 @@ import { readinessOf, type Readiness, type SetupOffer } from "./readiness";
 import { isAdmin } from "../admins";
 import { adTokenBalance, moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { loadCharacter, type Character } from "../character";
-import { styledPrompt } from "../art-style";
+import { pictureStyleOf, styledPrompt } from "../art-style";
 import type { Db } from "../db";
 import { LOOK_DETAILS, LOOK_STEPS, hairWords, isLooksLine, tileId, looksAppearance, looksPictureWords, normaliseLooks, optionPrompt, optionsFor, type Gender, type Looks } from "../looks";
 import { readyTiles } from "../looks-draw";
@@ -1547,7 +1547,7 @@ async function pairSpec(db: Db, viewer: string, characterId: string, input: Pair
 
 /* ------------------------------------------- more like this, upscale ------------------------------------------- */
 
-type Solo = { id: string; kind: string; preset: PresetId | null; place: string | null; mime: string; level: Level; data: Buffer | Uint8Array | null; object_key: string | null; aspect: string | null };
+type Solo = { id: string; kind: string; preset: PresetId | null; place: string | null; mime: string; level: Level; data: Buffer | Uint8Array | null; object_key: string | null; aspect: string | null; prompt: string | null };
 
 /**
  * One of the viewer's ready pictures of the character alone, with its level: the Studio shoot's it came from, or (from
@@ -1556,7 +1556,7 @@ type Solo = { id: string; kind: string; preset: PresetId | null; place: string |
 async function soloPicture(db: Db, viewer: string, characterId: string, imageId: string): Promise<Solo | null> {
   const r = (
     await db.query<Omit<Solo, "level"> & { shoot_level: number | null; nude: boolean }>(
-      `select i.id, i.kind, i.preset, i.scene_place as place, i.mime, ${dataColumn("i")}, i.object_key, i.aspect,
+      `select i.id, i.kind, i.preset, i.scene_place as place, i.mime, ${dataColumn("i")}, i.object_key, i.aspect, i.prompt,
               coalesce(i.level, (select (s.choices->>'level')::int from adult_studio_shoots s where s.id = i.shoot_id and s.kind in ('shoot', 'variations', 'upscale'))) as shoot_level,
               ((i.kind = 'baseline' and ${nudeSql("i")})
                 or exists (select 1 from adult_studio_shoots s where s.id = i.shoot_id and s.kind = 'body' and (s.choices->>'nude')::boolean)) as nude
@@ -1580,7 +1580,7 @@ async function soloPicture(db: Db, viewer: string, characterId: string, imageId:
 async function pairSource(db: Db, viewer: string, characterId: string, imageId: string): Promise<Solo | null> {
   const r = (
     await db.query<Omit<Solo, "level"> & { shoot_level: number | null }>(
-      `select i.id, i.kind, i.preset, i.scene_place as place, i.mime, ${dataColumn("i")}, i.object_key,
+      `select i.id, i.kind, i.preset, i.scene_place as place, i.mime, ${dataColumn("i")}, i.object_key, i.prompt,
               coalesce(i.level, (select (s.choices->>'level')::int from adult_studio_shoots s where s.id = i.shoot_id and s.kind = 'pair')) as shoot_level
          from adult_images i
         where i.id = $1 and (i.character_id = $2 or i.character_b = $2) and i.character_b is not null and i.kind = 'scene' and i.status = 'ready'
@@ -1614,7 +1614,7 @@ export async function moreLikeThis(db: Db, viewer: string, characterId: string, 
   if (body) images.push(signedMediaUrl(identity.body!, baseUrl));
   images.push(signedMediaUrl(src.id, baseUrl));
   const subject = subjectOf(c, viewer, src.level >= 2);
-  const prompts = Array.from({ length: config.shoot_size }, (_, i) => ({ prompt: styledPrompt(variationPrompt(subject, src.level, { body }, VARIATION_HINTS[i % VARIATION_HINTS.length], identity.strength), [c]), preset: src.preset }));
+  const prompts = Array.from({ length: config.shoot_size }, (_, i) => ({ prompt: styledPrompt(variationPrompt(subject, src.level, { body }, VARIATION_HINTS[i % VARIATION_HINTS.length], identity.strength), [c], pictureStyleOf(src.prompt)), preset: src.preset }));
   return runJob(db, viewer, access, {
     kind: "variations",
     pictureKind: "scene",
@@ -1676,7 +1676,7 @@ export async function carouselShoot(db: Db, viewer: string, characterId: string,
     kind: "carousel",
     pictureKind: "scene",
     ...(nudeInPublic(src) ? { alone: true } : {}),
-    prompts: CAROUSEL_ANGLES.map((angle) => ({ prompt: styledPrompt(carouselPrompt(subject, src.level, { body }, angle, identity.strength), [c]), preset: src.preset })),
+    prompts: CAROUSEL_ANGLES.map((angle) => ({ prompt: styledPrompt(carouselPrompt(subject, src.level, { body }, angle, identity.strength), [c], pictureStyleOf(src.prompt)), preset: src.preset })),
     images,
     negative: nudeInPublic(src) ? `${NEGATIVE_PROMPT}, ${EMPTY_PLACE_NEGATIVE}` : NEGATIVE_PROMPT,
     model,
@@ -1840,7 +1840,7 @@ export async function animatePicture(db: Db, viewer: string, characterId: string
   let sent: LoggedRequest[] = [];
   try {
     const fix = opts.fix?.problems ?? [];
-    const prompt = styledPrompt(animatePrompt(subjectOf(c, viewer, src.level >= 2), src.level, motion?.words ?? "", guide, { pair, camera: input.camera, fix: fixLead(fix) }), [c]);
+    const prompt = styledPrompt(animatePrompt(subjectOf(c, viewer, src.level >= 2), src.level, motion?.words ?? "", guide, { pair, camera: input.camera, fix: fixLead(fix) }), [c], pictureStyleOf(src.prompt));
     const negative = [pair ? ANIMATE_NEGATIVE_PAIR : ANIMATE_NEGATIVE, fixNegative(fix)].filter(Boolean).join(", ");
     // What it sent rides on the shoot until the clip is kept (lib/adult/request-log.ts).
     ({ value: queueId, requests: sent } = await withRequestLog(() => queueVideo(keys.venice!, { model, seconds, image_url: signedMediaUrl(src.id, baseUrl), prompt, negative })));

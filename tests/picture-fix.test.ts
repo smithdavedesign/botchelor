@@ -24,7 +24,9 @@ import { saveAdultSettings } from "@/lib/adult/settings";
 import { setStudioPausesForTests } from "@/lib/adult/studio";
 import { EMPTY_PLACE } from "@/lib/adult/studio-catalog";
 import { claimAdmin } from "@/lib/admins";
+import { styledPrompt } from "@/lib/art-style";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { setHouseLookInAfterDarkForTests } from "@/lib/house-portrait-ids";
 import { pairKey } from "@/lib/relationships";
 import { checkAdultText } from "@/lib/safety";
 import { setSeasonCastForTests } from "@/lib/season-cast";
@@ -372,6 +374,24 @@ describe("Fix: repair and change", () => {
     const s = (await (await state(pic, cookie)).json()).state;
     expect(s.blocked).toMatch(/Mara's limits stop at Spicy now/);
     expect(edits).toHaveLength(0);
+  });
+});
+
+describe("Fix: the picture's own style", () => {
+  it("keeps a photograph a photograph when one of the two is drawn now, and a drawn picture drawn (David, 2026-11-30)", async () => {
+    const { owner, cookie, character } = await setup({ admin: true });
+    fakeHive();
+    const edits = fakeVenice();
+    setHouseLookInAfterDarkForTests(true);
+    // Made in October as a photograph, with a house character who's drawn in their 2.5D look since 2026-11-30.
+    const photo = await picture(owner, character, "house-juniper", { prompt: "Make one photograph of the woman from Picture 1 and the woman from Picture 2 together. Photorealistic. Both are adults." });
+    await fixed({ media_id: photo, kind: "repair", repairs: ["hands"] }, cookie);
+    expect(edits[0].prompt).not.toMatch(/2\.5D|illustration|real-looking/i);
+    // Drawn in 2.5D, of someone photographed: the fix stays drawn.
+    const drawn = await picture(owner, character, null, { prompt: styledPrompt("Make one photograph of the woman from Picture 1. Photorealistic.", [{ extras: { looks: { style: "semi_real" } } }]) });
+    await fixed({ media_id: drawn, kind: "repair", repairs: ["hands"] }, cookie);
+    expect(edits[1].prompt).toMatch(/^Style: semi-realistic painterly 2\.5d.*never a real-looking person\.$/);
+    setHouseLookInAfterDarkForTests(null);
   });
 });
 

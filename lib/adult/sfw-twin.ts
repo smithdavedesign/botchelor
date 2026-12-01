@@ -9,7 +9,7 @@
  * Dark, also through the output check, rated pg or suggestive (lib/content-rating.ts: brought down by a check that
  * just passed). `prices.sfw_twin` tokens, admins free, given back when nothing came through. The owner's own only.
  */
-import { styledPrompt } from "../art-style";
+import { pictureStyleOf, styledPrompt } from "../art-style";
 import type { Db } from "../db";
 import { moreTokensLine, refundAdTokens, spendAdTokens } from "./tokens";
 import { fitRatio } from "../media-tools/image";
@@ -95,7 +95,8 @@ export async function sfwTwin(db: Db, viewer: string, mediaId: string, baseUrl: 
     if (pays) await refundAdTokens(db, viewer, price);
     return fail(status, error, `${message}${pays ? " Your tokens are back." : ""}`);
   };
-  const prompt = styledPrompt(twinPrompt(twinTags(people, viewer)), people);
+  // In the picture's own style (lib/art-style.ts pictureStyleOf), not whatever its people are drawn in today.
+  const prompt = styledPrompt(twinPrompt(twinTags(people, viewer)), people, pictureStyleOf(row.prompt));
   const ratio = row.aspect ?? "3:4";
   let file: { bytes: Buffer; mime: string };
   try {

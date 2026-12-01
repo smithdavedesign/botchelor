@@ -23,7 +23,7 @@
  */
 import type { Db } from "../db";
 import { isAdmin } from "../admins";
-import { styledPrompt } from "../art-style";
+import { pictureStyleOf, styledPrompt } from "../art-style";
 import { loadCharacter, type Character } from "../character";
 import { keepBytes } from "../object-store";
 import { checkAdultText } from "../safety";
@@ -421,9 +421,11 @@ export async function fixPicture(db: Db, viewer: string, mediaId: string, ask: F
   const pieceRatio = boxes ? `${boxes.piece.width}:${boxes.piece.height}` : ratio;
   const pieceUrl = boxes && original ? `data:image/png;base64,${(await cutPiece(original.data, boxes.piece)).toString("base64")}` : null;
 
-  // Drawn in a drawn style: the fix keeps the picture drawn in it (lib/art-style.ts styledPrompt).
+  // A fix keeps the picture's own style (lib/art-style.ts pictureStyleOf): a photograph stays one even when one of them
+  // is drawn now (the house cast's 2.5D look), and a drawn one stays drawn. Unknown: their style, as before.
+  const shown = pictureStyleOf(row.prompt);
   const promptFor = (close: boolean): string =>
-    styledPrompt(ask.kind === "repair" ? repairPrompt(repairs, note, level, close) : ask.kind === "change" ? changePrompt(note!, level, close) : (undress?.prompt ?? ""), people);
+    styledPrompt(ask.kind === "repair" ? repairPrompt(repairs, note, level, close) : ask.kind === "change" ? changePrompt(note!, level, close) : (undress?.prompt ?? ""), people, shown);
   let file: { bytes: Buffer; mime: string };
   let made: { provider: string; fell_back: boolean };
   let sent: string | null;
@@ -434,12 +436,12 @@ export async function fixPicture(db: Db, viewer: string, mediaId: string, ask: F
           // One face at a time on Venice (an edit model holds one face far better than two); one call on Replicate.
           if (p === "replicate") {
             const others = targets.slice(1).map((t, k) => ({ tag: t.tag, from: k + 3 }));
-            return drawReplicateKeyframe(replicate(), styledPrompt(fixFacePrompt(targets[0].tag, others, level), people), [picture, ...faces.map((f) => signedMediaUrl(f, baseUrl))], askRatio(ratio, ratiosFor("replicate", settings.replicate_keyframe_model)));
+            return drawReplicateKeyframe(replicate(), styledPrompt(fixFacePrompt(targets[0].tag, others, level), people, shown), [picture, ...faces.map((f) => signedMediaUrl(f, baseUrl))], askRatio(ratio, ratiosFor("replicate", settings.replicate_keyframe_model)));
           }
           let current: { bytes: Buffer; mime: string } | null = null;
           for (const [k, t] of targets.entries()) {
             const from = current ? `data:${current.mime};base64,${current.bytes.toString("base64")}` : picture;
-            current = await drawKeyframe(keys.venice!, styledPrompt(fixFacePrompt(t.tag, [], level), people), [from, signedMediaUrl(faces[k], baseUrl)], KEYFRAME_MODEL, askRatio(ratio, ratiosFor("venice", KEYFRAME_MODEL)));
+            current = await drawKeyframe(keys.venice!, styledPrompt(fixFacePrompt(t.tag, [], level), people, shown), [from, signedMediaUrl(faces[k], baseUrl)], KEYFRAME_MODEL, askRatio(ratio, ratiosFor("venice", KEYFRAME_MODEL)));
           }
           return current!;
         }
