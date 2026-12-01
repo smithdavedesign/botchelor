@@ -321,12 +321,15 @@ describe("the milestone, read from the database: aired, public dates only", () =
     const c = await couple(EARNING);
     const had = await cloneDate(c.dates[0], {});
     await setDate(had, { daysAgo: 6, ending: "friends" });
-    await t.db.query(`update episodes set setup = setup || '{"overnight": true}'::jsonb, created_at = date_trunc('month', now()) + interval '1 minute' where id = $1`, [had]);
-    await t.db.query(`update episodes set revealed_at = created_at + interval '5 minutes' where id = $1`, [had]);
+    // Everything between the season's (the month's) start and now, however little of it has gone by: at 00:17 on the 1st,
+    // "30 minutes ago" was last season (2026-12-01, the dates after the overnight one landed before it).
+    const start = "date_trunc('month', now(), 'UTC')";
+    const into = (share: number) => `${start} + (now() - ${start}) * ${share}`;
+    await t.db.query(`update episodes set setup = setup || '{"overnight": true}'::jsonb, created_at = ${into(0.1)}, revealed_at = ${into(0.15)} where id = $1`, [had]);
     // The dates after it still earn the milestone's other rules; only "had one" stands in the way.
-    for (const [i, id] of c.dates.entries()) await t.db.query(`update episodes set created_at = now() - make_interval(mins => $2), revealed_at = now() - make_interval(mins => $2) where id = $1`, [id, 30 - i * 5]);
+    for (const [i, id] of c.dates.entries()) await t.db.query(`update episodes set created_at = ${into(0.4 + i * 0.2)}, revealed_at = ${into(0.4 + i * 0.2)} where id = $1`, [id]);
     expect(await milestoneOf(c)).toEqual({ ok: false, why: "had_one" });
-    await t.db.query(`update episodes set created_at = date_trunc('month', now()) - interval '3 days', revealed_at = date_trunc('month', now()) - interval '3 days' where id = $1`, [had]);
+    await t.db.query(`update episodes set created_at = date_trunc('month', now(), 'UTC') - interval '3 days', revealed_at = date_trunc('month', now(), 'UTC') - interval '3 days' where id = $1`, [had]);
     expect(await milestoneOf(c)).toMatchObject({ ok: true });
   });
 });
