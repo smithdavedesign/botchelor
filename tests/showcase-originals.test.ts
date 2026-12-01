@@ -75,6 +75,17 @@ describe("the originals' portraits on the showcase", () => {
     expect((await ids()).includes(agents.id) || (await ids()).includes(person.id)).toBe(false);
   });
 
+  it("posts each once even when two runs overlap (a retried request beside the daily job)", async () => {
+    const ada = await character("Ada Quill", { as: "original" });
+    const bea = await character("Bea Strand", { as: "original" });
+    const runs = await Promise.all([postOriginalPortraits(t.db), postOriginalPortraits(t.db)]);
+    expect(runs.reduce((n, r) => n + r.posted, 0)).toBe(2);
+    expect(runs.every((r) => r.failed === 0)).toBe(true);
+    expect(await ids()).toEqual([ada.id, bea.id].sort());
+    const pictures = (await t.db.query<{ n: number }>(`select count(*)::int as n from studio_pg_pictures where owner_id = $1`, [SHOW_CREATOR.user_id])).rows[0].n;
+    expect(pictures).toBe(2);
+  });
+
   it("is an admin's to run, and files a picture under its nearest shape", async () => {
     await character("Dee Faraday", { as: "original" });
     const stranger = signedInCookie(crypto.randomUUID());
