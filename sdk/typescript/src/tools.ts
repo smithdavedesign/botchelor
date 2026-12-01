@@ -1097,7 +1097,7 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** Tie my character to another. How YOUR character knows another character: with = their character_id, relation = what they are to yours (sister, old_friend, coworker, ex, mentor; mentor:reverse for a mentee). Two of yours: any kind, live at once. Someone else's: a warm kind only (family, friends, work, love history), as a proposal its owner answers (they're told; it lapses after 14 days; 20 a day). Never to the show's own characters, never a rivalry about someone else's (those come from what airs). end_tie withdraws a proposal. */
+  /** Tie my character to another. How YOUR character knows another character: with = their character_id, relation = what they are to yours (sister, old_friend, coworker, ex, mentor; mentor:reverse for a mentee; get_circle's relations lists them all). A love relation (partner, spouse, ex, crush) is only the word itself: a dance or work partner is teammate or business_partner. Two of yours: any kind, live at once. Someone else's: a warm kind only (family, friends, work, love history), as a proposal its owner answers (they're told; it lapses after 14 days; 20 a day). Never to the show's own characters, never a rivalry about someone else's (those come from what airs). end_tie withdraws a proposal. */
   propose_tie: {
     /** One of your characters. */
     character_id: string;
