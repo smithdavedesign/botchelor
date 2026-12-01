@@ -192,6 +192,32 @@ describe("sliding doors", () => {
     // Owner-only.
     expect((await api.slidingDoors(ep.id, "bolder", newUserCookie())).status).toBe(404);
   });
+
+  it("explains a tipped ending and a tripped dealbreaker as the episode does, and says the alternate is the engine alone (#2420)", async () => {
+    const creator = newUserCookie();
+    const ch = await (await api.createCharacter(validCharacter(), creator)).json();
+    scriptedModel([episodeJson()]);
+    const ep = await (await api.createEpisode({ character_id: ch.id, partner_id: HOUSE_PARTNER_ID, autonomy: "guided" }, creator)).json();
+    // As aired: the engine said disaster, both wanted another and it tipped to friends; Mira's dealbreaker tripped.
+    const sides = (await t.db.query<{ sides: { dealbreaker_hit: string | null }[] }>(`select sides from episodes where id = $1`, [ep.id])).rows[0].sides;
+    sides[0].dealbreaker_hit = "surprise party";
+    await t.db.query(`update episodes set ending = 'friends', sides = $2::jsonb, wishes = $3::jsonb where id = $1`, [
+      ep.id,
+      JSON.stringify(sides),
+      JSON.stringify({ a: true, b: true, engine: "disaster" }),
+    ]);
+    const body = await (await api.slidingDoors(ep.id, "bolder", creator)).json();
+    expect(body.base.ending).toBe("friends");
+    expect(body.base.why).toMatch(/Mira's dealbreaker tripped/);
+    expect(body.base.why).toMatch(/tipped it one step better than the numbers alone/);
+    expect(body.base.why).not.toMatch(/surprise party/);
+    expect(body.alternate.why).toMatch(/engine's own result, without the two sides' wishes/);
+    // A date the wishes didn't tip says nothing of them.
+    await t.db.query(`update episodes set wishes = $2::jsonb where id = $1`, [ep.id, JSON.stringify({ a: true, b: true, engine: "friends" })]);
+    const plain = await (await api.slidingDoors(ep.id, "bolder", creator)).json();
+    expect(plain.base.why).not.toMatch(/tipped/);
+    expect(plain.alternate.why ?? "").not.toMatch(/without the two sides' wishes/);
+  });
 });
 
 describe("the box score and confessionals on an episode", () => {
