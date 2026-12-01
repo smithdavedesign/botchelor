@@ -3,8 +3,12 @@
  * regular characters too … safe mode"): photo shoots of an owner's own character for the show, at /characters/[id]/studio.
  * It reuses nothing of After Dark's menus or models, and keeps nothing explicit:
  *
- *  - **Who:** the character's owner (signed in); an admin also the house cast. Open to everyone since its live test
- *    (2026-10-25); `studio.pg.open_to: "admins"` closes it to all but admins again (lib/adult/studio-config.ts).
+ *  - **Who:** the character's owner (signed in), and the show's own for anyone signed in: the house cast and the
+ *    Botchelor originals (David, 2026-12-01: "Why are the new characters the originals not available in the sfw
+ *    studio?"; before, an admin only, and the house cast only). Never another person's character. What anyone makes is
+ *    their own (studio_pg_pictures.owner_id); what changes the character itself (its profile picture, its Photos, its
+ *    date photos, texts) stays the owner's (`own`). Open to everyone since its live test (2026-10-25);
+ *    `studio.pg.open_to: "admins"` closes it to all but admins again (lib/adult/studio-config.ts).
  *  - **A shoot:** the menus' picks (lib/studio/pg-catalog.ts) and their own words, checked by checkPgPictureText first;
  *    `shoot_size` pictures drawn in Venice's safe mode, from their portrait (the face kept) when they have one, else from
  *    their look's words.
@@ -22,6 +26,7 @@
 import { postsOf } from "../showcase";
 import { createHash } from "node:crypto";
 import { isAdmin } from "../admins";
+import { originalSql } from "../house-bots";
 import { episodeAllowance, refundBoughtTokens, spendBoughtTokens } from "../allowance";
 import { loadCharacter, type Character } from "../character";
 import { ALL_HOUSE_CHARACTERS } from "../house";
@@ -29,6 +34,7 @@ import { withoutLooksNoun } from "../looks";
 import type { Db } from "../db";
 import { keepBytes } from "../object-store";
 import { characterPortrait, showStyleOf } from "../portraits";
+import { portraitPathSql } from "../portrait-sql";
 import { checkPgPictureText } from "../safety";
 import { checkRating } from "../adult/moderation";
 import { adultKeys, getAdultSettings } from "../adult/settings";
@@ -48,22 +54,52 @@ export type PgFail = { ok: false; status: number; error: string; message: string
 const fail = (status: number, error: string, message: string): PgFail => ({ ok: false, status, error, message });
 
 export type PgConfig = Awaited<ReturnType<typeof getAdultSettings>>["studio"]["pg"];
-export type PgAccess = { ok: true; character: Character; admin: boolean; config: PgConfig } | PgFail;
+/** `own`: the viewer's own character, whose profile, Photos and texts their pictures may go to. */
+export type PgAccess = { ok: true; character: Character; admin: boolean; config: PgConfig; own: boolean } | PgFail;
 
-/** Whether this viewer may open the PG Studio for this character. */
-export async function pgAccess(db: Db, viewer: string | null, characterId: string): Promise<PgAccess> {
-  if (!viewer) return fail(401, "sign_in", "Sign in to use the Studio.");
-  // All three at once (2026-11-04 performance audit): the character is read even when the Studio turns out closed.
-  const [settings, admin, c] = await Promise.all([getAdultSettings(db), isAdmin(db, viewer), loadCharacter(db, characterId)]);
-  return pgAccessFor(viewer, settings.studio.pg, admin, c);
+/**
+ * SQL on `alias` (a characters row): one of the show's own, whose Studio is open to everyone: the house cast, or a public
+ * Botchelor original (lib/house-bots.ts originalSql: made by the show's own cast script).
+ */
+export const pgShowsOwnSql = (alias: string): string =>
+  `(${alias}.is_house or (${alias}.created_via = 'mcp' and ${alias}.visibility = 'public' and coalesce(${originalSql(`${alias}.owner_id`)}, false)))`;
+
+/** Whether this character is one of the show's own (pgShowsOwnSql). */
+async function isPgShowsOwn(db: Db, characterId: string): Promise<boolean> {
+  return (await db.query(`select 1 from characters c where c.id = $1 and ${pgShowsOwnSql("c")}`, [characterId])).rows.length > 0;
 }
 
-/** pgAccess's rules, for a caller that has already read the settings, the viewer's admin flag and the character. */
-export function pgAccessFor(viewer: string, config: PgConfig, admin: boolean, c: Character | null): PgAccess {
+/** Where one of the show's own sits in the PG Studio's picker (app/studio/page.tsx): the house cast, or an original. */
+export type PgShowCastMember = { id: string; name: string; hue: number | null; portrait: string | null; house: boolean; group: "cast" | "originals" };
+
+/** Everyone whose PG Studio is open to anyone (pgShowsOwnSql): a name and a face each, the house cast then the originals, A to Z. */
+export async function pgShowCast(db: Db): Promise<PgShowCastMember[]> {
+  const { rows } = await db.query<{ id: string; name: string; hue: number | null; portrait: string | null; is_house: boolean }>(
+    `select c.id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house from characters c where ${pgShowsOwnSql("c")} order by c.name`,
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, hue: r.hue, portrait: r.portrait, house: r.is_house, group: r.is_house ? "cast" : "originals" }));
+}
+
+/** Whether this viewer may open the PG Studio for this character: their own, or one of the show's own. */
+export async function pgAccess(db: Db, viewer: string | null, characterId: string): Promise<PgAccess> {
+  if (!viewer) return fail(401, "sign_in", "Sign in to use the Studio.");
+  // All at once (2026-11-04 performance audit): the character is read even when the Studio turns out closed.
+  const [settings, admin, c, shows] = await Promise.all([getAdultSettings(db), isAdmin(db, viewer), loadCharacter(db, characterId), isPgShowsOwn(db, characterId)]);
+  return pgAccessFor(viewer, settings.studio.pg, admin, c, shows);
+}
+
+/**
+ * pgAccess's rules, for a caller that has already read the settings, the viewer's admin flag and the character.
+ * `showsOwn`: the character is one of the show's own (pgShowsOwnSql), which opens its Studio to everyone. Left out, only
+ * the owner's (and an admin's house cast): date photos (lib/studio/date-photos.ts) go to the character's own page and
+ * texts, so they stay the owner's.
+ */
+export function pgAccessFor(viewer: string, config: PgConfig, admin: boolean, c: Character | null, showsOwn = false): PgAccess {
   if (config.open_to === "admins" && !admin) return fail(404, "not_found", "The Studio isn't open yet.");
   if (!c) return fail(404, "not_found", "No character with that id.");
-  if (c.ownerId !== viewer && !(admin && c.house)) return fail(404, "not_found", "The Studio is for your own characters.");
-  return { ok: true, character: c, admin, config };
+  const own = c.ownerId === viewer;
+  if (!own && !(admin && c.house) && !showsOwn) return fail(404, "not_found", "The Studio is for your own characters and the show's.");
+  return { ok: true, character: c, admin, config, own };
 }
 
 /** He, she or a person, from their pronouns. */
@@ -202,7 +238,8 @@ export type PgPicture = {
 export type PgShoot = { id: string; status: string; asked: number; made: number; tokens: number; free: boolean; error: string | null; created_at: string };
 export type PgState = {
   /** `private`: only its owner sees the character, so its pictures aren't offered for the showcase. */
-  character: { id: string; name: string; house: boolean; face: boolean; private: boolean };
+  /** `own`: theirs, so a picture can be its profile picture, go in its Photos or its texts; else one of the show's own. */
+  character: { id: string; name: string; house: boolean; face: boolean; private: boolean; own: boolean };
   groups: typeof PG_GROUPS;
   pictures: PgPicture[];
   shoots: PgShoot[];
@@ -263,7 +300,7 @@ async function firstShootFree(db: Db, viewer: string, characterId: string, confi
 export async function pgState(db: Db, viewer: string | null, characterId: string, baseUrl: string): Promise<{ ok: true; state: PgState } | PgFail> {
   const access = await pgAccess(db, viewer, characterId);
   if (!access.ok) return access;
-  const { character: c, config, admin } = access;
+  const { character: c, config, admin, own } = access;
   const [pictures, shoots, allowance, used, free, face, library, hidden] = await Promise.all([
     db.query<{ id: string; content_rating: "pg" | "suggestive"; created_at: Date; shoot_id: string | null; aspect: string | null; tags: PgTag[] | null }>(
       `select id, content_rating, created_at, shoot_id, aspect, tags from studio_pg_pictures where owner_id = $1 and character_id = $2 order by created_at desc limit 120`,
@@ -284,12 +321,13 @@ export async function pgState(db: Db, viewer: string | null, characterId: string
   const [posts, pinned, partners] = await Promise.all([
     postsOf(db, viewer!, "pg", pictures.rows.map((p) => p.id)),
     pinnedOf(db, viewer!, pictures.rows.map((p) => p.id)),
-    photoPartners(db, viewer!, c.id).catch(() => []),
+    // Texts are the owner's: nobody sends a picture as one of the show's own (lib/studio/profile-photos.ts).
+    own ? photoPartners(db, viewer!, c.id).catch(() => []) : [],
   ]);
   return {
     ok: true,
     state: {
-      character: { id: c.id, name: c.name, house: c.house, face: Boolean(face), private: hidden.rows[0]?.private === true },
+      character: { id: c.id, name: c.name, house: c.house, face: Boolean(face), private: hidden.rows[0]?.private === true, own },
       groups: PG_GROUPS,
       pictures: pictures.rows.map((p) => ({ id: p.id, rating: p.content_rating, created_at: new Date(p.created_at).toISOString(), shoot_id: p.shoot_id, aspect: p.aspect, post: posts[p.id] ?? null, pinned: pinned.has(p.id), tags: (Array.isArray(p.tags) ? p.tags : []).filter((t) => t.kind === "made" || t.kind === "place") })),
       shoots: shoots.rows.map((s) => ({ ...s, created_at: new Date(s.created_at).toISOString() })),

@@ -913,3 +913,75 @@ button.button-ghost.danger {
 button.button-ghost.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--bad) 8%, var(--card));
 }
+
+/* The show's own characters, for anyone's Studio (app/studio/ShowCastPicker.tsx, app/CastList.tsx; 2026-12-01): the
+   house cast and the Botchelor originals as faces under two tabs and a search, folded under one line. */
+.studio-show-cast {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.studio-show-cast > summary {
+  cursor: pointer;
+}
+.studio-cast-search {
+  width: 100%;
+  margin: 0;
+}
+.studio-cast-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.studio-cast-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: var(--control-h-sm);
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.studio-cast-tabs button.on {
+  background: var(--accent-btn);
+  border-color: var(--accent-btn);
+  color: var(--accent-ink);
+}
+.studio-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a.studio-cast-tile {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+a.studio-cast-tile:hover,
+a.studio-cast-tile:focus-visible {
+  border-color: var(--line);
+}
+a.studio-cast-tile[aria-current="page"] {
+  border-color: var(--accent-btn);
+}
+.studio-cast-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

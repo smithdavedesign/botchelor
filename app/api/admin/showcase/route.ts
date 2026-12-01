@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { postOriginalPortraits } from "@/lib/showcase-originals";
 import { adminAuthorized, adminOwnerOf, NOT_AUTHORIZED } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
 import { authFromRequest, handle, json, parseBody, readJson } from "@/lib/http";
@@ -47,6 +48,8 @@ const Decision = z.union([
   z.object({ action: z.literal("twin_best"), skip: z.array(z.string().min(1).max(64)).max(500).default([]), owner: z.string().min(1).max(64).optional() }),
   // The next few older twins drawn again with today's prompt (lib/showcase-retwin.ts).
   z.object({ action: z.literal("retwin"), owner: z.string().min(1).max(64).optional() }),
+  // The Botchelor originals' portraits, under the show's own handle (lib/showcase-originals.ts): no cost, no owner.
+  z.object({ action: z.literal("post_originals"), limit: z.number().int().min(1).max(600).optional() }),
 ]);
 
 
@@ -55,6 +58,7 @@ export const POST = handle(async (req: Request) => {
   if (!(await adminAuthorized(req))) return json(NOT_AUTHORIZED, 403);
   const input = parseBody(Decision, await readJson(req), "invalid_request");
   const admin = authFromRequest(req)?.userId ?? "admin";
+  if ("action" in input && input.action === "post_originals") return json(await postOriginalPortraits(await getDb(), { limit: input.limit }));
   if ("action" in input) {
     const db = await getDb();
     const owner = await adminOwnerOf(db, req, input.owner);

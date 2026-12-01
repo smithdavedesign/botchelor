@@ -169,6 +169,10 @@ export default function PgStudio({ initial }: { initial: PgState }) {
     setNote({ text: `📷 Sent to ${name}, in their texts.` });
   }
 
+  // What changes the character itself (its profile picture, its Photos, its texts) is its owner's: one of the show's own
+  // (the house cast, a Botchelor original) is shot by anyone, for their own gallery and the showcase (lib/studio/pg.ts).
+  const ownUses = c.own ? { onUse: usePicture, onPin: pin, onSend: send } : {};
+
   // Asked first, in the tile (Pictures below): a picture paid for in tokens is gone for good once deleted.
   async function remove(id: string) {
     const res = await requestJson(`/api/characters/${c.id}/studio`, { action: "delete", picture_id: id }).catch(() => null);
@@ -280,7 +284,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
               {note.text}
             </p>
           )}
-          {fresh.length > 0 && <Pictures items={fresh} onDelete={remove} onUse={usePicture} onPin={pin} onSend={send} partners={state.partners} afterDark={afterDark} sel={sel} onCarousel={busy ? undefined : carousel} carouselPrice={carouselPrice} hidden={c.private} />}
+          {fresh.length > 0 && <Pictures items={fresh} onDelete={remove} {...ownUses} partners={state.partners} afterDark={afterDark} sel={sel} onCarousel={busy ? undefined : carousel} carouselPrice={carouselPrice} hidden={c.private} />}
         </>
       ) : tab === "create" ? (
         <CreateLibrary scope="safe" onLibrary={onLibrary} />
@@ -320,7 +324,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
             </p>
           )}
           <PgFilterBar items={state.pictures} value={filter} onChange={setFilter} shown={shown.length} />
-          <Pictures items={shown} onDelete={remove} onUse={usePicture} onPin={pin} onSend={send} partners={state.partners} afterDark={afterDark} sel={sel} onCarousel={busy ? undefined : carousel} carouselPrice={carouselPrice} hidden={c.private} />
+          <Pictures items={shown} onDelete={remove} {...ownUses} partners={state.partners} afterDark={afterDark} sel={sel} onCarousel={busy ? undefined : carousel} carouselPrice={carouselPrice} hidden={c.private} />
           {sel.selecting && (
             <SelectBar count={sel.ids.length} total={shown.length} onAll={() => sel.set(shown.map((p) => p.id))} onExport={() => setExporting(sel.ids)} onDone={sel.done} />
           )}
