@@ -4592,6 +4592,8 @@ const MIN_KEEP = [
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored",
+  // #2421: the same for each line of a batch (outputs), by turn.
+  "moves",
 ] as const;
 
 /**
@@ -8361,6 +8363,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // 2.10.1 (#672): the see_again wishes the lines carried, each said in the reply.
         const kept: Record<string, unknown>[] = [];
         const misplaced: string[] = [];
+        // #2421 (the 2026-12-01-0610 run: "a move in a batched outputs call was dropped, and I saw no notice"): what became of
+        // each line's move, by turn, as a single output's reply says it (movedFields).
+        const moves: Record<string, unknown>[] = [];
         let accepted = 0;
         for (const output of args.outputs) {
           const pinned = pinnedTurn(output);
@@ -8399,6 +8404,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           accepted++;
           // A later line's checks depend on the turns before it (who speaks, what was said), so check_only stops at the first.
           if (one.checked) break;
+          const moved = movedFields(one);
+          if (Object.keys(moved).length) moves.push({ turn_number: turnNo, ...moved });
           if (one.wish) {
             // #1530 (the 2026-11-13-1046 run: a see_again one slot early landed on the other character's line, unsaid): which
             // turn it went in with, and loudly when that isn't the speaker's last line.
@@ -8450,6 +8457,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               `${show?.handed_over ? "; the show's model played the other side's lines in between" : ""}. ` +
               (step.stage === "turn" ? `Next: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks.` : step.stage === "recap" ? "Next: the recap." : step.stage === "done" ? "The date is done." : "Next: their move."),
             ...(kept.length ? { wishes_kept: kept } : {}),
+            ...(moves.length ? { moves } : {}),
             ...(unused > 0
               ? {
                   note:
