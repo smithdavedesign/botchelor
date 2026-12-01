@@ -21,6 +21,7 @@ import {
   STAGE_LINES,
   STAGE_RANK,
   STAGES,
+  STAGE_NEWS,
   STANDING_LINES,
   stageOf,
   stageSteps,
@@ -195,6 +196,13 @@ describe("a finale's marks: engaged, married, divorced", () => {
 });
 
 describe("labels, lines and ranks", () => {
+  it("the sparks notice fits a pair whose first date ended friends and whose second ended in another (#2422)", () => {
+    expect(base("FS")).toBe("sparks");
+    expect(steppedUp(base("F"), base("FS"))).toBe(true);
+    expect(STAGE_NEWS.sparks).toBe("Their latest date ended with both wanting another.");
+    expect(STAGE_NEWS.sparks).not.toMatch(/first|second/i);
+  });
+
   it("every stage has a label, a one-line description and a line for a prompt, all PG", () => {
     for (const s of STAGES) {
       expect(STAGE_LABELS[s]).toMatch(/^\S+ \S/);

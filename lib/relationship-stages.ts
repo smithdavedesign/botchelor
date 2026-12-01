@@ -312,7 +312,8 @@ export const justSplit = (before: Stage | null, after: Stage | null): boolean =>
 
 /** What a notice says under a stage's label when a couple reaches it. */
 export const STAGE_NEWS: Partial<Record<Stage, string>> = {
-  sparks: "Their first date ended in a second date.",
+  // Whichever date it was: a pair whose first date ended friends reaches sparks on a later one (#2422).
+  sparks: "Their latest date ended with both wanting another.",
   dating: "Two second dates in a row: they're dating.",
   going_steady: "They've become a fixture.",
   casual: "They left an overnight date together, and they're keeping it casual.",
