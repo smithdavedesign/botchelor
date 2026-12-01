@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ensureBaseline } from "@/lib/adult/media";
 import { ensurePortraitFace, PORTRAIT_PROVIDER } from "@/lib/adult/portrait-face";
+import { loadCharacter } from "@/lib/character";
 import { faceReferenceId, setFaceReference } from "@/lib/adult/steering";
 import { newUserCookie, startTestDb, userIdOf } from "./helpers";
 
@@ -60,6 +62,20 @@ const row = async (id: string) =>
   )).rows[0];
 
 describe("the show portrait as the face", () => {
+  it("is the baseline a night needs: the portrait as is, nothing drawn (2026-12-01: a roleplay redrew two originals)", async () => {
+    const viewer = userIdOf(newUserCookie());
+    const id = await character(viewer);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    expect(await ensureBaseline(t.db, viewer, (await loadCharacter(t.db, id))!)).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const rows = (await t.db.query<{ id: string; provider: string }>(`select id, provider from adult_images where character_id = $1`, [id])).rows;
+    expect(rows).toEqual([{ id: expect.any(String), provider: PORTRAIT_PROVIDER }]);
+    expect(await faceReferenceId(t.db, viewer, id)).toBe(rows[0].id);
+    // Once kept, a later night finds it.
+    expect(await ensureBaseline(t.db, viewer, (await loadCharacter(t.db, id))!)).toBeNull();
+    expect((await t.db.query(`select 1 from adult_images where character_id = $1`, [id])).rows).toHaveLength(1);
+  });
+
   it("keeps the portrait's own bytes as a dressed PG baseline and picks it as the face", async () => {
     const viewer = userIdOf(newUserCookie());
     const id = await character(viewer);
