@@ -558,11 +558,19 @@ body:has(.companion-fullscreen) .site-footer {
   font-style: italic;
   opacity: 0.72;
 }
-.companion-voice {
+/* 🔈 Voice and, with it on, 📖 Narrator (lib/narrator.ts): side by side over the stage's top right. */
+.companion-voices {
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
   z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.companion-voice,
+.companion-narrator {
   background: rgba(12, 8, 16, 0.55);
   color: #fff;
   border-color: rgba(255, 255, 255, 0.4);
@@ -669,9 +677,17 @@ body:has(.companion-fullscreen) .site-footer {
     font-size: 0.95rem;
     letter-spacing: 0;
   }
-  .companion-voice {
+  .companion-voices {
     top: auto;
     bottom: var(--space-2);
+  }
+  /* The place's name sits bottom left of the stage: on a phone 📖 is its icon alone (its words are its label), and the
+     name keeps clear of both buttons. */
+  .companion-narrator-word {
+    display: none;
+  }
+  .companion-stage:has(.companion-narrator) .scene-act {
+    right: 11.5rem;
   }
   /* The header's buttons are their icons (the words stay for screen readers), and back is the arrow alone, so the name
      and "AI character" fit beside 📞, 🎭 and ⚙️. */

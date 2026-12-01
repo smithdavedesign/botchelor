@@ -3,6 +3,7 @@
  * (lib/adult/voice-lines.ts: a line made once, a replay free), so a subscriber can't cost more than they pay. Admins
  * aren't capped. The caps are in after dark's settings (cap_writes 300, cap_pictures 60, cap_clips 5, cap_voice_lines 2000,
  * cap_monologues 20: two sides of a night written, lib/adult/monologues.ts; reading one already written doesn't count).
+ * The narrator's passages (lib/narrator.ts) count half a voiced line each (countNarration).
  *
  * Step in's replies have their own count and cap (cap_step_in 3,000; David, 2026-11-23: "Sure sounds good"). Until then
  * they shared the night's 300 scene steps, though a night's step is six lines (0.25 to 0.5¢) and a reply is one (about
@@ -85,6 +86,20 @@ export async function countUse(db: Db, ownerId: string, kind: UsageKind, now: Da
   );
   // A free taste counts what's written for it (lib/adult/taste.ts); no row, nothing changes.
   if (TASTED.includes(kind)) await db.query(`update adult_tastes set writes = writes + $2::int where user_id = $1`, [ownerId, n]);
+}
+
+/**
+ * One narrator passage made (lib/narrator.ts NARRATOR_WEIGHT): half a voiced line. Counted in `voice_narration`, and
+ * every second one adds one to `voice_lines`, the count the cap reads, in the same statement (both sides of the
+ * update read the row as it was), so two made at once can't both miss the step.
+ */
+export async function countNarration(db: Db, ownerId: string, now: Date = new Date()): Promise<void> {
+  await db.query(
+    `insert into adult_usage (owner_id, month, voice_narration) values ($1, $2, 1)
+     on conflict (owner_id, month) do update set voice_narration = adult_usage.voice_narration + 1,
+       voice_lines = adult_usage.voice_lines + case when (adult_usage.voice_narration + 1) % 2 = 0 then 1 else 0 end`,
+    [ownerId, monthOf(now)],
+  );
 }
 
 /**

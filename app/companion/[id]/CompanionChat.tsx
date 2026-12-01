@@ -28,8 +28,9 @@ import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
 import { openingField, type OpeningChoice } from "@/lib/opening-choice";
 import { storyParagraphs, storySegments, storySpeech } from "@/lib/story-reply";
-import { withoutStageDirections } from "@/lib/companion-live-shared";
-import { useSpeech } from "@/app/stage/useSpeech";
+import { useSpeech, type Speaker, type SpeechPart } from "@/app/stage/useSpeech";
+import { useNarrator } from "@/app/stage/useNarrator";
+import { hasNarration, replyParts } from "@/lib/narrator";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import {
@@ -90,10 +91,13 @@ const MARK: Record<NonNullable<CompanionMessageView["marker"]> | "notice", strin
 const REPLY_TOP_ROOM_PX = 12;
 
 /**
- * What a reply says out loud: of a story reply (lib/narration.ts story mode) only the quoted speech, never the narration,
- * and never a stage direction ("(slides his phone across the bar)"): the bubble keeps it, the voice doesn't say it.
+ * What's read aloud of a reply (lib/narrator.ts replyParts), in order: with the narrator on, a story reply's narration
+ * (lib/narration.ts story mode), a narrated reply's prose or a script reply's action in the narrator's voice (`who`
+ * null), and what they say in theirs; off, only what they say. Never a stage direction ("(slides his phone across the
+ * bar)"): the bubble keeps it, the voice doesn't say it.
  */
-const saidIn = (m: Pick<CompanionMessageView, "text" | "form">): string => withoutStageDirections(m.form === "story" ? storySpeech(m.text).join(" ") : m.text);
+const partsOf = (m: Pick<CompanionMessageView, "text" | "form" | "action" | "beat">, name: string, narrator: boolean, who: Speaker): SpeechPart[] =>
+  replyParts(m, name, narrator).map((p) => ({ text: p.text, who: p.who === "narrator" ? null : who }));
 
 /**
  * A companion thread (lib/companion.ts) as a phone-style chat: the character on the left, you on the right, the AI
@@ -233,6 +237,8 @@ export default function CompanionChat({
   const [ideasAsked, setIdeasAsked] = useState<string | null>(null);
   const ideasSlot = useRef<HTMLDivElement>(null);
   const speech = useSpeech();
+  // The narrator (lib/narrator.ts): on by default once the thread has narration in it, a story reply or a narrated one.
+  const narrator = useNarrator("show", hasNarration(view.messages.filter((m) => m.role === "character")));
   const c = view.character;
   const first = c.name.split(/\s+/)[0] || c.name;
   const who = { id: c.id, pronouns: c.pronouns ?? null };
@@ -319,7 +325,7 @@ export default function CompanionChat({
   useEffect(() => {
     if (!newest || newest.id === spoken.current) return;
     spoken.current = newest.id;
-    if (newest.scene) speech.say(saidIn(newest), who);
+    if (newest.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who]);
     // Only when a new line comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newest?.id]);
@@ -591,7 +597,7 @@ export default function CompanionChat({
     const next = !speech.on;
     speech.setOn(next);
     // Turned on with a tap, so the line on stage can be read now (Safari speaks only after one).
-    if (next && onStage.them) speech.speak(saidIn(onStage.them), who);
+    if (next && onStage.them) void speech.speakParts(partsOf(onStage.them, first, narrator.on, who), [who]);
   }
 
   /** Plays a voice note (one at a time); a second tap on the one playing stops it. */
@@ -1050,9 +1056,25 @@ export default function CompanionChat({
             }
           />
           {speech.supported && (
-            <button type="button" className="button-ghost small companion-voice" onClick={toggleVoice} aria-pressed={speech.on} title={t("Read their lines aloud in your device's own voice")}>
-              {speech.on ? `🔊 ${t("Voice on")}` : `🔈 ${t("Voice off")}`}
-            </button>
+            // The voice, and with it on the narrator beside it (lib/narrator.ts).
+            <div className="companion-voices">
+              <button type="button" className="button-ghost small companion-voice" onClick={toggleVoice} aria-pressed={speech.on} title={t("Read their lines aloud in your device's own voice")}>
+                {speech.on ? `🔊 ${t("Voice on")}` : `🔈 ${t("Voice off")}`}
+              </button>
+              {speech.on && (
+                <button
+                  type="button"
+                  className="button-ghost small companion-narrator"
+                  onClick={narrator.toggle}
+                  aria-pressed={narrator.on}
+                  aria-label={narrator.on ? t("Narrator on") : t("Narrator off")}
+                  title={t("A storyteller's voice reads the story between their lines")}
+                  data-narrator
+                >
+                  📖 <span className="companion-narrator-word">{narrator.on ? t("Narrator on") : t("Narrator off")}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

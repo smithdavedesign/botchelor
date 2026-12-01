@@ -12,31 +12,45 @@
  *    and only lines of the pair's own night, word for word as stored.
  *  - It's part of the subscription (about $0.0004 a line on Venice: $3.50 per million characters), with a monthly cap per
  *    subscriber (`cap_voice_lines`, lib/adult/usage.ts); admins aren't capped. A replay doesn't count.
+ *  - The narrator (lib/narrator.ts, 2026-12-01), asked for with `narrator: true`: each line comes back as its parts in
+ *    order (its prose or its actions in NARRATOR_VOICE, its words in the speaker's), each part under the same rules:
+ *    the two lines first, made once and kept, a few lines at a time. A narrator part counts half a voiced line
+ *    (countNarration).
  */
 import { loadCharacter } from "../character";
 import type { Db } from "../db";
+import { shortName } from "../names";
+import { NARRATOR_VOICE, NARRATOR_WEIGHT, sceneLineParts, type ReadWho } from "../narrator";
 import { keepBytes } from "../object-store";
 import { checkAdultText } from "../safety";
 import { modelVoice, orpheusWords, pickedVoice, replicateVoice, sayable, sayLine, voiceFor, voiceKey } from "../voice";
 import { reelNight } from "./reels";
 import { eligiblePair } from "./scenes";
 import { adultKeys, getAdultSettings, type VoiceModel } from "./settings";
-import { capOf, capSentence, countUse, usageLeft } from "./usage";
+import { capOf, capSentence, countNarration, countUse, usageLeft } from "./usage";
 
 // The shared voice kit (lib/voice.ts) is where these live now; After Dark's callers and tests import them from here too.
 export { modelVoice, orpheusWords, sayable, setVoiceFetchForTests, VOICE_TEXT_MAX, voiceKey } from "../voice";
 
 /** Lines a request may ask for: the next few to play. */
 export const VOICE_BATCH_MAX = 3;
+/** The most parts of one line voiced with the narrator on (its prose before, its words, its prose after; a script line's actions between its words). */
+export const LINE_PARTS_MAX = 6;
 
-/** What's asked: the pair, a saved night (else the running scene), and the lines by place and words. */
-export type VoiceAsk = { a: string; b: string; night_id?: string | null; lines: { i: number; text: string }[] };
+/**
+ * What's asked: the pair, a saved night (else the running scene), the lines by place and words, and whether the
+ * narrator reads with them (each line then comes back as its parts).
+ */
+export type VoiceAsk = { a: string; b: string; night_id?: string | null; narrator?: boolean; lines: { i: number; text: string }[] };
+type Why = "silent" | "stale" | "lines" | "cap" | "failed";
+/** One part of a line read with the narrator, in order: who reads it, and its audio's id, or null and why. */
+export type PartVoice = { who: ReadWho; id: string | null; reason?: Why; message?: string };
 /**
  * A line's voice: its audio's id (served by /api/admin/after-dark/media/<id>), or null and why: silent (only an action),
  * stale (not that night's line any more), lines (crosses one of the two lines), cap (the month's voiced lines are used
- * up), failed (Kokoro didn't answer).
+ * up), failed (Kokoro didn't answer). With the narrator, `parts` too: the line's parts in order (`id` is its words').
  */
-export type LineVoice = { i: number; id: string | null; reason?: "silent" | "stale" | "lines" | "cap" | "failed"; message?: string; provider?: string; fell_back?: boolean };
+export type LineVoice = { i: number; id: string | null; reason?: Why; message?: string; provider?: string; fell_back?: boolean; parts?: PartVoice[] };
 
 export type VoiceResult = { ok: true; voices: LineVoice[] } | { ok: false; status: number; error: string; message: string };
 
@@ -57,38 +71,32 @@ export async function voiceLines(db: Db, ownerId: string, ask: VoiceAsk): Promis
   if (!ca || !cb) return { ok: false, status: 404, error: "not_found", message: "Pick two characters who are in after dark." };
   // The same stock voice per character as their videos; Replicate's Kokoro by its own names. On Venice, the voice model
   // the settings pick (a better voice than Kokoro's is "model:name", so a line kept in one isn't taken for another's).
+  // The narrator is Kokoro's NARRATOR_VOICE on either, whatever the characters' model.
   const stock = { a: voiceFor(ca), b: voiceFor(cb) };
   const model: VoiceModel = onReplicate ? "kokoro" : settings.voice_model;
   const chosen = { a: pickedVoice(ca) ?? modelVoice(model, ca), b: pickedVoice(cb) ?? modelVoice(model, cb) };
   const voiceOf = (who: "a" | "b") => (onReplicate ? replicateVoice(stock[who]) : chosen[who]);
+  const names = { a: shortName(ca.name), b: shortName(cb.name) };
 
-  // The month's cap: what's left is asked once a request, and each new voice takes one of it before it's made, so lines
-  // made at once can't go past it (one that fails gives its place back). Null: an admin, never capped.
+  // The month's cap: what's left is asked once a request, and each new voice takes its weight of it before it's made
+  // (a line one, a narrator part half), so voices made at once can't go past it (one that fails gives its place back).
+  // Null: an admin, never capped.
   let leftCheck: Promise<number | null> | null = null;
   let taken = 0;
-  const room = async (): Promise<string | null> => {
+  const room = async (weight: number): Promise<string | null> => {
     const left = await (leftCheck ??= usageLeft(db, ownerId, "voice_lines"));
-    if (left === null || taken < left) {
-      taken++;
+    if (left === null || taken + weight <= left) {
+      taken += weight;
       return null;
     }
     return capSentence(await capOf(db, "voice_lines"), "voice_lines");
   };
-  // One line's voice. The few asked for are made at once, not one after another: the theater waits only so long for the
-  // line about to play (Listen.tsx), and the better models take seconds a line (2026-10-29).
-  const one = async (asked: VoiceAsk["lines"][number]): Promise<LineVoice> => {
-    const line = night.lines[asked.i];
-    if (!line || line.text !== asked.text) {
-      return { i: asked.i, id: null, reason: "stale" };
-    }
-    const words = sayable(line.text);
-    if (!words) {
-      return { i: asked.i, id: null, reason: "silent" };
-    }
-    if (!checkAdultText({ words }).ok) {
-      return { i: asked.i, id: null, reason: "lines" };
-    }
-    const voice = voiceOf(line.who);
+
+  /** One part's voice: kept, or made now (and kept) when the cap has room. `line` is the stored line it's of. */
+  const make = async (who: ReadWho, words: string, line: { who: "a" | "b"; text: string }): Promise<Omit<PartVoice, "who"> & { provider?: string; fell_back?: boolean }> => {
+    if (!checkAdultText({ words }).ok) return { id: null, reason: "lines" };
+    const narrator = who === "narrator";
+    const voice = narrator ? (onReplicate ? replicateVoice(NARRATOR_VOICE) : NARRATOR_VOICE) : voiceOf(who);
     const k = voiceKey(ownerId, voice, words);
     const kept = (
       await db.query<{ image_id: string }>(
@@ -96,23 +104,23 @@ export async function voiceLines(db: Db, ownerId: string, ask: VoiceAsk): Promis
         [ownerId, k],
       )
     ).rows[0];
-    if (kept) {
-      return { i: asked.i, id: kept.image_id };
-    }
-    const capped = await room();
-    if (capped) {
-      return { i: asked.i, id: null, reason: "cap", message: capped };
-    }
+    if (kept) return { id: kept.image_id };
+    const weight = narrator ? NARRATOR_WEIGHT : 1;
+    const capped = await room(weight);
+    if (capped) return { id: null, reason: "cap", message: capped };
     try {
       // A voice line is one job: said on the other provider's Kokoro when the configured one is limited (lib/adult/fallback.ts).
-      const said = await sayLine(db, { words, stock: stock[line.who], chosen: chosen[line.who], spoken: chosen[line.who].startsWith("orpheus:") ? orpheusWords(line.text, words) : undefined });
+      const said = narrator
+        ? await sayLine(db, { words, stock: NARRATOR_VOICE, chosen: NARRATOR_VOICE })
+        : await sayLine(db, { words, stock: stock[who], chosen: chosen[who], spoken: chosen[who].startsWith("orpheus:") ? orpheusWords(line.text, words) : undefined });
       const audio = said.value;
       const id = crypto.randomUUID();
       const bytes = await keepBytes("after-dark", id, audio.bytes, audio.mime);
+      // Kept as the speaker's, with the other; a narrator part as the line's speaker's.
       const [speaker, other] = line.who === "a" ? pair : [pair[1], pair[0]];
       await db.query(
         `insert into adult_images (id, owner_id, character_id, character_b, kind, prompt, mime, data, object_key, status, provider, fell_back) values ($1, $2, $3, $4, 'audio', $5, $6, $7, $8, 'ready', $9, $10)`,
-        [id, ownerId, speaker, other, `Voice line: ${words}`.slice(0, 500), audio.mime, bytes.data, bytes.object_key, said.provider, said.fell_back],
+        [id, ownerId, speaker, other, `${narrator ? "Narrator" : "Voice line"}: ${words}`.slice(0, 500), audio.mime, bytes.data, bytes.object_key, said.provider, said.fell_back],
       );
       // Two plays of the same line at once: the first one kept wins, and the other's copy goes.
       const won = await db.query(`insert into adult_voice_lines (owner_id, key, image_id, voice, chars) values ($1, $2, $3, $4, $5) on conflict do nothing returning image_id`, [
@@ -123,16 +131,40 @@ export async function voiceLines(db: Db, ownerId: string, ask: VoiceAsk): Promis
         words.length,
       ]);
       if (!won.rows.length) {
+        taken -= weight;
         await db.query(`delete from adult_images where id = $1`, [id]).catch(() => {});
         const first = (await db.query<{ image_id: string }>(`select image_id from adult_voice_lines where owner_id = $1 and key = $2`, [ownerId, k])).rows[0];
-        return { i: asked.i, id: first?.image_id ?? null, ...(first ? {} : { reason: "failed" as const }) };
+        return { id: first?.image_id ?? null, ...(first ? {} : { reason: "failed" as const }) };
       }
-      await countUse(db, ownerId, "voice_lines");
-      return { i: asked.i, id, ...(said.fell_back ? { provider: said.provider, fell_back: true } : {}) };
+      await (narrator ? countNarration(db, ownerId) : countUse(db, ownerId, "voice_lines"));
+      return { id, ...(said.fell_back ? { provider: said.provider, fell_back: true } : {}) };
     } catch (err) {
-      taken--;
-      return { i: asked.i, id: null, reason: "failed", message: err instanceof Error ? err.message.slice(0, 160) : "error" };
+      taken -= weight;
+      return { id: null, reason: "failed", message: err instanceof Error ? err.message.slice(0, 160) : "error" };
     }
+  };
+
+  // One line's voice. The few asked for are made at once, not one after another: the theater waits only so long for the
+  // line about to play (Listen.tsx), and the better models take seconds a line (2026-10-29).
+  const one = async (asked: VoiceAsk["lines"][number]): Promise<LineVoice> => {
+    const line = night.lines[asked.i];
+    if (!line || line.text !== asked.text) {
+      return { i: asked.i, id: null, reason: "stale" };
+    }
+    if (ask.narrator) {
+      const parts = sceneLineParts(line, names[line.who], true).slice(0, LINE_PARTS_MAX);
+      if (!parts.length) return { i: asked.i, id: null, reason: "silent", parts: [] };
+      const made = await Promise.all(parts.map((p) => make(p.who, p.who === "narrator" ? p.text : sayable(p.text), line)));
+      const out: PartVoice[] = made.map((m, k) => ({ who: parts[k].who, id: m.id, ...(m.reason ? { reason: m.reason } : {}), ...(m.message ? { message: m.message } : {}) }));
+      const words = out.find((p) => p.who !== "narrator");
+      const capped = out.find((p) => p.reason === "cap");
+      return { i: asked.i, id: words?.id ?? null, ...(capped ? { reason: "cap" as const, message: capped.message } : words?.reason ? { reason: words.reason } : {}), parts: out };
+    }
+    const words = sayable(line.text);
+    if (!words) {
+      return { i: asked.i, id: null, reason: "silent" };
+    }
+    return { i: asked.i, ...(await make(line.who, words, line)) };
   };
   const voices = await Promise.all(ask.lines.slice(0, VOICE_BATCH_MAX).map(one));
   return { ok: true, voices };

@@ -1368,7 +1368,14 @@ const catalog: Catalog = {
     "Search the characters by name": "이름으로 캐릭터 찾기",
     "Whose": "누구의",
     "Nobody by that name.": "그 이름의 캐릭터가 없어요.",
-    "{n} more: search by name to find them.": "{n}명 더: 이름으로 검색해 찾아보세요."
+    "{n} more: search by name to find them.": "{n}명 더: 이름으로 검색해 찾아보세요.",
+    "A storyteller's voice reads the story between their lines": "내레이터의 목소리가 대사 사이의 이야기를 읽어 줍니다",
+    "Narrator on": "내레이터 켜짐",
+    "Narrator off": "내레이터 꺼짐",
+    "Stop listening": "듣기 중지",
+    "Listen": "듣기",
+    "Listening: each line read aloud in your device's own voices (tap to stop)": "듣는 중: 각 대사를 기기의 목소리로 읽어 줍니다 (탭하면 중지)",
+    "Listen: each line read aloud in your device's own voices": "듣기: 각 대사를 기기의 목소리로 읽어 줍니다"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",

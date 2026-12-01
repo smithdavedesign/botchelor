@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "@/app/request";
+import { useNarrator } from "@/app/stage/useNarrator";
 import type { SceneLine } from "@/lib/adult/scenes";
 import type { LineVoice } from "@/lib/adult/voice-lines";
+import { hasNarration } from "@/lib/narrator";
+import { logSoft } from "@/lib/soft";
 
 const mediaUrl = (id: string) => `/api/admin/after-dark/media/${id}`;
 /** A line that's only an action (no voice) still takes this long, so it's seen. */
@@ -13,26 +16,67 @@ const WAIT_FOR_VOICE_MS = 8000;
 
 /**
  * The voices of a night's lines (lib/adult/voice-lines.ts), asked for as they're about to play: the line and the next two
- * in one request, and remembered for the page's life (the server keeps them too, so a replay costs nothing).
+ * in one request, and remembered for the page's life (the server keeps them too, so a replay costs nothing). With the
+ * narrator, each line comes back as its parts in order (lib/narrator.ts): asked for apart, since they're other audio.
  */
-function useVoices(a: string, b: string, nightId: string | null) {
+function useVoices(a: string, b: string, nightId: string | null, narrator: boolean) {
   const cache = useRef(new Map<string, Promise<LineVoice>>());
   useEffect(() => {
     cache.current = new Map();
   }, [a, b, nightId]);
   return useCallback(
     (lines: readonly SceneLine[], i: number): Promise<LineVoice> => {
-      const keyOf = (j: number) => `${nightId ?? ""}\n${j}\n${lines[j]?.text ?? ""}`;
+      const keyOf = (j: number) => `${narrator ? "n" : ""}\n${nightId ?? ""}\n${j}\n${lines[j]?.text ?? ""}`;
       const have = cache.current.get(keyOf(i));
       if (have) return have;
       const batch = [i, i + 1, i + 2].filter((j) => j < lines.length && !cache.current.has(keyOf(j)));
-      const asked = requestJson("/api/admin/after-dark/voice", { a, b, night_id: nightId, lines: batch.map((j) => ({ i: j, text: lines[j].text })) })
+      const asked = requestJson("/api/admin/after-dark/voice", { a, b, night_id: nightId, ...(narrator ? { narrator: true } : {}), lines: batch.map((j) => ({ i: j, text: lines[j].text })) })
         .then((res) => (res.ok ? ((res.data.voices as LineVoice[] | undefined) ?? []) : []))
-        .catch(() => [] as LineVoice[]);
+        .catch((err: unknown) => (logSoft("after dark listen: voices", err), [] as LineVoice[]));
       for (const j of batch) cache.current.set(keyOf(j), asked.then((vs) => vs.find((v) => v.i === j) ?? { i: j, id: null, reason: "failed" as const }));
       return cache.current.get(keyOf(i))!;
     },
-    [a, b, nightId],
+    [a, b, nightId, narrator],
+  );
+}
+
+/** What's played of a line, in order: its parts' audio with the narrator (the narrator's, a character's, …), else its words'. */
+const audioOf = (v: LineVoice): string[] => (v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : []);
+
+/**
+ * Plays a line's audio one after another on `el`, while `alive()`; `onLength` hears each one's length once it's known
+ * (the theater holds the next line that long). Resolves when the last ends, fails, or it's no longer alive.
+ */
+async function playInOrder(el: HTMLAudioElement, ids: readonly string[], alive: () => boolean, onLength?: (ms: number) => void): Promise<void> {
+  for (const id of ids) {
+    if (!alive()) return;
+    await new Promise<void>((done) => {
+      el.onloadedmetadata = () => alive() && Number.isFinite(el.duration) && onLength?.(el.duration * 1000);
+      el.onended = () => done();
+      el.onerror = () => done();
+      el.src = mediaUrl(id);
+      el.play().then(undefined, (err: unknown) => {
+        logSoft("after dark listen: play", err);
+        done();
+      });
+    });
+  }
+}
+
+/** The Narrator switch beside 🔈 (lib/narrator.ts): on by default when the night has narration. */
+function NarratorSwitch({ on, onToggle, className }: { on: boolean; onToggle: () => void; className: string }) {
+  return (
+    <button
+      type="button"
+      className={`${className}${on ? " on" : ""}`}
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label={on ? "Narrator: on" : "Narrator: off"}
+      title={on ? "Narrator on: a storyteller's voice reads the story between the lines (tap to turn off)" : "Narrator off: only what they say is read (tap to turn on)"}
+      data-narrator
+    >
+      📖
+    </button>
   );
 }
 
@@ -40,6 +84,8 @@ function useVoices(a: string, b: string, nightId: string | null) {
  * 🔈 Listen in the theater (David, 2026-10-22: voiced nights): each line, as it comes on stage, said in its character's
  * stock voice. While it's being said the theater holds the next line (useReplay's `hold`, through `onHold`), and it comes
  * a beat after; pausing the theater pauses the voice. A jump (⏭ catch up) isn't read out.
+ * 📖 beside it is the narrator (lib/narrator.ts, 2026-12-01): on, a line is read as its parts, the narrator's prose (or
+ * a script line's actions) and the character's words in order, and the next line waits for all of them.
  */
 export function TheaterListen({
   lines,
@@ -63,7 +109,8 @@ export function TheaterListen({
   /** Told when listening starts and stops (the place's sound plays under it, PlaceSound.tsx). */
   onListening?: (on: boolean) => void;
 }) {
-  const voiceOf = useVoices(a, b, nightId);
+  const narrator = useNarrator("adult", hasNarration(lines));
+  const voiceOf = useVoices(a, b, nightId, narrator.on);
   const [on, setOn] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const onRef = useRef(on);
@@ -96,18 +143,21 @@ export function TheaterListen({
       if (saying.current !== i || !onRef.current) return;
       // The next one, ready when it's due.
       if (i + 1 < linesRef.current.length) void voiceOf(linesRef.current, i + 1);
-      if (v.reason === "cap") {
+      const ids = audioOf(v);
+      const capped = () => {
         setNote(v.message ?? "This month's voiced lines are used up.");
         setOn(false);
-        return release();
-      }
-      if (!v.id) return release();
-      const el = (audio.current ??= new Audio());
-      el.onloadedmetadata = () => saying.current === i && Number.isFinite(el.duration) && holdFor(el.duration * 1000 + 1500);
-      el.onended = () => saying.current === i && release();
-      el.onerror = () => saying.current === i && release();
-      el.src = mediaUrl(v.id);
-      await el.play().catch(() => release());
+        release();
+      };
+      if (v.reason === "cap" && !ids.length) return capped();
+      if (!ids.length) return release();
+      const alive = () => saying.current === i && onRef.current;
+      // Each part holds the next line as long as it lasts, and a beat more: the narrator's, then theirs, and so on.
+      await playInOrder((audio.current ??= new Audio()), ids, alive, (ms) => holdFor(ms + 1500));
+      if (!alive()) return;
+      // What there was room for has played; the month's voiced lines are used up now.
+      if (v.reason === "cap") return capped();
+      release();
     },
     [voiceOf, holdFor, release],
   );
@@ -160,16 +210,19 @@ export function TheaterListen({
   }
 
   return (
-    <button
-      type="button"
-      className={`theater-icon${on ? " on" : ""}`}
-      onClick={toggle}
-      aria-pressed={on}
-      aria-label={on ? "Stop listening" : "Listen: each line in their own voice"}
-      title={note ?? (on ? "Listening: each line in their own voice (tap to stop)" : "Listen: each line in their own voice")}
-    >
-      {note ? "🔇" : on ? "🔊" : "🔈"}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`theater-icon${on ? " on" : ""}`}
+        onClick={toggle}
+        aria-pressed={on}
+        aria-label={on ? "Stop listening" : "Listen: each line in their own voice"}
+        title={note ?? (on ? "Listening: each line in their own voice (tap to stop)" : "Listen: each line in their own voice")}
+      >
+        {note ? "🔇" : on ? "🔊" : "🔈"}
+      </button>
+      <NarratorSwitch on={narrator.on} onToggle={narrator.toggle} className="theater-icon" />
+    </>
   );
 }
 
@@ -178,7 +231,8 @@ export function TheaterListen({
  * it's written. ⏮ reads from the top; with it on, tapping a line reads from there. The line being said is marked.
  */
 export default function ListenLines({ lines, a, b, names }: { lines: SceneLine[]; a: string; b: string; names: [string, string] }) {
-  const voiceOf = useVoices(a, b, null);
+  const narrator = useNarrator("adult", hasNarration(lines));
+  const voiceOf = useVoices(a, b, null, narrator.on);
   const [on, setOn] = useState(false);
   const [at, setAt] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -215,14 +269,12 @@ export default function ListenLines({ lines, a, b, names }: { lines: SceneLine[]
       }
       // The next one, ready when it's due.
       if (i + 1 < linesRef.current.length) void voiceOf(linesRef.current, i + 1);
+      const ids = audioOf(v);
       await new Promise<void>((done) => {
         wake.current = done;
-        if (!v.id) return void setTimeout(done, SILENT_MS);
-        const el = (audio.current ??= new Audio());
-        el.onended = () => done();
-        el.onerror = () => done();
-        el.src = mediaUrl(v.id);
-        el.play().catch(() => done());
+        if (!ids.length) return void setTimeout(done, SILENT_MS);
+        // Its parts in order (the narrator's and theirs); an interrupt (wake) moves on at once.
+        void playInOrder((audio.current ??= new Audio()), ids, () => onRef.current && next.current === i && wake.current === done).then(done);
       });
       wake.current = null;
       if (next.current === i) next.current = i + 1;
@@ -300,6 +352,7 @@ export default function ListenLines({ lines, a, b, names }: { lines: SceneLine[]
       <button type="button" className="ad-chip" onClick={() => start(0)} title="Read the chapter from its first line">
         ⏮ From the top
       </button>{" "}
+      <NarratorSwitch on={narrator.on} onToggle={narrator.toggle} className="ad-chip" />{" "}
       <span className="muted small ad-listen-status" role="status">
         {note ?? (on && who !== null && at !== null ? `${who}, line ${at + 1} of ${lines.length}. Tap a line to read from there.` : on ? "New lines are read as they're written." : "Each line in their own voice.")}
       </span>

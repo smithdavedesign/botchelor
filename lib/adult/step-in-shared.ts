@@ -5,6 +5,7 @@
 import type { PronounKind } from "./craft";
 import { echoOf } from "../companion-live-shared";
 import { REDRAW_CHOICES, type RedrawAsk, type RedrawPresetId } from "../redraw";
+import { proseParts, type ReadPart } from "../narrator";
 import { storySpeech } from "../story-reply";
 import type { PairLimits } from "./limits";
 import type { StepInBond } from "./step-in-bond";
@@ -98,20 +99,37 @@ export const VOICE_PIECES_MAX = 8;
  * reply, and on the page, which asks for them in order.
  */
 export function spokenPieces(text: string): string[] {
+  return storySpeech(text).flatMap(atSentences).slice(0, VOICE_PIECES_MAX);
+}
+
+/** A run of words cut at its sentences into pieces of about VOICE_PIECE_MAX, so the first words are heard soon. */
+function atSentences(line: string): string[] {
   const out: string[] = [];
-  for (const line of storySpeech(text)) {
-    let piece = "";
-    for (const sentence of line.match(/[^.!?…]+(?:[.!?…]+["'’”)\]]*\s*|$)/g) ?? [line]) {
-      const s = sentence.trim();
-      if (!s) continue;
-      if (piece && piece.length + 1 + s.length > VOICE_PIECE_MAX) {
-        out.push(piece);
-        piece = s;
-      } else piece = piece ? `${piece} ${s}` : s;
-    }
-    if (piece) out.push(piece);
+  let piece = "";
+  for (const sentence of line.match(/[^.!?…]+(?:[.!?…]+["'’”)\]]*\s*|$)/g) ?? [line]) {
+    const s = sentence.trim();
+    if (!s) continue;
+    if (piece && piece.length + 1 + s.length > VOICE_PIECE_MAX) {
+      out.push(piece);
+      piece = s;
+    } else piece = piece ? `${piece} ${s}` : s;
   }
-  return out.slice(0, VOICE_PIECES_MAX);
+  if (piece) out.push(piece);
+  return out;
+}
+
+/** The most pieces of one reply read with the narrator on: its narration and its speech (a reply is two to four short paragraphs). */
+export const READ_PIECES_MAX = 16;
+
+/**
+ * A reply read with the narrator on (lib/narrator.ts): its narration in the narrator's voice and what's quoted in the
+ * character's, in order, each cut at its sentences like spokenPieces. The same on the server, which voices piece n of
+ * the stored reply, and on the page, which asks for them in order.
+ */
+export function readPieces(text: string): ReadPart[] {
+  return proseParts(text, "a")
+    .flatMap((p) => atSentences(p.text).map((t) => ({ who: p.who, text: t })))
+    .slice(0, READ_PIECES_MAX);
 }
 
 /** Words heard while the character talks that count as the viewer cutting in (one is too often a cough or "mm"). */

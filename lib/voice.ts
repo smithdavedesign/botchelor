@@ -68,10 +68,13 @@ export function voiceFor(c: Pick<Character, "id" | "pronouns">): string {
   return list[h % list.length];
 }
 
-/** Kokoro's voices on Replicate (jaaari/kokoro-82m's list, 2026-10-22): all of ours but af_heart, which it lacks. */
+/**
+ * Kokoro's voices on Replicate (jaaari/kokoro-82m's list, 2026-10-22): all of ours but af_heart, which it lacks, and the
+ * narrator's British one (lib/narrator.ts NARRATOR_VOICE).
+ */
 const REPLICATE_VOICES = new Set([
   "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
-  "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck",
+  "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "bm_george",
 ]);
 /** A character's voice as Replicate's Kokoro has it: af_heart becomes af_alloy, a voice no one else of ours has. */
 export function replicateVoice(voice: string): string {

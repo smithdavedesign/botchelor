@@ -5749,6 +5749,9 @@ alter table orders alter column user_id drop not null;
 -- When the account a plan belongs to was deleted while Stripe could still renew it: once the plan stops renewing, its
 -- row is unlinked (lib/account.ts unlinkEndedPlans), its dates kept.
 alter table plan_entitlements add column if not exists account_deleted_at timestamptz;
+-- The narrator (lib/narrator.ts, 2026-12-01): its passages made this month, each half a voiced line toward the cap
+-- (lib/adult/usage.ts countNarration adds one to voice_lines for every second one).
+alter table adult_usage add column if not exists voice_narration integer not null default 0;
 `;
 
 /**

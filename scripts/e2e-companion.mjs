@@ -613,7 +613,16 @@ async function main() {
       if (await voice.count()) {
         await voice.click();
         await page.waitForFunction(() => document.querySelector(".companion-voice")?.getAttribute("aria-pressed") === "true");
+        // With the voice on, 📖 Narrator beside it (lib/narrator.ts): it turns off and on again.
+        const narrator = page.locator(".companion-narrator");
+        assert((await narrator.count()) === 1, "the narrator's switch should be beside the voice once it's on");
+        const was = await narrator.getAttribute("aria-pressed");
+        await narrator.click();
+        assert((await narrator.getAttribute("aria-pressed")) !== was, "the narrator's switch should turn");
+        await narrator.click();
+        await shot(page, "companion-voice-narrator-desktop");
         await voice.click();
+        assert((await page.locator(".companion-narrator").count()) === 0, "with the voice off, the narrator's switch goes");
       }
       await page.getByRole("button", { name: "📱 Text" }).click();
       await page.locator(".companion-thread .chat-note-texting").waitFor({ timeout: 15_000 });

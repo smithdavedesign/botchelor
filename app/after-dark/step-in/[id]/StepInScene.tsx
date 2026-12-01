@@ -7,11 +7,13 @@ import CharacterName from "@/app/CharacterName";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import Icon from "@/app/Icon";
 import { AgainSheet, Draws } from "@/app/stage/Again";
+import { useNarrator } from "@/app/stage/useNarrator";
 import type { HardNos, Intensity } from "@/lib/adult/limits";
 import type { StepInPictureState } from "@/lib/adult/step-in-picture";
 import {
   IDEA_TONE_LABELS,
   placeInSentence,
+  readPieces,
   STEP_IN_LINE_MAX,
   STEP_IN_STARTERS,
   STEP_IN_TAGLINE,
@@ -82,9 +84,10 @@ function Prose({ text }: { text: string }) {
 
 /**
  * One line of the scene. `hear`: the scene the reply's voice is asked of, when replies can be heard here (🔊 under a
- * reply that says something out loud), and whether this one is read aloud as it arrives.
+ * reply that says something out loud), whether this one is read aloud as it arrives, and whether the narrator reads
+ * its narration too (lib/narrator.ts).
  */
-function Line({ m, name, hear = null }: { m: StepInMessageView; name: string; hear?: { scene: string; auto: boolean } | null }) {
+function Line({ m, name, hear = null }: { m: StepInMessageView; name: string; hear?: { scene: string; auto: boolean; narrator: boolean } | null }) {
   if (m.role === "system") {
     return (
       <li className="ad-si-system" data-kind={m.kind ?? "system"}>
@@ -113,6 +116,9 @@ function Line({ m, name, hear = null }: { m: StepInMessageView; name: string; he
       </li>
     );
   }
+  // What Hear it plays: the pieces said out loud (`spoken`, there only on a reply that can be heard), or with the
+  // narrator on, the whole reply read.
+  const heard = m.spoken === undefined ? 0 : hear?.narrator ? readPieces(m.text).length : m.spoken;
   return (
     <li className="ad-si-them" data-kind={called ? "call" : talked ? "talk" : m.kind === "note" ? "note" : undefined}>
       <span className="sr-only">{called ? `${name}, out loud: ` : `${name}: `}</span>
@@ -124,7 +130,7 @@ function Line({ m, name, hear = null }: { m: StepInMessageView; name: string; he
         </span>
       )}
       <Prose text={m.text} />
-      {hear && (m.spoken ?? 0) > 0 && <HearIt sceneId={hear.scene} messageId={m.id} pieces={m.spoken!} name={name} auto={hear.auto} />}
+      {hear && heard > 0 && <HearIt sceneId={hear.scene} messageId={m.id} pieces={heard} name={name} auto={hear.auto} narrator={hear.narrator} />}
       {/* A picture of this moment: the one made of it, and the button that asks for one (where pictures are shown). */}
       <StepInPicture messageId={m.id} name={name} />
     </li>
@@ -178,6 +184,8 @@ export default function StepInScene({
   const [moveTo, setMoveTo] = useState("");
   const [figureOn, setFigureOn] = useState(true);
   const [aloud, setAloud] = useState(false);
+  // The narrator (lib/narrator.ts): a reply here is prose, so it's on unless this browser turned it off.
+  const narrator = useNarrator("adult", true);
   // Talk: a written line gets a line or two said out loud back, not prose (the composer's switch).
   const [talk, setTalk] = useState(false);
   // Ideas for what to say next (lib/adult/step-in-ideas.ts): asked for once a reply has landed, for that reply.
@@ -535,7 +543,7 @@ export default function StepInScene({
               {/* Their own opening line, after the notice and before the first reply (which answers it). */}
               {view.opening && i === openingAt && <Line m={{ id: "opening", role: "viewer", kind: null, text: view.opening, at: view.started_at }} name={name} />}
               {/* A reply that arrived after the page did is read aloud when that's on; the call says its own. */}
-              <Line m={m} name={name} hear={voice ? { scene: view.id, auto: aloud && !calling && !seen.current.has(m.id) && m.kind !== "call" && m.kind !== "call_aside" } : null} />
+              <Line m={m} name={name} hear={voice ? { scene: view.id, auto: aloud && !calling && !seen.current.has(m.id) && m.kind !== "call" && m.kind !== "call_aside", narrator: narrator.on } : null} />
             </Fragment>
           ))}
           {view.opening && openingAt === view.messages.length && <Line m={{ id: "opening", role: "viewer", kind: null, text: view.opening, at: view.started_at }} name={name} />}
@@ -770,6 +778,11 @@ export default function StepInScene({
                   {voice && (
                     <button type="button" className="button-ghost small" onClick={toggleAloud} aria-pressed={aloud} data-step-in-aloud>
                       {aloud ? `🔊 Reading ${name}'s lines aloud: on` : `🔈 Read ${name}'s lines aloud`}
+                    </button>
+                  )}
+                  {voice && (
+                    <button type="button" className="button-ghost small" onClick={narrator.toggle} aria-pressed={narrator.on} data-narrator title="A storyteller's voice reads the narration, and the quotes switch to their voice">
+                      {narrator.on ? "📖 Narrator: on" : "📖 Narrator: off"}
                     </button>
                   )}
                   <Link className="button-ghost small" href={`/after-dark/step-in?with=${encodeURIComponent(view.character.id)}`} data-step-in-new>
