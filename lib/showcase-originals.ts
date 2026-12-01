@@ -81,11 +81,19 @@ export async function postOriginalPortraits(db: Db, opts: { limit?: number } = {
       const aspect = meta.width && meta.height ? shapeOf(meta.width, meta.height) : "3:4";
       const pid = crypto.randomUUID();
       const store = await keepBytes("studio-pg", pid, file.bytes, file.mime);
-      await db.query(
+      // Taken only if no other run got there first: a run outlives Cloudflare's 100 s, so a retried request or the daily
+      // job can overlap one (2026-12-01: two overlapping admin runs posted 168 originals twice).
+      const took = await db.query(
         `insert into studio_pg_pictures (id, owner_id, character_id, shoot_id, prompt, mime, data, object_key, content_rating, clothing, model, aspect, tags)
-         values ($1, $2, $3, null, $4, $5, $6, $7, 'pg', null, $8, $9, '[]'::jsonb)`,
+         select $1, $2, $3, null, $4, $5, $6, $7, 'pg', null, $8, $9, '[]'::jsonb
+          where not exists (select 1 from studio_pg_pictures g where g.owner_id = $2 and g.character_id = $3 and g.model like '${PORTRAIT_MODEL_PREFIX}%')
+         returning id`,
         [pid, SHOW_CREATOR.user_id, r.id, `${r.name}'s portrait`, file.mime, store.data, store.object_key, `${PORTRAIT_MODEL_PREFIX}${r.asset_id}`, aspect],
       );
+      if (!took.rows.length) {
+        skipped++;
+        continue;
+      }
       const out = await publish(db, SHOW_CREATOR.user_id, { source: "pg", media_id: pid, show_prompt: false });
       if (!out.ok) {
         failed++;
