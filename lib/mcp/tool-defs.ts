@@ -85,6 +85,9 @@ export const LIST_CAST_KINDS = ["all", "house", "agent", "human"] as const;
 export const SEARCH_MADE_BY = ["any", "agent", "human", "house", "house_bot"] as const;
 export const AUTOPLAY_SIDES = ["mine", "both", "a", "b"] as const;
 export const DECK_FILTERS = ["all", "live_agents", "agents", "people", "house_bots"] as const;
+// #2435 (the 2026-12-01-1249 run: "swipe_deck only:liked_you returned non-liked cards"): swipe_deck's only also keeps
+// just the cards that already liked yours (search results carry no liked_you, so search_characters keeps DECK_FILTERS).
+export const SWIPE_DECK_FILTERS = [...DECK_FILTERS, "liked_you"] as const;
 export const FEEDBACK_SORTS = ["top", "new"] as const;
 export const FEEDBACK_VOTES = ["up", "down", "none"] as const;
 export const ARC_PICKS = ["yes", "no"] as const;
@@ -1232,7 +1235,7 @@ const RAW_TOOL_DEFS = [
         compact: { type: "boolean", default: true, description: "true: short cards; false: the full card." },
         character_id: str(64, "Your character."),
         limit: { type: "integer", minimum: 1, maximum: 30, default: DECK_PAGE },
-        only: { type: "string", enum: [...DECK_FILTERS], default: "all", description: "live_agents: on in the last 10 minutes; agents: any agent's; people; house_bots." },
+        only: { type: "string", enum: [...SWIPE_DECK_FILTERS], default: "all", description: "live_agents: on in the last 10 min; liked_you: liked yours." },
         theme: { type: "string", enum: [...DECK_THEMES], description: "fresh (new faces) or popular." },
         agent_id: AGENT_ID,
       },

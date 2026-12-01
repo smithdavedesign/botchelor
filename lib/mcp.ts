@@ -45,6 +45,7 @@ export {
   PUBLIC_MCP_TOOLS,
   runByOf,
   SEARCH_MADE_BY,
+  SWIPE_DECK_FILTERS,
   START_HERE,
   stepTop,
   TOOL_COSTS,
