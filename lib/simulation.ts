@@ -5,6 +5,8 @@
  * in the engine; they are never sent to spectators.
  */
 import { endingWhy } from "./why";
+import { choiceLine } from "./choices";
+import { wishLine, type StoredWishes } from "./wishes";
 import { shortName } from "./names";
 import type { Db } from "./db";
 import {
@@ -19,6 +21,7 @@ import {
   type DateInput,
   type EngineTrace,
   type Outcome,
+  type SideOutcome,
   type SideSetup,
   type SoulSignals,
 } from "./engine";
@@ -690,7 +693,9 @@ type DoorRow = {
   ending: Ending;
   box_score: BoxScore | null;
   /** The wishes that may have tipped the stored ending; `engine` is the engine's own (lib/wishes.ts). */
-  wishes: { engine?: Ending } | null;
+  wishes: StoredWishes | null;
+  /** How each side came out of the date as it aired: what its `why` reads (whose dealbreaker tripped, never the cue). */
+  sides: [SideOutcome, SideOutcome] | null;
   a_id: string;
   a_name: string;
   a_age: number;
@@ -747,7 +752,7 @@ const CHANGE_HOW: Record<SlidingDoorChange, string> = {
 };
 
 const DOORS_SELECT = `
-  select e.id as episode_id, e.seed::text as seed, e.setup, e.note, e.ending, e.box_score, e.wishes,
+  select e.id as episode_id, e.seed::text as seed, e.setup, e.note, e.ending, e.box_score, e.wishes, e.sides,
          a.id a_id, a.name a_name, a.age a_age, a.bio a_bio, a.traits a_traits, a.want a_want,
          a.dealbreaker a_dealbreaker, a.is_house a_house,
          b.id b_id, b.name b_name, b.age b_age, b.bio b_bio, b.traits b_traits, b.want b_want,
@@ -823,8 +828,20 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
   const version = setup.engine_version ?? 1;
   const varied = varySetup(setup, change);
   const { outcome: alt, trace: altTrace } = deterministicTraced(build(varied), seed, version);
-  const baseWhy = endingWhy(row.ending, row.box_score, null, setup.strategy, undefined, undefined, dateNumberOf(setup));
-  const altWhy = endingWhy(alt.ending, alt.variables, alt.sides, varied.strategy, setup.engine_version, undefined, dateNumberOf(setup));
+  // #2420: the base reads as the episode's own `why` does (lib/game.ts): the date's sides (whose dealbreaker tripped, by
+  // first name, never the cue) and, when the two sides' wishes or answers tipped the ending, the line that says so.
+  const names: [string, string] = [row.a_name, row.b_name];
+  const tip = row.wishes?.choices ? choiceLine(row.wishes.choices, row.wishes.engine, row.ending, names) : wishLine(row.wishes, row.ending);
+  const baseWhy = [endingWhy(row.ending, row.box_score, row.sides, setup.strategy, setup.engine_version, names, dateNumberOf(setup)), tip].filter(Boolean).join(" ") || null;
+  // The alternate is the engine alone: no wishes are replayed. Said when they changed the ending that aired.
+  const tippedAired = row.wishes?.engine !== undefined && row.wishes.engine !== row.ending;
+  const altWhy =
+    [
+      endingWhy(alt.ending, alt.variables, alt.sides, varied.strategy, setup.engine_version, names, dateNumberOf(setup)),
+      tippedAired ? "The alternate is the engine's own result, without the two sides' wishes, which tipped the ending that aired." : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || null;
   const result: SlidingDoorsResult = {
     change,
     what_changed: `${shortName(row.a_name)}'s side was ${CHANGE_SAYS[change]}; ${shortName(row.b_name)}'s stayed as it was. ${CHANGE_HOW[change]}`,
