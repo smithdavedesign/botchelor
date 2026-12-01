@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { okJson } from "@/lib/ok-json";
 import type { BaseAgeWaiting } from "@/lib/adult/base-age";
 
 /** Why a character is waiting, in a few words. */
@@ -9,13 +10,15 @@ const why = (w: BaseAgeWaiting): string =>
 
 /** The list with an Accept and a Refuse button on each (POST /api/admin/after-dark/base-age). */
 export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; show: string }) {
-  const [done, setDone] = useState<Record<string, "accepted" | "refused" | "failed">>({});
+  const [done, setDone] = useState<Record<string, "opened" | "accepted" | "refused" | "failed">>({});
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (id: string, accept: boolean) => {
     setBusy(id);
     try {
       const res = await fetch("/api/admin/after-dark/base-age", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ character_id: id, accept }) });
-      setDone((d) => ({ ...d, [id]: res.ok ? (accept ? "accepted" : "refused") : "failed" }));
+      // `opened`: one of the show's agent cast whose sheet had passed went straight into After Dark (lib/adult/agent-cast.ts openAccepted).
+      const body = (await okJson(res)) as { opened?: boolean } | null;
+      setDone((d) => ({ ...d, [id]: !body ? "failed" : !accept ? "refused" : body.opened ? "opened" : "accepted" }));
     } catch {
       setDone((d) => ({ ...d, [id]: "failed" }));
     } finally {
@@ -48,7 +51,7 @@ export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; s
             {why(w)}
           </p>
           {done[w.id] ? (
-            <p style={{ margin: "0.4rem 0 0" }}>{done[w.id] === "accepted" ? "Accepted" : done[w.id] === "refused" ? "Refused" : "Didn't save, try again"}</p>
+            <p style={{ margin: "0.4rem 0 0" }}>{done[w.id] === "opened" ? "Accepted: in After Dark now" : done[w.id] === "accepted" ? "Accepted" : done[w.id] === "refused" ? "Refused" : "Didn't save, try again"}</p>
           ) : (
             <p style={{ display: "flex", gap: "0.4rem", margin: "0.4rem 0 0" }}>
               <button type="button" disabled={busy === w.id} onClick={() => decide(w.id, true)}>

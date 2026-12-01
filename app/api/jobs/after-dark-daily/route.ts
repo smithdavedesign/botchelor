@@ -32,7 +32,8 @@ async function run(req: Request): Promise<Response> {
     // once both checks pass (David, 2026-11-23), where it used to wait for an admin to press the sheet check.
     const sheets = await checkSheets(db, { limit: SHEETS_PER_DAY }).catch(failures.soft("agent_cast_sheets", { checked: 0, passed: 0, failed: 0 }));
     // The agent cast's portraits, 30 a day of Hive's 100 (lib/adult/agent-cast.ts): each that passes joins After Dark.
-    const portraits = await checkPortraits(db).catch(failures.soft("agent_cast", { checked: 0, opened: 0, failed: 0, stopped: "error" }));
+    // The ones an admin accepted on the over-18 page join first, without Hive (openAccepted).
+    const portraits = await checkPortraits(db).catch(failures.soft("agent_cast", { checked: 0, opened: 0, failed: 0, stopped: "error", accepted: 0 }));
     // Nights that continued an overnight date and were simply left (lib/adult/overnight.ts): the show gets its one fact
     // for each, ids and a time. One that ended is told when it's filed; this is the sweep for the rest.
     const overnights_told = await tellShowNightsOver(db).catch(failures.soft("overnights_told", 0));

@@ -12,7 +12,7 @@ vi.mock("@/lib/adult/moderation", async (orig) => ({
 }));
 import { GET as statusGet, POST as castPost } from "@/app/api/admin/after-dark/agent-cast/route";
 import { readFileSync } from "node:fs";
-import { agentCastStatus, checkPortraits, checkSheets, PORTRAITS_PER_DAY, setAgentCastModelForTests, SHEETS_PER_DAY, sheetVerdict } from "@/lib/adult/agent-cast";
+import { agentCastStatus, checkPortraits, checkSheets, openAccepted, PORTRAITS_PER_DAY, setAgentCastModelForTests, SHEETS_PER_DAY, sheetVerdict } from "@/lib/adult/agent-cast";
 import { eligibleIds, isShowsOwn } from "@/lib/adult/characters";
 import { readinessOf } from "@/lib/adult/readiness";
 import type { ChatMessage, Model } from "@/lib/model";
@@ -126,14 +126,14 @@ describe("the portrait check", () => {
     await checkSheets(t.db);
     hive.verdicts = [{ ok: true }, { ok: false, reason: "Hive: a possible minor." }, { ok: false, reason: "Hive is paused.", paused: "2026-11-05T00:00:00Z" }];
     const first = await checkPortraits(t.db);
-    expect(first).toEqual({ checked: 2, opened: 1, failed: 1, stopped: "Hive is paused." });
+    expect(first).toEqual({ checked: 2, opened: 1, failed: 1, stopped: "Hive is paused.", accepted: 0 });
     expect(hive.urls[0]).toMatch(/\/api\/assets\/asset-/);
     expect(await isOpen(a)).toBe(true);
     expect(await isOpen(b)).toBe(false);
     expect((await sheetOf(c))?.portrait_ok).toBeNull();
     // The next day: the one Hive couldn't answer is asked again; one with no portrait fails without a check.
     hive.verdicts = [{ ok: true }];
-    expect(await checkPortraits(t.db)).toEqual({ checked: 2, opened: 1, failed: 1, stopped: null });
+    expect(await checkPortraits(t.db)).toEqual({ checked: 2, opened: 1, failed: 1, stopped: null, accepted: 0 });
     expect(await isOpen(c)).toBe(true);
     expect(await isOpen(d)).toBe(false);
     const status = await agentCastStatus(t.db);
@@ -148,6 +148,63 @@ describe("the portrait check", () => {
     await checkSheets(t.db);
     expect((await checkPortraits(t.db)).checked).toBe(PORTRAITS_PER_DAY);
     expect((await checkPortraits(t.db)).checked).toBe(2);
+  });
+});
+
+describe("an admin's Accept", () => {
+  /** What the over-18 page's Accept writes (lib/adult/base-age.ts recordBaseAge, admin): a pass on the face they have now. */
+  const accept = async (id: string) => {
+    const { recordBaseAge } = await import("@/lib/adult/base-age");
+    await recordBaseAge(t.db, id, true, "admin:someone");
+  };
+
+  it("opens an accepted original once its sheet passes, without asking Hive (David, 2026-11-30: \"I approved most of them\")", async () => {
+    const ours = await ourAgent();
+    const [old, accepted, refusedSheet] = [await character(ours, "Old Crew"), await character(ours, "Nadia Ferro"), await character(ours, "Brom the Minotaur")];
+    for (const id of [accepted, refusedSheet]) {
+      await t.db.query(`update characters set age_hold = true where id = $1`, [id]); // the GPU catalog holds them
+      await accept(id);
+    }
+    // Accepted before the sheet was read: nothing opens yet.
+    expect(await openAccepted(t.db)).toBe(0);
+    // The accepted ones' sheets are read first, even when an older one is waiting.
+    setAgentCastModelForTests(judge({ "Brom the Minotaur": JSON.stringify({ adult: true, humanoid: false, real_person: false, fits: true, reason: "Half bull." }) }));
+    expect(await checkSheets(t.db, { limit: 2 })).toEqual({ checked: 2, passed: 1, failed: 1 });
+    expect(await sheetOf(old)).toBeUndefined();
+    // The day's portrait pass opens the accepted one and spends nothing of Hive's day on it.
+    hive.verdicts = [];
+    const day = await checkPortraits(t.db);
+    expect(day).toMatchObject({ accepted: 1, checked: 0 });
+    expect(hive.urls).toEqual([]);
+    expect(await isOpen(accepted)).toBe(true);
+    expect((await sheetOf(accepted))?.portrait_ok).toBe(true);
+    expect((await eligibleIds(t.db, crypto.randomUUID())).has(accepted)).toBe(true);
+    // A sheet that failed keeps them out, accepted or not.
+    expect(await isOpen(refusedSheet)).toBe(false);
+  });
+
+  it("opens one at once when the sheet had already passed, and never on a portrait the admin didn't see", async () => {
+    const { POST: baseAgePost } = await import("@/app/api/admin/after-dark/base-age/route");
+    const ours = await ourAgent();
+    const admin = signedInCookie(ours);
+    const [now, later] = [await character(ours, "Ines Varga"), await character(ours, "Teodor Lusk")];
+    setAgentCastModelForTests(judge({}));
+    await checkSheets(t.db);
+    const post = (character_id: string) =>
+      baseAgePost(new Request(`${BASE_URL}/api/admin/after-dark/base-age`, { method: "POST", headers: { cookie: admin, "content-type": "application/json" }, body: JSON.stringify({ character_id, accept: true }) }));
+    const res = await post(now);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ opened: true, base_age: { ok: true } });
+    expect(await isOpen(now)).toBe(true);
+    // Accepted, then a new portrait: the pass was for the old face, so it waits for Hive like everyone else.
+    await accept(later);
+    await t.db.query(
+      `insert into character_assets (id, character_id, kind, source_type, source_model, url, review_status, content_rating, created_at)
+       values ($1, $2, 'portrait', 'generated', 'test-model', 'https://files.example/q.webp', 'approved', 'pg', now() + interval '1 minute')`,
+      [`asset2-${later}`, later],
+    );
+    expect(await openAccepted(t.db)).toBe(0);
+    expect(await isOpen(later)).toBe(false);
   });
 });
 
@@ -193,9 +250,9 @@ describe("in After Dark", () => {
     expect((await statusGet(new Request(`${BASE_URL}/api/admin/after-dark/agent-cast`, { headers: { cookie: stranger } }))).status).toBe(403);
     const admin = signedInCookie(ours);
     setAgentCastModelForTests(judge({}));
-    expect(await (await call({ action: "check_sheets", dry_run: true }, admin)).json()).toEqual({ checked: 1, passed: 0, failed: 0 });
-    expect(await (await call({ action: "check_sheets" }, admin)).json()).toEqual({ checked: 1, passed: 1, failed: 0 });
-    expect(await (await call({ action: "check_portraits", max: 5 }, admin)).json()).toEqual({ checked: 1, opened: 1, failed: 0, stopped: null });
+    expect(await (await call({ action: "check_sheets", dry_run: true }, admin)).json()).toEqual({ checked: 1, passed: 0, failed: 0, accepted: 0 });
+    expect(await (await call({ action: "check_sheets" }, admin)).json()).toEqual({ checked: 1, passed: 1, failed: 0, accepted: 0 });
+    expect(await (await call({ action: "check_portraits", max: 5 }, admin)).json()).toEqual({ checked: 1, opened: 1, failed: 0, stopped: null, accepted: 0 });
     const status = (await (await statusGet(new Request(`${BASE_URL}/api/admin/after-dark/agent-cast`, { headers: { cookie: admin } }))).json()) as { open: number };
     expect(status.open).toBe(1);
     expect((await call({ action: "close", character_id: captain }, admin)).status).toBe(200);

@@ -9,7 +9,11 @@
  *  2. Their portrait, asked Hive's age question (lib/adult/moderation.ts checkMedia, "keyframe": the question alone),
  *     the same one every After Dark picture gets. Hive self-serve stops at 100 checks a day for all of After Dark, so
  *     After Dark's daily job asks PORTRAITS_PER_DAY at most and the rest wait for the next day.
- * Passing both sets characters.after_dark_open. An outside agent's character never joins: its maker never agreed to it.
+ * Passing both sets characters.after_dark_open. An admin's Accept on the over-18 approvals page (lib/adult/base-age.ts,
+ * /admin/after-dark/base-age) answers the second check's question for that portrait, so it stands in for Hive's
+ * (openAccepted): David accepted 203 of the GPU catalog's originals on 2026-11-29/30 and none had opened, because
+ * they still queued for Hive behind 30 a day (2026-11-30: "why doesn't the originals show in After Dark? I approved
+ * most of them"). An outside agent's character never joins: its maker never agreed to it.
  * Every verdict is kept in adult_cast_checks, with why, and a character that fails isn't asked again.
  */
 import type { Db } from "../db";
@@ -18,7 +22,7 @@ import { jsonOf } from "../companion-prompt";
 import { sheetRefusal } from "../franchises";
 import type { Model } from "../model";
 import { loadHouseIds } from "../our-traffic";
-import { recordBaseAge } from "./base-age";
+import { baseAgeHoldsSql, recordBaseAge } from "./base-age";
 import { DELETED_OWNER } from "../rules";
 import { siteUrl } from "../site";
 import { checkMedia } from "./moderation";
@@ -30,7 +34,7 @@ export const PORTRAITS_PER_DAY = 30;
  * then some. It was an admin's button too (2026-11-23: nothing made after 11-19 had been read, so none of it was in
  * After Dark); a day's portraits can only open what a sheet check passed first.
  */
-export const SHEETS_PER_DAY = 100;
+export const SHEETS_PER_DAY = 200;
 
 /**
  * The show's own agent-made characters, by the same rule companions open them by (lib/companion.ts openOurAgentCast),
@@ -38,6 +42,9 @@ export const SHEETS_PER_DAY = 100;
  * before). The same sheet and portrait age checks decide for every style.
  */
 const OURS = `c.created_via = 'mcp' and not c.is_house and c.owner_id = any($1::text[]) and c.owner_id <> $2 and c.visibility <> 'private'`;
+
+/** An admin accepted this portrait on the over-18 page (lib/adult/base-age.ts): the pass is theirs and for the face they have now. */
+const ADMIN_ACCEPTED = `(c.base_age_source like 'admin:%' and ${baseAgeHoldsSql("c")} and not c.age_hold)`;
 
 export type SheetVerdict = { ok: boolean; reason: string };
 
@@ -80,7 +87,8 @@ export async function checkSheets(db: Db, opts: { dryRun?: boolean; limit?: numb
     `select c.id, c.name, c.age, c.bio, c.traits, c.want, c.dealbreaker, c.appearance, c.extras
        from characters c left join adult_cast_checks k on k.character_id = c.id
       where ${OURS} and (k.sheet_checked_at is null or ($4 and k.sheet_ok = false and k.portrait_checked_at is null))
-      order by c.created_at limit $3`,
+      -- The ones an admin already accepted first: their sheet is all that keeps them out (openAccepted).
+      order by ${ADMIN_ACCEPTED} desc, c.created_at limit $3`,
     [ours, DELETED_OWNER, opts.limit ?? 200, opts.recheckFailed === true],
   );
   if (opts.dryRun) return { checked: rows.length, passed: 0, failed: 0 };
@@ -117,7 +125,12 @@ export async function checkSheets(db: Db, opts: { dryRun?: boolean; limit?: numb
  * each that passes to After Dark. Stops at the first check that couldn't run (Hive down, paused or out for the day):
  * nothing is recorded for it, so it's asked again on the next run. The portrait is the newest approved one a model drew.
  */
-export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promise<{ checked: number; opened: number; failed: number; stopped: string | null }> {
+export async function checkPortraits(
+  db: Db,
+  opts: { max?: number } = {},
+): Promise<{ checked: number; opened: number; failed: number; stopped: string | null; accepted: number }> {
+  // An admin's Accept answers Hive's question for that portrait: those open first, and ask Hive nothing (openAccepted).
+  const accepted = await openAccepted(db);
   const ours = await loadHouseIds(db);
   const { rows } = await db.query<{ id: string; asset: string | null }>(
     `select c.id,
@@ -140,7 +153,7 @@ export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promi
       reason = "No approved portrait to check.";
     } else {
       const v = await checkMedia(db, new URL(`/api/assets/${r.asset}`, siteUrl()).toString(), "keyframe");
-      if (!v.ok && (v.unavailable || v.paused)) return { checked: opened + failed, opened, failed, stopped: v.reason };
+      if (!v.ok && (v.unavailable || v.paused)) return { checked: opened + failed, opened, failed, stopped: v.reason, accepted };
       ok = v.ok;
       reason = v.ok ? "Hive: adults." : v.reason.slice(0, 200);
     }
@@ -156,7 +169,28 @@ export async function checkPortraits(db: Db, opts: { max?: number } = {}): Promi
       failed++;
     }
   }
-  return { checked: opened + failed, opened, failed, stopped: null };
+  return { checked: opened + failed, opened, failed, stopped: null, accepted };
+}
+
+/**
+ * Opens the agent cast an admin accepted on the over-18 page (ADMIN_ACCEPTED) whose sheet passed and whose portrait
+ * hasn't been asked: the admin looked at this very portrait, the question Hive would be asked, so it costs none of Hive's
+ * day. Only `characterId` when it's given (an Accept, app/api/admin/after-dark/base-age), else all of them. A sheet that
+ * failed or hasn't been read keeps them out (checkSheets reads the accepted ones first). How many opened.
+ */
+export async function openAccepted(db: Db, characterId?: string): Promise<number> {
+  const ours = await loadHouseIds(db);
+  const { rows } = await db.query<{ id: string }>(
+    `with ok as (
+       update adult_cast_checks k set portrait_ok = true, portrait_reason = 'Accepted by an admin (over-18 approvals).', portrait_checked_at = now()
+         from characters c
+        where k.character_id = c.id and ${OURS} and k.sheet_ok and k.portrait_checked_at is null and ${ADMIN_ACCEPTED}
+          and ($3::text is null or c.id = $3)
+        returning c.id)
+     update characters set after_dark_open = true where id in (select id from ok) returning id`,
+    [ours, DELETED_OWNER, characterId ?? null],
+  );
+  return rows.length;
 }
 
 /** Takes one out of After Dark again (an admin's call); its checks stay on record. */
