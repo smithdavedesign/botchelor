@@ -139,7 +139,7 @@ A call minute sells for about 7–8¢ past the plan's included 20 (a token buys 
 | Cloudflare (DNS and proxy for botchelor.com) | **Free** | $0 | Since 2026-10-30: DNS for botchelor.com, the bare domain proxied to the show, visitor location headers (After Dark's region rules). The records are in `docs/hosting.md`. |
 | Cloudflare Workers Paid (the whole account) | **Workers Paid** since 2026-11-08 (David) | **$5** | Account-wide, shared with David's other products. Bought for alterpaw, pettycourt and squadwrap, whose share images take 0.1–1 s of CPU each; the free plan allows 10 ms a request. It includes 10M requests and 30M CPU-ms a month, then $0.30 a million requests and $0.02 a million CPU-ms. The idea-factory Worker (demand-test pages, every product's visit beacon) runs on the same account. |
 | Cloudflare Workers AI (`botchelor-images`, [workers/cf-images](../workers/cf-images/README.md), 2026-11-17) | Free allowance: 10,000 neurons a day | **$0** | On Workers Paid, use past the allowance would bill ($0.011 per 1,000 neurons), so the Worker stops at 9,000 a day. It's the only thing on the account with an AI binding (checked 2026-11-17). Its Durable Object and requests fit in the plan's included use. |
-| Neon (Postgres) | **Launch** since 2026-10-20 (the Neon agent account, the owner's second Google account) | **~$26** for November (~$5 for October) | Compute $0.106 per CU-hour. The compute is fixed at 0.25 CU and traffic every few minutes keeps it awake around the clock: 171 CU-hours by 2026-11-22 (≈$18), so about $26 for the month with storage (32 CU-hours in October, to 10-21). Storage $0.35 per GB-month: 2.1 GB in November (~0.18 GB in October), mostly the show's pictures stored in rows; the 7-day history and the snapshots kept since 2026-11-22 ([runbooks/restore.md](runbooks/restore.md)) add a little. Transfer is free up to 500 GB (107.6 GB by 11-22). The $20 spending notification is now below the monthly bill. The same Neon org also holds alterpaw, squadwrap, tiebreak, grantgate and test, which are billed together. |
+| Neon (Postgres) | **Launch** since 2026-10-20 (the Neon agent account, the owner's second Google account) | **~$28–33** from December (November ~$46, October ~$5) | Compute $0.106 per CU-hour, and it is the bill: 0.25–0.5 CU kept awake around the clock by the site, the jobs and the uptime checks. November used 249 CU-hours (≈$26.40), and late November ran 8–11 CU-hours a day (≈$28–33 a month), creeping up with traffic. Storage $0.35 per GB-month: ~2.2 GB, mostly the show's pictures stored in rows, growing ~50 MB a day (under $1 a month with the 7-day history and the snapshots, [runbooks/restore.md](runbooks/restore.md)). Transfer is free up to 500 GB. November also paid a one-off ≈$18.90 for ~400 leftover per-PR branches from the Vercel days (gone since 11-02; 2 branches now, inside the 9 free). Spend alert at $40 since 2026-11-22 (alert only; it never suspends the database). The same Neon org holds ten other small projects (pettycourt, lienclock, trapyard, covercheck, giftlet, alterpaw, squadwrap, tiebreak, grantgate, test), billed together: ~26 CU-hours in November (≈$3). |
 | Domain botchelor.com | Wix registrar | David to fill in (typically ~$15–25 a year) | Wix is the registrar only; DNS is at Cloudflare since 2026-10-30 (`docs/hosting.md`). |
 | Stripe | Pay per sale | $0 fixed | 2.9% + 30¢ per purchase. |
 | Resend (email) | Free | $0 | 3,000 emails a month, 100 a day. |
@@ -175,7 +175,7 @@ cost per call (8 calls, 2.8¢ in all; each writer needed one second call in its 
 | | A month |
 |---|---|
 | DigitalOcean: the show ($25) + After Dark ($10) + the scheduled job (under $1) | ~$36 |
-| Neon (November's estimate) | ~$26 |
+| Neon (the late-November rate) | ~$28–33 |
 | Bunny | $1–6 (the $1 minimum until subscribers arrive) |
 | Cloudflare Workers Paid (the whole account, shared with the other products) | $5 |
 | Cloudflare DNS, Vercel (Hobby), Resend, GitHub | $0 |
@@ -199,7 +199,7 @@ the Render, Vercel and Supabase dashboards. Cash paid, or the bill where it's us
 | | November 2026 | Source |
 |---|---|---|
 | DigitalOcean (the show $12 to 11-21 then $25, After Dark $10, the job) | ~$27 (from December ~$36) | instance prices; the live reading on /admin/spend |
-| Neon | ~$26 | the estimate above; the invoice goes to the other Google account |
+| Neon | ~$46 for botchelor (invoice ~$50 with the org's other projects) | consumption history × list prices, recomputed 2026-12-01: compute $26.40, the one-off leftover branches $18.90, storage under $1; the invoice goes to the other Google account |
 | Cloudflare Workers Paid | $5.00 | invoice IN-87925711, 2026-11-08 |
 | Bunny | $0 new (prepaid $25 on 10-30) | no recharge receipt |
 | Google Cloud (Gemini) | $26.12 | billing report |
@@ -211,9 +211,33 @@ the Render, Vercel and Supabase dashboards. Cash paid, or the bill where it's us
 | Vercel, Supabase, GitHub, Resend | $0 | Vercel has no charges since Hobby; the one Supabase project is paused |
 | **Running total** | **~$190–210**, plus the LLC's $70 filing (one-off) | |
 
-**A month from here on: ~$170–220.** About $72 fixed (DigitalOcean $36, Neon ~$26, Cloudflare $5, Bunny ~$1–6, the
+**A month from here on: ~$170–220.** About $75 fixed (DigitalOcean $36, Neon ~$28–33, Cloudflare $5, Bunny ~$1–6, the
 domain ~$2) plus ~$100–150 of models and media as they're used. California's $800 franchise tax (about $67 a month) starts
 in 2027.
+
+### A cheaper database? (checked 2026-12-01)
+
+The owner asked after November's ~$50 Neon invoice whether a free tier would do. **Not today:** every free Postgres tier
+checked is smaller than this database on both counts that matter, and the bill is compute, not storage.
+
+| | Free tier (read 2026-12-01; check the provider's page before relying on it) | Fits botchelor? |
+|---|---|---|
+| Neon Free | about 0.5–1 GB a project and ~100 CU-hours a month | No: ~2.2 GB, ~250 CU-hours a month |
+| Supabase Free | 500 MB, and the project pauses when it sits unused | No: too small, and a pausing database takes the site down |
+| Prisma Postgres Free | about 1–2 GB, hard cap | No: too small |
+| Aiven Free, Xata | small or no longer stated | No |
+
+What would actually lower it, cheapest first:
+
+1. **Cap the compute at 0.25 CU** (one Neon setting, undoable): saves about $7 a month; pages may slow when several
+   jobs hit the database at once (the `[db]` log lines name slow routes).
+2. **Move the show's pictures out of rows** into object storage (Neon Object Storage, or Cloudflare R2's free 10 GB).
+   It shrinks the database and the nightly backup, but saves little cash: storage is under $1 a month.
+3. **A fixed-price database next to the apps** (DigitalOcean Managed Postgres in SFO, from ~$15 a month): about $13–18
+   a month less and lower latency, but it is a migration, and it loses Neon's branching, instant restore and the object
+   storage the show's media uses. Worth it only once revenue makes the risk cheap, or if Neon passes ~$40 a month.
+
+Until then: leave Neon as it is; the $40 alert says when that changes.
 
 Outside Botchelor but on the same card: Render's `agent-hq-redis` (Starter, $10 a month, the factory queue of RepoHQ that
 builds this repo).
