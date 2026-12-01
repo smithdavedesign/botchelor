@@ -1280,7 +1280,26 @@ export async function setPictures(db: Db, places: readonly (string | null)[]): P
  * One keyframe from Venice's multi-image edit: it answers with the picture itself. `model` is another edit model (the
  * Studio's picker, lib/adult/studio.ts); the keyframe model by default.
  */
-export async function drawKeyframe(key: string, prompt: string, images: string[], model: string = KEYFRAME_MODEL, aspect = "3:4"): Promise<{ bytes: Buffer; mime: string }> {
+/**
+ * A prompt held to the edit model's limit however it was built (2026-12-01: every scene picture of a drawn pair failed
+ * with Venice's "Prompt exceeds 1500 character limit", 14 of 19, because styledPrompt adds its lead and closing lines
+ * after fitPrompt has fitted the rest). What leads it (a "Style:" sentence) and how it closes (the last three sentences:
+ * the style's finish and "Both are adults.") are kept whole; the middle is cut back to a whole clause.
+ */
+export function capKeyframePrompt(prompt: string, max = KEYFRAME_PROMPT_MAX): string {
+  if (prompt.length <= max) return prompt;
+  const sentences = prompt.match(/[^.!?]+(?:[.!?]+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [prompt];
+  const head = sentences[0]?.startsWith("Style:") ? sentences[0] : "";
+  const keepTail = Math.min(3, Math.max(0, sentences.length - (head ? 2 : 1)));
+  const tail = sentences.slice(sentences.length - keepTail).join(" ");
+  const middle = sentences.slice(head ? 1 : 0, sentences.length - keepTail).join(" ");
+  const room = max - head.length - tail.length - 2;
+  if (room < 40) return cutAtClause(prompt, max);
+  return [head, cutAtClause(middle, room), tail].filter(Boolean).join(" ");
+}
+
+export async function drawKeyframe(key: string, asked: string, images: string[], model: string = KEYFRAME_MODEL, aspect = "3:4"): Promise<{ bytes: Buffer; mime: string }> {
+  const prompt = capKeyframePrompt(asked);
   const res = await venice(key, "/image/multi-edit", { modelId: model, prompt, images, safe_mode: false, aspect_ratio: aspect, output_format: "png" });
   if (!res.ok) throw await providerError(res, (status, text) => `Venice ${status}: ${text.slice(0, 160)}`);
   if (res.headers.get("x-venice-is-content-violation") === "true") throw new Error("Venice flagged the keyframe as against its terms");
