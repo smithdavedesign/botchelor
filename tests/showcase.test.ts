@@ -106,6 +106,12 @@ describe("publishing", () => {
     const [h1, h2] = pairKey(me.character, HOUSE_CHARACTERS[0].id);
     const house = await adPicture(me.id, h1, h2);
     expect(await (await publish(me.cookie, { source: "after_dark", media_id: house })).json()).toMatchObject({ status: "live" });
+    // A character made over MCP (an agent's, or one of Botchelor's originals) has nobody to say yes: live at once.
+    await t.db.query(`update characters set created_via = 'mcp' where id = $1`, [them.character]);
+    const [m1, m2] = pairKey(me.character, them.character);
+    const agents = await adPicture(me.id, m1, m2);
+    expect(await (await publish(me.cookie, { source: "after_dark", media_id: agents })).json()).toMatchObject({ status: "live" });
+    expect((await t.db.query(`select 1 from showcase_consents c join showcase_posts p on p.id = c.post_id where p.media_id = $1`, [agents])).rows).toHaveLength(0);
   });
 });
 
