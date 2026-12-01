@@ -30,12 +30,16 @@ beforeEach(async () => {
   vi.stubEnv("VERCEL", "");
   vi.stubEnv("VERCEL_ENV", "");
   setSeasonCastForTests([HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id]);
+  // This file tests the drawing itself (providers, Hive's output check): a baseline is drawn, not the show portrait kept
+  // as is (ensureBaseline, 2026-12-01), as the pictures here always came from the words.
+  setPortraitBaselinesForTests(false);
 });
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   setAdultModelForTests(null);
   setSeasonCastForTests(null);
+  setPortraitBaselinesForTests(null);
 });
 
 const [CAST_A, CAST_B] = [HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id];
@@ -191,7 +195,7 @@ import { GET as settingsGet, POST as settingsPost } from "@/app/api/admin/after-
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { GET as mediaGet } from "@/app/api/admin/after-dark/media/[id]/route";
 import { GET as clipGet, POST as clipPost } from "@/app/api/admin/after-dark/clip/route";
-import { baselinePrompt, FACE_MODEL, physicalLook, recentActions, scenePrompt, setMediaFetchForTests, VENICE_IMAGE } from "@/lib/adult/media";
+import { baselinePrompt, FACE_MODEL, physicalLook, recentActions, scenePrompt, setMediaFetchForTests, setPortraitBaselinesForTests, VENICE_IMAGE } from "@/lib/adult/media";
 import type { Character } from "@/lib/character";
 import { checkOutput, classScores, HIVE_VLM, setCheckFetchForTests, vlmAnswer, HIVE_RETRIES } from "@/lib/adult/check";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
