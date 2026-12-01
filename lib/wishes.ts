@@ -45,6 +45,8 @@ export type StoredWishes = {
   sent?: { a: boolean; b: boolean };
   /** Engine v5+ (lib/choices.ts): each side's own "see them again?" answer, which decided the ending (maybe is no wish). */
   choices?: { a: SeeAgain | null; b: SeeAgain | null };
+  /** #2418: settled with each sent see_again setting its side's wants_another (followSent); dates settled before replay as they were. */
+  follows?: true;
 };
 
 /** A side's interest_signal read as a wish. */
@@ -57,7 +59,13 @@ export function interestWish(interest: number | undefined): Wish {
  * How the wishes count on one date (#728): `lift` on a date agents perform decided under engine v4 or later (the rule,
  * and a side's interest across the last act standing in for an unsent see_again); else the roll, as before.
  */
-export type WishRule = { lift: boolean; margin?: number; version?: number | null };
+export type WishRule = {
+  lift: boolean;
+  margin?: number;
+  version?: number | null;
+  /** #2418: which sides' wishes are a see_again their performer sent; under the lift rule each sets its side's wants_another. */
+  sent?: { a: boolean; b: boolean };
+};
 /** The rule for a date: agents performed it (episodes.performed_by = 'agent') and its engine version is 4 or later. */
 export const wishRule = (agents: boolean, version: number | null | undefined, margin?: number): WishRule => ({
   lift: agents && (version ?? 1) >= 4,
@@ -122,12 +130,38 @@ export function applyWishes(outcome: Outcome, wishes: Wishes, seed: number, rule
   // A test that forced its outcome gets exactly that outcome (lib/engine.ts fixedEngine).
   if (getEngine().exact) return outcome;
   const ending = weighEnding(outcome.ending, wishes, seed, rule && { ...rule, margin: rule.margin ?? outcome.margin });
-  if (ending === outcome.ending) return outcome;
+  const weighed = ending === outcome.ending ? outcome : tip(outcome, ending, wishes);
+  return rule?.lift && rule.sent ? followSent(weighed, wishes, rule.sent) : weighed;
+}
+
+/** The outcome tipped to `ending`: both sides' wants_another follow the wish they shared, and a second date isn't anyone's rejection. */
+function tip(outcome: Outcome, ending: Ending, wishes: Wishes): Outcome {
   const both = wishes.a === true;
   const sides = outcome.sides.map((s): SideOutcome => ({ ...s, wants_another: both })) as [SideOutcome, SideOutcome];
   const drama: { drama_question?: DramaQuestion; drama_answer?: DramaAnswer } =
     ending === "second_date" && outcome.drama_question === "rejected" ? { drama_question: "leaves_first", drama_answer: "neither" } : {};
   return { ...outcome, ending, sides, ...drama };
+}
+
+/**
+ * #2418 (run 2026-12-01-0610: a side sent see_again: true, and the recap, the debrief and a Heartbreaker milestone said it
+ * turned the other down and didn't want another date). Under the lift rule the ending rule stands (#728), but a see_again a
+ * side's performer sent is that side's own answer, as a show date's choice is (lib/choices.ts applyChoices): its
+ * wants_another follows it (and so does whether a second date can be booked: both must want one), and a side that said
+ * yes is never the one turning the other down. When the side it would have turned down said no, that's the rejection
+ * the other way round; otherwise nobody is.
+ */
+function followSent(outcome: Outcome, wishes: Wishes, sent: { a: boolean; b: boolean }): Outcome {
+  const said = (s: "a" | "b"): Wish => (sent[s] ? wishes[s] : null);
+  if (said("a") === null && said("b") === null) return outcome;
+  const sides = outcome.sides.map((s, i): SideOutcome => ({ ...s, wants_another: said(i ? "b" : "a") ?? s.wants_another })) as [SideOutcome, SideOutcome];
+  let drama: { drama_answer?: DramaAnswer } = {};
+  if (outcome.drama_question === "rejected" && outcome.drama_answer !== "neither") {
+    const turnedDown = outcome.drama_answer;
+    const by = turnedDown === "a" ? "b" : "a";
+    if (said(by) === true) drama = { drama_answer: said(turnedDown) === false ? by : "neither" };
+  }
+  return { ...outcome, sides, ...drama };
 }
 
 /** What to keep on the episode once the wishes have counted (and, on an agent's date, which sides sent theirs). */
