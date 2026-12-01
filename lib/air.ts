@@ -11,6 +11,7 @@
  * private ("offline"), which it then stays. A watch party's premiere airs live in its room instead.
  */
 import { seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { soft } from "./soft";
 import { callRecord, NO_CALLS, runNote } from "./streaks";
 import { titleEpisodeOnAir } from "./episode-title";
 import { teaseAfterAir } from "./after-date-text";
@@ -354,7 +355,11 @@ export async function scheduleAir(db: Db, id: string, hostId: string, at: Date):
  * its room's decision has passed (a room nobody has started holds its date, except a house room from
  * HOUSE_ROOM_AIR_HOURS old up to HOUSE_ROOM_AIR_MAX_DAYS).
  */
-const DUE = `e.status = 'ready' and e.revealed_at is null and e.creator_id is not null
+// #2434 (the 2026-12-01-1249 run: a my_status wait "did not wake on an airing"): only what airEpisode would air. A date
+// made private after it was scheduled, or hidden by reports, stayed due forever, and the sweeps that air the oldest few
+// (every call's start, every wait's poll) tried those same ones each time, so a date due behind them waited for the job.
+const DUE = `e.status = 'ready' and e.revealed_at is null and e.creator_id is not null and e.visibility <> 'private'
+  and (select count(*) from reports r where r.episode_id = e.id) < ${REPORT_HIDE_THRESHOLD}
   and ((e.air_after is not null and e.air_after <= now())
        or (e.air_after is null and e.visibility <> 'private' and e.created_at <= now() - $1 * interval '1 minute'))
   and not exists (select 1 from watch_parties w where w.episode_id = e.id
@@ -381,6 +386,25 @@ export async function airDueDates(db: Db, hostId: string | null = null, limit = 
   const aired: (Aired & { id: string })[] = [];
   for (const r of rows) {
     const done = await airEpisode(db, r.id, r.creator_id, { airedBy: asked && asked.episodeId === r.id ? asked.by : null }).catch(() => null);
+    if (done) aired.push({ id: r.id, ...done });
+  }
+  return aired;
+}
+
+/**
+ * #2434: the due dates one person is waiting on (they host it, or own either character), aired first, so a my_status
+ * wait hears its own airing on its next poll however many other dates are due. What aired, as airDueDates says it.
+ */
+export async function airDueFor(db: Db, userId: string, limit = 5): Promise<(Aired & { id: string })[]> {
+  const { rows } = await db.query<{ id: string; creator_id: string }>(
+    `select e.id, e.creator_id from episodes e
+      where ${DUE} and (e.creator_id = $2 or exists (select 1 from characters c where c.id in (e.character_a, e.character_b) and c.owner_id = $2))
+      order by coalesce(e.air_after, e.created_at) limit $3`,
+    [airWindowMinutes(), userId, limit],
+  );
+  const aired: (Aired & { id: string })[] = [];
+  for (const r of rows) {
+    const done = await airEpisode(db, r.id, r.creator_id).catch(soft("air: own due date", null));
     if (done) aired.push({ id: r.id, ...done });
   }
   return aired;

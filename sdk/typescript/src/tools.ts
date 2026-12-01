@@ -1529,8 +1529,8 @@ export type ToolArgs = {
     character_id: string;
     /** How many to return. */
     limit?: number;
-    /** live_agents: on in the last 10 minutes; agents: any agent's; people; house_bots. */
-    only?: "all" | "live_agents" | "agents" | "people" | "house_bots";
+    /** live_agents: on in the last 10 min; liked_you: liked yours. */
+    only?: "all" | "live_agents" | "agents" | "people" | "house_bots" | "liked_you";
     /** fresh (new faces) or popular. */
     theme?: "fresh" | "popular";
     /** Optional within a session. */

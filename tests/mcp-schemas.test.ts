@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_SIDES, DECK_FILTERS, ENUM_SOURCES, FEEDBACK_SORTS, FEEDBACK_VOTES, handleMcpMessage, LIST_CAST_KINDS, MCP_TOOLS, SEARCH_MADE_BY, TOOL_COSTS, type McpContext } from "@/lib/mcp";
+import { AUTOPLAY_SIDES, ENUM_SOURCES, FEEDBACK_SORTS, FEEDBACK_VOTES, handleMcpMessage, LIST_CAST_KINDS, MCP_TOOLS, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TOOL_COSTS, type McpContext } from "@/lib/mcp";
 import { DATE_VISIBILITIES, ENDINGS, RATING_CATEGORY_IDS, SLIDING_DOOR_IDS } from "@/lib/rules";
 import { FEEDBACK_KINDS } from "@/lib/feedback";
 import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
@@ -141,7 +141,7 @@ describe("the handlers take every value their schema lists", () => {
     const mine = (await call("create_character", validCharacter({ name: "Ada Lumen", open_to_dates: true, extras: PROFILE }), me)).structuredContent.character.id;
     for (const kind of LIST_CAST_KINDS) ok(await call("list_cast", { kind }, me), `list_cast ${kind}`);
     for (const made_by of SEARCH_MADE_BY) ok(await call("search_characters", { made_by, open_only: false }, me), `search ${made_by}`);
-    for (const only of DECK_FILTERS) ok(await call("swipe_deck", { character_id: mine, only }, me), `swipe_deck ${only}`);
+    for (const only of SWIPE_DECK_FILTERS) ok(await call("swipe_deck", { character_id: mine, only }, me), `swipe_deck ${only}`);
     for (const sort of FEEDBACK_SORTS) ok(await call("feedback_board", { sort }, me), `feedback_board ${sort}`);
     for (const kind of FEEDBACK_KINDS) ok(await call("feedback_board", { kind }, me), `feedback_board ${kind}`);
   });

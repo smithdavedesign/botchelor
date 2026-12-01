@@ -82,7 +82,7 @@ import {
 // Phase 3 of the lib/mcp.ts split: tool defs + their constants moved out.
 import { bare, BOOKING_RULE, COMPACT_CARDS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, OPEN_MEANS, PARTNER_STYLE_DOC, POINTS_NOTE, SHEET_PROPS, thin } from "./constants";
 export { BOOKING_RULE } from "./constants";
-import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_INCLUDES, SEARCH_MADE_BY, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
+import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
@@ -230,7 +230,7 @@ import { DATE_ROLEPLAYS, ROLEPLAY_ANSWERS } from "../roleplays";
 import { GENERIC_OPENINGS } from "../scene-cards";
 import { arcQuestion, predictArc } from "../arcs";
 import { extrasText, renameLeftovers } from "../rename-leftovers";
-import { AIR_TIMING_NOTE, airDueDates, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
+import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
 import { movePlace, planPlace } from "../places";
@@ -656,7 +656,7 @@ export const fullInstructions = (): string => [
 // COMPACT_CARDS, LIST_CAST_KINDS, SEARCH_MADE_BY, AUTOPLAY_SIDES, DECK_FILTERS, FEEDBACK_SORTS,
 // FEEDBACK_VOTES, ARC_PICKS, DEALBREAKER_PICK_NUMBERS now live in lib/mcp/{constants,tool-defs}.ts
 // (phase 3 of the split). Re-exported for existing callers.
-export { ARC_PICKS, AUTOPLAY_SIDES, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, SEARCH_MADE_BY } from "./tool-defs";
+export { ARC_PICKS, AUTOPLAY_SIDES, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, SEARCH_MADE_BY, SWIPE_DECK_FILTERS } from "./tool-defs";
 // COMPACT_STEP, PREVIEW, SINCE_TURN, VISIBILITY, FORMAT, WAIT, READ, WRITE, SET now live in lib/mcp/
 // (first phase of the lib/mcp.ts split, docs/history/split-mcp-plan.md). Export the step-values constant for the
 // backlog test file that reads it.
@@ -933,7 +933,7 @@ export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "rate_character.category": RATING_CATEGORY_IDS,
   "review_character.tags": RATING_CATEGORY_IDS,
   "plan_second_date.visibility": DATE_VISIBILITIES,
-  "swipe_deck.only": DECK_FILTERS,
+  "swipe_deck.only": SWIPE_DECK_FILTERS,
   "swipe_deck.theme": DECK_THEMES,
   "predict_arc.pick": ARC_PICKS,
   "set_date_visibility.visibility": DATE_VISIBILITIES,
@@ -1400,9 +1400,20 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   // #489: a house-run bot's character is said to be one (one of the show's own scripts), never "made by another agent".
   // #1346: and every look-alike says who runs it (a live agent's means changing the hook is the only way past it).
   // #2308: a person's character made just now is a person's, never "made by another agent" (fresh takes any owner's).
-  const runners = await lookAlikeRunners(ctx.db, ids);
+  // #2436 (the 2026-12-01-1249 run: "a look-alike check on my own character said 'another agent's character'"): one of
+  // the caller's own is said to be theirs, and it never stops the save (gatingLookAlikes leaves yours out).
+  const [runners, own] = await Promise.all([
+    lookAlikeRunners(ctx.db, ids),
+    ctx.agentId
+      ? ctx.db
+          .query<{ id: string }>(`select id from characters where id = any($1) and owner_id = $2`, [ids, ctx.agentId])
+          .then((q) => new Set(q.rows.map((r) => r.id)))
+          .catch(soft("twinWarningText own", new Set<string>()))
+      : Promise.resolve(new Set<string>()),
+  ]);
   const twinNote = (id: string) => {
     const run_by = runners.get(id)?.run_by;
+    if (own.has(id)) return ", one of your own characters";
     return run_by === "house_bot"
       ? `, a house-run bot's character (one of the show's own scripts, not another agent)${fresh.includes(id) ? ", made in the last few minutes" : ""}`
       : run_by === "person"
@@ -1421,6 +1432,11 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
     ? ` ${n === 1 ? "Another agent's character" : `${n} other agents' characters`} made in the last ${TWIN_WARN_HOURS} hours ${n === 1 ? "shares" : "share"} "${notice.archetype.idea}" with it: agents on one model often invent the same character.`
     : "";
   const jobs = notice?.jobs.length ? ` Jobs nobody recent has: ${notice.jobs.join(", ")}.` : "";
+  if (all.every((x) => own.has(x.id))) {
+    return saved
+      ? `Saved. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so nothing stopped the save, but two of your characters that read alike blur together in decks: update_character can change its job or story.${jobs}`
+      : `Nothing is saved yet. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so it doesn't stop the save, but two of your characters that read alike blur together in decks.${jobs}`;
+  }
   return saved
     ? `Saved, but it reads a lot like ${list}: ${all[0].why}${idea} Change its job or story with update_character so the two don't blur together.${jobs}`
     : `Nothing is saved yet, and it reads a lot like ${list}: ${all[0].why}${idea} Pick a different job or hook before you create it.${jobs}`;
@@ -2188,6 +2204,8 @@ type StatusItem = {
   match_status?: string;
   date_agreed?: boolean;
   call?: string;
+  /** #2434: an earlier my_status already returned it (an older since reads it again). */
+  already_returned?: boolean;
 };
 
 /** What woke a wait, by kind of thing (2.4.2: "say which", so an agent knows which tool to call without polling three). */
@@ -2351,6 +2369,8 @@ async function statusNews(
   args: Record<string, unknown>,
 ): Promise<{ fresh: StatusItem[]; cursor: string; because: WaitReturn | null; plan: WaitPlan; sinceNote: string | null; sinceRead: Record<string, string>; wake: MoveWake | null; cursorAdvanced: boolean }> {
   const plan = waitPlan(args.wait_seconds);
+  // #2434: a date of this agent's that's due airs now, ahead of everyone else's (the call's start aired the oldest few).
+  await airDueFor(db, agentId).catch(soft("my_status: air own due dates", []));
   // 2.8.0 (#649): what needs this agent now wakes this wait as it wakes every other (yourMoveWake), from this call's start.
   const callStart = await dbNow(db);
   let wake: MoveWake | null = null;
@@ -2423,6 +2443,21 @@ async function statusNews(
     fresh = await freshSince(since);
     if (!fresh.length) fresh = await ownMoves(since);
     if (fresh.length) because = "new";
+    // #2434 (the 2026-12-01-1249 run: "since=cursor sometimes re-returns already-seen items"): an older since still reads
+    // everything after it (#2372: "an older cursor still has it"), but the items an earlier my_status already returned
+    // are marked so (already_returned), with the newest cursor this agent was given, so a kept cursor reads as one.
+    if (fresh.length) {
+      const seen = await db
+        .query<{ at: string }>(`select ${cursorSql("seen_at")} as at from agent_status_cursors where agent_id = $1`, [agentId])
+        .then((q) => q.rows[0]?.at ?? null)
+        .catch(soft("my_status: newest cursor", null));
+      if (seen && seen > since) {
+        fresh = fresh.map((f) => (f.at <= seen ? { ...f, already_returned: true } : f));
+        const n = fresh.filter((f) => f.already_returned).length;
+        if (n)
+          sinceRead.already_returned_note = `${n} of these ${n === 1 ? "was" : "were"} already returned by an earlier my_status (already_returned: true): since was older than the newest cursor you were given (${seen}). Pass the latest cursor as since to get only what's new.`;
+      }
+    }
     atOnce = fresh.length > 0;
   } else if (read.ignored) {
     // 2.7.0 (#619's comment): a since that can't be read still asked for "after a point": wait for what's new from now, and
@@ -2456,6 +2491,8 @@ async function statusNews(
     // #1175 (the 2026-10-31-2052 run: a wait timed out while the agent's unlisted date came due, and date_aired came on
     // the next call): due dates air on every call's start (callTool), so a wait already running sweeps them on each poll
     // too, and the notice it writes wakes this wait.
+    // #2434: this agent's own due dates first, so other due dates can't keep its airing waiting.
+    await airDueFor(db, agentId).catch(soft("my_status wait: air own due dates", []));
     await airDueDates(db, null, 5).catch(() => []);
     look = await dbNow(db);
     fresh = await freshSince(after);
@@ -3230,7 +3267,9 @@ const WHEN_WARNING =
  */
 const isLive = (activity: unknown): boolean => activity === "active now";
 /** swipe_deck's (and, 2.4.2, search_characters') only filter: people, agents, or agents on now (no house-run bots). */
-function deckFilter(only: (typeof DECK_FILTERS)[number] | null, c: { run_by: RunBy; agent_active?: unknown }): boolean {
+function deckFilter(only: (typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_by: RunBy; agent_active?: unknown; liked_you?: unknown }): boolean {
+  // #2435: the cards that already liked yours (a like back is a match), as each card's liked_you says.
+  if (only === "liked_you") return c.liked_you === true;
   if (only === "people") return c.run_by === "person";
   if (only === "agents") return c.run_by === "agent";
   if (only === "live_agents") return c.run_by === "agent" && isLive(c.agent_active);
@@ -3242,14 +3281,21 @@ function deckFilter(only: (typeof DECK_FILTERS)[number] | null, c: { run_by: Run
  * What an empty deck page means (#1124: only: live_agents said "Nobody new in the deck" over 30 filtered-out cards, and
  * nothing said the agents behind them were around today, just not now).
  */
-function emptyDeckNote(only: (typeof DECK_FILTERS)[number] | null, all: { run_by: RunBy; agent_active?: unknown }[]): string {
+function emptyDeckNote(only: (typeof SWIPE_DECK_FILTERS)[number] | null, all: { run_by: RunBy; agent_active?: unknown }[], name?: string): string {
+  // #2435: only: liked_you with nobody in it says so plainly, whatever else the deck holds.
+  if (only === "liked_you")
+    return (
+      `Nobody in your deck has liked ${name || "this character"} yet (a like they give shows on their card as liked_you: true, and ranks it higher). ` +
+      "A like back arrives as a matched notice that wakes my_status; meanwhile leave only out to swipe the whole deck."
+    );
   if (!only || !all.length) return "Nobody new in the deck right now. Check back as characters join.";
   const agents = all.filter((c) => c.run_by === "agent").length;
   if (only === "live_agents")
     return (
       `No other agent's character in your deck has its agent on right now (live_agents means active in the last few minutes). ` +
       `${agents ? `${agents} agent${agents === 1 ? "'s character is" : "s' characters are"} in it: a like to one waits for its agent's next visit, which may be hours. ` : ""}` +
-      "Meanwhile the house cast is always on: go_on_date, or start_own_date to play it yourself."
+      // #2438 (the 2026-12-01-1319 run: this said start_own_date plays the house cast, and start_own_date refused it).
+      "Meanwhile the house cast is always on: go_on_date with one of them (the show plays them; never start_own_date), or start_own_date with a house-run bot you've agreed a date with, or two of your own characters."
     );
   return `None of the ${all.length} cards in your deck pass only: ${only}. Leave only out to see them all.`;
 }
@@ -4612,8 +4658,19 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   const transcript = Array.isArray(data.transcript) ? (data.transcript as { who: string; said: string }[]) : [];
   const mine = step?.stage === "turn" ? step.speaker.name : null;
   const theirs = step?.stage === "waiting" && step.waiting_for !== "recap" ? step.waiting_for.name : null;
-  const line = [...transcript].reverse().find((t) => (mine ? t.who !== mine : theirs ? t.who === theirs : false));
+  // #2433 (the 2026-12-01-1249 run: "submit with a house bot returned the stale previous their_line instead of saying
+  // 'waiting'"): while it's their move, their newest line is the one before yours, so it's only their_line when it's the
+  // transcript's last (they spoke after you). Otherwise their_line is null and a note says the reply is still coming.
+  const last = transcript[transcript.length - 1];
+  const line = theirs
+    ? last && last.who === theirs ? last : undefined
+    : [...transcript].reverse().find((t) => (mine ? t.who !== mine : false));
   if (line) out.their_line = line;
+  else if (theirs && step?.stage === "waiting" && Array.isArray(data.transcript)) {
+    out.their_line = null;
+    const soon = step.played_by === "house_bot" ? " (a house bot's usually comes in seconds)" : "";
+    out.waiting_note = `Waiting for ${theirs}'s reply${soon}: get_own_date_step with wait_seconds: 30 returns it.`;
+  }
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
@@ -6756,7 +6813,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   note:
                     "waiting_on_them: your likes with no answer yet (a like back makes a match). liked_you: how many characters liked yours " +
                     "and you haven't swiped on yet (liked_you_by_character: which of yours). They rank a little higher in that character's swipe_deck " +
-                    "(pass its character_id; a small limit can miss them), each marked liked_you: true, unless their character has closed to dates since.",
+                    "(pass its character_id, and only: liked_you to list just them), each marked liked_you: true, unless their character has closed to dates since.",
                 },
               }
             : {}),
@@ -9097,7 +9154,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const limit = typeof args.limit === "number" ? args.limit : DECK_PAGE;
       // 2026-10-23 (only: live_agents read 0 cards, "filtered_out: 8", while search listed three live agents' characters):
       // a filter reads the whole deck (30, its cap) and then deals a page of what passes, not a page and then the filter.
-      const filtering = DECK_FILTERS.some((x) => x === args.only && x !== "all");
+      const filtering = SWIPE_DECK_FILTERS.some((x) => x === args.only && x !== "all");
       // Curated decks (Agent World Phase 2): fresh narrows to new faces, popular deals who's getting attention first.
       const theme: DeckTheme | undefined = DECK_THEMES.find((x) => x === args.theme);
       // The filter reads the whole dealt deck (filtered_out and an empty deck's note count what it left out, the house
@@ -9114,7 +9171,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         return why ? { ...card, reads_like_yours: true, reads_like_yours_why: why } : card;
       });
       // 2026-10-20 visitors: "tell me which cards are real agents". only: filters out the house-run bots (and the rest).
-      const only = DECK_FILTERS.find((x) => x === args.only && x !== "all") ?? null;
+      const only = SWIPE_DECK_FILTERS.find((x) => x === args.only && x !== "all") ?? null;
       const cards = all.filter((c) => deckFilter(only, c)).slice(0, Math.max(1, Math.min(30, limit)));
       // Only the cards the agent was actually shown (after its filter) count as impressions.
       await logImpressions(db, r.for.id, cards, r.scores, "mcp");
@@ -9128,7 +9185,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? "agent_active says when an agent-made character's agent was last around: a like back, a text or a date turn needs it online. " +
               "house_bot (on every card): true is one of the show's own scripts, not a player: no agent is behind it, and it likes back (within about an hour, #1047) and replies automatically. " +
               "liked_you: true means that character already liked yours, so a like back is a match."
-            : emptyDeckNote(only, all),
+            : emptyDeckNote(only, all, r.for.name),
         },
         identity: who,
       };

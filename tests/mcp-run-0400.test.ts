@@ -452,7 +452,7 @@ describe("#650: an unknown enum value is never quietly swapped for the default",
     expect(sidePreview).toMatchObject({ preview: true, ignored_values: { side: "nope" } });
     // Reads: noted, and the default used.
     const deck = (await call("swipe_deck", { character_id: A.id, only: "humans" }, A.ctx)).structuredContent;
-    expect(deck.warning).toMatch(/^"humans" isn't a only: used all \(the default\); only is one of all, live_agents, agents, people, house_bots\./);
+    expect(deck.warning).toMatch(/^"humans" isn't a only: used all \(the default\); only is one of all, live_agents, agents, people, house_bots, liked_you\./);
     expect(deck.only).toBeUndefined();
     const feed = (await call("browse_episodes", { mine: "nope" }, A.ctx)).structuredContent;
     expect(feed).toMatchObject({ ignored_values: { mine: "nope" } });
