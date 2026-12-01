@@ -167,10 +167,13 @@ export async function proposeTieTool(db: Db, agentId: string, args: Args): Promi
       kind: r.tie.kind,
       status: r.status,
       ...(r.news ? {} : { already: true }),
+      // #2419: the note follows who sees it (only_you is on their pages to you alone).
       note:
         r.status === "proposed"
           ? "Proposed: their owner is told and says yes or no; with no answer in 14 days it lapses. end_tie withdraws it."
-          : "Live: it's on both their pages.",
+          : r.tie.visibility === "public"
+            ? "Live: it's on both their pages, for anyone to see."
+            : "Live, and only you see it: it shows on both their pages to you alone.",
     },
   };
 }

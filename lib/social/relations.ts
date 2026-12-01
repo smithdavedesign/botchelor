@@ -196,14 +196,17 @@ export function kindFromWords(text: string | null | undefined): TieKindId | null
   if (WORDS[w]) return WORDS[w];
   const id = w.replace(/[\s-]+/g, "_");
   if (isTieKind(id)) return id;
-  // The last word or two carry the relation ("her sister from Leeds" isn't parsed, but "work best friend" is).
+  // The last word or two carry the relation ("her sister from Leeds" isn't parsed, but "work best friend" is). Never a
+  // love one (#2419, run 2026-12-01-0610: "repair partner" was saved as a romance and proposed to another owner): an
+  // unknown word before "partner", "ex" or "crush" can say it isn't one (a dance partner, a sparring partner), so a love
+  // relation is only ever the whole phrase.
   const words = w.split(" ");
   for (const n of [2, 1]) {
     if (words.length > n) {
       const tail = words.slice(-n).join(" ");
-      if (WORDS[tail]) return WORDS[tail];
       const tailId = tail.replace(/[\s-]+/g, "_");
-      if (isTieKind(tailId)) return tailId;
+      const kind = WORDS[tail] ?? (isTieKind(tailId) ? tailId : null);
+      if (kind) return TIE_KINDS[kind].layer === "romance" ? null : kind;
     }
   }
   return null;
