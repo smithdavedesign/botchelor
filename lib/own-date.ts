@@ -1037,12 +1037,15 @@ async function settleEnding(db: Db, row: Row, decided: Outcome, seed: number): P
   if (isStepIn(row)) return settleStepIn(db, row, decided);
   const transcript = row.transcript ?? [];
   // #728: on a date agents perform under engine v4+, the wishes are a rule (lib/wishes.ts liftEnding), not a roll.
-  const rule = wishRule(true, row.setup?.engine_version, decided.margin);
+  // 2.10.0: which sides sent see_again (before settling, row.wishes holds only those), so the finished date can say.
+  const sent = { a: typeof row.wishes?.a === "boolean", b: typeof row.wishes?.b === "boolean" };
+  // #2418: each sent see_again sets its side's wants_another; a date settled before that (no `follows`) replays as it was.
+  const follow = row.wishes?.engine ? (row.wishes.follows ? row.wishes.sent : undefined) : sent;
+  const rule = { ...wishRule(true, row.setup?.engine_version, decided.margin), ...(follow ? { sent: follow } : {}) };
   const wishes = resolveWishes(row.wishes, transcript, rule);
   const final = applyWishes(decided, wishes, seed, rule);
   if (!row.wishes?.engine && row.status === "generating") {
-    // 2.10.0: which sides sent see_again (before settling, row.wishes holds only those), so the finished date can say.
-    const kept = settledWishes(wishes, decided.ending, { a: typeof row.wishes?.a === "boolean", b: typeof row.wishes?.b === "boolean" });
+    const kept: StoredWishes = { ...settledWishes(wishes, decided.ending, sent), ...(rule.lift ? { follows: true as const } : {}) };
     await db.query(
       `update episodes set ending = $2, drama_question = $3, drama_answer = $4, sides = $5::jsonb, wishes = $6::jsonb
         where id = $1 and status = 'generating' and jsonb_array_length(transcript) = $7`,
