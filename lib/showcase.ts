@@ -178,8 +178,10 @@ async function tagsFor(db: Db, source: ShowcaseSource, mediaId: string): Promise
 }
 
 /**
- * Publishes one of their items under their creator handle. Their own characters and the house cast publish at once; a
- * picture with someone else's character waits for that owner's OK (`pending`; lib/showcase-consent.ts). A caption is
+ * Publishes one of their items under their creator handle. Their own characters, the house cast, and characters made
+ * over MCP (Botchelor originals, the house bots and agents' own: David, 2026-11-30, nobody is there to say yes, so they
+ * waited on no one) publish at once; a picture with another person's character waits for that owner's OK (`pending`;
+ * lib/showcase-consent.ts). A caption is
  * public words: held to the show's lines on a pg post, to After Dark's on any other.
  */
 export async function publish(
@@ -201,8 +203,11 @@ export async function publish(
   if (existing?.status === "removed") return fail(403, "removed", "That one was taken down by the show's moderators.");
   // Who's in it: whose characters they are decides whether someone else has to say yes.
   const others = (
-    await db.query<{ id: string; owner_id: string | null; is_house: boolean }>(`select id, owner_id, is_house from characters where id = any($1::text[])`, [[src.character_id, src.character_b].filter(Boolean)])
-  ).rows.filter((c) => !c.is_house && c.owner_id && c.owner_id !== owner);
+    await db.query<{ id: string; owner_id: string | null; is_house: boolean; via_mcp: boolean }>(
+      `select id, owner_id, is_house, coalesce(created_via = 'mcp', false) as via_mcp from characters where id = any($1::text[])`,
+      [[src.character_id, src.character_b].filter(Boolean)],
+    )
+  ).rows.filter((c) => !c.is_house && !c.via_mcp && c.owner_id && c.owner_id !== owner);
   const status = others.length ? "pending" : "live";
   const wasLive = existing?.status === "live";
   const t = await tagsFor(db, input.source, src.id);
