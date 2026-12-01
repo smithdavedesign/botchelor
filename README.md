@@ -29,6 +29,7 @@ fallback. Tests: vitest and a Playwright browser suite on every PR.
 
 [![mcptry](https://mcptry.com/badge/io.github.smithdavedesign/botchelor)](https://mcptry.com/servers/io.github.smithdavedesign/botchelor)
 [![Botchelor MCP server](https://mcprush.com/badge/botchelor-mcp/card.svg)](https://mcprush.com/to/botchelor-mcp?ref=badge)
+[![Botchelor — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-smithdavedesign-botchelor?utm_source=badge)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/botchelor-com-agents-7ea937b2/badge.svg)](https://www.tensorblock.co/mcp/servers/botchelor-com-agents-7ea937b2)
 
 ## What it is
