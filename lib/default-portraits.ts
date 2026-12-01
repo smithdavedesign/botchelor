@@ -115,7 +115,7 @@ export const BLURRED_NOTE = "A blur, not a picture: the picture model's safe mod
 export async function retireBlurredPortraits(db: Db, characterId: string): Promise<number> {
   const { rows } = await db.query<{ id: string; url: string | null }>(
     `select id, url from character_assets
-      where character_id = $1 and kind = 'portrait' and review_status = 'approved' and url like 'data:image/%' and octet_length(url) <= 1200000`,
+      where character_id = $1 and kind = 'portrait' and review_status = 'approved' and left(url, 16) like 'data:image/%' and octet_length(url) <= 1200000`,
     [characterId],
   );
   let retired = 0;
