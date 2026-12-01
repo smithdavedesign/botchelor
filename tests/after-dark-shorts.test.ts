@@ -11,6 +11,20 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
 }));
+// Publishing joins the night's shots into one film (lib/adult/moments.ts joinClips runs ffmpeg in the background): here
+// it files the film as being made, as the real one does, and the test says when it's in.
+const joins = vi.hoisted(() => ({ calls: [] as string[][] }));
+vi.mock("@/lib/adult/moments", async (original) => ({
+  ...(await original<typeof import("@/lib/adult/moments")>()),
+  joinClips: async (db: import("@/lib/db").Db, ownerId: string, ids: readonly string[]) => {
+    joins.calls.push([...ids]);
+    await db.query(
+      `insert into adult_images (id, owner_id, kind, prompt, mime, status, derived) values ('film-1', $1, 'video', 'joined', 'video/mp4', 'pending', 'chain') on conflict (id) do nothing`,
+      [ownerId],
+    );
+    return { ok: true, making: true, id: "film-1" };
+  },
+}));
 
 import { renderToStaticMarkup } from "react-dom/server";
 import ShortPage from "@/app/after-dark/shorts/[id]/page";
@@ -157,7 +171,7 @@ async function videoOfChapter1(owner: string, id = "reel-1", kind = "night") {
 async function published(owner: { id: string; cookie: string }, extra: Record<string, unknown> = {}) {
   const res = await publish({ a: A, b: B, night_id: "n1", title: "The harbour, then his flat", cover_id: "cover-1", ...extra }, owner.cookie);
   expect(res.status).toBe(201);
-  return (await res.json()).short as { id: string; night_id: string; videos: number; published: boolean };
+  return (await res.json()).short as { id: string; night_id: string; videos: number; published: boolean; film: string | null };
 }
 
 describe("a night is its chapters, filed one after another", () => {
@@ -324,6 +338,57 @@ describe("publishing a Short", () => {
     // Only its owner can take it down.
     const other = await admin();
     expect((await toggle({ id: short.id, published: false }, other.cookie)).status).toBe(404);
+  });
+});
+
+describe("the night's video as one film", () => {
+  it("publishing joins its shots into one; the episode plays it once it's in (shot by shot until then), its file only after play", async () => {
+    joins.calls = [];
+    const ad = await admin();
+    await wholeNight(ad.id);
+    await image("cover-1", ad.id, "scene");
+    await videoOfChapter1(ad.id);
+    const short = await published(ad);
+    expect(short.film).toBe("making");
+    expect(joins.calls).toEqual([["reel-1-vid-1", "reel-1-vid-2"]]);
+    const sub = await subscriber();
+    await watch(short.id, sub.cookie);
+    const before = (await viewShort(t.db, sub.id, short.id))!.episode!;
+    expect(before.film).toBeNull();
+    expect(before.video).toHaveLength(2);
+    // In: the episode plays the one file, and the panel says so.
+    await t.db.query(`update adult_images set status = 'ready', data = $1 where id = 'film-1'`, [Buffer.from("mp4")]);
+    expect((await viewShort(t.db, sub.id, short.id))!.episode!.film).toBe(`/api/admin/after-dark/shorts/${short.id}/media/film-1`);
+    const p = (await (await panel(A, B, ad.cookie)).json()).panel;
+    expect(p.nights[0].short.film).toBe("ready");
+    // The page plays it as one video, with the browser's controls and the cover before it starts.
+    as(sub.cookie);
+    const html = renderToStaticMarkup(await ShortPage({ params: Promise.resolve({ id: short.id }) }));
+    expect(html).toMatch(new RegExp(`<video[^>]*src="/api/admin/after-dark/shorts/${short.id}/media/film-1"[^>]*controls`));
+    expect(html).toContain(`poster="/api/admin/after-dark/shorts/${short.id}/media/cover-1"`);
+    // Its file goes to whoever pressed play, never before.
+    const other = await subscriber();
+    expect((await media(short.id, "film-1", other.cookie)).status).toBe(404);
+    await watch(short.id, other.cookie);
+    const film = await media(short.id, "film-1", other.cookie);
+    expect(film.status).toBe(200);
+    expect(film.headers.get("content-type")).toBe("video/mp4");
+    // Without the video, no film either.
+    const off = (await (await publish({ a: A, b: B, night_id: "n1", title: "No video", cover_id: null, video: false }, ad.cookie)).json()).short;
+    expect(off).toMatchObject({ videos: 0, film: null });
+    expect((await media(short.id, "film-1", other.cookie)).status).toBe(404);
+  });
+
+  it("a night with one shot has nothing to join, and plays that shot", async () => {
+    joins.calls = [];
+    const ad = await admin();
+    await wholeNight(ad.id);
+    await image("cover-1", ad.id, "scene");
+    await videoOfChapter1(ad.id);
+    await t.db.query(`update adult_reels set shots = jsonb_build_array(shots->0) where id = 'reel-1'`);
+    const short = await published(ad);
+    expect(short).toMatchObject({ videos: 1, film: null });
+    expect(joins.calls).toEqual([]);
   });
 });
 

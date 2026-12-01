@@ -16,6 +16,11 @@
  * it. A night still running can't be published, so a Short never changes after it's published: what it points at is
  * fixed then (the nights, the cover, the videos), and nothing it shows carries the owner's private notes (each line's
  * why, memory and facts; publicLines).
+ *
+ * The night's video plays as one film (David, 2026-12-01: "make it into a video … posted as one long video, maybe
+ * putting a paywall on it"): publishing joins its shots into one mp4 (lib/adult/moments.ts joinClips, in the background,
+ * voices laid in) and the episode plays that once it's in, shot by shot until then. The paywall is the episode's own:
+ * members watch, everyone else gets the teaser. (Selling one film on its own waits for After Dark tokens.)
  */
 import { isAdmin } from "../admins";
 import type { Db } from "../db";
@@ -29,6 +34,7 @@ import type { PlaceStop } from "./continuity";
 import { canAfterDark } from "./entitlement";
 import { FRAME_SHOWN } from "./media";
 import { adultAvailable, adultViewerFromCookies } from "./mode";
+import { joinClips, JOIN_MAX, type JoinResult } from "./moments";
 import { groupNights, type NightGroupOf } from "./nights";
 import { spoken, type ReelShot } from "./reels";
 import { dropForeignActions, publicLines, type SceneLine } from "./scenes";
@@ -195,8 +201,21 @@ export async function nightVideos(db: Db, ownerId: string, pair: [string, string
   return out;
 }
 
+/** The night's video joined into one file: in, still being joined, or none (it plays shot by shot). */
+export type FilmState = "ready" | "making" | null;
+
 /** A Short as its owner manages it. */
-export type AdminShort = { id: string; night_id: string; title: string; cover_id: string | null; videos: number; published: boolean; published_at: string | null; path: string };
+export type AdminShort = {
+  id: string;
+  night_id: string;
+  title: string;
+  cover_id: string | null;
+  videos: number;
+  film: FilmState;
+  published: boolean;
+  published_at: string | null;
+  path: string;
+};
 
 type ShortRow = {
   id: string;
@@ -208,23 +227,62 @@ type ShortRow = {
   title: string;
   cover_id: string | null;
   reel_ids: string[];
+  /** The night's video joined into one (an adult_images video, derived 'chain'), once publishing asked for it. */
+  video_id: string | null;
   published_at: string | Date | null;
   created_at: string | Date;
 };
-const SHORT_COLUMNS = "id, owner_id, character_a, character_b, night_id, night_ids, title, cover_id, reel_ids, published_at, created_at";
+const SHORT_COLUMNS = "id, owner_id, character_a, character_b, night_id, night_ids, title, cover_id, reel_ids, video_id, published_at, created_at";
 
 export const shortPath = (id: string) => `/after-dark/shorts/${id}`;
 const iso = (d: string | Date | null) => (d ? new Date(d).toISOString() : null);
-const adminShort = (r: ShortRow): AdminShort => ({
+const adminShort = (r: ShortRow, films: ReadonlyMap<string, string> = new Map()): AdminShort => ({
   id: r.id,
   night_id: r.night_id,
   title: r.title,
   cover_id: r.cover_id,
   videos: (r.reel_ids ?? []).length,
+  film: filmState(r.video_id, films),
   published: Boolean(r.published_at),
   published_at: iso(r.published_at),
   path: shortPath(r.id),
 });
+
+const filmState = (id: string | null, films: ReadonlyMap<string, string>): FilmState => {
+  const status = id ? films.get(id) : undefined;
+  return status === "ready" ? "ready" : status === "pending" ? "making" : null;
+};
+
+/** The status of each joined film (ready, pending, failed). */
+async function filmStatuses(db: Db, ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (!wanted.length) return new Map();
+  const { rows } = await db.query<{ id: string; status: string }>(`select id, status from adult_images where id = any($1) and kind = 'video'`, [wanted]);
+  return new Map(rows.map((r) => [r.id, r.status]));
+}
+
+/** The shots of these videos that play, in order: one after another, as the episode plays them. */
+async function shotsOf(db: Db, reelIds: readonly string[]): Promise<ReelShot[]> {
+  if (!reelIds.length) return [];
+  const { rows } = await db.query<{ id: string; shots: ReelShot[] | null }>(`select id, shots from adult_reels where id = any($1)`, [[...reelIds]]);
+  return reelIds.flatMap((rid) => readyShots(rows.find((x) => x.id === rid)?.shots));
+}
+
+/**
+ * The night's shots joined into one film: the one already made of the same shots, or one started now (made in the
+ * background; the episode plays it shot by shot until it's in). Null when there's nothing to join (fewer than two
+ * shots, or more than a join takes) or the join is refused; the shots still play then.
+ */
+async function nightFilm(db: Db, ownerId: string, reelIds: readonly string[], join: typeof joinClips): Promise<string | null> {
+  const ids = [...new Set((await shotsOf(db, reelIds)).map((s) => s.media_id).filter((x): x is string => Boolean(x)))];
+  if (ids.length < 2 || ids.length > JOIN_MAX) return null;
+  const r: JoinResult = await join(db, ownerId, ids).catch((err) => ({ ok: false as const, status: 500, error: "not_made", message: String(err) }));
+  if (!r.ok) {
+    console.warn(`[shorts] the night's film wasn't joined: ${r.message}`);
+    return null;
+  }
+  return "making" in r ? r.id : r.media.id;
+}
 
 export type ShortResult = { ok: true; short: AdminShort } | { ok: false; status: number; error: string; message: string };
 const refuse = (status: number, error: string, message: string): ShortResult => ({ ok: false, status, error, message });
@@ -265,7 +323,7 @@ export async function shortsPanel(db: Db, adminId: string, x: string, y: string)
     db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [pair]),
   ]);
   const name = (id: string) => firstName(names.rows.find((r) => r.id === id)?.name ?? id);
-  const views = await shortViews(db, made.rows.map((s) => s.id));
+  const [views, films] = await Promise.all([shortViews(db, made.rows.map((s) => s.id)), filmStatuses(db, made.rows.map((s) => s.video_id))]);
   const nights: NightOption[] = [];
   for (const g of [...groups].reverse()) {
     const last = g.rows.at(-1)!;
@@ -279,7 +337,7 @@ export async function shortsPanel(db: Db, adminId: string, x: string, y: string)
       complete: g.complete,
       cover: short?.cover_id ?? defaultCover(g, covers),
       videos: g.complete ? (await nightVideos(db, adminId, pair, g.rows)).length : 0,
-      short: short ? adminShort(short) : null,
+      short: short ? adminShort(short, films) : null,
       views: short ? (views.get(short.id) ?? 0) : 0,
       suggested_title: `${name(pair[0])} and ${name(pair[1])}${g.rows[0].date_setting ? `, after ${g.rows[0].date_setting}` : ", after dark"}`.slice(0, SHORT_TITLE_MAX),
     });
@@ -295,7 +353,7 @@ export type PublishInput = { a: string; b: string; night_id: string; title: stri
  * night is theirs, whole (not still running) and long enough, and that the title passes both the two lines and the
  * show's PG check (it shows on the teaser, outside the paywall).
  */
-export async function publishShort(db: Db, adminId: string, input: PublishInput): Promise<ShortResult> {
+export async function publishShort(db: Db, adminId: string, input: PublishInput, join: typeof joinClips = joinClips): Promise<ShortResult> {
   if (!(await isAdmin(db, adminId))) return refuse(404, "not_found", "Not found.");
   if (!(await housePair(db, input.a, input.b))) return refuse(409, "not_house_cast", HOUSE_ONLY);
   const pair = pairKey(input.a, input.b);
@@ -314,16 +372,17 @@ export async function publishShort(db: Db, adminId: string, input: PublishInput)
     return refuse(422, "invalid_cover", "The cover has to be one of your pictures of the two of them (they all passed the check).");
   }
   const reels = input.video === false ? [] : await nightVideos(db, adminId, pair, group.rows);
+  const film = reels.length ? await nightFilm(db, adminId, reels, join) : null;
   const { rows } = await db.query<ShortRow>(
-    `insert into adult_shorts (id, owner_id, character_a, character_b, night_id, night_ids, title, cover_id, reel_ids, published_at)
-     values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, now())
+    `insert into adult_shorts (id, owner_id, character_a, character_b, night_id, night_ids, title, cover_id, reel_ids, video_id, published_at)
+     values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, now())
      on conflict (night_id) do update set title = excluded.title, cover_id = excluded.cover_id, reel_ids = excluded.reel_ids,
-            published_at = coalesce(adult_shorts.published_at, now()), updated_at = now()
+            video_id = excluded.video_id, published_at = coalesce(adult_shorts.published_at, now()), updated_at = now()
       where adult_shorts.owner_id = excluded.owner_id
      returning ${SHORT_COLUMNS}`,
-    [crypto.randomUUID(), adminId, ...pair, group.id, JSON.stringify(group.rows.map((r) => r.id)), title, cover, JSON.stringify(reels)],
+    [crypto.randomUUID(), adminId, ...pair, group.id, JSON.stringify(group.rows.map((r) => r.id)), title, cover, JSON.stringify(reels), film],
   );
-  return rows[0] ? { ok: true, short: adminShort(rows[0]) } : refuse(404, "not_found", "Not found.");
+  return rows[0] ? { ok: true, short: adminShort(rows[0], await filmStatuses(db, [rows[0].video_id])) } : refuse(404, "not_found", "Not found.");
 }
 
 /** Takes a Short down (the admin's undo: viewers no longer see it, or its teaser), or puts it back up. */
@@ -336,7 +395,7 @@ export async function setShortPublished(db: Db, adminId: string, id: string, pub
     `update adult_shorts set published_at = case when $2::boolean then coalesce(published_at, now()) else null end, updated_at = now() where id = $1 returning ${SHORT_COLUMNS}`,
     [id, published],
   );
-  return { ok: true, short: adminShort(rows[0]) };
+  return { ok: true, short: adminShort(rows[0], await filmStatuses(db, [rows[0].video_id])) };
 }
 
 /** A Short as the list shows it. Nothing that gives the night away: no stage, no place, no chapter count. */
@@ -363,7 +422,7 @@ export type ShortTeaser = Omit<ShortCard, "cover" | "video">;
 export const shortMediaUrl = (shortId: string, mediaId: string) => `/api/admin/after-dark/shorts/${encodeURIComponent(shortId)}/media/${encodeURIComponent(mediaId)}`;
 
 type CardRow = ShortRow & { an: string; bn: string; ap: string | null; bp: string | null; lines: number };
-const CARD_SELECT = `select s.id, s.owner_id, s.character_a, s.character_b, s.night_id, s.night_ids, s.title, s.cover_id, s.reel_ids, s.published_at, s.created_at,
+const CARD_SELECT = `select s.id, s.owner_id, s.character_a, s.character_b, s.night_id, s.night_ids, s.title, s.cover_id, s.reel_ids, s.video_id, s.published_at, s.created_at,
          ca.name as an, cb.name as bn, ${portraitPathSql("ca")} as ap, ${portraitPathSql("cb")} as bp,
          coalesce((select sum(jsonb_array_length(n.lines)) from adult_nights n where n.id in (select jsonb_array_elements_text(s.night_ids))), 0)::int as lines
     from adult_shorts s
@@ -431,6 +490,8 @@ export type ShortEpisode = {
   set: string | null;
   stage: number;
   video: ShortShot[];
+  /** The whole night's video as one file, by the Short's own media route, once it's joined (else the shots play). */
+  film: string | null;
 };
 
 /** The Short as its viewer sees it once they've pressed play, and whether they may (owner, admin, or watched). */
@@ -455,19 +516,14 @@ const viewerLine = (l: SceneLine): ShortLine => {
 };
 
 async function episodeOf(db: Db, r: CardRow): Promise<ShortEpisode> {
-  const rows = await shortNights(db, r);
-  const reels = (r.reel_ids ?? []).length
-    ? (await db.query<{ id: string; shots: ReelShot[] | null }>(`select id, shots from adult_reels where id = any($1)`, [r.reel_ids])).rows
-    : [];
-  const video = (r.reel_ids ?? []).flatMap((rid) =>
-    readyShots(reels.find((x) => x.id === rid)?.shots).map((s) => ({
-      video: shortMediaUrl(r.id, s.media_id!),
-      audio: s.audio_id ? shortMediaUrl(r.id, s.audio_id) : null,
-      poster: s.frame_id ? shortMediaUrl(r.id, s.frame_id) : null,
-      text: s.text,
-      who: s.who,
-    })),
-  );
+  const [rows, shots, films] = await Promise.all([shortNights(db, r), shotsOf(db, r.reel_ids ?? []), filmStatuses(db, [r.video_id])]);
+  const video = shots.map((s) => ({
+    video: shortMediaUrl(r.id, s.media_id!),
+    audio: s.audio_id ? shortMediaUrl(r.id, s.audio_id) : null,
+    poster: s.frame_id ? shortMediaUrl(r.id, s.frame_id) : null,
+    text: s.text,
+    who: s.who,
+  }));
   const last = rows.at(-1);
   return {
     chapters: rows.map((n, i) => ({ chapter: n.chapter ?? i + 1, lines: (n.lines ?? []).map(viewerLine), place: n.set_place ?? n.place })),
@@ -476,6 +532,7 @@ async function episodeOf(db: Db, r: CardRow): Promise<ShortEpisode> {
     set: last?.set_place ?? null,
     stage: Math.max(0, ...rows.map((n) => n.stage ?? 0)),
     video,
+    film: r.video_id && filmState(r.video_id, films) === "ready" ? shortMediaUrl(r.id, r.video_id) : null,
   };
 }
 
@@ -513,16 +570,14 @@ export async function watchShort(db: Db, viewer: string, id: string): Promise<Sh
 
 /**
  * Whether a file may go to this viewer as part of this Short: its cover always (it shows before play); a shot of its
- * videos (the video, its keyframe, its voice) once they've pressed play, or to its owner or an admin.
+ * videos (the video, its keyframe, its voice) or the night's film joined from them, once they've pressed play, or to its
+ * owner or an admin.
  */
 export async function shortMediaAllowed(db: Db, viewer: string, id: string, mediaId: string): Promise<boolean> {
   const r = await visibleShort(db, viewer, id);
   if (!r || !mediaId) return false;
   if (r.cover_id === mediaId) return true;
-  const reels = (r.reel_ids ?? []).length
-    ? (await db.query<{ shots: ReelShot[] | null }>(`select shots from adult_reels where id = any($1)`, [r.reel_ids])).rows
-    : [];
-  const files = new Set(reels.flatMap((x) => readyShots(x.shots).flatMap((s) => [s.media_id, s.audio_id, s.frame_id])).filter(Boolean));
+  const files = new Set([r.video_id, ...(await shotsOf(db, r.reel_ids ?? [])).flatMap((s) => [s.media_id, s.audio_id, s.frame_id])].filter(Boolean));
   if (!files.has(mediaId)) return false;
   return r.owner_id === viewer || (await hasWatched(db, viewer, id)) || (await isAdmin(db, viewer));
 }

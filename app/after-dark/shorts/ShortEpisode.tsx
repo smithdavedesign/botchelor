@@ -30,6 +30,7 @@ export default function ShortEpisode({
   owner = false,
   boardLabel = null,
   sides = null,
+  cover = null,
 }: {
   id: string;
   characters: [CharacterRef, CharacterRef];
@@ -43,6 +44,8 @@ export default function ShortEpisode({
   boardLabel?: string | null;
   /** Both sides of the night (lib/adult/monologues.ts), when they've been written: shown after play. */
   sides?: TwoSides | null;
+  /** The cover's address: the night's film shows it before it plays. */
+  cover?: string | null;
 }) {
   const [episode, setEpisode] = useState(initial);
   const [call, setCall] = useState(firstCall);
@@ -106,7 +109,7 @@ export default function ShortEpisode({
           {episode.video.length > 0 && (
             <section>
               <h2>The night&apos;s video</h2>
-              <ShortVideo shots={episode.video} />
+              <ShortVideo shots={episode.video} film={episode.film} poster={cover} />
             </section>
           )}
           <section>

@@ -22,10 +22,10 @@ describe("the ffmpeg binary", () => {
     expect(config.outputFileTracingExcludes).toEqual({ "/**": ["./public/**/*"] });
   });
 
-  it("goes with the five routes that run it, and no others", () => {
+  it("goes with the routes that run it, and no others", () => {
     const includes = Object.entries(config.outputFileTracingIncludes ?? {});
     const withFfmpeg = includes.filter(([, files]) => files.some((f) => f.includes("ffmpeg-static"))).map(([route]) => route);
-    expect(withFfmpeg).toEqual(["/api/admin/after-dark/moments", "/api/admin/after-dark/export", "/api/admin/showcase/animate", "/api/jobs/showcase-check", "/api/face-kit", "/api/characters/[id]/tape"]);
+    expect(withFfmpeg).toEqual(["/api/admin/after-dark/moments", "/api/admin/after-dark/export", "/api/admin/after-dark/shorts", "/api/admin/showcase/animate", "/api/jobs/showcase-check", "/api/face-kit", "/api/characters/[id]/tape"]);
     // The only other files traced in by hand are the share cards' fonts (lib/og-type.tsx, about 800 KB), and only into the
     // routes that draw a card.
     const others = includes.filter(([route]) => !withFfmpeg.includes(route));

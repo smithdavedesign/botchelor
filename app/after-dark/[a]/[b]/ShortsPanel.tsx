@@ -73,8 +73,10 @@ function Night({ night, panel, a, b, onShort }: { night: NightOption; panel: Pan
     const res = await requestJson("/api/admin/after-dark/shorts", { a: a.id, b: b.id, night_id: night.id, title, cover_id: cover, video }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return setNote({ text: res?.message ?? "That didn't go through. Try again.", error: true });
-    onShort(res.data.short as AdminShort);
-    setNote({ text: short?.published ? "Saved." : "Published." });
+    const made = res.data.short as AdminShort;
+    onShort(made);
+    const film = made.film === "making" ? " The night's video is being joined into one; it plays shot by shot until it's in (a minute or two)." : "";
+    setNote({ text: `${short?.published ? "Saved." : "Published."}${film}` });
   }
   async function toggle() {
     if (!short) return;

@@ -2867,6 +2867,9 @@ create table if not exists adult_shorts (
   updated_at timestamptz not null default now()
 );
 create index if not exists adult_shorts_published on adult_shorts (published_at desc);
+-- The night's video joined into one file (an adult_images video, derived 'chain'; lib/adult/shorts.ts nightFilm): the
+-- episode plays it once it's in, shot by shot until then.
+alter table adult_shorts add column if not exists video_id text;
 -- After Dark's 👍/👎, apart from the library's stars below (David, 2026-10-24: "allow users to score … and use that for
 -- the next run on the same character"; lib/adult/steering.ts): a viewer's 👍/👎 on one of their pictures or videos, with
 -- what was off. Theirs alone: they steer only that viewer's next pictures of the same character, go with the picture,
