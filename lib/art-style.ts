@@ -174,19 +174,23 @@ type StyleSource = { id?: string; extras?: { looks?: { style?: string } | null }
 export const promptStyleOf = (c: StyleSource): ArtStyle => (c?.id && houseLookInAfterDarkOn() && HOUSE_PORTRAIT_IDS.has(c.id) ? "semi_real" : artStyleOf(c));
 
 export function drawnStyleLine(people: readonly StyleSource[]): string {
-  const style = people.map((c) => promptStyleOf(c)).find(isDrawnStyle);
-  return style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not photographic, never a real-looking person.` : "";
+  return styleLine(people.map((c) => promptStyleOf(c)).find(isDrawnStyle));
 }
+
+const styleLine = (style: DrawnStyle | undefined): string =>
+  style ? ` ${STYLE_WORDS[style].editFinish} The whole picture is drawn in that style: not photographic, never a real-looking person.` : "";
 
 /**
  * Any After Dark prompt made for someone drawn in a drawn style (David, 2026-11-30: "use the anime or style as baseline
  * and give them context. So we get consistent results"): its photograph words become the style's (a "photograph" is an
  * "anime illustration", "photorealistic" and skin texture go), and drawnStyleLine closes it, so every picture of them
  * (Studio shoots, clips' keyframes, presence, fixes, baselines) is drawn the same way as their portrait. Unchanged for
- * photographed people. `people`: everyone in the picture; the first drawn one sets the style.
+ * photographed people. `people`: everyone in the picture; the first drawn one sets the style. `picture`: the style of
+ * the picture it's made from (pictureStyleOf), when there is one: it wins, so a photograph stays one.
  */
-export function styledPrompt(prompt: string, people: readonly StyleSource[]): string {
-  const style = people.map((c) => promptStyleOf(c)).find(isDrawnStyle);
+export function styledPrompt(prompt: string, people: readonly StyleSource[], picture?: ArtStyle | null): string {
+  // The picture it's made from, when that's known (pictureStyleOf), else the people's own.
+  const style = picture ? (isDrawnStyle(picture) ? picture : undefined) : people.map((c) => promptStyleOf(c)).find(isDrawnStyle);
   if (!style) return prompt;
   const noun = STYLE_WORDS[style].noun;
   const an = /^[aeiou]/i.test(noun) ? "an" : "a";
@@ -201,7 +205,23 @@ export function styledPrompt(prompt: string, people: readonly StyleSource[]): st
   if (out.includes("never a real-looking person")) return out;
   // The style leads too: picture models weigh a prompt's opening words most.
   const lead = `Style: ${STYLE_WORDS[style].medium.toLowerCase()}, drawn exactly like their reference picture: the same linework, shading, palette and face, so every picture of them looks the same.`;
-  return `${lead} ${out.trimEnd()}${drawnStyleLine(people)}`;
+  return `${lead} ${out.trimEnd()}${styleLine(style)}`;
+}
+
+/**
+ * The style a picture was made in, read from the prompt it was made with (adult_images.prompt; a fix keeps its
+ * original's): a drawn style's words, or a photograph. Null when the prompt doesn't say. A fix, a variation, an
+ * animation or a twin of a picture is made in this style, not in whatever its people are drawn in today (David,
+ * 2026-11-30: a fix turned realistic pictures of Sweet thang and Juniper 2.5D, after the house cast's 2.5D look came in;
+ * "prob shouldn't change the style of asset on a fix").
+ */
+export function pictureStyleOf(prompt: string | null | undefined): ArtStyle | null {
+  if (!prompt) return null;
+  const p = prompt.toLowerCase();
+  if (p.includes("never a real-looking person") || p.startsWith("style: ")) {
+    return DRAWN_STYLES.find((s) => p.includes(STYLE_WORDS[s].medium.toLowerCase()) || p.includes(STYLE_WORDS[s].noun.toLowerCase())) ?? null;
+  }
+  return /\bphotorealistic\b|\bphotograph\b/.test(p) ? "realistic" : null;
 }
 
 /** The style some words ask for (a sentence on /create's quick start): anime or manga, 2.5D or semi-realistic, else realistic. */

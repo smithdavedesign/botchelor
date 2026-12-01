@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as switchPost } from "@/app/api/admin/after-dark/switch/route";
 import { claimAdmin } from "@/lib/admins";
 import { eligibleIds, listSwitchable, setAdultSwitch } from "@/lib/adult/characters";
-import { drawnStyleLine, promptStyleOf, styledPrompt } from "@/lib/art-style";
+import { drawnStyleLine, pictureStyleOf, promptStyleOf, styledPrompt } from "@/lib/art-style";
 import { setHouseLookInAfterDarkForTests } from "@/lib/house-portrait-ids";
 import { afterDarkPortrait, characterPortrait } from "@/lib/portraits";
 import { BASE_URL, passBaseAge, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -89,6 +89,22 @@ describe("every art style in After Dark", () => {
     expect(styledPrompt(out, [anime])).toBe(out);
     expect(styledPrompt("Uncensored adult photograph. Uncensored, photorealistic. Everyone shown is an adult.", [anime])).toMatch(/ Uncensored adult anime illustration\. Uncensored\. Everyone/);
     expect(styledPrompt(p, [{ extras: {} }])).toBe(p);
+  });
+  it("reads a picture's own style from its prompt, and a fix or a variation keeps it (David, 2026-11-30)", () => {
+    const photo = "Make one photograph of the woman from Picture 1. Photorealistic. Everyone shown is an adult.";
+    const drawn = styledPrompt(photo, [{ extras: { looks: { style: "semi_real" } } }]);
+    expect(pictureStyleOf(photo)).toBe("realistic");
+    expect(pictureStyleOf(drawn)).toBe("semi_real");
+    expect(pictureStyleOf(styledPrompt(photo, [{ extras: { looks: { style: "pixel" } } }]))).toBe("pixel");
+    expect(pictureStyleOf("on the sofa by the window")).toBeNull();
+    expect(pictureStyleOf(null)).toBeNull();
+    // A photograph of the house cast stays one, though they're drawn 2.5D now; a drawn picture stays drawn.
+    setHouseLookInAfterDarkForTests(true);
+    const house = [{ id: "house-ines", extras: {} }];
+    expect(styledPrompt(photo, house, "realistic")).toBe(photo);
+    expect(styledPrompt(photo, [{ extras: {} }], "anime")).toMatch(/^Style: clean modern anime illustration.* Make one anime illustration/);
+    // Not known: their own style, as before.
+    expect(styledPrompt(photo, house, null)).toMatch(/^Style: semi-realistic painterly 2\.5d/);
   });
   it("draws the house cast in their 2.5D house look, from the show's own portrait (David, 2026-11-30)", () => {
     setHouseLookInAfterDarkForTests(true);
