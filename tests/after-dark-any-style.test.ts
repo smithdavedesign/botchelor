@@ -97,6 +97,10 @@ describe("every art style in After Dark", () => {
     expect(pictureStyleOf(drawn)).toBe("semi_real");
     expect(pictureStyleOf(styledPrompt(photo, [{ extras: { looks: { style: "pixel" } } }]))).toBe("pixel");
     expect(pictureStyleOf("on the sofa by the window")).toBeNull();
+    // The GPU catalog's looks (2026-12-01): a detailed anime picture isn't read as plain anime, nor plain anime as detailed.
+    for (const style of ["anime_detailed", "anime", "watercolor", "flat", "ink"] as const) {
+      expect(pictureStyleOf(styledPrompt(photo, [{ extras: { looks: { style } } }])), style).toBe(style);
+    }
     expect(pictureStyleOf(null)).toBeNull();
     // A photograph of the house cast stays one, though they're drawn 2.5D now; a drawn picture stays drawn.
     setHouseLookInAfterDarkForTests(true);

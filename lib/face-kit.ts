@@ -71,6 +71,9 @@ const DRAWN_WHO: Record<DrawnStyle, string> = {
   comic: "comic character",
   ink: "ink-drawn character",
   pixel: "pixel-art character",
+  anime_detailed: "anime character",
+  watercolor: "painted character",
+  flat: "illustrated character",
 };
 
 /**

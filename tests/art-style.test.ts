@@ -38,9 +38,9 @@ const words = (s: string) => s.split(",").map((w) => w.trim());
 
 describe("the styles", () => {
   it("reads a character's style from their looks, realistic for anything else", () => {
-    expect(ART_STYLES).toEqual(["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel"]);
-    expect(ART_STYLE_LABEL).toMatchObject({ realistic: "Realistic", anime: "Anime", semi_real: "2.5D", render_3d: "3D", pixel: "Pixel art" });
-    expect(DRAWN_STYLES).toEqual(ART_STYLES.filter((s) => s !== "realistic"));
+    expect(ART_STYLES).toEqual(["realistic", "anime", "semi_real", "oil_painting", "render_3d", "comic", "ink", "pixel", "anime_detailed", "watercolor", "flat"]);
+    expect(ART_STYLE_LABEL).toMatchObject({ realistic: "Realistic", anime: "Anime", semi_real: "2.5D", render_3d: "3D", pixel: "Pixel art", anime_detailed: "Detailed anime", watercolor: "Watercolour", flat: "Flat illustration" });
+    expect([...DRAWN_STYLES].sort()).toEqual(ART_STYLES.filter((s) => s !== "realistic").sort());
     expect(artStyleOf({ extras: { looks: { style: "semi_real" } } })).toBe("semi_real");
     expect(artStyleOf({ extras: { looks: { style: "watercolour" } } })).toBe("realistic");
     expect(artStyleOf({ extras: null })).toBe("realistic");
@@ -66,6 +66,9 @@ describe("the styles", () => {
     expect(artStyleInWords("a tattoo ink artist")).toBe("realistic");
     expect(artStyleInWords("a 3D printing hobbyist")).toBe("realistic");
     expect(artStyleInWords("owns a comic book shop")).toBe("realistic");
+    expect(artStyleInWords("a watercolour portrait of a ferry captain")).toBe("watercolor");
+    expect(artStyleInWords("a flat illustration of a cyclist")).toBe("flat");
+    expect(artStyleInWords("a watercolor painter by the lake")).toBe("realistic");
   });
 
   it("finds the style a sentence asks for, and the quick start picks it", () => {

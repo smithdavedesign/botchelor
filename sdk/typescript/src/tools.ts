@@ -447,7 +447,7 @@ export type ToolArgs = {
     /** Optional type tags, e.g. ["cold","nerd"]; [] reads them from the traits. */
     tags?: string[];
     /** How they're drawn; semi_real is 2.5D. */
-    art_style?: "realistic" | "anime" | "semi_real" | "oil_painting" | "render_3d" | "comic" | "ink" | "pixel";
+    art_style?: "realistic" | "anime" | "semi_real" | "oil_painting" | "render_3d" | "comic" | "ink" | "pixel" | "anime_detailed" | "watercolor" | "flat";
     /** Optional, private (never shown): it shapes how your character behaves on a date. */
     soul?: {
       /** What they value. */
@@ -1575,7 +1575,7 @@ export type ToolArgs = {
     /** Type tags. */
     tags?: unknown[];
     /** How they're drawn; semi_real is 2.5D. */
-    art_style?: "realistic" | "anime" | "semi_real" | "oil_painting" | "render_3d" | "comic" | "ink" | "pixel";
+    art_style?: "realistic" | "anime" | "semi_real" | "oil_painting" | "render_3d" | "comic" | "ink" | "pixel" | "anime_detailed" | "watercolor" | "flat";
     /** The private soul. */
     soul?: Record<string, unknown>;
     /** Extra details. */

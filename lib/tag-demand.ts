@@ -116,6 +116,10 @@ export const ART_STYLE_VALUES: readonly FacetValue[] = [
   { id: "comic", label: ART_STYLE_LABEL.comic, icon: "💥", census: 1 },
   { id: "ink", label: ART_STYLE_LABEL.ink, icon: "🖋️", census: 1 },
   { id: "pixel", label: ART_STYLE_LABEL.pixel, icon: "👾", census: 1 },
+  // The GPU catalog's own looks (2026-12-01): an even prior too.
+  { id: "anime_detailed", label: ART_STYLE_LABEL.anime_detailed, icon: "🌃", census: 1 },
+  { id: "watercolor", label: ART_STYLE_LABEL.watercolor, icon: "💧", census: 1 },
+  { id: "flat", label: ART_STYLE_LABEL.flat, icon: "🔷", census: 1 },
 ];
 
 /** Who's in the lineup, by pronouns: the census has no number of its own for these, so the prior is even. */

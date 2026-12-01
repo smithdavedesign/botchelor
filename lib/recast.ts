@@ -89,6 +89,8 @@ export const RENDER_3D_NEGATIVE_PROMPT = drawnNegative(/^(cartoon|illustration)$
 export const COMIC_NEGATIVE_PROMPT = drawnNegative(/^(cartoon|illustration)$/i);
 export const INK_NEGATIVE_PROMPT = drawnNegative(/^illustration$/i);
 export const PIXEL_NEGATIVE_PROMPT = drawnNegative(/^(cartoon|illustration)$/i);
+export const WATERCOLOR_NEGATIVE_PROMPT = drawnNegative(/^(painting|illustration)$/i);
+export const FLAT_NEGATIVE_PROMPT = drawnNegative(/^(cartoon|illustration)$/i);
 
 const NEGATIVE_BY_STYLE: Record<DrawnStyle, string> = {
   anime: ANIME_NEGATIVE_PROMPT,
@@ -98,6 +100,9 @@ const NEGATIVE_BY_STYLE: Record<DrawnStyle, string> = {
   comic: COMIC_NEGATIVE_PROMPT,
   ink: INK_NEGATIVE_PROMPT,
   pixel: PIXEL_NEGATIVE_PROMPT,
+  anime_detailed: ANIME_NEGATIVE_PROMPT,
+  watercolor: WATERCOLOR_NEGATIVE_PROMPT,
+  flat: FLAT_NEGATIVE_PROMPT,
 };
 
 /** The negative prompt for a portrait in this style; undefined for a photograph (venicePicture's default). */
@@ -112,6 +117,9 @@ const DRAWN_PORTRAIT_FINISH: Record<DrawnStyle, string> = {
   comic: "Confident ink outlines, flat bold colour, halftone shading.",
   ink: "Fine pen linework, cross-hatching and ink wash, high contrast, black and white.",
   pixel: "Crisp pixels, a limited palette, clean dithering.",
+  anime_detailed: "Painterly cinematic light, a rich detailed background, soft haze, subtle grain.",
+  watercolor: "Soft watercolour washes, loose ink linework, visible paper texture.",
+  flat: "Clean solid shapes, smooth gentle gradients, soft shading, minimal outlines.",
 };
 
 /**
