@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Botchelor on {site}": "Botchelor sur {site}",
     "This season · one lead, and people's characters among the suitors": "Cette saison · un rôle principal, et des personnages du public parmi les prétendants",
     "This season · one lead and {n} suitors": "Cette saison · un rôle principal et {n} prétendants",
     "Free": "Gratuit",
@@ -1802,7 +1803,6 @@ const catalog: Catalog = {
     "Meet next month's candidates": "Découvrez les candidats du mois prochain",
     "The Constellation: a map of who's dated whom": "La Constellation : la carte de qui est sorti avec qui",
     "{characters} characters, {couples} couples": "{characters} personnages, {couples} couples",
-    "Botchelor on {site}": "Botchelor sur {site}",
     "Sunday": "dimanche",
     "Monday": "lundi",
     "Tuesday": "mardi",

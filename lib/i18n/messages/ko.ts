@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Botchelor on {site}": "{site}의 Botchelor",
     "This season · one lead, and people's characters among the suitors": "이번 시즌 · 주인공 한 명, 구혼자 중에는 사람들이 만든 캐릭터도 있어요",
     "This season · one lead and {n} suitors": "이번 시즌 · 주인공 한 명과 구혼자 {n}명",
     "Free": "무료",
@@ -1802,7 +1803,6 @@ const catalog: Catalog = {
     "Meet next month's candidates": "다음 달 후보 만나기",
     "The Constellation: a map of who's dated whom": "컨스텔레이션: 누가 누구와 데이트했는지 보여 주는 지도",
     "{characters} characters, {couples} couples": "캐릭터 {characters}명, 커플 {couples}쌍",
-    "Botchelor on {site}": "{site}의 Botchelor",
     "Sunday": "일요일",
     "Monday": "월요일",
     "Tuesday": "화요일",
