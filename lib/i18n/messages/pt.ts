@@ -1368,7 +1368,14 @@ const catalog: Catalog = {
     "Search the characters by name": "Pesquise personagens pelo nome",
     "Whose": "De quem",
     "Nobody by that name.": "Ninguém com esse nome.",
-    "{n} more: search by name to find them.": "Mais {n}: pesquise pelo nome para encontrá-los."
+    "{n} more: search by name to find them.": "Mais {n}: pesquise pelo nome para encontrá-los.",
+    "A storyteller's voice reads the story between their lines": "Uma voz de narrador lê a história entre as falas",
+    "Narrator on": "Narrador ligado",
+    "Narrator off": "Narrador desligado",
+    "Stop listening": "Parar de ouvir",
+    "Listen": "Ouvir",
+    "Listening: each line read aloud in your device's own voices (tap to stop)": "Ouvindo: cada fala lida em voz alta com as vozes do seu aparelho (toque para parar)",
+    "Listen: each line read aloud in your device's own voices": "Ouvir: cada fala lida em voz alta com as vozes do seu aparelho"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pretendentes já foram escolhidos para {month}",

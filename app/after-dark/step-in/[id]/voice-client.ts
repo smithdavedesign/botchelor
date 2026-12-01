@@ -8,13 +8,16 @@ export type VoicePiece = { ok: true; url: string } | { ok: false; error: string;
 
 const DOWN = { ok: false as const, error: "network", message: "Their voice didn't come through. Check your connection and try again." };
 
-/** Piece `piece` of a reply's voice, as a link to play. The caller revokes the link when it's done with it. */
-export async function fetchVoicePiece(sceneId: string, messageId: string, piece: number, signal?: AbortSignal): Promise<VoicePiece> {
+/**
+ * Piece `piece` of a reply's voice, as a link to play. The caller revokes the link when it's done with it. `narrator`:
+ * of the reply read with its narration (lib/adult/step-in-shared.ts readPieces), else of what's said.
+ */
+export async function fetchVoicePiece(sceneId: string, messageId: string, piece: number, signal?: AbortSignal, narrator = false): Promise<VoicePiece> {
   try {
     const res = await fetch(`/api/admin/after-dark/step-in/${encodeURIComponent(sceneId)}/voice`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message_id: messageId, piece }),
+      body: JSON.stringify({ message_id: messageId, piece, ...(narrator ? { narrator: true } : {}) }),
       signal,
     });
     if (res.ok && (res.headers.get("content-type") ?? "").startsWith("audio/")) return { ok: true, url: URL.createObjectURL(await res.blob()) };

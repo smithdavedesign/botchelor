@@ -31,7 +31,7 @@ import { stepInNever } from "@/lib/adult/step-in-lines";
 import { checkAdultText } from "@/lib/safety";
 import { BLURRED_MEDIA_SELECTORS } from "@/lib/adult/discreet";
 import { CALL_CUE, STEP_IN_CALL, STEP_IN_CALL_ANSWER, STEP_IN_CALL_LENGTH, STEP_IN_TALK, TALK_CUE, STEP_IN_HONESTY, STEP_IN_LINES, STEP_IN_NEVER_WRITE, STEP_IN_PACE, STEP_IN_RATING, STEP_IN_WILL, stepInMessages } from "@/lib/adult/step-in-prompt";
-import { callWords, spokenPieces, STEP_IN_LINE_MAX, STEP_IN_STARTERS, VOICE_PIECE_MAX, VOICE_PIECES_MAX } from "@/lib/adult/step-in-shared";
+import { callWords, readPieces, spokenPieces, STEP_IN_LINE_MAX, STEP_IN_STARTERS, VOICE_PIECE_MAX, VOICE_PIECES_MAX } from "@/lib/adult/step-in-shared";
 import { stepInVoice } from "@/lib/adult/step-in-voice";
 import { sceneCharacter } from "@/lib/adult/voice";
 import { loadCharacter } from "@/lib/character";
@@ -453,6 +453,40 @@ describe("hearing a reply", () => {
     expect(await stepInVoice(t.db, sub.id, made.id, written.id, 1)).toMatchObject({ ok: false, status: 404 });
   });
 
+  it("with the narrator, reads the whole reply: its narration in the narrator's own voice and its quotes in theirs, the narration at half weight", async () => {
+    scripted();
+    await setUp();
+    // Step in as it ships (admins only); an admin's voiced lines are counted like anyone's, never capped.
+    const sub = await admin();
+    const made = await start(sub.id);
+    const written = (await viewOf(sub.id, made.id)).messages.find((m) => m.role === "character" && m.kind === null)!;
+    const pieces = readPieces(written.text);
+    // The narration runs on across the paragraph break, cut at its sentences like what's said.
+    expect(pieces).toEqual([
+      { who: "narrator", text: "She set her glass down and turned on the stool." },
+      { who: "a", text: "You made it," },
+      { who: "narrator", text: "she said, as if it had been in doubt. Rain had started on the window behind her, and the lamp on the counter made a small warm circle of it." },
+    ]);
+    const asked = fakeKokoro();
+    const character = (await loadCharacter(t.db, WHO))!;
+    for (let i = 0; i < pieces.length; i++) expect(await stepInVoice(t.db, sub.id, made.id, written.id, i, { narrator: true })).toMatchObject({ ok: true, made: true, pieces: pieces.length });
+    expect(asked.map((a) => [a.voice, a.input])).toEqual(pieces.map((p) => [p.who === "narrator" ? "bm_george" : voiceFor(character), p.text]));
+    expect(voiceFor(character)).not.toBe("bm_george");
+    // One quote and the rest narration: the quote counts one, the narration half each.
+    const narration = pieces.filter((p) => p.who === "narrator").length;
+    expect(Number((await rows(`select voice_narration as n from adult_usage where owner_id = $1`, [sub.id]))[0].n)).toBe(narration);
+    expect(await used(sub.id, "voice_lines")).toBe(1 + Math.floor(narration / 2));
+    // Its quote is the same kept audio Hear it plays without the narrator: nothing new is made for it.
+    asked.length = 0;
+    expect(await stepInVoice(t.db, sub.id, made.id, written.id, 0)).toMatchObject({ ok: true, made: false });
+    expect(asked).toHaveLength(0);
+    // The route takes the switch.
+    const path = `/api/admin/after-dark/step-in/${made.id}/voice`;
+    const res = await voicePost(post(path, { message_id: written.id, piece: 0, narrator: true }, sub.cookie), ctx(made.id));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-voice-pieces")).toBe(String(pieces.length));
+  });
+
   it("never voices the viewer's own line, the notice, another viewer's scene, or a line that no longer passes; and stops at the month's voiced lines", async () => {
     scripted({ say: "Come and sit with me for a while." });
     await setUp({ rollout: { companion: "everyone" }, caps: { voice_lines: 1 } });
@@ -535,6 +569,8 @@ describe("hearing a reply", () => {
     const page = await html(await StepInScenePage({ params: Promise.resolve({ id: made.id }) }));
     expect(page).toContain(`data-step-in-hear="${reply.id}"`);
     expect(page).toContain("data-step-in-aloud");
+    // The narrator's switch beside it (lib/narrator.ts): on by default, a reply here being prose.
+    expect(page).toMatch(/data-narrator[^>]*>📖 Narrator: on/);
     const sub = await subscriber();
     expect((await voicePost(post(path, { message_id: reply.id, piece: 0 }, sub.cookie), ctx(made.id))).status).toBe(404);
     // With no voice set up, the scene has nothing to press.
@@ -543,6 +579,7 @@ describe("hearing a reply", () => {
     const bare = await html(await StepInScenePage({ params: Promise.resolve({ id: made.id }) }));
     expect(bare).not.toContain("data-step-in-hear");
     expect(bare).not.toContain("data-step-in-aloud");
+    expect(bare).not.toContain("data-narrator");
   });
 });
 

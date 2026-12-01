@@ -12,6 +12,7 @@ import { claimAdmin } from "@/lib/admins";
 import { loadCharacter } from "@/lib/character";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
+import { shortName } from "@/lib/names";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { BASE_URL, newUserCookie, startTestDb, userIdOf } from "./helpers";
 
@@ -244,5 +245,87 @@ describe("a voice model (docs/PRDs/theater-immersion.md #3)", () => {
     expect(orpheus[0].id).not.toBe(kokoro[0].id);
     // Kept as the WAV it is (only Kokoro gives MP3).
     expect((await t.db.query<{ mime: string }>(`select mime from adult_images where id = $1`, [orpheus[0].id])).rows[0].mime).toBe("audio/wav");
+  });
+});
+
+describe("the narrator (lib/narrator.ts; David, 2026-12-01)", () => {
+  const NARRATED = [
+    { who: "a", text: "*smiles* You kept me waiting by the railing.", beat: { before: "The deck was wet under her shoes.", after: "She didn't look away." } },
+    { who: "b", text: "*laughs and pours two cups*" },
+    { who: "a", text: "Tell me what you see out there." },
+  ];
+  type Part = { who: string; id: string | null; reason?: string };
+  const withNarrator = async (cookie: string, is: number[], lines = NARRATED) =>
+    (await voices(await voice(cookie, is.map((i) => ({ i, text: lines[i].text })), { narrator: true }))) as unknown as { i: number; id: string | null; reason?: string; message?: string; parts: Part[] }[];
+
+  it("reads a narrated line's prose in its own warm British voice and the words in the speaker's, in order, and a script line's action", async () => {
+    const { id, cookie } = await admin();
+    await ready(cookie, NARRATED);
+    const asked = fakeKokoro();
+    const v = await withNarrator(cookie, [0, 1, 2]);
+    const juniper = (await loadCharacter(t.db, JUNIPER))!;
+    const rafe = (await loadCharacter(t.db, RAFE))!;
+    expect(v[0].parts.map((p) => [p.who, Boolean(p.id)])).toEqual([
+      ["narrator", true],
+      ["a", true],
+      ["narrator", true],
+    ]);
+    // The line's own id is its words', the same audio Listen plays without the narrator.
+    expect(v[0].id).toBe(v[0].parts[1].id);
+    // A line that was only an action, silent before, is the narrator's now; one with no action is just the words.
+    expect(v[1].parts.map((p) => p.who)).toEqual(["narrator"]);
+    expect(v[2].parts.map((p) => p.who)).toEqual(["a"]);
+    const said = (input: string) => asked.find((a) => a.input === input);
+    expect(said("The deck was wet under her shoes.")).toEqual({ model: "tts-kokoro", input: "The deck was wet under her shoes.", voice: "bm_george", response_format: "mp3" });
+    expect(said("You kept me waiting by the railing.")?.voice).toBe(voiceFor(juniper));
+    expect(said(`${shortName(rafe.name)} laughs and pours two cups.`)?.voice).toBe("bm_george");
+    expect([voiceFor(juniper), voiceFor(rafe)]).not.toContain("bm_george");
+    // Kept as the speaker's, marked the narrator's.
+    const kept = (await t.db.query<{ prompt: string; character_id: string }>(`select prompt, character_id from adult_images where id = $1`, [v[0].parts[0].id])).rows[0];
+    expect(kept).toEqual({ prompt: "Narrator: The deck was wet under her shoes.", character_id: JUNIPER });
+    // Three narrator passages and two lines: the narrator at half weight, so 2 + 1 (and a half waiting).
+    const use = (await t.db.query<{ voice_lines: number; voice_narration: number }>(`select voice_lines, voice_narration from adult_usage where owner_id = $1`, [id])).rows[0];
+    expect(use).toEqual({ voice_lines: 3, voice_narration: 3 });
+    // Played again, nothing's made or counted; and the words with the narrator off are the same kept audio.
+    asked.length = 0;
+    const again = await withNarrator(cookie, [0, 1, 2]);
+    expect(again.map((x) => x.parts.map((p) => p.id))).toEqual(v.map((x) => x.parts.map((p) => p.id)));
+    const off = await voices(await voice(cookie, [{ i: 0, text: NARRATED[0].text }]));
+    expect(off[0].id).toBe(v[0].parts[1].id);
+    expect(asked).toHaveLength(0);
+  });
+
+  it("never voices narration that crosses one of the two lines, and the rest of the line still plays", async () => {
+    const { cookie } = await admin();
+    const lines = [{ who: "b", text: "Seven boats?", beat: { before: "She's sixteen, you know.", after: "He grinned at the water." } }];
+    await ready(cookie, lines);
+    const asked = fakeKokoro();
+    const v = await withNarrator(cookie, [0], lines);
+    expect(v[0].parts.map((p) => [p.who, Boolean(p.id), p.reason])).toEqual([
+      ["narrator", false, "lines"],
+      ["b", true, undefined],
+      ["narrator", true, undefined],
+    ]);
+    expect(asked.map((a) => a.input)).not.toContain("She's sixteen, you know.");
+  });
+
+  it("counts a subscriber's narration at half weight toward the month's cap, while an admin is never capped", async () => {
+    const { cookie: adminCookie } = await admin();
+    await ready(adminCookie, NARRATED);
+    await t.db.query(`update adult_settings set cap_voice_lines = 2`);
+    const sub = userIdOf(newUserCookie());
+    await t.db.query(`insert into adult_entitlements (user_id, subscription_status, age_verified_at) values ($1, 'active', now())`, [sub]);
+    const cookie = signedIn(sub);
+    await ready(cookie, NARRATED);
+    const asked = fakeKokoro();
+    // Line 0 is two narrator passages and its words: 0.5 + 1 + 0.5 = 2, the whole cap; line 1's passage has no room.
+    const v = await withNarrator(cookie, [0, 1]);
+    expect(v[0].parts.every((p) => p.id)).toBe(true);
+    expect(v[1]).toMatchObject({ id: null, reason: "cap" });
+    expect(v[1].message).toMatch(/You've used this month's 2 voiced lines/);
+    expect(asked).toHaveLength(3);
+    expect((await t.db.query<{ voice_lines: number }>(`select voice_lines from adult_usage where owner_id = $1`, [sub])).rows[0].voice_lines).toBe(2);
+    // The admin's own night isn't capped.
+    expect((await withNarrator(adminCookie, [0, 1])).every((x) => x.parts.every((p) => p.id))).toBe(true);
   });
 });

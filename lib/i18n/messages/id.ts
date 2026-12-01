@@ -1368,7 +1368,14 @@ const catalog: Catalog = {
     "Search the characters by name": "Cari karakter berdasarkan nama",
     "Whose": "Milik siapa",
     "Nobody by that name.": "Tidak ada yang bernama itu.",
-    "{n} more: search by name to find them.": "{n} lagi: cari berdasarkan nama untuk menemukannya."
+    "{n} more: search by name to find them.": "{n} lagi: cari berdasarkan nama untuk menemukannya.",
+    "A storyteller's voice reads the story between their lines": "Suara pencerita membacakan kisah di antara ucapan mereka",
+    "Narrator on": "Narator aktif",
+    "Narrator off": "Narator nonaktif",
+    "Stop listening": "Berhenti mendengarkan",
+    "Listen": "Dengarkan",
+    "Listening: each line read aloud in your device's own voices (tap to stop)": "Mendengarkan: setiap ucapan dibacakan dengan suara perangkatmu (ketuk untuk berhenti)",
+    "Listen: each line read aloud in your device's own voices": "Dengarkan: setiap ucapan dibacakan dengan suara perangkatmu"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

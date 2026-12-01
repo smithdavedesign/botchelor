@@ -1835,6 +1835,31 @@ the line list comes with the fourth PR.
 (Juniper `af_sarah`, Rafe `am_eric`) in 1.9 and 2.6 s, MP3s of 4.9 and 3.8 s at 24 kHz, the actions left out; Replicate's
 Kokoro said Rafe's in 1.4 s, a 3.8 s WAV. It cost about $0.0005 of Venice (138 characters) and under $0.001 of Replicate.
 
+### The narrator (2026-12-01)
+
+David: "The listen to the storyline for after dark or sfw doesnt read the nariation or sub text, should we add a baseline
+comentry voice to say these lines?" Listen used to say only what a character says out loud. Now one fixed narrator voice
+reads the rest, audiobook style (`lib/narrator.ts`; every surface splits a line the same way):
+
+- **The voice:** Kokoro's `bm_george`, a warm, low British storyteller (`NARRATOR_VOICE`). No character is ever given a
+  British voice (`voiceFor` picks from the American ones), so it never sounds like either of them, whatever the
+  characters' voice model. The show's side (dates, companions) uses the device's own voices (`app/stage/useSpeech.ts`
+  `narratorVoice`): never one a character reads in when there's another, British first, lower and slower. Free.
+- **What it reads:** a narrated line's prose (its beat) before and after the words; a story reply's narration between its
+  quotes (Step in, companions), where each quote switches to the character's own voice mid-passage; and in the script
+  style, a line's actions, briefly ("Juniper pours two cups."), where they were silent. With the narrator off, Listen is
+  what it always was, the same kept audio.
+- **📖 Narrator**, beside 🔈 Listen (the theater's player, Step in's ⋯ menu beside Read aloud, the companion's Voice
+  button, the show theater's transport): on by default whenever the scene has narration, then remembered per side in the
+  browser. The theater holds the next line until the narrator's passage and the line have both played.
+- **The rules are the lines' own:** the voice route gets `narrator: true` and answers each line as its `parts` in order
+  (Step in: piece n of `readPieces`); the server splits the stored line, never words a browser sends. Each part passes
+  `checkAdultText` before TTS (a part that doesn't is left silent, the rest plays), is made once and kept in
+  `adult_voice_lines` (owner + voice + words), and is asked for only as the lines are about to play (`VOICE_BATCH_MAX`).
+- **The cap:** a narrator passage counts half a voiced line (`NARRATOR_WEIGHT`; `adult_usage.voice_narration`, and every
+  second one adds one to `voice_lines`). Admins aren't capped. At Kokoro's $3.50 per million characters a narrated night
+  of about 40 lines (some 12,000 characters of prose) adds about 4 cents; a script night's actions under half a cent.
+
 ## The media UI: clips, pictures and Listen on the page and in the theater (2026-10-22)
 
 The fourth of the media PRs puts the three features above on a pair's page, in new components with one-line mounts in

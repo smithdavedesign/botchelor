@@ -734,6 +734,10 @@ label.ad-whos-in-state {
 .ad-player .theater-icon:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+/* 📖 Narrator (Listen.tsx): the player shows no "on" fill, so off is the one that's dimmed. */
+.ad-player .theater-icon[data-narrator][aria-pressed="false"] {
+  opacity: 0.5;
+}
 .ad-player .ad-player-main {
   font-size: var(--icon-sm);
 }

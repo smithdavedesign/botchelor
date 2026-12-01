@@ -1368,7 +1368,14 @@ const catalog: Catalog = {
     "Search the characters by name": "キャラクターを名前で探す",
     "Whose": "誰の",
     "Nobody by that name.": "その名前の人はいません。",
-    "{n} more: search by name to find them.": "あと{n}人：名前で検索して見つけてください。"
+    "{n} more: search by name to find them.": "あと{n}人：名前で検索して見つけてください。",
+    "A storyteller's voice reads the story between their lines": "語り手の声がセリフの合間の物語を読み上げます",
+    "Narrator on": "ナレーター オン",
+    "Narrator off": "ナレーター オフ",
+    "Stop listening": "聞くのをやめる",
+    "Listen": "聞く",
+    "Listening: each line read aloud in your device's own voices (tap to stop)": "再生中：各セリフを端末の音声で読み上げます（タップで停止）",
+    "Listen: each line read aloud in your device's own voices": "聞く：各セリフを端末の音声で読み上げます"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",

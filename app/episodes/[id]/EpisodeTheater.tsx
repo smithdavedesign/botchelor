@@ -33,6 +33,7 @@ import type { ColdOpen } from "@/lib/cold-open";
 import ColdOpenCard, { cutButtonLabel, type CutLink } from "./ColdOpenCard";
 import CutPlayer, { type CutPlace } from "./CutPlayer";
 import TheaterUpNext, { type TheaterNext } from "./TheaterUpNext";
+import ShowListen from "./ShowListen";
 
 /** What the verdict card needs beyond the theater's own props (app/episodes/[id]/page.tsx hands it over for a creator). */
 export type TheaterVerdict = {
@@ -186,9 +187,11 @@ function Playback({
   // The entrance and the confessional cutaways hold the next line while they play (useReplay's hold).
   const [entering, setEntering] = useState(false);
   const [cutaway, setCutaway] = useState<{ character_id: string; line: string } | null>(null);
+  // 🔈 Listen (./ShowListen.tsx): the line being read aloud, and its narrator's part, hold the next one too.
+  const [listenHold, setListenHold] = useState(false);
   // The date waits behind the card: it starts when they press Start.
   const t = useT();
-  const replay = useReplay(transcript, !intro, { startAt, hold: entering || cutaway !== null });
+  const replay = useReplay(transcript, !intro, { startAt, hold: entering || cutaway !== null || listenHold });
   // Playing when "Who's who" paused it, so going back carries on; paused, it stays paused.
   const resume = useRef(true);
   const shownCard = useRef(false);
@@ -536,6 +539,7 @@ function Playback({
           🍿
         </button>
         <SoundToggle className="theater-sound" />
+        <ShowListen transcript={transcript} shown={replay.shown.length} playing={replay.playing && !card} characters={characters} onHold={setListenHold} />
         <button
           type="button"
           className={`theater-icon theater-icon-wide${convo ? " on" : ""}`}
