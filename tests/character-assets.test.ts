@@ -229,6 +229,8 @@ describe("over-18 approvals: an admin sees a real face", () => {
     const { BLURRED_MEDIA_SELECTORS, OWN_VEIL_ATTR } = await import("@/lib/adult/discreet");
     const decide = readFileSync(join(process.cwd(), "app", "admin", "after-dark", "base-age", "Decide.tsx"), "utf8");
     expect(decide).toMatch(/<ul className="base-age-grid" \{\.\.\.\{ \[OWN_VEIL_ATTR\]: "review" \}\}/);
+    // No face, no Accept: a card without a portrait, or with a blur, offers only Refuse (or Redraw).
+    expect(decide).toContain("{!w.portrait ? null : w.blurred ? (");
     // Every blurred selector spares what sits under that attribute.
     for (const selector of BLURRED_MEDIA_SELECTORS) expect(selector).toContain(`:not([${OWN_VEIL_ATTR}] *)`);
   });

@@ -21,8 +21,9 @@ const DONE_LINE: Record<Done, string> = {
 /**
  * The list with an Accept and a Refuse button on each (POST /api/admin/after-dark/base-age). A portrait that's a blur
  * (2026-11-30, David: "the asset is blury or missing") says so and offers Redraw instead of Accept: nobody can tell an
- * age from a blur. For the same reason the list steps out of After Dark's discreet blur (OWN_VEIL_ATTR,
- * app/after-dark/discreet.css): an admin with blur on saw every face here blurred until tapped, one by one.
+ * age from a blur, nor from no portrait at all, so a card without one has only Refuse. For the same reason the list
+ * steps out of After Dark's discreet blur (OWN_VEIL_ATTR, app/after-dark/discreet.css): an admin with blur on saw every
+ * face here blurred until tapped, one by one.
  */
 export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; show: string }) {
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -59,7 +60,7 @@ export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; s
             </div>
           ) : (
             <div style={{ aspectRatio: "3 / 4", display: "grid", placeItems: "center", textAlign: "center" }} className="muted">
-              No portrait
+              No portrait yet: the show draws one within the hour. Accept once you can see their face.
             </div>
           )}
           <p style={{ margin: "0.4rem 0 0.2rem" }}>
@@ -78,7 +79,7 @@ export default function Decide({ waiting, show }: { waiting: BaseAgeWaiting[]; s
             <p style={{ margin: "0.4rem 0 0" }}>{DONE_LINE[done[w.id]]}</p>
           ) : (
             <p style={{ display: "flex", gap: "0.4rem", margin: "0.4rem 0 0", flexWrap: "wrap" }}>
-              {w.blurred ? (
+              {!w.portrait ? null : w.blurred ? (
                 <button type="button" disabled={busy === w.id} onClick={() => redraw(w.id)}>
                   Redraw portrait
                 </button>
