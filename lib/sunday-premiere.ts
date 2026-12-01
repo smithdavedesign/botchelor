@@ -25,8 +25,12 @@
  *  - Nothing here touches an ending, points or odds: the engine decides the date like any other, and the ceremony reads
  *    it like any other. Before it airs nobody sees how it ends.
  *
+ *  - NARRATED. Every premiere is a marquee date (lib/watch.ts TemplateOpts.marquee): its lines narrated and its story
+ *    kept, for everyone who watches, while MARQUEE_NARRATION is on (docs/writing-styles.md "Marquee dates").
+ *
  * SUNDAY_PREMIERE=0 turns all of it off, and the ceremony goes back to its own hour (20, or CEREMONY_HOUR_UTC). The cost:
- * one house date a week, plus the pilot: about 5 cents each on the paid default (up to 10 with the showcase retake).
+ * one house date a week, plus the pilot: about 5 cents each on the paid default (up to 10 with the showcase retake),
+ * and under half a cent more for its narration and story.
  */
 import { airIfDue, WATCH_DECISION_SECONDS } from "./air";
 import { track } from "./analytics";
@@ -246,10 +250,15 @@ export async function premiereSuitor(db: Db, slot: PremiereSlot, now: Date = new
   return pickInDanger(await leadVerdicts(db, slot.lead.id, eligible, since, now))?.suitor ?? null;
 }
 
-/** The thumbs a premiere's date is built with: its week's twist and the format's venues (the pilot: the season's first week). */
+/**
+ * The thumbs a premiere's date is built with: its week's twist and the format's venues (the pilot: the season's first
+ * week). Every premiere is a marquee date (lib/watch.ts TemplateOpts.marquee): narrated, with its story, while
+ * MARQUEE_NARRATION is on.
+ */
 function thumbsOf(slot: PremiereSlot): TemplateOpts {
   const twist = twistOf(slot.format, new Date(`${slot.kind === "pilot" ? slot.season_id : slot.sunday}T12:00:00Z`));
   return {
+    marquee: true,
     ...(twist?.format ? { format: twist.format } : {}),
     ...(twist?.producer ? { producer: twist.producer } : {}),
     ...(slot.format.venues ? { venuePool: slot.format.venues } : {}),

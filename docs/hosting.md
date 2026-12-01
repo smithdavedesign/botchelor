@@ -243,6 +243,13 @@ the container. Ways to cut the restarts themselves, each David's call because it
 - **Step in, After Dark** has no environment switch: it opens by After Dark's **"companion"** rollout switch
   (`lib/adult/rollout.ts`, Settings → Rollout), `admins` until flipped to `everyone`
   ([after-dark.md](after-dark.md), "Step in"). Tell the card processors before flipping it.
+- **`MARQUEE_NARRATION`** (the show's app, not a secret; on unless it is `0`; [writing-styles.md](writing-styles.md),
+  "Marquee dates"): the Sunday premiere's dates narrated for everyone who watches, with their story kept, from
+  2026-12-06. `0` builds the next one as script lines with no story, without a deploy. `WRITING_STYLES=0` stops it too.
+  Under half a cent a premiere. Commented in `.do/show.yaml`.
+- **`COMPANION_NARRATED_TASTE`** (the show's app, not a secret; a whole number, default `3`): the companion scene replies
+  a UTC day told as prose for someone without the Companion Plan ([writing-styles.md](writing-styles.md), "A taste in a
+  companion's scenes"). `0` gives none. No model call of its own. Commented in `.do/show.yaml`.
 - **`COMPANION_STORY_MODE`** (the show's app, not a secret; on unless it is `0`; [companions.md](companions.md), "Story
   mode"): a companion's scene reply written as prose in one call, for someone on the Narrated style. `0`: every scene
   reply is the script line again, for everyone, without a deploy of code. Who has Narrated at all is `WRITING_STYLES`.

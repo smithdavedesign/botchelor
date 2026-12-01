@@ -92,9 +92,20 @@ export const CRAFT_SHOW_FEELING =
 export const CRAFT_PLAIN_WORDS = "Plain, specific, concrete words. Nothing purple, no metaphors stacked on metaphors, nothing that reads like a romance novel's back cover.";
 export const WORN_RULE = `Never use these worn phrases: ${WORN_PHRASES.slice(0, 18).map((p) => `"${p}"`).join(", ")}.`;
 
+/** The craft's first rule: close on the speaker, with now and then a flicker of what they think. */
+const CLOSE_ON =
+  "Third person, past tense, close on whoever speaks the line: what they do with their hands and body, the things around them (a cup, a chair, the counter, the rain on the window), what they notice about the other one, and now and then a flicker of what they think, in their own voice and words (\"Cool. Fantastic.\").";
+/**
+ * The same rule for lines whose private thoughts are shown beside them already (a show date's 💭, lib/inner-life.ts):
+ * the narrator stays outside their heads and tells the subtext between the lines, so the prose never says a thought
+ * twice (narrate's `outside`).
+ */
+export const CLOSE_ON_OUTSIDE =
+  "Third person, past tense, close on whoever speaks the line: what they do with their hands and body, the things around them (a cup, a chair, the counter, the rain on the window), and what they notice about the other one. Stay outside their heads: what each of them privately thinks is shown beside their lines already, so never tell a thought. Tell the subtext between the lines through what can be seen and heard: a pause before an answer, where the eyes go, a glass turned a quarter turn.";
+
 /** The craft the narrator writes to: what made the example David liked work, said as rules. */
 const CRAFT = [
-  "Third person, past tense, close on whoever speaks the line: what they do with their hands and body, the things around them (a cup, a chair, the counter, the rain on the window), what they notice about the other one, and now and then a flicker of what they think, in their own voice and words (\"Cool. Fantastic.\").",
+  CLOSE_ON,
   CRAFT_SHOW_FEELING,
   "Vary the rhythm: some beats are one short sentence, some are two or three; some lines get prose only before the words, some only after, a few get none at all. Now and then a beat is a single short line on its own, like \"It buzzed again.\"",
   "Answer what was just said: when a line repeats or reacts to the other one's words, the prose can show it landing (a pause, a look, a laugh that comes out wrong).",
@@ -124,13 +135,16 @@ export function narrationPrompt(input: {
   place: string | null;
   lines: readonly NarrateLine[];
   before?: readonly NarrateLine[];
+  /** The lines' private thoughts are shown beside them already: the narrator stays outside their heads (CLOSE_ON_OUTSIDE). */
+  outside?: boolean;
 }): ChatMessage[] {
   const said = (l: NarrateLine) => `${l.who}: ${l.dialogue.trim() || "(says nothing)"}${l.action?.trim() ? ` [does: ${l.action.trim()}]` : ""}`;
+  const craft = input.outside ? [CLOSE_ON_OUTSIDE, ...CRAFT.slice(1)] : CRAFT;
   const system = [
     "You are the narrator of a story told in dialogue. Each line below is something a character says (and sometimes does). You write the prose around each line: a few words to three sentences, before the spoken words, after them, or both, so the whole reads like a novel.",
     "",
     "How to write it:",
-    ...CRAFT.map((c) => `- ${c}`),
+    ...craft.map((c) => `- ${c}`),
     "",
     "Never:",
     ...NEVER.map((c) => `- ${c}`),
@@ -309,6 +323,8 @@ export async function narrate(
     lines: readonly NarrateLine[];
     before?: readonly NarrateLine[];
     extra?: (text: string) => string | null;
+    /** The lines' thoughts are shown beside them already (narrationPrompt's `outside`). */
+    outside?: boolean;
   },
   opts: Pick<ModelOptions, "onUsage" | "onServed"> = {},
 ): Promise<Narration> {
@@ -321,7 +337,7 @@ export async function narrate(
     const before = [...(input.before ?? []), ...input.lines.slice(0, from)].slice(-NARRATE_CONTEXT);
     let parsed: (Beat | null)[] = batch.map(() => null);
     try {
-      const raw = await model.complete(narrationPrompt({ rating: input.rating, people: input.people, place: input.place, lines: batch, before }), {
+      const raw = await model.complete(narrationPrompt({ rating: input.rating, people: input.people, place: input.place, lines: batch, before, outside: input.outside }), {
         temperature: 0.8,
         frequencyPenalty: 0.3,
         // Room for a thinking model's thinking too (it bills, and counts, as output: the show's narrator spent 649 of

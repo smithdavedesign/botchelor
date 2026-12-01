@@ -669,9 +669,10 @@ Live on production the day it shipped (the audit account, an admin; `scripts/sto
 The roleplay audit's first item ([audits/2026-11-17-roleplay-vs-the-field.md](audits/2026-11-17-roleplay-vs-the-field.md)):
 "replies written as prose in one go (not the script plus a narration pass), 2–4 paragraphs, the character moves the
 scene on instead of asking what you want."
-- **Who gets it:** someone in a scene whose writing style is Narrated (`styleFor(db, userId, "show")`: Companion Plan
-  members and admins who picked it on `/account`; [writing-styles.md](writing-styles.md)). Everyone else, and every
-  text and call, is as before.
+- **Who gets it:** someone in a scene whose writing style is Narrated (Companion Plan members and admins who picked it
+  on `/account`; [writing-styles.md](writing-styles.md)), and since 2026-11-30 anyone else for a taste: their first
+  `COMPANION_NARRATED_TASTE` (3) scene replies a UTC day (`lib/narrated-taste.ts` `sceneTold`; writing-styles.md, "A
+  taste in a companion's scenes"). Every text and call is as before.
 - **One call.** The narration pass over a script line is gone from `speak()` (`lib/companion.ts`); the pass itself
   stays in `lib/narration.ts` for show dates and After Dark.
 - **The prompt** is the scene's own with one branch changed (`lib/companion-prompt.ts`, `storyMode`). "How you talk"

@@ -42,6 +42,9 @@ beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("COMPANION_OPEN", "1");
   vi.stubEnv("FRONTIER_PASSWORD", ADMIN_KEY);
+  // The script scene, line by line: no taste of Narrated for someone without the plan (lib/narrated-taste.ts; its own
+  // tests are in writing-styles-companion.test.ts).
+  vi.stubEnv("COMPANION_NARRATED_TASTE", "0");
   calls = [];
   replies = [];
   down = false;

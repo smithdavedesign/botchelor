@@ -437,6 +437,11 @@ export type CompanionThreadView = {
   pictures?: CompanionPicturesView;
   /** Your own character with a finished date behind it: who the next-time note is for (absent otherwise). */
   next_time?: CompanionNextTime | null;
+  /**
+   * In a scene, for someone without the Narrated style: today's taste of it (lib/narrated-taste.ts), the told replies
+   * left and how many a day. Absent when they have the style, outside a scene, or with no taste.
+   */
+  narrated_taste?: { left: number; per_day: number };
 };
 
 export type CompanionFactView = { id: string; kind: string; text: string; pinned: boolean; edited: boolean; at: string };
