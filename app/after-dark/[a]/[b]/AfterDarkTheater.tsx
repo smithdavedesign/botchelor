@@ -1123,9 +1123,9 @@ export default function AfterDarkTheater({
                 </div>
               )}
             </div>
-            {/* This chapter's roleplay: opens the picker on its second screen to change or end it. */}
+            {/* Tonight's roleplay: opens the picker on its second screen to change or end it. */}
             {live && scene.roleplay && rpOf(scene.roleplay.id) && (
-              <button type="button" className="chip ad-roleplay-chip" title="This chapter's roleplay: change or end it" onClick={() => (setPicking("who"), setPickerOpened(true))}>
+              <button type="button" className="chip ad-roleplay-chip" title="Tonight's roleplay: change or end it" onClick={() => (setPicking("who"), setPickerOpened(true))}>
                 {rpOf(scene.roleplay.id)!.icon} {rpOf(scene.roleplay.id)!.title}
               </button>
             )}

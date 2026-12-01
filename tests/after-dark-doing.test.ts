@@ -87,7 +87,7 @@ describe("a roleplay the writer plays, and the transcript shows", () => {
       .map((m) => m.content)
       .join("\n");
     const [x, y] = [a!.name, b!.name].map((n) => n.split(/\s+/)[0]);
-    expect(text).toContain(`- This chapter is the roleplay the viewer chose: Captain and pilot. ${x} plays the captain, ${y} the pilot. Every line plays it`);
+    expect(text).toContain(`- Tonight is the roleplay the viewer chose: Captain and pilot. ${x} plays the captain, ${y} the pilot. Every line plays it`);
     expect(text).toContain("A tandem skydive at 13,000 feet becomes part of it");
     expect(text).toContain(`each "why" also says how the line plays it`);
     expect(text).toContain("in the roleplay's own terms");
@@ -112,7 +112,7 @@ describe("a roleplay the writer plays, and the transcript shows", () => {
     // The roles stay through anything intimate, and the premise isn't where it has to end.
     expect(at14).toContain("The roleplay is the story, not a way into sex");
     expect(at14).toContain("they stay in their roles while it does");
-    expect(at14).toContain("The premise is where the night starts, not where it has to end.");
+    expect(at14).toContain("The premise is where the night starts: where it goes from there comes out of the roles.");
     // Without a roleplay, the pace is as it was.
     expect(prompt(1, 14, false)).toContain("- Move it on.");
   });

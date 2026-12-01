@@ -64,7 +64,7 @@ export default function SetSceneModal({
   hardNos?: readonly string[];
   /** Where to make your own venues and roleplays (the Studio's Create tab). */
   createHref?: string | null;
-  /** This chapter's roleplay, if one is running. */
+  /** Tonight's roleplay, if one is running. */
   roleplay?: RoleplayPick;
   /** Which screen it opens on: where (the places), or who they are (the roleplays, staying where they are). */
   openAt?: "where" | "who";

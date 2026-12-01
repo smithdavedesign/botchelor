@@ -109,7 +109,7 @@ describe("After Dark's scene cards", () => {
   it("the writer's prompt carries both wants and the beats, and the opening only when it's passed", () => {
     const rp = ROLEPLAYS.find((r) => r.id === "rivals")!;
     const line = roleplayLine(rp, NAMES, false);
-    expect(line).toContain("This chapter's roleplay, chosen by the viewer: Rivals. Juniper and Rafe have competed for everything for years");
+    expect(line).toContain("Tonight's roleplay, chosen by the viewer: Rivals. Juniper and Rafe have competed for everything for years");
     expect(line).toContain("- How it starts: Another awards dinner");
     expect(line).toContain("- What Juniper wants: Juniper wants to win the argument, the award and Rafe's full attention");
     expect(line).toContain("- What Rafe wants: Rafe wants to find out what years of competing were really about");
@@ -128,7 +128,7 @@ describe("After Dark's scene cards", () => {
     // One of a person's own has no card, and its prompt is the one it always was.
     const own = { id: "u:0", title: "Lighthouse keepers", icon: "✨", category: "mine" as const, premise: "{a} and {b} keep the last lighthouse.", roles: null };
     expect(roleplayLine(own, NAMES)).toBe(
-      "This chapter's roleplay, chosen by the viewer: Lighthouse keepers. Juniper and Rafe keep the last lighthouse. The premise is where the night starts, not where it has to end. They play it as themselves, in their own voices. Both of them are adults who chose this, and either can stop at any time.",
+      "Tonight's roleplay, chosen by the viewer: Lighthouse keepers. Juniper and Rafe keep the last lighthouse. What the premise makes each of them is who they play all night: new to this, in charge, in service, rivals, whatever it says. That's how they act, want and react, in their own voices (their personality colours the part, it never replaces it). The premise is where the night starts: where it goes from there comes out of the roles. Both of them are adults who chose this, and either can stop at any time.",
     );
     expect(roleplayRule(own, NAMES, false, "the lighthouse")).not.toContain("Its story");
   });
