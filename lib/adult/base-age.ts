@@ -23,6 +23,8 @@
  */
 import type { Db } from "../db";
 import { approvedPortraitSelect } from "../portrait-sql";
+import { dataUrlLooksBlurred } from "../picture-blur";
+import { DELETED_OWNER } from "../rules";
 
 export type BaseAge = { ok: boolean | null; by: string | null; at: string | null; asset: string | null };
 
@@ -96,21 +98,61 @@ export async function baseImageChanged(db: Db, characterId: string): Promise<boo
   return true;
 }
 
-/** What an admin sees waiting: characters without a pass that are, or want to be, in After Dark. */
-export type BaseAgeWaiting = { id: string; name: string; age: number | null; bio: string | null; ok: boolean | null; by: string | null; held: boolean; portrait: string | null };
+/**
+ * What an admin sees waiting: characters without a pass that are, or want to be, in After Dark. `blurred`: their portrait
+ * is a blur, not a picture (lib/picture-blur.ts; 2026-11-30, David: "the asset is blury or missing"), so there's no face
+ * to judge until it's drawn again (POST /api/admin/after-dark/base-age with redraw).
+ */
+export type BaseAgeWaiting = {
+  id: string;
+  name: string;
+  age: number | null;
+  bio: string | null;
+  ok: boolean | null;
+  by: string | null;
+  held: boolean;
+  portrait: string | null;
+  blurred: boolean;
+};
+
+/** A data URL this long or shorter is read to see whether it's a blur: every blur is, and no full-size PNG. */
+const BLUR_READ_MAX = 1_200_000;
+/** How many portraits one listing reads for blurs (the list is usually a handful). */
+const BLUR_READS = 60;
 
 export async function baseAgeWaiting(db: Db, limit = 200): Promise<BaseAgeWaiting[]> {
-  const { rows } = await db.query<BaseAgeWaiting>(
-    `select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held,
+  const { rows } = await db.query<Omit<BaseAgeWaiting, "blurred"> & { small: boolean; created_at: Date }>(
+    `select w.*, coalesce((select octet_length(a.url) <= ${BLUR_READ_MAX} from character_assets a where a.id = w.portrait), false) as small from (
+      select c.id, c.name, c.age, c.bio, c.base_age_ok as ok, c.base_age_source as by, c.age_hold as held, c.created_at,
             -- The newest approved portrait the asset route can serve: a PG one first (anyone sees it), else an adult one (an
             -- admin with an 18+ session does). A newer adult one came up blank on this page (David, 2026-11-30: "can't see a few").
             (select a.id from character_assets a where a.character_id = c.id and a.kind = 'portrait' and a.review_status = 'approved' and a.url is not null
               order by (a.content_rating = 'pg') desc, a.created_at desc limit 1) as portrait
        from characters c
       where not c.is_house and not ${baseAgeHoldsSql("c")}
+        -- Taken off the show (lib/account.ts): nobody's to let in, so nothing to decide.
+        and c.owner_id is distinct from '${DELETED_OWNER}'
         and (c.age_hold or c.base_age_ok = false or exists (select 1 from adult_switch_checks k where k.character_id = c.id))
-      order by c.created_at desc limit $1`,
+      order by c.created_at desc limit $1) w
+     order by w.created_at desc`,
     [limit],
   );
-  return rows;
+  const toRead = rows.filter((r) => r.portrait && r.small).slice(0, BLUR_READS).map((r) => r.portrait as string);
+  const blurred = new Set<string>();
+  if (toRead.length) {
+    const urls = (await db.query<{ id: string; url: string | null }>(`select id, url from character_assets where id = any($1::text[])`, [toRead])).rows;
+    for (const u of urls) if (await dataUrlLooksBlurred(u.url)) blurred.add(u.id);
+  }
+  return rows.map(({ small: _small, created_at: _at, ...r }) => ({ ...r, blurred: r.portrait !== null && blurred.has(r.portrait) }));
+}
+
+/** Whether the character's base image now (currentPortraitSql) is a blur: nothing an admin can accept as over 18. */
+export async function basePortraitBlurred(db: Db, characterId: string): Promise<boolean> {
+  const r = (
+    await db.query<{ url: string | null }>(
+      `select a.url from character_assets a where a.id = (select ${currentPortraitSql("c")} from characters c where c.id = $1) and octet_length(a.url) <= ${BLUR_READ_MAX}`,
+      [characterId],
+    )
+  ).rows[0];
+  return r ? dataUrlLooksBlurred(r.url) : false;
 }

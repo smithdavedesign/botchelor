@@ -161,7 +161,7 @@ export const SPARKS: readonly Spark[] = [
     },
   },
   {
-    name: "Unit 7",
+    name: "Orrin Gately",
     age: "22",
     bio: "A retired airport scanner robot that still announces unattended feelings and checks every date for anything hidden.",
     traits: ["formal", "protective", "literal"],

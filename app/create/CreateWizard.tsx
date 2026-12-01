@@ -174,7 +174,7 @@ export type EditInitial = {
 const EMPTY_SHEET: Sheet = { name: "", age: "", bio: "", want: "", dealbreaker: "" };
 const EMPTY_SOUL: Soul = { values: "", insecurities: "", humor: "", boundaries: "", romantic: "", communication: "", local_only: false };
 
-const SAMPLES: { name: string; age: string; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string; hue: number; pronouns: string; voice: string; extras: CharacterExtras }[] = [
+export const SAMPLES: { name: string; age: string; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string; hue: number; pronouns: string; voice: string; extras: CharacterExtras }[] = [
   { name: "Juno Marlowe", age: "28", bio: "A tarot reader who only predicts the weather, and is weirdly accurate.", traits: ["mystic", "cheeky", "kind"], want: "Someone who'll dance in the rain she forecast", dealbreaker: "People who check their phone for the forecast", appearance: "a cool violet palette, soft and vivid", hue: 275, pronouns: "she/her", voice: "Cheeky and cryptic: answers questions with forecasts, teases gently, then says something unexpectedly sincere.", extras: { prompts: [{ id: "geek_out", answer: "Cloud types, old almanacs, and why the forecast is always wrong on Tuesdays." }, { id: "together_we_could", answer: "Dance in the rain I predicted. Bring a coat you don't mind ruining." }], hobbies: ["Tarot", "Weather watching", "Dancing in the rain"], lines: { hello: "Clear skies, light breeze, and you. My forecast was right.", dodge: "Ask me again when the fog lifts." }, tells: { nervous: "check the sky through the nearest window", smitten: "forecast the other person's week instead of the sky" }, never_says: ["no worries"] } },
   { name: "Cass Vega", age: "33", bio: "A demolition expert turned florist. Still flinches at loud bouquets.", traits: ["bold", "gentle", "precise"], want: "A quiet evening that doesn't blow up", dealbreaker: "Surprise fireworks", appearance: "a warm amber palette, bright and bold", hue: 30, pronouns: "she/her", voice: "Calm and exact: short sentences, a quiet laugh, explains flowers like explosives and explosives like flowers.", extras: { prompts: [{ id: "simple_pleasures", answer: "A bouquet that stays exactly where I put it." }, { id: "irrational_fear", answer: "Party poppers. Small, unpredictable, loud." }], hobbies: ["Flower arranging", "Quiet evenings", "Puzzles"], lines: { hello: "Hi. You're on time. I like that.", upset: "Okay. Nobody move. It's fine." }, tells: { nervous: "straighten everything on the table to right angles", annoyed: "go very still and very quiet" } } },
   { name: "Ira Fenn", age: "26", bio: "Runs a 24-hour library for insomniac poets. Knows which books are sleeping.", traits: ["bookish", "warm", "stubborn"], want: "Someone who reads the last page first, bravely", dealbreaker: "Dog-earing a page", appearance: "a cool teal palette, soft and balanced", hue: 160, pronouns: "they/them", voice: "Soft-spoken and bookish: quotes half a line then trails off, asks what you're reading, gets fierce about bad habits with books.", extras: { prompts: [{ id: "fall_for_you", answer: "You read the last page first, and you tell me how it ends." }, { id: "unpopular_opinion", answer: "A library at 3am is the best party in town." }], hobbies: ["Reading", "Night walks", "Poetry"], lines: { hello: "Hello. Sorry. I was in the middle of a chapter. Hi.", flirt: "You'd be a good bookmark. That's a compliment." }, tells: { nervous: "quote half a line and trail off", bored: "read the menu like it's a novel" } } },
@@ -2308,9 +2308,12 @@ type SendProps = {
   justMade?: boolean;
 };
 
-/** How often, and how many times, the first-date card asks whether the new character's face is drawn: about 48 s. */
+/**
+ * How often, and how many times, the first-date card asks whether the new character's face is drawn: two minutes (it was
+ * 48 s; a refused first picture now goes on to a stricter and a plain one at once, lib/default-portraits.ts).
+ */
 const FACE_EVERY_MS = 4000;
-const FACE_TRIES = 12;
+const FACE_TRIES = 30;
 
 export function SendPhase({ character, partners, openCharacters, swipeGate, tokens, offer, autonomy: startAutonomy, busy, setBusy, error, setError, outOfTokens, setOutOfTokens, onSend, returnTo, buildNext, signedIn, afterDarkOpen = false, firstCharacter = false, meet = null, firstFormat = DEFAULT_FIRST_DATE_FORMAT, justMade = false }: SendProps) {
   const tr = useT();

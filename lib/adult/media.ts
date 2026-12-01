@@ -148,8 +148,20 @@ export function veniceSize(model: string, width: number, height: number, aspect_
 }
 
 /**
+ * Venice's safe mode blurred the picture (its `x-venice-is-blurred` header): what it drew read as unsafe to it, and the
+ * bytes are a blur, never a picture to keep (2026-11-30: 53 of the show's portraits were blurs the PG check passed).
+ * The message says "suggestive", so the show's portraits give it their stricter second try (lib/agent-portraits.ts).
+ */
+export class VeniceBlurredError extends Error {
+  constructor() {
+    super("Venice's safe mode blurred the picture as suggestive");
+    this.name = "VeniceBlurredError";
+  }
+}
+
+/**
  * A picture on Venice: its bytes come back in the reply (no URL), unblurred with safe_mode off. `safe` turns Venice's
- * safe mode on, for the show's own (PG) portraits (lib/season-gen.ts).
+ * safe mode on, for the show's own (PG) portraits (lib/season-gen.ts); a picture it blurred throws VeniceBlurredError.
  */
 export async function venicePicture(db: Db, prompt: string, opts: { safe?: boolean; negative?: string; model?: string; key?: string; ratio?: string } = {}): Promise<{ bytes: Buffer; mime: string }> {
   // The Studio passes its picked model, and an owner's own key (lib/adult/studio.ts); otherwise the settings' own.
@@ -177,6 +189,7 @@ export async function venicePicture(db: Db, prompt: string, opts: { safe?: boole
   });
   if (!res.ok) throw await providerError(res, (status, text) => `Venice refused the picture (${status}): ${text.slice(0, 200)}`);
   if (res.headers.get("x-venice-is-content-violation") === "true") throw new Error("Venice flagged the picture as against its terms.");
+  if (opts.safe === true && res.headers.get("x-venice-is-blurred") === "true") throw new VeniceBlurredError();
   const body = (await res.json()) as { images?: string[] };
   const b64 = body.images?.[0];
   if (!b64) throw new Error("Venice returned no picture.");

@@ -20,6 +20,7 @@
 import { randomUUID } from "node:crypto";
 import { catalogItem, MARKET_ITEMS } from "../catalog";
 import type { Db } from "../db";
+import { schedulePortrait } from "../default-portraits";
 import { nameCheck } from "../name-check";
 import { createPendingOrder } from "../payments";
 import { withPortraits } from "../portrait-sql";
@@ -218,6 +219,8 @@ export async function claimTemplate(db: Db, buyerUser: string, orderId: string, 
     throw e;
   }
   await db.query(`update market_purchases set copy_id = $2 where order_id = $1`, [orderId, id]);
+  // A copy is a new character: its own headshot, as every new one gets (lib/default-portraits.ts), after the response.
+  await schedulePortrait(db, id);
   return { ok: true, character_id: id };
 }
 
