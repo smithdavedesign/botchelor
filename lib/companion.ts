@@ -4,7 +4,9 @@ import { statusSql } from "./character-tags";
 import { isCharacterTag } from "./character-tags-shared";
 import { isStatus, type Status, type TagId } from "./tags";
 import { guardStoryReply, parseStoryReply, storyModeTokens, storySpeech, type Beat } from "./narration";
-import { hasDepth, styleFor } from "./writing-style";
+import { hasDepth } from "./writing-style";
+import { narratedTaste, sceneTold, type NarratedTaste } from "./narrated-taste";
+import { soft } from "./soft";
 import { isAdmin } from "./admins";
 import { adultProviderRouting, OPENROUTER_BASE_URL } from "./adult/mode";
 import { adultKeys } from "./adult/settings";
@@ -558,7 +560,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   if (!t) return missing(db, userId);
   const ref = await characterRef(db, t.character_id, userId);
   if (!ref) return NOT_FOUND;
-  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known, pictures] = await Promise.all([
+  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known, pictures, taste] = await Promise.all([
     db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null }>(
       `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
@@ -580,6 +582,8 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     companionBondOf(db, userId, t.character_id).catch(() => NO_COMPANION_BOND),
     // Pictures of the moment (lib/companion-picture.ts): each reply's, and the one standing in the scene.
     companionPictures(db, userId, threadId).catch(() => null),
+    // In a scene, today's taste of the Narrated style for someone without it (lib/narrated-taste.ts): the line under the box.
+    t.scene && companionStoryMode() ? narratedTaste(db, userId).catch(soft("companion: narrated taste", null)) : Promise.resolve(null as NarratedTaste | null),
   ]);
   const newest = newestReply(msgs);
   const draws = drawsShown(newest, earlier);
@@ -641,6 +645,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       bond,
       ...(ref.yours ? { next_time: nextTime } : {}),
       ...(pictures ? { pictures } : {}),
+      ...(taste ? { narrated_taste: taste } : {}),
     },
   };
 }
@@ -1043,12 +1048,13 @@ async function speak(
     companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
-  // lib/writing-style.ts), the reply is written as prose in ONE call, where a script line used to get a narration pass
-  // after it. Checked in this order: the reply as a whole against the PG line and the crisis list, exactly as a script
-  // reply is; then the narrator's guard a paragraph at a time; then that it isn't something they've said. Drawn once
-  // more when it can't be used; if that fails too, the ordinary script reply below is the reply.
+  // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
+  // as prose in ONE call, where a script line used to get a narration pass after it. Checked in this order: the reply as
+  // a whole against the PG line and the crisis list, exactly as a script reply is; then the narrator's guard a paragraph
+  // at a time; then that it isn't something they've said. Drawn once more when it can't be used; if that fails too, the
+  // ordinary script reply below is the reply.
   let told: string[] | null = null;
-  if (scene && companionStoryMode() && (await styleFor(db, t.user_id, "show")) === "narrated") {
+  if (scene && companionStoryMode() && (await sceneTold(db, t.user_id, now).catch(soft("companion: told or script", false)))) {
     let instead = insteadOf;
     let safeTold: string[] | null = null;
     for (let attempt = 0; attempt < 2 && !told; attempt++) {

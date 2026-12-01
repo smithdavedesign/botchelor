@@ -70,6 +70,9 @@ cost is tracked as a template date's (`trackEpisodeCost` where `template`). Then
   meant to show.
 - **Nothing touches an ending.** The engine decides the date like any other; the ceremony reads it like any other.
   Before it airs nobody is told how it ends.
+- **Narrated (from 2026-12-06).** Every premiere is a marquee date (`marquee: true`): its lines get the narrator's prose
+  before it's saved, and its story is written and kept, for everyone who watches ([writing-styles.md](writing-styles.md),
+  "Marquee dates"). A narrator that fails leaves script lines; the room still opens on time.
 
 ## Who hears
 
@@ -159,15 +162,17 @@ Also exported: `premiereSlots(db, now, env)` (every Sunday that premieres from t
 | `SUNDAY_PREMIERE` | on | `0` turns everything here off: no slot, no build, no notice, no line anywhere, and the ceremony goes back to 20:20 UTC (or `CEREMONY_HOUR_UTC`). |
 | `PREMIERE_HOUR_UTC` | 23 | The premiere's hour, 1 to 23 (the pass the hour before has to be on the Sunday too); anything else reads as 23. The ceremony follows at its :20. |
 | `PREMIERE_PILOT` | on | `0` leaves out the pilot. |
+| `MARQUEE_NARRATION` | on | `0` builds the premiere's date as script lines, with no story ([writing-styles.md](writing-styles.md)). |
 
-All three are commented in `.do/show.yaml`, next to `OPEN_CASTING`.
+All four are commented in `.do/show.yaml`, next to `OPEN_CASTING`.
 
 ## Cost
 
 One house date a week on a lead season, plus the pilot before it: about 5 cents each on the paid default (up to 10 with
 the showcase retake, as any template room), within the paid daily cap. December: the pilot and four Sundays, five
 dates, about 25 to 50 cents. Recorded like the lobby's template rooms (`trackEpisodeCost`, `premiere_built` analytics
-event). Rows and templates otherwise ($0).
+event). Rows and templates otherwise ($0). Its narration and story add under half a cent a premiere, on the same paid
+slot (`generated_with.narration` has what each cost).
 
 ## Rows
 

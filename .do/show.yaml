@@ -176,6 +176,16 @@ services:
       # - key: COMPANION_STORY_MODE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Marquee dates (docs/writing-styles.md "Marquee dates"): the Sunday premiere's dates are narrated for everyone,
+      # with their story, from 2026-12-06. On by default; "0" builds them as script lines again, without a deploy.
+      # - key: MARQUEE_NARRATION
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # The companion's taste of Narrated (docs/writing-styles.md "A taste in a companion's scenes"): told scene replies a
+      # UTC day for someone without the Companion Plan. Default 3; "0" gives none.
+      # - key: COMPANION_NARRATED_TASTE
+      #   value: "3"
+      #   scope: RUN_AND_BUILD_TIME
       # Who a person is in scenes (lib/persona.ts; docs/companions.md "Who you are in scenes"): on by default. "0" stops
       # every scene's prompt reading one, hides the card on /account and the picker's line, and refuses new saves; what's
       # stored stays (exported, deletable).
