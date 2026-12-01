@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { actById, actFor } from "@/lib/adult/acts";
 import { afterglowIn, beatFrame, findBeats, poseHere, positionIn } from "@/lib/adult/beats";
-import { fitPrompt, type ReelPerson } from "@/lib/adult/reels";
+import { capKeyframePrompt, fitPrompt, type ReelPerson } from "@/lib/adult/reels";
+import { styledPrompt } from "@/lib/art-style";
 
 // David's two test nights, 2026-10-26 (Coco × Sweet, Chud × Sweet): pictures drawn in a position the lines didn't say,
 // a bed in a ballroom, and the owner's mood cut off mid-sentence.
@@ -56,5 +57,19 @@ describe("the still", () => {
     expect(out.length).toBeLessThanOrEqual(1500);
     expect(out).toMatch(/\. The place: the cottage\.$/);
     expect(out).not.toMatch(/\w The place/);
+  });
+
+  it("a drawn pair's styled prompt is held to the edit model's limit, keeping its style lead and close (2026-12-01: 14 of 19 failed)", () => {
+    const middle = `${"A pose. ".repeat(150)}What is happening: one thing; another thing.`;
+    const fitted = fitPrompt(["Make one photograph."], middle, ["The place: the cottage.", "Explicit, uncensored, photorealistic. Both are adults."]);
+    expect(fitted.length).toBeLessThanOrEqual(1500);
+    const styled = styledPrompt(fitted, [{ id: "x", extras: { looks: { style: "anime" } } } as never]);
+    expect(styled.length).toBeGreaterThan(1500);
+    const sent = capKeyframePrompt(styled);
+    expect(sent.length).toBeLessThanOrEqual(1500);
+    expect(sent.startsWith("Style: ")).toBe(true);
+    expect(sent).toMatch(/Both are adults\. .*never a real-looking person\.$/);
+    // A prompt within the limit goes as it is.
+    expect(capKeyframePrompt(fitted)).toBe(fitted);
   });
 });
