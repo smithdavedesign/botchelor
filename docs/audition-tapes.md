@@ -150,6 +150,18 @@ $1 each:
 Then one tape was filmed through the code here, from a portrait sent as data: the line whole, the studio and the rose
 as asked, the banner on it, in three minutes.
 
+## The first tape on production
+
+On 2026-11-30 the first tape was filmed on botchelor.com, by pressing "Film it" on the real page for Teodor, a character
+of the show's own test account. The press answered at once ("Filming now"), and the tape was ready within seven
+minutes: ten seconds, 480 by 854, with sound, the banner on it, 50¢ from the free pool. It plays on the owner's card and
+on the character's public page at 1440 and 390 wide. On 2026-12-01, once January's cast call had opened, his audition
+was entered, the casting board played the tape beside the prize card, and the audition was withdrawn a minute later:
+the show's own account isn't in the running. The pictures are in the README, under "Audition tapes and open casting".
+
+It waited a day for the picture check: the check's key was refusing every call on 2026-11-29 and most of 11-30, and a
+tape is never kept unchecked.
+
 ## What isn't here yet
 
 - **A film of a date.** The same model makes a two-person scene (the tests above); selling a clip of a person's own
