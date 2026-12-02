@@ -20,6 +20,7 @@ import { limitOf } from "./fallback";
 import { FALLBACK_WRITER, writerNote } from "./writer-config";
 import { WRITING_BEAT_MS, WRITING_STALE_MS } from "./write-watch";
 import { drawLabel, ensureSet, inBackground, resolveSet } from "../sets";
+import { soft } from "../soft";
 import { pairMemory } from "../memory";
 import { ATTRACTION_LABELS, stateFor, TRUST_LABELS } from "../story-state";
 import { contentWords, lineIssues } from "../quality";
@@ -634,7 +635,7 @@ export async function sceneMemories(db: Db, ownerId: string, a: Character | null
     const pm = await pairMemory(db, self.id, other.id, ownerId).catch(() => null);
     if (pm?.they_said) out.push(`${first(self)} remembers ${first(other)} saying: "${pm.they_said}"`);
     // How each feels about the other coming into tonight (lib/story-state.ts), as a date's prompt carries it.
-    const feeling = (await stateFor(db, self.id, { withId: other.id }).catch(() => null))?.opinions[0];
+    const feeling = (await stateFor(db, self.id, { withId: other.id }).catch(soft("after-dark: feeling going in", null)))?.opinions[0];
     if (feeling) {
       const leaning = feeling.attraction !== null ? `, ${ATTRACTION_LABELS[feeling.attraction]}` : "";
       out.push(`${first(self)} about ${first(other)} coming into tonight: ${TRUST_LABELS[feeling.trust]}${leaning} ("${feeling.take}")`);
