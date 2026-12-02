@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (30 November)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (1 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,9 +231,14 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 30 November 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 30 November 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(30 November\): in the EEA, the UK and Switzerland Google's tags now don't load at all[\s\S]*Before that \(29 November\): the notice now says plainly that we don't sell your data unless you opt in[\s\S]*Before that \(28 November\): the list of who processes data now names Cloudflare Workers AI[\s\S]*Also: a second, separate opt-in on your account page lets us license your publicly aired dates/);
+  it("is dated 1 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 1 December 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(1 December\): the After Dark section now shows, in a picture, what a character remembers/);
+    // What a character remembers, mapped (app/MemoryMap.tsx), and what crosses between the show and After Dark.
+    expect(render(PrivacyPage)).toContain('id="privacy-memory-a"');
+    expect(render(PrivacyPage)).toContain("<strong>What your nights leave a character.</strong>");
+    expect(strip(render(PrivacyPage))).toMatch(/a night run by the person who made the\s+character becomes its line on the show for everyone/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(30 November\): in the EEA, the UK and Switzerland Google's tags now don't load at all[\s\S]*Before that \(29 November\): the notice now says plainly that we don't sell your data unless you opt in[\s\S]*Before that \(28 November\): the list of who processes data now names Cloudflare Workers AI[\s\S]*Also: a second, separate opt-in on your account page lets us license your publicly aired dates/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(26 November\): a companion finds what you told it by meaning/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(24 November\): the home page also shows Toolradar's badge, a picture loaded from Toolradar's own site \(toolradar\.com\), as it does LaunchNest's\./);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(23 November\): the privacy notice says what a character can remember about you in an After Dark scene you step into yourself: off until you turn it on with its own consent/);
