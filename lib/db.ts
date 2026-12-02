@@ -4368,6 +4368,10 @@ create table if not exists character_episodes (
   unique (character_id, source, source_ref)
 );
 create index if not exists character_episodes_recall_idx on character_episodes (character_id, room, created_at desc) where folded_into is null;
+-- After Dark's room (lib/adult/episodes.ts, 2026-12-01): each row is one viewer's, what their night left a character.
+-- Read only by that viewer, from After Dark; it goes with their account. The SFW room's rows have none.
+alter table character_episodes add column if not exists viewer_id text;
+create index if not exists character_episodes_adult_idx on character_episodes (viewer_id, character_id, created_at desc) where room = 'adult';
 -- The life record (lib/life-record.ts, docs/PRDs/cross-mode-memory.md phase 2): typed entries for the life a character
 -- has had apart from the show. life_fields is the registry's proposed half (the built-in fields live in
 -- lib/life-record-shared.ts): a field a character's agent asked for and the governance check approved, added as data

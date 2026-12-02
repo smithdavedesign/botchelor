@@ -219,6 +219,14 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "creator_follows", column: "creator_id", export: out("who follows them is each follower's to keep: the export has the count"), delete: ROWS, move: NEEDS_ACCOUNT },
   { table: "showcase_likes", column: "user_id", export: at("showcase.likes"), delete: ROWS, move: ONE_VOTE },
   { table: "showcase_views", column: "viewer_id", export: out("a seen-it marker that orders the reels: a post id and a time, nothing chosen"), delete: ROWS, move: LOG },
+  // After Dark's room of a character's shared memory (lib/adult/episodes.ts): what their nights left it, theirs alone.
+  {
+    table: "character_episodes",
+    column: "viewer_id",
+    export: out("After Dark is left out of the account export on purpose (lib/account.ts): a night's own recap is in its saved night"),
+    delete: ROWS,
+    move: skip("After Dark opens only for a signed-in account, so an identity that can be claimed has no rows here"),
+  },
 
   // Safety: blocks follow the person both ways, so a claim never unblocks anyone.
   { table: "blocks", column: "blocker_id", export: at("blocks"), delete: ROWS, move: merge(["via_episode_id", "blocked_id"]) },

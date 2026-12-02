@@ -1321,6 +1321,8 @@ const AFTER_DARK_OWNED: readonly [string, string][] = [
   // What their scene pictures were drawn from (lib/adult/picture-brief.ts).
   ["adult_picture_briefs", "owner_id"],
   ["adult_steps", "owner_id"], ["adult_facts", "owner_id"], ["adult_memories", "owner_id"], ["adult_rejections", "owner_id"],
+  // What their nights left characters, in After Dark's room of the shared memory (lib/adult/episodes.ts).
+  ["character_episodes", "viewer_id"],
   // Step in (lib/adult/step-in.ts): their scenes with one character, messages before the scenes they belong to.
   ["adult_step_in_messages", "owner_id"], ["adult_step_in_scenes", "owner_id"], ["adult_step_in_facts", "owner_id"], ["adult_step_in_bonds", "owner_id"],
   ["adult_light_picks", "owner_id"], ["adult_face_refs", "owner_id"], ["adult_nude_refs", "owner_id"], ["adult_identity", "owner_id"],

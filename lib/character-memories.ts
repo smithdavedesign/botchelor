@@ -9,8 +9,8 @@
  * the character's own words or the show's, with
  *  - **a room**, `sfw` or `adult`. The wall is SQL: every reader here selects `room = 'sfw'` itself, and no function
  *    takes the room as an argument, so no caller can widen it. An SFW row's text passed the show's own check
- *    (lib/safety.ts checkShowText) before it was kept. Nothing writes the adult room yet: it exists so After Dark's own
- *    memories can join later without ever being readable from the show.
+ *    (lib/safety.ts checkShowText) before it was kept. The adult room is After Dark's (lib/adult/episodes.ts: what a
+ *    viewer's nights left a character, one viewer's rows each, `viewer_id`), written and read only from there.
  *  - **who may see it**: `public` (the aired record), `owner` (the character and its maker) or `self` (only the
  *    character's own prompts and its maker's views). Readers say which they may read.
  *  - **where it came from** (source + source_ref), one row each, so a writer can sync its own rows (a forgotten

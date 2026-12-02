@@ -129,6 +129,9 @@ export const STEP_IN_SHOW_REMEMBERS =
 /** The character's own life on the show. */
 export const STEP_IN_LIFE = "What you remember of your own life lately (your dates and the people in them; yours to bring up lightly, never to recite):";
 
+/** The nights they ran with the character in After Dark (lib/adult/episodes.ts): it was there, and so were they, watching. */
+export const STEP_IN_NIGHTS = "Nights you've had with others that they set up and watched (yours to remember, and theirs: bring one up lightly when it fits, never recite it):";
+
 /** How long a reply is (the brief: two to four short paragraphs), in place of story mode's own count. */
 export const STEP_IN_PARAGRAPHS = "Two to four short paragraphs, a few sentences each. No headings, no lists, no asterisks.";
 
@@ -228,6 +231,8 @@ export type StepInPrompt = {
    */
   showFacts?: readonly string[];
   life?: readonly string[];
+  /** The nights they ran with the character in After Dark, a line each (STEP_IN_NIGHTS). */
+  nights?: readonly string[];
   /**
    * How well the two know each other (lib/adult/step-in-bond.ts bondPromptLine): one line from the level and the time
    * behind it, which says itself that it's never leave to go faster. Left out for strangers: a first scene is unchanged.
@@ -352,6 +357,7 @@ export function stepInMessages(args: StepInPrompt): ChatMessage[] {
   const facts = (args.facts ?? []).filter(Boolean);
   const showFacts = (args.showFacts ?? []).filter((f) => f && !facts.includes(f));
   const life = (args.life ?? []).filter(Boolean);
+  const nights = (args.nights ?? []).filter(Boolean);
   const call = args.form === "call";
   const talk = args.form === "talk";
   const sheet = sheetLines(c);
@@ -401,6 +407,7 @@ export function stepInMessages(args: StepInPrompt): ChatMessage[] {
     ...(facts.length ? ["", STEP_IN_REMEMBERS, ...facts.map((f) => `- ${f}`)] : []),
     ...(showFacts.length ? ["", STEP_IN_SHOW_REMEMBERS, ...showFacts.map((f) => `- ${f}`)] : []),
     ...(life.length ? ["", STEP_IN_LIFE, ...life.map((f) => `- ${f}`)] : []),
+    ...(nights.length ? ["", STEP_IN_NIGHTS, ...nights.map((f) => `- ${f}`)] : []),
     ...(args.recap ? ["", `Earlier in this scene: ${args.recap}`] : []),
     ...(args.insteadOf ? ["", `You wrote this reply once already; write a different one, with other beats and other lines: ${args.insteadOf}`] : []),
   ].join("\n");
