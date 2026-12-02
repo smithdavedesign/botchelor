@@ -69,6 +69,7 @@ import { pictureNoteKind } from "./picture-notes";
 export const isPublicPlace = (label: string | null | undefined, home: "a" | "b" | null = null): boolean => isPublicSet(label, home) || (!home && Boolean(venueSituation(label)));
 import { roleplayById, roleplayLine, roleplayRule, rolesLine, type Roleplay } from "./roleplays";
 import { ownPlaceSituation, ownRoleplay, USER_ROLEPLAY } from "../studio/library";
+import { keptOwnCard } from "./own-roleplay-card";
 import { MIN_LINES_PER_STAGE, ROLEPLAY_LINES_PER_STAGE, STAGES } from "./stages";
 import {
   bumpFacts,
@@ -2747,13 +2748,26 @@ export function limitRefusal(what: "steer" | "whisper", text: string | null, sce
 }
 
 /**
+ * One of the owner's own roleplays as the writer reads it: what they wrote, with the story card kept for it when there
+ * is one (lib/adult/own-roleplay-card.ts keptOwnCard), so its wants, turns and tone reach the night as a card of the
+ * show's does. Null when it isn't theirs.
+ */
+async function ownRoleplayWithCard(db: Db, owner: string, rid: string): Promise<Roleplay | null> {
+  const own = await ownRoleplay(db, owner, rid).catch(soft("after-dark: own roleplay", null));
+  if (!own) return null;
+  const card = await keptOwnCard(db, owner, rid).catch(soft("after-dark: own roleplay card", null));
+  return card ? { ...own, card } : own;
+}
+
+/**
  * The scene's profile for the prompt: each one's turn-ons the hard nos allow, the framing, tonight's scenario, this
- * chapter's roleplay (the show's, or the owner's own), and what the owner's own venue is like when they're at one.
+ * chapter's roleplay (the show's, or the owner's own with its story card), and what the owner's own venue is like when
+ * they're at one.
  */
 async function sceneProfile(db: Db, scene: AdultScene, owner: string): Promise<SceneProfile> {
   const [a, b] = await Promise.all([turnOnsOf(db, scene.a.id), turnOnsOf(db, scene.b.id)]);
   const rid = scene.roleplay?.id ?? null;
-  const rp = rid ? (roleplayById(rid) ?? (await ownRoleplay(db, owner, rid).catch(() => null))) : null;
+  const rp = rid ? (roleplayById(rid) ?? (await ownRoleplayWithCard(db, owner, rid))) : null;
   const situation = await ownPlaceSituation(db, owner, scene.set_place ?? scene.place).catch(() => null);
   return {
     turnOns: { a: turnOnsFor(a, scene.hard_nos), b: turnOnsFor(b, scene.hard_nos) },

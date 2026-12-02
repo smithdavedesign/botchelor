@@ -230,4 +230,35 @@ describe("in After Dark", () => {
     expect(theirs.scene.roleplay).toBeNull();
     expect((await get(me.cookie)).scene.roleplay).toEqual({ id: uid, swap: true });
   });
+
+  it("its story card reaches a night's writer too, once one is kept; one a check turns against doesn't", async () => {
+    const me = person();
+    await claimAdmin(t.db, me.id);
+    const prompts = scripted();
+    const rp = await (await lib({ action: "save_roleplay", title: "The puzzle night", premise: "{a} is set on finishing a hard jigsaw tonight, and {b} keeps asking for attention.", roles: ["the puzzler", "the visitor"], category: "nightin" }, me.cookie)).json();
+    const uid = `u:${rp.item.id}`;
+    const card = {
+      setup: "A half-finished jigsaw covers the table. {a} is bent over it, and {b} has just arrived.",
+      wants: ["{a} wants the last corner of the sky done before midnight.", "{b} wants {a} to look up from the table."],
+      beats: ["{b} finds a missing edge piece and hides it behind a cushion.", "{a} finally laughs at one of the jokes.", "{a} puts the puzzle aside for a moment."],
+      tone: "playful, stubborn, teasing",
+      openings: ["{a} doesn't look up when {b} comes in.", "{b} sits across the table and starts sorting colours.", "{a} asks {b} to hold the box lid steady."],
+    };
+    await t.db.query(`update creator_roleplays set card = $2::jsonb, card_at = now() where id = $1`, [rp.item.id, JSON.stringify(card)]);
+    await post({ a: CAST_A, b: CAST_B }, me.cookie);
+    await post({ a: CAST_A, b: CAST_B, roleplay: { id: uid, swap: false } }, me.cookie);
+    await post({ a: CAST_A, b: CAST_B }, me.cookie);
+    const system = prompts.at(-1)![0].content;
+    expect(system).toContain("Tonight's roleplay, chosen by the viewer: The puzzle night.");
+    expect(system).toContain("The story behind the roleplay (context for you, never a script):");
+    expect(system).toMatch(/Where the story can go, in order \(turns it could take, none of them where it ends\): \w+ finds a missing edge piece/);
+    expect(system).toContain("- Its tone: playful, stubborn, teasing.");
+    // The writer's rule says the story's turns are there to play.
+    expect(system).toContain("Its story (how it starts, what each of them wants, where it can go) is there to be played");
+    // A kept card that isn't a card any more plays as the premise alone, as before.
+    await t.db.query(`update creator_roleplays set card = '{"setup": "x"}'::jsonb where id = $1`, [rp.item.id]);
+    await post({ a: CAST_A, b: CAST_B }, me.cookie);
+    expect(prompts.at(-1)![0].content).toContain("Tonight's roleplay, chosen by the viewer: The puzzle night.");
+    expect(prompts.at(-1)![0].content).not.toContain("The story behind the roleplay");
+  });
 });

@@ -216,6 +216,30 @@ describe("the act a picture shows", () => {
     expect(p.prompt).toMatch(/having sex/i);
     expect(asked[0].map((m) => m.content).join("\n")).toContain('- act: "".');
   });
+
+  it("where sex starts and the climax, the position is the brief's pick of those the night allows; the found one when it can't say", async () => {
+    const { cookie, id, scene } = await setup(NAKED, "Lexi's bedroom");
+    const [lo, hi] = [LEXI, RAFE].sort();
+    await t.db.query(
+      `insert into adult_beats (id, owner_id, scene_id, character_a, character_b, chapter, line, act, kind, stage, place) values ('peak-1', $1, $2, $3, $4, 1, 3, 'face_to_face', 'climax', 4, 'Lexi''s bedroom')`,
+      [id, scene, lo, hi],
+    );
+    const asked = scriptBrief({ ...BRIEF, act: "behind" });
+    const p = (await (await post({ a: LEXI, b: RAFE, picture_preview: { beat: "peak-1" } }, cookie)).json()).preview as Preview;
+    expect(p.prompt).toMatch(/having sex from behind/);
+    expect(p.prompt).not.toMatch(/having sex face to face/);
+    expect(p.prompt).toMatch(/at the peak/i);
+    const said = asked[0].map((m) => m.content).join("\n");
+    // Only the positions: never a kiss or the afterglow for the climax.
+    expect(said).toMatch(/- act: of these, the one closest to how their bodies are at that moment, by its id: face_to_face \(face to face\), .*behind \(from behind\)/);
+    expect(said).not.toMatch(/\bkiss \(|afterglow \(/);
+    expect(said).toContain("The photograph shows: The climax, in the position the lines have them in at that line.");
+    // A pick that isn't one of them, or none: the found position stands.
+    await t.db.query(`update adult_beats set kind = 'sex', id = 'start-1' where id = 'peak-1'`);
+    scriptBrief({ ...BRIEF, act: "close" });
+    const q = (await (await post({ a: LEXI, b: RAFE, picture_preview: { beat: "start-1" } }, cookie)).json()).preview as Preview;
+    expect(q.prompt).toMatch(/having sex face to face/);
+  });
 });
 
 describe("the brief's parts", () => {

@@ -66,6 +66,30 @@ describe("finding a chapter's moments", () => {
     expect(findBeats([at(3), at(4, "Now.")], 0, 3, []).map((b) => b.act)).toEqual(["face_to_face"]);
   });
 
+  it("reads a position from what the writer says they're doing when the line doesn't name it; the line's own words first", () => {
+    const doing = (stage: number, text: string, label: string) => ({ text, stage, doing: label });
+    const lines = [
+      at(3),
+      doing(4, "*pulls him closer* Now.", "starting slowly"),
+      at(4),
+      at(4),
+      doing(4, "*holds her hips* Yes.", "going at it from behind"),
+      at(4),
+      at(4, "*comes hard, gasping* Oh."),
+    ];
+    expect(findBeats(lines, 0, 3, []).map((b) => [b.line, b.kind, b.act])).toEqual([
+      [1, "sex", "face_to_face"],
+      [4, "position", "behind"],
+      [6, "climax", "behind"],
+    ]);
+    // The first lines' labels name where sex starts, as their words do.
+    expect(findBeats([at(3), doing(4, "*kisses him* Now.", "riding him slowly")], 0, 3, []).map((b) => b.act)).toEqual(["on_top"]);
+    // A line that names its own position isn't overruled by a label that lags behind it.
+    expect(findBeats([at(4, "*bends her over* Now."), doing(4, "*straddles him* Like this.", "going at it from behind")], 0, 4, []).map((b) => b.act)).toEqual(["behind", "on_top"]);
+    // A label that's the afterglow names no position.
+    expect(findBeats([at(4, "*bends her over* Now."), doing(4, "*sighs* Mm.", "lying together, spooning")], 0, 4, []).map((b) => b.act)).toEqual(["behind"]);
+  });
+
   it("names positions by plain words, and calls each moment by its name", () => {
     expect(positionIn("*rides him slowly* Yes.")).toBe("on_top");
     expect(positionIn("*pins her to the mattress*")).toBe("face_to_face");
