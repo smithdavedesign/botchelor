@@ -56,7 +56,7 @@ import { isPublicPlace } from "./continuity";
 import { HivePausedError, hivePausedErrorMessage, hivePausedUntil } from "./hive-limit";
 import { aloneInPicture, checkMedia, checkReady, mediaGate } from "./moderation";
 import { HARD_NO_IDS, INTENSITIES, type Intensity } from "./limits";
-import { baselinePrompt, characterMedia, ensureBaseline, listMedia, mediaByIds, NEGATIVE_PROMPT, physicalLook, replicatePictureInput, signedMediaUrl, venicePicture, type Media } from "./media";
+import { baselinePrompt, characterMedia, ensureBaseline, leftToPicture, listMedia, mediaByIds, NEGATIVE_PROMPT, physicalLook, replicatePictureInput, signedMediaUrl, venicePicture, type Media } from "./media";
 import { PICTURE_PRESETS, type PresetId } from "./rating-tags";
 import { FRAMING_LABEL, OUTFITS, picturePlaces, planPicture } from "./pictures-menu";
 import {
@@ -227,8 +227,11 @@ export function shootLimits(identity: Pick<Identity, "intensity" | "hard_nos">, 
 
 /** Who a picture shows: the noun, the age, the look's words (the looks builder's picks, else their sheet's), the outfit. */
 export function subjectOf(c: Character, viewer: string, undressed: boolean): Subject {
-  const picks = looksPictureWords(c.extras?.looks, c.ownerId === viewer, c.extras?.occupation);
-  return { noun: nounOf(c), age: c.age, look: picks.body || physicalLook(c, undressed), outfit: picks.outfit };
+  // Every Studio picture is an edit of their face (Picture 1), which shows their hair and colouring: the words keep only
+  // what it may not show (leftToPicture), or a model follows them over the face (David, 2026-12-02).
+  const own = looksPictureWords(c.extras?.looks, c.ownerId === viewer, c.extras?.occupation);
+  const look = own.body ? looksPictureWords(c.extras?.looks, c.ownerId === viewer, c.extras?.occupation, { fromPicture: true }).body : leftToPicture(physicalLook(c, undressed));
+  return { noun: nounOf(c), age: c.age, look, outfit: own.outfit };
 }
 
 /* --------------------------------------------------- models --------------------------------------------------- */
