@@ -10,6 +10,8 @@ import { facesFor, steerSummary } from "@/lib/adult/steering";
 import { listReels } from "@/lib/adult/reels";
 import { hiveNotice } from "@/lib/adult/hive-limit";
 import { listNights, openScene } from "@/lib/adult/scenes";
+import { readerMedia } from "@/lib/adult/reader-media";
+import { mediaAllowedFor } from "@/lib/adult/place";
 import { pairReadiness } from "@/lib/adult/readiness";
 import { includedPrice } from "@/lib/adult/pricing";
 import { getAdultSettings } from "@/lib/adult/settings";
@@ -116,36 +118,44 @@ export default async function AfterDarkScenePage({ params, searchParams }: Props
   const reader = rolloutOn(adSettings.rollout, "reader", viewerAdmin);
   const base = `/after-dark/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
   const reading = reader && sp.view === "reader";
+  const saved = reading ? await listNights(db, admin, scene.a.id, scene.b.id) : [];
   const studios: { id: string; name: string }[] = [];
   for (const c of [scene.a, scene.b]) if ((await studioAccess(db, admin, c.id)).ok) studios.push(c);
-  return (
-    <div className="after-dark-mode">
-    <article className="after-dark">
-      <p className="kicker">
-        <Link href="/after-dark">
-            ← <Icon name="moon" /> After Dark
-          </Link>
-      </p>
-      <h1>
-        <CharacterName character={characters[0]} link={false} size={34} /> × <CharacterName character={characters[1]} link={false} size={34} />
-      </h1>
-      <p className="muted">
-        {/* #1048 (the 2026-10-30 prod loop: "says Picking up from … an ice rink while the scene is Now: a museum"): once the
-            night has moved on, where it started is said as where it started. */}
-        {scene.date
-          ? scene.place && scene.place.toLowerCase() !== (scene.date.setting ?? "").toLowerCase()
-            ? `Now: ${scene.place}. It started from their latest date: ${scene.date.setting ?? "a date"}.`
-            : `Picking up from their latest date: ${scene.date.setting ?? "a date"}.`
-          : scene.lines.length || scene.chapter > 1
-            ? "Their own night: they haven't been on a show date."
-            : "They haven't been on a date yet: this is how they meet."}
-      </p>
-      {earlier && (
-        <p className="muted small" data-earlier-cast="true">
-          🗓 {earlier.label}: {earlier.gone.map((id) => shortName(id === scene.a.id ? scene.a.name : scene.b.name)).join(" and ")}{" "}
-          {earlier.gone.length > 1 ? "have" : "has"} left the cast since, and this pair stays yours to play.
+  // The night's heading: on top of the theater, beside the chapters in the reader (Reader.tsx).
+  const head = (
+    <>
+        <p className="kicker">
+          <Link href="/after-dark">
+              ← <Icon name="moon" /> After Dark
+            </Link>
         </p>
-      )}
+        <h1>
+          <CharacterName character={characters[0]} link={false} size={34} /> × <CharacterName character={characters[1]} link={false} size={34} />
+        </h1>
+        <p className="muted">
+          {/* #1048 (the 2026-10-30 prod loop: "says Picking up from … an ice rink while the scene is Now: a museum"): once the
+              night has moved on, where it started is said as where it started. */}
+          {scene.date
+            ? scene.place && scene.place.toLowerCase() !== (scene.date.setting ?? "").toLowerCase()
+              ? `Now: ${scene.place}. It started from their latest date: ${scene.date.setting ?? "a date"}.`
+              : `Picking up from their latest date: ${scene.date.setting ?? "a date"}.`
+            : scene.lines.length || scene.chapter > 1
+              ? "Their own night: they haven't been on a show date."
+              : "They haven't been on a date yet: this is how they meet."}
+        </p>
+        {earlier && (
+          <p className="muted small" data-earlier-cast="true">
+            🗓 {earlier.label}: {earlier.gone.map((id) => shortName(id === scene.a.id ? scene.a.name : scene.b.name)).join(" and ")}{" "}
+            {earlier.gone.length > 1 ? "have" : "has"} left the cast since, and this pair stays yours to play.
+          </p>
+        )}
+    </>
+  );
+  return (
+    // The reader takes the wide page (.ad-reader-wide): the heading and the chapters side by side, the chapter across it.
+    <div className={reading ? "after-dark-mode ad-reader-wide" : "after-dark-mode"}>
+    <article className="after-dark">
+      {!reading && head}
       {/* The Studio (lib/adult/studio.ts) for whichever of the two it's the viewer's to use on. Here even with Make more
           on, which lists it too (David, 2026-11-15: "shouldn't we have an easier way to get to the studio?"): one tap from
           the night, not a menu's sixth item. */}
@@ -169,8 +179,11 @@ export default async function AfterDarkScenePage({ params, searchParams }: Props
           names={{ a: scene.a.name, b: scene.b.name }}
           base={base}
           now={{ chapter: scene.chapter, lines: scene.lines, place: scene.place }}
-          saved={await listNights(db, admin, scene.a.id, scene.b.id)}
+          saved={saved}
           pick={sp.chapter ?? null}
+          head={head}
+          // What the night made, under its lines; none where pictures and video aren't open to the viewer (lib/adult/place.ts).
+          media={!textOnlyHere && (await mediaAllowedFor(db, admin)) ? await readerMedia(db, admin, scene.a.id, scene.b.id, saved, { chapter: scene.chapter }) : {}}
           story={(await adultNarratedOpen(db, admin)) ? { a: scene.a.id, b: scene.b.id, price: viewerAdmin ? "free" : "included" } : null}
         />
       ) : (
