@@ -82,21 +82,23 @@ const KEEP = "Change nothing else: the same people, faces, pose, hair, clothes (
 const KEEP_CLOSE = "Keep everything else in it exactly as it is, with the same skin tones, light, colours and grain, so it fits back into the photograph.";
 const ADULT = "Photorealistic. Everyone shown is an adult.";
 /** As dressed, or as explicit, as Picture 1 is: a fix never takes it further. */
-const asItIs = (level: number): string => (level >= 2 ? "Uncensored, exactly as explicit as Picture 1 and no more." : "Exactly as dressed as in Picture 1.");
+/** How explicit the fix is: as Picture 1, or (`raised`, the words ask for more) as far as the change asks. */
+const asItIs = (level: number, raised = false): string =>
+  raised ? "Uncensored: as explicit as the change asks, no further." : level >= 2 ? "Uncensored, exactly as explicit as Picture 1 and no more." : "Exactly as dressed as in Picture 1.";
 const bare = (s: string): string => s.trim().replace(/[\s.!;,]+$/, "");
 const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** What's broken put right (the chips' phrases, then their words), the rest of Picture 1 kept; `close` for a spot's piece. */
-export function repairPrompt(repairs: readonly RepairId[], note: string | null, level: number, close = false): string {
+export function repairPrompt(repairs: readonly RepairId[], note: string | null, level: number, close = false, raised = false): string {
   const what = [...repairs.map((r) => REPAIRS[r].words), ...(note ? [bare(note)] : [])];
   const head = close ? "Picture 1 is a close-up cut from a photograph." : "Picture 1 is the photograph to keep exactly as it is, but for what's wrong in it.";
-  return fitPrompt([head], `Put right ${what.join("; and ")}.`, [close ? KEEP_CLOSE : KEEP, asItIs(level), ADULT]);
+  return fitPrompt([head], `Put right ${what.join("; and ")}.`, [close ? KEEP_CLOSE : KEEP, asItIs(level, raised), ADULT]);
 }
 
 /** One change, in their words, the rest of Picture 1 kept; `close` for a spot's piece. */
-export function changePrompt(note: string, level: number, close = false): string {
+export function changePrompt(note: string, level: number, close = false, raised = false): string {
   const head = close ? "Picture 1 is a close-up cut from a photograph." : "Picture 1 is the photograph to keep exactly as it is, but for one change.";
-  return fitPrompt([head], `The change: ${bare(note)}.`, [close ? KEEP_CLOSE : KEEP, asItIs(level), ADULT]);
+  return fitPrompt([head], `The change: ${bare(note)}.`, [close ? KEEP_CLOSE : KEEP, asItIs(level, raised), ADULT]);
 }
 
 /**
@@ -250,7 +252,7 @@ export async function fixesOf(db: Db, viewer: string, root: string): Promise<num
 
 /**
  * Words that would take a picture a level further (lib/adult/studio-catalog.ts Level): into underwear, out of their
- * clothes, or into sex. A fix keeps a picture at its own level, so they're refused there; Undressed is the way to nude.
+ * clothes, or into sex. A fix may go there, up to their limits, and its new version is kept at the level they reach.
  * (lib/adult/limits.ts overIntensity reads stages from a night's lines, and lets "make her naked" through at flirty.)
  */
 export const RAISES: readonly { to: Level; words: RegExp }[] = [
@@ -268,6 +270,15 @@ export const RAISES: readonly { to: Level; words: RegExp }[] = [
 ];
 /** The highest level their words reach, of the ones RAISES knows (0 when none). */
 export const levelOfWords = (text: string): Level => RAISES.reduce<Level>((top, r) => (r.words.test(text) && r.to > top ? r.to : top), 0);
+
+/** A clause that takes something away: "remove the penis", "get rid of the cum", "without the erection". */
+const TAKING_AWAY = /\b(?:remove|removing|removed|take away|take out|get rid of|delete|erase|cover(?:\s+up)?|hide|without|no)\b[^.,;!?]*/gi;
+const SEX_WORDS = new RegExp(RAISES[RAISES.length - 1].words.source, "gi");
+/**
+ * How far a fix's words take a picture (David, 2026-12-02: "remove a penis" was refused as going further): levelOfWords,
+ * but a sex word inside a clause that takes it away doesn't count, since it asks for less. Clothes taken off still count.
+ */
+export const fixReach = (note: string): Level => levelOfWords(note.replace(TAKING_AWAY, (clause) => clause.replace(SEX_WORDS, "")));
 const levelOf = (n: number | null): Level => (n === 1 || n === 2 || n === 3 ? n : 0);
 
 type Held = { maxLevel: Level; hit: (text: string) => string | null; pair: boolean };
@@ -289,16 +300,21 @@ async function heldTo(db: Db, viewer: string, people: readonly Character[], conf
   };
 }
 
-/** Their words checked before anything's spent: the lines After Dark never crosses, their limits, and the picture's level. */
-function wordsRefusal(note: string, held: Held, level: Level): Fail | null {
+/**
+ * Their words checked before anything's spent: the lines After Dark never crosses, their limits, and how far the
+ * pair's (or the Studio's) limits go. A fix may take a picture further than it was (David, 2026-12-02: "who cares if
+ * it's more spicy"): the new version is kept at the level its words reach (fixPicture). Only what they've agreed to
+ * stops it, and two people are never undressed somewhere public.
+ */
+function wordsRefusal(note: string, held: Held, level: Level, people: readonly Character[], place: string | null): Fail | null {
   if (!checkAdultText({ words: note }).ok || crossesTaboo(note)) return fail(422, "not_allowed", "Those words cross one of the lines After Dark never crosses.");
   const hit = held.hit(note);
   if (hit) return fail(422, "not_allowed", `Those words ${hit}.`);
-  const reach = levelOfWords(note);
+  const reach = fixReach(note);
   if (reach <= level) return null;
-  // Out of their clothes, and no further: what they're after is Undressed.
-  if (reach === 2) return fail(422, "undress_instead", "To take their clothes off, pick Undressed.");
-  return fail(422, "past_level", `A fix keeps the picture at its level (${LEVEL_LABEL[level]}): those words would take it further.`);
+  if (reach > held.maxLevel) return fail(422, "locked", `${whoseLimits(people)} limits stop at ${LEVEL_LABEL[held.maxLevel]}: change them in the Studio to go further.`);
+  if (reach >= 2 && level < 2 && people.length === 2 && nudeInPublic({ level: 2, place })) return fail(422, "public", "Somewhere public, the two of them stay dressed: undress them somewhere private.");
+  return null;
 }
 
 const whoseLimits = (people: readonly Character[]): string => (people.length === 2 ? "Their" : `${people[0].name.split(/\s+/)[0]}'s`);
@@ -354,9 +370,12 @@ export async function fixPicture(db: Db, viewer: string, mediaId: string, ask: F
   const held = await heldTo(db, viewer, people, settings.studio);
   if (level > held.maxLevel) return fail(422, "past_limits", pastLimits(held, people));
   if (note) {
-    const refused = wordsRefusal(note, held, level);
+    const refused = wordsRefusal(note, held, level, people, row.scene_place);
     if (refused) return refused;
   }
+  // How far the words take it: the new version is kept at that level, never under what it was.
+  const raisedTo: Level = note ? fixReach(note) : 0;
+  const raised = raisedTo > level;
   const cast = castOf(row, people, viewer);
   const targets = cast.filter((p) => p.shown && (!ask.who || ask.who === p.c.id));
 
@@ -425,7 +444,7 @@ export async function fixPicture(db: Db, viewer: string, mediaId: string, ask: F
   // is drawn now (the house cast's 2.5D look), and a drawn one stays drawn. Unknown: their style, as before.
   const shown = pictureStyleOf(row.prompt);
   const promptFor = (close: boolean): string =>
-    styledPrompt(ask.kind === "repair" ? repairPrompt(repairs, note, level, close) : ask.kind === "change" ? changePrompt(note!, level, close) : (undress?.prompt ?? ""), people, shown);
+    styledPrompt(ask.kind === "repair" ? repairPrompt(repairs, note, level, close, raised) : ask.kind === "change" ? changePrompt(note!, level, close, raised) : (undress?.prompt ?? ""), people, shown);
   let file: { bytes: Buffer; mime: string };
   let made: { provider: string; fell_back: boolean };
   let sent: string | null;
@@ -484,7 +503,7 @@ export async function fixPicture(db: Db, viewer: string, mediaId: string, ask: F
     await reject(verdict.reason);
     return refuse(422, "discarded", `The safety check discarded the fixed picture (${verdict.reason}).`);
   }
-  const newLevel = ask.kind === "undress" ? Math.max(level, 2) : level;
+  const newLevel = ask.kind === "undress" ? Math.max(level, 2) : Math.max(level, raisedTo);
   const alone = undress?.alone ?? (people.length === 1 && nudeInPublic({ level: newLevel, place: row.scene_place }));
   if (alone) {
     const one = await aloneInPicture(db, checkable);
