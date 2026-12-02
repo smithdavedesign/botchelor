@@ -48,6 +48,7 @@
     "screenshots:showcase": "node scripts/showcase-screenshots.mjs",
     "screenshots:create": "node scripts/create-screenshots.mjs",
     "screenshots:after-dark-media": "node scripts/after-dark-media-screenshots.mjs",
+    "screenshots:after-dark-reader": "node scripts/after-dark-reader-screenshots.mjs",
     "screenshots:after-dark-shorts": "node scripts/after-dark-shorts-screenshots.mjs",
     "screenshots:after-dark-storyboard": "node scripts/after-dark-storyboard-screenshots.mjs",
     "screenshots:after-dark-steering": "node scripts/after-dark-steering-screenshots.mjs",

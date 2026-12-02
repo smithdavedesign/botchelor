@@ -3055,24 +3055,72 @@ button.ad-pp-face:hover:not(:disabled) {
   box-shadow: none;
 }
 
-/* The chapter reader (app/after-dark/[a]/[b]/Reader.tsx, the design kit's NightReader): the chapters down the side, the one
-   picked at reading size. One column on a phone, the chapter first and the list after it. */
-.ad-reader-grid {
+/* The chapter reader (app/after-dark/[a]/[b]/Reader.tsx, the design kit's NightReader). Laid out 2026-12-01 (David: "move
+   the table of contents up to a 50/50 split with the above section and expand the copy area to 100% width"): the night's
+   heading and the chapters side by side, half each, then the chapter across the page, the night's pictures and videos
+   under the lines they belong to. One column on a phone: the heading, the chapters (a short scroll), the chapter. */
+/* The wide page's width (--page-wide, as .page-wide), for the reader only: the night's page is the theater first, and its
+   loading screen (loading.tsx, which can't see ?view=reader) keeps the theater's reading column. */
+main:has(> .ad-reader-wide),
+main:has(> .ad-discreet > .ad-reader-wide) {
+  max-width: var(--page-wide);
+}
+.ad-reader-page {
   display: grid;
-  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
+}
+.ad-reader-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.ad-reader-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ad-reader-intro h1,
+.ad-reader-intro p {
+  margin: 0;
+}
+.ad-reader-intro h1 {
+  line-height: 1.1;
+}
+.ad-reader-intro .ad-reader-back {
+  margin-top: var(--space-2);
+}
+.ad-reader-chapters,
+.ad-reader {
+  margin: 0;
+}
+.ad-reader-chapters {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 22rem;
 }
 .ad-reader-chapters h2 {
   font-size: var(--text-md);
   margin: 0 0 var(--space-2);
 }
+.ad-reader-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+}
+.ad-reader-list .kicker {
+  margin: var(--space-2) 0 var(--space-1);
+}
 .ad-reader-chapters ol {
   list-style: none;
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   padding: 0;
   display: grid;
-  gap: var(--space-1);
+  gap: 2px;
 }
 .ad-reader-chapters a {
   display: flex;
@@ -3082,6 +3130,12 @@ button.ad-pp-face:hover:not(:disabled) {
   border-radius: var(--radius-sm);
   color: var(--night-ink);
   text-decoration: none;
+}
+/* A chapter's name, then how long it is and what it has (lines, pictures, videos) under it. */
+.ad-reader-title {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
 }
 .ad-reader-chapters a:hover {
   background: color-mix(in srgb, var(--night-line) 60%, transparent);
@@ -3106,20 +3160,51 @@ button.ad-pp-face:hover:not(:disabled) {
   background: var(--night-accent);
   color: var(--night-bg);
 }
+/* The chapter: across the page, its heading and the way on to the next on one row. */
+.ad-reader {
+  width: 100%;
+  font-size: var(--text-lg);
+  line-height: 1.7;
+}
+.ad-reader-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--night-line);
+}
+.ad-reader-head .kicker {
+  margin: 0;
+}
 .ad-reader-step {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  gap: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
+  line-height: 1.4;
 }
-.ad-reader-step:last-child {
-  margin: var(--space-4) 0 0;
+.ad-reader-head .ad-reader-step {
+  justify-content: flex-end;
 }
-.ad-reader {
-  font-size: var(--text-lg);
-  line-height: 1.7;
+/* At the top there's nothing to keep the way on to the right of: the empty place of "back" goes. */
+.ad-reader-head .ad-reader-step > span:empty {
+  display: none;
+}
+.ad-reader-step a {
+  color: var(--night-accent);
+  text-decoration: none;
+}
+.ad-reader-step a:hover {
+  text-decoration: underline;
+}
+.ad-reader > .ad-reader-step:last-child {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--night-line);
 }
 .ad-reader-line {
   margin: 0 0 var(--space-3);
@@ -3135,6 +3220,33 @@ button.ad-pp-face:hover:not(:disabled) {
 .ad-reader-said {
   font-weight: 500;
 }
+/* What the night made at a line (lib/adult/reader-media.ts): one at a comfortable size, several side by side. */
+.ad-reader-media {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem);
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4);
+}
+.ad-reader-media-many {
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  justify-content: stretch;
+}
+.ad-reader-shot {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--night-line);
+}
+.ad-reader-shot img,
+video.ad-reader-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+}
 /* A story (lib/stories.ts): a chapter told again as prose. */
 .ad-story p {
   margin: 0 0 var(--space-3);
@@ -3149,11 +3261,11 @@ button.ad-pp-face:hover:not(:disabled) {
   gap: var(--space-2);
 }
 @media (max-width: 640px) {
-  .ad-reader-grid {
+  .ad-reader-top {
     grid-template-columns: minmax(0, 1fr);
   }
   .ad-reader-chapters {
-    order: 2;
+    max-height: 16rem;
   }
   .ad-reader {
     font-size: var(--text-md);
