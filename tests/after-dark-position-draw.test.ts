@@ -59,10 +59,10 @@ function shots(): Shot[] {
     if (!act) throw new Error(`No act "${id}"`);
     for (const { name, cast } of CASTS) {
       const looks = `${cast[0].tag[0].toUpperCase()}${cast[0].tag.slice(1)}: ${cast[0].look}. ${cast[1].tag[0].toUpperCase()}${cast[1].tag.slice(1)}: ${cast[1].look}.`;
-      out.push({ act: id, kind: "pair", cast: name, prompt: `Two adults. ${looks} ${actFor(act, cast).frame} ${STYLE}` });
+      out.push({ act: id, kind: "pair", cast: name, prompt: `Two adults. ${looks} ${actFor(act, cast).frame} ${STYLE}`, negative: cast.every((p) => p.noun === "woman") ? `${NEGATIVE_PROMPT}, penis, cock, man, male, men` : undefined });
       // Every first-person view the act has (through either's eyes), with the one shown described alone.
       for (const view of (["a", "b"] as const).map((eyes) => povFor(act, cast, eyes))) {
-        if (view) out.push({ act: id, kind: "one", cast: name, eyes: view.viewer === 0 ? "a" : "b", prompt: `${view.still} The one shown: ${cast[view.shown].look}. ${viewerLine(cast[view.viewer].noun, cast[view.shown].noun)} Both nude. ${STYLE}`, negative: cast[view.viewer].noun === "woman" && cast[view.shown].noun === "woman" ? `${NEGATIVE_PROMPT}, penis, man, male` : undefined });
+        if (view) out.push({ act: id, kind: "one", cast: name, eyes: view.viewer === 0 ? "a" : "b", prompt: `${view.still} The one shown: ${cast[view.shown].look}. ${viewerLine(cast[view.viewer].noun, cast[view.shown].noun)} Both nude. ${STYLE}`, negative: cast[view.viewer].noun === "woman" && cast[view.shown].noun === "woman" ? `${NEGATIVE_PROMPT}, penis, cock, man, male, men` : undefined });
       }
     }
   }

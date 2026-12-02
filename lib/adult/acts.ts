@@ -255,7 +255,6 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, on a bed, having sex from behind: {Y} is on {Yp} hands and knees, looking back over {Yp} shoulder into the lens, {X's} hands on {Y's} hips at the edge of the frame.",
-      y: "Seen through {Y's} eyes, on {Yp} hands and knees on a bed, having sex from behind, looking back over {Yp} shoulder: {X} kneels behind {Yo}, hands on {Y's} hips, looking down into the lens.",
     },
   },
   {
@@ -347,7 +346,6 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, standing, having sex from behind: {Y} is bent forward over the edge of a table, looking back over {Yp} shoulder into the lens, {X's} hands on {Y's} hips at the edge of the frame.",
-      y: "Seen through {Y's} eyes, bent forward over a table and looking back over {Yp} shoulder: {X} stands close behind {Yo}, having sex, hands on {Y's} hips, looking down into the lens.",
     },
   },
   {
@@ -366,7 +364,6 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, holding {Yo} up against a wall, having sex: {Y's} legs are around {X's} waist and {Yp} face is close to the lens, lips parted, {X's} hands under {Y's} thighs at the edge of the frame.",
-      y: "Seen through {Y's} eyes, held up against a wall, having sex: {X's} face is close to the lens, lips parted, {Y's} arms around {X's} neck at the edge of the frame.",
     },
   },
   {
@@ -385,7 +382,6 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, standing at the edge of a bed, having sex: {Y} lies back across the bed looking up into the lens, {Yp} legs raised around {X's} waist, {X's} hands on {Y's} thighs at the edge of the frame.",
-      y: "Seen through {Y's} eyes, lying back across the edge of a bed, having sex: {X} stands between {Y's} raised legs, holding {Y's} thighs, looking down into the lens.",
     },
   },
   {
@@ -404,7 +400,6 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, kneeling on a bed, having sex: {Y} lies on {Yp} back looking up into the lens, {Yp} legs resting on {X's} shoulders at the edge of the frame.",
-      y: "Seen through {Y's} eyes, lying back on a bed, having sex: {X} kneels upright over {Yo}, looking down into the lens, {Y's} legs resting on {X's} shoulders at the edge of the frame.",
     },
   },
   {
@@ -571,7 +566,8 @@ const possessive = (tag: string): string => (/s$/i.test(tag) && !/\b(?:woman|man
 export function actFor(act: Act, cast: readonly [ReelPerson, ReelPerson], swap = false): { pose: string; frame: string; motion: string; next: string; lead: 0 | 1 } {
   const { x, y } = rolesFor(act, cast, swap);
   const [px, py] = [cast[x], cast[y]];
-  const pose = `${fillAct(act.pose, px, py)}${act.known ? ` ${act.known}` : ""}`;
+  // The common names are a man and a woman's (round two of the test drawings: said for two women, they drew a man in).
+  const pose = `${fillAct(act.pose, px, py)}${act.known && cast.some((p) => p.noun === "man") ? ` ${act.known}` : ""}`;
   return { pose, frame: `${pose} ${cap(act.wear)}.`, motion: fillAct(act.motion, px, py), next: fillAct(act.next, px, py), lead: x };
 }
 
@@ -642,15 +638,18 @@ export function povFor(act: Act, cast: readonly [ReelPerson, ReelPerson], eyes: 
   const text = viewer === x ? act.pov?.x : act.pov?.y;
   if (!text) return null;
   const still = povStill(act.id, text, viewer === x ? "X" : "Y", cast[viewer], cast[viewer === x ? y : x]);
-  return { still: act.known ? `${still} ${act.known}` : still, viewer, shown: viewer === 0 ? 1 : 0 };
+  // The name only through a man's eyes: the one view a picture model reliably draws it in (round two: 6 of 11 right).
+  return { still: act.known && cast[viewer].noun === "man" ? `${still} ${act.known}` : still, viewer, shown: viewer === 0 ? 1 : 0 };
 }
 
 /**
  * Whose eyes a first-person picture is through, said plainly (the 2026-12-02 test drawings: a woman's view of a woman,
- * never said, was drawn with a penis in 8 of 20). The viewer is still "the viewer", never a face.
+ * never said, was drawn with a penis in 8 of 20). The viewer is still "the viewer", never a face. Two women's pictures
+ * also want a man ruled out in the negative prompt, where the model takes one.
  */
 export function viewerLine(viewer: ReelPerson["noun"], shown: ReelPerson["noun"]): string {
-  if (viewer === "woman") return `The viewer, whose eyes these are, is a woman with a woman's body: no penis on the viewer${shown === "woman" ? ", and no penis and no man anywhere in the frame" : ""}.`;
+  // Never "no penis": named at all, even to rule it out, it was drawn (round two: 18 of 34 two-women views).
+  if (viewer === "woman") return shown === "woman" ? "The viewer, whose eyes these are, is a woman; both of them are women." : "The viewer, whose eyes these are, is a woman.";
   if (viewer === "man") return "The viewer, whose eyes these are, is a man.";
   return "";
 }
