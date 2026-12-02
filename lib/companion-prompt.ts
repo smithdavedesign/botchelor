@@ -137,6 +137,10 @@ export const NO_RECORD_RULE =
 /** The nights a person ran with the character in After Dark, as its companion thread with them carries them. */
 export type PromptNight = { with: string; note: string };
 
+/** How a thread is told the character's recent aired dates: public, so its own to talk about, the endings left out. */
+export const AIRED_DATES_RULE =
+  "Your recent dates on the show (they aired, so anyone can watch them; who, where and when, newest first; how each ended is the episode's to tell, so don't give it away):";
+
 /**
  * The rule that keeps the last date one date (2026-11-21: asked about his last date, Barnaby said Sable at a horology
  * museum; his own opener had said Cosmo at the night market, which is what aired).
@@ -573,6 +577,11 @@ export function companionMessages(args: {
    */
   nights?: readonly PromptNight[];
   /**
+   * Its recent aired public dates (lib/last-date.ts airedDatesOf): who, where and when, never the ending. Public, so
+   * any thread with it carries them, its maker's or not.
+   */
+  aired?: readonly { partner: string; venue: string | null; at: string }[];
+  /**
    * The character's story state as lines (lib/story-state.ts companionStory): what it thinks of people on the show,
    * what it has heard and from whom, and what it wants this week. Its own, so a text can say "you won't believe what
    * Sable said about me". Empty for a character that holds none (and with STORY_STATE=0).
@@ -610,6 +619,7 @@ export function companionMessages(args: {
   const lessons = yours && args.lessons?.lines.length ? args.lessons : null;
   const remembered = yours ? (args.remembered ?? []).filter(Boolean).slice(0, 6) : [];
   const nights = (args.nights ?? []).filter((n) => n.with && n.note).slice(0, 2);
+  const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   const self = characterSelfView(c);
@@ -720,6 +730,13 @@ export function companionMessages(args: {
       : []),
     ...(args.lockedPicture ? ["", `A picture you mentioned: ${args.lockedPicture}`] : []),
     ...(life.length ? ["", "Your life on the show lately (yours to bring up, as yourself):", ...life.map((l) => `- ${l}`)] : []),
+    ...(aired.length
+      ? [
+          "",
+          AIRED_DATES_RULE,
+          ...aired.map((d) => `- With ${d.partner}${d.venue ? `, at ${d.venue}` : ""}, on ${new Date(d.at).toLocaleDateString("en-US", MONTH_DAY)}`),
+        ]
+      : []),
     ...(lessons
       ? [
           "",

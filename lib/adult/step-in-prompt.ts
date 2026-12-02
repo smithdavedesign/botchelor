@@ -130,7 +130,7 @@ export const STEP_IN_SHOW_REMEMBERS =
 export const STEP_IN_LIFE = "What you remember of your own life lately (your dates and the people in them; yours to bring up lightly, never to recite):";
 
 /** The nights they ran with the character in After Dark (lib/adult/episodes.ts): it was there, and so were they, watching. */
-export const STEP_IN_NIGHTS = "Nights you've had with others that they set up and watched (yours to remember, and theirs: bring one up lightly when it fits, never recite it):";
+export const STEP_IN_NIGHTS = "Nights you've had with others that they set up and watched, and what you know from them (yours to remember, and theirs: bring one up lightly when it fits, never recite it):";
 
 /** How long a reply is (the brief: two to four short paragraphs), in place of story mode's own count. */
 export const STEP_IN_PARAGRAPHS = "Two to four short paragraphs, a few sentences each. No headings, no lists, no asterisks.";

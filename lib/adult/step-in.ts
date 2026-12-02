@@ -54,7 +54,7 @@ import { lineInCrisis } from "../step-in";
 import { ensureSet } from "../sets";
 import { normalizeScene, setPath, venueName } from "../venues";
 import { eligibleIds } from "./characters";
-import { recallAdult } from "./episodes";
+import { forgetStepIn, NIGHT_FACTS_SOURCE, NIGHT_SOURCE, recallAdult, rememberStepIn } from "./episodes";
 import { stageAsked } from "./director";
 import { jsonOf } from "./facts";
 import { limitOf } from "./fallback";
@@ -942,7 +942,7 @@ async function drawContext(db: Db, s: SceneRow, rows: readonly MessageRow[], rep
     showFactsForStepIn(db, s.owner_id, s.character_id),
     lifeMemories(db, s.character_id, null),
     // The nights this viewer ran with it in After Dark (lib/adult/episodes.ts): theirs only.
-    recallAdult(db, s.character_id, s.owner_id),
+    recallAdult(db, s.character_id, s.owner_id, { sources: [NIGHT_SOURCE, NIGHT_FACTS_SOURCE], limit: 3 }),
   ]);
   if (!character) return null;
   const rp = sceneRoleplay(s.roleplay);
@@ -1926,6 +1926,8 @@ export async function endStepIn(db: Db, viewer: string, sceneId: string, now: Da
   const fallback = recordLine(placeOf(s.place, await drawnSets(db), rp?.at ?? null).title, rp);
   const notes = stretch.length ? await writeNotes(db, first(character?.name ?? "the character"), s.recap, stretch, true) : { recap: null, line: null };
   await db.query(`update adult_step_in_scenes set ended_at = $2, paused_at = null, recap = $3, line = $4 where id = $1`, [s.id, now.toISOString(), notes.recap ?? s.recap ?? fallback, notes.line ?? fallback]);
+  // The line it's remembered by joins After Dark's room for this viewer (lib/adult/episodes.ts): their nights read it.
+  await rememberStepIn(db, viewer, s.character_id, s.id, notes.line ?? fallback);
   return sent(db, s);
 }
 
@@ -2012,5 +2014,6 @@ export async function deleteStepIn(db: Db, viewer: string, sceneId: string): Pro
   await db.query(`delete from adult_images where step_in_scene = $1 and owner_id = $2`, [s.id, viewer]);
   await db.query(`delete from adult_step_in_messages where scene_id = $1`, [s.id]);
   await db.query(`delete from adult_step_in_scenes where id = $1`, [s.id]);
+  await forgetStepIn(db, viewer, s.id);
   return { ok: true };
 }

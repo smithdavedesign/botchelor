@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/lib/character";
 import {
+  AIRED_DATES_RULE,
   asksAboutLastDate,
   BUBBLE_MAX,
   chapterLine,
@@ -202,6 +203,17 @@ describe("the companion's prompt", () => {
     expect(none).not.toContain("Nights they set up for you");
     // The rule is there with nothing to go on, so a question about a night it has no record of gets an honest blank.
     expect(none).toContain(NO_RECORD_RULE);
+  });
+
+  it("carries its recent aired dates in every thread, who, where and when, never how they ended", () => {
+    const aired = [{ partner: "Otto Fenn", venue: "the night market", at: "2026-11-20T19:00:00Z" }, { partner: "Sable Quist", venue: null, at: "2026-11-12T19:00:00Z" }];
+    for (const yours of [true, false]) {
+      const s = companionMessages({ ...base, character: character({ ownerId: yours ? "u1" : null }), yours, aired })[0].content;
+      expect(s).toContain(AIRED_DATES_RULE);
+      expect(s).toContain("- With Otto Fenn, at the night market, on November 20");
+      expect(s).toContain("- With Sable Quist, on November 12");
+    }
+    expect(companionMessages({ ...base, character: character(), aired: [] })[0].content).not.toContain(AIRED_DATES_RULE);
   });
 
   it("is told about the photos it sent, without them being lines it said", () => {

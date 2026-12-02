@@ -9,7 +9,7 @@ import { getThread, openThread, sendMessage, setCompanionModelForTests } from "@
 import { runCompanionTool } from "@/lib/companion-mcp";
 import { companionDateOpener, watchLinkEpisode } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { lastAiredDateOf, lastDateOf, type LastDate } from "@/lib/last-date";
+import { airedDatesOf, lastAiredDateOf, lastDateOf, type LastDate } from "@/lib/last-date";
 import { updateCharacterMemory } from "@/lib/memory";
 import type { ChatMessage } from "@/lib/model";
 import { api, setupEpisode, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
@@ -120,8 +120,14 @@ describe("the last date anyone may watch (lastAiredDateOf)", () => {
       expect(await lastAiredDateOf(t.db, CAST.id), hide).toBeNull();
       await t.db.query(`update episodes set visibility = $2, setup = $3::jsonb, status = $4 where id = $1`, [made.episode.id, before.visibility, JSON.stringify(before.setup), before.status]);
     }
+    // Every thread's list of recent aired dates reads the same record: who, where and when.
+    const list = await airedDatesOf(t.db, CAST.id);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ partner: made.character.name });
+    expect(Object.keys(list[0]).sort()).toEqual(["at", "partner", "venue"]);
     for (let i = 0; i < 3; i++) await t.db.query(`insert into reports (episode_id, reporter_id) values ($1, $2)`, [made.episode.id, crypto.randomUUID()]);
     expect(await lastAiredDateOf(t.db, CAST.id)).toBeNull();
+    expect(await airedDatesOf(t.db, CAST.id)).toEqual([]);
   });
 });
 

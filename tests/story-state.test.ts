@@ -506,7 +506,7 @@ describe("what a character carries (stateFor)", () => {
     expect(await stateFor(t.db, OFF_CAST, { withId: DEX, now: NOW })).toBeNull();
   });
 
-  it("reaches a text only for its own creator or a house character; a person's cast character texting a stranger shares only what it heard", async () => {
+  it("reaches a text only for its own creator or a house character; a person's character texting a stranger shares only what it heard", async () => {
     const fan = await person("Rowan Vale");
     setSeasonCastForTests(CAST.map((c) => c.id), [fan]);
     await setOpinion(t.db, { holder: fan, about: NELL, trust: 1, attraction: 2, take: "I can't stop thinking about her.", basis: "firsthand", source: "ep-f" });
@@ -517,9 +517,11 @@ describe("what a character carries (stateFor)", () => {
     const stranger = (await companionStory(t.db, { id: fan, house: false }, false, NOW)).join("\n");
     expect(stranger).toContain("Dex owns a boat");
     expect(stranger).not.toContain("I can't stop thinking about her.");
-    // Off the cast and not yours: nothing.
+    // Off the cast and not yours (2026-12-01): the same, what it heard and never what it thinks.
     setSeasonCastForTests(CAST.map((c) => c.id), []);
-    expect(await companionStory(t.db, { id: fan, house: false }, false, NOW)).toEqual([]);
+    const offCast = (await companionStory(t.db, { id: fan, house: false }, false, NOW)).join("\n");
+    expect(offCast).toContain("Dex owns a boat");
+    expect(offCast).not.toContain("I can't stop thinking about her.");
     // The companion prompt carries the lines it's given, and none when there are none.
     const c = assembleCharacter({ id: "mira-oc", sheet: sheetA, soul: null, memory: null });
     const withStory = all(companionMessages({ character: c, turns: [], facts: [], summary: null, length: "normal", avoid: [], story: yours }));

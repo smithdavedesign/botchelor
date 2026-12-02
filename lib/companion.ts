@@ -56,7 +56,7 @@ import { castOpenerLines, castOpenerTag } from "./cast-opener";
 import { threadDates } from "./chat-date-links";
 import { openQuestion, type StoredQuestion } from "./character-question-fields";
 import { textPhoto, type TextPhoto } from "./date-photo";
-import { lastAiredDateOf, lastDateOf } from "./last-date";
+import { airedDatesOf, lastAiredDateOf, lastDateOf } from "./last-date";
 import { lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
@@ -1013,6 +1013,8 @@ async function speak(
   // The nights this person ran with it in After Dark (lib/adult/memory.ts ownNightNotes): only the PG note each left,
   // in any thread of theirs, since they were there. Nobody else's night, and never a line of one.
   const nights = await ownNightNotes(db, character.id, t.user_id);
+  // Its recent aired dates, public, in every thread (lib/last-date.ts): who, where and when, never how they ended.
+  const aired = await airedDatesOf(db, character.id);
   // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
@@ -1050,7 +1052,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
@@ -1363,6 +1365,8 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
   const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
   const nights = await ownNightNotes(db, character.id, t.user_id);
+  // Its recent aired dates, public, in every thread (lib/last-date.ts): who, where and when, never how they ended.
+  const aired = await airedDatesOf(db, character.id);
   // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
@@ -1401,7 +1405,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, story, house, lockedPicture, persona, bond }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, aired, story, house, lockedPicture, persona, bond }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
