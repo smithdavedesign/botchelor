@@ -255,7 +255,7 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, on a bed, having sex from behind: {Y} is on {Yp} hands and knees, looking back over {Yp} shoulder into the lens, {X's} hands on {Y's} hips at the edge of the frame.",
-      y: "Seen through {Y's} eyes, on {Yp} hands and knees on a bed and looking back over {Yp} shoulder: {X} kneels behind {Yo}, having sex, hands on {Y's} hips, looking down into the lens.",
+      y: "Seen through {Y's} eyes, on {Yp} hands and knees on a bed, having sex from behind, looking back over {Yp} shoulder: {X} kneels behind {Yo}, hands on {Y's} hips, looking down into the lens.",
     },
   },
   {
