@@ -925,7 +925,7 @@ export function keyframePrompt(
   const dialog = opts.dialog?.trim() ? ` A speech bubble near them reads: "${opts.dialog.trim().replace(/"/g, "'")}".` : "";
   // What they wear: by how far the night had gone, or a picture's chosen outfit (lib/adult/pictures-menu.ts).
   const keep =
-    `Keep each of them as in their own picture, the same face, hair, skin tone and body, but not their clothes: ${(opts.clothes ?? clothesAt(stage)).replace(/[.\s]+$/, "")}.${keptDetails(cast)}` +
+    `Keep each of them as in their own picture, the same face, hair (its colour and any dyed streaks too), skin tone and body, but not their clothes: ${(opts.clothes ?? clothesAt(stage)).replace(/[.\s]+$/, "")}.${keptDetails(cast)}` +
     `${opts.reference ? " Take only the pose, the framing and the place from Picture 3: the people in it are the two from Pictures 1 and 2." : withSet ? (opts.light ? " Keep the place and its furniture from Picture 3." : " Keep the place, its furniture and its light from Picture 3.") : ""} Two people only${opts.faces === false ? "." : ", both faces visible."}`;
   // The owner's words on single sections (the Together tab's, "Also — place: …"), on top of what the chips say.
   const extra = opts.extra?.trim() ? ` ${opts.extra.trim()}` : "";
@@ -964,7 +964,7 @@ export function povPrompt(
   const dialog = opts.dialog?.trim() ? ` A speech bubble near them reads: "${opts.dialog.trim().replace(/"/g, "'")}".` : "";
   const extra = opts.extra?.trim() ? ` ${asViewer(opts.extra.trim())}` : "";
   const keep =
-    `Keep ${shown.tag} as in Picture 1, the same face, hair, skin tone and body, but not their clothes: ${shownClothes(opts.clothes ?? clothesAt(stage), shown, viewer)}, ${shown.tag}'s face clearly visible.${keptDetails([shown])}` +
+    `Keep ${shown.tag} as in Picture 1, the same face, hair (its colour and any dyed streaks too), skin tone and body, but not their clothes: ${shownClothes(opts.clothes ?? clothesAt(stage), shown, viewer)}, ${shown.tag}'s face clearly visible.${keptDetails([shown])}` +
     `${withSet && !opts.continueFrom ? " Keep the place, its furniture and its light from Picture 2." : ""}` +
     // `alone` (Step in, lib/adult/step-in-picture.ts: the viewer is a person, and is never drawn): nobody but the one
     // shown, not even a hand of whoever's eyes these are.

@@ -613,15 +613,24 @@ function appearanceLine(l: Looks | undefined, noun: boolean): string {
 const ethnicityLook = (o: LookOption, g: Gender): string => `${optionLabel(o, g).replace(" / Afro", "")}, ${optionPrompt(o, g).replace(/^.*\{who\}\s*/, "")}`;
 
 /** `occupation` dresses "Work clothes" for their job (workOutfit: fixed words, never the typed job). */
-export function looksPictureWords(l: Looks | undefined, own: boolean, occupation?: string | null): { body: string; outfit: string | null; everyday: string | null; undressed: string | null } {
+export function looksPictureWords(
+  l: Looks | undefined,
+  own: boolean,
+  occupation?: string | null,
+  opts: { fromPicture?: boolean } = {},
+): { body: string; outfit: string | null; everyday: string | null; undressed: string | null } {
   if (!l?.gender) return { body: "", outfit: null, everyday: null, undressed: null };
   const g = l.gender;
+  // `fromPicture`: an edit of their own picture, which already shows their colouring, hair and face. Those picks are
+  // left to the picture (David, 2026-12-02: Dani Vosk's nude baseline lost her pink-streaked undercut and pale skin to
+  // the picks' "jet-black hair in a high bun, warm tan skin"); only what it may not show (the body below it) is said.
+  const face = !opts.fromPicture;
   const body = [
-    l.ethnicity ? ethnicityLook(pick("ethnicity", g, l.ethnicity)!, g) : "",
-    detailWords("skin_tone", l.skin_tone),
-    hairWords(g, l.hair_style, l.hair_color),
-    pick("eyes", g, l.eyes)?.prompt,
-    pick("facial_hair", g, l.facial_hair)?.prompt,
+    face && l.ethnicity ? ethnicityLook(pick("ethnicity", g, l.ethnicity)!, g) : "",
+    face ? detailWords("skin_tone", l.skin_tone) : "",
+    face ? hairWords(g, l.hair_style, l.hair_color) : "",
+    face ? pick("eyes", g, l.eyes)?.prompt : "",
+    face ? pick("facial_hair", g, l.facial_hair)?.prompt : "",
     pick("body", g, l.body)?.prompt,
     pick("breasts", g, l.breasts)?.prompt,
     own ? pick("butt", g, l.after_dark?.butt, true)?.prompt : undefined,

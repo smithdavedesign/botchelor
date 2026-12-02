@@ -268,19 +268,49 @@ export function physicalLook(c: Character, undressed = false): string {
  * A character built in the looks builder (lib/looks.ts) is drawn from every pick, its outfit included until they
  * undress; the private After Dark picks only in a picture its owner (`viewer`) makes.
  */
-const picks = (c: Character, viewer?: string | null) => looksPictureWords(c.extras?.looks, Boolean(viewer) && c.ownerId === viewer, c.extras?.occupation);
+const picks = (c: Character, viewer?: string | null, fromPicture = false) =>
+  looksPictureWords(c.extras?.looks, Boolean(viewer) && c.ownerId === viewer, c.extras?.occupation, { fromPicture });
+
+/**
+ * A phrase of a written look that their own picture already shows: hair, eyes, skin, face, where they're from. An edit
+ * of that picture leaves these to it, because a model follows the words over the picture (David, 2026-12-02: Dani
+ * Vosk's portrait has a pink-streaked undercut and pale skin; the words said "jet-black hair in a high bun, warm tan
+ * skin", and her nude baseline came back as someone else's hair and skin).
+ */
+const SHOWN_BY_PICTURE =
+  /\b(?:hair|haired|eyes?|eyed|skin|skinned|complexion|features|freckles?|buns?|ponytails?|pigtails|braids?|braided|curls|curly|bangs|fringe|undercut|mohawk|dreadlocks|locs|afro|beard|bearded|moustache|mustache|stubble|goatee|bald|shaved head|lashes|brows?|eyebrows|lips)\b/i;
+/** Where they're from, as a look names it: capitalised, so "Black" is and "a black leather jacket" isn't. */
+const ORIGIN_BY_PICTURE = /\b(?:Caucasian|European|Asian|Black|African|Latina|Latino|Latin|Hispanic|Arab|Middle Eastern|Indian|South Asian|Mixed)\b/;
+
+/** A written look without what their picture shows (SHOWN_BY_PICTURE): whole phrases only. Pure. */
+export function leftToPicture(look: string): string {
+  return look
+    .split(/,\s*/)
+    .filter((part) => part.trim() && !SHOWN_BY_PICTURE.test(part) && !ORIGIN_BY_PICTURE.test(part))
+    .join(", ");
+}
+
+/**
+ * What an edit of their own picture says to keep from it, besides the face: what the look's words used to restate and
+ * now leave to the picture (leftToPicture), the dyed streaks and piercings a model drops first.
+ */
+export const KEEP_FROM_PICTURE =
+  "Their hair exactly as in Picture 1: its colour, any dyed streaks or tips, its cut, length and style; their skin tone, eye colour, makeup, piercings and tattoos as in Picture 1 too.";
 
 /**
  * How a picture describes a character's look: their looks-builder picks when they have them, else physicalLook.
  * Undressed, what shows only then (the private grooming pick), except in a waist-up picture (the baseline, or the words
  * a keyframe tells two of them apart by), which never names what's below its frame.
  */
-export function lookWords(c: Character, undressed: boolean, viewer?: string | null, waistUp = false, everyday = false): string {
+export function lookWords(c: Character, undressed: boolean, viewer?: string | null, waistUp = false, everyday = false, fromPicture = false): string {
   const picked = picks(c, viewer);
-  if (!picked.body) return physicalLook(c, undressed);
+  // `fromPicture`: an edit of their own picture (a baseline from their face or portrait, a Studio shot), which shows
+  // their hair, colouring and face itself; the words keep only what it may not (leftToPicture, looksPictureWords).
+  if (!picked.body) return fromPicture ? leftToPicture(physicalLook(c, undressed)) : physicalLook(c, undressed);
+  const body = fromPicture ? picks(c, viewer, true).body : picked.body;
   // `everyday`: what they wear out (pictureDress), not After Dark's outfit.
   const worn = everyday ? (picked.everyday ?? everydayOf(c)) : picked.outfit;
-  return [picked.body, !undressed && worn ? `wearing ${worn}` : "", undressed && !waistUp ? picked.undressed : ""].filter(Boolean).join(", ");
+  return [body, !undressed && worn ? `wearing ${worn}` : "", undressed && !waistUp ? picked.undressed : ""].filter(Boolean).join(", ");
 }
 
 /** The outfit step's everyday picks a fallback is chosen from (lib/looks.ts). */
@@ -327,9 +357,9 @@ export function everydayOf(c: Pick<Character, "id" | "pronouns" | "extras"> & { 
   return optionPrompt(option, gender);
 }
 
-const person = (c: Character, undressed: boolean, viewer?: string | null, waistUp = false, everyday = false) => {
+const person = (c: Character, undressed: boolean, viewer?: string | null, waistUp = false, everyday = false, fromPicture = false) => {
   const p = c.pronouns?.startsWith("she") ? "woman" : c.pronouns?.startsWith("he") ? "man" : "person";
-  const look = lookWords(c, undressed, viewer, waistUp, everyday);
+  const look = lookWords(c, undressed, viewer, waistUp, everyday, fromPicture);
   // Never drawn younger than IMAGE_MIN_AGE (21), as the Studio and the looks builder draw them (2026-10-25: an 18-year-old
   // character's every chapter picture read as a minor to the age check and was thrown away).
   return `a ${Math.max(IMAGE_MIN_AGE, c.age)}-year-old adult ${p}${look ? `, ${look}` : ""}`;
@@ -393,13 +423,15 @@ const UNDRESSED_FROM = 3;
  * face reference for every later picture of them, and a face-detection model needs to find it. In the outfit they
  * picked (a swimsuit stays a swimsuit), nude when they picked none or Nude.
  */
-export function baselinePrompt(c: Character, viewer?: string | null, light = "natural light", opts: { nude?: boolean } = {}): string {
+export function baselinePrompt(c: Character, viewer?: string | null, light = "natural light", opts: { nude?: boolean; fromPicture?: boolean } = {}): string {
   // `nude`: the nude baseline a character who wears something has too, for undressed moments (lib/adult/attire.ts).
   const outfit = opts.nude ? null : picks(c, viewer).outfit;
   const [opener, worn] = outfit ? ["Uncensored adult photograph", `Wearing ${outfit}`] : ["Explicit, uncensored adult photograph", "Nude"];
   // The framing never changes (waist-up, facing the camera, the face clear): it's the face every later picture keeps.
   // Only the light does (lib/adult/rating-tags.ts PICTURE_PRESETS: "draw three to pick from").
-  return styledPrompt(`${opener}, ${person(c, true, viewer, true)}. ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`, [c]);
+  // `fromPicture`: an edit of their face or portrait (Picture 1), which shows their hair and colouring; it keeps those.
+  const keep = opts.fromPicture ? ` ${KEEP_FROM_PICTURE}` : "";
+  return styledPrompt(`${opener}, ${person(c, true, viewer, true, false, opts.fromPicture)}.${keep} ${worn}, alone, waist-up, facing the camera, face clearly visible, ${light}, photorealistic. Everyone shown is an adult.`, [c]);
 }
 
 /** A picture the scene asked for, of one or both of them: what it shows first, then who, then where and what just happened. */
@@ -652,7 +684,7 @@ async function defaultPortraitEdit(db: Db): Promise<PortraitEdit | null> {
 
 /** A baseline's prompt as an edit of the portrait: the same person as Picture 1, as their baseline frames them. */
 export function baselineFromPortraitPrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light)}`, [c]);
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and build. ${baselinePrompt(c, viewer, light, { fromPicture: true })}`, [c]);
 }
 
 /** The baseline edited from the show portrait at `url`, held to the same lines, limits and output check as any picture. */
@@ -833,7 +865,7 @@ const NUDE_SHOWN_NSFW = 0.5;
 
 /** A nude baseline's prompt as an edit of the face kept: the same person as Picture 1, the same framing, undressed. */
 export function nudeFromFacePrompt(c: Character, viewer?: string | null, light = "natural light"): string {
-  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true })}`, [c]);
+  return styledPrompt(`Make one photograph of the same person as in Picture 1: the same face, hair, skin tone and body, without their clothes. ${baselinePrompt(c, viewer, light, { nude: true, fromPicture: true })}`, [c]);
 }
 
 /** The nude baseline edited from `faceId`, held to the same lines, limits and output check as any picture. */
