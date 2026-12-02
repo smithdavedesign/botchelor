@@ -21,6 +21,7 @@ import { FALLBACK_WRITER, writerNote } from "./writer-config";
 import { WRITING_BEAT_MS, WRITING_STALE_MS } from "./write-watch";
 import { drawLabel, ensureSet, inBackground, resolveSet } from "../sets";
 import { soft } from "../soft";
+import { recallAdult, runningNight, syncNights } from "./episodes";
 import { pairMemory } from "../memory";
 import { ATTRACTION_LABELS, stateFor, TRUST_LABELS } from "../story-state";
 import { contentWords, lineIssues } from "../quality";
@@ -626,6 +627,7 @@ export async function sceneMemories(db: Db, ownerId: string, a: Character | null
   // A night this viewer continued from an overnight date (lib/adult/overnight.ts): one sentence of show facts.
   const overnight = await overnightSeed(db, ownerId, date);
   if (overnight) out.push(overnight);
+  const tonight = await runningNight(db, ownerId, a.id, b.id);
   for (const [self, other] of [
     [a, b],
     [b, a],
@@ -633,6 +635,9 @@ export async function sceneMemories(db: Db, ownerId: string, a: Character | null
     const note = await afterDarkNote(db, self.id, other.id, ownerId);
     if (note) out.push(`${first(self)} remembers from before: ${note}`);
     const pm = await pairMemory(db, self.id, other.id, ownerId).catch(() => null);
+    // The viewer's earlier nights with it (lib/adult/episodes.ts, After Dark's own room): this pair's first, never tonight's.
+    for (const m of await recallAdult(db, self.id, ownerId, { aboutId: other.id, skipNights: tonight ? [tonight] : [], limit: 1 }))
+      out.push(`${first(self)} remembers an earlier night: ${m}`);
     if (pm?.they_said) out.push(`${first(self)} remembers ${first(other)} saying: "${pm.they_said}"`);
     // How each feels about the other coming into tonight (lib/story-state.ts), as a date's prompt carries it.
     const feeling = (await stateFor(db, self.id, { withId: other.id }).catch(soft("after-dark: feeling going in", null)))?.opinions[0];
@@ -3160,6 +3165,8 @@ async function nextChapter<S extends AdultScene>(db: Db, ownerId: string, scene:
   // The PG notes as they were, so a rewind of the step that closed this chapter can put them back.
   const notes = await notesBetween(db, scene.a.id, scene.b.id, ownerId);
   await rememberAfterDark(db, ownerId, a, b, recap, scene.lines);
+  // What the night left each side, in After Dark's own room for this viewer (lib/adult/episodes.ts).
+  await syncNights(db, ownerId, a, b);
   // A night that continued an overnight date has a chapter behind it: the show gets its one fact, ids and a time
   // (lib/adult/overnight.ts). Never holds up the chapter.
   await tellShowNightsOver(db, { ownerId, pair: [scene.a.id, scene.b.id] }).catch(() => 0);
@@ -3256,6 +3263,7 @@ export async function rewindScene(db: Db, ownerId: string, x: string, y: string,
     await unfileSteps(db, close.night_id);
     await db.query(`delete from adult_nights where id = $1 and owner_id = $2`, [close.night_id, ownerId]);
     await restoreNotes(db, scene.a.id, scene.b.id, close.notes, ownerId);
+    await syncNights(db, ownerId, scene.a, scene.b);
     await undoFacts(db, ownerId, close.facts);
   } else {
     lines = scene.lines.slice(0, before.line_count);
@@ -3653,6 +3661,7 @@ export async function resetScene(db: Db, adminId: string, x: string, y: string):
        values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, (select outfits from adult_scenes where id = $15))`,
       [nightId, adminId, ...pair, JSON.stringify(scene.lines), scene.place, scene.stage, scene.date?.setting ?? null, scene.date?.venue ?? null, scene.set_place, scene.chapter, scene.recap, JSON.stringify(scene.moves), JSON.stringify(scene.place_history), scene.id],
     );
+    await syncNights(db, adminId, ca, cb);
     // The lines' thumbs (lib/line-feedback.ts) and their steps (lib/adult/steps.ts) go with them to the saved night.
     await moveLineFeedback(db, scene.id, nightId);
     await fileSteps(db, scene.id, scene.chapter, nightId);

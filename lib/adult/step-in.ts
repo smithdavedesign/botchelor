@@ -54,6 +54,7 @@ import { lineInCrisis } from "../step-in";
 import { ensureSet } from "../sets";
 import { normalizeScene, setPath, venueName } from "../venues";
 import { eligibleIds } from "./characters";
+import { recallAdult } from "./episodes";
 import { stageAsked } from "./director";
 import { jsonOf } from "./facts";
 import { limitOf } from "./fallback";
@@ -903,6 +904,8 @@ type DrawContext = {
   facts: string[];
   showFacts: string[];
   life: string[];
+  /** The nights this viewer ran with it in After Dark, a line each, newest first (lib/adult/episodes.ts recallAdult). */
+  nights: string[];
   /** How well the two know each other, as the character is told it (lib/adult/step-in-bond.ts bondPromptLine); null for a first scene. */
   bond: string | null;
   /** How things stood before this reply (lib/adult/step-in-tracker.ts): the scene's continuity sheet; null with nothing noted yet. */
@@ -926,7 +929,7 @@ async function earlierScenes(db: Db, s: Pick<SceneRow, "id" | "owner_id" | "char
 }
 
 async function drawContext(db: Db, s: SceneRow, rows: readonly MessageRow[], replacing: readonly string[] = []): Promise<DrawContext | null> {
-  const [character, drawn, persona, earlier, facts, known, showFacts, life] = await Promise.all([
+  const [character, drawn, persona, earlier, facts, known, showFacts, life, nights] = await Promise.all([
     sceneCharacter(db, s.character_id),
     drawnSets(db),
     adultPersona(db, s.owner_id),
@@ -938,6 +941,8 @@ async function drawContext(db: Db, s: SceneRow, rows: readonly MessageRow[], rep
     // its own life. One way: nothing here goes back.
     showFactsForStepIn(db, s.owner_id, s.character_id),
     lifeMemories(db, s.character_id, null),
+    // The nights this viewer ran with it in After Dark (lib/adult/episodes.ts): theirs only.
+    recallAdult(db, s.character_id, s.owner_id),
   ]);
   if (!character) return null;
   const rp = sceneRoleplay(s.roleplay);
@@ -954,6 +959,7 @@ async function drawContext(db: Db, s: SceneRow, rows: readonly MessageRow[], rep
     facts,
     showFacts,
     life,
+    nights,
     bond: known ? bondPromptLine(known.bond, { roleplay: Boolean(rp && s.roleplay) }) : null,
     // The sheet that holds for the turns this reply is written after: a reply being drawn again isn't among them, so
     // what it brought in isn't on it (sheetFor falls back to how things stood before it).
@@ -1028,6 +1034,7 @@ async function draw(
       facts: ctx.facts,
       showFacts: ctx.showFacts,
       life: ctx.life,
+      nights: ctx.nights,
       bond: ctx.bond,
       tracker: ctx.tracker,
       // The opening is for the scene's first reply only.
