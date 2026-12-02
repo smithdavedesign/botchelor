@@ -130,7 +130,9 @@ describe("a scene picture's context, before it's drawn", () => {
     const { preview: p } = await (await preview(cookie, { line: 2, edit })).json();
     expect(p.edit).toEqual(edit);
     expect(p.prompt).toContain("Most important, do exactly this: candlelight from the left.");
-    expect(p.prompt).toContain("What is happening: she has him pinned against the headboard.");
+    // Their own words for the moment lead the still, and say how they're placed: the act's stock pose goes.
+    expect(p.prompt).toContain("Most important, do exactly this: candlelight from the left. She has him pinned against the headboard.");
+    expect(p.prompt).not.toContain("Their pose, unless that says otherwise");
     expect(p.prompt).not.toContain("pulls him down onto the bed");
     expect(p.prompt).toContain("not their clothes: her in his unbuttoned shirt, him in jeans.");
     expect(p.prompt).not.toContain("shirts and tops on");

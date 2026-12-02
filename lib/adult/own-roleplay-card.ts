@@ -33,14 +33,15 @@ import { isAdmin } from "../admins";
 import type { Db } from "../db";
 import type { ChatMessage, Model } from "../model";
 import { leaningVerbAt, premiseForYou } from "../roleplays";
-import { checkShowText } from "../safety";
+import { checkAdultText, checkShowText } from "../safety";
+import { crossesTaboo } from "./acts";
 import { adultCardIssue, adultCardTextIssue } from "../scene-card-check";
 import { CARD_BEAT_MAX, CARD_BEATS_MIN, CARD_ENDING, CARD_OPENING_MAX, CARD_SETUP_MAX, CARD_TONE_MAX, CARD_WANT_MAX, cardTexts, type SceneCard } from "../scene-cards";
 import { checkRoleplay, USER_ROLEPLAY } from "../studio/library";
 import { LIBRARY_MAX, type LibraryMode } from "../studio/library-limits";
 import { jsonOf } from "./facts";
 import { adultModel } from "./mode";
-import { ownAsRoleplay, ROLEPLAY_PLACE_MAX, ROLEPLAY_PLACE_TITLE_MAX, storedCard, storedPlace, type OwnRoleplay, type Roleplay, type RoleplayPlace } from "./roleplays";
+import { ownAsRoleplay, ROLEPLAY_PLACE_MAX, ROLEPLAY_PLACE_TITLE_MAX, storedCard, storedCostumes, storedPlace, type OwnRoleplay, type Roleplay, type RoleplayPlace } from "./roleplays";
 import { rolloutOn } from "./rollout";
 import type { SceneCategory } from "./scene-catalog";
 import { getAdultSettings } from "./settings";
@@ -48,8 +49,10 @@ import { normalizeScene } from "../venues";
 
 /** How many times a card is drafted before the roleplay goes without one: once, and once more with what was wrong. */
 export const OWN_CARD_DRAFTS = 2;
-/** Room for a card and its place: about 180 words of JSON. */
-const OWN_CARD_TOKENS = 900;
+/** Room for a card, its place and two costumes: about 210 words of JSON. */
+const OWN_CARD_TOKENS = 1000;
+/** A costume drafted with a card, at most: what a picture is told each of them wears ("a navy blazer over…"). */
+export const OWN_COSTUME_MAX = 140;
 /** After a roleplay's card couldn't be drafted, how long before a scene starting in it asks again (so each start doesn't wait on two calls). */
 export const OWN_CARD_RETRY_MINUTES = 60;
 /** How many of a person's roleplays that have no card yet get one drafted past the response of one visit to Step in's front page. */
@@ -60,8 +63,11 @@ export const OWN_CARDS_PER_VISIT = 2;
  */
 export const OWN_STORY_VERSION = 2;
 
-/** A drafted story: its card, and where it's set when the draft's place could be kept. */
-export type OwnStory = { card: SceneCard; at: RoleplayPlace | null };
+/**
+ * A drafted story: its card, where it's set when the draft's place could be kept, and for a roleplay with roles what
+ * each role wears (a's, then b's) when both costumes could be kept.
+ */
+export type OwnStory = { card: SceneCard; at: RoleplayPlace | null; costumes?: [string, string] | null };
 
 /** What the person wrote: all a card is drafted from. */
 export type OwnRoleplayText = { title: string; premise: string; roles: readonly [string, string] | null };
@@ -108,7 +114,14 @@ export function ownCardMessages(rp: OwnRoleplayText, issue: string | null = null
         `- "openings": three different ways the first line can go, one sentence each with {a} or {b} in it, under ${CARD_OPENING_MAX} characters.`,
         `- "place": where the story is set, written so that it can follow the word "at": it starts with a small letter, names the place and a detail or two of what it is like at that moment, and has no {a} or {b} and no name of a person or of a real place in it. Under ${ROLEPLAY_PLACE_MAX} characters ("the night market at closing time, lanterns going out").`,
         `- "place_title": the same place as a short heading that starts with a capital. Under ${ROLEPLAY_PLACE_TITLE_MAX} characters ("The night market, closing time").`,
-        'Reply with a JSON object: {"setup": "...", "wants": ["...", "..."], "beats": ["...", "...", "..."], "tone": "...", "openings": ["...", "...", "..."], "place": "...", "place_title": "..."}',
+        // 2026-12-01: a roleplay of someone's own with roles and no costumes was drawn from "clothes that fit the role,
+        // dressed for the part", which a picture model can't draw. Two concrete outfits, drafted with the card.
+        ...(rp.roles
+          ? [
+              `- "costumes": two outfits, the first what {a} wears as ${rp.roles[0]}, the second what {b} wears as ${rp.roles[1]}, at the start of the story: concrete clothes a picture can show (each garment, its colour or fabric, one detail), fully dressed, nothing see-through and no underwear, written so that they can follow the word "in" ("a charcoal suit with a loosened tie"). No {a} or {b}, no "he", "she", "his" or "her", no body, no name of a person or a brand. Under ${OWN_COSTUME_MAX} characters each.`,
+            ]
+          : []),
+        `Reply with a JSON object: {"setup": "...", "wants": ["...", "..."], "beats": ["...", "...", "..."], "tone": "...", "openings": ["...", "...", "..."], "place": "...", "place_title": "..."${rp.roles ? ', "costumes": ["...", "..."]' : ""}}`,
         ...(issue ? ["", `Your last card couldn't be used: ${issue}. Write the whole card again without that.`] : []),
       ].join("\n"),
     },
@@ -187,6 +200,42 @@ export function parseOwnPlace(raw: string): RoleplayPlace | null {
   const at = { place, title };
   return ownPlaceIssue(at) ? null : at;
 }
+
+/**
+ * Why a drafted costume can't be kept, or null: a phrase that follows "in", OWN_COSTUME_MAX at most, with no braces,
+ * quotes, names or he/she in it, inside After Dark's lines (checkAdultText, David's lines a picture is held to) and a
+ * card's own (the never-list, nothing explicit: lib/scene-card-check.ts adultCardTextIssue). Pure.
+ */
+export function ownCostumeIssue(costume: string): string | null {
+  if (!costume) return "costumes: empty";
+  if (costume.length > OWN_COSTUME_MAX) return `costumes: ${costume.length} characters, over ${OWN_COSTUME_MAX}`;
+  if (/[{}"]/.test(costume) || HE_OR_SHE.test(costume)) return "costumes: a plain phrase, with no {a}, {b}, quotes, he or she";
+  if (!checkAdultText({ costume }).ok || crossesTaboo(costume)) return "costumes: outside After Dark's lines";
+  const issue = adultCardTextIssue(costume);
+  return issue ? `costumes: ${issue}` : null;
+}
+
+/**
+ * The two costumes a draft gives (a's role's, then b's), tidied into the phrase a picture is told ("in …" or "wears …"
+ * left off, the small letter first, no full stop), or null when the roleplay has no roles or either can't be kept
+ * (ownCostumeIssue: a costume is never a reason to ask again, and one alone is no pair). Pure.
+ */
+export function parseOwnCostumes(raw: string, roles: readonly [string, string] | null): [string, string] | null {
+  if (!roles) return null;
+  const c = draftObject(raw);
+  if (!c || !Array.isArray(c.costumes) || c.costumes.length < 2) return null;
+  const two = c.costumes.slice(0, 2).map((v) => {
+    const t = bare(v).replace(/^(?:in|wears|wearing|dressed in)\s+/i, "");
+    return t ? t[0].toLowerCase() + t.slice(1) : t;
+  });
+  return two.every((t) => !ownCostumeIssue(t)) ? [two[0], two[1]] : null;
+}
+
+/** Costumes kept with a card, read back when they may still be used (a check can get stricter); null for none. */
+const costumesKept = (raw: unknown): [string, string] | null => {
+  const two = raw && typeof raw === "object" ? storedCostumes((raw as { costumes?: unknown }).costumes) : null;
+  return two && two.every((t) => !ownCostumeIssue(t)) ? two : null;
+};
 
 const DAYS = /\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g;
 /**
@@ -269,7 +318,8 @@ export async function draftOwnStory(model: Model, rp: OwnRoleplayText): Promise<
       issue = refused;
       continue;
     }
-    const story: OwnStory = { card, at: parseOwnPlace(raw) };
+    const costumes = parseOwnCostumes(raw, rp.roles);
+    const story: OwnStory = { card, at: parseOwnPlace(raw), ...(costumes ? { costumes } : {}) };
     const reads = ownCardReadingIssues(card);
     if (!reads.length) return story;
     if (!spare || reads.length < spare.wrong) spare = { story, wrong: reads.length };
@@ -354,22 +404,30 @@ async function ownRow(db: Db, owner: string, uid: string): Promise<Row | null> {
  * before places were drafted is used as it is unless `refresh` is asked; drafted again and nothing better coming, it's
  * kept as it was and marked current, so it isn't tried a third time.
  */
-async function storyFor(db: Db, row: Row, now: Date, refresh = false): Promise<{ card: SceneCard | null; at: RoleplayPlace | null }> {
+/** A story as it's handed on: costumes only when there are two (a roleplay with no roles, or none kept, has none). */
+type StoryOut = { card: SceneCard | null; at: RoleplayPlace | null; costumes?: [string, string] };
+const withCostumes = (costumes: [string, string] | null | undefined) => (costumes ? { costumes } : {});
+
+async function storyFor(db: Db, row: Row, now: Date, refresh = false): Promise<StoryOut> {
   const kept = usable(row.card);
-  if (!due(row, now, refresh)) return { card: kept, at: kept ? placeKept(row.card) : null };
+  if (!due(row, now, refresh)) return { card: kept, at: kept ? placeKept(row.card) : null, ...withCostumes(kept && rolesOf(row) ? costumesKept(row.card) : null) };
   const drafted = await adultModel(db)
     .then((model) => draftOwnStory(model, textOf(row)))
     .catch(() => null);
-  const story: OwnStory | null = drafted ?? (kept ? { card: kept, at: null } : null);
-  await db.query(`update creator_roleplays set card = $2::jsonb, card_at = $3 where id = $1`, [row.id, story ? JSON.stringify({ ...story.card, at: story.at, v: OWN_STORY_VERSION }) : null, now.toISOString()]);
-  return story ?? { card: null, at: null };
+  const story: OwnStory | null = drafted ?? (kept ? { card: kept, at: null, ...withCostumes(rolesOf(row) ? costumesKept(row.card) : null) } : null);
+  await db.query(`update creator_roleplays set card = $2::jsonb, card_at = $3 where id = $1`, [
+    row.id,
+    story ? JSON.stringify({ ...story.card, at: story.at, ...(story.costumes ? { costumes: story.costumes } : {}), v: OWN_STORY_VERSION }) : null,
+    now.toISOString(),
+  ]);
+  return story ? { card: story.card, at: story.at, ...withCostumes(story.costumes) } : { card: null, at: null };
 }
 
 /**
  * The story of one of a person's own roleplays ("u:<id>", only theirs): the card kept and where it's set, else both
  * drafted now, kept and returned. Nothing when the roleplay isn't theirs, or no card could be kept. Never throws.
  */
-export async function ensureOwnStory(db: Db, owner: string, uid: string, now: Date = new Date()): Promise<{ card: SceneCard | null; at: RoleplayPlace | null }> {
+export async function ensureOwnStory(db: Db, owner: string, uid: string, now: Date = new Date()): Promise<StoryOut> {
   try {
     const row = await ownRow(db, owner, uid);
     return row ? await storyFor(db, row, now) : { card: null, at: null };
@@ -387,6 +445,20 @@ export async function ensureOwnStory(db: Db, owner: string, uid: string, now: Da
 export async function keptOwnCard(db: Db, owner: string, uid: string): Promise<SceneCard | null> {
   const row = await ownRow(db, owner, uid);
   return row ? usable(row.card) : null;
+}
+
+/**
+ * One of a person's own roleplays ("u:<id>", only theirs) as a night plays it: what they wrote, with the story card kept
+ * for it and the costumes drafted with that card, when they may still be used. Nothing is drafted here (keptOwnCard).
+ * Null when it isn't theirs, or a check has since turned against what they wrote.
+ */
+export async function keptOwnRoleplay(db: Db, owner: string, uid: string): Promise<Roleplay | null> {
+  const row = await ownRow(db, owner, uid);
+  if (!row) return null;
+  const roles = rolesOf(row);
+  if (checkRoleplay({ title: row.title, premise: row.premise, roles }, row.mode)) return null;
+  const card = usable(row.card);
+  return ownAsRoleplay(uid, { title: row.title, premise: row.premise, roles, category: row.category, card, at: card ? placeKept(row.card) : null, ...withCostumes(card && roles ? costumesKept(row.card) : null) });
 }
 
 /** The story card alone (ensureOwnStory's). */
@@ -463,7 +535,7 @@ export async function ownForScene(db: Db, owner: string, uid: string): Promise<O
   const wrong = checkRoleplay({ title: row.title, premise: row.premise, roles }, row.mode);
   if (wrong) return { ok: false, message: wrong.replace("can't be saved", "can't be played") };
   const card = usable(row.card);
-  return { ok: true, own: { title: row.title, premise: row.premise, roles, category: row.category, card, at: card ? placeKept(row.card) : null } };
+  return { ok: true, own: { title: row.title, premise: row.premise, roles, category: row.category, card, at: card ? placeKept(row.card) : null, ...withCostumes(card && roles ? costumesKept(row.card) : null) } };
 }
 
 /**
@@ -479,6 +551,7 @@ export async function ownRoleplays(db: Db, owner: string): Promise<Roleplay[]> {
     .filter((r) => !checkRoleplay(textOf(r), r.mode))
     .map((r) => {
       const card = usable(r.card);
-      return ownAsRoleplay(`u:${r.id}`, { title: r.title, premise: r.premise, roles: rolesOf(r), category: r.category, card, at: card ? placeKept(r.card) : null });
+      const roles = rolesOf(r);
+      return ownAsRoleplay(`u:${r.id}`, { title: r.title, premise: r.premise, roles, category: r.category, card, at: card ? placeKept(r.card) : null, ...withCostumes(card && roles ? costumesKept(r.card) : null) });
     });
 }

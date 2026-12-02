@@ -896,7 +896,19 @@ export function keyframePrompt(
   place: string | null,
   stage: number,
   withSet: boolean,
-  opts: { explicit?: boolean; clothes?: string; light?: string; custom?: string; extra?: string; dialog?: string; reference?: boolean; steer?: string; older?: string } = {},
+  opts: {
+    explicit?: boolean;
+    clothes?: string;
+    light?: string;
+    custom?: string;
+    extra?: string;
+    dialog?: string;
+    reference?: boolean;
+    steer?: string;
+    older?: string;
+    /** False when the picture's own words set the camera or hide a face (lib/adult/beats.ts setsCamera): "both faces visible" isn't said. */
+    faces?: boolean;
+  } = {},
 ): string {
   const [a, b] = cast;
   // Drawn like a picture they already have (the storyboard's Draw like it): Picture 3 is that picture, for its pose,
@@ -914,7 +926,7 @@ export function keyframePrompt(
   // What they wear: by how far the night had gone, or a picture's chosen outfit (lib/adult/pictures-menu.ts).
   const keep =
     `Keep each of them as in their own picture, the same face, hair, skin tone and body, but not their clothes: ${(opts.clothes ?? clothesAt(stage)).replace(/[.\s]+$/, "")}.${keptDetails(cast)}` +
-    `${opts.reference ? " Take only the pose, the framing and the place from Picture 3: the people in it are the two from Pictures 1 and 2." : withSet ? (opts.light ? " Keep the place and its furniture from Picture 3." : " Keep the place, its furniture and its light from Picture 3.") : ""} Two people only, both faces visible.`;
+    `${opts.reference ? " Take only the pose, the framing and the place from Picture 3: the people in it are the two from Pictures 1 and 2." : withSet ? (opts.light ? " Keep the place and its furniture from Picture 3." : " Keep the place, its furniture and its light from Picture 3.") : ""} Two people only${opts.faces === false ? "." : ", both faces visible."}`;
   // The owner's words on single sections (the Together tab's, "Also — place: …"), on top of what the chips say.
   const extra = opts.extra?.trim() ? ` ${opts.extra.trim()}` : "";
   // What the viewer's ratings of the two of them steer toward (lib/adult/steering.ts), just before the closing words.

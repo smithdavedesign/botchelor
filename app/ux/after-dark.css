@@ -251,6 +251,25 @@ button.ad-capture-item:disabled {
   max-width: 8.5rem;
   margin: 0;
 }
+/* Keep a Direct steer for the rest of the chapter: a small switch beside the select, only while Direct is picked. */
+.ad-theater-steer .ad-steer-keep {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--night-ink);
+  white-space: nowrap;
+}
+.ad-theater-steer .ad-steer-keep input {
+  margin: 0;
+}
+/* The kept steer's and whispers' chips take the bar's full width and cut their text short, not the phone's edge. */
+.ad-theater-bar > .ad-whispers {
+  flex: 1 1 100%;
+  min-width: 0;
+}
 .ad-theater-bar .ad-steer-how {
   background: rgba(36, 26, 58, 0.9);
   color: var(--night-ink);

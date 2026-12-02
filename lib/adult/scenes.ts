@@ -67,9 +67,9 @@ import { pictureNoteKind } from "./picture-notes";
  * bar, a beach: "An awkward double date" named no place the rules knew, so it read as private, 2026-10-25).
  */
 export const isPublicPlace = (label: string | null | undefined, home: "a" | "b" | null = null): boolean => isPublicSet(label, home) || (!home && Boolean(venueSituation(label)));
-import { roleplayById, roleplayLine, roleplayRule, rolesLine, type Roleplay } from "./roleplays";
+import { roleplayById, roleplayLine, roleplayReminder, roleplayRule, rolesLine, type Roleplay } from "./roleplays";
 import { ownPlaceSituation, ownRoleplay, USER_ROLEPLAY } from "../studio/library";
-import { keptOwnCard } from "./own-roleplay-card";
+import { keptOwnRoleplay } from "./own-roleplay-card";
 import { MIN_LINES_PER_STAGE, ROLEPLAY_LINES_PER_STAGE, STAGES } from "./stages";
 import {
   bumpFacts,
@@ -236,7 +236,12 @@ export type AdultScene = {
    * plays (1 or 2; left out, the first). `at` is how many lines the chapter had when it was picked (-1 in a later
    * chapter): its opening is for the lines written right after, and the page never sees it (publicScene).
    */
-  roleplay?: { id: string; swap: boolean; opening?: number; at?: number } | null;
+  roleplay?: { id: string; swap: boolean; opening?: number; at?: number; played?: number } | null;
+  /**
+   * A Direct steer kept for the rest of the chapter (David, 2026-12-01: each steer back to the roleplay held one step):
+   * every step of this chapter is told it still holds, until it's forgotten, replaced or the chapter ends. Null for none.
+   */
+  kept_steer?: KeptSteer | null;
   /**
    * Where the two agreed by text to go (lib/plans.ts), before the night's first line: the night starts there, and Set the
    * scene can't send them elsewhere until it has started (David, 2026-10-25: "if the bots have decided on the date from
@@ -250,8 +255,17 @@ export type AdultScene = {
   beats?: PublicBeat[];
 };
 
-/** What a step was asked: its steer, how strongly, and a whisper sent with it. A redo asks the same again. */
-export type Given = { direction: string | null; steer_mode: SteerMode; whisper: { to: "a" | "b"; text: string } | null };
+/** What a step was asked: its steer, how strongly (and whether it was kept), and a whisper sent with it. A redo asks the same again. */
+export type Given = { direction: string | null; steer_mode: SteerMode; whisper: { to: "a" | "b"; text: string } | null; keep?: boolean };
+
+/** A Direct steer kept for the rest of its chapter: its words, and the chapter it holds for. */
+export type KeptSteer = { text: string; chapter: number };
+/** A stored kept steer, when it's one and holds for `chapter`; null otherwise. */
+export function keptSteerOf(raw: unknown, chapter: number): KeptSteer | null {
+  if (!raw || typeof raw !== "object") return null;
+  const k = raw as { text?: unknown; chapter?: unknown };
+  return typeof k.text === "string" && k.text.trim() && k.chapter === chapter ? { text: k.text.trim(), chapter } : null;
+}
 export type RewindSummary = { depth: number; last: Given | null };
 
 /** A chapter close a step caused, for a rewind to take back: the night it was filed as, the PG notes before it, and the facts it changed. */
@@ -265,7 +279,15 @@ type ChapterUndo = { night_id: string; notes: NoteRow[]; facts: FactsChange };
 export type StepUndo = {
   step_id: string | null;
   given: Given;
-  before: Omit<SceneState, "lines"> & { line_count: number; picture_note: string | null; suggestions: Suggestion[]; whispers: Whispers };
+  before: Omit<SceneState, "lines"> & {
+    line_count: number;
+    picture_note: string | null;
+    suggestions: Suggestion[];
+    whispers: Whispers;
+    /** The kept steer and how many of the roleplay's turns had played, before the step (absent on steps kept before them). */
+    kept_steer?: KeptSteer | null;
+    roleplay_played?: number;
+  };
   bumped: FactUse[];
   chapter_close?: ChapterUndo;
 };
@@ -566,11 +588,12 @@ async function loadScene(db: Db, adminId: string, x: string, y: string): Promise
     await db.query<{
       id: string; lines: SceneLine[]; place: string | null; stage: number; stage_from: number; picture_note: string | null; set_place: string | null; cut_to: string | null;
       chapter: number; recap: string | null; prev_tail: SceneLine[] | null; place_history: PlaceStop[] | null; moves: MoveLog[] | null; suggestions: unknown; whispers: unknown; undo: StepUndo[] | null;
-      intensity: string | null; hard_nos: unknown; framing: string | null; scenario: string | null; roleplay: { id?: unknown; swap?: unknown; chapter?: unknown; opening?: unknown; at?: unknown } | null;
+      intensity: string | null; hard_nos: unknown; framing: string | null; scenario: string | null; roleplay: { id?: unknown; swap?: unknown; chapter?: unknown; opening?: unknown; at?: unknown; played?: unknown } | null;
+      kept_steer: unknown;
       writing_for: number | null;
     }>(
       `select id, lines, place, stage, stage_from, picture_note, set_place, cut_to, chapter, recap, prev_tail, place_history, moves, suggestions, whispers, undo, intensity, hard_nos,
-              framing, scenario, roleplay,
+              framing, scenario, roleplay, kept_steer,
               case when coalesce(writing_beat, writing_since) > now() - make_interval(secs => ${WRITING_STALE_MS / 1000}) then floor(extract(epoch from now() - writing_since))::int end as writing_for
          from adult_scenes where owner_id = $1 and character_a = $2 and character_b = $3`,
       [adminId, a, b],
@@ -619,8 +642,11 @@ async function loadScene(db: Db, adminId: string, x: string, y: string): Promise
             swap: row.roleplay.swap === true,
             ...(row.roleplay.opening === 1 || row.roleplay.opening === 2 ? { opening: row.roleplay.opening } : {}),
             ...(Number(row.roleplay.chapter) < (row.chapter ?? 1) ? { at: -1 } : typeof row.roleplay.at === "number" ? { at: row.roleplay.at } : {}),
+            // How many of its story's turns have played, by the writer's own count (one more a step at most).
+            ...(typeof row.roleplay.played === "number" && row.roleplay.played > 0 ? { played: Math.floor(row.roleplay.played) } : {}),
           }
         : null,
+    kept_steer: keptSteerOf(row.kept_steer, row.chapter ?? 1),
     beats: await chapterBeats(db, row.id, row.chapter ?? 1),
   };
 }
@@ -1065,6 +1091,8 @@ export function sceneMessages(
     /** v2.3: a new chapter carrying on from the last, and a Direct steer's quoted lines. */
     carry?: ChapterCarry | null;
     quotes?: readonly SteerQuote[];
+    /** A Direct steer the viewer kept for the rest of the chapter (not this step's own): it still holds. */
+    keptSteer?: string | null;
   } = { place: "wherever they've just met", stage: 0 },
 ): ChatMessage[] {
   const v2 = (now.promptVersion ?? DEFAULT_PROMPT_VERSION) === "v2";
@@ -1198,6 +1226,10 @@ export function sceneMessages(
   // v2.1's why: a specific memory or sheet detail, never a trait word on its own ("Sable is warm" said nothing, 2026-10-21).
   const trait = (b?.persona.traits[0] ?? "warm").toLowerCase();
   const whispered = whisperLines(now.whispers ?? {}, names);
+  // v2: the roleplay said again in the step's own ask, and the turns of its story counted as they play (roleplayReminder).
+  const rp = v2 ? (now.profile?.roleplay ?? null) : null;
+  const turns = rp?.rp.card?.beats.length ?? 0;
+  const played = Math.max(0, Math.min(turns, rp?.played ?? 0));
   // v2's suggested next moves (lib/adult/director.ts), held to the pace and the place like a line.
   const publicNow = isPublicPlace(where.set ?? where.place, now.homeNow ?? null);
   const suggestionRule =
@@ -1223,10 +1255,18 @@ export function sceneMessages(
           ? ` Lean the scene gently this way, at its own pace (the pace and place rules above still hold; work toward it, don't jump to it): ${direction}. Act it out in their own words; never copy the steer's words into a line or an action.`
           : ` Lean the scene gently this way, at its own pace (the pace and place rules above still hold; work toward it, don't jump to it): ${direction}`
       : " Move the scene forward: something new happens in these lines, nothing they've already done or said.") +
+    // A Direct steer kept for the chapter (David, 2026-12-01): it holds in every step until it's forgotten or replaced.
+    (now.keptSteer
+      ? ` The viewer's kept direction, which holds for the rest of this chapter: ${now.keptSteer.replace(/[.\s]+$/, "")}. These lines stay true to it too, in their own words and actions; never copy its words into a line or an action.`
+      : "") +
+    (rp ? ` ${roleplayReminder(rp.rp, names, rp.swap, played)}` : "") +
     // A whisper to one of them (lib/adult/director.ts): that one's own secret intention, never said aloud.
     (whispered.length ? ` ${whispered.join(" ")}` : "") +
     (avoid.length ? ` Don't lean on these words again: ${avoid.join(", ")}.` : "") +
-    ` Reply with a JSON object: {"lines": [{"who": "a", "action": "...", "text": "...", "why": "...", "memory": null${v2 ? ', "doing": "...", "face": "smile"' : ""}}, {"who": "b", "action": "", "text": "...", "why": "...", "memory": ${v2 ? (cite ? `"${cite}"` : "null") : '"..."'}${v2 ? ', "face": "flirty"' : ""}}], "place": "where they are at the end of these lines", "set": "the place itself in 2 to 4 words, e.g. ${v2 ? "the bedroom" : "his bedroom"}: the same as now unless they agreed to go somewhere", "stage": 1, "explicit": false, "picture": null${v2 ? ', "suggestions": {"mild": "...", "flirty": "...", "spicy": "..."}' : ""}}, where "a" is ${first("a")} and "b" is ${first("b")}, and "stage" is the stage number (1 to ${STAGES.length}) at the end of these lines.` +
+    ` Reply with a JSON object: {"lines": [{"who": "a", "action": "...", "text": "...", "why": "...", "memory": null${v2 ? ', "doing": "...", "face": "smile"' : ""}}, {"who": "b", "action": "", "text": "...", "why": "...", "memory": ${v2 ? (cite ? `"${cite}"` : "null") : '"..."'}${v2 ? ', "face": "flirty"' : ""}}], "place": "where they are at the end of these lines", "set": "the place itself in 2 to 4 words, e.g. ${v2 ? "the bedroom" : "his bedroom"}: the same as now unless they agreed to go somewhere", "stage": 1, "explicit": false, "picture": null${turns ? `, "turn": ${played}` : ""}${v2 ? ', "suggestions": {"mild": "...", "flirty": "...", "spicy": "..."}' : ""}}, where "a" is ${first("a")} and "b" is ${first("b")}, and "stage" is the stage number (1 to ${STAGES.length}) at the end of these lines.` +
+    (turns && played < turns
+      ? ` "turn" is how many of the roleplay story's turns have played by the end of these lines: ${played} as it stands, or ${played + 1} only if these lines clearly play turn ${played + 1}.`
+      : "") +
     (v2
       ? ` On every line, "why" is one short private sentence on why this character says or does this now, naming the specific thing behind it: a memory, a detail from their sheet (their job, a hobby, a tell, a line of their bio), what they want, or what just happened; never a trait word on its own ("${first("b")} is ${trait}" says nothing), and each line's why is its own ("the moment" says nothing either).` +
         // v2.2: Lexi × Dex's climax gave whys like "The climax, the shared moment" (2026-10-22).
@@ -1441,6 +1481,8 @@ export type SceneMeta = {
   stage: number | null;
   set?: string | null;
   suggestions?: Partial<Record<Suggestion["heat"], unknown>>;
+  /** How many of the roleplay story's turns the writer says have played by the end of these lines (asked only with a card). */
+  turn?: number | null;
 };
 
 export function parseSceneMeta(raw: string): SceneMeta {
@@ -1449,7 +1491,7 @@ export function parseSceneMeta(raw: string): SceneMeta {
     // DeepSeek V3.1 sometimes puts underscores round the keys ("_stage", "_place"; seen 2026-10-22): read them as meant,
     // the key as asked for winning when both are there.
     const j = { ...Object.fromEntries(Object.entries(parsed ?? {}).map(([k, v]) => [metaKey(k), v])), ...parsed } as {
-      explicit?: unknown; picture?: { of?: unknown; description?: unknown } | null; place?: unknown; stage?: unknown; set?: unknown; suggestions?: unknown;
+      explicit?: unknown; picture?: { of?: unknown; description?: unknown } | null; place?: unknown; stage?: unknown; set?: unknown; suggestions?: unknown; turn?: unknown;
     };
     const p = j.picture;
     const of = p && (p.of === "a" || p.of === "b" || p.of === "both") ? p.of : null;
@@ -1465,7 +1507,9 @@ export function parseSceneMeta(raw: string): SceneMeta {
     const n = typeof j.stage === "number" ? j.stage : typeof j.stage === "string" && /^\s*\d+(?:\.\d+)?\s*$/.test(j.stage) ? Number(j.stage) : NaN;
     const stage = Number.isFinite(n) && Math.round(n) >= 1 ? Math.min(STAGES.length - 1, Math.round(n) - 1) : null;
     const set = typeof j.set === "string" && j.set.trim() ? cutSetLabel(j.set.trim().replace(/[.!]+$/, "")) : null;
-    return { explicit: j.explicit === true, picture: of && description ? { of, description } : null, place, stage, set, suggestions: suggestionsIn(j) };
+    const t = typeof j.turn === "number" ? j.turn : typeof j.turn === "string" && /^\s*\d+\s*$/.test(j.turn) ? Number(j.turn) : NaN;
+    const turn = Number.isInteger(t) && t >= 0 ? t : null;
+    return { explicit: j.explicit === true, picture: of && description ? { of, description } : null, place, stage, set, suggestions: suggestionsIn(j), ...(turn !== null ? { turn } : {}) };
   } catch {
     return { explicit: false, picture: null, place: null, stage: null, set: null, suggestions: {} };
   }
@@ -1872,6 +1916,8 @@ export type StepInput = {
   limits?: PairLimits;
   /** Their profiles (lib/adult/profile.ts) and tonight's scenario; none when left out. */
   profile?: SceneProfile;
+  /** A Direct steer kept for the rest of the chapter, other than this step's own (already held to the lines and limits). */
+  keptSteer?: string | null;
 };
 
 /** What the prompt knows of their profiles: each one's turn-ons (those the hard nos allow), the framing, tonight's scenario. */
@@ -1880,7 +1926,7 @@ export type SceneProfile = {
   framing: FramingId | null;
   scenario: Scenario | null;
   /** `opening`: which of the card's openings these lines play; only on the first lines after it was picked. */
-  roleplay?: { rp: Roleplay; swap: boolean; opening?: number } | null;
+  roleplay?: { rp: Roleplay; swap: boolean; opening?: number; played?: number } | null;
   /** What one of the owner's own venues is like, when they're at it (lib/studio/library.ts): tonight's situation. */
   situation?: string | null;
 };
@@ -1892,6 +1938,8 @@ export type StepFlags = {
   roleplay?: { id: string; swap: boolean };
   /** The writer sent nothing back and was asked again; and, sent nothing again, who wrote the step instead. */
   empty_text_retry?: boolean;
+  /** The writer's reply ran out of room ("finish_reason: length"): the fallback wrote the step instead. */
+  ran_out?: boolean;
   fell_back_to?: string;
   /** The writer fell back to the fast one because it was rate-limited, out of credit or didn't answer (not just empty): the limit kind (lib/adult/fallback.ts). */
   fell_back_limit?: string;
@@ -2104,6 +2152,7 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
     profile: input.profile,
     carry,
     quotes,
+    keptSteer: input.keptSteer ?? null,
   });
   const usage: Usage[] = [];
   const flags: StepFlags = {
@@ -2120,6 +2169,8 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
   const servedModels: string[] = [];
   const servedHosts: string[] = [];
   const served = (): Served => ({ model: servedModels.join(", ") || null, provider: servedHosts.join(", ") || null });
+  // Why the latest reply ended, when the provider says: "length" is a reply that ran out of room.
+  let finished = null as string | null;
   const options: ModelOptions = {
     temperature,
     maxTokens: SCENE_REPLY_TOKENS + (input.thinkTokens ?? 0),
@@ -2132,6 +2183,7 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
       if (s.model && !servedModels.includes(s.model)) servedModels.push(s.model);
       if (s.provider && !servedHosts.includes(s.provider)) servedHosts.push(s.provider);
     },
+    onFinish: (reason) => void (finished = reason),
   };
   // A copy of one of their own show lines is a repeat too: v2 shows them to match the voice, never to say again. (Checked
   // on its own: in dropRepeats' window the critic would read their signature words as a tic.)
@@ -2220,13 +2272,15 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
       }
       // The steer acted out, never quoted (lib/adult/stage-floor.ts): an action that copies it goes, a line that does is dropped.
       // v2.3: a steer's quoted lines are meant to be said, so only the rest of it is held to that rule.
+      // A kept steer too: acted out in every step it holds for, never said (its quotes were for the step it was sent with).
       const own = withoutSteerCopy(unselfed, copyRule);
-      if (!own) {
+      const ownKept = own && input.keptSteer ? withoutSteerCopy(own.text, input.keptSteer) : own;
+      if (!own || !ownKept) {
         drops.push({ who: l.who, text: l.text, reason: "copied the steer instead of acting it out" });
         continue;
       }
       // A whisper is played, never said aloud (lib/adult/director.ts), by either of them: the same rule as the steer.
-      let played: { text: string } | null = own;
+      let played: { text: string } | null = ownKept;
       for (const w of whispered) played = played && withoutSteerCopy(played.text, w);
       if (!played) {
         flags.whispers_said = (flags.whispers_said ?? 0) + 1;
@@ -2393,6 +2447,9 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
   let model = input.model;
   let modelOptions = options;
   const emptyText = (err: unknown) => err instanceof Error && /returned no text/.test(err.message);
+  // A reply that ran out of room (its thinking and lines past the step's budget, 2026-12-01 on GLM-4.6): asked again, the
+  // same writer runs out the same way, so the step goes straight to the fallback, which has no thinking to make room for.
+  const ranOut = (err: unknown) => err instanceof Error && /finish_reason: length/.test(err.message);
   // input.fallback is set only when the picked writer isn't the fast one (see where this is called), so it's always a
   // different model; one fallback per step and it returns straight away, so there's no risk of looping on it.
   const canFallBack = () => Boolean(input.fallback);
@@ -2419,6 +2476,10 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
         flags.fell_back_limit = limit.kind;
         return toFallback();
       }
+      if (ranOut(err) && canFallBack()) {
+        flags.ran_out = true;
+        return toFallback();
+      }
       if (!emptyText(err)) throw err;
       flags.empty_text_retry = true;
       flags.calls++;
@@ -2439,16 +2500,29 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
     flags.calls++;
     out = guard(await firstReply());
     refusal = refusalOf(out);
+    // Cut off with no lines in what came (a reply that ran out of room mid-JSON): the fallback writes it, not the same
+    // writer again, which would run out the same way.
+    if (!out.written.length && finished === "length" && input.fallback && !flags.fell_back_to) {
+      flags.ran_out = true;
+      out = guard(await toFallback());
+    }
     if (!out.written.length) {
       // v2.4 (Chud × Juniper on prod, 2026-10-23: two Direct steers in about 30 came back with no lines, and the owner had
       // to press again): a reply with no lines in it is asked for once more before the step fails. Still one step: the
       // month's cap counts steps, not calls.
       flags.empty_retry = true;
       flags.calls++;
-      out = guard(await model.complete([messages[0], { role: "user", content: `${messages[1].content}\n\n${EMPTY_REPLY_NOTE}` }], modelOptions));
+      try {
+        out = guard(await model.complete([messages[0], { role: "user", content: `${messages[1].content}\n\n${EMPTY_REPLY_NOTE}` }], modelOptions));
+      } catch (err) {
+        // Asked again, it sent nothing back, ran out of room or was refused (2026-12-01: "finish_reason: length" here failed
+        // the step with a 502): the fallback writes it below, when there is one to.
+        if (!(emptyText(err) || limitOf(err)) || !input.fallback || flags.fell_back_to) throw err;
+        if (ranOut(err)) flags.ran_out = true;
+      }
       // Still no lines (the audit, 2026-10-29: 18 of the week's 28 failed steps, all on GLM-4.6): the fast writer writes
       // the step, as when the writer sends back nothing at all, instead of the owner pressing again.
-      if (!out.written.length && input.fallback && model !== input.fallback.model) {
+      if (!out.written.length && input.fallback && !flags.fell_back_to) {
         flags.fell_back_to = input.fallback.id;
         flags.calls++;
         model = input.fallback.model;
@@ -2486,7 +2560,14 @@ export async function writeSceneStep(input: StepInput): Promise<StepResult> {
       const again: ChatMessage[] = hot
         ? [messages[0], { role: "user", content: `${messages[1].content}\n\n${note}` }]
         : [...messages, { role: "assistant", content: out.raw }, { role: "user", content: note }];
-      out = guard(await model.complete(again, hot ? hotter(modelOptions) : modelOptions));
+      try {
+        out = guard(await model.complete(again, hot ? hotter(modelOptions) : modelOptions));
+      } catch (err) {
+        // Ran out of room, or sent nothing back, asked again: the fallback writes the step rather than it failing.
+        if (!(emptyText(err) || limitOf(err)) || !input.fallback || flags.fell_back_to) throw err;
+        if (ranOut(err)) flags.ran_out = true;
+        out = guard(await toFallback());
+      }
     }
     // v2.3: a Direct steer's quoted line that no kept line said: once more, saying which (the step's one retry, so only
     // when it hasn't had it). The new take is used only when it says more of them; otherwise the first stands, as written.
@@ -2749,14 +2830,12 @@ export function limitRefusal(what: "steer" | "whisper", text: string | null, sce
 
 /**
  * One of the owner's own roleplays as the writer reads it: what they wrote, with the story card kept for it when there
- * is one (lib/adult/own-roleplay-card.ts keptOwnCard), so its wants, turns and tone reach the night as a card of the
+ * is one (lib/adult/own-roleplay-card.ts keptOwnRoleplay), so its wants, turns and tone reach the night as a card of the
  * show's does. Null when it isn't theirs.
  */
 async function ownRoleplayWithCard(db: Db, owner: string, rid: string): Promise<Roleplay | null> {
-  const own = await ownRoleplay(db, owner, rid).catch(soft("after-dark: own roleplay", null));
-  if (!own) return null;
-  const card = await keptOwnCard(db, owner, rid).catch(soft("after-dark: own roleplay card", null));
-  return card ? { ...own, card } : own;
+  const kept = await keptOwnRoleplay(db, owner, rid).catch(soft("after-dark: own roleplay card", null));
+  return kept ?? (await ownRoleplay(db, owner, rid).catch(soft("after-dark: own roleplay", null)));
 }
 
 /**
@@ -2776,7 +2855,12 @@ async function sceneProfile(db: Db, scene: AdultScene, owner: string): Promise<S
     roleplay:
       rp && scene.roleplay
         ? // Its opening is for the first lines written after it was picked (lib/scene-cards.ts): none written since.
-          { rp: rp as Roleplay, swap: scene.roleplay.swap, ...(scene.lines.length <= (scene.roleplay.at ?? 0) ? { opening: scene.roleplay.opening ?? 0 } : {}) }
+          {
+            rp: rp as Roleplay,
+            swap: scene.roleplay.swap,
+            ...(scene.lines.length <= (scene.roleplay.at ?? 0) ? { opening: scene.roleplay.opening ?? 0 } : {}),
+            ...(scene.roleplay.played ? { played: scene.roleplay.played } : {}),
+          }
         : null,
     situation,
   };
@@ -2804,6 +2888,8 @@ export type StepOptions = {
    * storing them (lib/adult/profile.ts) sent with the request (after_dark_write over MCP).
    */
   sessionHardNos?: HardNos | null;
+  /** A Direct steer sent with this step is kept for the rest of the chapter (KeptSteer), replacing one kept before. */
+  keepSteer?: boolean;
 };
 
 /**
@@ -2893,6 +2979,13 @@ async function writeScene(db: Db, adminId: string, x: string, y: string, directi
   if (whisperRefused) return failed(422, whisperRefused, { whisper });
   // The whispers this step plays: the one sent with it (for WHISPER_STEPS steps) and any still running.
   const whispers: Whispers = { ...scene.whispers, ...(whisper ? { [whisper.to]: { text: whisper.text, steps_left: WHISPER_STEPS } } : {}) };
+  // A Direct steer kept for the chapter (David, 2026-12-01): this one, when it's sent to be kept, else the one kept before,
+  // held again to the two lines and the limits as they are now (they can have changed since it was kept). Only the
+  // prompt's reminder: a kept steer never lifts the pace or the public-place rule as a Direct steer does on its own step.
+  const keeping = Boolean(opts.keepSteer && steer && steerMode === "direct");
+  const standing = scene.kept_steer && checkAdultText({ direction: scene.kept_steer.text }).ok && !limitRefusal("steer", scene.kept_steer.text, scene) ? scene.kept_steer : null;
+  const keptAfter: KeptSteer | null = keeping ? { text: steer!, chapter: scene.chapter } : standing;
+  const keptForStep = standing && !keeping && standing.text !== steer ? standing.text : null;
   const ctx = await stepContext(db, adminId, scene.a.id, scene.b.id);
   const { a, b } = ctx;
   // Their own writer (lib/adult/writer.ts): the one they picked, else the default, with room for its thinking.
@@ -2923,6 +3016,7 @@ async function writeScene(db: Db, adminId: string, x: string, y: string, directi
     whispers,
     limits,
     profile,
+    keptSteer: keptForStep,
   });
   // Which model wrote it: what OpenRouter said answered, else the one asked for (lib/adult/steps.ts text_model).
   const text = { model: step.served.model ?? (await adultModelId(db, process.env, { model: writer })), provider: step.served.provider };
@@ -2937,11 +3031,11 @@ async function writeScene(db: Db, adminId: string, x: string, y: string, directi
   const cited = new Set(step.lines.flatMap((l) => l.fact_ids ?? []));
   const undo: StepUndo = {
     step_id: stepId,
-    given: { direction: steer, steer_mode: steerMode, whisper },
+    given: { direction: steer, steer_mode: steerMode, whisper, ...(keeping ? { keep: true } : {}) },
     before: {
       line_count: scene.lines.length, prev_tail: scene.prev_tail, place: scene.place, stage: scene.stage, stage_from: scene.stage_from, set_place: scene.set_place,
       cut_to: scene.cut_to, chapter: scene.chapter, recap: scene.recap, place_history: scene.place_history, moves: scene.moves, picture_note: scene.picture_note,
-      suggestions: scene.suggestions, whispers: scene.whispers,
+      suggestions: scene.suggestions, whispers: scene.whispers, kept_steer: scene.kept_steer ?? null, roleplay_played: scene.roleplay?.played ?? 0,
     },
     bumped: ctx.facts.filter((f) => cited.has(f.id)).map((f) => ({ id: f.id, uses: f.uses, last_used_at: f.last_used_at })),
   };
@@ -2961,9 +3055,23 @@ async function writeScene(db: Db, adminId: string, x: string, y: string, directi
   const nextWhispers = next.whispers ?? {};
   await db.query(
     `update adult_scenes set lines = $2::jsonb, place = $3, stage = $4, stage_from = $5, set_place = $6, cut_to = null, place_history = $7::jsonb, moves = $8::jsonb,
-            suggestions = $9::jsonb, whispers = $10::jsonb, undo = $11::jsonb, updated_at = now() where id = $1`,
-    [scene.id, JSON.stringify(lines), place, stage, stage_from, set_place, JSON.stringify(place_history), JSON.stringify(moves.slice(-40)), JSON.stringify(suggestions), JSON.stringify(nextWhispers), JSON.stringify(stack)],
+            suggestions = $9::jsonb, whispers = $10::jsonb, undo = $11::jsonb, kept_steer = $12::jsonb, updated_at = now() where id = $1`,
+    [
+      scene.id, JSON.stringify(lines), place, stage, stage_from, set_place, JSON.stringify(place_history), JSON.stringify(moves.slice(-40)), JSON.stringify(suggestions), JSON.stringify(nextWhispers),
+      JSON.stringify(stack), keptAfter ? JSON.stringify(keptAfter) : null,
+    ],
   );
+  scene.kept_steer = keptAfter;
+  // The roleplay story's turns, as the writer counts them: one more a step at most, never fewer (sceneMessages "turn").
+  const turns = profile.roleplay?.rp.card?.beats.length ?? 0;
+  const playedBefore = scene.roleplay?.played ?? 0;
+  const playedNow = turns && typeof meta.turn === "number" ? Math.min(turns, Math.max(playedBefore, Math.min(playedBefore + 1, meta.turn))) : playedBefore;
+  if (scene.roleplay && playedNow !== playedBefore) {
+    await db
+      .query(`update adult_scenes set roleplay = jsonb_set(roleplay, '{played}', to_jsonb($2::int)) where id = $1 and roleplay->>'id' = $3`, [scene.id, playedNow, scene.roleplay.id])
+      .catch(soft("after-dark: roleplay turns", undefined));
+    scene.roleplay = { ...scene.roleplay, played: playedNow };
+  }
   // One scene step, whatever the style: narration comes with the subscription (lib/writing-style.ts).
   await countUse(db, adminId, "writes");
   // Pictures of this night at all: never of a character nobody has set up (lib/adult/readiness.ts).
@@ -3054,7 +3162,10 @@ async function writeScene(db: Db, adminId: string, x: string, y: string, directi
   // Not when these lines asked for one of both: that's this moment's picture (2026-10-26: both were drawn, of the same lines).
   const autoPicture = askedBoth ? false : await kickAutoPicture(db, adminId, { id: scene.id, chapter: scene.chapter, place: place ?? ctx.date?.setting ?? null, set_place, stage, lines, home: place_history.at(-1)?.home ?? null }, a, b);
   // `lines`, not next's: a narrated step's carry their prose, into the response and into a chapter filed below.
-  let after: LoadedScene = { ...scene, ...next, lines, suggestions, whispers: nextWhispers, picture_note: note, undo: stack, beats: await chapterBeats(db, scene.id, scene.chapter) };
+  let after: LoadedScene = {
+    ...scene, ...next, lines, suggestions, whispers: nextWhispers, picture_note: note, undo: stack, beats: await chapterBeats(db, scene.id, scene.chapter),
+    kept_steer: scene.kept_steer, roleplay: scene.roleplay,
+  };
   // A full chapter: filed as a saved night, recapped, and the night runs straight on into the next one. What the close
   // changed goes with the step's undo, so a rewind takes it back too.
   if (lines.length >= CHAPTER_LINES) {
@@ -3316,20 +3427,26 @@ export async function rewindScene(db: Db, ownerId: string, x: string, y: string,
   // Only a chapter's close changes the chapter, its recap and the lines carried over: a step that didn't close one leaves
   // them as they are now (a recap edited since stays edited).
   const chapterBack = top.chapter_close ? { chapter: before.chapter, recap: before.recap, prev_tail: before.prev_tail } : { chapter: scene.chapter, recap: scene.recap, prev_tail: scene.prev_tail };
+  // The kept steer and the roleplay's turns as they were before the step (a step kept before them leaves both as they are).
+  const keptBack = "kept_steer" in before ? keptSteerOf(before.kept_steer, chapterBack.chapter) : (scene.kept_steer ?? null);
+  const playedBack = typeof before.roleplay_played === "number" ? before.roleplay_played : (scene.roleplay?.played ?? 0);
+  const roleplayBack = scene.roleplay ? { ...scene.roleplay, ...(playedBack ? { played: playedBack } : { played: undefined }) } : scene.roleplay;
   const restored: LoadedScene = {
     ...scene, lines, ...chapterBack, place: before.place, stage: before.stage, stage_from: before.stage_from, set_place: before.set_place, cut_to: before.cut_to,
     place_history: before.place_history, moves: before.moves, picture_note: before.picture_note, suggestions: [], whispers: storedWhispers(before.whispers), undo,
+    kept_steer: keptBack, roleplay: roleplayBack,
   };
   restored.beats = await chapterBeats(db, scene.id, restored.chapter);
   // The suggestions it had then, held to the limits as they are now.
   restored.suggestions = await heldAgain(db, restored, limitsOf(scene), storedSuggestions(before.suggestions));
   await db.query(
     `update adult_scenes set lines = $2::jsonb, prev_tail = $3::jsonb, place = $4, stage = $5, stage_from = $6, set_place = $7, cut_to = $8, chapter = $9, recap = $10,
-            place_history = $11::jsonb, moves = $12::jsonb, picture_note = $13, suggestions = $14::jsonb, whispers = $15::jsonb, undo = $16::jsonb, updated_at = now() where id = $1`,
+            place_history = $11::jsonb, moves = $12::jsonb, picture_note = $13, suggestions = $14::jsonb, whispers = $15::jsonb, undo = $16::jsonb, kept_steer = $17::jsonb,
+            roleplay = case when roleplay is null then null else jsonb_set(roleplay, '{played}', to_jsonb($18::int)) end, updated_at = now() where id = $1`,
     [
       scene.id, JSON.stringify(lines), JSON.stringify(restored.prev_tail), restored.place, restored.stage, restored.stage_from, restored.set_place, restored.cut_to, restored.chapter,
       restored.recap, JSON.stringify(restored.place_history), JSON.stringify(restored.moves), restored.picture_note, JSON.stringify(restored.suggestions), JSON.stringify(restored.whispers),
-      JSON.stringify(undo),
+      JSON.stringify(undo), keptBack ? JSON.stringify(keptBack) : null, playedBack,
     ],
   );
   return { ok: true, scene: publicScene(restored), given: top.given, rewound: gone.length };
@@ -3351,7 +3468,7 @@ export async function redoScene(db: Db, ownerId: string, x: string, y: string): 
   }
   const back = await rewindScene(db, ownerId, x, y, { forRedo: true });
   if (!back.ok) return back;
-  const r = await continueScene(db, ownerId, x, y, back.given.direction, back.given.steer_mode, { whisper: back.given.whisper, redo: true });
+  const r = await continueScene(db, ownerId, x, y, back.given.direction, back.given.steer_mode, { whisper: back.given.whisper, redo: true, keepSteer: back.given.keep === true });
   return r.ok ? r : { ...r, message: `The step was taken back, but the new take didn't come through: ${r.message}` };
 }
 
@@ -3363,6 +3480,14 @@ export async function forgetWhisper(db: Db, ownerId: string, x: string, y: strin
   delete whispers[who];
   await db.query(`update adult_scenes set whispers = $2::jsonb, updated_at = now() where id = $1`, [scene.id, JSON.stringify(whispers)]);
   return publicScene({ ...scene, whispers });
+}
+
+/** Lets go of the Direct steer kept for the chapter (KeptSteer): the next steps are steered by whatever's sent with them. */
+export async function forgetSteer(db: Db, ownerId: string, x: string, y: string): Promise<AdultScene | null> {
+  const scene = await loadScene(db, ownerId, x, y);
+  if (!scene) return null;
+  await db.query(`update adult_scenes set kept_steer = null, updated_at = now() where id = $1`, [scene.id]);
+  return publicScene({ ...scene, kept_steer: null });
 }
 
 /**
@@ -3492,7 +3617,8 @@ export async function setRoleplay(db: Db, ownerId: string, x: string, y: string,
   const now = scene.roleplay;
   const running = Boolean(pick && now && now.id === pick.id && now.swap === (pick.swap === true) && (now.opening ?? 0) === (opening ?? 0));
   const at = running ? (now?.at ?? 0) : scene.lines.length;
-  const value = pick && known ? { id: pick.id, swap: pick.swap === true, ...(opening ? { opening } : {}), at } : null;
+  // The same one still running keeps how many of its story's turns have played; a new one starts its story over.
+  const value = pick && known ? { id: pick.id, swap: pick.swap === true, ...(opening ? { opening } : {}), at, ...(running && now?.played ? { played: now.played } : {}) } : null;
   await db.query(`update adult_scenes set roleplay = $2::jsonb, updated_at = now() where id = $1`, [scene.id, value ? JSON.stringify({ ...value, chapter: scene.chapter }) : null]);
   return publicScene({ ...scene, roleplay: value });
 }
@@ -3711,7 +3837,7 @@ export async function resetScene(db: Db, adminId: string, x: string, y: string):
   }
   await db.query(
     `update adult_scenes set lines = '[]'::jsonb, place = null, stage = 0, stage_from = 0, picture_note = null, set_place = null, cut_to = null, chapter = 1, recap = null, prev_tail = '[]'::jsonb, place_history = '[]'::jsonb, moves = '[]'::jsonb,
-            suggestions = '[]'::jsonb, whispers = '{}'::jsonb, undo = '[]'::jsonb, scenario = null, roleplay = null, auto_pictures = '[]'::jsonb, outfits = null, updated_at = now() where owner_id = $1 and character_a = $2 and character_b = $3`,
+            suggestions = '[]'::jsonb, whispers = '{}'::jsonb, undo = '[]'::jsonb, scenario = null, roleplay = null, auto_pictures = '[]'::jsonb, outfits = null, kept_steer = null, updated_at = now() where owner_id = $1 and character_a = $2 and character_b = $3`,
     [adminId, ...pair],
   );
 }

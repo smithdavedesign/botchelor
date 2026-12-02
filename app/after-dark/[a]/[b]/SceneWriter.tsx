@@ -273,6 +273,9 @@ export default function SceneWriter({
   const [steerMode, setSteerMode] = useState<"nudge" | "direct">("nudge");
   // Or the words go to one of them only, as a whisper (lib/adult/director.ts): their secret, not the other's.
   const [whisperTo, setWhisperTo] = useState<"a" | "b" | null>(null);
+  // A Direct steer kept for the rest of the chapter, not just the next lines (lib/adult/scenes.ts KeptSteer): asked
+  // per steer, so it's off again once one has gone.
+  const [keepSteer, setKeepSteer] = useState(false);
   const [nightList, setNightList] = useState(nights);
   const [watching, setWatching] = useState<AdultNight | null>(null);
   const [scene, setScene] = useState(initial);
@@ -662,7 +665,7 @@ export default function SceneWriter({
     if (missed) setUnfollowed(missed);
     else if (steered) parts.unshift(steerEcho(steered.text, steered.mode, true));
     if (body.whisper) parts.push(`🤫 Whispered to ${nameOf((body.whisper as { to: "a" | "b" }).to)}: it shapes this step and the next.`);
-    const stop = autoplay && !body.reset && body.set_scene === undefined && body.roleplay === undefined && !body.forget_whisper && !body.scenario ? autoplayStop(scene, next, Number(res.data.added ?? 0)) : null;
+    const stop = autoplay && !body.reset && body.set_scene === undefined && body.roleplay === undefined && !body.forget_whisper && !body.forget_steer && !body.scenario ? autoplayStop(scene, next, Number(res.data.added ?? 0)) : null;
     if (stop) {
       setAutoplay(false);
       parts.push(stop);
@@ -702,7 +705,11 @@ export default function SceneWriter({
 
 
   /** The theater's Next: a steer, a whisper to one of them, or just the next lines. Whether it went through. */
-  const write = (words: string) => send(!words ? {} : whisperTo ? { whisper: { to: whisperTo, text: words } } : { direction: words, steer_mode: steerMode });
+  const write = (words: string) => {
+    const keep = Boolean(words) && !whisperTo && steerMode === "direct" && keepSteer;
+    if (keep) setKeepSteer(false);
+    return send(!words ? {} : whisperTo ? { whisper: { to: whisperTo, text: words } } : { direction: words, steer_mode: steerMode, ...(keep ? { keep_steer: true } : {}) });
+  };
   const other = (who: "a" | "b") => (who === "a" ? "b" : "a");
   const lastAsked = scene.rewind?.last;
   const redoTitle = lastAsked
@@ -719,9 +726,18 @@ export default function SceneWriter({
     return own ? mediaUrl(own.id) : null;
   };
   const cast = characters.map((c) => ({ ...c, photo: textOnly ? null : photoOf(c.id) })) as [CharacterRef, CharacterRef];
+  const kept = scene.kept_steer?.text ?? null;
   const whisperChips =
-    whispers.length > 0 ? (
+    whispers.length > 0 || kept ? (
       <p className="ad-whispers">
+        {kept && (
+          <span className="ad-whisper-chip" title="A Direct steer kept for the rest of this chapter: every step keeps to it until you let it go.">
+            <span className="ad-whisper-who">📌 Kept:</span> <q>{kept}</q>
+            <button type="button" className="ad-whisper-forget" aria-label="Let go of the kept steer" disabled={busy} onClick={() => void send({ forget_steer: true })}>
+              ×
+            </button>
+          </span>
+        )}
         {whispers.map((who) => (
           <span
             key={who}
@@ -850,6 +866,8 @@ export default function SceneWriter({
             steerDraft={steerDraft}
             steerMode={steerMode}
             onSteerMode={setSteerMode}
+            keepSteer={keepSteer}
+            onKeepSteer={setKeepSteer}
             whisperTo={whisperTo}
             onWhisperTo={setWhisperTo}
             whispers={whisperChips}

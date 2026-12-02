@@ -38,13 +38,13 @@ afterEach(() => {
 
 const [CAST_A, CAST_B] = [HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id].sort();
 const LINES = JSON.stringify({ lines: [{ who: "a", text: "*leans on the rail* The tide's turning." }, { who: "b", text: "*grins* So are you." }] });
-/** A writer that sends back nothing `empties` times, then lines. */
-function writer(empties: number) {
+/** A writer that sends back nothing `empties` times (saying why, when `why` is given), then lines. */
+function writer(empties: number, why = "") {
   let n = 0;
   setAdultModelForTests({
     complete: async (m: ChatMessage[]) => {
       if (/running recap|factual memory|what a private night left behind/.test(m[0].content)) return "{}";
-      if (n++ < empties) throw new ModelError("model returned no text (finish_reason: length)");
+      if (n++ < empties) throw new ModelError(`model returned no text${why}`);
       return LINES;
     },
   } as never);
@@ -85,7 +85,60 @@ describe("a writer that sends back nothing", () => {
     writer(3);
     const res = await step();
     expect(res.status).toBe(502);
-    expect((await res.json()).message).toMatch(/no text \(finish_reason: length\)/);
+    expect((await res.json()).message).toMatch(/no text/);
+  });
+
+  // 2026-12-01: GLM-4.6's steps ran out of room ("finish_reason: length"), were asked again, ran out again, and failed 502.
+  it("one that ran out of room goes straight to the fallback, not asked again", async () => {
+    writer(1, " (finish_reason: length)");
+    const res = await step();
+    expect(res.status).toBe(200);
+    expect((await res.json()).scene.lines).toHaveLength(2);
+    const flags = await lastFlags();
+    expect(flags).toMatchObject({ ran_out: true, fell_back_to: FALLBACK_WRITER, calls: 2 });
+    expect(flags.empty_text_retry).toBeUndefined();
+  });
+
+  it("cut off mid-reply, with text but no lines: the fallback writes it", async () => {
+    let n = 0;
+    setAdultModelForTests({
+      complete: async (m: ChatMessage[], o?: { onFinish?: (r: string | null) => void }) => {
+        if (/running recap|factual memory|what a private night left behind/.test(m[0].content)) return "{}";
+        if (n++ === 0) {
+          o?.onFinish?.("length");
+          return '{"lines": [{"who": "a", "text": "*leans on';
+        }
+        o?.onFinish?.("stop");
+        return LINES;
+      },
+    } as never);
+    const res = await step();
+    expect(res.status).toBe(200);
+    expect(await lastFlags()).toMatchObject({ ran_out: true, fell_back_to: FALLBACK_WRITER });
+  });
+
+  it("an empty reply asked again that runs out of room: the fallback writes it, not a 502", async () => {
+    let n = 0;
+    setAdultModelForTests({
+      complete: async (m: ChatMessage[]) => {
+        if (/running recap|factual memory|what a private night left behind/.test(m[0].content)) return "{}";
+        n++;
+        if (n === 1) return JSON.stringify({ lines: [] });
+        if (n === 2) throw new ModelError("model returned no text (finish_reason: length)");
+        return LINES;
+      },
+    } as never);
+    const res = await step();
+    expect(res.status).toBe(200);
+    expect(await lastFlags()).toMatchObject({ empty_retry: true, ran_out: true, fell_back_to: FALLBACK_WRITER });
+  });
+
+  it("the model client says when a reply with text ran out of room", async () => {
+    const fetchImpl = (async () => Response.json({ choices: [{ message: { content: "{\"lines\": [" }, finish_reason: "length" }] })) as typeof fetch;
+    const m = openAICompatibleModel({ baseUrl: "https://llm.example/v1", apiKey: "placeholder", model: "z-ai/glm-4.6", fetchImpl });
+    let finish: string | null = "unset";
+    await m.complete([{ role: "user", content: "hi" }], { onFinish: (r) => void (finish = r) });
+    expect(finish).toBe("length");
   });
 
   it("the error says why there was no text", async () => {

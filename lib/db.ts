@@ -3764,6 +3764,10 @@ end $$;
 alter table adult_scenes add column if not exists outfits jsonb;
 alter table adult_nights add column if not exists outfits jsonb;
 
+-- A Direct steer kept for the rest of its chapter (David, 2026-12-01: four steers back to the roleplay's premise, each
+-- lasting one step): { text, chapter }, read only while the scene is on that chapter (lib/adult/scenes.ts keptSteerOf).
+alter table adult_scenes add column if not exists kept_steer jsonb;
+
 -- What ensureSchema last applied: a hash of this SQL and the house cast (ensureSchemaCurrent), so a cold start
 -- whose schema is already in place skips the whole thing.
 create table if not exists schema_meta (

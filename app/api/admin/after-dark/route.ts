@@ -10,6 +10,7 @@ import { SCENARIOS } from "@/lib/adult/scenarios";
 import {
   continueScene,
   editMemory,
+  forgetSteer,
   forgetWhisper,
   listNights,
   memoryView,
@@ -64,6 +65,9 @@ const Input = z.object({
   redo: z.literal(true).optional(),
   whisper: z.object({ to: z.enum(["a", "b"]), text: z.string().min(1).max(WHISPER_MAX) }).optional(),
   forget_whisper: z.enum(["a", "b"]).optional(),
+  // A Direct steer kept for the rest of the chapter (sent with it), or the kept one let go (lib/adult/scenes.ts KeptSteer).
+  keep_steer: z.literal(true).optional(),
+  forget_steer: z.literal(true).optional(),
   // The viewer's limits for the pair (lib/adult/limits.ts): the intensity and the hard nos.
   limits: z
     .object({
@@ -275,12 +279,16 @@ const act = crisisAware(surface, ownWords, handle(async (req: Request) => {
     const scene = await forgetWhisper(db, admin, input.a, input.b, input.forget_whisper);
     return scene ? json({ scene }) : hidden();
   }
+  if (input.forget_steer) {
+    const scene = await forgetSteer(db, admin, input.a, input.b);
+    return scene ? json({ scene }) : hidden();
+  }
   // A step that starts a chapter pays for it (a redo rewrites a step already paid for).
   const pay = input.redo ? { paid: 0 } : await payChapter(db, admin, input.a, input.b);
   if (pay instanceof Response) return pay;
   const r = input.redo
     ? await redoScene(db, admin, input.a, input.b)
-    : await continueScene(db, admin, input.a, input.b, input.direction ?? null, input.steer_mode ?? "nudge", { whisper: input.whisper ?? null });
+    : await continueScene(db, admin, input.a, input.b, input.direction ?? null, input.steer_mode ?? "nudge", { whisper: input.whisper ?? null, keepSteer: input.keep_steer === true });
   if (!r.ok && pay.paid) await refundAdTokens(db, admin, pay.paid);
   if (!r.ok) return json({ error: "not_continued", message: r.message }, r.status);
   return json({

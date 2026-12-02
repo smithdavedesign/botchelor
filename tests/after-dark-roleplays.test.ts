@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET, POST } from "@/app/api/admin/after-dark/route";
 import { setAdultModelForTests } from "@/lib/adult/mode";
 import { FRAMINGS, profileLines, TURN_ONS, turnOnsFor } from "@/lib/adult/profile";
-import { ROLEPLAYS, roleplayLine } from "@/lib/adult/roleplays";
+import { ROLEPLAYS, roleplayLine, roleplayObstacle, roleplayReminder, type Roleplay } from "@/lib/adult/roleplays";
 import { SET_SCENE_MAX } from "@/lib/adult/scenes";
 import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -196,5 +196,38 @@ describe("roleplays for a chapter", () => {
     expect(wrote(from)).toContain("Tonight's roleplay, chosen by the viewer: Exes, one more night. Rafe and Juniper broke up years ago.");
     expect(wrote(from)).toContain("- What Rafe wants: Rafe wants to know whether the pull is nostalgia or still real");
     expect(wrote(from)).not.toContain("How it opens");
+  });
+});
+
+// 2026-12-01: each step's own ask says the roleplay again, and a premise's obstacle holds until a turn resolves it.
+describe("the roleplay said again each step", () => {
+  const OWN: Roleplay = {
+    id: "u:test",
+    title: "Hard to impress",
+    icon: "✨",
+    category: "romance",
+    premise: "{a} plays hard to get all evening at the gallery, and {b} keeps trying.",
+    roles: ["the critic", "the painter"],
+  };
+  it("finds what's in the way in a premise, and in none of the show's own", () => {
+    expect(roleplayObstacle(OWN)).toBe("plays hard to get");
+    expect(roleplayObstacle({ premise: "{a} ignores {b} until the last train leaves.", card: undefined })).toBe("ignores {b} until the last train leaves");
+    expect(roleplayObstacle({ premise: "{a} and {b} share a cab home.", card: undefined })).toBeNull();
+    for (const rp of ROLEPLAYS) expect(roleplayObstacle(rp), rp.id).toBeNull();
+  });
+  it("names who plays whom, and the obstacle with their names in; with no card, no wants or turns", () => {
+    const line = roleplayReminder(OWN, { a: "Ada Byrne", b: "Ben Cole" }, false, 0);
+    expect(line).toBe(
+      'Still the roleplay: Hard to impress (Ada plays the critic, Ben the painter). What\'s in the way (the premise: "plays hard to get") holds in every line until a turn of the story resolves it, in character; it doesn\'t melt because the other one asks nicely or the moment warms up.',
+    );
+    expect(roleplayReminder(OWN, { a: "Ada Byrne", b: "Ben Cole" }, true, 0)).toContain("(Ben plays the critic, Ada the painter)");
+  });
+  it("with a card, each one's want and the next turn that hasn't played; none left, it says so", () => {
+    const rp = ROLEPLAYS.find((r) => r.card && r.card.beats.length >= 3)!;
+    const names = { a: "Ada Byrne", b: "Ben Cole" };
+    expect(roleplayReminder(rp, names, false, 0)).toContain(`(turn 1 of ${rp.card!.beats.length})`);
+    expect(roleplayReminder(rp, names, false, 1)).toContain(`(turn 2 of ${rp.card!.beats.length})`);
+    expect(roleplayReminder(rp, names, false, 99)).toContain("Every turn of its story has played");
+    expect(roleplayReminder(rp, names, false, 0)).not.toMatch(/\{[ab]\}/);
   });
 });

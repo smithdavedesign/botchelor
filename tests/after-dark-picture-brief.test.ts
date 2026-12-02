@@ -117,7 +117,9 @@ describe("a scene picture's brief", () => {
     // Sent with their names out: the costume, the place, the moment, still dressed.
     expect(p.prompt).toMatch(/not their clothes: the woman in a red superhero cape and a gold mask over her jeans; the man in a matching blue cape, both still dressed/);
     expect(p.prompt).toContain("The place: her living room, a sofa and a lamp");
-    expect(p.prompt).toContain("What is happening: the woman steps in close to the man");
+    // The brief's own words for the moment lead the still (beatFrame), not the act's stock pose.
+    expect(p.prompt).toContain("The woman steps in close to the man");
+    expect(p.prompt).not.toContain("What is happening:");
     expect(p.prompt).not.toMatch(/\bLexi\b|\bRafe\b/);
     // It read the whole chapter up to the moment, the costume included, and was told which line is the moment.
     const said = asked[0].map((m) => m.content).join("\n");
