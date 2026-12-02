@@ -871,6 +871,10 @@
 .line {
   margin-bottom: var(--space-8);
 }
+/* How a character remembers (app/MemoryMap.tsx): the map takes the page's width, its words stay a reading column. */
+.memory {
+  margin-bottom: var(--space-8);
+}
 .lineSteps {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

@@ -10,6 +10,7 @@ import { siteUrl } from "@/lib/site";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
+import MemoryMap from "@/app/MemoryMap";
 import NewsletterInline from "@/app/NewsletterInline";
 import Episodes from "./Episodes";
 import TimeMachine from "./TimeMachine";
@@ -208,6 +209,22 @@ export default async function MakingOfPage() {
             // i18n-ok: the repository's address
             repo: <a href={REPO_URL}>github.com/smithdavedesign/botchelor</a>,
             who: <Link href="/about">{t("who builds it")}</Link>,
+          })}
+        </p>
+      </section>
+
+      <section className={s.memory} aria-labelledby="memory">
+        <p className={s.sectionKicker}>{t("How a character remembers")}</p>
+        <h2 id="memory">{t("One memory, with a wall down the middle.")}</h2>
+        <p className={s.sectionLede}>
+          {t(
+            "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.",
+          )}
+        </p>
+        <MemoryMap t={t} id="making-of-memory" />
+        <p className={s.lineNote}>
+          {fillNodes(t("What's kept, and for how long, is in the {privacy}."), {
+            privacy: <Link href="/privacy#after-dark-data">{t("privacy notice")}</Link>,
           })}
         </p>
       </section>

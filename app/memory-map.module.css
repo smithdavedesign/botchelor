@@ -1,0 +1,141 @@
+/*
+ * The memory map (app/MemoryMap.tsx): an inline SVG in the page's own colours, light and dark alike. On a phone the
+ * drawing keeps its size and scrolls sideways inside its box; the three crossings are said in words under it. The
+ * drawing's text sizes are SVG attributes in its own units (13 and 15 of 960 wide), scaled with it, not the type scale.
+ */
+.figure {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.keyPlace,
+.keyStore {
+  display: inline-block;
+  width: 18px;
+  height: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  background: var(--card);
+}
+.keyStore {
+  border-style: dashed;
+  background: transparent;
+}
+.keyCross {
+  display: inline-block;
+  width: 26px;
+  border-top: 2px solid var(--accent-text);
+}
+.swipeHint {
+  display: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+/* Under the map's own width it scrolls inside its box: say that After Dark's half is a swipe away. */
+@media (max-width: 720px) {
+  .swipeHint {
+    display: block;
+  }
+}
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  -webkit-overflow-scrolling: touch;
+}
+.map {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+.zoneShow {
+  fill: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+.zoneAdult {
+  fill: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.wall {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
+}
+.zoneLabel {
+  fill: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.place rect {
+  fill: var(--card);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.store rect {
+  fill: var(--paper);
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-dasharray: 5 3;
+}
+.straddle rect {
+  fill: var(--card);
+  stroke: var(--accent-text);
+  stroke-width: 2;
+}
+.title {
+  fill: currentColor;
+  font-weight: 600;
+}
+.edge,
+.edgeCross {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.edgeCross {
+  stroke: var(--accent-text);
+  stroke-width: 2;
+}
+.label,
+.labelCross {
+  fill: var(--muted);
+}
+.labelCross {
+  fill: var(--accent-text);
+  font-weight: 600;
+}
+.markN path {
+  fill: currentColor;
+}
+.markC path {
+  fill: var(--accent-text);
+}
+.caption {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.crossings {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  max-width: 72ch;
+}
+.crossings strong {
+  color: var(--ink);
+}
