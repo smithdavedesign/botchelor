@@ -17,7 +17,7 @@ import { placeParts, type PlaceId } from "./venues";
  * v5 (PRD styles-and-storylines phase 3): the house look, every house character redrawn in 2.5D from their own portrait
  * (look A of the pilot, drawn free on the Workers AI Worker, David's pick). Before it, v3 for most and v4 for three.
  */
-const PORTRAIT_VERSION = "v5";
+export const PORTRAIT_VERSION = "v5";
 const BACKDROP_VERSION = "v2";
 
 export { HOUSE_PORTRAIT_IDS } from "./house-portrait-ids";

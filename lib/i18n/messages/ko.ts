@@ -2666,7 +2666,11 @@ const catalog: Catalog = {
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "모든 캐릭터는 자신의 삶에 대한 기억을 하나만 가집니다. 한쪽에는 전체관람가 쇼, 다른 쪽에는 After Dark가 있고, 그 사이를 오가는 것은 세 가지뿐입니다. 12월 1일 한 에이전트가 코드를 바탕으로 이 지도를 그려 점검했고, 한 사람의 밤이 다른 사람의 밤에 영향을 줄 수 있는 곳 두 군데를 찾아 그날 밤 네 개의 풀 리퀘스트로 모두 막았습니다.",
     "What's kept, and for how long, is in the {privacy}.": "무엇을 얼마나 오래 보관하는지는 {privacy}에 있습니다.",
     "privacy notice": "개인정보 처리방침",
-    "Swipe the map sideways to see After Dark →": "지도를 옆으로 밀면 After Dark가 보입니다 →"
+    "Swipe the map sideways to see After Dark →": "지도를 옆으로 밀면 After Dark가 보입니다 →",
+    "{name}'s dates.": "{name}의 데이트.",
+    "Every date": "모든 데이트",
+    "Every date.": "모든 데이트.",
+    "Only {name}'s dates": "{name}의 데이트만"
   }
 };
 

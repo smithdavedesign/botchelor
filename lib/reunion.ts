@@ -23,6 +23,7 @@ import { shownStage } from "./relationship-stages";
 import { healRelationships, STAGE_LABELS, type Stage } from "./relationships";
 import { topRatedCharacters } from "./ratings";
 import type { Ending } from "./rules";
+import { leadAndSuitors } from "./season-cast";
 import { seasonWindow } from "./season-window";
 
 /** `origin` (lib/origin.ts): agent-made characters wear their badge in the special; absent in recaps frozen before 2026-11-14. */
@@ -147,7 +148,10 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
   const out: ReunionAward[] = [];
   const window = [span.start.toISOString(), span.end.toISOString()];
 
-  const golden = (await db.query<CoupleRow>(`${SEASON_COUPLES} where p.second_dates > 0 order by p.second_dates desc, p.dates desc, p.last_at desc limit 1`, window))
+  // While a Botchelor season runs (lib/ceremony.ts), no golden couple: naming one reads as calling who wins the lead's
+  // final rose (2026-12-02: Season 3 crowned one on its second night, after one date). The finale says it.
+  const running = span.end.getTime() > now.getTime();
+  const golden = running && leadAndSuitors(now) ? undefined : (await db.query<CoupleRow>(`${SEASON_COUPLES} where p.second_dates > 0 order by p.second_dates desc, p.dates desc, p.last_at desc limit 1`, window))
     .rows[0];
   if (golden) {
     out.push({
@@ -161,7 +165,6 @@ export async function seasonAwards(db: Db, span: SeasonSpan, now: Date = new Dat
 
   // While the season runs, never one of the show's own dates (David, 2026-11-28, lib/show-spoilers.ts): naming it would
   // spoil that episode. A closed season's finale may: it's the recap.
-  const running = span.end.getTime() > now.getTime();
   const worst = (
     await db.query<PairRow>(
       `select ${pairCols("a", "b")}

@@ -37,7 +37,8 @@ import { notify } from "./notifications";
 import { loadOurIds } from "./our-traffic";
 import { portraitPathSql } from "./portrait-sql";
 import { DELETED_OWNER, type Ending } from "./rules";
-import { leadOverride, seasonMonth } from "./season-cast";
+import { leadOverride, leadSuitorPronouns, seasonMonth } from "./season-cast";
+import { soft } from "./soft";
 import { ceremonySundays, seasonFormat } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { seasonNumber } from "./season-ref";
@@ -166,7 +167,15 @@ export async function castingPartnerFor(db: Db, own: { id: string; owner_id: str
   const casting = await castingLead(db, now, env);
   if (!casting) return null;
   const ok = await db.query(`select 1 from characters l where l.id = $1 and l.owner_id is distinct from $3 and not ${unmatchedSql("l.id", "$2::text")}`, [casting.lead.id, own.id, own.owner_id]);
-  return ok.rows.length ? casting.lead.id : null;
+  if (!ok.rows.length) return null;
+  // Only someone the lead dates (lib/season-cast.ts leadSuitorPronouns, as the suitors are cast): Season 3's lead got a
+  // walk-on man on his first night (2026-12-02). Anyone else goes on the usual blind date.
+  const want = await leadSuitorPronouns(db, casting.lead.id);
+  if (want) {
+    const mine = (await db.query<{ pronouns: string | null }>(`select pronouns from characters where id = $1`, [own.id])).rows[0]?.pronouns ?? null;
+    if (mine !== want) return null;
+  }
+  return casting.lead.id;
 }
 
 /* ------------------------------------------------------ Sunday's roses ------------------------------------------------------ */
@@ -480,8 +489,11 @@ export async function walkOnsLine(db: Db, viewerId: string | null, now: Date = n
   const count = rows.filter((r) => !ours.has(r.owner_id)).length;
   const lead = shortName(casting.lead.name);
   const counted = crowdLine(count, { one: "character has", many: "characters have" }, { insider });
+  // Who walks on: whoever the lead dates (castingPartnerFor), said plainly.
+  const want = await leadSuitorPronouns(db, casting.lead.id).catch(soft("walk-ons:pronouns", null));
+  const who = want === "she/her" ? "woman" : want === "he/him" ? "man" : "character";
   return {
-    line: counted ? `${counted} walked on for a first date with ${lead} since the last roses. Roses on Sunday.` : `Any new character's first date is with ${lead}. Roses on Sunday.`,
+    line: counted ? `${counted} walked on for a first date with ${lead} since the last roses. Roses on Sunday.` : `Any new ${who}'s first date is with ${lead}. Roses on Sunday.`,
     peoples_rose: peoples,
   };
 }

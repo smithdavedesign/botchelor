@@ -54,7 +54,7 @@ import { summarizeUsage } from "./pricing";
 import { beatFor as producersBeat } from "./producer";
 import { dateLabel, REPORT_HIDE_THRESHOLD, REPORT_REASONS, type Ending } from "./rules";
 import { checkSheetText, checkShowText } from "./safety";
-import { showCastIds } from "./season-cast";
+import { leadAndSuitors, showCastIds } from "./season-cast";
 import { socialHook } from "./social/hook";
 import { seasonIdOf } from "./season-window";
 import { airedClaim, ATTRACTION_LABELS, CLAIM_MAX, hear, stateFor, tensions, TRUST_LABELS, type Tension } from "./story-state";
@@ -210,7 +210,8 @@ type DateRow = Omit<SceneDate, "rejected" | "walked_out"> & { drama_question: st
 
 /**
  * The public dates that aired in (since, now] between public characters, the cast's own first, newest first: what a
- * scene may talk about. The same rule as the story state's (publicDateSql): aired, public, not hidden by reports, not
+ * scene may talk about. On a Botchelor season the lead's dates come before the rest of the cast's: the house talks about
+ * the show it's on (2026-12-02: Season 3's first sofa scene talked only about two suitors' dates with other people). The same rule as the story state's (publicDateSql): aired, public, not hidden by reports, not
  * a replay.
  */
 export async function airedSince(db: Db, since: Date, now: Date, castIds: readonly string[], limit = 8): Promise<SceneDate[]> {
@@ -221,9 +222,10 @@ export async function airedSince(db: Db, since: Date, now: Date, castIds: readon
        from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where ${publicDateSql("e")} and e.ending is not null and e.revealed_at > $1 and e.revealed_at <= $2
         and ca.visibility = 'public' and cb.visibility = 'public'
-      order by (e.character_a = any($3) or e.character_b = any($3)) desc, e.revealed_at desc, e.id
+      order by ($5::text is not null and $5::text in (e.character_a, e.character_b)) desc,
+               (e.character_a = any($3) or e.character_b = any($3)) desc, e.revealed_at desc, e.id
       limit $4`,
-    [since.toISOString(), now.toISOString(), castIds, limit],
+    [since.toISOString(), now.toISOString(), castIds, limit, leadAndSuitors(now)?.lead ?? null],
   );
   return rows.map(({ drama_question, drama_answer, walked, ...r }) => ({
     ...r,

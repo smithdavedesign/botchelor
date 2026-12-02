@@ -2666,7 +2666,11 @@ const catalog: Catalog = {
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "Cada personagem guarda uma só memória da sua vida: o show PG de um lado, o After Dark do outro, e só três coisas passam entre eles. Em 1º de dezembro, um agente desenhou este mapa a partir do código para conferi-lo, encontrou dois pontos em que a noite de uma pessoa podia influenciar a de outra e fechou os dois em quatro pull requests na mesma noite.",
     "What's kept, and for how long, is in the {privacy}.": "O que é guardado, e por quanto tempo, está no {privacy}.",
     "privacy notice": "aviso de privacidade",
-    "Swipe the map sideways to see After Dark →": "Deslize o mapa para o lado para ver o After Dark →"
+    "Swipe the map sideways to see After Dark →": "Deslize o mapa para o lado para ver o After Dark →",
+    "{name}'s dates.": "Os encontros de {name}.",
+    "Every date": "Todos os encontros",
+    "Every date.": "Todos os encontros.",
+    "Only {name}'s dates": "Só os encontros de {name}"
   }
 };
 

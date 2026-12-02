@@ -55,7 +55,7 @@ describe("Watch stays short", () => {
   });
 
   it("keeps the latest episodes paged and crawlable", () => {
-    expect(page).toContain("<Pager page={page} pages={latest.pages} label={t(\"Latest episodes pages\")} href={(n) => `${pagePath(n)}#latest`}");
+    expect(page).toContain("<Pager page={page} pages={latest.pages} label={t(\"Latest episodes pages\")} href={(n) => `${listPath(n)}#latest`}");
   });
 });
 

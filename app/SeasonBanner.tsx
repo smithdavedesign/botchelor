@@ -34,7 +34,9 @@ export default function SeasonBanner({
   href?: string;
   next?: string | null;
 }) {
-  const closed = seasonBanner(now);
+  // A lead format's first week opens on its own lead, not on last month's recap (2026-12-02, Season 3: "Season 2 is
+  // over" sat over Teo's season all week). The recap stays on /seasons and the season's page.
+  const closed = def?.lead ? null : seasonBanner(now);
   if (closed) {
     return (
       <IntentLink href={closed.path} className="season-banner">

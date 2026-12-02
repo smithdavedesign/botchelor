@@ -23,7 +23,7 @@ import { track, trackDateQuality } from "./analytics";
 import { trackEpisodeCostKept, trackKept } from "./ops-log";
 import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
-import { firstPickOn, showCastIds, suitorInTurn } from "./season-cast";
+import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
 import { portraitPathSql } from "./assets";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
@@ -44,7 +44,7 @@ import { recordSlips } from "./cast-secrets";
 import { DEFAULT_FORMAT, formatContextOf, type FormatId } from "./formats";
 import { twistOf } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
-import { seasonIdOf } from "./season-window";
+import { seasonIdOf, seasonWindow } from "./season-window";
 import { getProfileName } from "./people";
 import {
   DATE_ACTS,
@@ -725,12 +725,16 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
         -- An always-on room is only worth opening if its date plays line by line; one whose conversation
         -- couldn't be produced stays reachable by link but isn't offered (the daily job backfills it).
         and (w.kind <> 'template' or jsonb_array_length(e.transcript) > 0)
+        -- A house room nobody started before this season began is last season's: it isn't offered in this one.
+        and not (w.kind = 'template' and w.starts_at is null and w.created_at < $6::timestamptz)
+        -- A Botchelor season (lib/ceremony.ts): the house's rooms are the lead's dates, and no other pair's.
+        and ($7::text is null or w.kind <> 'template' or $7::text in (e.character_a, e.character_b))
       -- A premiere still to come or playing (the Sunday premiere, lib/sunday-premiere.ts, or a creator's) first, so the
       -- always-on rooms never push it off the list.
       order by (w.kind = 'premiere' and w.starts_at is not null and w.starts_at > $4::timestamptz - ($5::int * interval '1 second')) desc,
                (w.kind = 'template') desc, w.created_at desc
       limit $3`,
-    [WATCH_PRESENCE_WINDOW_SECONDS, REPORT_HIDE_THRESHOLD, limit, now.toISOString(), LAST_AT],
+    [WATCH_PRESENCE_WINDOW_SECONDS, REPORT_HIDE_THRESHOLD, limit, now.toISOString(), LAST_AT, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null],
   );
   return rows.map((r) => {
     // A premiere whose start is still ahead is coming up, not playing: it starts for everyone at once.
@@ -1122,14 +1126,17 @@ export async function refreshLobby(
     [`${day}T00:00:00Z`],
   );
   if (opts.ensureFresh) {
+    // Only a room the lobby would offer counts (listLobby): not last season's, and on a Botchelor season the lead's.
     const fresh = await db.query(
       `select 1 from watch_parties w join episodes e on e.id = w.episode_id
         where w.kind = 'template' and w.starts_at is null and jsonb_array_length(e.transcript) > 0
           -- One whose date already aired on its own (lib/air.ts HOUSE_ROOM_AIR_HOURS) isn't a premiere any more.
           and e.revealed_at is null
           and (select count(*) from reports r where r.episode_id = e.id) < $1
+          and w.created_at >= $2::timestamptz
+          and ($3::text is null or $3::text in (e.character_a, e.character_b))
         limit 1`,
-      [REPORT_HIDE_THRESHOLD],
+      [REPORT_HIDE_THRESHOLD, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null],
     );
     if (fresh.rows.length) return { created: null, reason: "fresh_room_ready" };
     if (today.rows.length >= (opts.maxPerDay ?? FRESH_ROOMS_PER_DAY)) return { created: null, reason: "daily_limit" };
@@ -1206,6 +1213,9 @@ export async function lobbyDeal(
   // A Botchelor season (lib/ceremony.ts): the lead with the suitor whose turn it is, a later room the next suitor.
   const courting = def?.lead ? suitorInTurn(now, n) : null;
   if (courting) return { a: courting[0], b: courting[1], thumbs };
+  // A Botchelor season whose lead and suitors aren't loaded yet (the season's first read), or with no suitor left: no
+  // house date at all. Dealing from the classic cast here put two suitors on a date with each other (2026-12-01).
+  if (def?.lead) return null;
   // Any other format: the day's first house date goes to the week's challenge winner and their pick, when there is
   // one (lib/season-cast.ts firstPickOn). The same number of dates as any day; only who is on the first changes.
   const prize = !def?.lead ? firstPickOn(day, cast) : null;

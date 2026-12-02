@@ -32,6 +32,8 @@ import { revealBoard } from "@/lib/weekly-reveal";
 import { recouplingBoard } from "@/lib/recoupling";
 import { ballotResult } from "@/lib/season-vote";
 import { seasonIdOf } from "@/lib/season-window";
+import { leadAndSuitors } from "@/lib/season-cast";
+import { shortName } from "@/lib/names";
 import { thisWeekOn } from "@/lib/season-format";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
@@ -164,8 +166,15 @@ function AiringCard({ episode, now, t = english }: { episode: AiringSoon; now: n
  * (backing, the pool, the cast chat, chemistry shifts) and /calls (best callers, leagues); one line links them.
  */
 export default async function WatchLobbyPage({ searchParams }: { searchParams: Search }) {
-  const page = parsePage((await searchParams).page);
+  const search = await searchParams;
+  const page = parsePage(search.page);
+  // Every date, not only the lead's (?all=1): the archive stays one press away on a Botchelor month.
+  const everyDate = search.all === "1";
   const db = await getDb();
+  // A Botchelor season (lib/ceremony.ts; loaded by getDb): its Recent episodes are the lead's dates (David, 2026-12-02:
+  // "we should only care about and see dates for Teo"). Any other month lists every date, as before.
+  const leadId = leadAndSuitors()?.lead ?? null;
+  const feedWith = everyDate ? null : leadId;
   // The page in the visitor's language (docs/i18n.md): its own words; the cards and votes it holds are next.
   const t = await getT();
   const viewerId = userIdFromCookieStore(await cookies());
@@ -176,7 +185,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
     mine("lobby", () => listLobby(db)),
     shared("watch:private-dates", () => countRecentPrivateDates(db)),
     mine("home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes())),
-    mine(`watch:feed:${page}`, () => listAiredFeed(db, viewerId, page)),
+    mine(`watch:feed:${page}:${feedWith ?? "all"}`, () => listAiredFeed(db, viewerId, page, undefined, { with: feedWith })),
     getProfileName(db, viewerId),
     mine("home:situation", () => situationBoard(db, viewerId)).catch(() => null),
     mine("home:dares", () => dareBoard(db, viewerId)).catch(() => null),
@@ -211,6 +220,9 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   // The date first (2026-11-07 audit, item 3): what's live, else the newest aired date playing its opening lines. It
   // isn't listed again under Latest episodes.
   const featured = page === 1 && live.length === 0 ? pickFeaturedDate(feed) : null;
+  // The lead's first name, for the line over Recent episodes (a Botchelor season only).
+  const leadName = leadId && ceremony?.lead.id === leadId ? shortName(ceremony.lead.name) : null;
+  const listPath = (n: number) => (everyDate ? `/watch?all=1${n > 1 ? `&page=${n}` : ""}` : pagePath(n));
   const listed = featured ? withoutEpisode(latest.items, featured.episode_id) : latest.items;
 
   // The three blocks (the 2026-11-14 design audit, item 3: /watch was 14 sections and 7,400px on a phone, with no answer
@@ -371,6 +383,20 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         <h2 id="latest-head" className="watch-block-head">
           {t("Recent episodes")}{page > 1 ? ` · ${t("page {n}", { n: page })}` : ""}
         </h2>
+        {/* A Botchelor month lists the lead's dates; the rest are one press away, and back. */}
+        {leadName && (
+          <p className="muted small" data-feed={feedWith ? "lead" : "all"}>
+            {feedWith ? (
+              <>
+                {t("{name}'s dates.", { name: leadName })} <Link href="/watch?all=1#latest">{t("Every date")} →</Link>
+              </>
+            ) : (
+              <>
+                {t("Every date.")} <Link href="/watch#latest">{t("Only {name}'s dates", { name: leadName })} →</Link>
+              </>
+            )}
+          </p>
+        )}
         {listed.length ? (
           <ul className="list watch-latest-list">
             {listed.map((item) => (
@@ -382,14 +408,14 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         ) : latest.total > 0 ? (
           <p className="muted">
             {t("There's no page {n}: the latest episodes run to page {last}.", { n: page, last: latest.pages })}{" "}
-            <Link href={`${pagePath(latest.pages)}#latest`}>{t("Go to page {n}", { n: latest.pages })}</Link>.
+            <Link href={`${listPath(latest.pages)}#latest`}>{t("Go to page {n}", { n: latest.pages })}</Link>.
           </p>
         ) : (
           <p className="muted">
             {t("Nothing has aired yet.")} <Link href="/create">{t("Send a character on a date")}</Link>.
           </p>
         )}
-        <Pager page={page} pages={latest.pages} label={t("Latest episodes pages")} href={(n) => `${pagePath(n)}#latest`} prev={t("Newer")} next={t("Older")} />
+        <Pager page={page} pages={latest.pages} label={t("Latest episodes pages")} href={(n) => `${listPath(n)}#latest`} prev={t("Newer")} next={t("Older")} />
 
         {privateDates > 0 && (
           <p className="private-teaser private-teaser-compact">

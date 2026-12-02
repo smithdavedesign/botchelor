@@ -8,6 +8,7 @@ import { addLink } from "@/lib/character-links";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { shortName } from "@/lib/names";
 import { setSeasonCastForTests } from "@/lib/season-cast";
+import { setSeasonFormatForTests } from "@/lib/season-format-store";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -132,6 +133,18 @@ describe("the nightly mixer fill (lib/mixer-fill.ts)", () => {
     expect((await call("mixer", { leave: p.id, agent_id: p.agentId }, p.ctx)).isError).toBeUndefined();
     await t.db.query(`update group_nights set status = 'done', decided_at = $1`, [evening(0, 18).toISOString()]);
     expect(await fillMixerTonight(t.db, evening())).toBeNull();
+  });
+
+  it("seats none of the house cast on a Botchelor month: the lead and the suitors date only each other", async () => {
+    await crowd(6);
+    setSeasonFormatForTests("botchelor");
+    try {
+      expect((await fillMixerTonight(t.db, evening()))!.filled).toBeGreaterThanOrEqual(4);
+      const house = (await t.db.query<Any>(`select count(*)::int as n from group_night_seats gs join characters c on c.id = gs.character_id where c.is_house`)).rows[0].n;
+      expect(house).toBe(0);
+    } finally {
+      setSeasonFormatForTests(null);
+    }
   });
 
   it("brings best friends in the cast together, seats them at different tables, and the room says so", async () => {

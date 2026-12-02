@@ -17,6 +17,7 @@ import EpisodePage from "@/app/episodes/[id]/page";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { characterPortrait } from "@/lib/portraits";
 import type { Shot } from "@/lib/show-shots-shared";
+import { shotsFor, shotsJsonSql } from "@/lib/show-shots-sql";
 import { HOUSE_PARTNER_ID, setupEpisode, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 // Where the show kit's shots show (lib/show-shots.ts, PRD styles-and-storylines phase 3): a character's "On the show"
@@ -75,6 +76,19 @@ describe("the show kit on the pages", () => {
     // Only what's drawn: no empty tiles for the rest.
     expect(strip).not.toContain("Laughing");
     expect(strip).not.toContain("The confessional");
+  });
+
+  it("shows the shot from a house character's current portrait, never one left from an older file (2026-12-02: Teo's rose was another man)", async () => {
+    const id = HOUSE_CHARACTERS[0].id;
+    await readyShots(id, ["rose"]);
+    // An older portrait's rose, still ready and even newer in the table: the current file's wins everywhere it's read.
+    await t.db.query(
+      `insert into show_shots (id, character_id, portrait_key, style, shot, status, model, created_at) values ('rose-old', $1, $2, 'semi_real', 'rose', 'ready', 'm', now() + interval '1 hour')`,
+      [id, `static:/cast/${id}-v3.webp`],
+    );
+    expect((await shotsFor(t.db, [id]))[id]?.rose).toBe(`/api/shots/rose-${id}.webp`);
+    const { rows } = await t.db.query<{ rose: string | null }>(`select ${shotsJsonSql("c.id")} ->> 'rose' as rose from characters c where c.id = $1`, [id]);
+    expect(rows[0].rose).toBe(`rose-${id}`);
   });
 
   it("puts each confessional line beside its confessional shot, and keeps the small face for one without", async () => {

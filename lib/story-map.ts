@@ -160,6 +160,12 @@ export type StoryFacts = {
   /** This season's cast, in billing order. */
   cast: readonly string[];
   lead: { id: string; billing: string } | null;
+  /**
+   * A Botchelor season is on (its lead is this season's, not next month's casting lead): only this season's story.
+   * Both ends of a tie are on the cast, a rivalry is over the lead, and nothing from before the season began (the first
+   * week of Season 3 showed Season 2's engagements and a rivalry over someone outside the show, 2026-12-02).
+   */
+  season_only?: boolean;
   people: readonly RawPerson[];
   beats: readonly RawBeat[];
   pairs: readonly RawPair[];
@@ -213,10 +219,16 @@ export function shapeStoryMap(f: StoryFacts): StoryMap {
   const inWeek = (at: string): boolean => Date.parse(at) >= from.getTime();
 
   const ties = new Map<string, StoryTie>();
+  const seasonStart = Date.parse(`${f.season_id}T00:00:00.000Z`);
   /** `keep`: which moment a repeated tie keeps: a state keeps its first day ("since"), an event its latest. */
   const add = (kind: TieKind, x: string, y: string, about: string | null, at: string, href: string, words: { label: string; text: string; when: string }, keep: "first" | "last" = "last") => {
     if (x === y || !known.has(x) || !known.has(y) || (about !== null && !known.has(about))) return;
     if (!onCast.has(x) && !onCast.has(y)) return;
+    if (f.season_only) {
+      if (!onCast.has(x) || !onCast.has(y)) return;
+      if (about !== null && about !== f.lead?.id) return;
+      if (Date.parse(at) < seasonStart) return;
+    }
     const [lo, hi] = x < y ? [x, y] : [y, x];
     const id = `${kind}|${lo}|${hi}|${about ?? ""}`;
     const had = ties.get(id);
@@ -480,7 +492,7 @@ export async function storyMap(db: Db, now: Date = new Date(), env: Env = proces
         )
       ).rows
     : [];
-  return shapeStoryMap({ now, season_id: season, cast, lead, people, beats: beats.rows, pairs: pairs.rows.map((p) => ({ ...p, stage: shownStage(isStage(p.stage) ? p.stage : null, isStage(p.shown) ? p.shown : null, env, p.dates) })), rooms: roomRows, scenes });
+  return shapeStoryMap({ now, season_id: season, cast, lead, season_only: Boolean(seasonLead), people, beats: beats.rows, pairs: pairs.rows.map((p) => ({ ...p, stage: shownStage(isStage(p.stage) ? p.stage : null, isStage(p.shown) ? p.shown : null, env, p.dates) })), rooms: roomRows, scenes });
 }
 
 /* ------------------------------------------------ the shared copy ------------------------------------------------ */
