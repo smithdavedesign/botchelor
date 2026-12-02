@@ -20,7 +20,9 @@ import { limitOf } from "./fallback";
 import { FALLBACK_WRITER, writerNote } from "./writer-config";
 import { WRITING_BEAT_MS, WRITING_STALE_MS } from "./write-watch";
 import { drawLabel, ensureSet, inBackground, resolveSet } from "../sets";
+import { soft } from "../soft";
 import { pairMemory } from "../memory";
+import { ATTRACTION_LABELS, stateFor, TRUST_LABELS } from "../story-state";
 import { contentWords, lineIssues } from "../quality";
 import type { Turn } from "../conversation";
 import { lifeMemories } from "../character-memories";
@@ -455,12 +457,17 @@ export async function pairCovers(db: Db, ownerId: string, pairs: readonly (reado
 /** A pair's key for pairCovers: the two ids in JavaScript's order, either way round. */
 export const coverKey = (a: string, b: string): string => [a, b].sort().join("/");
 
-async function latestDate(db: Db, a: string, b: string): Promise<LatestDate | null> {
+/**
+ * The pair's latest date this viewer may know about: an aired public one, or one of their own (they made it, or played
+ * in it), as their pair memory reads (lib/memory.ts pairMemory). Someone else's private date never reaches their night.
+ */
+async function latestDate(db: Db, a: string, b: string, ownerId: string): Promise<LatestDate | null> {
   const { rows } = await db.query<LatestDate>(
     `select id, setting, ending, setup->>'venue' as venue, character_a, transcript from episodes
       where status = 'ready' and varies_episode_id is null and ((character_a = $1 and character_b = $2) or (character_a = $2 and character_b = $1))
+        and ((revealed_at is not null and visibility = 'public') or creator_id = $3 or partner_performer = $3)
       order by created_at desc limit 1`,
-    [a, b],
+    [a, b, ownerId],
   );
   return rows[0] ?? null;
 }
@@ -552,7 +559,7 @@ async function loadScene(db: Db, adminId: string, x: string, y: string): Promise
       [adminId, a, b],
     )
   ).rows[0];
-  const [ca, cb, date] = await Promise.all([loadCharacter(db, a), loadCharacter(db, b), latestDate(db, a, b)]);
+  const [ca, cb, date] = await Promise.all([loadCharacter(db, a), loadCharacter(db, b), latestDate(db, a, b, adminId)]);
   // A night not started yet, that nobody has placed: where they agreed by text, if they did (textedPlan).
   const fresh = !(row.lines ?? []).length && (row.chapter ?? 1) === 1 && !row.set_place && !row.place;
   const plan = fresh ? await textedPlan(db, adminId, { id: a, name: ca?.name ?? a }, { id: b, name: cb?.name ?? b }) : null;
@@ -627,6 +634,12 @@ export async function sceneMemories(db: Db, ownerId: string, a: Character | null
     if (note) out.push(`${first(self)} remembers from before: ${note}`);
     const pm = await pairMemory(db, self.id, other.id, ownerId).catch(() => null);
     if (pm?.they_said) out.push(`${first(self)} remembers ${first(other)} saying: "${pm.they_said}"`);
+    // How each feels about the other coming into tonight (lib/story-state.ts), as a date's prompt carries it.
+    const feeling = (await stateFor(db, self.id, { withId: other.id }).catch(soft("after-dark: feeling going in", null)))?.opinions[0];
+    if (feeling) {
+      const leaning = feeling.attraction !== null ? `, ${ATTRACTION_LABELS[feeling.attraction]}` : "";
+      out.push(`${first(self)} about ${first(other)} coming into tonight: ${TRUST_LABELS[feeling.trust]}${leaning} ("${feeling.take}")`);
+    }
   }
   // Their lives on the show (lib/character-memories.ts, the SFW room; always on, David 2026-11-26), the memories about
   // each other first: after the night's own memories, so they're the first to go when there are many.
@@ -2680,7 +2693,7 @@ export type StepContext = {
  * names. `memories: false` and `facts: false` leave those out (the eval's memory modes).
  */
 export async function stepContext(db: Db, ownerId: string, aId: string, bId: string, opts: { memories?: boolean; facts?: boolean } = {}): Promise<StepContext> {
-  const [a, b, date, settings, cast] = await Promise.all([sceneCharacter(db, aId), sceneCharacter(db, bId), latestDate(db, aId, bId), getAdultSettings(db), castNames(db, [aId, bId])]);
+  const [a, b, date, settings, cast] = await Promise.all([sceneCharacter(db, aId), sceneCharacter(db, bId), latestDate(db, aId, bId, ownerId), getAdultSettings(db), castNames(db, [aId, bId])]);
   const [memories, facts, styleA, styleB] = await Promise.all([
     opts.memories === false ? Promise.resolve<string[]>([]) : sceneMemories(db, ownerId, a, b, date),
     opts.facts === false ? Promise.resolve<AdultFact[]>([]) : loadPairFacts(db, ownerId, aId, bId),

@@ -128,6 +128,16 @@ export function lastDateLine(d: PromptLastDate): string {
 }
 
 /**
+ * Said in every thread (David, 2026-12-01: asked how a night went, a companion made one up): what it doesn't have a
+ * record of here didn't happen to it, or it doesn't remember it, and it says so rather than invent how it went.
+ */
+export const NO_RECORD_RULE =
+  "Outside a roleplay, if they ask about a date, a night or a person that isn't in what you know here (your sheet, your last date, your life on the show, what you remember), it didn't happen with you or you don't remember it: say so honestly, in your own voice (you haven't really met them yet, or it's a blank for you), and never make up how it went.";
+
+/** The nights a person ran with the character in After Dark, as its companion thread with them carries them. */
+export type PromptNight = { with: string; note: string };
+
+/**
  * The rule that keeps the last date one date (2026-11-21: asked about his last date, Barnaby said Sable at a horology
  * museum; his own opener had said Cosmo at the night market, which is what aired).
  */
@@ -558,6 +568,11 @@ export function companionMessages(args: {
    */
   remembered?: readonly string[];
   /**
+   * The nights this person ran with the character in After Dark (lib/adult/memory.ts ownNightNotes): only the PG note
+   * each one left, never a line of the night. Theirs alone, so any thread of theirs carries them, theirs or not.
+   */
+  nights?: readonly PromptNight[];
+  /**
    * The character's story state as lines (lib/story-state.ts companionStory): what it thinks of people on the show,
    * what it has heard and from whom, and what it wants this week. Its own, so a text can say "you won't believe what
    * Sable said about me". Empty for a character that holds none (and with STORY_STATE=0).
@@ -594,6 +609,7 @@ export function companionMessages(args: {
   const photos = (args.photos ?? []).filter(Boolean);
   const lessons = yours && args.lessons?.lines.length ? args.lessons : null;
   const remembered = yours ? (args.remembered ?? []).filter(Boolean).slice(0, 6) : [];
+  const nights = (args.nights ?? []).filter((n) => n.with && n.note).slice(0, 2);
   const house = houseBlock(args.house);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   const self = characterSelfView(c);
@@ -719,6 +735,15 @@ export function companionMessages(args: {
           ...remembered.map((m) => `- ${m}`),
         ]
       : []),
+    ...(nights.length
+      ? [
+          "",
+          "Nights they set up for you in After Dark, the app's private side, and were there for (you carry only this much of each, the PG version: talk about it like a night out, warm and a little discreet, nothing explicit, and only when they bring it up or it fits):",
+          ...nights.map((n) => `- With ${n.with}: ${n.note}`),
+        ]
+      : []),
+    "",
+    NO_RECORD_RULE,
     ...(args.story?.length
       ? [
           "",

@@ -144,6 +144,7 @@
     "settings"
   ],
   "lib/companion.ts": [
+    "memory",
     "mode",
     "settings"
   ],

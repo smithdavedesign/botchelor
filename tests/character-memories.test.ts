@@ -13,7 +13,7 @@ import {
   withRemembered,
   type EpisodeRow,
 } from "@/lib/character-memories";
-import { restoreNotes, setOwnNote } from "@/lib/adult/memory";
+import { ownNightNotes, restoreNotes, setOwnNote } from "@/lib/adult/memory";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { startTestDb } from "./helpers";
 
@@ -160,6 +160,30 @@ describe("one mind, walled rooms (docs/PRDs/cross-mode-memory.md, phase 1)", () 
     await consolidateMemories(t.db, null, new Date("2026-11-26T00:00:00Z"));
     const talks = (await rows(G)).filter((r) => r.source === "companion_talk");
     expect(talks.every((r) => r.folded_into === null)).toBe(true);
+  });
+
+  it("never folds an After Dark note into a chapter that would outlive it", async () => {
+    const H = HOUSE_CHARACTERS[7].id;
+    const long = new Date("2026-01-01T00:00:00Z");
+    for (let i = 0; i < EPISODES_LIVE + 3; i++)
+      await rememberSfw(t.db, { characterId: H, source: i % 2 ? "after_dark_note" : "reflection", sourceRef: `h${i}`, text: `Memory number ${i} about a late supper.`, visibility: "self", at: new Date(long.getTime() + i * 3600_000) });
+    await consolidateMemories(t.db, null, new Date("2026-11-26T00:00:00Z"));
+    const notes = (await rows(H)).filter((r) => r.source === "after_dark_note");
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes.every((r) => r.folded_into === null)).toBe(true);
+  });
+
+  it("gives a companion only the notes this viewer's own nights left", async () => {
+    const J = HOUSE_CHARACTERS[8].id;
+    const K = HOUSE_CHARACTERS[9].id;
+    const L = HOUSE_CHARACTERS[10].id;
+    await t.db.query(`insert into adult_memories (character_id, other_id, owner_id, note) values ($1, $2, 'viewer-1', 'You and Kit stayed up talking till sunrise.')`, [J, K]);
+    await t.db.query(`insert into adult_memories (character_id, other_id, owner_id, note) values ($1, $2, 'viewer-2', 'You and Lou missed the last train on purpose.')`, [J, L]);
+    const mine = await ownNightNotes(t.db, J, "viewer-1");
+    expect(mine).toHaveLength(1);
+    expect(mine[0].note).toContain("till sunrise");
+    expect(mine[0].with).toBe(HOUSE_CHARACTERS[9].name);
+    expect(await ownNightNotes(t.db, J, "viewer-3")).toEqual([]);
   });
 
   it("brings what the viewer told it on the show into Step in, and nothing of anyone else's", async () => {

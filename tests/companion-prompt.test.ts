@@ -12,6 +12,7 @@ import {
   leanedOn,
   MAX_BUBBLES,
   namesAnotherDate,
+  NO_RECORD_RULE,
   RECENT_TURNS,
   reachedFor,
   repeatsEarlier,
@@ -187,6 +188,20 @@ describe("the companion's prompt", () => {
     expect(stranger).toContain('What you thought afterwards, in your own words: "I talked over him twice. Next time I listen."');
     // Nothing handed over: no block at all.
     expect(companionMessages({ ...base, character: own, yours: false })[0].content).not.toContain("Your last date");
+  });
+
+  it("carries the nights this person ran in After Dark, PG note only, in any thread of theirs, and never invents one", () => {
+    const nights = [{ with: "Teo Marsh", note: "You and Teo stayed up talking till sunrise, and you still laugh about the burnt toast." }];
+    for (const yours of [true, false]) {
+      const s = companionMessages({ ...base, character: character({ ownerId: yours ? "u1" : null }), yours, nights })[0].content;
+      expect(s).toContain("Nights they set up for you in After Dark");
+      expect(s).toContain("- With Teo Marsh: You and Teo stayed up talking till sunrise");
+      expect(s).toContain(NO_RECORD_RULE);
+    }
+    const none = companionMessages({ ...base, character: character(), nights: [] })[0].content;
+    expect(none).not.toContain("Nights they set up for you");
+    // The rule is there with nothing to go on, so a question about a night it has no record of gets an honest blank.
+    expect(none).toContain(NO_RECORD_RULE);
   });
 
   it("is told about the photos it sent, without them being lines it said", () => {

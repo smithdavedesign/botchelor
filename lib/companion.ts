@@ -9,6 +9,7 @@ import { narratedTaste, sceneTold, type NarratedTaste } from "./narrated-taste";
 import { soft } from "./soft";
 import { isAdmin } from "./admins";
 import { adultProviderRouting, OPENROUTER_BASE_URL } from "./adult/mode";
+import { ownNightNotes } from "./adult/memory";
 import { adultKeys } from "./adult/settings";
 import { track } from "./analytics";
 import { portraitPathSql } from "./assets";
@@ -1007,7 +1008,11 @@ async function speak(
   const lessons = yours ? await lessonsForPrompt(db, character.id) : null;
   // What it remembers from its life across the show (lib/character-memories.ts, the SFW room only): its reflections,
   // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
-  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson"] }).catch(() => []) : [];
+  // Never an After Dark note from there: a night someone else ran writes one too. The nights this person ran come below.
+  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
+  // The nights this person ran with it in After Dark (lib/adult/memory.ts ownNightNotes): only the PG note each left,
+  // in any thread of theirs, since they were there. Nobody else's night, and never a line of one.
+  const nights = await ownNightNotes(db, character.id, t.user_id);
   // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
@@ -1045,7 +1050,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
@@ -1356,7 +1361,8 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const lessons = yours ? await lessonsForPrompt(db, character.id) : null;
   // What it remembers from its life across the show (lib/character-memories.ts, the SFW room only): its reflections,
   // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
-  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson"] }).catch(() => []) : [];
+  const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
+  const nights = await ownNightNotes(db, character.id, t.user_id);
   // What it thinks of people, has heard and wants this week (lib/story-state.ts): its own, so a text can mention it.
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
@@ -1395,7 +1401,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, story, house, lockedPicture, persona, bond }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, story, house, lockedPicture, persona, bond }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {

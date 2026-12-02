@@ -12,6 +12,7 @@
 import type { Character } from "../character";
 import type { Db } from "../db";
 import { checkShowText } from "../safety";
+import { soft } from "../soft";
 import { forgetEpisodes, rememberSfw } from "../character-memories";
 import { jsonOf } from "./facts";
 import { adultModel } from "./mode";
@@ -180,6 +181,25 @@ export async function afterDarkNote(db: Db, selfId: string, otherId: string): Pr
   const note = r.rows[0]?.note ?? null;
   // Checked again on the way out: the show never carries a note that doesn't pass its own text check.
   return note && checkShowText({ note }).ok ? note : null;
+}
+
+/** How many of the nights a viewer ran with a character its companion carries (lib/companion.ts), newest first. */
+export const OWN_NIGHTS_IN_PROMPT = 2;
+
+/**
+ * The PG notes the nights this viewer ran left the character (adult_memories written by their own nights), with whom,
+ * newest first: what its companion thread with them may carry (lib/companion.ts), since they were there for it. Never
+ * a note someone else's night wrote. Checked again on the way out, as afterDarkNote is. [] on any failure.
+ */
+export async function ownNightNotes(db: Db, selfId: string, ownerId: string, limit = OWN_NIGHTS_IN_PROMPT): Promise<{ with: string; note: string }[]> {
+  const r = await db
+    .query<{ note: string; name: string }>(
+      `select m.note, c.name from adult_memories m join characters c on c.id = m.other_id
+        where m.character_id = $1 and m.owner_id = $2 order by m.updated_at desc limit $3`,
+      [selfId, ownerId, limit],
+    )
+    .catch(soft("after-dark: own night notes", { rows: [] as { note: string; name: string }[] }));
+  return r.rows.filter((x) => x.note && checkShowText({ note: x.note }).ok).map((x) => ({ with: x.name, note: x.note }));
 }
 
 /** A pair context (lib/relationships.ts pairContext) with the After Dark note added, for a date or a text. */
