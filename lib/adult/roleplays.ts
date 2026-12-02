@@ -32,7 +32,8 @@ export type Roleplay = {
   roles: readonly [string, string] | null;
   /**
    * What each role wears, in the same order: they start the chapter in character (David, 2026-11-10: Captain and pilot
-   * drew her in her string bikini, from her own outfit). Pieces a picture can draw, for anyone of any gender.
+   * drew her in her string bikini, from her own outfit). Pieces a picture can draw, for anyone of any gender. A person's
+   * own has the two drafted with its card when they could be kept (lib/adult/own-roleplay-card.ts), else none.
    */
   costumes?: readonly [string, string];
   /**
@@ -1227,7 +1228,16 @@ export const roleplayById = (id: string | null | undefined): Roleplay | null => 
  * has none, and a scene in it then starts at the character's place). The scene never reads the library again, so a
  * roleplay changed or deleted later plays on as it was, and the beats a scene has ticked stay its own card's.
  */
-export type OwnRoleplay = { title: string; premise: string; roles: readonly [string, string] | null; category: SceneCategory; card: SceneCard | null; at?: RoleplayPlace | null };
+export type OwnRoleplay = {
+  title: string;
+  premise: string;
+  roles: readonly [string, string] | null;
+  category: SceneCategory;
+  card: SceneCard | null;
+  at?: RoleplayPlace | null;
+  /** What each role wears, drafted with the card (lib/adult/own-roleplay-card.ts); null or left out for none. */
+  costumes?: readonly [string, string] | null;
+};
 
 /** What a Step in scene stores of its roleplay: which one, the viewer's side of it, and for one of their own, the copy. */
 export type RoleplayPick = { id: string; you: 0 | 1; own?: OwnRoleplay };
@@ -1274,7 +1284,12 @@ function storedOwn(raw: unknown): OwnRoleplay | null {
   const o = raw as Record<string, unknown>;
   if (!said(o.title) || !said(o.premise)) return null;
   const roles = Array.isArray(o.roles) && o.roles.length === 2 && o.roles.every(said) ? ([o.roles[0], o.roles[1]] as const) : null;
-  return { title: o.title, premise: o.premise, roles, category: (said(o.category) ? o.category : "romance") as SceneCategory, card: storedCard(o.card), at: storedPlace(o.at) };
+  return { title: o.title, premise: o.premise, roles, category: (said(o.category) ? o.category : "romance") as SceneCategory, card: storedCard(o.card), at: storedPlace(o.at), ...(roles && storedCostumes(o.costumes) ? { costumes: storedCostumes(o.costumes) } : {}) };
+}
+
+/** Two stored costumes read back (a's role's, then b's), when there are two; null otherwise. Their words were checked when drafted. */
+export function storedCostumes(raw: unknown): [string, string] | null {
+  return Array.isArray(raw) && raw.length === 2 && raw.every(said) ? [raw[0].trim(), raw[1].trim()] : null;
 }
 
 /**
@@ -1282,7 +1297,17 @@ function storedOwn(raw: unknown): OwnRoleplay | null {
  * and where its story is set when that was drafted with it.
  */
 export function ownAsRoleplay(id: string, own: OwnRoleplay): Roleplay {
-  return { id, title: own.title, icon: OWN_ROLEPLAY_ICON, category: own.category, premise: own.premise, roles: own.roles, ...(own.card ? { card: own.card } : {}), ...(own.at ? { at: own.at } : {}) };
+  return {
+    id,
+    title: own.title,
+    icon: OWN_ROLEPLAY_ICON,
+    category: own.category,
+    premise: own.premise,
+    roles: own.roles,
+    ...(own.card ? { card: own.card } : {}),
+    ...(own.at ? { at: own.at } : {}),
+    ...(own.roles && own.costumes ? { costumes: own.costumes } : {}),
+  };
 }
 
 /**
@@ -1298,13 +1323,15 @@ export function sceneRoleplay(pick: { id?: unknown; own?: unknown } | null | und
   return own ? ownAsRoleplay(pick.id, own) : null;
 }
 
+/** A name's first word: what a roleplay's lines call each of them. */
+const first = (n: string) => n.split(/\s+/)[0];
+
 /**
  * The rule that makes the writer play it (David, 2026-10-25: a "Captain and pilot" chapter on a skydive was never played):
  * every line is in the roleplay, in their own voices; where they are becomes part of it, never a reason to drop it; and
  * stepping out is something a line does on purpose. With roles, who plays whom.
  */
 export function roleplayRule(rp: Roleplay, names: { a: string; b: string }, swap: boolean, place: string): string {
-  const first = (n: string) => n.split(/\s+/)[0];
   const roles = rolesLine(rp, { a: first(names.a), b: first(names.b) }, swap);
   return (
     `- Tonight is the roleplay the viewer chose: ${rp.title}.${roles ? ` ${roles}.` : ""} Every line plays it, in their own voices: they act, talk and want as ${roles ? "their roles" : "its premise has them"}, and ${place} becomes part of it (the roleplay's world laid over where they are), never a reason to drop it. Stepping out of the roleplay is something a line does on purpose and says so; the next line can step back in.` +
@@ -1320,6 +1347,51 @@ export function roleplayRule(rp: Roleplay, names: { a: string; b: string }, swap
   );
 }
 
+/**
+ * Something in a premise that stands between the two of them (2026-12-01: a roleplay where one ignores the other was
+ * warm and willing within a few lines, and steered back four times): the words that say it, or null.
+ */
+const OBSTACLE =
+  /\b(ignor(?:es|ing|e)\b[^.;]{0,40}|(?:plays?|playing) hard to get|hard to get|won't (?:look at|talk to|give (?:\{[ab]\}|[a-z]+) the time of day)[^.;]{0,30}|pretends? not to (?:notice|care|see)[^.;]{0,30}|(?:gives?|giving) (?:\{[ab]\}|[a-z]+) the cold shoulder|cold shoulder|keeps? (?:\{[ab]\}|[a-z]+) at arm's length|at arm's length|refuses? to (?:admit|look|talk|give in|be impressed)[^.;]{0,30}|unimpressed|not interested|uninterested|aloof|hostile|can't stand (?:\{[ab]\}|[a-z]+))/i;
+
+/** What stands between the two of them in a roleplay's premise or its card's setup, in its own words; null for nothing. */
+export function roleplayObstacle(rp: Pick<Roleplay, "premise" | "card">): string | null {
+  for (const text of [rp.premise, rp.card?.setup ?? ""]) {
+    const m = OBSTACLE.exec(text.replace(/’/g, "'"));
+    if (m) return m[0].trim().replace(/[,\s]+$/, "");
+  }
+  return null;
+}
+
+/**
+ * The roleplay said again in each step's own ask (2026-12-01: a night in a roleplay of the owner's own drifted off its
+ * premise within a few lines, and each steer back held one step): its title and who plays whom, what each of them
+ * wants, the next turn of its story that hasn't played (`played`: how many have), and what's in its way, which holds
+ * until a turn of the story resolves it. One line, the names in. Pure.
+ */
+export function roleplayReminder(rp: Roleplay, names: { a: string; b: string }, swap: boolean, played: number): string {
+  const [x, y] = (swap ? [names.b, names.a] : [names.a, names.b]).map(first);
+  const fill = (text: string) => fillCardText(text, { a: x, b: y }).replace(/[.\s]+$/, "");
+  const roles = rolesLine(rp, { a: first(names.a), b: first(names.b) }, swap);
+  const card = rp.card;
+  const parts = [`Still the roleplay: ${rp.title}${roles ? ` (${roles})` : ""}.`];
+  if (card) parts.push(`${fill(card.wants[0])}. ${fill(card.wants[1])}.`);
+  if (card?.beats.length) {
+    const done = Math.max(0, Math.min(card.beats.length, played));
+    parts.push(
+      done < card.beats.length
+        ? `The story's next turn, when the roles get there (turn ${done + 1} of ${card.beats.length}): ${fill(card.beats[done])}.`
+        : "Every turn of its story has played: carry on in the roles.",
+    );
+  }
+  const obstacle = roleplayObstacle(rp);
+  if (obstacle)
+    parts.push(
+      `What's in the way (the premise: "${fillCardText(obstacle, { a: x, b: y })}") holds in every line until a turn of the story resolves it, in character; it doesn't melt because the other one asks nicely or the moment warms up.`,
+    );
+  return parts.join(" ");
+}
+
 /** Who plays what, in the viewer's words: "Dex plays the boss, June the employee"; null when there are no roles. */
 export function rolesLine(rp: Roleplay, names: { a: string; b: string }, swap = false): string | null {
   if (!rp.roles) return null;
@@ -1328,14 +1400,23 @@ export function rolesLine(rp: Roleplay, names: { a: string; b: string }, swap = 
 }
 
 /**
- * What each of them wears for the roleplay, a's then b's (swapped with the roles): its own costumes, or for one with
- * roles and none written (someone's own), dressed for the part. Null when it has no roles: they come as themselves.
+ * What each of them wears for the roleplay, a's then b's (swapped with the roles): its own costumes. Null when it has
+ * no roles (they come as themselves), and for one with roles and no costumes (someone's own whose costumes couldn't be
+ * drafted): each then wears their own outfit. Never "clothes that fit the role, dressed for the part" (2026-12-01: that
+ * sentence was fixed as a night's outfits, and a picture model can't draw it).
  */
 export function roleCostumes(rp: Pick<Roleplay, "roles" | "costumes" | "title">, swap = false): [string, string] | null {
-  if (!rp.roles) return null;
-  const worn = rp.costumes ?? (rp.roles.map((r) => `clothes that fit ${r} in "${rp.title}", dressed for the part`) as [string, string]);
+  if (!rp.roles || !rp.costumes) return null;
+  const worn = rp.costumes;
   return swap ? [worn[1], worn[0]] : [worn[0], worn[1]];
 }
+
+/**
+ * The words a costume of someone's own roleplay was once filled in with when it had none ("clothes that fit {role} in
+ * '{title}', dressed for the part"): never an outfit to fix for a night or draw (a night's outfits fixed with them
+ * before 2026-12-01 are fixed again from their own).
+ */
+export const PLACEHOLDER_OUTFIT = /\bclothes that fit\b[^;]*\bdressed for the part\b/i;
 
 /**
  * The roleplay as the scene's prompt says it, with their names in their roles. With a card, the story behind it too: how
@@ -1343,7 +1424,6 @@ export function roleCostumes(rp: Pick<Roleplay, "roles" | "costumes" | "title">,
  * or 2: which of the card's three) is passed only for the roleplay's first lines, which then play it.
  */
 export function roleplayLine(rp: Roleplay, names: { a: string; b: string }, swap = false, opening: number | null = null): string {
-  const first = (n: string) => n.split(/\s+/)[0];
   const [x, y] = (swap ? [names.b, names.a] : [names.a, names.b]).map(first);
   const fill = (text: string) => fillCardText(text, { a: x, b: y });
   // David, 2026-12-01 ("did it stay true to the roleplay?"): Dani, cast as "a virgin" visiting a black-market cellar, took

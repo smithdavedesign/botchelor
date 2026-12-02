@@ -230,6 +230,8 @@ export default function AfterDarkTheater({
   steerDraft,
   steerMode = "nudge",
   onSteerMode,
+  keepSteer = false,
+  onKeepSteer,
   autoplay = false,
   onAutoplay,
   onSetScene,
@@ -303,6 +305,9 @@ export default function AfterDarkTheater({
   /** How strongly a steer is taken: worked toward (nudge) or done now (direct). Shared with the page's form. */
   steerMode?: "nudge" | "direct";
   onSteerMode?: (mode: "nudge" | "direct") => void;
+  /** Whether a Direct steer is sent to be kept for the rest of the chapter (lib/adult/scenes.ts KeptSteer), and its switch. */
+  keepSteer?: boolean;
+  onKeepSteer?: (keep: boolean) => void;
   /** The scene carries on by itself, no Next needed. Shared with the page's form, which says when it stops. */
   autoplay?: boolean;
   onAutoplay?: (on: boolean) => void;
@@ -1231,6 +1236,13 @@ export default function AfterDarkTheater({
                         </option>
                       ))}
                   </select>
+                )}
+                {/* A Direct steer can be kept for the rest of the chapter (David, 2026-12-01: each steer back to the
+                    roleplay lasted one step). */}
+                {onKeepSteer && steerMode === "direct" && !whisperTo && (
+                  <label className="ad-steer-keep" title="Keep this steer for the rest of the chapter, not just the next lines">
+                    <input type="checkbox" checked={keepSteer} onChange={(e) => onKeepSteer(e.target.checked)} /> Keep
+                  </label>
                 )}
                 <input
                   aria-label={whisperName ? `Whisper to ${whisperName}` : "Steer it (optional)"}

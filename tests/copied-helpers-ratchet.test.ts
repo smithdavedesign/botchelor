@@ -14,7 +14,7 @@ const ROOT = join(__dirname, "..");
 /** The most each may count today (2026-11-28). Only ever lowered. */
 const MAX = {
   firstNameHelpers: 36,
-  inlineFirstWordSplits: 221,
+  inlineFirstWordSplits: 220,
   handRolledEscapeFiles: 24,
   navigatorShareFiles: 9,
   clientFetchJsonWithoutOkJson: 73,

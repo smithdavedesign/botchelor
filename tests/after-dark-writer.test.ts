@@ -110,7 +110,7 @@ describe("each person's writer", () => {
 describe("a writer that thinks first", () => {
   it("gets its thinking room on top of the step's reply, so the thinking never crowds out the lines", async () => {
     expect(DEFAULT_WRITER_CONFIG.models.map((m) => [m.id, m.think_tokens])).toEqual([
-      ["z-ai/glm-4.6", 1200],
+      ["z-ai/glm-4.6", 2400],
       ["deepseek/deepseek-chat-v3.1:nitro", 0],
     ]);
     setAdultModelForTests(null);
@@ -136,7 +136,7 @@ describe("a writer that thinks first", () => {
     const second = await step();
     expect(second.status).toBe(200);
     expect((await second.json()).writer_note).toBeUndefined();
-    expect(sent[before]).toMatchObject({ model: "z-ai/glm-4.6", max_tokens: SCENE_REPLY_TOKENS + 1200 });
+    expect(sent[before]).toMatchObject({ model: "z-ai/glm-4.6", max_tokens: SCENE_REPLY_TOKENS + 2400 });
     await setWriter(t.db, me, "deepseek/deepseek-chat-v3.1:nitro");
     expect((await step()).status).toBe(200);
     expect(sent.at(-1)).toMatchObject({ model: "deepseek/deepseek-chat-v3.1:nitro", max_tokens: SCENE_REPLY_TOKENS });

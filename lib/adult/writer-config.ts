@@ -16,7 +16,10 @@ export const WriterModel = z.object({
   /**
    * How much it thinks before it writes (a reasoning model's hidden tokens, billed as output): added to every reply's
    * budget, so the thinking never crowds out the lines. GLM-4.6 thought 960 tokens a call on 2026-10-24, which left a
-   * 1,600-token step about 600 for its lines, and one call ran out.
+   * 1,600-token step about 600 for its lines, and one call ran out. At 1,200 it still ran out on long steps (2026-12-01:
+   * three steps of one night failed "finish_reason: length", and others came back empty and were asked again), so it has
+   * 2,400: its thinking and a whole six-line step with room to spare. A budget is a ceiling, not a charge: a call is
+   * billed for what it writes.
    */
   think_tokens: z.number().int().min(0).max(8000).default(0),
 });
@@ -29,7 +32,7 @@ export type WriterModel = z.infer<typeof WriterModel>;
  * DeepSeek 6 to 8 s and about 0.24¢; docs/costs.md).
  */
 export const DEFAULT_WRITERS: WriterModel[] = [
-  { id: "z-ai/glm-4.6", label: "GLM-4.6", note: "the richest writing; slow, about 1 to 2 min a step", think_tokens: 1200 },
+  { id: "z-ai/glm-4.6", label: "GLM-4.6", note: "the richest writing; slow, about 1 to 2 min a step", think_tokens: 2400 },
   { id: "deepseek/deepseek-chat-v3.1:nitro", label: "DeepSeek V3.1", note: "fast; about 10 s a step", think_tokens: 0 },
 ];
 /**

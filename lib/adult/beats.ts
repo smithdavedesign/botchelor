@@ -21,6 +21,7 @@ import { loadCharacter, type Character } from "../character";
 import type { Db } from "../db";
 import { checkAdultText } from "../safety";
 import { inBackground } from "../sets";
+import { soft } from "../soft";
 import { siteUrl } from "../site";
 import { ACTS, actById, actFor, actLocked, actRuledOut, crossesTaboo, FRAMING_WORDS, povFor, type Eyes, type MediaLimits } from "./acts";
 import { chooseView, framingScores } from "./framing";
@@ -37,7 +38,8 @@ import { aheadBudget, countAhead, settleDrawAhead } from "./draw-ahead";
 import { picturesBlocked } from "./readiness";
 import { refundAdTokens } from "./tokens";
 import { pictureBrief, type Brief } from "./picture-brief";
-import { roleplayById, rolesLine, roleCostumes } from "./roleplays";
+import { PLACEHOLDER_OUTFIT, roleplayById, rolesLine, roleCostumes } from "./roleplays";
+import { keptOwnRoleplay } from "./own-roleplay-card";
 import { venueSituation } from "./scene-catalog";
 import { ownPlaceSituation, ownRoleplay } from "../studio/library";
 import { isPublicPlace } from "./continuity";
@@ -252,9 +254,47 @@ export function poseHere(pose: string, place: string | null): string {
 }
 
 /**
- * A beat's still: the act's (who is where, both faces visible), where they are, and what was happening in the lines
- * just before it, their names taken out. A moment that wouldn't pass David's lines or the pair's limits is left out,
- * and the act's own words are kept. Null when even the act's words wouldn't. Pure.
+ * Words that say how two bodies are placed: a position the lines name (positionIn), or kneeling, lying, sitting,
+ * standing, bent over, on top, against a wall and the like. A "what is happening" that says one is the picture's pose.
+ */
+const POSE_WORDS =
+  /\b(kneel\w*|knelt|on (?:her|his|their|its) (?:back|stomach|front|belly|sides?|knees|hands and knees)|on all fours|lying|lies|lay|laid|sit(?:s|ting)?|sat|seated|stand(?:s|ing)?|stood|bent over|bend(?:s|ing)? over|from behind|behind (?:her|him|them)|on top|astride|straddl\w*|beneath|underneath|spoon\w*|in (?:his|her|their) lap|on (?:his|her|their) lap|against the (?:wall|door|counter|window|desk|table)|pinned|lean(?:s|ing)?|crouch\w*|squat\w*|face down|face to face|curled|sprawled|pressed (?:up )?against)\b/i;
+export const describesPose = (text: string): boolean => positionIn(text) !== null || POSE_WORDS.test(text.replace(/’/g, "'"));
+
+/**
+ * Words that set the camera, or a pose that hides a face: the act's fixed framing line and "both faces visible" would
+ * contradict them ("camera behind them", lying face down, seen from above).
+ */
+const CAMERA_WORDS =
+  /\b(camera|lens|from above|overhead|from below|close-?up|(?:wide|medium|close|side|low|high|rear|back)[- ](?:shot|angle|view)|seen from|view(?:ed)? from|shot from|over (?:her|his|their) shoulder|back to the (?:camera|viewer|lens)|backs? to (?:us|the camera|the viewer)|facing away|face (?:down|buried|hidden|pressed)|faces? (?:hidden|buried|turned away|away from)|on (?:her|his|their) (?:stomach|front|belly))\b/i;
+/** Whether the picture's own words (the happening that leads it, or the owner's direction) set the camera themselves. */
+export const setsCamera = (...texts: readonly (string | null | undefined)[]): boolean => texts.some((t) => Boolean(t && CAMERA_WORDS.test(t.replace(/’/g, "'"))));
+
+/** Words that say the two are having sex: a found sex moment whose leading words don't say so gets "Having sex:" first. */
+const SEX_WORDS = /\b(sex|making love|make love|inside (?:her|him|them)|thrust\w*|rid(?:es|ing) (?:her|him)|fuck\w*|climax\w*|orgasm\w*)\b/i;
+
+/**
+ * An act's still cut to what places them (2026-12-01): its first clauses, without what it says of faces, the camera or
+ * smiles, and without the hands it adds. What's kept under a moment that leads with its own words but doesn't say how
+ * they're placed. Pure.
+ */
+export function shortPose(pose: string): string {
+  const clauses = pose.replace(/[.\s]+$/, "").split(/,\s+/);
+  return clauses
+    .filter((c) => !/\b(faces?|camera|visible|profile|smil\w*|seen from|looking back|relaxed)\b/i.test(c))
+    .slice(0, 3)
+    .join(", ");
+}
+
+/**
+ * A beat's still. With no words of its own for the moment, the act's (who is where, both faces visible), where they
+ * are, and what was happening in the lines just before it, their names taken out. With the brief's or the owner's own
+ * "what is happening" (`happeningOwn`), those lead (2026-12-01: a still that opened on the act's stock pose and then
+ * said "kneeling over her" was drawn in the stock pose, hands and all, since a picture model weighs the first words
+ * most): the stock pose goes when they say how the two are placed, and stays only as a short fallback when they don't;
+ * the act's fixed camera line goes when they, or the owner's own direction (`camera`), set the camera themselves. A
+ * moment that wouldn't pass David's lines or the pair's limits is left out, and the act's own words are kept. Null when
+ * even the act's words wouldn't. Pure.
  */
 export function beatFrame(
   beat: Pick<FoundBeat, "act" | "kind">,
@@ -271,6 +311,8 @@ export function beatFrame(
   mood?: string,
   /** Seen through one of their eyes: the act's first-person still (it frames itself). */
   eyes?: Eyes | null,
+  /** The owner's own direction for the picture (their extra words, the beat's custom): a camera it sets stands. */
+  camera?: string,
 ): string | null {
   const act = actById(beat.act);
   if (!act) return null;
@@ -279,8 +321,23 @@ export function beatFrame(
   const peak = beat.kind === "climax" ? (pov ? " At the peak, face flushed, eyes closed." : " Both of them at the peak, faces flushed, eyes closed.") : "";
   const ok = (words: string) => checkAdultText({ words }).ok && !crossesTaboo(words) && !limits.hit(words);
   const felt = mood ? withoutNames(mood, cast).replace(/[.\s]+$/, "") : "";
-  const base = `${pose}${peak}${pov ? "" : ` ${FRAMING_WORDS[act.framing]}`}${felt && ok(felt) ? ` The mood: ${felt}.` : ""}`;
+  const moodWords = felt && ok(felt) ? ` The mood: ${felt}.` : "";
+  const base = `${pose}${peak}${pov ? "" : ` ${FRAMING_WORDS[act.framing]}`}${moodWords}`;
   if (!ok(base)) return null;
+  // The brief's or the owner's own words for the moment lead, with one description of the pose and no camera line
+  // that contradicts them.
+  const said = happeningOwn ? withoutNames(happeningOwn, cast).replace(/[.\s]+$/, "") : "";
+  if (said && ok(said)) {
+    const placed = describesPose(said);
+    const free = setsCamera(said, camera);
+    const atSex = (beat.kind === "sex" || beat.kind === "position" || beat.kind === "climax") && !SEX_WORDS.test(said);
+    const lead = atSex ? `Having sex: ${said}` : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+    const top = beat.kind === "climax" ? (free || pov ? " At the peak." : peak) : "";
+    const fallback = placed ? "" : ` Their pose, unless that says otherwise: ${shortPose(pose)}.`;
+    const framing = pov || free ? "" : ` ${FRAMING_WORDS[act.framing]}`;
+    const led = `${lead}.${top}${fallback}${framing}${moodWords}`;
+    if (ok(led)) return led;
+  }
   // Through one of their eyes, the lines' actions aren't said: told from outside, they put the viewer in the frame, face
   // and all, and often a different act from the frame's (2026-11-10 audit). The owner's own words still are.
   const happening = withoutNames(happeningOwn ?? (pov ? "" : recentActions([...moment], 3).join("; ")), cast).replace(/[.\s]+$/, "");
@@ -523,14 +580,18 @@ export async function planBeat(
   const kept = beat.eyes !== undefined && beat.eyes !== null ? beat.eyes : null;
   const eyes = kept && shown && povFor(shown, cast, kept) ? kept : !kept && shown ? await pickEyes(db, beat.owner_id, shown, cast, [ca, cb]) : null;
   // The brief's reading of what's happening is the two of them from outside: not for a first-person picture (beatFrame).
-  const framed = beatFrame({ kind: beat.kind, act: actId }, cast, moment, beat.place, limits, own?.happening ?? (eyes ? undefined : brief?.happening || undefined), own?.mood ?? fields.mood, eyes);
+  // What's happening in the owner's own words, else the brief's: it leads the picture (beatFrame), and a camera it or the
+  // owner's direction sets lets "both faces visible" go too.
+  const said = own?.happening ?? (eyes ? undefined : brief?.happening || undefined);
+  const custom = [own?.extra, beat.custom].filter(Boolean).join(". ") || undefined;
+  const framed = beatFrame({ kind: beat.kind, act: actId }, cast, moment, beat.place, limits, said, own?.mood ?? fields.mood, eyes, custom);
   if (!framed) return { ok: false, status: 422, message: "That moment crosses one of the lines." };
   const place = own?.place ?? fields.place;
   const where = place ? placeWords(place, cast) : null;
   // What they wear: the owner's own words, else the brief's, else their own outfits (stage clothes words past them, clothesAt).
   const clothes = own?.wearing ?? (keepTonight && tonight ? `${tonight.wearing.replace(/[.\s]+$/, "")}, ${tonight.from === "story" ? "both still dressed" : "both fully clothed"}` : briefClothes(brief, stage)) ?? (outfits ? `${outfits}, both fully clothed` : undefined);
-  const custom = [own?.extra, beat.custom].filter(Boolean).join(". ") || undefined;
-  const opts = { explicit: limits.explicit, custom, dialog: beat.dialog ?? undefined, ...(clothes ? { clothes: withoutNames(clothes, cast) } : {}) };
+  const facesFree = Boolean(said) && setsCamera(said, custom);
+  const opts = { explicit: limits.explicit, custom, dialog: beat.dialog ?? undefined, ...(clothes ? { clothes: withoutNames(clothes, cast) } : {}), ...(facesFree ? { faces: false } : {}) };
   // `older`: the second try after an age check read one of them as young (drawBeat).
   const promptFor = (withSet: boolean, older = false) => {
     const o = older ? { ...opts, older: OLDER_WORDS } : opts;
@@ -595,7 +656,9 @@ async function savedOutfits(db: Db, beat: Pick<BeatRow, "scene_id" | "night_id">
   const row = beat.night_id
     ? (await db.query<{ outfits: Tonight | null }>(`select outfits from adult_nights where id = $1`, [beat.night_id])).rows[0]
     : (await db.query<{ outfits: Tonight | null }>(`select outfits from adult_scenes where id = $1`, [beat.scene_id])).rows[0];
-  return row?.outfits && typeof row.outfits.wearing === "string" && row.outfits.wearing ? row.outfits : null;
+  // Fixed from the placeholder a roleplay of someone's own once had for costumes ("clothes that fit …, dressed for the
+  // part", lib/adult/roleplays.ts PLACEHOLDER_OUTFIT): no outfit at all, so it's fixed again from their own.
+  return row?.outfits && typeof row.outfits.wearing === "string" && row.outfits.wearing && !PLACEHOLDER_OUTFIT.test(row.outfits.wearing) ? row.outfits : null;
 }
 
 /**
@@ -603,8 +666,13 @@ async function savedOutfits(db: Db, beat: Pick<BeatRow, "scene_id" | "night_id">
  * alongside fixed them first: then theirs.
  */
 async function lockOutfits(db: Db, sceneId: string, was: Tonight | null, t: Tonight): Promise<Tonight> {
+  // Never the placeholder a roleplay of someone's own once had for costumes: it's no outfit, so nothing is fixed.
+  if (PLACEHOLDER_OUTFIT.test(t.wearing)) return t;
+  // One fixed from that placeholder before (savedOutfits reads it as none) is replaced like none.
   const { rows } = await db.query<{ outfits: Tonight }>(
-    `update adult_scenes set outfits = $2::jsonb where id = $1 and outfits is not distinct from $3::jsonb returning outfits`,
+    `update adult_scenes set outfits = $2::jsonb
+      where id = $1 and (outfits is not distinct from $3::jsonb or (outfits->>'wearing') ~* 'clothes that fit[^;]*dressed for the part')
+      returning outfits`,
     [sceneId, JSON.stringify(t), was ? JSON.stringify(was) : null],
   );
   return rows[0]?.outfits ?? (await savedOutfits(db, { scene_id: sceneId, night_id: null })) ?? t;
@@ -638,7 +706,8 @@ async function chapterRoleplay(db: Db, beat: Pick<BeatRow, "scene_id" | "owner_i
   const row = (await db.query<{ roleplay: { id?: string; chapter?: number; swap?: boolean } | null; chapter: number }>(`select roleplay, chapter from adult_scenes where id = $1 and owner_id = $2`, [beat.scene_id, beat.owner_id])).rows[0];
   const id = row?.roleplay?.id;
   if (!id || row.roleplay?.chapter !== beat.chapter) return null;
-  const rp = roleplayById(id) ?? (await ownRoleplay(db, beat.owner_id, id).catch(() => null));
+  // One of the owner's own with its costumes drafted with its card (lib/adult/own-roleplay-card.ts), when they were.
+  const rp = roleplayById(id) ?? (await keptOwnRoleplay(db, beat.owner_id, id).catch(soft("after-dark: own roleplay for a picture", null))) ?? (await ownRoleplay(db, beat.owner_id, id).catch(() => null));
   if (!rp) return null;
   const first = (n: string) => n.split(/\s+/)[0];
   const swap = Boolean(row.roleplay?.swap);

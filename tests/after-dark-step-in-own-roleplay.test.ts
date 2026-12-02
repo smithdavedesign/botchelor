@@ -41,7 +41,9 @@ import {
   draftOwnStory,
   ensureOwnCard,
   ensureOwnStory,
+  keptOwnRoleplay,
   OWN_CARD_DRAFTS,
+  OWN_COSTUME_MAX,
   OWN_CARD_RETRY_MINUTES,
   OWN_CARDS_PER_VISIT,
   OWN_STORY_VERSION,
@@ -49,15 +51,17 @@ import {
   ownCardReadingIssue,
   ownCardReadingIssues,
   ownPlaceDrawable,
+  ownCostumeIssue,
   ownPlaceIssue,
   ownRoleplays,
   ownStoriesOpen,
   parseOwnCard,
+  parseOwnCostumes,
   parseOwnPlace,
   setOwnCardOnSaveForTests,
   withoutBadBeats,
 } from "@/lib/adult/own-roleplay-card";
-import { ROLEPLAY_PLACE_MAX, ROLEPLAYS, sceneRoleplay, storedCard } from "@/lib/adult/roleplays";
+import { PLACEHOLDER_OUTFIT, roleCostumes, ROLEPLAY_PLACE_MAX, ROLEPLAYS, sceneRoleplay, storedCard } from "@/lib/adult/roleplays";
 import { isPublicPlace } from "@/lib/adult/scenes";
 import { STORY_KIND_OWN, storyChoices } from "@/lib/adult/step-in-setup";
 import { SHELF_OWN, SHELF_TONIGHT, shelfShown } from "@/lib/adult/step-in-shelf";
@@ -250,7 +254,8 @@ describe("the card that's drafted", () => {
     expect(user.content).toContain("in a clause of its own after a semicolon");
     expect(user.content).toContain(`- "place": where the story is set, written so that it can follow the word "at"`);
     expect(user.content).toContain(`Under ${ROLEPLAY_PLACE_MAX} characters ("the night market at closing time, lanterns going out").`);
-    expect(user.content).toContain('"openings": ["...", "...", "..."], "place": "...", "place_title": "..."}');
+    // With roles, two costumes too (see "what each role wears" below).
+    expect(user.content).toContain('"openings": ["...", "...", "..."], "place": "...", "place_title": "...", "costumes": ["...", "..."]}');
     // The words it's told to leave out are ones the card's check refuses in any sense (so the list can't drift from it).
     const left = /leave these words out even where they'd be innocent: ([^.]+)\./.exec(user.content)?.[1].split(", ") ?? [];
     expect(left.length).toBeGreaterThan(10);
@@ -982,5 +987,58 @@ describe("roleplays saved before stories were drafted", () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(seen.drafts).toHaveLength(1);
     expect(b.id).toBeTruthy();
+  });
+});
+
+// 2026-12-01: a roleplay of one's own with roles and no costumes was dressed in "clothes that fit the role, dressed for
+// the part", and that sentence was fixed as a night's outfits, which a picture model can't draw.
+describe("what each role wears, drafted with the card", () => {
+  const COSTUMES: [string, string] = ["a white chef's jacket with rolled sleeves and black trousers", "a red apron over a grey t-shirt and faded jeans"];
+
+  it("is asked for only when the roleplay has roles, one per role", () => {
+    const asked = ownCardMessages(TRUCKS)[1].content;
+    expect(asked).toContain(`"costumes": two outfits, the first what {a} wears as ${TRUCKS.roles[0]}, the second what {b} wears as ${TRUCKS.roles[1]}`);
+    expect(asked).toContain('"costumes": ["...", "..."]');
+    const none = ownCardMessages({ ...TRUCKS, roles: null })[1].content;
+    expect(none).not.toContain("costumes");
+  });
+
+  it("is read from the draft, tidied, and held to a card's lines; one bad one and there are none", () => {
+    expect(parseOwnCostumes(JSON.stringify({ costumes: ["In a white chef's jacket with rolled sleeves and black trousers.", `"${COSTUMES[1]}"`] }), TRUCKS.roles)).toEqual(COSTUMES);
+    expect(parseOwnCostumes(JSON.stringify({ costumes: COSTUMES }), null)).toBeNull();
+    const bad = [
+      [COSTUMES[0]],
+      [COSTUMES[0], "his old school uniform"],
+      [COSTUMES[0], "{b}'s favourite jacket"],
+      [COSTUMES[0], "x".repeat(OWN_COSTUME_MAX + 1)],
+      [COSTUMES[0], ""],
+    ];
+    for (const costumes of bad) expect(parseOwnCostumes(JSON.stringify({ costumes }), TRUCKS.roles), JSON.stringify(costumes)).toBeNull();
+    expect(ownCostumeIssue(COSTUMES[0])).toBeNull();
+    expect(ownCostumeIssue("her school blazer")).not.toBeNull();
+  });
+
+  it("comes with the story, is kept with the card, and dresses the roles; never the placeholder", async () => {
+    const { model } = scripted({ drafts: [{ ...DRAFT, costumes: COSTUMES }] });
+    expect(await draftOwnStory(model, TRUCKS)).toEqual({ card: CARD, at: PLACE, costumes: COSTUMES });
+    const a = await admin();
+    const uid = await mine(a.id);
+    scripted({ drafts: [{ ...DRAFT, costumes: COSTUMES }] });
+    expect(await ensureOwnStory(t.db, a.id, uid)).toEqual({ card: CARD, at: PLACE, costumes: COSTUMES });
+    expect((await rows(`select card from creator_roleplays where id = $1`, [uid.slice(2)]))[0].card).toEqual({ ...kept(), costumes: COSTUMES });
+    const [listed] = await ownRoleplays(t.db, a.id);
+    expect(roleCostumes(listed)).toEqual(COSTUMES);
+    expect(roleCostumes(listed, true)).toEqual([COSTUMES[1], COSTUMES[0]]);
+    // A night's writer and its pictures read it the same way.
+    const night = await keptOwnRoleplay(t.db, a.id, uid);
+    expect(night?.card).toEqual(CARD);
+    expect(night?.costumes).toEqual(COSTUMES);
+    // A card kept without costumes: no placeholder, so each of them wears their own outfit.
+    await keep(uid, kept());
+    const bare = await keptOwnRoleplay(t.db, a.id, uid);
+    expect(bare?.costumes).toBeUndefined();
+    expect(roleCostumes(bare!)).toBeNull();
+    expect(PLACEHOLDER_OUTFIT.test(`clothes that fit ${TRUCKS.roles[0]} in "${TRUCKS.title}", dressed for the part`)).toBe(true);
+    expect(PLACEHOLDER_OUTFIT.test(COSTUMES[0])).toBe(false);
   });
 });

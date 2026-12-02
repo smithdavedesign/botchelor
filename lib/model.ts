@@ -59,6 +59,11 @@ export type ModelOptions = {
    * After Dark logs both on each step (lib/adult/steps.ts).
    */
   onServed?: (served: { model: string | null; provider: string | null }) => void;
+  /**
+   * Called with why the reply ended, when the provider says ("stop", "length"): a reply that ran out of room ("length")
+   * can still carry text, cut off mid-way (After Dark's writer hands such a step to its fallback, lib/adult/scenes.ts).
+   */
+  onFinish?: (reason: string | null) => void;
 };
 
 export interface Model {
@@ -280,6 +285,7 @@ export function openAICompatibleModel(opts: {
         // Why there's nothing, when it says (2026-10-25: GLM-4.6's thinking can use a step's whole budget: "length").
         const finish = data?.choices?.[0]?.finish_reason;
         if (typeof content !== "string" || content.length === 0) throw new ModelError(`model returned no text${typeof finish === "string" && finish ? ` (finish_reason: ${finish.slice(0, 40)})` : ""}`);
+        options?.onFinish?.(typeof finish === "string" && finish ? finish.slice(0, 40) : null);
         const usage = usageFrom(data?.usage, opts.model);
         if (usage) options?.onUsage?.(usage);
         options?.onModel?.(id);
