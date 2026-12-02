@@ -344,6 +344,8 @@ export type CastPair = {
   updated_at?: string | null;
   /** A pair kept from an earlier cast (lib/adult/characters.ts keptPairs, #1132): "From October's cast". */
   earlier?: string;
+  /** Their nights of the pair saved by Start over (adult_nights): still theirs on the hub with nothing in this one yet. */
+  saved?: number;
   /** The night's newest picture, as its card's cover on the hub (pairCovers): its media route, a size (?w=) added where it's shown. */
   cover?: string | null;
 };
@@ -379,6 +381,17 @@ export async function listCastPairs(db: Db, adminId: string): Promise<CastPair[]
       )
     ).rows.map((r) => [`${r.character_a}/${r.character_b}`, r]),
   );
+  // Their saved nights of each pair (Start over files the one that ran, lib/adult/scenes.ts resetScene): a pair started
+  // over is still one of theirs, with its pictures and video, not gone from the hub (David, 2026-12-01: two nights of
+  // the originals were in no list of theirs once started over).
+  const saved = new Map(
+    (
+      await db.query<{ character_a: string; character_b: string; n: number }>(
+        `select character_a, character_b, count(*)::int as n from adult_nights where owner_id = $1 group by character_a, character_b`,
+        [adminId],
+      )
+    ).rows.map((r) => [`${r.character_a}/${r.character_b}`, r.n]),
+  );
   // The face each keeps for this person (adult_face_refs), for the pairs under way: at a list's size (?w=320, a WebP made
   // once and kept, lib/thumbs.ts). The full picture is 864-1,136px, and the hub's 40px faces sat blank while a dozen loaded.
   const faces = new Map(
@@ -392,9 +405,10 @@ export async function listCastPairs(db: Db, adminId: string): Promise<CastPair[]
   const pairOf = (a: string, b: string, earlier?: string): CastPair => {
     const row = scenes.get(`${a}/${b}`);
     const lines = row?.n ?? 0;
-    // Under way: lines in this chapter, or chapters filed (a new chapter starts empty). A kept pair always is: its nights
-    // may all be saved (Start over), and it's listed only because there are some.
-    const going = Boolean(earlier) || lines > 0 || (row?.chapter ?? 1) > 1;
+    const kept = saved.get(`${a}/${b}`) ?? 0;
+    // Under way: lines in this chapter, or chapters filed (a new chapter starts empty), or nights saved (Start over). A
+    // kept pair always is: its nights may all be saved, and it's listed only because there are some.
+    const going = Boolean(earlier) || lines > 0 || (row?.chapter ?? 1) > 1 || kept > 0;
     const who = (id: string): CastMember => ({
       id,
       name: names.get(id) ?? id,
@@ -413,6 +427,7 @@ export async function listCastPairs(db: Db, adminId: string): Promise<CastPair[]
             last: said ? { who: (row!.last!.who === "b" ? names.get(b) ?? b : names.get(a) ?? a).split(/\s+/)[0], text: said.slice(0, 140) } : null,
             chapter: row?.chapter ?? 1,
             updated_at: row?.updated_at ? new Date(row.updated_at).toISOString() : null,
+            ...(kept ? { saved: kept } : {}),
           }
         : {}),
       ...(earlier ? { earlier } : {}),

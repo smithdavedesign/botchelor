@@ -53,8 +53,12 @@ export function oneFaceGroups<T extends { id: string; name: string; house?: bool
   ].filter((g) => g.faces.length);
 }
 
-/** Under way: lines, a chapter filed, or kept from an earlier cast. */
-export const underWay = (p: CastPair): boolean => Boolean(p.earlier) || p.lines > 0 || (p.chapter ?? 1) > 1;
+/** Under way: lines, a chapter filed, nights saved (Start over), or kept from an earlier cast. */
+export const underWay = (p: CastPair): boolean => Boolean(p.earlier) || p.lines > 0 || (p.chapter ?? 1) > 1 || (p.saved ?? 0) > 0;
+
+/** Where a night is, in a few words: its chapter, else its lines, else the nights saved before this one started. */
+export const nightHow = (p: CastPair): string =>
+  p.chapter && p.chapter > 1 ? `Chapter ${p.chapter}` : p.lines > 0 || !p.saved ? `${p.lines} lines` : p.saved === 1 ? "1 night saved" : `${p.saved} nights saved`;
 
 /** The nights under way, the latest played first. */
 export const nightsOf = (pairs: readonly CastPair[]): CastPair[] => pairs.filter(underWay).sort((x, y) => (y.updated_at ?? "").localeCompare(x.updated_at ?? ""));
@@ -148,7 +152,7 @@ export function pickGroups(cast: readonly CastMember[], nights: readonly CastPai
   const partners = cast.filter((c) => c.id !== picked.id && fits(c));
   const theirs = partners.filter((c) => night(c)).sort((x, y) => (night(y)?.updated_at ?? "").localeCompare(night(x)?.updated_at ?? ""));
   const fresh = partners.filter((c) => !night(c)).sort(q ? byMatch : (x, y) => Number(Boolean(y.house)) - Number(Boolean(x.house)) || x.name.localeCompare(y.name));
-  const how = (p: CastPair) => (p.chapter && p.chapter > 1 ? `Chapter ${p.chapter}` : `${p.lines} lines`);
+  const how = nightHow;
   if (theirs.length) out.push({ label: `Their nights with ${first(picked.name)}`, faces: theirs.map((c) => ({ c, meta: how(night(c)!) })) });
   out.push({ label: theirs.length ? "Someone new" : `Who ${first(picked.name)} can be with · ${fresh.length}`, faces: fresh.map((c) => ({ c })) });
   return out.filter((g) => g.faces.length);

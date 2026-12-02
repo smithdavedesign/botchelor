@@ -181,7 +181,7 @@ export default async function AfterDarkPage({ searchParams }: { searchParams?: P
               </span>
               <span className="ad-home-feature-body">
                 {/* "Your latest night", not "Last night": it read as yesterday's (audit 2026-11-22). */}
-                <span className="ad-home-eyebrow">Your latest night · {[latest.chapter && latest.chapter > 1 ? `Chapter ${latest.chapter}` : "", latest.lines ? `${latest.lines} lines` : ""].filter(Boolean).join(" · ") || "under way"}</span>
+                <span className="ad-home-eyebrow">Your latest night · {[latest.chapter && latest.chapter > 1 ? `Chapter ${latest.chapter}` : "", latest.lines ? `${latest.lines} lines` : "", !latest.lines && latest.saved ? `${latest.saved} ${latest.saved === 1 ? "night" : "nights"} saved` : ""].filter(Boolean).join(" · ") || "under way"}</span>
                 <strong className="ad-home-feature-names">
                   {first(latest.a.name)} × {first(latest.b.name)}
                 </strong>

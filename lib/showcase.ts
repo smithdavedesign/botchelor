@@ -181,10 +181,20 @@ async function tagsFor(db: Db, source: ShowcaseSource, mediaId: string): Promise
 }
 
 /**
+ * Whether a character in someone's post needs nobody's OK (SQL on characters `alias`, the publisher as `owner`): their
+ * own, the house cast, and every character made over MCP (Botchelor's originals, the house bots and agents' own: David,
+ * 2026-11-30, nobody is there to say yes). Whoever made the picture or clip spent the tokens, so it's theirs to post,
+ * with neither of the two theirs (David, 2026-12-01: "the user should be able to publish on the behalf of
+ * origins/agent characters"). Only another person's own character (made on the site, not the house's) is asked.
+ */
+export const noOkNeededSql = (alias: string, owner: string): string =>
+  `(${alias}.is_house or ${alias}.owner_id is not distinct from ${owner} or coalesce(${alias}.created_via = 'mcp', false))`;
+
+/**
  * Publishes one of their items under their creator handle. Their own characters, the house cast, and characters made
- * over MCP (Botchelor originals, the house bots and agents' own: David, 2026-11-30, nobody is there to say yes, so they
- * waited on no one) publish at once; a picture with another person's character waits for that owner's OK (`pending`;
- * lib/showcase-consent.ts). A caption is
+ * over MCP publish at once, a pair of two of the show's or agents' characters too (noOkNeededSql); a picture with
+ * another person's character waits for that owner's OK (`pending`; asked through lib/showcase-social.ts). Who made it
+ * and who's in it stay on the post (owner_id, character_id, character_b), as on the item itself. A caption is
  * public words: held to the show's lines on a pg post, to After Dark's on any other.
  */
 export async function publish(
@@ -206,11 +216,11 @@ export async function publish(
   if (existing?.status === "removed") return fail(403, "removed", "That one was taken down by the show's moderators.");
   // Who's in it: whose characters they are decides whether someone else has to say yes.
   const others = (
-    await db.query<{ id: string; owner_id: string | null; is_house: boolean; via_mcp: boolean }>(
-      `select id, owner_id, is_house, coalesce(created_via = 'mcp', false) as via_mcp from characters where id = any($1::text[])`,
-      [[src.character_id, src.character_b].filter(Boolean)],
+    await db.query<{ id: string; owner_id: string }>(
+      `select c.id, c.owner_id from characters c where c.id = any($1::text[]) and c.owner_id is not null and not ${noOkNeededSql("c", "$2")}`,
+      [[src.character_id, src.character_b].filter(Boolean), owner],
     )
-  ).rows.filter((c) => !c.is_house && !c.via_mcp && c.owner_id && c.owner_id !== owner);
+  ).rows;
   const status = others.length ? "pending" : "live";
   const wasLive = existing?.status === "live";
   const t = await tagsFor(db, input.source, src.id);
@@ -226,6 +236,8 @@ export async function publish(
   for (const c of others) {
     await db.query(`insert into showcase_consents (post_id, owner_id, character_id) values ($1, $2, $3) on conflict do nothing`, [id, c.owner_id, c.id]);
   }
+  // One left waiting from before nobody's OK was needed (published again now): nobody is asked any more.
+  if (status === "live" && existing?.status === "pending") await db.query(`delete from showcase_consents where post_id = $1 and status = 'asked'`, [id]);
   // The other owners asked for their OK; or, live now, the creator's followers told (lib/showcase-social.ts).
   const social = await import("./showcase-social");
   if (status === "pending" && !existing) await social.askForOk(db, id);
@@ -652,8 +664,9 @@ export async function postMedia(
  * The owner's best work, to publish in one go (David, 2026-10-29: "add all the assets we have so far that have a good
  * rating as the baseline for the showcase so it's not empty"): their own pictures and clips they 👍'd or an admin gave
  * 4 or 5 stars (a clip of a reel given 4 or 5 too), never one 👎'd or given 1 to 3 stars or taken out to the Archive,
- * and their PG Studio pictures rated pg. Never a picture with someone else's character: that needs its owner's OK,
- * asked one post at a time, never in bulk on someone's behalf. The SFW twin of a picture in it (lib/adult/sfw-twin.ts,
+ * and their PG Studio pictures rated pg. With the house cast, the originals and agents' characters (noOkNeededSql), as
+ * with their own. Never a picture with another person's own character: that needs its owner's OK, asked one post at a
+ * time, never in bulk on someone's behalf. The SFW twin of a picture in it (lib/adult/sfw-twin.ts,
  * rated pg or suggestive) is in it too: it's the same good picture, dressed, for the side everyone sees.
  */
 /** A twin drawn again with today's prompt (lib/showcase-retwin.ts) isn't their best any more: its new one is. */
@@ -666,7 +679,7 @@ export async function bestOf(db: Db, owner: string): Promise<{ after_dark: strin
          join characters c on c.id = i.character_id
          left join characters cb on cb.id = i.character_b
         where i.owner_id = $1 and i.status = 'ready' and i.kind in ('scene', 'baseline', 'video')
-          and (c.is_house or c.owner_id = $1) and (cb.id is null or cb.is_house or cb.owner_id = $1)
+          and ${noOkNeededSql("c", "$1")} and (cb.id is null or ${noOkNeededSql("cb", "$1")})
           and (exists (select 1 from adult_media_thumbs t where t.media_id = i.id and t.owner_id = $1 and t.rating = 1)
                or exists (select 1 from adult_media_ratings r where r.item_id = i.id and r.rating >= 4)
                or exists (select 1 from adult_reels v cross join lateral jsonb_array_elements(v.shots) s
