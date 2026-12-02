@@ -204,6 +204,14 @@ export function findBeats(
   let position = [...existing].reverse().find((b) => b.kind === "sex" || b.kind === "position")?.act ?? null;
   let climaxAt = existing.find((b) => b.kind === "climax")?.line ?? null;
   let prev = from > 0 ? (lines[from - 1].stage ?? before) : before;
+  // A position is read from the line and from what the writer says they're doing on it ("doing"): a line can show only
+  // a hand on a hip while its label says how they are (a climax was drawn in another position than the one the labels gave).
+  // The line's own words come first: a label can lag behind a change of position the line itself makes.
+  const posAt = (j: number) => {
+    const l = lines[j];
+    if (afterglowIn(l.text) || (l.doing && afterglowIn(l.doing))) return null;
+    return positionIn(l.text) ?? (l.doing ? positionIn(l.doing) : null);
+  };
   for (let i = Math.max(0, from); i < lines.length; i++) {
     const stage = lines[i].stage ?? prev;
     const text = lines[i].text;
@@ -212,11 +220,11 @@ export function findBeats(
     if (stage === UNDRESSING && !has("undressing") && UNDRESS_WORDS.test(text)) add({ line: i, act: "undress", kind: "undressing", stage });
     if (prev < SEX && stage >= SEX && !has("sex")) {
       // The position its first lines name, else face to face.
-      const named = lines.slice(i, i + 3).map((l) => positionIn(l.text)).find(Boolean) ?? null;
+      const named = [i, i + 1, i + 2].filter((j) => j < lines.length).map(posAt).find(Boolean) ?? null;
       position = named && allowed(named) ? named : "face_to_face";
       add({ line: i, act: position, kind: "sex", stage });
     } else if (stage >= SEX) {
-      const named = afterglowIn(text) ? null : positionIn(text);
+      const named = posAt(i);
       if (named && named !== position && allowed(named) && !all().some((b) => (b.kind === "sex" || b.kind === "position") && b.act === named)) {
         position = named;
         add({ line: i, act: named, kind: "position", stage });
@@ -447,7 +455,12 @@ export async function planBeat(
   // A picture taken at a line has an act guessed from the stage alone; the brief picks the one the lines show, of those
   // the night, the place and the pair's limits allow (2026-10-29, live: "having sex" at the line he sat down to watch her).
   const guessed = beat.kind === "chosen" || beat.kind === "chapter" || beat.kind === "asked";
-  const choices = guessed ? ACTS.filter((a) => !actLocked(a, { stage: beat.stage, publicPlace }) && !actRuledOut(a, cast, limits)) : [];
+  // Where sex starts and the climax are drawn in the position the lines last named, else face to face: a guess too
+  // (2026-12-01: drawn ahead, sex where the lines were still foreplay, and a climax in another position than the lines'),
+  // which the brief settles among the positions the night allows; the found one stands when it can't say.
+  const atSex = beat.kind === "sex" || beat.kind === "climax";
+  const allowedHere = (a: (typeof ACTS)[number]) => !actLocked(a, { stage: beat.stage, publicPlace }) && !actRuledOut(a, cast, limits);
+  const choices = guessed ? ACTS.filter(allowedHere) : atSex ? ACTS.filter((a) => a.minStage >= SEX && a.id !== "afterglow" && allowedHere(a)) : [];
   // What the chapter says at the moment, read once (lib/adult/picture-brief.ts; David, 2026-10-29): where they are, what
   // each has on (a costume, what's come off), what's happening and the mood, over the guess from the last lines' actions
   // and their looks. A field it couldn't say within the lines and the pair's limits keeps the guess.
@@ -468,7 +481,11 @@ export async function planBeat(
       roleplay: roleplay?.words ?? null,
       scenario,
       dressed: wearingAt(stage),
-      shows: guessed ? "the moment at that line, as the lines have it" : beatLabel(beat.kind, beat.act),
+      shows: guessed
+        ? "the moment at that line, as the lines have it"
+        : atSex && choices.length
+          ? `${beat.kind === "climax" ? "The climax" : "Sex"}, in the position the lines have them in at that line`
+          : beatLabel(beat.kind, beat.act),
       ...(choices.length ? { acts: choices.map((a) => ({ id: a.id, label: a.label })) } : {}),
     },
     (w) => checkAdultText({ words: w }).ok && !crossesTaboo(w) && !limits.hit(w),

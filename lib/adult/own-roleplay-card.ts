@@ -378,6 +378,17 @@ export async function ensureOwnStory(db: Db, owner: string, uid: string, now: Da
   }
 }
 
+/**
+ * The story card kept for one of a person's own roleplays ("u:<id>", only theirs), when it may still be used; null for
+ * none. A night's writer reads it (lib/adult/scenes.ts): without it, a night in a roleplay of one's own had only its
+ * premise to go on, and the story drifted from it within a few lines. Nothing is drafted here, so a step never waits on
+ * a model call for it: the card comes from the save, or the first scene in Step in.
+ */
+export async function keptOwnCard(db: Db, owner: string, uid: string): Promise<SceneCard | null> {
+  const row = await ownRow(db, owner, uid);
+  return row ? usable(row.card) : null;
+}
+
 /** The story card alone (ensureOwnStory's). */
 export async function ensureOwnCard(db: Db, owner: string, uid: string, now: Date = new Date()): Promise<SceneCard | null> {
   return (await ensureOwnStory(db, owner, uid, now)).card;

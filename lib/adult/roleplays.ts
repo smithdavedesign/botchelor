@@ -14,8 +14,8 @@
  * reads when it's picked (how it starts, what each of them wants, where it can go, its tone, three ways it can open).
  * A card is a STORY card: stakes, wants, banter and what's in the way. It never describes a sex act and has no explicit
  * word in it (tests/scene-cards.test.ts holds every one to adultCardIssue); how far a night goes is still the scene's
- * own writer's and its stage rules' to decide. A person's own roleplay (lib/studio/library.ts) has no card in a night;
- * in Step in it plays with one drafted for it (lib/adult/own-roleplay-card.ts; "a person's own, in Step in" below).
+ * own writer's and its stage rules' to decide. A person's own roleplay (lib/studio/library.ts) plays with the card
+ * drafted for it (lib/adult/own-roleplay-card.ts): in Step in, and in a night once one is kept.
  */
 import { fillCardText, openingOf, type SceneCard } from "../scene-cards";
 import type { SceneCategory } from "./scene-catalog";
@@ -37,7 +37,7 @@ export type Roleplay = {
   costumes?: readonly [string, string];
   /**
    * The story behind it (lib/scene-cards.ts), for the writer. Every one of the show's has one; a person's own has the
-   * one drafted for it in Step in (lib/adult/own-roleplay-card.ts), and none in a night.
+   * one drafted for it (lib/adult/own-roleplay-card.ts), in Step in and in a night, once one is kept.
    */
   card?: SceneCard;
   /** Its tags (lib/adult/tags.ts, docs/tags.md): setup, kind of story, then heat. `category` stays as it was (the place

@@ -141,6 +141,17 @@ describe("one context for every scene picture", () => {
     expect(later[0].images.join(" ")).toContain("body-lexi");
   });
 
+  it("before sex, a nude body reference gives way to her face: an edit keeps what its pictures wear (2026-12-01)", async () => {
+    const undressing = await setup(at(3), "Lexi's bedroom");
+    await t.db.query(`update adult_images set prompt = 'Make one photograph of the woman from Picture 1. Wearing fully nude. Full body, head to toe.' where id = 'body-lexi'`);
+    const edits = fakeMedia();
+    await post({ a: LEXI, b: RAFE, picture_now: { line: 1 } }, undressing.cookie);
+    await beatPicturesSettled();
+    const scene = edits.find((e) => /from Picture 2 together/.test(e.prompt))!;
+    expect(scene.images.join(" ")).not.toContain("body-lexi");
+    expect(scene.images.join(" ")).toContain("base-lexi");
+  });
+
   it("a new place's picture waits until the chapter's last is PICTURE_GAP lines back; the owner's own Set the scene doesn't", async () => {
     const lines = Array.from({ length: 6 }, (_, i) => ({ who: (i % 2 ? "b" : "a") as "a" | "b", text: `*kisses her ${i}* Again.`, stage: 4 }));
     const { id, cookie } = await setup(lines, "the seaside cottage");

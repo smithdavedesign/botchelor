@@ -416,9 +416,10 @@ export async function keepPictureOfBoth(
     // A night's picture from undressing on: each one's body reference from the Studio, head to toe, when they have one
     // (David, 2026-10-25: their face and body set up first, so the date's pictures aren't guesses); the face otherwise.
     // From sex on, only a body reference that's itself nude: an edit keeps what its pictures wear, whatever the prompt
-    // says, so a dressed one gives way to the nude baseline.
+    // says, so a dressed one gives way to the nude baseline. Before sex, for the same reason, only one that isn't: a nude
+    // one drew someone the moment still has dressed half naked (2026-12-01), so it gives way to the dressed face.
     const bodies = ctx.scene && (plan.stage ?? 0) >= BODY_FROM ? await bodyReferences(db, ownerId, [ca.id, cb.id]) : [null, null];
-    const usable = bodies.map((r) => (r && (r.nude || (plan.stage ?? 0) < NUDE_FROM) ? r.id : null));
+    const usable = bodies.map((r) => (r && ((plan.stage ?? 0) >= NUDE_FROM ? r.nude : !r.nude) ? r.id : null));
     const both = bases.map((id, i) => signedMediaUrl(usable[i] ?? id, baseUrl));
     // Seen through one of their eyes: only the other one's face (one face to keep, nothing to blend).
     const faces = plan.eyes ? [both[plan.eyes === "a" ? 1 : 0]] : both;
@@ -473,7 +474,8 @@ export async function keepPictureOfOne(
     const face = nude ?? (await faceReferenceId(db, ownerId, c.id));
     if (!face) throw new Error("a picture of them is needed first");
     const body = stage >= BODY_FROM ? (await bodyReferences(db, ownerId, [c.id]))[0] : null;
-    const from = body && (body.nude || !startNude || !nude) ? body.id : face;
+    // Undressed, a nude body (or a dressed one when no nude face could be had); dressed, never a nude one (as for two).
+    const from = body && (startNude ? body.nude || !nude : !body.nude) ? body.id : face;
     const set = plan.place ? ((await setPictures(db, [plan.place])).get(plan.place) ?? null) : null;
     // With the place's drawn set as Picture 2, the prompt says to keep its room and its light.
     prompt = styledPrompt(plan.promptFor(Boolean(set)), [c]);
