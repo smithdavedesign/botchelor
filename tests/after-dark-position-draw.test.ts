@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ACTS, actFor, crossesTaboo, povFor } from "@/lib/adult/acts";
+import { ACTS, actFor, crossesTaboo, povFor, viewerLine } from "@/lib/adult/acts";
 import { NEGATIVE_PROMPT, VENICE_IMAGE } from "@/lib/adult/media";
 import type { ReelPerson } from "@/lib/adult/reels";
 import { checkAdultText } from "@/lib/safety";
@@ -48,7 +48,7 @@ const CASTS: { name: string; cast: [ReelPerson, ReelPerson] }[] = [
 ];
 const STYLE = "Photorealistic photograph, natural soft light, sharp focus, detailed skin.";
 
-type Shot = { act: string; kind: "pair" | "one"; cast: string; prompt: string };
+type Shot = { act: string; kind: "pair" | "one"; cast: string; eyes?: "a" | "b"; prompt: string; negative?: string };
 
 function shots(): Shot[] {
   const want = (process.env.POSITION_DRAW_ACTS ?? "").trim();
@@ -60,9 +60,10 @@ function shots(): Shot[] {
     for (const { name, cast } of CASTS) {
       const looks = `${cast[0].tag[0].toUpperCase()}${cast[0].tag.slice(1)}: ${cast[0].look}. ${cast[1].tag[0].toUpperCase()}${cast[1].tag.slice(1)}: ${cast[1].look}.`;
       out.push({ act: id, kind: "pair", cast: name, prompt: `Two adults. ${looks} ${actFor(act, cast).frame} ${STYLE}` });
-      // One view per position and pair (the first the act has), with the one shown described alone.
-      const view = (["a", "b"] as const).map((eyes) => povFor(act, cast, eyes)).find(Boolean);
-      if (view) out.push({ act: id, kind: "one", cast: name, prompt: `${view.still} The one shown: ${cast[view.shown].look}. Both nude. ${STYLE}` });
+      // Every first-person view the act has (through either's eyes), with the one shown described alone.
+      for (const view of (["a", "b"] as const).map((eyes) => povFor(act, cast, eyes))) {
+        if (view) out.push({ act: id, kind: "one", cast: name, eyes: view.viewer === 0 ? "a" : "b", prompt: `${view.still} The one shown: ${cast[view.shown].look}. ${viewerLine(cast[view.viewer].noun, cast[view.shown].noun)} Both nude. ${STYLE}`, negative: cast[view.viewer].noun === "woman" && cast[view.shown].noun === "woman" ? `${NEGATIVE_PROMPT}, penis, man, male` : undefined });
+      }
     }
   }
   return out;
@@ -77,11 +78,11 @@ function veniceKey(): string {
   }
 }
 
-async function draw(key: string, prompt: string, model: string): Promise<Buffer> {
+async function draw(key: string, prompt: string, model: string, negative = NEGATIVE_PROMPT): Promise<Buffer> {
   const res = await fetch(VENICE_IMAGE, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, prompt, negative_prompt: NEGATIVE_PROMPT, width: 832, height: 1104, format: "png", safe_mode: false, hide_watermark: true }),
+    body: JSON.stringify({ model, prompt, negative_prompt: negative, width: 832, height: 1104, format: "png", safe_mode: false, hide_watermark: true }),
   });
   if (!res.ok) throw new Error(`Venice ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const b64 = ((await res.json()) as { images?: string[] }).images?.[0];
@@ -114,17 +115,17 @@ describe.skipIf(!ON)("drawing every position, on one and on a pair (POSITION_DRA
     for (const s of list) {
       const cells: string[] = [];
       for (let i = 0; i < samples; i++) {
-        const file = `${s.act}-${s.kind}-${s.cast}-${i + 1}.png`;
+        const file = `${s.act}-${s.kind}${s.eyes ? `-${s.eyes}` : ""}-${s.cast}-${i + 1}.png`;
         try {
-          writeFileSync(join(dir, file), await draw(key, s.prompt, model));
+          writeFileSync(join(dir, file), await draw(key, s.prompt, model, s.negative));
           cells.push(`<a href="${file}"><img src="${file}" loading="lazy"></a>`);
         } catch (e) {
           failed++;
           cells.push(`<div class="err">${esc(String((e as Error).message))}</div>`);
         }
       }
-      console.log(`  ${s.act} · ${s.kind} · ${s.cast}`);
-      rows.push(`<section><h2>${s.act} · ${s.kind === "pair" ? "both in frame" : "one, first-person"} · ${s.cast}</h2><div class="row">${cells.join("")}</div><p>${esc(s.prompt)}</p></section>`);
+      console.log(`  ${s.act} · ${s.kind}${s.eyes ? ` (${s.eyes})` : ""} · ${s.cast}`);
+      rows.push(`<section><h2>${s.act} · ${s.kind === "pair" ? "both in frame" : `POV through ${s.eyes === "a" ? "the first" : "the second"}'s eyes`} · ${s.cast}</h2><div class="row">${cells.join("")}</div><p>${esc(s.prompt)}</p></section>`);
     }
     const html = `<!doctype html><meta charset="utf-8"><title>Position test</title><style>body{font:14px system-ui;margin:16px;background:#111;color:#eee}section{margin:0 0 28px}.row{display:flex;gap:8px;flex-wrap:wrap}img{height:360px;border-radius:6px}p{max-width:900px;color:#aaa}.err{width:270px;height:360px;background:#311;padding:8px}</style><h1>Position test · ${model} · ${new Date().toISOString().slice(0, 16)}</h1>${rows.join("\n")}`;
     writeFileSync(join(dir, "index.html"), html);

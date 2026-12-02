@@ -70,6 +70,12 @@ export type Act = {
    * face. `x`: through X's eyes (Y shown); `y`: through Y's. An act with none has no first-person view.
    */
   pov?: { x?: string; y?: string };
+  /**
+   * The position's common name, as picture models learned it from people's own prompts ("the reverse cowgirl
+   * position"; the names openly licensed tag lists use): said after the pose and the first-person still, so a model that
+   * knows the name draws it (the 2026-12-02 test drawings: the plain description alone often came out as kissing).
+   */
+  known?: string;
 };
 
 /** Outfits for a moment that could happen in anything from their clothes to nothing at all. */
@@ -249,6 +255,7 @@ export const ACTS: readonly Act[] = [
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, on a bed, having sex from behind: {Y} is on {Yp} hands and knees, looking back over {Yp} shoulder into the lens, {X's} hands on {Y's} hips at the edge of the frame.",
+      y: "Seen through {Y's} eyes, on {Yp} hands and knees on a bed and looking back over {Yp} shoulder: {X} kneels behind {Yo}, having sex, hands on {Y's} hips, looking down into the lens.",
     },
   },
   {
@@ -300,6 +307,7 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} rides {Yo} slowly, rolling {Xp} hips; {Y} holds {X's} hips and moves with {Xo}.",
     next: "{X} leans forward, hands on {Y's} knees, moving faster, both breathing hard.",
+    known: "The reverse cowgirl position.",
     framing: "medium",
     pov: {
       y: "Seen through {Y's} eyes, lying back on a bed, having sex: {X} sits astride {Y's} hips facing away, looking back over {Xp} shoulder into the lens, {Y's} hands on {X's} hips at the edge of the frame.",
@@ -312,11 +320,12 @@ export const ACTS: readonly Act[] = [
     dress: LAST,
     lead: "woman",
     says: "{X} squatting over {Y}",
-    pose: "On a bed, having sex: {Y} lies on {Yp} back and {X} squats over {Y's} hips, feet flat on the bed and knees wide, hands braced on {Y's} chest, both faces visible, {X} angled toward the camera.",
+    pose: "On a bed, having sex: {Y} lies on {Yp} back and {X} squats over {Y's} hips with {Xp} feet planted flat on the bed either side of {Yo} and {Xp} knees bent up high and wide, hands braced on {Y's} chest, both faces visible, {X} angled toward the camera.",
     wear: "both nude",
     outfits: SEX_WEAR,
     motion: "{X} rises and sinks on {Yo}, slow and steady; {Y} holds {X's} thighs.",
     next: "{X} moves faster, head tipped back; {Y} pushes up to meet {Xo}, both breathing hard.",
+    known: "The squatting cowgirl position.",
     framing: "medium",
     pov: {
       y: "Seen through {Y's} eyes, lying back on a bed, having sex: {X} squats over {Y's} hips, knees wide and hands on {Y's} chest, looking down into the lens.",
@@ -334,9 +343,11 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} moves slowly, drawing {Y's} hips back to meet {Xo}; {Y} arches {Yp} back.",
     next: "They keep going, faster, {X} leaning over {Y's} back with a hand braced beside {Y's}, both breathing hard.",
+    known: "Standing doggystyle.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, standing, having sex from behind: {Y} is bent forward over the edge of a table, looking back over {Yp} shoulder into the lens, {X's} hands on {Y's} hips at the edge of the frame.",
+      y: "Seen through {Y's} eyes, bent forward over a table and looking back over {Yp} shoulder: {X} stands close behind {Yo}, having sex, hands on {Y's} hips, looking down into the lens.",
     },
   },
   {
@@ -346,14 +357,16 @@ export const ACTS: readonly Act[] = [
     dress: LAST,
     lead: "man",
     says: "{X} holding {Y} up against the wall",
-    pose: "Having sex standing up against a wall: {X} holds {Y} up against the wall, {Y's} legs wrapped around {X's} waist and {Yp} arms around {X's} neck, their bodies pressed together, both faces visible in profile, close.",
+    pose: "Having sex standing up against a wall: {X} stands and holds {Y} up against the wall, lifted off the floor, {Y's} feet off the ground, {Y's} legs wrapped around {X's} waist and {Yp} arms around {X's} neck, their bodies pressed together, both faces visible in profile, close.",
     wear: "both nude",
     outfits: SEX_WEAR,
     motion: "{X} moves against {Yo}, holding {Yo} up; {Y} clings on and kisses {Xo}.",
     next: "They go faster, {Y's} head tipped back against the wall, both breathing hard.",
+    known: "The standing carry position, lifted off the floor.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, holding {Yo} up against a wall, having sex: {Y's} legs are around {X's} waist and {Yp} face is close to the lens, lips parted, {X's} hands under {Y's} thighs at the edge of the frame.",
+      y: "Seen through {Y's} eyes, held up against a wall, having sex: {X's} face is close to the lens, lips parted, {Y's} arms around {X's} neck at the edge of the frame.",
     },
   },
   {
@@ -368,9 +381,11 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} moves slowly, pulling {Y's} hips to meet {Xo}; {Y} grips the sheets.",
     next: "{X} moves faster, {Y's} back arching off the bed, both breathing hard.",
+    known: "Standing missionary at the edge of the bed.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, standing at the edge of a bed, having sex: {Y} lies back across the bed looking up into the lens, {Yp} legs raised around {X's} waist, {X's} hands on {Y's} thighs at the edge of the frame.",
+      y: "Seen through {Y's} eyes, lying back across the edge of a bed, having sex: {X} stands between {Y's} raised legs, holding {Y's} thighs, looking down into the lens.",
     },
   },
   {
@@ -385,9 +400,11 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} moves deep and slow; {Y} reaches up to hold {X's} forearms.",
     next: "{X} leans forward over {Yo}, faster, {Y's} head pressed back into the pillow, both breathing hard.",
+    known: "Missionary with legs over the shoulders.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, kneeling on a bed, having sex: {Y} lies on {Yp} back looking up into the lens, {Yp} legs resting on {X's} shoulders at the edge of the frame.",
+      y: "Seen through {Y's} eyes, lying back on a bed, having sex: {X} kneels upright over {Yo}, looking down into the lens, {Y's} legs resting on {X's} shoulders at the edge of the frame.",
     },
   },
   {
@@ -402,6 +419,7 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} moves slowly against {Yo}, kissing {Y's} neck; {Y} holds the pillow.",
     next: "{X} moves faster, pressing {Yo} into the mattress, both breathing hard.",
+    known: "The prone bone position.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, on a bed, having sex from behind: {Y} lies flat on {Yp} front, looking back over {Yp} shoulder into the lens, {X's} hands on the bed either side of {Yo} at the edge of the frame.",
@@ -419,6 +437,7 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} moves up and down in {Y's} lap; {Y} kisses {X's} neck, hands on {Xp} waist.",
     next: "{X} moves faster, head back on {Y's} shoulder, both breathing hard.",
+    known: "Reverse cowgirl, sitting in a lap.",
     framing: "medium",
     pov: {
       y: "Seen through {Y's} eyes, sitting on the edge of a bed, having sex: {X} sits in {Y's} lap facing away, looking back over {Xp} shoulder into the lens, {Y's} hands on {X's} waist at the edge of the frame.",
@@ -435,9 +454,11 @@ export const ACTS: readonly Act[] = [
     outfits: [...SEX_WEAR, "sheet"],
     motion: "They move slowly together, {X} pulling {Yo} closer by the hip; they kiss.",
     next: "They keep the same slow rhythm, deeper, foreheads pressed together, both breathing hard.",
+    known: "The face-to-face side-lying position.",
     framing: "medium",
     pov: {
       x: "Seen through {X's} eyes, lying on {Xp} side in bed, having sex: {Y} lies facing the lens, close, {Yp} leg hooked over {X's} hip, eyes half closed.",
+      y: "Seen through {Y's} eyes, lying on {Yp} side in bed, having sex: {X} lies facing the lens, close, {X's} arm around {Y's} back, eyes half closed.",
     },
   },
   {
@@ -468,6 +489,7 @@ export const ACTS: readonly Act[] = [
     outfits: SEX_WEAR,
     motion: "{X} goes down on {Yo} slowly; {Y's} head tips back.",
     next: "{X} keeps going, faster; {Y} braces a hand against the wall, both faces flushed.",
+    known: "Kneeling oral sex.",
     framing: "medium",
     pov: {
       y: "Seen through {Y's} eyes, looking down from standing: {X} kneels in front of {Yo}, going down on {Yo}, looking up into the lens.",
@@ -549,7 +571,7 @@ const possessive = (tag: string): string => (/s$/i.test(tag) && !/\b(?:woman|man
 export function actFor(act: Act, cast: readonly [ReelPerson, ReelPerson], swap = false): { pose: string; frame: string; motion: string; next: string; lead: 0 | 1 } {
   const { x, y } = rolesFor(act, cast, swap);
   const [px, py] = [cast[x], cast[y]];
-  const pose = fillAct(act.pose, px, py);
+  const pose = `${fillAct(act.pose, px, py)}${act.known ? ` ${act.known}` : ""}`;
   return { pose, frame: `${pose} ${cap(act.wear)}.`, motion: fillAct(act.motion, px, py), next: fillAct(act.next, px, py), lead: x };
 }
 
@@ -619,7 +641,18 @@ export function povFor(act: Act, cast: readonly [ReelPerson, ReelPerson], eyes: 
   const viewer: 0 | 1 = eyes === "a" ? 0 : 1;
   const text = viewer === x ? act.pov?.x : act.pov?.y;
   if (!text) return null;
-  return { still: povStill(act.id, text, viewer === x ? "X" : "Y", cast[viewer], cast[viewer === x ? y : x]), viewer, shown: viewer === 0 ? 1 : 0 };
+  const still = povStill(act.id, text, viewer === x ? "X" : "Y", cast[viewer], cast[viewer === x ? y : x]);
+  return { still: act.known ? `${still} ${act.known}` : still, viewer, shown: viewer === 0 ? 1 : 0 };
+}
+
+/**
+ * Whose eyes a first-person picture is through, said plainly (the 2026-12-02 test drawings: a woman's view of a woman,
+ * never said, was drawn with a penis in 8 of 20). The viewer is still "the viewer", never a face.
+ */
+export function viewerLine(viewer: ReelPerson["noun"], shown: ReelPerson["noun"]): string {
+  if (viewer === "woman") return `The viewer, whose eyes these are, is a woman with a woman's body: no penis on the viewer${shown === "woman" ? ", and no penis and no man anywhere in the frame" : ""}.`;
+  if (viewer === "man") return "The viewer, whose eyes these are, is a man.";
+  return "";
 }
 
 /** What the viewer's sex is, said plainly where an act needs it (going down), as the Studio's first-person shots do. */

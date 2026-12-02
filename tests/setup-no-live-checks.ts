@@ -39,10 +39,12 @@ beforeEach(() => {
 // And no test reaches a host outside this machine: a real call is slow and sometimes times out, and with a test's
 // placeholder key it would be refused anyway. A call to any other http(s) host throws as if offline and fails the test
 // that made it, naming the address and the code that called it: stub that module's fetch (its set…FetchForTests).
+// The one exception: POSITION_DRAW=1, the position drawing test (tests/after-dark-position-draw.test.ts), which calls
+// Venice for real on purpose and is skipped without it.
 const realFetch = globalThis.fetch;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 let reached: string[] = [];
-globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+if (process.env.POSITION_DRAW !== "1") globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   let url: URL | null = null;
   try {
     url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
