@@ -8,6 +8,7 @@ import {
   cleanSpot,
   featherFor,
   FIXES_MAX,
+  fixReach,
   levelOfWords,
   pasteSpot,
   repairPrompt,
@@ -101,6 +102,20 @@ describe("a fix's prompts", () => {
       ["make them have sex", 3],
     ];
     for (const [words, level] of cases) expect([words, levelOfWords(words)]).toEqual([words, level]);
+  });
+
+  it("doesn't count a sex word that's being taken away, and still counts clothes coming off", () => {
+    const cases: [string, number][] = [
+      ["remove the penis", 0],
+      ["get rid of the cum on her face", 0],
+      ["cover up his erection, keep the rest", 0],
+      ["remove the penis and make her topless", 2],
+      ["without her shirt", 2],
+      ["remove her bra", 2],
+      ["make them have sex", 3],
+      ["remove the lamp, make them have sex", 3],
+    ];
+    for (const [words, level] of cases) expect([words, fixReach(words)]).toEqual([words, level]);
   });
 });
 
@@ -332,7 +347,7 @@ describe("Fix: repair and change", () => {
     expect(edits).toHaveLength(1);
   });
 
-  it("refuses words past the picture's level, over their limits or over the lines, before anything's drawn", async () => {
+  it("refuses words over their limits or over the lines, before anything's drawn", async () => {
     const { owner, cookie, character } = await setup({ admin: true });
     fakeHive();
     const edits = fakeVenice();
@@ -343,11 +358,7 @@ describe("Fix: repair and change", () => {
       const res = await fix({ media_id, kind: "change", note }, cookie);
       return [res.status, (await res.json()).error];
     };
-    expect(await refused(dressed, "take her dress off")).toEqual([422, "undress_instead"]);
-    expect(await refused(dressed, "make her naked")).toEqual([422, "undress_instead"]);
-    expect(await refused(dressed, "put her in lingerie")).toEqual([422, "past_level"]);
-    expect(await refused(dressed, "make them have sex")).toEqual([422, "past_level"]);
-    expect(await refused(nude, "make them have sex")).toEqual([422, "past_level"]);
+    void nude;
     expect(await refused(dressed, "make her look sixteen")).toEqual([422, "not_allowed"]);
     expect(await refused(dressed, "a schoolgirl outfit")).toEqual([422, "not_allowed"]);
     const hard = await fix({ media_id: dressed, kind: "change", note: "have her spank him" }, cookie);
@@ -361,6 +372,30 @@ describe("Fix: repair and change", () => {
     // Within the picture's level, it's made.
     await fixed({ media_id: nude, kind: "change", note: "her hair down over one shoulder" }, cookie);
     expect(edits).toHaveLength(1);
+  });
+
+  it("takes a picture further when the words ask, up to their limits, and keeps it at the level it reaches (David, 2026-12-02)", async () => {
+    const { owner, cookie, character } = await setup({ admin: true });
+    fakeHive();
+    const edits = fakeVenice();
+    await limits(owner, character, "explicit");
+    const spicy = await picture(owner, character, null, { level: 2 });
+    // Taking a sex word away asks for less: fixed, kept at the picture's own level.
+    const removed = await fixed({ media_id: spicy, kind: "change", note: "remove the penis" }, cookie);
+    expect((await rowOf(removed.picture.id)).level).toBe(2);
+    expect(edits[0].prompt).toContain("exactly as explicit as Picture 1 and no more");
+    // Further than the picture: fixed, and the new version is kept at the level its words reach.
+    const dressed = await picture(owner, character, null, { level: 0 });
+    const sex = await fixed({ media_id: dressed, kind: "change", note: "make them have sex" }, cookie);
+    expect((await rowOf(sex.picture.id)).level).toBe(3);
+    expect(edits[1].prompt).toContain("as explicit as the change asks");
+    const lingerie = await fixed({ media_id: dressed, kind: "change", note: "put her in lingerie" }, cookie);
+    expect((await rowOf(lingerie.picture.id)).level).toBe(1);
+    // Their limits still stop it: spicy goes to nude, never to sex.
+    await limits(owner, character, "spicy");
+    const res = await fix({ media_id: dressed, kind: "change", note: "make them have sex" }, cookie);
+    expect([res.status, (await res.json()).error]).toEqual([422, "locked"]);
+    expect(edits).toHaveLength(3);
   });
 
   it("won't remake a picture past what they're held to now", async () => {
