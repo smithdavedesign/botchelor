@@ -1382,8 +1382,9 @@ export async function deleteAfterDarkData(db: Db, userId: string): Promise<void>
   // The PG notes their nights left in characters' shared memory (lib/character-memories.ts) go with the notes.
   await db
     .query(
-      `delete from character_episodes e using adult_memories m
-        where m.owner_id = $1 and e.source = 'after_dark_note' and e.character_id = m.character_id and e.source_ref = m.other_id`,
+      `delete from character_episodes e using adult_memories m, characters c
+        where m.owner_id = $1 and e.source = 'after_dark_note' and e.character_id = m.character_id and e.source_ref = m.other_id
+          and c.id = m.character_id and c.owner_id = $1`,
       [userId],
     )
     .catch(() => {});

@@ -1548,14 +1548,14 @@ import { setSwitchCheckModelForTests } from "@/lib/adult/switch-check";
 describe("what After Dark leaves behind (PG only)", () => {
   const night = Array.from({ length: 10 }, (_, i) => ({ who: (i % 2 ? "b" : "a") as "a" | "b", text: `Line ${i}.` }));
   it("files a night and keeps one show-safe note per character; an explicit note is replaced with the plain fallback", async () => {
-    const { cookie } = await admin();
+    const { id: adminId, cookie } = await admin();
     const scene = (await (await get(CAST_A, CAST_B, cookie)).json()).scene;
     await t.db.query(`update adult_scenes set lines = $2::jsonb where id = $1`, [scene.id, JSON.stringify(night)]);
     scripted(JSON.stringify({ a: "You and Bo ended up back at his place after the bowling; you're closer now, and you still can't stop grinning about the shoe rental.", b: "You and Ada had sex all night." }));
     await post({ a: CAST_A, b: CAST_B, reset: true }, cookie);
     const [aId, bId] = [scene.a.id, scene.b.id];
-    expect(await afterDarkNote(t.db, aId, bId)).toMatch(/closer now/);
-    const bNote = await afterDarkNote(t.db, bId, aId);
+    expect(await afterDarkNote(t.db, aId, bId, adminId)).toMatch(/closer now/);
+    const bNote = await afterDarkNote(t.db, bId, aId, adminId);
     expect(bNote).toBe(FALLBACK_NOTE(scene.a.name.split(" ")[0]));
     expect(bNote).not.toMatch(/sex/);
   });

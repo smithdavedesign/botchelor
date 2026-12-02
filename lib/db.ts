@@ -1865,8 +1865,25 @@ create table if not exists adult_memories (
   owner_id text not null,
   note text not null,
   updated_at timestamptz not null default now(),
-  primary key (character_id, other_id)
+  primary key (character_id, other_id, owner_id)
 );
+-- One note per viewer (lib/adult/memory.ts, 2026-12-01): a note was kept per pair, so the last viewer's night reached
+-- everyone's dates and texts. Widen the key on an existing database once, and take out of characters' shared memory
+-- the notes nights their makers didn't run had put there.
+do $$ begin
+  if exists (
+    select 1 from pg_constraint where conname = 'adult_memories_pkey' and array_length(conkey, 1) = 2
+  ) then
+    alter table adult_memories drop constraint adult_memories_pkey;
+    alter table adult_memories add primary key (character_id, other_id, owner_id);
+    delete from character_episodes e
+     where e.source = 'after_dark_note'
+       and not exists (
+         select 1 from adult_memories m join characters c on c.id = m.character_id
+          where m.character_id = e.character_id and m.other_id = e.source_ref and m.owner_id = c.owner_id
+       );
+  end if;
+end $$;
 create index if not exists adult_nights_pair on adult_nights (owner_id, character_a, character_b, created_at desc);
 
 -- After dark on the cloud (lib/adult/settings.ts): one row, set by an admin. The provider keys are sealed like BYOK

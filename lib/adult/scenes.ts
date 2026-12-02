@@ -630,7 +630,7 @@ export async function sceneMemories(db: Db, ownerId: string, a: Character | null
     [a, b],
     [b, a],
   ] as const) {
-    const note = await afterDarkNote(db, self.id, other.id);
+    const note = await afterDarkNote(db, self.id, other.id, ownerId);
     if (note) out.push(`${first(self)} remembers from before: ${note}`);
     const pm = await pairMemory(db, self.id, other.id, ownerId).catch(() => null);
     if (pm?.they_said) out.push(`${first(self)} remembers ${first(other)} saying: "${pm.they_said}"`);
@@ -3158,7 +3158,7 @@ async function nextChapter<S extends AdultScene>(db: Db, ownerId: string, scene:
   // The chapter's moments go with it, and those never pictured are drawn now (lib/adult/beats.ts).
   await fileBeats(db, scene.id, scene.chapter, nightId);
   // The PG notes as they were, so a rewind of the step that closed this chapter can put them back.
-  const notes = await notesBetween(db, scene.a.id, scene.b.id);
+  const notes = await notesBetween(db, scene.a.id, scene.b.id, ownerId);
   await rememberAfterDark(db, ownerId, a, b, recap, scene.lines);
   // A night that continued an overnight date has a chapter behind it: the show gets its one fact, ids and a time
   // (lib/adult/overnight.ts). Never holds up the chapter.
@@ -3255,7 +3255,7 @@ export async function rewindScene(db: Db, ownerId: string, x: string, y: string,
     await moveLineFeedback(db, close.night_id, scene.id);
     await unfileSteps(db, close.night_id);
     await db.query(`delete from adult_nights where id = $1 and owner_id = $2`, [close.night_id, ownerId]);
-    await restoreNotes(db, scene.a.id, scene.b.id, close.notes);
+    await restoreNotes(db, scene.a.id, scene.b.id, close.notes, ownerId);
     await undoFacts(db, ownerId, close.facts);
   } else {
     lines = scene.lines.slice(0, before.line_count);
