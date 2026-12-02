@@ -1061,7 +1061,7 @@ describe("the video of the night", () => {
       expect((e.body.images as string[]).map(mediaOf)).toEqual([firstBase, secondBase]);
       expect(e.body.prompt).toMatch(/^Make one photograph of the (man|woman) from Picture 1 and the (man|woman) from Picture 2 together\./);
       // Their faces and bodies from their portraits, never their portraits' clothes (Lexi's lingerie stayed on, 2026-10-22).
-      expect(e.body.prompt).toContain("Keep each of them as in their own picture, the same face, hair, skin tone and body, but not their clothes:");
+      expect(e.body.prompt).toContain("Keep each of them as in their own picture, the same face, hair (its colour and any dyed streaks too), skin tone and body, but not their clothes:");
       // A name never reaches a picture model (it can pull a real person's face).
       expect(e.body.prompt).not.toMatch(/Rafe|Juniper|Calloway|Vale/);
       expect(String(e.body.prompt).length).toBeLessThanOrEqual(1500);
