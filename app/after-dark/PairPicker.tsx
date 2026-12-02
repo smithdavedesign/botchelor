@@ -30,7 +30,8 @@ function ago(iso: string | null | undefined, now = Date.now()): string {
 
 /** Where a night is: its chapter, its lines, and (in the browser) when it was played. */
 function nightMeta(p: Pair, now: number | null): string {
-  return [p.chapter && p.chapter > 1 ? `Chapter ${p.chapter}` : "", p.lines > 0 ? `${p.lines} lines` : "", now ? ago(p.updated_at, now) : ""].filter(Boolean).join(" · ");
+  const saved = !p.lines && (p.chapter ?? 1) <= 1 && p.saved ? (p.saved === 1 ? "1 night saved" : `${p.saved} nights saved`) : "";
+  return [p.chapter && p.chapter > 1 ? `Chapter ${p.chapter}` : "", p.lines > 0 ? `${p.lines} lines` : "", saved, now ? ago(p.updated_at, now) : ""].filter(Boolean).join(" · ");
 }
 
 /** A face, round: the one kept for this viewer where there is one (behind the privacy blur when it's on), else the portrait. */

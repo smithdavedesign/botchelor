@@ -222,7 +222,7 @@ export default function ShowcaseModeration() {
             Publishing as <a href={`/creators/${mine.profile.handle}`}>@{mine.profile.handle}</a> · {mine.posted} up now.
           </p>
           <p className="muted small">
-            Your best work: {mine.best.after_dark} from After Dark (👍 or 4–5★, none 👎, 1–3★ or archived; pairs with someone else&apos;s character left out) and {mine.best.pg} PG Studio pictures. Explicit posts are seen by admins only until the showcase&apos;s switch.
+            Your best work: {mine.best.after_dark} from After Dark (👍 or 4–5★, none 👎, 1–3★ or archived; the originals and agents&apos; characters in, another person&apos;s own character left out) and {mine.best.pg} PG Studio pictures. Explicit posts are seen by admins only until the showcase&apos;s switch.
           </p>
           <button type="button" className="primary small" disabled={busy || !best} onClick={() => void publishBest()}>
             📣 Publish my best work ({best})

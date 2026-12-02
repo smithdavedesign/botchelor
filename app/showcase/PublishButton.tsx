@@ -12,7 +12,8 @@ type Profile = { handle: string; display_name: string; bio: string | null };
 /**
  * 📣 Publish (lib/showcase.ts): one of their pictures or clips on the showcase under their creator handle, with a caption
  * if they like, or taken down again. The first time, they pick the handle here. It says plainly who will see it: an
- * explicit one admins only for now; one with someone else's character once that owner says yes.
+ * explicit one admins only for now; one with another person's own character once that owner says yes. The show's
+ * originals and agents' characters need nobody's OK: a pair of two of them is the publisher's to post (lib/showcase.ts noOkNeededSql).
  */
 export default function PublishButton({
   source,
@@ -121,7 +122,7 @@ export default function PublishButton({
             <input type="checkbox" checked={form.show_prompt} onChange={(e) => setForm({ ...form, show_prompt: e.target.checked })} /> Show the prompt that made it (the model and who&apos;s in it always show)
           </label>
           <p className="muted small">
-            {source === "after_dark" ? "Explicit posts are seen by admins only for now. " : ""}With someone else&apos;s character, it goes up once their owner says yes. You can unpublish any time.
+            {source === "after_dark" ? "Explicit posts are seen by admins only for now. " : ""}With another person&apos;s own character, it goes up once they say yes; the show&apos;s originals and agents&apos; characters go up at once. You can unpublish any time.
           </p>
           <button type="button" className="primary small" disabled={busy} onClick={() => void go()}>
             {busy ? "Publishing…" : "📣 Publish"}
