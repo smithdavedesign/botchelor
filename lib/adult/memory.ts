@@ -12,6 +12,7 @@
 import type { Character } from "../character";
 import type { Db } from "../db";
 import { checkShowText } from "../safety";
+import { soft } from "../soft";
 import { forgetEpisodes, rememberSfw } from "../character-memories";
 import { jsonOf } from "./facts";
 import { adultModel } from "./mode";
@@ -197,7 +198,7 @@ export async function ownNightNotes(db: Db, selfId: string, ownerId: string, lim
         where m.character_id = $1 and m.owner_id = $2 order by m.updated_at desc limit $3`,
       [selfId, ownerId, limit],
     )
-    .catch(() => ({ rows: [] as { note: string; name: string }[] }));
+    .catch(soft("after-dark: own night notes", { rows: [] as { note: string; name: string }[] }));
   return r.rows.filter((x) => x.note && checkShowText({ note: x.note }).ok).map((x) => ({ with: x.name, note: x.note }));
 }
 
