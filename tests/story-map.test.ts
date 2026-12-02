@@ -435,3 +435,33 @@ describe("the read, the switch and the pages", () => {
     expect(off.indexOf("<h1>")).toBeLessThan(off.indexOf('id="all-time"'));
   });
 });
+
+describe("a Botchelor season's map (season_only)", () => {
+  // Season 3, night 2: the lead and two suitors; Barnaby is last season's cast, Bennett outside the show.
+  const NIGHT2 = new Date("2026-12-02T15:00:00.000Z");
+  const S3 = ["house-teo", "house-nell", "house-sable"];
+  const S3_PEOPLE = [person("house-teo", "Teo Brandt"), person("house-nell", "Nell Abiodun"), person("house-sable", "Sable Quist"), person("house-barnaby", "Barnaby Thorne"), person("oc-2", "Bennett Hawthorne", { owner_id: "u2" })];
+  const s3 = (over: Partial<StoryFacts> = {}): StoryFacts =>
+    facts({ now: NIGHT2, season_id: "2026-12-01", cast: S3, lead: { id: "house-teo", billing: "this season's Botchelor" }, season_only: true, people: S3_PEOPLE, ...over });
+
+  it("keeps only this season's story between the cast: no one outside it, no rivalry over anyone but the lead, nothing from last season", () => {
+    const map = shapeStoryMap(
+      s3({
+        beats: [
+          { day: "2026-12-02", tension: "rivals", who: ["house-nell", "house-sable"], about: "house-teo", previously: "Previously: Nell and Sable both set their sights on Teo." },
+          { day: "2026-11-26", tension: "rivals", who: ["house-nell", "house-sable"], about: "house-barnaby", previously: "Previously: a rivalry over Barnaby." },
+        ],
+        pairs: [
+          { a: "house-teo", b: "house-nell", stage: "sparks", dates: 1, second_dates: 1, last_at: "2026-12-01T21:00:00Z" },
+          { a: "house-barnaby", b: "house-sable", stage: "engaged", dates: 15, second_dates: 14, last_at: "2026-11-30T21:00:00Z" },
+          { a: "oc-2", b: "house-sable", stage: "dating", dates: 3, second_dates: 2, last_at: "2026-12-01T22:00:00Z" },
+        ],
+      }),
+    );
+    expect(map.ties.map((t) => t.text).sort()).toEqual(["Nell and Sable: rivals for Teo", "Nell and Teo: agreed to a second date"]);
+    expect(map.people.map((p) => p.id)).toEqual(S3);
+    // Any other month the same rows keep last season's week, as before.
+    const classic = shapeStoryMap(s3({ season_only: false, pairs: [{ a: "house-barnaby", b: "house-sable", stage: "engaged", dates: 15, second_dates: 14, last_at: "2026-11-30T21:00:00Z" }] }));
+    expect(classic.ties.map((t) => t.text)).toEqual(["Barnaby and Sable: engaged"]);
+  });
+});

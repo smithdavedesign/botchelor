@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { shortName } from "@/lib/names";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "@/app/request";
@@ -89,7 +90,10 @@ export default function BotchelorCard({
             <li key={s.id} className={`botchelor-suitor is-${s.state}`}>
               <Link href={`/characters/${s.id}`}>
                 <Avatar seed={s.id} name={s.name} hue={s.hue} house={s.house} portraitSrc={s.portrait} size={40} />
-                <span className="botchelor-suitor-name">{s.name}</span>
+                {/* The first name: the full one was cut off ("Nell Abio…") in a phone's two columns and a desktop's row. */}
+                <span className="botchelor-suitor-name" title={s.name}>
+                  {shortName(s.name)}
+                </span>
                 <span className="muted small">
                   {s.state === "out" ? "🥀 " : <><Icon name="rose" className="suitor-rose" />{" "}</>}
                   {STATE_WORD[s.state]}

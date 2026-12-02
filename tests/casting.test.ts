@@ -121,10 +121,13 @@ const SURNAMES = ["Holt", "Okafor", "Lindqvist", "Marsh", "Abara", "Fenwick", "S
 const FIRSTS = ["Ines", "Tavi", "Bram", "Odile", "Cass", "Wren", "Juno", "Pax"];
 const nextName = () => `${FIRSTS[named % FIRSTS.length]} ${SURNAMES[named++ % SURNAMES.length]}${named > SURNAMES.length ? ` ${Math.ceil(named / SURNAMES.length)}` : ""}`;
 
-/** A person with one new character that has never dated. */
-async function newcomer() {
+/** Who the lead dates (lib/season-cast.ts leadSuitorPronouns): a walk-on is cast only if they're who the lead dates. */
+const SUITOR_PRONOUNS = HOUSE_CHARACTERS[5].pronouns === "she/her" ? "he/him" : "she/her";
+
+/** A person with one new character that has never dated, someone the lead dates. */
+async function newcomer(pronouns: string = SUITOR_PRONOUNS) {
   const cookie = newUserCookie();
-  const character = (await (await api.createCharacter(validCharacter({ name: nextName() }), cookie)).json()) as { id: string; name: string };
+  const character = (await (await api.createCharacter(validCharacter({ name: nextName(), pronouns }), cookie)).json()) as { id: string; name: string };
   return { cookie, owner: userIdOf(cookie), character };
 }
 
@@ -281,6 +284,11 @@ describe("the first date (POST /api/episodes)", () => {
     const [lo, hi] = [cold.character.id, LEAD].sort();
     await t.db.query(`insert into unmatches (character_lo, character_hi, by_character) values ($1, $2, $3)`, [lo, hi, cold.character.id]);
     expect(await castingPartnerFor(t.db, { id: cold.character.id, owner_id: cold.owner }, "speed_date")).toBeNull();
+    // Not someone the lead dates (2026-12-02: a walk-on man on a male lead's first night), nor one with no pronouns.
+    const other = await newcomer(SUITOR_PRONOUNS === "he/him" ? "she/her" : "he/him");
+    expect(await castingPartnerFor(t.db, { id: other.character.id, owner_id: other.owner }, "speed_date")).toBeNull();
+    const unsaid = await newcomer("they/them");
+    expect(await castingPartnerFor(t.db, { id: unsaid.character.id, owner_id: unsaid.owner }, "speed_date")).toBeNull();
     const elsewhere = await walkOn(cold);
     expect(elsewhere.status).toBe(200);
     expect((await episodeRow(elsewhere.body.id)).character_b).not.toBe(LEAD);
@@ -539,7 +547,7 @@ describe("the surfaces", () => {
     await datedLead("w-1", mine.character.id, mine.owner, "friends", dec(8));
     // A stranger sees no count of one; an owner does; our own characters never count.
     const stranger = await walkOnsLine(t.db, null, dec(9), {});
-    expect(stranger).toEqual({ line: `Any new character's first date is with ${LEAD_FIRST}. Roses on Sunday.`, peoples_rose: null });
+    expect(stranger).toEqual({ line: `Any new ${SUITOR_PRONOUNS === "he/him" ? "man" : "woman"}'s first date is with ${LEAD_FIRST}. Roses on Sunday.`, peoples_rose: null });
     const insider = await walkOnsLine(t.db, mine.owner, dec(9), {});
     expect(insider?.line).toBe(`1 character has walked on for a first date with ${LEAD_FIRST} since the last roses. Roses on Sunday.`);
     for (let i = 0; i < 4; i++) {
@@ -553,7 +561,7 @@ describe("the surfaces", () => {
     vi.stubEnv("CROWD_MIN", "5");
     expect((await walkOnsLine(t.db, null, dec(9), {}))?.line).toBe(`5 characters have walked on for a first date with ${LEAD_FIRST} since the last roses. Roses on Sunday.`);
     // Last week's walk-ons are last week's.
-    expect((await walkOnsLine(t.db, null, dec(14), {}))?.line).toBe(`Any new character's first date is with ${LEAD_FIRST}. Roses on Sunday.`);
+    expect((await walkOnsLine(t.db, null, dec(14), {}))?.line).toBe(`Any new ${SUITOR_PRONOUNS === "he/him" ? "man" : "woman"}'s first date is with ${LEAD_FIRST}. Roses on Sunday.`);
     expect(await walkOnsLine(t.db, null, dec(9), { OPEN_CASTING: "0" })).toBeNull();
 
     // On the card, with the way in.

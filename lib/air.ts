@@ -12,6 +12,7 @@
  */
 import { seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { soft } from "./soft";
+import { seasonWindow } from "./season-window";
 import { callRecord, NO_CALLS, runNote } from "./streaks";
 import { titleEpisodeOnAir } from "./episode-title";
 import { teaseAfterAir } from "./after-date-text";
@@ -271,14 +272,20 @@ export const HOUSE_ROOM_AIR_HOURS = 24;
  * past (the backlog when this shipped stayed as it was).
  */
 export const HOUSE_ROOM_AIR_MAX_DAYS = 7;
-/** SQL: watch party `w` is a house room nobody started that's old enough to air its date, and not too old. */
+/**
+ * SQL: watch party `w` is a house room nobody started that's old enough to air its date, and not too old, and made this
+ * season (a calendar month, UTC: lib/season-window.ts). Last season's leftovers kept airing into the next one: on
+ * Season 3's first night, two of Season 2's suitor-on-suitor rooms aired into the lead's season (2026-12-02).
+ */
 const houseRoomDue = (w: string): string =>
-  `(${w}.kind = 'template' and ${w}.starts_at is null and ${w}.created_at <= now() - interval '${HOUSE_ROOM_AIR_HOURS} hours' and ${w}.created_at > now() - interval '${HOUSE_ROOM_AIR_MAX_DAYS} days')`;
+  `(${w}.kind = 'template' and ${w}.starts_at is null and ${w}.created_at <= now() - interval '${HOUSE_ROOM_AIR_HOURS} hours' and ${w}.created_at > now() - interval '${HOUSE_ROOM_AIR_MAX_DAYS} days'
+    and ${w}.created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC')`;
 /** When a house room nobody started airs its date on its own, or null when it won't (not one, or too old). */
 export function houseRoomAirsAt(kind: string | null, startsAt: Date | string | null, roomMadeAt: Date | string | null, now: Date = new Date()): Date | null {
   if (kind !== "template" || startsAt || !roomMadeAt) return null;
   const made = new Date(roomMadeAt).getTime();
   if (made <= now.getTime() - HOUSE_ROOM_AIR_MAX_DAYS * 86_400_000) return null;
+  if (made < seasonWindow(now).start.getTime()) return null;
   return new Date(made + HOUSE_ROOM_AIR_HOURS * 3_600_000);
 }
 export const HOUSE_ROOM_UNSTARTED_NOTE = `No start time: it premieres when someone opens its room on /watch, or airs on its own at airs_at (${HOUSE_ROOM_AIR_HOURS} hours after the room opened).`;
@@ -313,7 +320,7 @@ export async function airTimings(db: Db, ids: string[], now: Date = new Date(), 
     const close = "when_it_airs" as const;
     const at = r.party_at ? new Date(r.party_at) : null;
     // A house room nobody started: it waits for a viewer until HOUSE_ROOM_AIR_HOURS, then it's due like any date.
-    const house = r.party ? houseRoomAirsAt(r.party_kind, r.party_at, r.party_made) : null;
+    const house = r.party ? houseRoomAirsAt(r.party_kind, r.party_at, r.party_made, now) : null;
     if (house && house.getTime() > now.getTime() && r.status === "ready") {
       out.set(r.id, { airs_at: house.toISOString(), ...left(house), airs: "watch_party", predictions_close: close, airs_note: HOUSE_ROOM_UNSTARTED_NOTE });
       continue;

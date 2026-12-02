@@ -944,20 +944,24 @@ export async function listStandoutDates(db: Db, viewerId: string | null, days = 
  * placed by its newest table and brings every table of it on the list, in the order they aired. A night with only one
  * table left to show reads as that date.
  */
-export async function listAiredFeed(db: Db, viewerId: string | null, page = 1, perPage = WATCH_PAGE_SIZE): Promise<FeedPage> {
-  const keyed = `select e.id, e.revealed_at, e.created_at,
+export async function listAiredFeed(db: Db, viewerId: string | null, page = 1, perPage = WATCH_PAGE_SIZE, opts: { with?: string | null } = {}): Promise<FeedPage> {
+  // `with`: only the dates that character is on (a Botchelor season's lead, app/watch/page.tsx); a mixer night keeps
+  // just their tables. Its placeholder is the last of each statement's.
+  const only = opts.with ?? null;
+  const withSql = (n: number) => (only ? ` and $${n}::text in (e.character_a, e.character_b)` : "");
+  const keyedWith = (n: number) => `select e.id, e.revealed_at, e.created_at,
            case when gn.kind = 'mixer' then 'n:' || gn.id else 'e:' || e.id end as item
       from episodes e
       join characters a on a.id = e.character_a
       join characters b on b.id = e.character_b
       cross join lateral (select count(*)::int as n from reports r where r.episode_id = e.id) rep
       left join group_nights gn on gn.id = e.group_id
-     where ${PUBLIC_FEED_WHERE} and e.revealed_at is not null and ${NOT_THE_VIEWERS}`;
-  const total = (await db.query<{ n: number }>(`select count(distinct item)::int as n from (${keyed}) k`, [viewerId, REPORT_HIDE_THRESHOLD])).rows[0]?.n ?? 0;
+     where ${PUBLIC_FEED_WHERE} and e.revealed_at is not null and ${NOT_THE_VIEWERS}${withSql(n)}`;
+  const total = (await db.query<{ n: number }>(`select count(distinct item)::int as n from (${keyedWith(3)}) k`, [viewerId, REPORT_HIDE_THRESHOLD, ...(only ? [only] : [])])).rows[0]?.n ?? 0;
   const pages = Math.max(1, Math.ceil(total / perPage));
   if (page > pages) return { items: [], page, pages, total, per_page: perPage };
   const { rows: keys } = await db.query<{ id: string; item: string }>(
-    `with k as (${keyed}),
+    `with k as (${keyedWith(5)}),
           items as (
             select item, max(revealed_at) as at, max(created_at) as made
               from k
@@ -968,7 +972,7 @@ export async function listAiredFeed(db: Db, viewerId: string | null, page = 1, p
        from k
        join items on items.item = k.item
       order by items.at desc, items.made desc, items.item, k.revealed_at, k.created_at, k.id`,
-    [viewerId, REPORT_HIDE_THRESHOLD, perPage, (page - 1) * perPage],
+    [viewerId, REPORT_HIDE_THRESHOLD, perPage, (page - 1) * perPage, ...(only ? [only] : [])],
   );
   const ids = keys.map((k) => k.id);
   const { rows } = ids.length ? await db.query<EpisodeRow>(`${EPISODE_SELECT} where e.id = any($3::text[])`, [viewerId, REPORT_HIDE_THRESHOLD, ids]) : { rows: [] as EpisodeRow[] };

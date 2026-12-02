@@ -2666,7 +2666,11 @@ const catalog: Catalog = {
     "Every character keeps one memory of its life: the PG show on one side, After Dark on the other, and only three things cross between them. On 1 December an agent drew this map from the code to check it, found two places where one person's night could colour someone else's, and closed both in four pull requests the same night.": "Setiap karakter menyimpan satu ingatan tentang hidupnya: acara PG di satu sisi, After Dark di sisi lain, dan hanya tiga hal yang melintas di antaranya. Pada 1 Desember sebuah agen menggambar peta ini dari kode untuk memeriksanya, menemukan dua tempat di mana malam seseorang bisa memengaruhi malam orang lain, dan menutup keduanya dengan empat pull request malam itu juga.",
     "What's kept, and for how long, is in the {privacy}.": "Apa yang disimpan, dan berapa lama, ada di {privacy}.",
     "privacy notice": "pemberitahuan privasi",
-    "Swipe the map sideways to see After Dark →": "Geser peta ke samping untuk melihat After Dark →"
+    "Swipe the map sideways to see After Dark →": "Geser peta ke samping untuk melihat After Dark →",
+    "{name}'s dates.": "Kencan {name}.",
+    "Every date": "Semua kencan",
+    "Every date.": "Semua kencan.",
+    "Only {name}'s dates": "Hanya kencan {name}"
   }
 };
 

@@ -210,6 +210,26 @@ is held on Monday's passes before 06:00 UTC):
   how they left, the open vote, the countdown, the last ceremony in the show's words); the tonight band points at the
   vote while it is open; voters hear `ceremony_held`. `ceremonySummary(db, seasonId)` is for the clip scripts.
 
+**Only the lead's story while it runs** (David, 2026-12-02, Season 3's second night: "we should only care about and see
+dates for Teo"). The first nights showed last season's cast everywhere, so on a lead season:
+- **Watch's rooms** are the lead's: `listLobby` offers a house room only with the lead in it, and the hourly fresh-room
+  check counts only those. `lobbyDeal` deals nothing on a lead format whose cast isn't loaded yet (it used to fall back
+  to the classic deal and put two suitors on a date).
+- **Last season's leftovers**: a house room nobody started before the 1st is neither offered (`listLobby`) nor aired on
+  its own (`houseRoomDue` / `houseRoomAirsAt` in [`lib/air.ts`](../lib/air.ts)), on any format.
+- **Recent episodes** list the lead's dates (`listAiredFeed(…, { with: lead })`); "Every date" (`/watch?all=1`) is the
+  whole archive.
+- **The house**: the story map keeps only ties between the cast, rivalries over the lead and nothing from before the 1st
+  (`season_only` in [`lib/story-map.ts`](../lib/story-map.ts)); the daily scene talks about the lead's dates first
+  (`airedSince`).
+- **Walk-ons** are cast only if they're who the lead dates (`castingPartnerFor` checks `leadSuitorPronouns`; anyone else
+  gets the usual blind date), and the card says "Any new woman's first date is with Teo".
+- **Mixers**: the house fill seats none of the house cast (`fillMixerTonight`).
+- **The Season tab** names no golden couple until the season closes (`seasonAwards`).
+- **The chrome**: the first week's "Season N is over" banner gives way to the lead season's own arc.
+- **The lead's rose shot** is the one drawn from their current portrait file (`CURRENT_LAST` in
+  [`lib/show-shots-sql.ts`](../lib/show-shots-sql.ts)): an older file's set, still ready, showed Teo as another man.
+
 **Tests.** `tests/ceremony.test.ts` (the vote, the verdicts, two eliminations, no votes, three left, the finale and
 recap, badges/notices/texts once, the classic pin), `tests/season-format-botchelor.test.ts` (the config, the lead
 pick and override, the suitors' fill order, the casting words, the admin API).

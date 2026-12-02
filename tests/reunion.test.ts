@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { api, newUserCookie, setupEpisode, startTestDb } from "./helpers";
 import { getReunion } from "@/lib/reunion";
 import { DELETED_OWNER } from "@/lib/rules";
+import { HOUSE_CHARACTERS } from "@/lib/house";
+import { setSeasonCastForTests } from "@/lib/season-cast";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -21,6 +23,18 @@ describe("the reunion special", () => {
     expect(r.couples).toEqual([]);
     expect(r.confessionals).toEqual([]);
     expect(r.awards).toEqual([]);
+  });
+
+  it("names no golden couple while a Botchelor season runs: it would read as calling the final rose", async () => {
+    const a = await setupEpisode("second_date");
+    await api.reveal(a.episode.id, a.creator);
+    setSeasonCastForTests([HOUSE_CHARACTERS[0].id], [], HOUSE_CHARACTERS[0].id);
+    try {
+      expect((await getReunion(t.db)).awards.map((x) => x.title).some((x) => x.includes("golden couple"))).toBe(false);
+    } finally {
+      setSeasonCastForTests(null);
+    }
+    expect((await getReunion(t.db)).awards.map((x) => x.title).some((x) => x.includes("golden couple"))).toBe(true);
   });
 
   it("assembles couples, shared confessionals and awards from aired data", async () => {

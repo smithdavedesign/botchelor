@@ -151,7 +151,9 @@ export async function fillMixerTonight(db: Db, now: Date = new Date(), env: Reco
   // The season's house cast (lib/season-cast.ts): never premium, public, and bookable by default this season (the cast's
   // "open to dates" is being in the season's cast; their open_to_dates flag is off because nobody swipes them). No owner,
   // so no blocks to check, and the house books their rotations (lib/house-booker.ts).
-  const cast = room.some((r) => r.open_audience === "agents")
+  // Not on a Botchelor month (lib/ceremony.ts): the lead and the suitors date only each other, so the house cast sits the
+  // mixers out (2026-12-02: a suitor's mixer table was in the season's standings beside her dates with the lead).
+  const cast = room.some((r) => r.open_audience === "agents") || def?.lead
     ? []
     : (
         await db.query<{ id: string }>(

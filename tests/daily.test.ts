@@ -9,7 +9,11 @@ import { GET as lobbyJob } from "@/app/api/jobs/lobby/route";
 import { GET as health } from "@/app/api/health/route";
 import { latestJobRuns, recordJobRun, startJobMeter } from "@/lib/job-meter";
 import { jsonWhenDone } from "@/lib/http";
-import { createTemplateParty, FRESH_ROOMS_PER_DAY, listLobby, refreshLobby } from "@/lib/watch";
+import { createTemplateParty, FRESH_ROOMS_PER_DAY, listLobby, lobbyDeal, refreshLobby } from "@/lib/watch";
+import { setSeasonCastForTests } from "@/lib/season-cast";
+import { setSeasonFormatForTests } from "@/lib/season-format-store";
+import { seasonWindow } from "@/lib/season-window";
+import { houseRoomAirsAt } from "@/lib/air";
 import { getEpisodeView } from "@/lib/game";
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, planJson, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
@@ -66,6 +70,56 @@ describe("the lobby only offers rooms that play line by line", () => {
       [room.id, JSON.stringify([{ side: "a", act: 0, dialogue: "hi", action: "", emotion: "", interest: 0.5 }])],
     );
     expect((await listLobby(t.db)).map((r) => r.id)).toContain(room.id);
+  });
+});
+
+describe("a Botchelor season's lobby (2026-12-02: Season 3 offered only suitors dating each other)", () => {
+  afterEach(() => {
+    setSeasonCastForTests(null);
+    setSeasonFormatForTests(null);
+  });
+  const withLines = async (roomId: string) =>
+    t.db.query(`update episodes set transcript = $2::jsonb where id = (select episode_id from watch_parties where id = $1)`, [
+      roomId,
+      JSON.stringify([{ side: "a", act: 0, dialogue: "hi", action: "", emotion: "", interest: 0.5 }]),
+    ]);
+  const room = async (a: string, b: string) => {
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const r = await createTemplateParty(t.db, a, b);
+    if (!r?.ok) throw new Error("template setup failed");
+    await withLines(r.id);
+    return r.id;
+  };
+  const [LEAD, S1, S2] = [HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id, HOUSE_CHARACTERS[3].id];
+
+  it("offers only the lead's house rooms while a lead is set, and every room once none is", async () => {
+    const suitors = await room(S1, S2);
+    const courting = await room(LEAD, S1);
+    setSeasonCastForTests([LEAD], [S1, S2], LEAD);
+    const ids = (await listLobby(t.db)).map((r) => r.id);
+    expect(ids).toContain(courting);
+    expect(ids).not.toContain(suitors);
+    setSeasonCastForTests(null);
+    expect((await listLobby(t.db)).map((r) => r.id)).toEqual(expect.arrayContaining([courting, suitors]));
+  });
+
+  it("never offers or airs a house room nobody started last season", async () => {
+    const left = await room(S1, S2);
+    const start = seasonWindow(new Date()).start;
+    const before = new Date(start.getTime() - 60_000);
+    await t.db.query(`update watch_parties set created_at = $2 where id = $1`, [left, before.toISOString()]);
+    expect((await listLobby(t.db)).map((r) => r.id)).not.toContain(left);
+    // A day into the season it would be 24 hours old and due, but it's last season's: it never airs on its own.
+    expect(houseRoomAirsAt("template", null, before, new Date(start.getTime() + 86_400_000))).toBeNull();
+    const made = new Date(start.getTime() + 60_000);
+    expect(houseRoomAirsAt("template", null, made, new Date(start.getTime() + 2 * 86_400_000))?.toISOString()).toBe(new Date(made.getTime() + 24 * 3_600_000).toISOString());
+  });
+
+  it("deals no house date on a Botchelor season whose lead isn't loaded yet", async () => {
+    setSeasonFormatForTests("botchelor");
+    setSeasonCastForTests([S1, S2]);
+    expect(await lobbyDeal(t.db, new Date(), 0)).toBeNull();
   });
 });
 
