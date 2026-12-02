@@ -149,7 +149,7 @@ export async function restoreNotes(db: Db, aId: string, bId: string, before: rea
 async function makersOf(db: Db, ids: readonly string[]): Promise<Map<string, string | null>> {
   const r = await db
     .query<{ id: string; owner_id: string | null }>(`select id, owner_id from characters where id = any($1)`, [[...ids]])
-    .catch(() => ({ rows: [] as { id: string; owner_id: string | null }[] }));
+    .catch(soft("after-dark: who made them", { rows: [] as { id: string; owner_id: string | null }[] }));
   return new Map(r.rows.map((x) => [x.id, x.owner_id]));
 }
 
