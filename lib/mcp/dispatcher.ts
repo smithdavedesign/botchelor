@@ -4180,6 +4180,10 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   send_feedback: {
     broke: "problems", issues: "problems", confused: "problems", confusing: "problems", bugs: "problems", problem: "problems",
     feedback: "message", wanted: "wants", wish: "wants", want: "wants", wishes: "wants", liked_best: "liked", likes: "liked", like: "liked",
+    // #2481 (the 2026-12-02-0152 run: "send_feedback ignored my first call field text" and saved a rating-only row): the
+    // body of the feedback under the names agents give it, as review_character has them (#869). Suggestions are wants.
+    text: "message", comment: "message", comments: "message", note: "message", notes: "message", body: "message", content: "message", review: "message",
+    suggestion: "wants", suggestions: "wants", suggest: "wants", idea: "wants", ideas: "wants", improvements: "wants",
   },
   // 2.9.0: from is the sender here (your character), never the one it's texting.
   send_text: { message: "text", from: "character_id" },
