@@ -745,13 +745,13 @@ export function storyLines(state: StoryState | null | undefined): string[] {
 
 /**
  * What a character's texts may draw on (lib/companion.ts): talking with its own creator, or a house character talking
- * with anyone (the show already airs a house character's thoughts), everything it holds; a person's character on the
- * cast talking with someone else, only what it has heard (the public record), never its private opinions or want.
+ * with anyone (the show already airs a house character's thoughts), everything it holds; a person's character talking
+ * with someone else, on the cast or not (2026-12-01), only what it has heard (the public record), never its private
+ * opinions or want.
  */
 export async function companionStory(db: Db, character: { id: string; house: boolean }, yours: boolean, now: Date = new Date()): Promise<string[]> {
   if (!storyStateOn()) return [];
   const full = yours || character.house;
-  if (!full && !showCastIds(now).includes(character.id)) return [];
   const state = await stateFor(db, character.id, { now });
   if (!state) return [];
   return storyLines(full ? state : { ...state, opinions: [], want: null });

@@ -3,6 +3,7 @@ import type { Db } from "./db";
 import type { Reflections } from "./reflection";
 import { dateNumberSql } from "./date-number";
 import { endingLabel, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
+import { soft } from "./soft";
 import { venuePhrase } from "./venues";
 
 /**
@@ -82,4 +83,34 @@ export async function lastAiredDateOf(db: Db, characterId: string): Promise<Last
     [characterId, REPORT_HIDE_THRESHOLD],
   );
   return toLastDate(rows[0]);
+}
+
+/** How many of its recent aired dates a companion thread carries (lib/companion-prompt.ts AIRED_DATES_RULE). */
+export const AIRED_DATES_IN_PROMPT = 4;
+
+/** One aired public date as any companion thread may hear of it: who, where and when, never how it ended. */
+export type AiredDate = { partner: string; venue: string | null; at: string };
+
+/**
+ * A character's recent aired dates, newest first, as anyone may watch them (the same filter as lastAiredDateOf:
+ * finished, aired, public, on the show, not hidden by reports), for every companion thread with it, its maker's or
+ * not (2026-12-01: "the more context the better"). Who, where and when only: an ending is the episode's to tell.
+ * [] on any failure.
+ */
+export async function airedDatesOf(db: Db, characterId: string, limit = AIRED_DATES_IN_PROMPT): Promise<AiredDate[]> {
+  const { rows } = await db
+    .query<{ partner: string; venue: string | null; created_at: Date | string }>(
+      `select case when e.character_a = $1 then b.name else a.name end as partner, e.setup->>'venue' as venue, e.created_at
+         from episodes e
+         join characters a on a.id = e.character_a
+         join characters b on b.id = e.character_b
+        where (e.character_a = $1 or e.character_b = $1) and e.status = 'ready'
+          and e.revealed_at is not null and e.visibility = 'public'
+          and coalesce((e.setup->>'after_dark')::boolean, false) = false
+          and (select count(*) from reports r where r.episode_id = e.id) < $2::int
+        order by e.created_at desc limit $3`,
+      [characterId, REPORT_HIDE_THRESHOLD, limit],
+    )
+    .catch(soft("companion: aired dates", { rows: [] as { partner: string; venue: string | null; created_at: Date | string }[] }));
+  return rows.map((r) => ({ partner: r.partner, venue: r.venue ? venuePhrase(r.venue) : null, at: new Date(r.created_at).toISOString() }));
 }

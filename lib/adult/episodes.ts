@@ -10,10 +10,15 @@
  *  - it goes with the viewer's account (lib/account.ts AFTER_DARK_OWNED) and with the chapters it came from (a rewound
  *    chapter close takes its words back).
  *
- * Writers: a night's chapters, when one is filed or a filing rewound (lib/adult/scenes.ts, syncNights): one row per side
- * and night, its running recap, about the other. Readers: the viewer's next nights with either character
- * (sceneMemories), and Step in with that character (lib/adult/step-in.ts drawContext), so a character they've watched
- * through a night isn't a stranger to it the next time.
+ * Writers:
+ *  - a night's chapters, when one is filed or a filing rewound (lib/adult/scenes.ts, syncNights): one row per side and
+ *    night, its running recap, about the other (`night`); and one row per side and pair, the facts the viewer's nights
+ *    with them left it (lib/adult/facts.ts, `night_facts`);
+ *  - a Step in scene, when it ends (lib/adult/step-in.ts endStepIn, rememberStepIn): the line it's remembered by
+ *    (`step_in`), gone with the scene.
+ * Readers: the viewer's next nights with either character (sceneMemories: earlier nights, and a Step in scene as
+ * background), and Step in with that character (drawContext: its nights and what it knows from them), so a character
+ * they've watched through a night isn't a stranger to it the next time.
  */
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db";
@@ -25,8 +30,15 @@ import { groupNights, type NightKey } from "./nights";
 export const ADULT_EPISODE_MAX = 400;
 /** How many a night's prompt carries for each side, and Step in's for its character. */
 export const ADULT_RECALL = 2;
-/** The one source this room has so far: a night (all its chapters so far). */
+/** A night (all its chapters so far). */
 export const NIGHT_SOURCE = "night";
+/** What the viewer's nights with one other character left it, as facts (lib/adult/facts.ts). */
+export const NIGHT_FACTS_SOURCE = "night_facts";
+/** A Step in scene it had with the viewer, by the line it's remembered by. */
+export const STEP_IN_SOURCE = "step_in";
+export type AdultSource = typeof NIGHT_SOURCE | typeof NIGHT_FACTS_SOURCE | typeof STEP_IN_SOURCE;
+/** How many facts a pair's row holds. */
+const FACTS_IN_ROW = 6;
 /** How many of a pair's latest saved chapters a sync reads: enough for the latest whole nights. */
 const SYNC_CHAPTERS = 40;
 
@@ -61,6 +73,25 @@ export async function syncNights(db: Db, viewerId: string, a: { id: string; name
             and not exists (select 1 from adult_nights n where n.id = e.source_ref and n.owner_id = $1)`,
         [viewerId, NIGHT_SOURCE, self.id, other.id],
       );
+      // What the viewer's nights with the other left it, as facts: one row for the pair, as the facts stand now.
+      const facts = (
+        await db.query<{ fact: string }>(
+          `select fact from adult_facts where owner_id = $1 and character_id = $2 and other_id = $3 order by created_at desc, id desc limit $4`,
+          [viewerId, self.id, other.id, FACTS_IN_ROW],
+        )
+      ).rows
+        .map((f) => f.fact.trim())
+        .filter(Boolean);
+      const known = tidy(`What you know from your nights with ${other.name}: ${facts.join("; ")}`);
+      if (facts.length && checkAdultText({ facts: known }).ok)
+        await db.query(
+          `insert into character_episodes (id, character_id, room, source, source_ref, about_id, visibility, text, importance, viewer_id)
+           values ($1, $2, 'adult', $3, $4, $5, 'self', $6, 3, $7)
+           on conflict (character_id, source, source_ref) do update set text = excluded.text, created_at = now()`,
+          [randomUUID(), self.id, NIGHT_FACTS_SOURCE, `${viewerId}:${other.id}`, other.id, known, viewerId],
+        );
+      else
+        await db.query(`delete from character_episodes where room = 'adult' and source = $1 and source_ref = $2 and character_id = $3`, [NIGHT_FACTS_SOURCE, `${viewerId}:${other.id}`, self.id]);
       for (const night of whole.slice(-ADULT_RECALL)) {
         const recap = tidy(night.rows.at(-1)?.recap ?? "");
         if (recap.length < 20 || !checkAdultText({ recap }).ok) continue;
@@ -104,22 +135,47 @@ export async function runningNight(db: Db, viewerId: string, aId: string, bId: s
 }
 
 /**
- * What a character remembers of this viewer's nights, newest first: the ones about `aboutId` first when one is given,
- * leaving out `skipNights` (nights a prompt already carries its own way). Only ever this viewer's rows, from After
- * Dark's room. [] on any failure.
+ * Keeps the line a Step in scene is remembered by (lib/adult/step-in.ts endStepIn), for the viewer who had it, under
+ * the scene's id: a later night with the character reads it as background. Held to the lines that never move first.
+ * Never throws.
+ */
+export async function rememberStepIn(db: Db, viewerId: string, characterId: string, sceneId: string, line: string | null): Promise<void> {
+  const text = tidy(line ?? "");
+  if (text.length < 8 || !checkAdultText({ line: text }).ok) return;
+  await db
+    .query(
+      `insert into character_episodes (id, character_id, room, source, source_ref, visibility, text, importance, viewer_id)
+       values ($1, $2, 'adult', $3, $4, 'self', $5, 3, $6)
+       on conflict (character_id, source, source_ref) do update set text = excluded.text`,
+      [randomUUID(), characterId, STEP_IN_SOURCE, sceneId, tidy(`A scene of your own with them: ${text}`), viewerId],
+    )
+    .catch(soft("after-dark: remember the step in", undefined));
+}
+
+/** Takes a deleted Step in scene's row back. Never throws. */
+export async function forgetStepIn(db: Db, viewerId: string, sceneId: string): Promise<void> {
+  await db
+    .query(`delete from character_episodes where room = 'adult' and source = $1 and source_ref = $2 and viewer_id = $3`, [STEP_IN_SOURCE, sceneId, viewerId])
+    .catch(soft("after-dark: forget the step in", undefined));
+}
+
+/**
+ * What a character remembers of this viewer's nights (or `sources`), newest first: the ones about `aboutId` first when
+ * one is given, leaving out `skipNights` (nights a prompt already carries its own way). Only ever this viewer's rows,
+ * from After Dark's room. [] on any failure.
  */
 export async function recallAdult(
   db: Db,
   characterId: string,
   viewerId: string,
-  opts: { aboutId?: string | null; skipNights?: readonly string[]; limit?: number } = {},
+  opts: { aboutId?: string | null; skipNights?: readonly string[]; limit?: number; sources?: readonly AdultSource[] } = {},
 ): Promise<string[]> {
   const { rows } = await db
     .query<{ text: string }>(
       `select text from character_episodes
-        where character_id = $1 and room = 'adult' and viewer_id = $2 and source = $3 and not (source_ref = any($4::text[]))
+        where character_id = $1 and room = 'adult' and viewer_id = $2 and source = any($3::text[]) and not (source_ref = any($4::text[]))
         order by (about_id is not distinct from $5) desc, created_at desc limit $6`,
-      [characterId, viewerId, NIGHT_SOURCE, [...(opts.skipNights ?? [])], opts.aboutId ?? null, opts.limit ?? ADULT_RECALL],
+      [characterId, viewerId, [...(opts.sources ?? [NIGHT_SOURCE])], [...(opts.skipNights ?? [])], opts.aboutId ?? null, opts.limit ?? ADULT_RECALL],
     )
     .catch(soft("after-dark: recall the nights", { rows: [] as { text: string }[] }));
   return rows.map((r) => r.text);
