@@ -73,7 +73,35 @@ export type PromptRoleplay = {
  * In a scene, a character turn carries what they did, as (does) says. A turn said in a roleplay carries its title, so
  * once the scene's over (or another roleplay's on) it reads as make-believe, never as their real life.
  */
-export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null };
+/** `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). */
+export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null };
+/** A past sitting's recap (lib/companion-recaps.ts): when it ended (ISO) and what was kept of it. */
+export type PromptRecap = { at: string; text: string };
+
+/** A gap this long between two messages starts a new sitting (lib/companion-recaps.ts). */
+export const SESSION_GAP_HOURS = 4;
+
+/** How long a gap was, in words a prompt can use ("5 hours", "2 days", "3 weeks"). Pure. */
+export function gapWords(ms: number): string {
+  const h = Math.round(ms / 3_600_000);
+  if (h < 24) return `${Math.max(1, h)} hour${h === 1 ? "" : "s"}`;
+  const d = Math.round(ms / 86_400_000);
+  if (d < 14) return `${d} day${d === 1 ? "" : "s"}`;
+  return `${Math.round(d / 7)} weeks`;
+}
+
+/** The note a turn after time apart opens with, or null (no time on either turn, or a gap under SESSION_GAP_HOURS). */
+export function sittingMark(prevAt: string | null | undefined, at: string | null | undefined): string | null {
+  if (!prevAt || !at) return null;
+  const gap = Date.parse(at) - Date.parse(prevAt);
+  if (!Number.isFinite(gap) || gap < SESSION_GAP_HOURS * 3_600_000) return null;
+  const day = new Date(at).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  return `[${gapWords(gap)} later, ${day}]`;
+}
+
+/** Said when the turns hold a new sitting: what the mark means. */
+export const SITTING_RULE =
+  "A message that opens with [… later, …] starts a new conversation after time apart (the mark is the app's, never theirs, and you never write one): you weren't talking in between, so pick up like it's later, don't carry on mid-thought from before, and it's fine to remember and ask after what you talked about last time.";
 export type PromptFact = { kind: string; text: string };
 
 /**
@@ -603,6 +631,11 @@ export function companionMessages(args: {
   /** The words of its own world a model listed for it once (lib/world-words.ts), if any: what a rest leaves out too. */
   worldWords?: readonly string[];
   /**
+   * Its last few sittings with this person, recapped once each was over (lib/companion-recaps.ts), oldest first: what was
+   * said on earlier nights, what it told them about itself, what was left open. Drawn from this thread only.
+   */
+  recaps?: readonly PromptRecap[];
+  /**
    * How well the two know each other (companionBondLine, lib/companion-bond.ts): one line, which says itself that it's
    * never a reason to be more forward. Left out for strangers: a first conversation is unchanged.
    */
@@ -619,6 +652,10 @@ export function companionMessages(args: {
   const lessons = yours && args.lessons?.lines.length ? args.lessons : null;
   const remembered = yours ? (args.remembered ?? []).filter(Boolean).slice(0, 6) : [];
   const nights = (args.nights ?? []).filter((n) => n.with && n.note).slice(0, 2);
+  const recaps = (args.recaps ?? []).filter((r) => r.text && !Number.isNaN(Date.parse(r.at))).slice(-4);
+  // A turn after time apart opens with a mark (only the person's: a mark on its own lines would be copied into replies).
+  const shown = args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS));
+  const marks = shown.map((t, i) => (i > 0 && t.role === "user" ? sittingMark(shown[i - 1].at, t.at) : null));
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
@@ -783,6 +820,14 @@ export function companionMessages(args: {
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
     ...(!scene && persona ? ["", `The name they go by here: ${JSON.stringify(persona.name)}. Use it when a name fits, the way you'd use anyone's.`] : []),
     ...(args.summary ? ["", `Earlier in your conversation: ${args.summary}`] : []),
+    ...(recaps.length
+      ? [
+          "",
+          "Your last few conversations with them, each a separate sitting, oldest first (your own memory: keep what you told them about yourself consistent, follow up on what was left open when it fits, never recite these):",
+          ...recaps.map((r) => `- ${new Date(r.at).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}: ${r.text}`),
+        ]
+      : []),
+    ...(marks.some(Boolean) ? ["", SITTING_RULE] : []),
     ...(args.avoid.length ? ["", "Lines you've already sent (don't reuse them or how they open):", ...args.avoid.map((l) => `- ${l}`)] : []),
     ...(leaned.length
       ? ["", `Words you've leaned on in your last few replies: ${leaned.map((w) => `"${w}"`).join(", ")}. Leave them out of this one, and the images they come from: say it another way.`]
@@ -805,13 +850,14 @@ export function companionMessages(args: {
   ].join("\n");
 
   const messages: ChatMessage[] = [{ role: "system", content: system }];
-  for (const t of args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS))) {
+  for (const [i, t] of shown.entries()) {
     const role = t.role === "user" ? "user" : "assistant";
     const last = messages[messages.length - 1];
     // In a scene, what they did goes with what they said; texting, only the words (so texts don't grow stage directions).
     const said = scene && t.action ? `(${t.action}) ${t.text}` : t.text;
     // A line from a roleplay that isn't the one on now is marked as make-believe.
-    const content = t.roleplay && t.roleplay !== scene?.roleplay?.title ? `[roleplay: ${t.roleplay}] ${said}` : said;
+    const played = t.roleplay && t.roleplay !== scene?.roleplay?.title ? `[roleplay: ${t.roleplay}] ${said}` : said;
+    const content = marks[i] ? `${marks[i]} ${played}` : played;
     // A character's bubbles in a row are one reply; so are a person's messages in a row.
     if (last && last.role === role && messages.length > 1) last.content += `\n\n${content}`;
     else messages.push({ role, content });

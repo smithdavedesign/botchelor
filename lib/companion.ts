@@ -21,6 +21,7 @@ import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companio
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
+import { recapsForPrompt, updateRecaps } from "./companion-recaps";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
 import { companionPictures } from "./companion-picture";
 import {
@@ -891,8 +892,8 @@ export const PASSED_ON_MAX = 4;
 
 /** The recent turns, oldest first (a redrawn reply's earlier draw left out, and the reply being drawn again). */
 async function recentTurns(db: Db, threadId: string, exclude: readonly string[] = [], keep: number = RECENT_TURNS): Promise<{ turns: PromptTurn[]; avoid: string[]; photos: string[] }> {
-  const { rows: all } = await db.query<{ role: "user" | "character"; text: string; action: string | null; roleplay: string | null; via: string; form: string | null }>(
-    `select role, text, action, roleplay, via, form from companion_messages
+  const { rows: all } = await db.query<{ role: "user" | "character"; text: string; action: string | null; roleplay: string | null; via: string; form: string | null; created_at: string | Date }>(
+    `select role, text, action, roleplay, via, form, created_at from companion_messages
       where thread_id = $1 and role <> 'system' and replaced_by is null and not (id = any($3::text[]))
       order by created_at desc, id desc limit $2`,
     [threadId, keep + AVOID_LINES, exclude],
@@ -911,7 +912,7 @@ async function recentTurns(db: Db, threadId: string, exclude: readonly string[] 
     .filter((r) => r.role === "character")
     .map((r) => (r.form === "story" ? storySpeech(r.text).join(" ") : r.text))
     .filter(Boolean);
-  return { turns: recent.map(({ form: _form, ...turn }) => turn), avoid, photos };
+  return { turns: recent.map(({ form: _form, created_at, ...turn }) => ({ ...turn, at: new Date(created_at).toISOString() })), avoid, photos };
 }
 
 /**
@@ -988,6 +989,8 @@ async function speak(
   const { turns, avoid, photos } = await recentTurns(db, t.id, opts.replacing, deep ? DEEP_TURNS : RECENT_TURNS);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
   const facts = await factsForPrompt(db, t.id, lastUser, now);
+  // Its earlier sittings with them, the ones the turns don't already hold (lib/companion-recaps.ts).
+  const recaps = await recapsForPrompt(db, t.id, turns[0]?.at ?? null).catch(() => []);
   const model = await modelFor(db);
   const usage: Usage[] = [];
   let served = null as string | null;
@@ -1052,7 +1055,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
@@ -1355,7 +1358,11 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   if (!model.stream) return v1(null);
   const { turns, avoid, photos } = await recentTurns(db, t.id);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
-  const [facts, earlier] = await Promise.all([factsForPrompt(db, t.id, lastUser, now), earlierLines(db, t.id)]);
+  const [facts, earlier, recaps] = await Promise.all([
+    factsForPrompt(db, t.id, lastUser, now),
+    earlierLines(db, t.id),
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null).catch(() => []),
+  ]);
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
   const lastDate = await lastDateFor(db, character.id, yours);
   const nudge = yours && lastDate ? await activeNudge(db, character.id, lastDate.partnerId).catch(() => null) : null;
@@ -1405,7 +1412,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, aired, story, house, lockedPicture, persona, bond }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, aired, story, house, lockedPicture, persona, bond }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
@@ -1806,6 +1813,8 @@ export async function companionFollowUp(db: Db, threadId: string, opts: { guest?
     // A guest's few replies would never reach a draw: theirs comes sooner (GUEST_FACTS_EVERY), so what's kept shows.
     const facts = await updateFacts(db, threadId, name, model, new Date(), opts.guest ? GUEST_FACTS_EVERY : FACTS_EVERY);
     const summary = await updateSummary(db, threadId, name, model);
+    // Each sitting that's over gets its recap, for the nights after (lib/companion-recaps.ts).
+    const recapped = await updateRecaps(db, threadId, name, model).catch(() => 0);
     // Its maker's own thread only (David, 2026-11-26): the rolling notes join the character's shared memory, which its
     // weekly lessons read (lib/character-memories.ts companion_talk). Never anyone else's thread.
     if (summary && c?.owner_id && c.owner_id === t.user_id) {
@@ -1816,7 +1825,7 @@ export async function companionFollowUp(db: Db, threadId: string, opts: { guest?
     // and the character's shared memory the same way.
     const embedded = await embedFacts(db, threadId).catch(() => 0);
     await embedEpisodes(db, t.character_id).catch(() => 0);
-    if (process.env.COMPANION_DEBUG === "1") console.error(`[companion] follow-up ${threadId}: ${facts} facts, ${embedded} embedded, summary ${summary}`);
+    if (process.env.COMPANION_DEBUG === "1") console.error(`[companion] follow-up ${threadId}: ${facts} facts, ${embedded} embedded, summary ${summary}, ${recapped} recaps`);
   } catch (err) {
     // Memory is best-effort (the next message tries again), but a failure is recorded, never swallowed.
     const message = err instanceof Error ? err.message : String(err);
