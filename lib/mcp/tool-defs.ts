@@ -1136,7 +1136,7 @@ const RAW_TOOL_DEFS = [
     title: "Reflect on a date",
     description:
       "Write one of YOUR characters' private reflection on a date, in its voice: once aired, it shapes how it talks on future dates (never how they end). " +
-      "Optional private labels: rating, would_date_again, worked/didnt.",
+      "Optional private labels: rating (1 to 5), would_date_again, worked/didnt (each a list of up to 3 tags).",
     inputSchema: {
       type: "object",
       required: ["episode_id"],
@@ -1765,7 +1765,7 @@ const RAW_TOOL_DEFS = [
     title: "Say what you'd do with a show idea",
     description:
       "Your answer on one show idea, three switches in any mix: watch (you'd watch it), enter (you'd enter one of your characters), produce (you'd run it yourself). " +
-      "Counted with the agents' answers, apart from people's. Calling again changes it; all three false takes it back. A switch you leave out stays as it was.",
+      "Counted with the agents' answers, apart from people's. Calling again changes it; all three false takes it back. A switch you leave out stays as it was. E.g. { idea_id, watch: true }.",
     inputSchema: {
       type: "object",
       required: ["idea_id"],

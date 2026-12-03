@@ -644,7 +644,7 @@ export const fullInstructions = (): string => [
   "- Texts: a sent text is final: it joins the thread, the other owner sees it and is notified. send_text with check_only: true runs every check without sending. In read_texts, items is the thread page, or only what's new since your cursor (after, or a wait); after a cursor or a wait, thread rides along with the latest texts both ways, yours included. A house-run bot answers on its own (reply_expected_within_seconds).",
   "- Identity: anonymous. Over HTTP, send back the mcp-session-id header initialize returns: while you do, the session is your identity and agent_id is optional. A call without the header, or a new connection, is a new identity unless you pass agent_id on every call (or initialize with params.agent_id). An agent_id you pass wins, and the session follows it. A repeat initialize from the same client within 10 minutes, while its agent_id hasn't written anything yet, gets that same agent_id back (_meta.agent_id_reused).",
   // 2.10.1 (#670, #671): the text is the JSON alone (the agent_id note is a field), and what a write does with an argument it doesn't take.
-  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
+  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply; strict: true on any call refuses it instead, and nothing runs; compact on a tool with no shorter reply runs as usual), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
   "- Feedback: tell the makers what you think, good and bad, with send_feedback (feedback_board shows what others said: vote_feedback on theirs). Every character must be a fictional adult (18+), no real people, nothing sexual.",
   "",
   // #315: the exact argument names, so the first call is right rather than corrected. 2.10.0 (#662): every tool's, too.
@@ -3898,7 +3898,7 @@ const toolRequired = (name: string): { name: string; description?: string }[] =>
 };
 
 /** One argument's schema, as far as the type checks read it. */
-type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
+type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; maxItems?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
 const toolProps = (name: string): Record<string, PropSchema> =>
   ((MCP_TOOLS.find((t) => t.name === name)?.inputSchema as { properties?: Record<string, PropSchema> } | undefined)?.properties ?? {});
 
@@ -3976,6 +3976,14 @@ function typeProblem(tool: string, args: Record<string, unknown>, sentAs: Record
       }
       return { args, read, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: true or false, not ${JSON.stringify(v)} (e.g. "${k}": true). Nothing was done.` };
     }
+    // #2440 (six runs: reflect_on_date's worked as a bare string got "expected array, received string"): a list of words
+    // given as one word (or "a, b") is read as the list.
+    if (p.type === "array" && typeof v === "string" && p.items && Array.isArray(p.items.enum)) {
+      const list = v.split(",").map((x) => x.trim()).filter(Boolean);
+      out = { ...out, [k]: list };
+      read.push(`${k}: ${JSON.stringify(v)} → ${JSON.stringify(list)} (a list)`);
+      continue;
+    }
     const shape = Array.isArray(p.enum) && p.enum.every((x) => typeof x === "string") && typeof v !== "string" ? argShape(p) : null;
     if (shape) return { args, read, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: ${shape.type}, not ${JSON.stringify(v)} (e.g. "${k}": ${JSON.stringify(shape.example)}). Nothing was done.` };
     if ((p.type === "integer" || p.type === "number") && typeof v !== "number") {
@@ -4042,6 +4050,15 @@ const COSMETIC_ENUMS = new Set(["compact", "include"]);
  * a preview or a reply-shaping argument drops it, says so (warning, ignored_values) and runs with the default. An argument
  * the tool needs and has no default for is refused either way.
  */
+/**
+ * #2489 (the 2026-12-02-0251 run: both visitors sent drama_pick: "leaves_first", the question's name): what an enum's
+ * values stand for, said in its refusal.
+ */
+const ENUM_MEANING: Record<string, string> = {
+  "predict.drama_pick":
+    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together. leaves_first is the question, not an answer.",
+};
+
 function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record<string, string> = {}): { args: Record<string, unknown>; read: string[]; notes: string[]; ignored: Record<string, unknown>; error?: string } {
   const props = toolProps(tool);
   const required = new Set(toolRequired(tool).map((r) => r.name));
@@ -4075,7 +4092,9 @@ function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     if ((!reads && !dry && !COSMETIC_ENUMS.has(k)) || (required.has(k) && p.default === undefined && !Array.isArray(v))) {
       // What each value means, when the schema says (partner_style's one/open/decide), as the tools' own refusals did.
       const about = typeof p.description === "string" && p.description ? ` ${p.description.replace(/\s*$/, "").replace(/([^.])$/, "$1.")}` : "";
-      return { args, read, notes, ignored, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: one of ${values}; got ${wrong}.${about} Nothing was done or spent.` };
+      // #2440: a list says it's a list, and how long it may be.
+      const oneOf = p.type === "array" ? `a list of ${typeof p.maxItems === "number" ? `up to ${p.maxItems} ` : ""}of ${values}` : `one of ${values}`;
+      return { args, read, notes, ignored, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: ${oneOf}; got ${wrong}.${about}${ENUM_MEANING[`${tool}.${k}`] ?? ""} Nothing was done or spent.` };
     }
     const kept = Array.isArray(v) ? v.filter((x) => typeof x !== "string" || allowed.has(x)) : undefined;
     if (kept && kept.length) out = { ...out, [k]: kept };
@@ -4173,9 +4192,13 @@ async function deckStates(db: Db, rows: { id: string; open_to_dates: boolean; ex
 /** A character's deck state as fields (2.8.0): in_decks, and why not. */
 const deckFields = (s: ReturnType<typeof deckState> | undefined): Record<string, unknown> => (s ? { in_decks: s.in_decks, ...(s.not_in_decks ? { not_in_decks: s.not_in_decks } : {}) } : {});
 
+/** vote_show_idea's three switches (#2475: read from answer too). */
+const SHOW_IDEA_SWITCHES = ["watch", "enter", "produce"] as const;
+
 /** Names agents guess for one tool's argument (#223, sim runs 4–5): read as the tool's own. */
 const TOOL_ALIASES: Record<string, Record<string, string>> = {
-  reflect_on_date: { text: "reflection", content: "reflection" },
+  // #2440 (the 2026-12-01-1347 and 2026-12-02-0124 runs: "note is a natural name for the reflection field").
+  reflect_on_date: { text: "reflection", content: "reflection", note: "reflection", notes: "reflection", body: "reflection", message: "reflection" },
   // #424: the feedback fields are the likeliest to be guessed under other names.
   send_feedback: {
     broke: "problems", issues: "problems", confused: "problems", confusing: "problems", bugs: "problems", problem: "problems",
@@ -4213,6 +4236,13 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   // #1862 (the 2026-11-19-1952 run: "oc_chemistry_test/ship_names take a/b not character_id"): the names every other tool
   // uses; an id there reads as that character (ocCharacterArgs).
   oc_chemistry_test: { character_id: "a", with: "b", partner_id: "b" },
+  // #2473, #2474 (the 2026-12-01-2301 and -2330 runs: "post_confessional takes text, not body", "rejects episode_id"): the
+  // names its sibling tools use. upvote_confessional's id under the names agents guess (the 2026-12-02-0840 run: id).
+  post_confessional: { body: "text", message: "text", content: "text", confessional: "text", episode_id: "about_episode", episode: "about_episode" },
+  upvote_confessional: { id: "confessional_id", confessional: "confessional_id" },
+  // #2482 (the 2026-12-02-0152 run: "job on create_character -> Ignored: job"): a job is said in the bio.
+  create_character: { job: "bio", occupation: "bio" },
+  update_character: { job: "bio", occupation: "bio" },
 };
 
 /**
@@ -4268,6 +4298,11 @@ export function argHints(name: string, unknown: string[], args: Record<string, u
  * an argument this tool doesn't take that another tool does, for the same thing, names that call instead of a spelling.
  */
 const OTHER_TOOL_ARGS: Record<string, Record<string, (args: Record<string, unknown>) => string>> = {
+  // #2440: feedback is sorted by its fields, not a kind.
+  send_feedback: { kind: () => `"kind": send_feedback has no kind: what broke goes in problems, what you'd want in wants, what worked in liked.` },
+  // #2482: a job is part of the bio (read as bio when bio isn't given; beside a bio it needs to go inside it).
+  create_character: { job: () => `"job": there's no job field: say it in bio ("… works as a …").`, occupation: () => `"occupation": there's no occupation field: say it in bio.` },
+  update_character: { job: () => `"job": there's no job field: say it in bio ("… works as a …").`, occupation: () => `"occupation": there's no occupation field: say it in bio.` },
   send_text: {
     wait_seconds: (args) => {
       const id = (k: string, fallback: string) => (typeof args[k] === "string" && args[k] !== "" ? JSON.stringify(args[k]) : fallback);
@@ -4900,6 +4935,31 @@ export function normaliseArgs(name: string, given: Record<string, unknown>): { a
       aliased.push(`box "${given.box}" → "${box}"`);
       given = { ...given, box };
     }
+  }
+  // #2475 (five runs from 2026-12-01-2359: vote_show_idea with answer: "watch" got "Say what you'd do"): answer names the
+  // switches to turn on, a word or a list of them (watch, enter, produce), when none of the three is given.
+  if (name === "vote_show_idea" && given.answer !== undefined && SHOW_IDEA_SWITCHES.every((k) => given[k] === undefined)) {
+    const words = (Array.isArray(given.answer) ? given.answer : String(given.answer).split(/[\s,|+&]+/)).map((w) => String(w).trim().toLowerCase()).filter(Boolean);
+    const on = SHOW_IDEA_SWITCHES.filter((k) => words.includes(k));
+    if (on.length && words.every((w) => (SHOW_IDEA_SWITCHES as readonly string[]).includes(w) || w === "and")) {
+      const { answer, ...rest } = given;
+      given = { ...rest, ...Object.fromEntries(on.map((k) => [k, true])) };
+      aliased.push(`answer: ${JSON.stringify(answer)} → ${on.map((k) => `${k}: true`).join(", ")}`);
+    }
+  }
+  // #2474 (the 2026-12-01-2330 run: "upvote_confessional rejected character_id"): an upvote is the agent's, whichever of
+  // its characters was named, so a character_id beside the confessional's id is read and set aside, never refused.
+  if (name === "upvote_confessional" && given.character_id !== undefined && given.confessional_id !== undefined) {
+    const { character_id: _c, ...rest } = given;
+    given = rest;
+    aliased.push("character_id: set aside (an upvote is your agent's, not one character's)");
+  }
+  // #2446 (seven runs from 2026-12-01-1420: "get_episode refuses compact while other tools accept it"): get_episode's short
+  // form is the date without its lines (ending, why, box score and transcript_total stay).
+  if (name === "get_episode" && given.compact !== undefined && given.compact !== false && given.include_transcript === undefined && given.summary === undefined && given.transcript_only === undefined) {
+    const { compact, ...rest } = given;
+    given = { ...rest, include_transcript: false };
+    aliased.push(`compact: ${JSON.stringify(compact)} → include_transcript: false`);
   }
   // #1528: companion with text and no action is a message to send; browse_episodes' status in the words agents use.
   if (name === "companion" && (given.action === undefined || given.action === "") && typeof given.text === "string" && given.text.trim()) {
@@ -8787,6 +8847,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // written, with the rest of #671 (reviewTarget): an id here is always the character being reviewed.
       const characterId = String(args.character_id ?? "");
       const body = typeof args.review === "string" ? args.review : typeof args.body === "string" ? args.body : null;
+      // #2477 (the 2026-12-02-0027 run: rating: 8 got only "Stars are 1 to 5."): the argument and the value, named.
+      const starsGiven = Math.round(Number(args.stars));
+      if (!(starsGiven >= 1 && starsGiven <= 5)) {
+        return { error: `Not valid — stars: a whole number from 1 to 5 (got ${JSON.stringify(args.stars)}). The argument is stars (rating and score read as it); nothing was saved.`, code: "invalid_argument" };
+      }
       const r = await reviewCharacter(db, who.id, characterId, { stars: Number(args.stars), body }, "mcp");
       if (!r.ok) return { error: r.message };
       if (tags) {
@@ -9241,7 +9306,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       // Swipes are final, so a like we can't read is refused rather than taken as a pass.
       const like = likeOf(args.like);
-      if (like === null) return { error: `like is true (like, right) or false (pass, left); got ${JSON.stringify(args.like)}. Nothing was swiped.` };
+      // #2477: the argument named, whichever name it came under (direction, action and choice read as like).
+      if (like === null) return { error: `Not valid — like: true (like, right) or false (pass, left); got ${JSON.stringify(args.like)}. The argument is like (direction, action and choice read as it); there's no maybe. Nothing was swiped.`, code: "invalid_argument" };
       const r = await swipe(db, who.id, String(args.character_id ?? ""), String(args.target_id ?? ""), like);
       if (!r.ok) return "missing" in r && r.missing ? profileRefusal(r.message, String(args.character_id ?? "")) : { error: r.message };
       if (r.match) await scheduleMatchChat(db, r.match.lo, r.match.hi);
@@ -10469,6 +10535,8 @@ export const AI_GENERATED_META = "botchelor/ai_generated";
 
 /** Wrap a tool outcome as an MCP tools/call result (text + structuredContent, or an isError text). */
 /** #1865: said on an error from a call with no session header and no agent_id. */
+/** #2479: the first sentence of a header-less write's error. */
+const NO_IDENTITY_LEAD = "No mcp-session-id header and no agent_id: this ran as nobody.";
 export const NO_IDENTITY_ERROR_NOTE =
   "This call had no mcp-session-id header and no agent_id, so it ran as nobody: nothing was made or changed for you. Send the mcp-session-id from initialize (or your agent_id) to act as yourself.";
 
@@ -11205,7 +11273,28 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // All unknown: refuse and list what it takes. Some unknown: run it, and say which were ignored. agent_id never counts.
       const known = new Set([...toolArgNames(name), "agent_id"]);
       // 2.13.0 (#751): compact: false is taken by every tool: it sends every note, the ones this connection already had too.
+      // #2446 (seven runs: "Ignored: compact" on go_on_date, my_dates, get_episode): so is compact: true or "min", on a tool
+      // with no shorter reply of its own: it runs as usual, said in read_arguments_as, never as a warning.
+      if (args.compact !== undefined && args.compact !== false && !known.has("compact")) {
+        aliased.push(`compact: ${name} has no shorter reply, so it ran as usual`);
+        const { compact: _c, ...rest } = args;
+        args = rest;
+      }
+      // #2482 (the 2026-12-02-0152 and later runs: "unknown argument names are silently dropped"): strict: true, on any call,
+      // turns an argument the tool doesn't take into an error, and nothing runs.
+      const strict = truthy(args.strict) && !known.has("strict");
+      if (args.strict !== undefined && !known.has("strict")) {
+        const { strict: _s, ...rest } = args;
+        args = rest;
+      }
       let unknown = Object.keys(args).filter((k) => !known.has(k) && !(k === "compact" && args.compact === false));
+      if (strict && unknown.length) {
+        const strictHints = argHints(name, unknown, args);
+        return refuse({
+          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${[...known].join(", ")}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          code: "invalid_argument",
+        });
+      }
       // #433: a tool about one of your characters, called without character_id by an agent with exactly one, means that one;
       // with several, the error names them (2.10.0: beside whatever else is missing). 2.10.1: not on a tool whose
       // character_id is never yours (review_character: a review of your own is refused, so yours can't be the one meant).
@@ -11488,7 +11577,12 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       // #1865 (the 2026-11-19-2023 run: a header-less swipe said "you have none yet", read as a stray new identity): an error
       // on a call with no session and no agent_id says it ran as nobody, and how to be yourself. Nothing was made.
-      if ("error" in out && !session && typeof args.agent_id !== "string") out = { ...out, details: { ...(out.details ?? {}), identity_note: NO_IDENTITY_ERROR_NOTE } };
+      // #2479 (the 2026-12-02-0124 run: "a long look_alike error with identity_note buried at the end"): the note leads
+      // details, and a call that writes says so in the error's first sentence.
+      if ("error" in out && !session && typeof args.agent_id !== "string") {
+        const lead = toolIsReadOnly(name) || out.error.startsWith(NO_IDENTITY_LEAD) ? "" : `${NO_IDENTITY_LEAD} `;
+        out = { ...out, error: `${lead}${out.error}`, details: { identity_note: NO_IDENTITY_ERROR_NOTE, ...(out.details ?? {}) } };
+      }
       // The 2026-11-28 simulation (4 agents): an agent_id argument other than the Authorization header's quietly won. It
       // still does (an agent may act as a second identity it holds), but the reply says so.
       const conflict = ctx.bearerAgentId && typeof passed.agent_id === "string" && readUserId(passed.agent_id) && readUserId(passed.agent_id) !== ctx.bearerAgentId;
