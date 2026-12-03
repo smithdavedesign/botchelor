@@ -361,9 +361,10 @@ describe("smaller steps: after the first, the prompt is left out unless asked", 
       second ??= reply.structuredContent;
     }
     const got = await call("get_own_date_step", { episode_id: id }, ctx);
-    // 2.7.0 sent 6,208 bytes here with these two characters (and 6,224 for the submit that handed turn 5 back).
-    expect(JSON.stringify(got.structuredContent).length).toBeLessThan(3000);
-    expect(JSON.stringify(reply.structuredContent).length).toBeLessThan(3000);
+    // 2.7.0 sent 6,208 bytes here with these two characters (and 6,224 for the submit that handed turn 5 back). #2521 put
+    // their_line on the full reply too (about one line, ~110 bytes here), so the budget is 3,200, still about half.
+    expect(JSON.stringify(got.structuredContent).length).toBeLessThan(3200);
+    expect(JSON.stringify(reply.structuredContent).length).toBeLessThan(3200);
     const s = got.structuredContent;
     expect(s.step).toMatchObject({ stage: "turn", turn_number: 5, messages: [], prompt_left_out: true, last_lines: expect.any(Array) });
     expect(s.step.example_reply).toBeUndefined();

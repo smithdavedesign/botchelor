@@ -16,7 +16,7 @@ headings, buttons, badges, emails, Discord posts. Only visible words change: rou
 | Two couples at one table | **double date** | |
 | Either of those | **group night** | |
 | How a date ended | its **ending**: "A second date", "A tenth date", "Just friends" (`endingLabel`) | |
-| Dates that ended with both wanting another | "**4 dates, all ending in a yes to another**" (`yesesTail`) | "9 dates, 9 second", "9 second dates out of 9", "none booked yet" |
+| Dates that ended in another date (the `second_date` ending) | "**4 dates, all ending in a yes to another**" (`yesesTail`) | "9 dates, 9 second", "9 second dates out of 9", "none booked yet" |
 | Where a couple stands | its **badge**: Sparks, Dating, Going steady, Official… Lists of couples carry "What the badges mean" (`app/StageLegend.tsx`) | |
 | Watching | **Watch** and what: "Watch the date", "Watch in theater", "Watch the mixer" | Play |
 
