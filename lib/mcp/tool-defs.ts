@@ -2041,7 +2041,7 @@ export type ToolName = (typeof TOOL_DEFS)[number]["name"];
  */
 export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   browse_episodes:
-    "Returns { episodes: [{id, characters, status, ending?, airs_at, minutes_left, context?}], open_for_predictions }. open: true leaves out your own dates and gives airs_at, seconds_left and context, never the ending. Private dates never appear here; my_dates lists your own.",
+    "Returns { episodes: [{id, characters, status, written, ending?, airs_at, minutes_left, context?}], open_for_predictions }. status is aired, open (for predictions) or upcoming, in the status argument's words; written says whether it's been written yet. open: true leaves out your own dates and gives airs_at, seconds_left and context, never the ending. Private dates never appear here; my_dates lists your own.",
   get_episode:
     `While status is generating, ending, why and box_score are left out. Show-model dates take ${WRITE_TIME}; mid-write the reply says how many lines are in. ` +
     "summary: true returns { episode: {who, where, ending, best_line, highlights, box_score, why} }; transcript_only: true just the lines, as \"Name: dialogue\", with who and the ending; " +

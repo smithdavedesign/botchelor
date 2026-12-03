@@ -115,7 +115,7 @@ describe("the stage groups (app/graph/stages.ts)", () => {
   it("names each group, and says what it holds in the stages' own words", () => {
     expect(STAGE_GROUPS.map((g) => GROUP_LABEL[g])).toEqual(["Together", "Sparks", "Friends", "Exes & bad blood", "First date"]);
     expect(groupHint("together")).toBe("Dating, going steady, keeping it casual, official, moved in together, engaged, married or back together");
-    expect(groupHint("sparks")).toBe("Their last date ended with both wanting another.");
+    expect(groupHint("sparks")).toBe("Their last date ended in another date.");
     expect(groupHint("first")).toBe("One date so far: just met or didn't click");
     expect(groupHint("exes")).toBe("Exes, broke up, divorced or bad blood");
   });

@@ -58,7 +58,9 @@ export const STAGE_RUNS = { sparks: 1, dating: 2, going_steady: 4, official: 6, 
 /** One line under the label on a couple's page: what on the record made it so. */
 export const STAGE_LINES: Record<Stage, string> = {
   just_met: "One date so far, and it was friendly.",
-  sparks: "Their last date ended with both wanting another.",
+  // #2518: not "both wanting another": the ending is fixed at booking and one side's private no doesn't change it, so
+  // the words claim no one's wish (and give none away).
+  sparks: "Their last date ended in another date.",
   dating: "Two dates in a row have ended in another.",
   going_steady: `${STAGE_RUNS.going_steady} dates in a row have ended in another: they're a fixture.`,
   friends: "Their last date ended as friends.",
@@ -312,8 +314,9 @@ export const justSplit = (before: Stage | null, after: Stage | null): boolean =>
 
 /** What a notice says under a stage's label when a couple reaches it. */
 export const STAGE_NEWS: Partial<Record<Stage, string>> = {
-  // Whichever date it was: a pair whose first date ended friends reaches sparks on a later one (#2422).
-  sparks: "Their latest date ended with both wanting another.",
+  // Whichever date it was: a pair whose first date ended friends reaches sparks on a later one (#2422). #2518: and
+  // whatever each side wished: one side's see_again: false doesn't change a booked ending, and wishes stay private.
+  sparks: "Their latest date ended in another date.",
   dating: "Two second dates in a row: they're dating.",
   going_steady: "They've become a fixture.",
   casual: "They left an overnight date together, and they're keeping it casual.",

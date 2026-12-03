@@ -107,8 +107,11 @@ export type ChemistryRead =
   | { ok: true; a: OcSheet; b: OcSheet }
   /** No character at all: the address is the tool's. */
   | { ok: false; empty: true }
-  /** What's wrong, and the form to show again: every field that passed the filter, cut to its limit. */
-  | { ok: false; empty: false; error: ChemistryError; form: ChemistryForm };
+  /**
+   * What's wrong, and the form to show again: every field that passed the filter, cut to its limit. `errors` (#2520):
+   * every field whose shape is wrong, both sides, in order (`error` is the first), so a caller can name them all at once.
+   */
+  | { ok: false; empty: false; error: ChemistryError; errors?: ChemistryError[]; form: ChemistryForm };
 
 /** A field's shape, by /create's rules (POST /api/characters' schema), with its messages; null when it's fine. */
 function shapeError(field: SheetField, value: string): string | null {
@@ -139,12 +142,14 @@ export function readChemistry(params: Record<string, string | string[] | undefin
   }
 
   // /create's order: each field's shape first, then the content filter.
+  const invalid: ChemistryError[] = [];
   for (const side of SIDES) {
     for (const f of SHEET_FIELDS) {
       const message = shapeError(f, raw[fieldParam(side, f)]);
-      if (message) return { ok: false, empty: false, error: { kind: "invalid", side, field: f, message }, form };
+      if (message) invalid.push({ kind: "invalid", side, field: f, message });
     }
   }
+  if (invalid.length) return { ok: false, empty: false, error: invalid[0], errors: invalid, form };
   for (const side of SIDES) {
     const verdict = checkFields(Object.fromEntries(SHEET_FIELDS.map((f) => [f, raw[fieldParam(side, f)]])));
     if (!verdict.ok) {

@@ -17,7 +17,7 @@
  * Pure and deterministic: no model, no database, no identity needed, nothing stored. The content filter (lib/safety.ts)
  * refuses what the pages refuse, with the pages' messages. Each answer carries the page's link, to share or open.
  */
-import { chemistryResultHref, createPairHref, chemistryTest, errorPlace, fieldParam, readChemistry, SHEET_FIELDS } from "../chemistry-test";
+import { chemistryResultHref, createPairHref, chemistryTest, errorPlace, fieldParam, readChemistry, SHEET_FIELDS, type ChemistryError } from "../chemistry-test";
 import { createWithName, OC_NAME_STYLE_INFO, OC_NAMES_MAX_BATCH, ocNames, ocNamesHref, readBatch, readKind, readStyle } from "../oc-names";
 import { createFromPlace, isHometown, PLACE_NAMES_MAX_BATCH, PLACE_STYLE_INFO, placeNames, placeNamesHref, readPlaceBatch, readPlaceKind, readPlaceStyle } from "../place-names";
 import { OC_QUESTION_THEMES, OC_QUESTIONS, OC_QUESTIONS_PATH, ocQuestionHref, nextQuestion, readQuestion, type OcQuestion } from "../oc-questions";
@@ -34,7 +34,7 @@ export const isOcTool = (name: string): name is OcToolName => OC_TOOLS.has(name)
 /** The ending names the chemistry test shares with the engine, in words. */
 const ENDING_WORDS = { second_date: "a second date", friends: "just friends", disaster: "a disaster" } as const;
 
-type Outcome = { data: Record<string, unknown> } | { error: string };
+type Outcome = { data: Record<string, unknown> } | { error: string; details?: Record<string, unknown> };
 type Args = Record<string, unknown>;
 
 const link = (path: string): string => `${siteUrl()}${path}`;
@@ -72,11 +72,21 @@ export function chemistryTool(args: Args): Outcome {
   const read = readChemistry({ ...sheetParams("a", args.a), ...sheetParams("b", args.b) });
   if (!read.ok) {
     if (read.empty) return { error: "Send two characters, a and b, each { name, traits: [three traits], want, dealbreaker }." };
-    const { error, form } = read;
-    const where = errorPlace(error, form);
+    const { form } = read;
     // The field's argument path, so a client can point at it: a.traits[1], b.want…
-    const arg = `${error.side}.${error.field.startsWith("trait") ? `traits[${Number(error.field.slice(-1)) - 1}]` : error.field}`;
-    return { error: `${where[0].toUpperCase()}${where.slice(1)} (${arg}): ${error.message}` };
+    const argOf = (e: ChemistryError) => `${e.side}.${e.field.startsWith("trait") ? `traits[${Number(e.field.slice(-1)) - 1}]` : e.field}`;
+    const said = (e: ChemistryError) => {
+      const where = errorPlace(e, form);
+      return `${where[0].toUpperCase()}${where.slice(1)} (${argOf(e)}): ${e.message}`;
+    };
+    // #2520 (the 2026-12-03-1435 run: "reported missing fields one at a time"): every field whose shape is wrong, in one
+    // error, with their argument paths in `fields`; one wrong field reads as it always did.
+    const all = read.errors?.length ? read.errors : [read.error];
+    if (all.length === 1) return { error: said(all[0]), details: { fields: [argOf(all[0])] } };
+    return {
+      error: `${all.length} fields to fix: ${all.map(said).join(" ")} Each character is { name, traits: [three traits], want, dealbreaker }.`,
+      details: { fields: all.map(argOf) },
+    };
   }
   const { a, b } = read;
   const result = chemistryTest(a, b);
