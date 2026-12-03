@@ -4424,7 +4424,11 @@ function wishKept(w: KeptWish): Record<string, unknown> {
     last_line: w.last_line,
     counts: w.last_line
       ? `It went in with ${first}'s last line: it counts when the date ends, and with the other side's it can tip the ending. Private: nobody else sees it.`
-      : `Kept as ${first}'s private wish, though this isn't ${first}'s last line: it counts when the date ends, unless a see_again on a later line of ${first}'s replaces it.`,
+      : // #2466 (the 2026-12-01-2130 run: "accepted… not Hollis's last line" beside "This is Hollis's last line"): which turn
+        // this was, and which turn is the side's last, so the two don't read as a contradiction.
+        `Kept as ${first}'s private wish, though ${w.turn_number ? `turn ${w.turn_number}` : "this"} isn't ${first}'s last line${w.last_turn ? ` (that's turn ${w.last_turn}: send see_again there)` : ""}: it counts when the date ends, unless a see_again on a later line of ${first}'s replaces it.`,
+    ...(w.turn_number ? { turn_number: w.turn_number } : {}),
+    ...(w.last_turn ? { last_turn: w.last_turn } : {}),
   };
 }
 /** A submitted step's see_again, kept (wish_kept) or carrying nothing (wish_ignored: the recap). */
@@ -4476,12 +4480,14 @@ function lastLineTurnsText(step: OwnDateStep): string {
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
  */
-const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string }): Record<string, unknown> =>
+const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string } }): Record<string, unknown> =>
   r.moved
     ? { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}).` } }
     : r.move_ignored
       ? { move_ignored: r.move_ignored }
-      : {};
+      : r.move_suggested
+        ? { move_suggested: r.move_suggested }
+        : {};
 
 /** The words agents use for a rating category (#238): "like" is likable. */
 const RATING_WORDS: Record<string, string> = { like: "likable", liked: "likable", likeable: "likable", surprise: "surprising", surprised: "surprising" };
@@ -4565,7 +4571,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     // #1861 (the 2026-11-19-1952 run: "my turns 1, 3, 5 of 6"): turn_number counts both sides' lines, so the speaker's own
     // count rides beside it (your_line: n of the side's lines, and which turns are theirs), and the summary says it.
     const yours = yourLineOf(step);
-    const mine = { your_line: yours };
+    // #2466: the speaker's own lines left, this one included (lines_left counts both sides').
+    const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -4631,10 +4638,12 @@ function withStepTop(data: Record<string, unknown>): Record<string, unknown> {
     // #1541: a reply's own warning (a batch's unused replies, a misplaced see_again) leads, ahead of the step's fields.
     const { heads_up: h, heads_up_note: hn, warning: w, ...rest } = data;
     // #1711 (the 2026-11-16-0610 run: "I couldn't tell whether it counted"): a see_again the line carried, said in the summary.
-    const kept = rest.wish_kept as { character?: string; see_again?: boolean; last_line?: boolean } | undefined;
+    const kept = rest.wish_kept as { character?: string; see_again?: boolean; last_line?: boolean; turn_number?: number; last_turn?: number } | undefined;
     const first = kept?.character ? shortName(kept.character) : "";
+    // #2466: the turn it came with and the side's last, so "not the last line" and the next step's "last line" don't clash.
+    const notLast = kept?.turn_number && kept.last_turn ? `turn ${kept.turn_number} wasn't ${first}'s last line; ${first}'s last is turn ${kept.last_turn}, and a see_again there replaces this one` : `not ${first}'s last line: a later see_again of ${first}'s replaces it`;
     const wish = first
-      ? `see_again: ${kept!.see_again} kept as ${first}'s private wish${kept!.last_line ? ` (${first}'s last line: it counts)` : ` (not ${first}'s last line: a later see_again of ${first}'s replaces it)`}. `
+      ? `see_again: ${kept!.see_again} kept as ${first}'s private wish${kept!.last_line ? ` (${first}'s last line: it counts)` : ` (${notLast})`}. `
       : "";
     return { ...(w ? { warning: w } : {}), ...(h ? { heads_up: h } : {}), ...(hn ? { heads_up_note: hn } : {}), ...top, ...(wish ? { summary: `${wish}${String(top.summary ?? "")}` } : {}), ...rest };
   }
@@ -4677,7 +4686,7 @@ const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed"] as co
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */
 const MIN_KEEP = [
-  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_move", "whose_move",
+  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
   // #1526, #1522: what became of a last line's missing see_again, and a recap's ignored character_id.
   "wish_defaulted", "speaker_ignored",
@@ -4685,7 +4694,7 @@ const MIN_KEEP = [
   "wish_kept", "wishes_kept", "wish_ignored",
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
-  "checked", "would_accept", "checked_count", "date_moved", "move_ignored",
+  "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
   // #2421: the same for each line of a batch (outputs), by turn.
   "moves",
 ] as const;
@@ -8521,7 +8530,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const seeAgain = current.stage === "turn" ? current.see_again : undefined;
           // #1530: this speaker's last line as the date stands (the last two turns are the two sides' last lines).
           const sideLast = current.stage === "turn" ? (current.turn_number % 2 === current.of % 2 ? current.of : current.of - 1) : null;
-          const one = await submitOwnDateStep(db, who.id, episodeId, unpinned(output), { checkOnly });
+          // #2472 (five runs: "ended disaster because I forgot see_again… nothing warned me"): a bare string on a side's last
+          // line is held here too (#1860), so the batch stops before it and asks for see_again, instead of a quiet note after.
+          const one = await submitOwnDateStep(db, who.id, episodeId, unpinned(output), { checkOnly, refuseBareLastLine: true });
           if (!one.ok) return ownDateError(one, ` (${accepted} of ${sent} handed in first.)`);
           if (one.rejected) {
             const why = REJECTION_WORDS[one.rejected] ?? one.rejected;
@@ -8529,7 +8540,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             // shape was the problem: own-date's turnShapeProblem names them).
             return {
               // #1118: lines before it are in (accepted says so, and the message leads with it), so a resend starts at this one.
-              data: { accepted: accepted > 0, ok: false, accepted_count: accepted, refused_at: accepted + 1, outputs_sent: sent, filled, rejected: one.rejected, message: (accepted ? `${accepted} of ${sent} went in first (turn${filled.length === 1 ? "" : "s"} ${filled[0]?.turn_number}${filled.length > 1 ? ` to ${filled.at(-1)!.turn_number}` : ""}): don't send those again. ` : "") + (MOVED_ON.has(one.rejected) ? `Not handed in: ${why}` : `Not handed in: ${why} The ${ordinal(accepted + 1)} item of outputs was refused (each item takes what output does); ${NOTHING_USED.charAt(0).toLowerCase()}${NOTHING_USED.slice(1, -1)}, so send a corrected one for this step.`), ...(one.step.stage === "turn" && !MOVED_ON.has(one.rejected) ? { reply_format: one.step.reply_format, example_reply: one.step.example_reply, shapes: TURN_SHAPES } : {}), step: compactIf(one.step, args) },
+              data: { accepted: accepted > 0, ok: false, accepted_count: accepted, refused_at: accepted + 1, outputs_sent: sent, filled, rejected: one.rejected, ...(one.see_again_needed && one.step.stage === "turn" ? { see_again_needed: true, next_calls: [bareLastLineCall(one.step, one.see_again_needed.dialogue)] } : {}), message: (accepted ? `${accepted} of ${sent} went in first (turn${filled.length === 1 ? "" : "s"} ${filled[0]?.turn_number}${filled.length > 1 ? ` to ${filled.at(-1)!.turn_number}` : ""}): don't send those again. ` : "") + (MOVED_ON.has(one.rejected) ? `Not handed in: ${why}` : `Not handed in: ${why} The ${ordinal(accepted + 1)} item of outputs was refused (each item takes what output does); ${NOTHING_USED.charAt(0).toLowerCase()}${NOTHING_USED.slice(1, -1)}, so send a corrected one for this step.`), ...(one.step.stage === "turn" && !MOVED_ON.has(one.rejected) ? { reply_format: one.step.reply_format, example_reply: one.step.example_reply, shapes: TURN_SHAPES } : {}), step: compactIf(one.step, args) },
               identity: who,
             };
           }
@@ -8550,6 +8561,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // line without see_again is said, with what stands in, as the single output's step text says.
           else if (seeAgain && speaker && turnNo !== null) {
             const standIn = seeAgain.indexOf("Left out");
+            // #2472: and in the warning that leads the reply, so a batch with no see_again on a last line doesn't read as plain success.
+            misplaced.push(`No see_again with ${shortName(speaker)}'s last line (turn ${turnNo}): ${standIn >= 0 ? seeAgain.slice(standIn).replace(/\.$/, "") : "its interest_signal stands in"}, unless an earlier line of ${shortName(speaker)}'s sent one. It can't be changed now.`);
             kept.push({
               turn_number: turnNo,
               character: speaker,

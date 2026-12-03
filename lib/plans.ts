@@ -17,7 +17,8 @@ import type { PlaceId } from "./venues";
 export type PlanText = { who: End; text: string };
 
 /** What they agreed: the proposal and the yes, oldest first, and where it points. */
-export type AgreedPlan = { texts: PlanText[]; place: PlaceId };
+/** #2508: from, when known, says whether the plan's lines were their texts or their last date's own lines. */
+export type AgreedPlan = { texts: PlanText[]; place: PlaceId; from?: "their_texts" | "last_date" };
 
 /** How many of their latest texts can hold the plan (a text thread; a date's own lines are scanned whole). */
 export const PLAN_LOOKBACK = 12;

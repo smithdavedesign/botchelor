@@ -187,7 +187,14 @@ export function dateHeading(
     ...(dealbreaker && ending === "second_date" ? [`${dealbreaker} (what on stays private), and the rest outweighs it`] : []),
     ...(minor ? [`${minor} (what on stays private): one cost among several, not what decides it`] : []),
   ];
-  const lift = v4 ? liftLever(ending, nearSecondDate(outcome.margin, version ?? trace?.engine_version), twoAgent) : null;
+  const near = nearSecondDate(outcome.margin, version ?? trace?.engine_version);
+  const lift = v4 ? liftLever(ending, near, twoAgent) : null;
+  // #2500 (the 2026-12-02-0740 run: "both said yes and it stayed friends"): a friends ending that isn't close to a second date
+  // can't be lifted by both yes, so the note says so instead of "both send see_again to move it".
+  const moveIt =
+    ending === "friends" && !near
+      ? "both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it"
+      : "or both send see_again to move it";
   const head = lift?.unless ? `${lead} ${lift.unless}` : lead;
   // Before v4: "heading for a disaster: trust is the weak spot". From v4 the lever comes first, then the factor.
   const why = !best || !worst
@@ -206,7 +213,7 @@ export function dateHeading(
     says,
     factors,
     note: v4
-      ? `Set at booking from the two characters' numbers: play the lines toward it${play ? ` (${play})` : ""}, or both send see_again to move it. ${lever}`
+      ? `Set at booking from the two characters' numbers: play the lines toward it${play ? ` (${play})` : ""}${moveIt.startsWith("or ") ? `, ${moveIt}` : `; ${moveIt}`}. ${lever}`
       : `Set at booking from the two characters' numbers, not from how the lines read: play the lines toward it${play ? ` (${play})` : ""}. ${lever}`,
   };
 }

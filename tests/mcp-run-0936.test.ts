@@ -372,7 +372,10 @@ describe("3. #672: a see_again beside output is that line's, and never dropped a
       character: "Ada Lumen",
       see_again: false,
       last_line: false,
-      counts: "Kept as Ada's private wish, though this isn't Ada's last line: it counts when the date ends, unless a see_again on a later line of Ada's replaces it.",
+      // #2466: which turn it came with, and which is the side's last.
+      counts: "Kept as Ada's private wish, though turn 1 isn't Ada's last line (that's turn 5: send see_again there): it counts when the date ends, unless a see_again on a later line of Ada's replaces it.",
+      turn_number: 1,
+      last_turn: 5,
     });
     expect(await wishesOf(id)).toMatchObject({ a: false });
     let step = first.step;

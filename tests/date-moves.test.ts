@@ -152,6 +152,9 @@ describe("settleLine: a move takes a proposal and a yes", () => {
     expect(moveProblem({ move: "the beach" }, shapeAfter(played(11, 12)), NELL, "Chud", "Down to the beach?")).toBeNull();
     expect(moveProblem({ move: "rainy alley" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Hot chocolate in July.", true)).toMatch(/doesn't suggest going to rainy alley/);
     expect(moveProblem({ move: "rainy alley" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Hot chocolate in July.")).toBeNull();
+    // #2490: words the show reads as a differently-named place are quoted first, then what they were read as.
+    const pier = moveProblem({ move: "A quiet pier at dawn" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Hot chocolate in July.", true);
+    expect(pier).toMatch(/doesn't suggest going to "A quiet pier at dawn" \(your words in "move", which the show reads as /);
     expect(moveProblem({ move: "the beach" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Shall we walk down to the beach?")).toBeNull();
   });
 });

@@ -149,7 +149,17 @@ export function moveProblem(
   const to = proposed(reply, names);
   if (!to) return `say where in a few words, ${PLACE_LABEL_MAX} characters at most ("move": a place, like "the night market" or "my place")`;
   if (to === shape.place) return agent ? `you're already at ${venuePhrase(to)}: leave "move" empty` : null;
-  if (!voiced(dialogue, reply.move, to, names)) return agent ? `your line doesn't suggest going to ${venuePhrase(to)}: say it in the line, or leave "move" empty` : null;
+  if (!voiced(dialogue, reply.move, to, names)) {
+    if (!agent) return null;
+    // #2490 (the 2026-12-02-0320 run: "A quiet pier at dawn" answered with "the pier at night"): the agent's own words first,
+    // then the place the show read them as, when that's worded differently.
+    const said = reply.move.trim().replace(/\s+/g, " ").slice(0, 80);
+    const as = venuePhrase(to);
+    const same = as.toLowerCase().replace(/^the /, "") === said.toLowerCase().replace(/^(the|a|an) /, "");
+    return same
+      ? `your line doesn't suggest going to ${as}: say it in the line, or leave "move" empty`
+      : `your line doesn't suggest going to "${said}" (your words in "move", which the show reads as ${as}): say it in the line (your own words for it are fine), or leave "move" empty`;
+  }
   if (isHome(to) && !shape.homeOk) return "it's too early to go back to one of your places: get to know each other here first, then suggest it, or go somewhere out";
   return null;
 }

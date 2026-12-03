@@ -405,7 +405,8 @@ export type ReflectStep = {
  * line as the date stands. It's kept either way (episodes.wishes; a later one of the side's replaces it) and counts once the
  * date's last line is in (lib/wishes.ts).
  */
-export type KeptWish = { side: "a" | "b"; character: string; see_again: boolean; last_line: boolean };
+/** #2466: turn_number is the line it came with, last_turn the side's last line (where see_again counts for sure). */
+export type KeptWish = { side: "a" | "b"; character: string; see_again: boolean; last_line: boolean; turn_number?: number; last_turn?: number };
 /**
  * #1526: a side's last line that carried no see_again: its turn, whose it is, the step's see_again sentence (it says what
  * stands in), and the see_again an earlier line of the side's sent (null: none, so the interest_signal stands in).
@@ -426,6 +427,8 @@ export type OwnDateResult =
       moved?: { to: string; of: number; was_of: number };
       /** #1322: accept_move was true but the date didn't move, and why (no suggestion to answer, or no moves on this date). */
       move_ignored?: string;
+      /** #2501: a move this line suggested, waiting on the other side's accept_move. */
+      move_suggested?: { to: string; says: string };
       /** 2.10.1 (#672): a see_again sent with something that carries none (the recap), and why. */
       wish_ignored?: string;
       /** #1860: a side's last line came as a bare string and was held: whose it is and the line, for a resubmit with see_again. */
@@ -730,14 +733,21 @@ function ownDateRoleplay(db: Db, userId: string, a: OwnCharacter, b: OwnCharacte
  * named the venue): where a self-performed date happens, as start_own_date's booking decides it (lib/simulation.ts): the
  * place named at booking, else one the two agreed by text; null when the show deals one as it starts.
  */
-async function ownDateVenue(db: Db, userId: string, a: OwnCharacter, b: OwnCharacter, chosen: PlaceId | null): Promise<{ place: PlaceId; by: "you" | "their_texts" } | null> {
+async function ownDateVenue(
+  db: Db,
+  userId: string,
+  a: OwnCharacter,
+  b: OwnCharacter,
+  chosen: PlaceId | null,
+): Promise<{ place: PlaceId; by: "you" | "their_texts" | "last_date"; lines?: { who: string; said: string }[] } | null> {
   if (chosen) return { place: chosen, by: "you" };
   const [lo] = pairKey(a.id, b.id);
   const names = a.id === lo ? { lo: a.name, hi: b.name } : { lo: b.name, hi: a.name };
   const agreed = await loadChain(db, a.id, b.id, { usableBy: userId })
     .then((chain) => planFromChain(db, chain, lo, names))
     .catch(() => null);
-  return agreed?.place ? { place: agreed.place, by: "their_texts" } : null;
+  // #2508: the lines that set it, and who said each, so a false agreement shows before the date starts.
+  return agreed?.place ? { place: agreed.place, by: agreed.from ?? "their_texts", lines: agreed.texts.map((t) => ({ who: names[t.who], said: t.text })) } : null;
 }
 
 /**
@@ -813,7 +823,8 @@ export async function previewOwnDate(
         ? `The show deals the venue as it starts, away from the places of either one's last two dates; the first step names it (where). place ("a night train", a few words) sets it instead, even one of those two: a place you name wins over that rule.`
         : at.by === "you"
           ? `Where you said (place): ${isPlaceholder(at.place) || at.place.startsWith("home@") ? where : `"${input.place!.trim()}" is dealt as ${where}, the closest set the show has`}. A place you name wins over the show's rule of avoiding either one's last two venues.`
-          : `Where the two agreed in their texts: ${where}. place sets somewhere else.`,
+          : `Where the two agreed ${at.by === "last_date" ? "on their last date" : "in their texts"}: ${where}${at.lines?.length ? `, from ${at.lines.map((l) => `${shortName(l.who)}: “${l.said.slice(0, 120)}”`).join(" / ")}` : ""}. Not what was meant? place sets somewhere else.`,
+      ...(at && at.by !== "you" ? { venue_from: at.by } : {}),
       roleplay: rp.roleplay ? { title: rp.roleplay.title, premise: fillPremise(rp.roleplay, two), roles: rolesLine(rp.roleplay, two), agreed: rp.roleplay.agreed } : null,
       ...(rp.roleplay ? { roleplay_note: roleplayPlaceNote(where, false) } : {}),
       visibility,
@@ -2196,12 +2207,17 @@ export async function submitOwnDateStep(
     const kept: Partial<Extract<OwnDateResult, { ok: true }>> = {
       // #1362: every accepted line says whose it went in as, so a line that landed on a later turn than meant shows.
       filled: { turn_number: current.turn_number, who: speaker.name },
-      ...(typeof parsed.wish === "boolean" ? { wish: { side: current.side, character: speaker.name, see_again: parsed.wish, last_line: Boolean(current.see_again) } } : {}),
+      ...(typeof parsed.wish === "boolean" ? { wish: { side: current.side, character: speaker.name, see_again: parsed.wish, last_line: Boolean(current.see_again), turn_number: current.turn_number, last_turn: shape.total - ((shape.total - (current.side === "a" ? 1 : 2)) % 2) } } : {}),
       ...(typeof parsed.wish !== "boolean" && current.see_again
         ? { wish_defaulted: { turn_number: current.turn_number, character: speaker.name, stand_in: current.see_again, earlier: typeof row.wishes?.[current.side] === "boolean" ? (row.wishes[current.side] as boolean) : null } }
         : {}),
       ...(movedTo ? { moved: { to: venueName(movedTo), of: shapeFor(built, formatId, next).total, was_of: shape.total } } : {}),
       ...(moveIgnored ? { move_ignored: moveIgnored } : {}),
+      // #2501 (the 2026-12-02-0740 run: "the submit said accepted, but nothing said whether the move happened"): a move this
+      // line suggested waits for the other side's yes on its next line, and where stays put until then.
+      ...((line as Turn).move
+        ? { move_suggested: { to: venueName((line as Turn).move!.to), says: `Suggested: the date moves to ${venueName((line as Turn).move!.to)} only if ${shortName(names.other)} says yes (accept_move: true) on the next line; until then it stays at ${venueName(shape.place)}.` } }
+        : {}),
     };
     const withWish = (r: OwnDateResult): OwnDateResult => (r.ok ? { ...r, ...kept } : r);
     // 2.4.2 (the 2026-10-21-0319 run): this agent's move is made, so its "Your move…" notice for this date resolves now,

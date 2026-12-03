@@ -625,7 +625,12 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
     said = (row?.transcript ?? []).map((t) => ({ who: ((t.side === "a") === (row!.character_a === lo) ? "lo" : "hi") as End, text: t.dialogue }));
   }
   const conversation = [...said, ...since];
-  return agreedPlan(conversation, names, conversation.length);
+  const plan = agreedPlan(conversation, names, conversation.length);
+  if (!plan) return null;
+  // #2508 (the 2026-12-02-0810 run: "Where the two agreed in their texts: A corner café", but nothing was agreed by text):
+  // whether the lines that set it were their texts, or their last date's own lines.
+  const texts = new Set(since.map((t) => t.text.slice(0, 200)));
+  return { ...plan, from: plan.texts.every((t) => texts.has(t.text)) ? "their_texts" : "last_date" };
 }
 
 /**

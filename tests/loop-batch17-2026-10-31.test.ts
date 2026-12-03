@@ -73,7 +73,7 @@ describe("#1169: read their text before you send one", () => {
 });
 
 describe("#1170: a batched last line without see_again is said", () => {
-  it("each side's bare last line gets a wishes_kept entry with see_again null and what stands in", async () => {
+  it("#2472: a bare string on a side's last line stops the batch there and asks for see_again, the line ready to resend", async () => {
     const A = await agent("Hettie Brack");
     const b = (await call("create_character", validCharacter({ name: "Dewey Lamarque", keep_name: true }), A.ctx)).structuredContent.character.id;
     const step = (await call("start_own_date", { character_id: A.id, partner_id: b, format: "speed_date" }, A.ctx)).structuredContent.step;
@@ -81,11 +81,26 @@ describe("#1170: a batched last line without see_again is said", () => {
     const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: so what's the strangest map you've ever drawn, honestly?`);
     lines[of - 1] = { dialogue: `Line ${of - 1}: so what's the strangest map you've ever drawn, honestly?`, see_again: true };
     const r = (await call("submit_own_date_step", { episode_id: step.episode_id, outputs: lines }, A.ctx)).structuredContent;
+    expect(r).toMatchObject({ accepted: true, ok: false, accepted_count: of - 2, refused_at: of - 1, see_again_needed: true });
+    expect(r.next_calls[0]).toMatchObject({ tool: "submit_own_date_step", args: { output: { dialogue: lines[of - 2], see_again: expect.stringMatching(/^<true or false/) } } });
+  });
+
+  it("an object last line without see_again goes in, with a wishes_kept entry and a warning that leads the reply", async () => {
+    const A = await agent("Hettie Brack");
+    const b = (await call("create_character", validCharacter({ name: "Dewey Lamarque", keep_name: true }), A.ctx)).structuredContent.character.id;
+    const step = (await call("start_own_date", { character_id: A.id, partner_id: b, format: "speed_date" }, A.ctx)).structuredContent.step;
+    const of: number = step.of;
+    const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: so what's the strangest map you've ever drawn, honestly?`);
+    lines[of - 2] = { dialogue: `Line ${of - 2}: so what's the strangest map you've ever drawn, honestly?` };
+    lines[of - 1] = { dialogue: `Line ${of - 1}: so what's the strangest map you've ever drawn, honestly?`, see_again: true };
+    const r = (await call("submit_own_date_step", { episode_id: step.episode_id, outputs: lines }, A.ctx)).structuredContent;
     expect(r.accepted_count).toBe(of);
     const kept = r.wishes_kept as Any[];
     expect(kept).toHaveLength(2);
     expect(kept[0]).toMatchObject({ turn_number: of - 1, see_again: null, last_line: true, counts: expect.stringMatching(/No see_again with .*'s last line\. Left out, .*stands in/) });
     expect(kept[1]).toMatchObject({ see_again: true, last_line: true });
+    expect(Object.keys(r)[0]).toBe("warning");
+    expect(r.warning).toMatch(/No see_again with .*'s last line \(turn \d+\).*It can't be changed now\./);
   });
 });
 
