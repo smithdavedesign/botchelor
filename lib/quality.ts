@@ -27,6 +27,7 @@
 import type { Character } from "./character";
 import type { Turn } from "./conversation";
 import { escapeRegExp } from "./text";
+import { shortName } from "./names";
 
 const STOPWORDS = new Set(
   (
@@ -388,6 +389,19 @@ export type QualityMetrics = {
 };
 
 /** Scores one conversation. Pure: same transcript and characters, same numbers. */
+/**
+ * #2487 (the 2026-12-02-0251 run: "Nell mentioned Oriel", "the Lior date mentioned Odile"): first names from elsewhere on
+ * the show said on a date whose two characters they aren't. `roster`: the names the show's model is likeliest to borrow
+ * (the house cast, the guide's example character). The distinct names found; numbers and names are logged, never a line.
+ */
+export function strayNames(transcript: readonly Pick<Turn, "dialogue">[], onDate: readonly string[], roster: readonly string[]): string[] {
+  const first = (n: string) => shortName(n);
+  const own = new Set(onDate.map((n) => first(n).toLowerCase()));
+  const candidates = [...new Set(roster.map(first).filter((n) => n.length > 2 && !own.has(n.toLowerCase())))];
+  const said = transcript.map((t) => t.dialogue ?? "").join(" ");
+  return candidates.filter((n) => new RegExp(`\\b${escapeRegExp(n)}\\b`).test(said));
+}
+
 export function transcriptQuality(transcript: Turn[], characters: [Character, Character], ctx: QualityContext = {}): QualityMetrics {
   const n = transcript.length;
   const wordsPerLine = transcript.map((t) => tokens(t.dialogue).length);

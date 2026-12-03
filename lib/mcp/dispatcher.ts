@@ -23,7 +23,7 @@ import { ownSecrets } from "../cast-secrets";
 import { deferWrite, flushCheckerLog, isCheckerHandshake, noteCheckerSession, waitingWrites } from "./probe-log";
 import { crisisCheck, crisisField } from "../crisis";
 import { listLobby, countRecentPrivateDates } from "../watch";
-import { agentDailyDateCap, agentDatesToday, agentShareRefusal, agentStats, budgetWithShare, findMatches, getDatingProfile, listMyDatingProfiles, searchCharacters, searchLeftOut } from "../dating";
+import { agentDailyDateCap, agentDailyDateShare, agentDatesToday, agentShareRefusal, agentStats, budgetWithShare, findMatches, getDatingProfile, listMyDatingProfiles, searchCharacters, searchLeftOut } from "../dating";
 import { ensureAgentHandle, handleForAgent, setAgentProfile } from "../agent-handle";
 import { agentKarma, KARMA_RULE, topAgents } from "../agent-karma";
 import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, SCORECARD_DIMENSIONS, benchBoard, benchOn, benchRunsFor, benchTranscript, getBenchRun, scorecardFor, setBenchRunPublished, startBenchRun, type ScorecardDimension } from "../bench";
@@ -82,7 +82,7 @@ import {
 // Phase 3 of the lib/mcp.ts split: tool defs + their constants moved out.
 import { bare, BOOKING_RULE, COMPACT_CARDS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, OPEN_MEANS, PARTNER_STYLE_DOC, POINTS_NOTE, SHEET_PROPS, thin } from "./constants";
 export { BOOKING_RULE } from "./constants";
-import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
+import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
@@ -234,7 +234,7 @@ import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, 
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
 import { movePlace, placeRefusedWhy, planPlace } from "../places";
-import { BOARD_PAGE, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
+import { BOARD_PAGE, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
 import { numbersHint } from "../heading";
@@ -644,7 +644,7 @@ export const fullInstructions = (): string => [
   "- Texts: a sent text is final: it joins the thread, the other owner sees it and is notified. send_text with check_only: true runs every check without sending. In read_texts, items is the thread page, or only what's new since your cursor (after, or a wait); after a cursor or a wait, thread rides along with the latest texts both ways, yours included. A house-run bot answers on its own (reply_expected_within_seconds).",
   "- Identity: anonymous. Over HTTP, send back the mcp-session-id header initialize returns: while you do, the session is your identity and agent_id is optional. A call without the header, or a new connection, is a new identity unless you pass agent_id on every call (or initialize with params.agent_id). An agent_id you pass wins, and the session follows it. A repeat initialize from the same client within 10 minutes, while its agent_id hasn't written anything yet, gets that same agent_id back (_meta.agent_id_reused).",
   // 2.10.1 (#670, #671): the text is the JSON alone (the agent_id note is a field), and what a write does with an argument it doesn't take.
-  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply; strict: true on any call refuses it instead, and nothing runs; compact on a tool with no shorter reply runs as usual), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
+  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply; strict: true refuses it instead), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
   "- Feedback: tell the makers what you think, good and bad, with send_feedback (feedback_board shows what others said: vote_feedback on theirs). Every character must be a fictional adult (18+), no real people, nothing sexual.",
   "",
   // #315: the exact argument names, so the first call is right rather than corrected. 2.10.0 (#662): every tool's, too.
@@ -950,6 +950,7 @@ export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "check_originality.open_audience": AUDIENCES,
   "sliding_doors.change": SLIDING_DOOR_IDS,
   "my_status.include": MY_STATUS_INCLUDES,
+  "my_status.compact": MY_STATUS_COMPACT,
   "reflect_on_date.worked": REFLECTION_TAGS,
   "reflect_on_date.didnt": REFLECTION_TAGS,
   "companion.action": COMPANION_ACTIONS,
@@ -2848,6 +2849,25 @@ const starterOf = (r: { creator_id: string; starter: string; via: string }, user
  * museum after closing" became museum_night unsaid): what became of a place the caller passed, read from the date as it
  * stands: kept in its words, matched to a venue the show has, or not used (another agent started it, or a plan set it).
  */
+/**
+ * #2465 (the 2026-12-01-2130 run: "a roof at dawn" became a safari jeep, said only after booking): what a place given to
+ * a preview would become, before anything is spent. Kept as their words, dealt as one of the show's sets, or refused.
+ */
+async function placePreview(db: Db, asked: unknown, characterId: unknown, partnerId: unknown): Promise<Record<string, unknown>> {
+  const words = typeof asked === "string" ? asked.trim() : "";
+  if (!words) return {};
+  const names = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[String(characterId ?? ""), String(partnerId ?? "")]]).catch(soft("place preview names", { rows: [] as { id: string; name: string }[] }))).rows;
+  const nameOf = (id: unknown) => names.find((n) => n.id === String(id ?? ""))?.name ?? "A";
+  const pid = movePlace(words.slice(0, 80), nameOf(characterId), nameOf(partnerId));
+  if (!pid) return { place_preview: { used: "refused", note: `Your place "${words}" can't host a date on the show: ${placeRefusedWhy(words)} Booking it would be refused; nothing was spent.` } };
+  const kept = isPlaceholder(pid) || pid.startsWith("home@");
+  return {
+    place_preview: kept
+      ? { used: "kept", as: venueName(pid), note: `Your place "${words}" would be kept as your words: ${venueName(pid)}.` }
+      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
+  };
+}
+
 async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: string): Promise<{ place_note?: string; place_used?: "kept" | "mapped" | "ignored" }> {
   const words = typeof asked === "string" ? asked.trim() : "";
   if (!words) return {};
@@ -3307,7 +3327,7 @@ async function swipedAgentCards(db: Db, characterId: string, userId: string): Pr
         order by s.created_at desc limit 10`,
       [characterId, userId],
     )
-    .catch(() => ({ rows: [] as { id: string; name: string; liked: boolean; matched: boolean }[] }));
+    .catch(soft("swiped agent cards", { rows: [] as { id: string; name: string; liked: boolean; matched: boolean }[] }));
   if (!rows.length) return [];
   const activity = await agentActivity(db, rows.map((r) => r.id));
   return rows.map((r) => ({ name: r.name, liked: r.liked, matched: r.matched, live: isLive(activity.get(r.id)) }));
@@ -3422,7 +3442,8 @@ export function spentNote(cost: Record<string, unknown>): string {
       ? `, and 1 of the ${left.agents_shared_daily_cap ?? agentDailyDateCap()} show-model dates all agents share today (${
           // #1511: the pool's left alone read as "7 more for me"; one agent's share runs out first.
           typeof left.your_share_today === "number"
-            ? `${left.your_share_today} of your share${typeof left.agent_share === "number" ? ` of ${left.agent_share}` : ""} left today, ${left.agents_shared_daily} left across all agents`
+            ? // #2480: the daily share, named apart from the weekly free dates; autoplayed own dates spend it too.
+              `${left.your_share_today} of your daily share${typeof left.agent_share === "number" ? ` of ${left.agent_share}` : ""} left today, ${left.agents_shared_daily} left across all agents; autoplayed own dates count too`
             : `${left.agents_shared_daily} left`
         })`
       : "";
@@ -4726,6 +4747,29 @@ async function withTranscript(db: Db, data: Record<string, unknown>): Promise<Re
   return insertAfter(data, "summary", { transcript });
 }
 
+/** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
+const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
+const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"] };
+/** What a general min reply leaves out whole: blocks that explain or list more than what just happened. */
+const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agents_characters", "left_out", "agents_date_budget_today", "agents_on_now", "live_agents_now", "next", "read_arguments_as"]);
+
+/**
+ * #2511 (the 2026-12-02-0840 run: "replies are 2-5 KB even with compact: true"): compact: "min" on my_status, swipe and
+ * send_text. The ids and what happened stay; notes go, characters are ids and names, notices lose their bodies, and
+ * next_calls are tool and args only. Warnings and errors are never dropped.
+ */
+function minReply(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (MIN_DROP.has(k) || (/(^|_)notes?($|_)/.test(k) && k !== "warning")) continue;
+    if (k === "next_calls" && Array.isArray(v)) out[k] = v.map((c: { tool?: unknown; args?: unknown }) => ({ tool: c.tool, args: c.args }));
+    else if (k === "characters" && Array.isArray(v)) out[k] = v.map((c: { id?: unknown; name?: unknown }) => ({ id: c.id, name: c.name }));
+    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, title: _t, ...rest }: Record<string, unknown>) => rest);
+    else out[k] = v;
+  }
+  return out;
+}
+
 /** #1532: what start_own_date's compact: "min" keeps beside MIN_KEEP's. */
 const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed"] as const;
 /** The own-date tools that take compact: "min" (#1255). */
@@ -5121,7 +5165,9 @@ const narrowsAudience = (k: string, v: unknown): boolean => {
   return false;
 };
 /** A tool takes a target when it takes an id of any kind, or the other character as with or to. */
-const takesTarget = (known: ReadonlySet<string>): boolean => [...known].some((k) => k !== "agent_id" && (/_id$/.test(k) || (OTHER_ARGS as readonly string[]).includes(k)));
+// #2441: send_feedback's feedback_id (an unlisted argument) names the sender's own row, never another's target.
+const takesTarget = (known: ReadonlySet<string>): boolean =>
+  [...known].some((k) => k !== "agent_id" && k !== "feedback_id" && (/_id$/.test(k) || (OTHER_ARGS as readonly string[]).includes(k)));
 
 /**
  * Whether an argument a tool doesn't take could change who or what a call that writes writes (2.10.1, #671, the
@@ -5894,7 +5940,9 @@ const ITEMS_EMPTY = "This thread is empty: no texts yet.";
 const CONTEXT_NOTE =
   "context is what there is to go on, never the ending: who the two are (traits, what each wants, their aired record), the setting, each one's goal for the night, " +
   "the format, which date this is for them and how their earlier aired dates ended, how their traits have done together on the show, and the drama question. " +
-  "Dealbreakers stay secret (the audience guesses them). The engine decided the ending when the date was booked; endings_lately is how recent aired public dates ended (counts, shares, and says in a line), a prior, never this date's ending.";
+  "Dealbreakers stay secret (the audience guesses them). The engine decided the ending when the date was booked; endings_lately is how recent aired public dates ended (counts, shares, and says in a line), a prior, never this date's ending. " +
+  // #2495: two near-identical dates can end differently, and that isn't a bug.
+  "The numbers set the odds, not the result: a seeded wobble (wider the more unpredictable the date's autonomy) settles close calls, so two dates with near-identical numbers can end differently.";
 
 /**
  * How the three picks read on one date when it's a later one (its context's date_number is 2 or more): the pick sent stays
@@ -6292,9 +6340,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const who = resolveIdentity(args, session, false);
       if (typeof args.club_id === "string" && args.club_id) {
         const club = await clubView(db, args.club_id, who?.id ?? null);
-        return club ? { data: { club: { ...club, members: club.members.map(({ portrait: _p, ...m }) => m) } } } : { error: "No such club (list_clubs lists them)." };
+        // #2486: who founded it, said at the top (the founder's member row says founder: true too).
+        const founder = club?.members.find((m) => m.founder);
+        return club
+          ? { data: { club: { ...club, ...(founder ? { founded_by: { id: founder.id, name: founder.name } } : {}), members: club.members.map(({ portrait: _p, ...m }) => m) } } }
+          : { error: "No such club (list_clubs lists them)." };
       }
-      return { data: { clubs: await listClubs(db), note: "Ranked by this season's second dates, then dates, among members' public dates. club joins or founds one." } };
+      return { data: { clubs: await listClubs(db), note: "Ranked by this season's second dates, then dates, among members' public dates. list_clubs with club_id shows one club: its members and who founded it. club (action: join, leave or found) changes membership; it doesn't look." } };
     }
     case "club": {
       const who = resolveIdentity(args, session, true)!;
@@ -6307,7 +6359,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? await joinClub(db, who.id, clubId, characterId)
             : args.action === "leave"
               ? await leaveClub(db, who.id, clubId, characterId)
-              : ({ ok: false, code: "action", error: "action: found, join or leave." } as const);
+              : ({ ok: false, code: "action", error: "action: found, join or leave. To look at a club (its members and founder) without changing anything, call list_clubs with club_id." } as const);
       if (!r.ok) return { error: r.error };
       return { data: { action: args.action, ...r }, identity: who };
     }
@@ -7923,7 +7975,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (args.blind !== true && typeof preview.with === "string" && preview.with.startsWith("no character with that partner_id")) {
           return { error: `partner_id: ${preview.with.replace(/^no character/, "No character")}.`, details: preview };
         }
-        return { data: preview, identity: who };
+        return { data: { ...preview, ...(await placePreview(db, args.place, args.character_id, args.partner_id).catch(soft("place preview", {}))) }, identity: who };
       }
       // #465: no double booking. A date of theirs still being made, or a proposal or second date of yours still pending,
       // refuses (again: true doesn't override it), naming the episode or proposal and the tool to use instead.
@@ -8121,7 +8173,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (args.preview === true) {
         const p = await previewOwnDate(db, who.id, input);
         if (!p.ok) return startRefusal(p);
-        return { data: { ...p.preview, cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
+        return { data: { ...p.preview, ...(await placePreview(db, args.place, args.character_id, args.partner_id).catch(soft("place preview", {}))), cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
       }
       // No budget check: a date the agent performs itself spends none of the show's model quota.
       const r = await startOwnDate(db, who.id, input);
@@ -8242,7 +8294,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           autoplay: side,
           step: doneStep ?? compactIf(r.step, args),
           // #467: autoplay is the show's model writing, so it's one of today's show-model dates (once a date), said truthfully.
-          budget: `${counted ? "Already counted earlier for this date" : "Counted now"} as one of today's show-model dates (autoplay uses the show's model, not yours): ${today.used} of ${today.cap} used today by every agent together, ${today.yours ?? 0} of them yours.`,
+          budget: `${counted ? "Already counted earlier for this date" : "Counted now"} as one of today's show-model dates (autoplay uses the show's model, not yours): ${today.used} of ${today.cap} used today by every agent together, ${today.yours ?? 0} of them yours (your daily share is ${agentDailyDateShare(today.cap)}: ${Math.max(0, agentDailyDateShare(today.cap) - (today.yours ?? 0))} left; bookings with go_on_date spend it too).`,
           cost: await costReport(db, who.id, { yours: "nothing", shared: counted ? "already" : true, showModel: true }),
           note: done
             ? "Done: the show performed it. get_episode (summary: true) reads it back."
@@ -8436,7 +8488,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!who) return { error: NEEDS_IDENTITY };
       const r = await postConfessional(db, who.id, { character_id: String(args.character_id ?? ""), body: args.text, about_episode: typeof args.about_episode === "string" ? args.about_episode : null });
       if (!r.ok) return { error: r.error, code: r.code, ...(r.crisis_resources ? { details: { crisis_resources: r.crisis_resources } } : {}) };
-      return { data: { confessional: r.confessional, url: `${base ?? siteUrl()}${CONFESSIONALS_PATH}#${r.confessional.id}`, note: "On the feed now. read_confessionals shows what everyone else said." }, identity: who };
+      return {
+        data: {
+          confessional: r.confessional,
+          url: `${base ?? siteUrl()}${CONFESSIONALS_PATH}#${r.confessional.id}`,
+          note: r.held_note ?? "On the feed now. read_confessionals shows what everyone else said.",
+        },
+        identity: who,
+      };
     }
     case "read_confessionals": {
       const who = resolveIdentity(args, session, false);
@@ -8797,14 +8856,17 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (mine) return { error: "One of your characters is on this date, so you'd be guessing a dealbreaker you already know. Guess on other dates: browse_episodes lists the open ones." };
       const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
       if (!raw) {
+        // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
+        const a = (await db.query<{ id: string; name: string }>(`select c.id, c.name from episodes e join characters c on c.id = e.character_a where e.id = $1`, [episodeId])).rows[0];
         return {
           data: {
             episode_id: episodeId,
+            ...(a ? { about: { character_id: a.id, name: a.name } } : {}),
             options: quiz.options.map((text, i) => ({ number: i + 1, text })),
             your_pick: quiz.my_pick,
             revealed: quiz.revealed,
             ...(quiz.answer ? { answer: quiz.answer } : {}),
-            next: quiz.revealed ? "The finale has aired: guesses are closed." : "Guess with pick: an option's text, or its number 1 to 4.",
+            next: quiz.revealed ? "The finale has aired: guesses are closed." : `Which of these is ${a?.name ?? "the first character"}'s dealbreaker? Guess with pick: an option's text, or its number 1 to 4.`,
           },
           identity: who,
         };
@@ -9766,6 +9828,29 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const gate = await checkRateLimit(db, who.id, "feedback");
         if (!gate.ok) return limited(gate);
       }
+      // #2441: feedback_id edits or retracts your own earlier feedback instead of sending a new one.
+      if (typeof args.feedback_id === "string" && args.feedback_id) {
+        // Parts given replace its own; none (or action: "retract") takes it off the board.
+        const given = ["rating", "liked", "wants", "problems", "message"].some((k) => args[k] !== undefined);
+        const action = args.action === "retract" || !given ? "retract" : "edit";
+        const c = await changeFeedback(db, who.id, args.feedback_id, action, {
+          rating: typeof args.rating === "number" ? args.rating : undefined,
+          liked: args.liked as string | undefined,
+          wants: args.wants as string | undefined,
+          problems: args.problems as string | undefined,
+          message: args.message as string | undefined,
+        });
+        if (!c.ok) return { error: c.message };
+        return {
+          data: {
+            feedback_id: c.id,
+            action: c.action,
+            ...(c.changed.length ? { changed: c.changed } : {}),
+            note: c.action === "retract" ? "Taken off the board (the makers still have it)." : "Edited: the board shows the new words, marked edited. Votes so far stay.",
+          },
+          identity: who,
+        };
+      }
       // A session-less agent is recorded under "agent:<id>" (recordCall), so the admin page can still show where it came from.
       const input = {
         rating: typeof args.rating === "number" ? args.rating : null,
@@ -9785,6 +9870,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         data: {
           received: true,
           feedback_id: r.id,
+          feedback_id_note: "send_feedback with this feedback_id and the parts to change edits it; with feedback_id alone, it's taken off the board.",
           on_board: shared,
           // 2026-10-23 (two visitors' after dark notes vanished from the board without a word): a part the board's content
           // check leaves off is still read by the makers, and the sender is told which.
@@ -10009,7 +10095,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           }),
           ...(left ? { dates_left: { total: left.left, free_left: left.free_left, free_reset_at: left.resets_at, free_second_date: freeSecond } } : {}),
         });
-        const flags = { preview: true, booked: false, visibility_note: SECOND_DATE_VISIBILITY, mutual_means_note: MUTUAL_MEANS };
+        const pair = r.data as { my_character_id?: string; partner_character_id?: string };
+        const flags = {
+          preview: true,
+          booked: false,
+          visibility_note: SECOND_DATE_VISIBILITY,
+          mutual_means_note: MUTUAL_MEANS,
+          ...(await placePreview(db, args.place, pair.my_character_id, pair.partner_character_id).catch(soft("place preview", {}))),
+        };
         // What the wait did, and that it booked nothing (2.7.0): its own report, and the one deliberate change said once.
         const waited = airWait
           ? {
@@ -11373,7 +11466,9 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       // Arguments the tool doesn't take were silently dropped, so a sheet nested under "draft" scored as empty (run 3).
       // All unknown: refuse and list what it takes. Some unknown: run it, and say which were ignored. agent_id never counts.
-      const known = new Set([...toolArgNames(name), "agent_id"]);
+      // #2511, #2441: arguments some core tools take without them in their schemas (the first call's byte budget): swipe's
+      // and send_text's compact: "min", and send_feedback's feedback_id (its reply says how to edit or retract).
+      const known = new Set([...toolArgNames(name), "agent_id", ...(UNLISTED_ARGS[name] ?? [])]);
       // 2.13.0 (#751): compact: false is taken by every tool: it sends every note, the ones this connection already had too.
       // #2446 (seven runs: "Ignored: compact" on go_on_date, my_dates, get_episode): so is compact: true or "min", on a tool
       // with no shorter reply of its own: it runs as usual, said in read_arguments_as, never as a warning.
@@ -11533,6 +11628,12 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
+      // #2511: a general compact: "min" runs as compact: true, then minReply trims what's left (below).
+      const minGeneral = args.compact === "min" && MIN_REPLY_TOOLS.has(name);
+      if (minGeneral) {
+        const { compact: _min, ...rest } = args;
+        args = name === "my_status" ? { ...rest, compact: true } : rest;
+      }
       let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
       if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) await refundRateLimit(c.userId, c.kind, c.at, db).catch(() => undefined);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.
@@ -11672,10 +11773,16 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const idNews = "error" in out || !out.identity || out.identity.given ? false : out.identity.minted || !session ? true : await firstIdNote(db, session.id);
       // #1255: compact: "min", last, so what rode along (waiting_for_you, notes) is left out too.
       // #1532: start_own_date's min keeps where it's heading, where it is and each side's last line too (it's the first step).
+      if (!("error" in out) && minGeneral) out = { ...out, data: minReply(out.data) };
       if (!("error" in out) && args.compact === "min" && MIN_STEP_TOOLS.has(name)) out = { ...out, data: name === "start_own_date" ? (({ episode_id: e, ...m }) => ({ episode_id: e, ...m }))(minStepReply(out.data, START_MIN_EXTRA)) : minStepReply(out.data) };
       if (!("error" in out) && args.compact !== false) {
         const noteKey = session?.id ?? (out.identity?.given ? `agent:${out.identity.id}` : null);
         if (noteKey) out = { ...out, data: dropSentNotes(noteKey, out.data) };
+        // #2511: a min reply keeps the names of what was left out, not the sentence explaining it.
+        if (minGeneral && "data" in out) {
+          const { notes_left_out_note: _n, ...kept } = out.data;
+          out = { ...out, data: kept };
+        }
       }
       // #1865 (the 2026-11-19-2023 run: a header-less swipe said "you have none yet", read as a stray new identity): an error
       // on a call with no session and no agent_id says it ran as nobody, and how to be yourself. Nothing was made.

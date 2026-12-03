@@ -267,7 +267,7 @@ describe("a later date that isn't a follow-up names the right date too, counted 
     expect(await stored(two.done.episode_id)).toBe(2);
     expect(two.first.ending_label).toBe("A third date");
     expect(two.first.heading.ending_label).toBe("A third date");
-    expect(two.first.heading.says).toMatch(/^heading for a third date/);
+    expect(two.first.heading.says).toMatch(/^heading for a third date \(this is their second date\)/);
     expect(two.recap.ending_label).toBe("A third date");
     expect(two.done.episode.date_number).toBe(2);
   });

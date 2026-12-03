@@ -13,7 +13,7 @@
  * The same words name a disaster's weak spot in its why (lib/why.ts) and the reflect_on_date hint.
  */
 import { endingScore, marks, NEUTRAL_START, type EngineTrace, type Outcome, type SideOutcome } from "./engine";
-import { DATE_VARIABLES, DEFAULT_STRATEGY, endingLabel, WISH_LIFT_NEAR, type DateVariable, type Ending, type Strategy } from "./rules";
+import { DATE_VARIABLES, DEFAULT_STRATEGY, dateLabel, endingLabel, WISH_LIFT_NEAR, type DateVariable, type Ending, type Strategy } from "./rules";
 
 /** Each box-score number in plain words, during the date and after it. */
 export const PLAIN: Record<DateVariable, { now: string; past: string }> = {
@@ -220,8 +220,11 @@ export function dateHeading(
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const LEAD: Record<Ending, string> = { second_date: "heading for a second date", friends: "closing as friends", disaster: "heading for a disaster" };
 /** The heading's lead for one date: a couple's third date is "heading for a fourth date". */
+// #2492: the next date's number read as this one's ("heading for a third date" on a second date), so it says which this is.
 const leadFor = (ending: Ending, dateNumber?: number | null): string =>
-  ending === "second_date" ? `heading for ${endingLabel(ending, dateNumber).toLowerCase()}` : LEAD[ending];
+  ending === "second_date"
+    ? `heading for ${endingLabel(ending, dateNumber).toLowerCase()}${dateNumber && dateNumber >= 2 ? ` (this is their ${dateLabel(Math.floor(dateNumber)).toLowerCase()})` : ""}`
+    : LEAD[ending];
 /** The lever, between your own two characters (you send both sides' see_again) and on a two-agent date (your side's only). */
 const OWN_LEVER = "The one lever is each side's private see_again on its last line: both yes makes a better ending likelier, both no a parting.";
 const TWO_AGENT_LEVER = "Your one lever is your side's private see_again on its last line: with theirs, it can tip it.";

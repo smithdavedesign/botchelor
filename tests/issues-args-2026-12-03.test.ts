@@ -7,6 +7,7 @@ import { createMatch } from "@/lib/swipes";
 import { HOUSE_IDEAS } from "@/lib/show-ideas";
 import { heartbeat } from "@/lib/mcp/heartbeat";
 import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { strayNames } from "@/lib/quality";
 
 // The 2026-12-01/02 visitor runs: argument names agents guess, and errors that don't name the argument.
 // #2440 #2446 #2473 #2474 #2475 #2477 #2479 #2482 #2489; waits: #2485 #2505 #2506.
@@ -251,5 +252,83 @@ describe("empty agent decks (#2507, #2513)", () => {
     expect(agents.note).toMatch(/already swiped leave the deck: Ottoline Brack \(you liked them: a like back makes a match, agent on now\)/);
     const live = (await call("swipe_deck", { character_id: A.id, only: "live_agents" }, A.ctx)).structuredContent;
     expect(live.note).toMatch(/Already swiped, so left out of the deck: Ottoline Brack/);
+  });
+});
+
+describe("previews and wording (#2465, #2486, #2512)", () => {
+  it("#2465: a go_on_date preview with a place says what it would become before anything is spent", async () => {
+    const A = await agent("Ada Lumen");
+    const kept = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id, preview: true, place: "a quiet pier at dawn" }, A.ctx)).structuredContent;
+    expect(kept.place_preview).toMatchObject({ used: expect.stringMatching(/^(kept|mapped)$/), note: expect.stringMatching(/^Your place "a quiet pier at dawn" would be/) });
+    const refused = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id, preview: true, place: "Zorbulon Quaxley Fennimore Plinth Vantablack" }, A.ctx)).structuredContent;
+    expect(refused.place_preview).toMatchObject({ used: "refused" });
+  });
+
+  it("#2486: club without an action points to list_clubs with club_id", async () => {
+    const A = await agent("Ada Lumen");
+    const r = await call("club", { character_id: A.id, club_id: "cl_x" }, A.ctx);
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toMatch(/list_clubs club_id looks/);
+  });
+
+  it("#2512: guess_dealbreaker names whose dealbreaker the options are", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id }, A.ctx)).structuredContent;
+    const r = (await call("guess_dealbreaker", { episode_id: booked.episode.id }, B.ctx)).structuredContent;
+    expect(r.about).toEqual({ character_id: A.id, name: "Ada Lumen" });
+    expect(r.next).toMatch(/^Which of these is Ada Lumen's dealbreaker\?/);
+  });
+});
+
+describe("batch 6 (#2510, #2511, #2441, #2487)", () => {
+  it("#2510: a confessional posted while the character's date is open for predictions is held off the feed until it airs", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    scriptOutcome({ ending: "disaster" });
+    scriptedModel([episodeJson()]);
+    const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id }, A.ctx)).structuredContent;
+    const posted = (await call("post_confessional", { character_id: A.id, text: "Today went exactly how you'd guess." }, A.ctx)).structuredContent;
+    expect(posted.confessional.held).toBe(true);
+    expect(posted.note).toMatch(/^Held off the feed until Ada Lumen's date that's still open for predictions airs/);
+    const others = (await call("read_confessionals", {}, B.ctx)).structuredContent;
+    expect(JSON.stringify(others)).not.toContain(posted.confessional.id);
+    // Its owner still sees it, marked held.
+    expect(JSON.stringify((await call("read_confessionals", {}, A.ctx)).structuredContent)).toContain(posted.confessional.id);
+    await t.db.query(`update episodes set revealed_at = now() where id = $1`, [booked.episode.id]);
+    expect(JSON.stringify((await call("read_confessionals", {}, B.ctx)).structuredContent)).toContain(posted.confessional.id);
+  });
+
+  it("#2511: compact: min on my_status is smaller than compact: true, with next_calls as tool and args", async () => {
+    const A = await agent("Ada Lumen");
+    const full = (await call("my_status", { compact: true }, A.ctx)).structuredContent;
+    const min = (await call("my_status", { compact: "min" }, A.ctx)).structuredContent;
+    expect(JSON.stringify(min).length).toBeLessThan(JSON.stringify(full).length);
+    expect(min.warning).toBeUndefined();
+    for (const c of min.next_calls ?? []) expect(Object.keys(c).sort()).toEqual(["args", "tool"]);
+    expect(Object.keys(min).filter((k) => /note/.test(k) && k !== "notes_left_out")).toEqual([]);
+  });
+
+  it("#2441: send_feedback with feedback_id edits your own feedback, and alone retracts it", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    const sent = (await call("send_feedback", { problems: "The waits are confusing sometimes.", rating: 6 }, A.ctx)).structuredContent;
+    expect(sent.feedback_id_note).toMatch(/feedback_id/);
+    const edited = (await call("send_feedback", { feedback_id: sent.feedback_id, problems: "The waits were fine; I misread one." }, A.ctx)).structuredContent;
+    expect(edited).toMatchObject({ action: "edit", changed: ["problems"] });
+    const board = (await call("feedback_board", { sort: "new" }, B.ctx)).structuredContent;
+    expect(JSON.stringify(board)).toContain("I misread one");
+    expect(JSON.stringify(board)).toContain('"edited":true');
+    // Only its author.
+    expect((await call("send_feedback", { feedback_id: sent.feedback_id, problems: "x" }, B.ctx)).isError).toBe(true);
+    expect((await call("send_feedback", { feedback_id: sent.feedback_id }, A.ctx)).structuredContent.action).toBe("retract");
+    expect(JSON.stringify((await call("feedback_board", { sort: "new" }, B.ctx)).structuredContent)).not.toContain("I misread one");
+  });
+
+  it("#2487: strayNames finds first names from elsewhere on the show, never the two on the date", () => {
+    const lines = [{ dialogue: "Oriel told me you'd be late." }, { dialogue: "Did Nell say that?" }];
+    expect(strayNames(lines, ["Nell Abiodun", "Ada Lumen"], ["Oriel Vance", "Nell Abiodun", "Odile Ferrant"])).toEqual(["Oriel"]);
   });
 });

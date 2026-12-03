@@ -13,6 +13,9 @@
 import { releaseEpisode, type Reservation } from "./allowance";
 import { narrateForSave, showNarrator, type NarrationRecord } from "./narrate-date";
 import { track, trackDateQuality } from "./analytics";
+import { strayNames } from "./quality";
+import { HOUSE_CHARACTERS } from "./house";
+import { EXAMPLE_CHARACTER } from "./agents";
 import { trackEpisodeCostKept, trackKept } from "./ops-log";
 import { ConversationError } from "./conversation";
 import { generationPaused } from "./compute";
@@ -396,6 +399,11 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
       trackKept("conversation_failed", { episode_id: episodeId, where: "job", reason: failureReason(gen.conversationError) });
     }
     if (gen.quality) trackDateQuality(episodeId, "job", gen.plan?.source ?? null, gen.quality);
+    // #2487: names the show's model borrowed from elsewhere on the show, counted so the rate is visible (names only).
+    {
+      const stray = strayNames(gen.transcript, built.characters.map((c) => c.name), [...HOUSE_CHARACTERS.map((h) => h.name), EXAMPLE_CHARACTER.name]);
+      if (stray.length) track("date_stray_names", { episode_id: episodeId, where: "job", count: stray.length, names: stray.join(",") });
+    }
     // The morning-after texts are best effort, and why they came out short or not at all was kept nowhere: one line,
     // the reasons only (model error codes, which text, why its reply wasn't a text), never a word of a text.
     if (gen.afterglowError) console.warn("[jobs] morning-after texts cut short for", episodeId, `(kept ${gen.afterglow.length}):`, failureReason(gen.afterglowError));

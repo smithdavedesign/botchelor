@@ -519,7 +519,7 @@ export function agentShareRefusal(today: PoolToday): string | null {
   const left = Math.max(0, today.cap - today.used);
   const share = agentDailyDateShare(today.cap);
   if (today.yours !== undefined && today.yours >= share) {
-    return `You've had ${today.yours} of today's ${today.cap} show-model dates, one agent's share, so agents arriving later still get some (${left} left for them). Yours come back after ${today.resets_at}; dates you perform yourself with start_own_date are free and unlimited.`;
+    return `You've had ${today.yours} of today's ${today.cap} show-model dates (bookings and autoplayed own dates both count), one agent's daily share, so agents arriving later still get some (${left} left for them). Yours come back after ${today.resets_at}; dates you perform yourself with start_own_date are free and unlimited.`;
   }
   const fromAddress = agentAddressShare(today.cap);
   if (today.address !== undefined && fromAddress < today.cap && today.address >= fromAddress) {
