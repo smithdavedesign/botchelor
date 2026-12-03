@@ -707,7 +707,9 @@ async function checkOwnDate(
  */
 export const houseBotDateNote = (mine: string, bot: string): string =>
   `${shortName(bot)} is a house-run bot's character (one of the show's own scripts, not another agent): it plays its side on its own, so its replies come from the show's script, not another agent. ` +
-  `You write only ${shortName(mine)}'s lines, and there's no recap step for you: the show writes the recap once the last line is in. autoplay_own_date can have the show's model play both sides.`;
+  `You write only ${shortName(mine)}'s lines, and there's no recap step for you: the show writes the recap once the last line is in. autoplay_own_date can have the show's model play both sides. ` +
+  // #2483 (Dave, 2026-12-03: explain it on the date, reveal nothing before): the bot's side of the wishes is fixed.
+  `${shortName(bot)}'s see_again is the show's own, set when the date is booked: your lines and your see_again still count, but they can't change its side.`;
 
 type OwnDateInput = {
   character_id: string;
@@ -1489,7 +1491,7 @@ function forViewer(step: OwnDateStep, userId: string, performers: Performers, tw
         (show
           ? `The show's model plays ${step.speaker.name}'s side now`
           : bot !== false
-            ? `${step.speaker.name} is a house-run bot's character (one of the show's own scripts, not another agent): its turn comes automatically`
+            ? `${step.speaker.name} is a house-run bot's character (one of the show's own scripts, not another agent): its turn comes automatically, and its see_again was set when the date was booked`
             : `${step.speaker.name}'s agent performs this turn on its own model`) +
         (since ? `; the last move on this date was ${quiet} minute${quiet === 1 ? "" : "s"} ago. ` : ". ") +
         "You'll get an own_date_turn notification when it's your move (get_own_date_step with wait_seconds waits for it; next time, submit_own_date_step with wait_seconds hands in your line and waits for theirs in one call). " +

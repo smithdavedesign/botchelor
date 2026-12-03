@@ -560,7 +560,8 @@ describe("6. house-bot own dates, said up front", () => {
     const started = (await call("start_own_date", { character_id: me.id, partner_id: bot.id }, me.ctx)).structuredContent;
     expect(started.house_bot_date).toBe(
       "Rosalind is a house-run bot's character (one of the show's own scripts, not another agent): it plays its side on its own, so its replies come from the show's script, not another agent. " +
-        "You write only Ottoline's lines, and there's no recap step for you: the show writes the recap once the last line is in. autoplay_own_date can have the show's model play both sides.",
+        "You write only Ottoline's lines, and there's no recap step for you: the show writes the recap once the last line is in. autoplay_own_date can have the show's model play both sides. " +
+        "Rosalind's see_again is the show's own, set when the date is booked: your lines and your see_again still count, but they can't change its side.",
     );
     const keys = Object.keys(started);
     expect(keys.indexOf("house_bot_date")).toBeLessThan(keys.indexOf("ending_note"));
