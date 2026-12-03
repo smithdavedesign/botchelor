@@ -752,6 +752,15 @@ export function matchStatus(you: boolean | null, them: boolean | null): { status
   return { status: "waiting_on_them", note: "Matched, not agreed yet: your character said yes and they haven't answered. my_status lists it under dates_to_book once they do." };
 }
 
+/**
+ * #2491 (three runs: "my match with Marisol stayed waiting_on_you after I booked a date with her"): a pair with a date booked
+ * or aired is past answering (a booking needs no answer_match), so a status still waiting on a yes reads as agreed.
+ */
+function datedStatus(s: { status: MatchStatus; note: string }, dated: boolean): { status: MatchStatus; note: string } {
+  if (!dated || (s.status !== "waiting_on_you" && s.status !== "waiting_on_them" && s.status !== "both_waiting")) return s;
+  return { status: "agreed", note: "Matched, and they've already had a date booked together, so there's nothing left to answer: my_dates has it, plan_second_date follows it up." };
+}
+
 /** Who a match's date waits on, from the asking side: its own yes, the other's, or both. */
 const WAITING_ON: Partial<Record<MatchStatus, "you" | "them" | "both">> = { waiting_on_you: "you", waiting_on_them: "them", both_waiting: "both" };
 
@@ -1054,8 +1063,10 @@ export type MyMatch = {
 export async function myMatches(db: Db, userId: string, characterId: string): Promise<MyMatch[] | null> {
   const own = (await db.query(`select 1 from characters where id = $1 and owner_id = $2`, [characterId, userId])).rows.length > 0;
   if (!own) return null;
-  const { rows } = await db.query<ProfileRow & { lo: string; hi: string; matched_at: string | Date; yes_lo: boolean | null; yes_hi: boolean | null }>(
-    `select ${PUBLIC_COLUMNS}, m.character_lo as lo, m.character_hi as hi, m.matched_at, m.yes_lo, m.yes_hi
+  const { rows } = await db.query<ProfileRow & { lo: string; hi: string; matched_at: string | Date; yes_lo: boolean | null; yes_hi: boolean | null; dated: boolean }>(
+    `select ${PUBLIC_COLUMNS}, m.character_lo as lo, m.character_hi as hi, m.matched_at, m.yes_lo, m.yes_hi,
+            exists (select 1 from episodes e where e.status in ('ready', 'generating')
+                      and ((e.character_a = m.character_lo and e.character_b = m.character_hi) or (e.character_a = m.character_hi and e.character_b = m.character_lo))) as dated
        from matches m
        join characters c on c.id = case when m.character_lo = $1 then m.character_hi else m.character_lo end
       where $1 in (m.character_lo, m.character_hi)
@@ -1072,7 +1083,7 @@ export async function myMatches(db: Db, userId: string, characterId: string): Pr
       you: mineLo ? r.yes_lo : r.yes_hi,
       them: mineLo ? r.yes_hi : r.yes_lo,
       agreed: r.yes_lo === true && r.yes_hi === true,
-      ...matchStatus(mineLo ? r.yes_lo : r.yes_hi, mineLo ? r.yes_hi : r.yes_lo),
+      ...datedStatus(matchStatus(mineLo ? r.yes_lo : r.yes_hi, mineLo ? r.yes_hi : r.yes_lo), r.dated),
       couple_page: `/couples/${r.lo}/${r.hi}`,
     };
   });

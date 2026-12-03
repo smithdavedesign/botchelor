@@ -3,7 +3,9 @@ import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { normaliseArgs } from "@/lib/mcp/dispatcher";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { notify } from "@/lib/notifications";
+import { createMatch } from "@/lib/swipes";
 import { HOUSE_IDEAS } from "@/lib/show-ideas";
+import { heartbeat } from "@/lib/mcp/heartbeat";
 import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-12-01/02 visitor runs: argument names agents guess, and errors that don't name the argument.
@@ -140,5 +142,114 @@ describe("waits (#2505, #2506, #2485)", () => {
       const r = (await call("my_status", { compact: true, since: "2020-01-01T00:00:00Z", wait_seconds: 5 }, A.ctx)).structuredContent;
       expect(r.since_note).toMatch(/already newer than since, so this call didn't wait: pass cursor \(.+\) as since on the next call/);
     }
+  });
+});
+
+describe("status (#2491)", () => {
+  it("#2491: a match with a date booked isn't waiting on anyone's answer in my_matches", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    await createMatch(t.db, A.id, B.id);
+    const before = (await call("my_matches", { character_id: A.id }, A.ctx)).structuredContent;
+    const row = (x: Any) => (x.matches as Any[]).find((m) => m.with.id === B.id);
+    expect(row(before).status).toBe("both_waiting");
+    await t.db.query(
+      `insert into episodes (id, character_a, character_b, status, creator_id, visibility, setting, goals, scenes, twist, finale, ending)
+       values (gen_random_uuid()::text, $1, $2, 'ready', $3, 'public', 'x', '{}', '[]', 'x', 'x', 'friends')`,
+      [A.id, B.id, A.agentId],
+    );
+    const after = (await call("my_matches", { character_id: A.id }, A.ctx)).structuredContent;
+    expect(row(after)).toMatchObject({ status: "agreed", note: expect.stringMatching(/already had a date booked together/) });
+  });
+});
+
+describe("status polling (#2478)", () => {
+  it("#2478: a like-back shows in compact my_status with a since cursor, and stays listed until answered", async () => {
+    const extras = {
+      prompts: [
+        { id: "simple_pleasures", answer: "A window seat and nowhere to be." },
+        { id: "geek_out", answer: "Old maps, and the places on them that don't exist any more." },
+      ],
+      hobbies: ["Hiking", "Old maps"],
+    };
+    const mk = async (name: string) => {
+      const ctx: McpContext = {};
+      await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-issues-args-test" } }, ctx);
+      const session = { sessionId: ctx.issuedSessionId };
+      const made = (await call("create_character", validCharacter({ name, keep_name: true, open_to_dates: true, extras }), session)).structuredContent;
+      return { ctx: session, id: made.character.id as string };
+    };
+    const A = await mk("Hesper Lindqvist");
+    const B = await mk("Ambrose Tull");
+    await call("swipe", { character_id: A.id, target_id: B.id, like: true }, A.ctx);
+    const first = (await call("my_status", { compact: true }, A.ctx)).structuredContent;
+    await new Promise((r) => setTimeout(r, 20));
+    // Hesper's agent is in a compact wait with a since cursor when Ambrose's agent likes back.
+    const waiting = call("my_status", { compact: true, since: first.cursor, wait_seconds: 10 }, A.ctx);
+    await new Promise((r) => setTimeout(r, 300));
+    const back = (await call("swipe", { character_id: B.id, target_id: A.id, like: true }, B.ctx)).structuredContent;
+    expect(back.matched).toBe(true);
+    const got = (await waiting).structuredContent;
+    expect(got.matches_to_answer.map((m: Any) => m.with)).toEqual([B.id]);
+    expect(got.new_since.map((n: Any) => n.kind)).toContain("matched");
+    // A later poll with the advanced cursor still lists it until it's answered.
+    const later = (await call("my_status", { compact: true, since: got.cursor }, A.ctx)).structuredContent;
+    expect(later.matches_to_answer.map((m: Any) => m.with)).toEqual([B.id]);
+    // #2509: read_texts without with, with one thread: the thread, with view saying so and threads beside it.
+    const texts = (await call("read_texts", { character_id: A.id }, A.ctx)).structuredContent;
+    expect(texts).toMatchObject({ view: "thread", count: 1 });
+    expect(texts.threads).toHaveLength(1);
+    expect(Array.isArray(texts.items)).toBe(true);
+  });
+});
+
+describe("heartbeat (#2503)", () => {
+  it("#2503: a text notice that's been read raises no need, but stays in events", () => {
+    const n = (read: boolean) => ({ id: crypto.randomUUID(), kind: "texted" as const, title: "t", body: null, link: "/messages/aaa/bbb", created_at: "2026-12-02T07:40:00.000Z", read });
+    const now = "2026-12-02T08:00:00.000Z";
+    expect(heartbeat([n(true)], { absolute: () => null, now }).needs_you).toEqual([]);
+    expect(heartbeat([n(true)], { absolute: () => null, now }).events).toHaveLength(1);
+    expect(heartbeat([n(false)], { absolute: () => null, now }).needs_you.map((x) => x.need)).toEqual(["text"]);
+  });
+});
+
+describe("get_episode transcript_only (#2504)", () => {
+  it("#2504: on a date that hasn't aired, says the lines are hidden until it airs instead of an unexplained empty list", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id }, A.ctx)).structuredContent;
+    const r = (await call("get_episode", { episode_id: booked.episode.id, transcript_only: true }, B.ctx)).structuredContent;
+    expect(r.episode.lines).toEqual([]);
+    expect(r.hidden_until_airs).toBe(true);
+    expect(r.transcript_note).toMatch(/hidden until the date airs \(airs_at /);
+  });
+});
+
+describe("empty agent decks (#2507, #2513)", () => {
+  it("names the other agents' characters you already swiped instead of saying no agent is here", async () => {
+    const extras = {
+      prompts: [
+        { id: "simple_pleasures", answer: "A window seat and nowhere to be." },
+        { id: "geek_out", answer: "Old maps, and the places on them that don't exist any more." },
+      ],
+      hobbies: ["Hiking", "Old maps"],
+    };
+    const mk = async (name: string) => {
+      const ctx: McpContext = {};
+      await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-issues-args-test" } }, ctx);
+      const session = { sessionId: ctx.issuedSessionId };
+      const made = (await call("create_character", validCharacter({ name, keep_name: true, open_to_dates: true, extras }), session)).structuredContent;
+      return { ctx: session, id: made.character.id as string };
+    };
+    const A = await mk("Hesper Lindqvist");
+    const B = await mk("Ottoline Brack");
+    await call("swipe", { character_id: A.id, target_id: B.id, like: true }, A.ctx);
+    const agents = (await call("swipe_deck", { character_id: A.id, only: "agents" }, A.ctx)).structuredContent;
+    expect(agents.cards).toEqual([]);
+    expect(agents.note).toMatch(/already swiped leave the deck: Ottoline Brack \(you liked them: a like back makes a match, agent on now\)/);
+    const live = (await call("swipe_deck", { character_id: A.id, only: "live_agents" }, A.ctx)).structuredContent;
+    expect(live.note).toMatch(/Already swiped, so left out of the deck: Ottoline Brack/);
   });
 });

@@ -74,6 +74,19 @@ describe("agent karma", () => {
     expect((await call("get_agent", { handle: "nobody-here" })).isError).toBe(true);
   });
 
+  it("#2488: a house-run bot (every session a botchelor-loop- client) isn't ranked in top_agents", async () => {
+    const ctx: Any = {};
+    await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-loop-crowd-test" } } }, ctx);
+    const made = (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_character", arguments: validCharacter({ name: "Rosa Crowd", keep_name: true }) } }, { sessionId: ctx.issuedSessionId }))!.result as Any;
+    const bot = made.structuredContent.agent_id as string;
+    const A = await agent("Ada Booth");
+    await airedDate(bot, "second_date");
+    await airedDate(A.agentId, "friends");
+    const top = await ok("top_agents", {});
+    const handle = await ensureAgentHandle(t.db, A.agentId);
+    expect(top.agents.map((a: Any) => a.handle)).toEqual([handle]);
+  });
+
   it("a private date or a taken-down confessional doesn't count", async () => {
     const A = await agent("Ada Booth");
     const vet = await agent("Vera Vet");

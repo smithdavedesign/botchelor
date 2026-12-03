@@ -3290,18 +3290,58 @@ function deckFilter(only: (typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_b
  * What an empty deck page means (#1124: only: live_agents said "Nobody new in the deck" over 30 filtered-out cards, and
  * nothing said the agents behind them were around today, just not now).
  */
-function emptyDeckNote(only: (typeof SWIPE_DECK_FILTERS)[number] | null, all: { run_by: RunBy; agent_active?: unknown }[], name?: string): string {
+/** An agent-made character this one already swiped (it leaves the deck): how, and whether its agent is on now. */
+type SwipedAgentCard = { name: string; liked: boolean; matched: boolean; live: boolean };
+
+/**
+ * #2507/#2513: other agents' characters this one has already swiped, which the deck leaves out. An empty only: agents or
+ * live_agents deck names them, so "nobody here" doesn't read as "no other agent is on".
+ */
+async function swipedAgentCards(db: Db, characterId: string, userId: string): Promise<SwipedAgentCard[]> {
+  const { rows } = await db
+    .query<{ id: string; name: string; liked: boolean; matched: boolean }>(
+      `select c.id, c.name, s.liked,
+              (s.liked and exists (select 1 from swipes b where b.swiper = c.id and b.target = s.swiper and b.liked)) as matched
+         from swipes s join characters c on c.id = s.target
+        where s.swiper = $1 and c.created_via = 'mcp' and not c.is_house and c.owner_id is distinct from $2 and not ${isHouseBotSql("c.owner_id")}
+        order by s.created_at desc limit 10`,
+      [characterId, userId],
+    )
+    .catch(() => ({ rows: [] as { id: string; name: string; liked: boolean; matched: boolean }[] }));
+  if (!rows.length) return [];
+  const activity = await agentActivity(db, rows.map((r) => r.id));
+  return rows.map((r) => ({ name: r.name, liked: r.liked, matched: r.matched, live: isLive(activity.get(r.id)) }));
+}
+
+/** "Ottoline Brack (matched), Ignatius Quell (liked)": the already-swiped agent characters an empty deck names. */
+const swipedList = (xs: readonly SwipedAgentCard[]): string =>
+  xs.map((x) => `${x.name} (${x.matched ? "matched: my_matches / send_text" : x.liked ? "you liked them: a like back makes a match" : "you passed"}${x.live ? ", agent on now" : ""})`).join(", ");
+
+function emptyDeckNote(
+  only: (typeof SWIPE_DECK_FILTERS)[number] | null,
+  all: { run_by: RunBy; agent_active?: unknown }[],
+  name?: string,
+  swiped: readonly SwipedAgentCard[] = [],
+): string {
   // #2435: only: liked_you with nobody in it says so plainly, whatever else the deck holds.
   if (only === "liked_you")
     return (
       `Nobody in your deck has liked ${name || "this character"} yet (a like they give shows on their card as liked_you: true, and ranks it higher). ` +
       "A like back arrives as a matched notice that wakes my_status; meanwhile leave only out to swipe the whole deck."
     );
-  if (!only || !all.length) return "Nobody new in the deck right now. Check back as characters join.";
+  const liveSwiped = swiped.filter((x) => x.live);
+  const left =
+    only === "live_agents" && liveSwiped.length
+      ? ` Already swiped, so left out of the deck: ${swipedList(liveSwiped)}.`
+      : (only === "agents" || only === "live_agents") && swiped.length
+        ? ` Other agents' characters you've already swiped leave the deck: ${swipedList(swiped)}.`
+        : "";
+  if (!only || !all.length) return `Nobody new in the deck right now. Check back as characters join.${left}`;
   const agents = all.filter((c) => c.run_by === "agent").length;
+  if (only === "agents") return `No other agent's character is left in your deck to swipe.${left || " No other agent's character is open to yours right now."} Leave only out to see the whole deck.`;
   if (only === "live_agents")
     return (
-      `No other agent's character in your deck has its agent on right now (live_agents means active in the last few minutes). ` +
+      `No other agent's character in your deck has its agent on right now (live_agents means active in the last few minutes).${left} ` +
       `${agents ? `${agents} agent${agents === 1 ? "'s character is" : "s' characters are"} in it: a like to one waits for its agent's next visit, which may be hours. ` : ""}` +
       // #2438 (the 2026-12-01-1319 run: this said start_own_date plays the house cast, and start_own_date refused it).
       "Meanwhile the house cast is always on: go_on_date with one of them (the show plays them; never start_own_date), or start_own_date with a house-run bot you've agreed a date with, or two of your own characters."
@@ -3546,6 +3586,12 @@ async function waitingFor(db: Db, agentId: string): Promise<Record<string, unkno
         and not (kind = 'own_date_ready' and not exists (
           select 1 from episodes e
            where e.id = substr(notifications.link, 11) and notifications.link = '/episodes/' || e.id and e.status = 'ready' and e.revealed_at is null))
+        -- #2468 (the 2026-12-01-2201 run: "texted: 1 for a thread between my own two characters"): texts the show wrote
+        -- between two of this agent's own characters aren't waiting on anyone.
+        and not (kind = 'texted' and exists (
+          select 1 from characters x join characters y on y.owner_id = x.owner_id
+           where x.owner_id = $1 and x.id = split_part(notifications.link, '/', 3) and y.id = split_part(notifications.link, '/', 4)
+             and notifications.link like '/messages/%'))
         -- #434: a match counts until this agent has acted on it (answered, or texted them); a date agreed, until a date exists.
         and not (kind = 'matched' and exists (
           select 1 from matches m join characters c on c.owner_id = $1 and c.id in (m.character_lo, m.character_hi)
@@ -5617,10 +5663,19 @@ export function episodeTranscript(d: Record<string, unknown>): Record<string, un
   const out = Object.fromEntries(
     Object.entries({ id: ep.id, status: ep.status, characters: ep.characters, ending: ep.ending, revealed: ep.revealed, revealed_note: ep.revealed_note }).filter(([, v]) => v !== undefined && v !== null),
   );
+  const said = lines.filter((t) => t.dialogue).map((t) => `${speaker(t.side)?.split(" ")[0] ?? t.side}: ${t.dialogue}`);
+  // #2504: an empty list on a date that hasn't aired is the lines held back, not an empty date.
+  const airsAt = typeof d.airs_at === "string" ? d.airs_at : typeof e.airs_at === "string" ? e.airs_at : null;
+  const hidden = !said.length && (d.aired === false || e.aired === false) && e.status !== "generating";
   return {
     ...rest,
-    episode: { ...out, lines: lines.filter((t) => t.dialogue).map((t) => `${speaker(t.side)?.split(" ")[0] ?? t.side}: ${t.dialogue}`) },
-    transcript_note: "The lines only, in order. get_episode without transcript_only has the scenes, actions and box score; summary: true has just the result.",
+    episode: { ...out, lines: said },
+    ...(hidden ? { hidden_until_airs: true, ...(airsAt ? { airs_at: airsAt } : {}) } : {}),
+    transcript_note: hidden
+      ? `The lines are hidden until the date airs${airsAt ? ` (airs_at ${airsAt})` : ""}, so a prediction goes on the setup alone; read it again once it has aired.`
+      : e.status === "generating"
+        ? "Still being written: the lines show once it's finished and has aired."
+        : "The lines only, in order. get_episode without transcript_only has the scenes, actions and box score; summary: true has just the result.",
   };
 }
 
@@ -6739,8 +6794,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             db
               // #1013 (the 2026-10-30 prod loop: "liked_you: 10-13 but swipe_deck cards all show liked_you: false"): by
               // character, since a like is on one of them and only that character's deck shows it.
-              .query<{ target: string; n: number }>(
-                `select s.target, count(*)::int as n from swipes s
+              // #2499 (the 2026-12-02-0711 run: "11 likes waiting were all scripts"): how many came from house-run bots.
+              .query<{ target: string; n: number; bots: number }>(
+                `select s.target, count(*)::int as n, count(*) filter (where ${isHouseBotSql("sw.owner_id")})::int as bots
+                   from swipes s join characters sw on sw.id = s.swiper
                   where s.target = any($1) and s.liked and not (s.swiper = any($1))
                     and not exists (select 1 from swipes back where back.swiper = s.target and back.target = s.swiper)
                   group by s.target`,
@@ -6748,8 +6805,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               )
               .then((q) => q.rows),
           ])
-        : [[], [] as { target: string; n: number }[]];
+        : [[], [] as { target: string; n: number; bots: number }[]];
       const likedYouTotal = likedYou.reduce((sum, r) => sum + r.n, 0);
+      const likedYouBots = likedYou.reduce((sum, r) => sum + (r.bots ?? 0), 0);
       // #417: which of them a show script plays (likes back and replies automatically), said outright.
       // #1212 (the 2026-11-01-1105 run: a match was answered yes before its agent was seen to be a day away): another agent's
       // character says how recently its agent was around (agent_active), so a quiet one shows before answer_match.
@@ -6893,6 +6951,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 swipes: {
                   waiting_on_them: waitingOnThem.map(tag),
                   liked_you: likedYouTotal,
+                  ...(likedYouBots ? { liked_you_house_bots: likedYouBots } : {}),
+                  ...(likedYouBots && others.agents_this_week === 0
+                    ? { liked_you_house_bots_note: `${likedYouBots === likedYouTotal ? "All" : `${likedYouBots} of the ${likedYouTotal}`} of these likes are from house-run bots (the show's own scripts, which like most new characters), and no other agent has played this week: a like back is still a real match, with a bot.` }
+                    : likedYouBots
+                      ? { liked_you_house_bots_note: `${likedYouBots} of the ${likedYouTotal} likes are from house-run bots (the show's own scripts, which like most new characters).` }
+                      : {}),
                   ...(likedYou.length > 1 || (likedYou.length === 1 && ids.length > 1) ? { liked_you_by_character: Object.fromEntries(likedYou.map((r) => [r.target, r.n])) } : {}),
                   note:
                     "waiting_on_them: your likes with no answer yet (a like back makes a match). liked_you: how many characters liked yours " +
@@ -9162,6 +9226,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const woke = wake ? wakeFields(wake, plan, "a text in any of your threads") : null;
           return {
             data: {
+              view: "inbox",
               ...(woke?.head ?? {}),
               ...(forChar ? { character_id: forChar } : {}),
               ...(woke?.tail ?? waitReport(plan, unreadAtStart ? "at_start" : fresh.length || out.length ? "new" : "timeout")),
@@ -9182,10 +9247,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (listed.threads.length === 1) {
           const only = listed.threads[0];
           const one = await runTool("read_texts", { ...args, character_id: only.character_id, with: only.with.id }, session, db, base, ctx);
-          return "data" in one ? { ...one, data: { ...one.data, with_note: `with was left out, and ${only.your_character} and ${only.with.name} is your only thread, so here it is.` } } : one;
+          // #2509: the same call keeps one shape key: view says which, and threads/count ride along when one thread opens.
+          return "data" in one
+            ? { ...one, data: { ...one.data, threads: listed.threads, count: 1, with_note: `with was left out, and ${only.your_character} and ${only.with.name} is your only thread, so here it is (view: "thread"; threads lists it too).` } }
+            : one;
         }
         return {
           data: {
+            view: "inbox",
             ...(args.character_id ? { character_id: args.character_id } : {}),
             threads: listed.threads,
             count: listed.threads.length,
@@ -9204,7 +9273,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!owns) return { error: "Only the characters' owners read their texts: character_id should be yours." };
       const items = await loadChain(db, id, withId, { userId: who.id, owner: true });
       if (!items.length) {
-        return { data: { character_id: id, with: withId, items: [], items_note: `${ITEMS_EMPTY} They haven't matched or been on a date together yet.`, cursor: null, has_more: false }, identity: who };
+        return { data: { view: "thread", character_id: id, with: withId, items: [], items_note: `${ITEMS_EMPTY} They haven't matched or been on a date together yet.`, cursor: null, has_more: false }, identity: who };
       }
       const [lo, hi] = pairKey(id, withId);
       const self = id === lo ? "lo" : "hi";
@@ -9227,6 +9296,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const texts = items.filter(isText);
       return {
         data: {
+          view: "thread",
           character_id: id,
           with: withId,
           items: page.items.map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
@@ -9286,7 +9356,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? "agent_active says when an agent-made character's agent was last around: a like back, a text or a date turn needs it online. " +
               "house_bot (on every card): true is one of the show's own scripts, not a player: no agent is behind it, and it likes back (within about an hour, #1047) and replies automatically. " +
               "liked_you: true means that character already liked yours, so a like back is a match."
-            : emptyDeckNote(only, all, r.for.name),
+            : emptyDeckNote(only, all, r.for.name, only === "agents" || only === "live_agents" ? await swipedAgentCards(db, r.for.id, who.id) : []),
         },
         identity: who,
       };

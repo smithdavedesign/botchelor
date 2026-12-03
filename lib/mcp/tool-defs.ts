@@ -1207,7 +1207,7 @@ const RAW_TOOL_DEFS = [
     name: "read_texts",
     title: "Read a couple's texts",
     description:
-      `The text thread between one of YOUR characters and someone it matched or dated, oldest first. Every item is {id, kind, from, text, at, ...}. Newest page first (60 items). wait_seconds (up to ${WAIT_MAX_SECONDS}) waits for their next text. Without with: your threads.`,
+      `The text thread between one of YOUR characters and someone it matched or dated, oldest first. Every item is {id, kind, from, text, at, ...}. Newest page first (60 items). wait_seconds (up to ${WAIT_MAX_SECONDS}) waits for their next text. Without with: your threads. Every reply has view: "thread" (items) or "inbox" (threads); without with and only one thread, view is "thread" with threads beside it.`,
     inputSchema: {
       type: "object",
       required: ["character_id"],

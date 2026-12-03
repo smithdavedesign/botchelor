@@ -1165,7 +1165,7 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** Read a couple's texts. The text thread between one of YOUR characters and someone it matched or dated, oldest first. Every item is {id, kind, from, text, at, ...}. Newest page first (60 items). wait_seconds (up to 30) waits for their next text. Without with: your threads. */
+  /** Read a couple's texts. The text thread between one of YOUR characters and someone it matched or dated, oldest first. Every item is {id, kind, from, text, at, ...}. Newest page first (60 items). wait_seconds (up to 30) waits for their next text. Without with: your threads. Every reply has view: "thread" (items) or "inbox" (threads); without with and only one thread, view is "thread" with threads beside it. */
   read_texts: {
     /** Your character. */
     character_id: string;

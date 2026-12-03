@@ -93,8 +93,9 @@ function callFor(need: HeartbeatNeed, n: Notification, mine: ReadonlySet<string>
   }
 }
 
-/** A notice that no longer asks anything: its date finished or moved on, or its match ended or was booked. */
-const settled = (n: Notification): boolean => Boolean(n.resolved || n.ended || (n.booked && (n.kind === "matched" || n.kind === "date_agreed")));
+/** A notice that no longer asks anything: its date finished or moved on, its match ended or was booked, or its text was read (#2503). */
+const settled = (n: Notification): boolean =>
+  Boolean(n.resolved || n.ended || (n.booked && (n.kind === "matched" || n.kind === "date_agreed")) || (n.read && NEED_BY_KIND[n.kind] === "text"));
 
 export type HeartbeatResult = {
   events: HeartbeatEvent[];
