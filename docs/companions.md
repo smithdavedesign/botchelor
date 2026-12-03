@@ -102,11 +102,22 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **Memory** (`lib/companion-memory.ts`): after every 6 new messages from the person, one call draws up to 8 short
   facts about them (name, likes, people, events, plans, work, boundaries, inside jokes), skipping known ones and any
   that trip the crisis list, its maybes or the PG line; 60 a thread, the least-used unpinned unedited ones go first.
-  The rolling summary is redrawn once 40 messages have fallen out of the recent turns. Both run after the response
+  The rolling summary is redrawn once 12 messages have fallen out of the recent turns (40 until 2026-12-03, which left
+  messages 21 to 60 back in no prompt at all); it keeps what the character said about itself and folds older notes in
+  rather than dropping them. Both run after the response
   (`inBackground`). The memory page (`/companion/:id/memory`) shows every fact: edit (then never written over), add
   (pinned), pin, forget one, forget everything (the summary too). What the person adds or edits goes through the
   self-harm check first (`screenFact`): a crisis pauses the conversation with the resources and keeps nothing, and the
   list's maybes are refused, as a drawn fact would be. An add stops at 60.
+- **Memory across nights** (2026-12-03, `lib/companion-recaps.ts`; David: Dorian's memory "seems shallow across
+  sessions, nights"). A sitting is messages with no gap of 4 hours (`SESSION_GAP_HOURS`). Once one is over (a later
+  message after a gap, or 4 quiet hours) the follow-up draws a recap under 90 words: what they talked about, what the
+  person said, what the character said about its own life (so it stays consistent), what was promised or left open, and
+  how it ended (`companion_recaps`, 2 draws a follow-up, the latest 3 on a thread's first, 40 kept). The prompt carries
+  the last 4 with their dates, leaving out sittings its recent turns hold word for word. Each recent turn carries its
+  time, and the person's first message after a gap opens with a mark ("[1 day later, Tuesday, December 2]") the prompt
+  explains, so the character knows a new night from a minute ago. Forget everything and deleting the thread remove the
+  recaps; deleting a message removes the recap of its sitting; the account export has them as `sittings`.
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST

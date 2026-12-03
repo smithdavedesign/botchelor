@@ -118,6 +118,8 @@ export async function deleteMessage(
   // The summary covers everything up to summary_upto: it may hold this message, so it's written again from what's left.
   const summaryReset = t.summary_upto !== null && new Date(target.created_at).getTime() <= new Date(t.summary_upto).getTime();
   if (summaryReset) await db.query(`update companion_threads set summary = null, summary_upto = null where id = $1`, [threadId]);
+  // A sitting's recap that may hold it goes too (lib/companion-recaps.ts); it isn't drawn again, the summary covers it.
+  await db.query(`delete from companion_recaps where thread_id = $1 and $2::timestamptz between started_at and ended_at`, [threadId, target.created_at]);
   // The notification that quoted a text's first line (lib/companion.ts postFromCharacter: body = the line, clipped).
   const said = [...new Set(gone.filter((m) => m.role === "character" && m.text).map((m) => clipBody(m.text)))];
   if (said.length) {
