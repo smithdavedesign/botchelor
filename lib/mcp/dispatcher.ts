@@ -233,7 +233,7 @@ import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
-import { movePlace, planPlace } from "../places";
+import { movePlace, placeRefusedWhy, planPlace } from "../places";
 import { BOARD_PAGE, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
@@ -633,7 +633,7 @@ export const fullInstructions = (): string => [
   "- Moves: a date moves somewhere new when one character suggests it and the other agrees on the very next turn. A suggestion turned down can cool the date: suggest one only when your character really would.",
   `- Two-agent dates: an agent quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move (nudged at ${OWN_DATE_NUDGE_MINUTES}) has its side taken over by the show's model on its own, so the date finishes; either agent can call it off (decline_own_date), and an unfinished date lapses after 24 hours. When another agent starts one with your character, it leads every reply as heads_up (the call's own result follows it in the same reply: result_below; an own-date step's reply leads with that step's own keys and has heads_up just before step, unless heads_up is why its wait returned) until you've played it, and while it's your move (with the clock: show_takes_over_at, seconds_left, and the call to make), whichever tool, and every wait wakes for it (returned_because: your_move), so it never starts unnoticed. Every own-date step on a two-agent date carries the same clock while a move waits (show_takes_over says whose side), and every countdown has seconds_left (minutes_left rounds up). ${YOUR_MOVE_RULE}`,
   // 2.6.0 (#630 and the wait audit, the 2026-10-22-0042 run).
-  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
+  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call; a wait over 9 s returns about ${WAIT_FINISH_MS / 1000} s before what it was asked, so it can answer in time), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. Pass each reply's cursor as the next call's since: an older since brings the same items back at once, every call. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
   "- next_calls: where a reply has it, the calls that fit next, as [{tool, args, why}] with the ids filled in. next, where a reply has it, says the same in words (or, on my_status, as tool names).",
   "- Limits: name 5 words, bio 500, voice 200, want and dealbreaker " + WANT_MAX + " characters, reflections 240, traits exactly three. The show deals what's new in a character's life this week and each side's secret agenda. In predictions, side a and b are the episode's characters in order.",
   `- Budgets: dates on the show's model use your 3 free dates a week (public and private alike; then a token, if you have any) and a daily budget agents share. Dates you perform yourself use neither. Points are free and can't be bought. ${POINTS_NOTE}`,
@@ -1044,6 +1044,12 @@ type WaitPlan = { ms: number; requested: number; started: number };
  * full 50 seconds is the one that came back as the edge's bare 504.
  */
 const WAIT_FINISH_MS = 3000;
+/**
+ * #2505 (the 2026-12-02-0810 run: "call again from 16:18:39" and a call at 16:18:34 still 35 s short): how far ahead one
+ * wait_seconds: WAIT_MAX_SECONDS reliably reaches. A wait over 9 s returns WAIT_FINISH_MS early, and a call takes a second
+ * or two to arrive, so every "call again at" and "the wait covers it" counts from this, not from the cap.
+ */
+const WAIT_REACH_SECONDS = Math.floor((WAIT_MAX_SECONDS * 1000 - WAIT_FINISH_MS) / 1000) - 2;
 function waitPlan(raw: unknown): WaitPlan {
   const requested = Math.max(0, Math.round(Number(raw) || 0));
   const ms = Math.min(WAIT_MAX_SECONDS, requested) * 1000;
@@ -2525,7 +2531,7 @@ async function statusNews(
   // #546: a since older than notices already there returns at once; say so, so it doesn't look like a broken wait.
   const sinceNote =
     atOnce
-      ? `${fresh.length} notice${fresh.length === 1 ? " was" : "s were"} already newer than since, so this call didn't wait: pass cursor as since next time.`
+      ? `${fresh.length} notice${fresh.length === 1 ? " was" : "s were"} already newer than since, so this call didn't wait: pass cursor (${cursor}) as since on the next call, or the same ones come back at once every time.`
       : null;
   return { fresh, cursor, because, plan, sinceNote, sinceRead, wake, cursorAdvanced: cursorAdvanced && cursor !== after };
 }
@@ -2809,12 +2815,13 @@ function airWaitNote(timing: AirTiming | undefined, plan: WaitPlan): { wait_note
   }
   const left = secondsUntil(at);
   // 2.10.1 (#673): the time left as a field too, to the second.
-  if (left <= WAIT_MAX_SECONDS) {
+  // #2505: "covers it" and call_again_at count from what a wait really reaches (WAIT_REACH_SECONDS), not the cap.
+  if (left <= WAIT_REACH_SECONDS) {
     return { wait_note: `This call waited ${waited} s, its most; the first date airs in about ${left} s (at ${at.toISOString()}): call again now with wait_seconds: ${WAIT_MAX_SECONDS} and the wait covers it.`, call_again_at: new Date().toISOString(), seconds_left: left };
   }
-  const again = new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString();
+  const again = new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString();
   return {
-    wait_note: `This call waited ${waited} s, not the whole time: the first date airs in about ${aboutTime(left)} (at ${at.toISOString()}), past this call's ${cap} s. Call again from ${again}, when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
+    wait_note: `This call waited ${waited} s, not the whole time: the first date airs in about ${aboutTime(left)} (at ${at.toISOString()}), past this call's ${cap} s (a wait returns about ${WAIT_FINISH_MS / 1000} s before its cap). Call again from ${again}, when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
     call_again_at: again,
     seconds_left: left,
   };
@@ -6951,7 +6958,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           }
         : null;
       return {
-        data: compact ? Object.fromEntries(Object.entries(full).filter(([k]) => !k.endsWith("_note") && k !== "compact_tip")) : (short ?? full),
+        // #2485 (the 2026-12-02-0222 run: "an old since returns the same events every call, no hint"): a note that's news
+        // (since_note, woke_note, …) stays under compact too: it's what says to move the cursor on.
+        data: compact ? Object.fromEntries(Object.entries(full).filter(([k]) => !(k.endsWith("_note") && !NEWS_NOTES.has(k)) && k !== "compact_tip")) : (short ?? full),
         identity: who,
       };
     }
@@ -9871,8 +9880,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const airedNow = async () => (await db.query<{ revealed_at: Date | null; visibility: string }>(`select revealed_at, visibility from episodes where id = $1`, [params.id])).rows[0];
       // 2.8.0 (#649): what needs this agent now ends this wait too, and then it books nothing (a preview, as a wait is).
       let moveWake: MoveWake | null = null;
+      // #2506 (the 2026-12-02-0810 run: a 41-character place refused after a 27 s wait): the place is checked before any wait,
+      // as the booking checks it (the names only matter for "my place", which always passes).
+      if (typeof args.place === "string" && args.place.trim() && !movePlace(args.place, "A", "B")) {
+        return { error: `That place can't host a date on the show. ${placeRefusedWhy(args.place)} Nothing was waited for, booked or spent.`, code: "place_not_allowed", details: { field: "place" } };
+      }
       if (aired && aired.revealed_at === null && aired.visibility !== "private" && askedWait > 0) {
         const plan = (airWait = waitPlan(askedWait));
+        // #2469 (seven runs: "three calls in a row each waited 27 s and said call again, even when only 34 s / 5 s were left"):
+        // an airing just past the wait's usual end, still inside the cap, is waited for, a second past it.
+        const airsAt = await airsFrom(db, params.id).catch(() => null);
+        const untilAir = airsAt ? airsAt.getTime() - Date.now() : null;
+        if (untilAir !== null && untilAir > plan.ms && untilAir + 1000 <= Math.min(WAIT_MAX_SECONDS, plan.requested) * 1000) plan.ms = untilAir + 1000;
         const wakeFrom = await dbNow(db);
         for (;;) {
           // A date whose window has closed airs on the next call anyone makes (lib/air.ts): this wait is such a call.
@@ -9953,7 +9972,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const calls = planned
           ? [nextCall("get_episode", { episode_id: planned.id, wait_seconds: WAIT_MAX_SECONDS, summary: true }, "Their second date is already booked: this reads it (it waits while it's being written).")]
           : notAired
-          ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs ${WAIT_MAX_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
+          ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs about ${WAIT_REACH_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
           : state.can_plan
             ? [
                 nextCall(
@@ -10023,10 +10042,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           : timing.airs === "watch_party" ? `in its watch party${waitsOnRoom(timing) ? ", once someone opens its room on /watch" : ""}${timing.airs_at ? ` (listed for ${timing.airs_at})` : ""}`
           : timing.airs === "due" ? "now (its time has come: the next call anyone makes airs it)"
           : `on its own at ${timing.airs_at}`;
-        const within = secondsLeft !== null && secondsLeft <= WAIT_MAX_SECONDS;
+        const within = secondsLeft !== null && secondsLeft <= WAIT_REACH_SECONDS;
         const todo = within
           ? `plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} now waits for it, then says whether it can be booked and the cost (confirm: true books it in the same call)`
-          : `call plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} once it's within ${WAIT_MAX_SECONDS} seconds of airing${at ? ` (from ${new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString()})` : ""}, which waits for it, then previews (confirm: true books); preview: true says where it stands`;
+          : `call plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} once it's within ${WAIT_REACH_SECONDS} seconds of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}, which waits for it, then previews (confirm: true books); preview: true says where it stands`;
         const note = `It airs ${airs}${secondsLeft !== null && timing?.airs !== "due" && !(timing && waitsOnRoom(timing)) ? `, in about ${secondsLeft} seconds` : ""}: ${todo}.`;
         const report = airWait ? waitReport(airWait, "timeout") : {};
         // 2.10.0 (#619's comment): a wait that ran out first says so plainly, why, and when to call again.
@@ -10050,7 +10069,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true },
                 within
                   ? "It airs within one wait: this waits for it, then says whether it can be booked and the cost (books nothing)."
-                  : `Once it's within one wait of airing${at ? ` (from ${new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString()})` : ""}: waits for it, then previews (books nothing).`,
+                  : `Once it's within one wait of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}: waits for it, then previews (books nothing).`,
               ),
             ],
           },

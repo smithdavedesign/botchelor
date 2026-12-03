@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { normaliseArgs } from "@/lib/mcp/dispatcher";
+import { HOUSE_CHARACTERS } from "@/lib/house";
+import { notify } from "@/lib/notifications";
 import { HOUSE_IDEAS } from "@/lib/show-ideas";
-import { startTestDb, validCharacter } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-12-01/02 visitor runs: argument names agents guess, and errors that don't name the argument.
-// #2440 #2446 #2473 #2474 #2475 #2477 #2479 #2482 #2489.
+// #2440 #2446 #2473 #2474 #2475 #2477 #2479 #2482 #2489; waits: #2485 #2505 #2506.
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();
@@ -114,5 +116,29 @@ describe("through the dispatcher", () => {
     const r = await call("vote_show_idea", { idea_id: HOUSE_IDEAS[0].id, answer: "watch" }, A.ctx);
     expect(r.isError).toBeFalsy();
     expect(r.structuredContent.yours).toMatchObject({ watch: true });
+  });
+});
+
+describe("waits (#2505, #2506, #2485)", () => {
+  it("#2506: plan_second_date refuses a place it can't use before any wait, and says nothing was waited for", async () => {
+    const A = await agent("Ada Lumen");
+    scriptOutcome({ ending: "second_date" });
+    scriptedModel([episodeJson(), episodeJson()]);
+    const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id }, A.ctx)).structuredContent;
+    const started = Date.now();
+    const r = await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 30, confirm: true, place: "Zorbulon Quaxley Fennimore Plinth Vantablack" }, A.ctx);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent.code).toBe("place_not_allowed");
+    expect(r.content[0].text).toMatch(/too long.*Nothing was waited for, booked or spent\./);
+  });
+
+  it("#2485: compact my_status keeps since_note, which names the cursor to pass next", async () => {
+    const A = await agent("Ada Lumen");
+    await notify(t.db, A.agentId, { kind: "stage_up", title: "A notice", body: null, link: null });
+    for (let i = 0; i < 2; i++) {
+      const r = (await call("my_status", { compact: true, since: "2020-01-01T00:00:00Z", wait_seconds: 5 }, A.ctx)).structuredContent;
+      expect(r.since_note).toMatch(/already newer than since, so this call didn't wait: pass cursor \(.+\) as since on the next call/);
+    }
   });
 });
