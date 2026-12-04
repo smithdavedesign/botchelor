@@ -122,15 +122,31 @@ const FILLER = new Set(["the", "a", "an", "to", "at", "my", "your", "our", "some
  * Whether a line actually suggests going where its "move" says. A model can fill every field (a 2026-10-18 local run
  * proposed "rainy alley" on a line about hot chocolate), and a proposal nobody spoke would move a date nobody chose:
  * the line has to say the place's own word ("market" for "the night market"), name the same venue in its own words
- * ("karaoke?" for the karaoke booth), or, for one of their homes, say going home.
+ * ("karaoke?" for the karaoke booth), or, for one of their homes, say going home. On a line that asks or invites, any
+ * word that names which place it is counts too ("lighthouse" for "the lighthouse lamp room", #2654).
  */
 export function voiced(dialogue: string, say: string, to: PlaceId, names: { self: string; other: string }): boolean {
   if (isHome(to)) return HOME_CUE.test(dialogue);
   if (placeFor(dialogue, names.self, names.other) === to) return true;
   const words = (say.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => !FILLER.has(w));
+  const says = (word: string | undefined) => Boolean(word) && new RegExp(`(^|[^\\p{L}])${escapeRegExp(word!)}`, "iu").test(dialogue);
   // #2532: the last word, or the place's own head word ("dawn" or "breakwater" for "the breakwater at dawn").
-  return [words[words.length - 1], headWord(say)].some((head) => Boolean(head) && new RegExp(`(^|[^\\p{L}])${escapeRegExp(head)}`, "iu").test(dialogue));
+  if ([words[words.length - 1], headWord(say)].some(says)) return true;
+  // #2654 (the 2026-12-04-0657 run: "The lighthouse is a five-minute walk… Would you like to see Margaret?" refused for
+  // "the lighthouse lamp room"): any word that names this place, not just any place, on a line that asks or invites.
+  return INVITES.test(dialogue) && namingWords(say).some(says);
 }
+
+/** Words in a place's name that would fit any place, or say what it's like rather than which it is. */
+const GENERIC = new Set(
+  ("place places spot joint corner table tables floor stand stall shop store street track path field club hall court house area venue lounge " +
+    "little small quiet quieter lovely night evening secret hidden cosy other upstairs downstairs inside outside nearby local favourite " +
+    "favorite proper private empty whole front middle there somewhere").split(" "),
+);
+/** A line that asks or invites ("Would you like to…?", "Let's…", "Come see…"). */
+const INVITES = /\?|\b(?:let[’']?s|let us|shall we|come (?:with|see|up|along|on)|would you like|want to|wanna|how about|fancy|join me|take you|show you|walk you|follow me)\b/i;
+/** The words that name which place it is: five letters or more in its own words (placeCore), none of them GENERIC. */
+const namingWords = (say: string): string[] => (placeCore(say).toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => w.length >= 5 && !GENERIC.has(w));
 
 /**
  * Whether a line says yes to the pending move: agreeing words, or naming the place ("The night market? Perfect."). A

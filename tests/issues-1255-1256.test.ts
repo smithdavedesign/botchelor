@@ -38,7 +38,11 @@ describe("#1256: a place passed says what became of it", () => {
     const kept = (await call("start_own_date", { character_id: A.id, partner_id: B.id, format: "speed_date", place: "a tide-gauge hut at low water" }, A.ctx)).structuredContent;
     expect(kept).toMatchObject({ place_used: "kept", place_note: expect.stringMatching(/^Your place "a tide-gauge hut at low water" is kept/) });
     const C = await agent("Cy Marsh", { open_to_dates: true });
-    const mapped = (await call("start_own_date", { character_id: A.id, partner_id: C.id, format: "speed_date", place: "a Roman aqueduct museum after closing" }, A.ctx)).structuredContent;
+    // #2580: words read as one of the show's sets keep their own words on it; words that name the set itself become the set.
+    const onSet = (await call("start_own_date", { character_id: A.id, partner_id: C.id, format: "speed_date", place: "a Roman aqueduct museum after closing" }, A.ctx)).structuredContent;
+    expect(onSet).toMatchObject({ place_used: "kept", place_note: expect.stringMatching(/is kept in your words \(A Roman aqueduct museum after closing\), staged on the show's "A museum after dark" set/) });
+    await call("decline_own_date", { episode_id: onSet.episode_id }, A.ctx);
+    const mapped = (await call("start_own_date", { character_id: A.id, partner_id: C.id, format: "speed_date", place: "the museum, the one with the whale and the gift shop" }, A.ctx)).structuredContent;
     expect(mapped).toMatchObject({ place_used: "mapped", place_note: expect.stringMatching(/is dealt as .+: the closest set the show has/) });
   });
 

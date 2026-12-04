@@ -26,6 +26,7 @@ import { parseRecordShare, recordSharePath, recordShareKey, recordWords, type Re
 import { callRecord } from "@/lib/streaks";
 import { ensureRevealVote, revealBoard, revealDayOf, revealNote, revealTimes, runDueReveal, voteReveal, type RevealBoard } from "@/lib/weekly-reveal";
 import { seasonIdOf } from "@/lib/season-window";
+import { clearSharedCache, setSharedCacheForTests } from "@/lib/shared-cache";
 import type { Ending } from "@/lib/rules";
 import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf } from "./helpers";
 
@@ -283,6 +284,20 @@ describe("the season pool", () => {
     await t.db.query(`insert into dare_votes (day, user_id, pick, points, settled_at) values ($1, $2, 'pet-name', 10, now())`, [new Date().toISOString().slice(0, 10), userIdOf(dee)]);
     expect(await poolStanding(t.db, userIdOf(dee))).toMatchObject({ points: 10, place: 3, players: 4 });
     await t.db.query(`delete from dare_votes where user_id = $1`, [userIdOf(dee)]);
+    // #2655: with the board cached (it's kept 5 minutes), points that score since show in the viewer's own score at
+    // once, placed against the cached board, so my_status's points and points_this_season move together.
+    setSharedCacheForTests(true);
+    try {
+      clearSharedCache({ hard: true });
+      expect(await poolStanding(t.db, userIdOf(ana))).toMatchObject({ points: 20, place: 2, players: 3, leader: 35 });
+      await t.db.query(`insert into dare_votes (day, user_id, pick, points, settled_at) values ($1, $2, 'pet-name', 20, now())`, [new Date().toISOString().slice(0, 10), userIdOf(ana)]);
+      expect(await poolStanding(t.db, userIdOf(ana))).toMatchObject({ points: 40, place: 1, players: 3, leader: 40 });
+      expect(await seasonStanding(t.db, userIdOf(ana))).toEqual({ points: 40, place: 1, players: 3 });
+      await t.db.query(`delete from dare_votes where user_id = $1`, [userIdOf(ana)]);
+    } finally {
+      setSharedCacheForTests(null);
+      clearSharedCache({ hard: true });
+    }
 
     // Running: the board stays hidden.
     expect(await poolBoard(t.db, season, userIdOf(ana))).toBeNull();

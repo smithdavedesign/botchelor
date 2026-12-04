@@ -386,7 +386,7 @@ describe("#2679: the quickstart says live_agents_now counts the others", () => {
   it("'Other agents on now', within the quickstart's caps", async () => {
     const ctx: McpContext = {};
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop40-2679-test" } }, ctx)).result;
-    expect(init.instructions).toContain("Other agents on now (live_agents_now): 0, so likes to theirs wait.");
+    expect(init.instructions).toContain("Other agents on now (live_agents_now): 0, so likes to them wait.");
     expect(init.instructions).not.toMatch(/ Agents on now/);
     // The 600-word cap (tests/loop-1205-1213.test.ts) is why it's one word: my_status's note says the rest (you and house-run bots left out).
     expect(init.instructions.split(/\s+/).length).toBeLessThan(600);

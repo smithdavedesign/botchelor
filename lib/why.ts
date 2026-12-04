@@ -5,7 +5,7 @@
  * finished, not how far they moved. Deterministic, free, and no spoiler beyond the ending it explains (it never says
  * which side wanted more, or whose dealbreaker it was).
  */
-import { dealbreakerPenalty, endingScore, type SideOutcome } from "./engine";
+import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, type SideOutcome } from "./engine";
 import { weakSpotLine } from "./heading";
 import { DATE_VARIABLES, endingLabel, STRATEGY_LABELS, type DateVariable, type Ending, type Strategy } from "./rules";
 
@@ -54,15 +54,41 @@ export function endingNumbers(box: Box | null | undefined, sides: readonly SideO
   const s = endingScore(strategy, finals, dealbreakers, version ?? 1);
   const w = s.weights;
   const digits = scoreDigits(s.rel, [s.friendsAt, s.secondDateAt]);
+  const second = endingLabel("second_date", dateNumber).toLowerCase();
+  const friends = signed(s.friendsAt, digits);
+  const happy = signed(s.secondDateAt, digits);
   // #2552: a near miss says so in words too, so the arithmetic can't read as a tie.
-  const missed = [s.secondDateAt, s.friendsAt].find((m) => s.rel < m && m - s.rel < 0.1);
-  const short = missed === undefined ? "" : ` (just short of the ${signed(missed, digits)} ${missed === s.secondDateAt ? endingLabel("second_date", dateNumber).toLowerCase() : "friends"} needs)`;
+  const shortOf = (m: number) => (m - s.rel < 0.1 ? "just short of" : "short of");
+  // #2574 (the 2026-12-03-2111 run: "+8.9 against an ordinary date" next to a disaster read like a win): where the score
+  // sits against the marks, in words, so a positive score under the friends mark reads as short of it.
+  const where =
+    s.rel < s.friendsAt
+      ? `, ${shortOf(s.friendsAt)} the ${friends} friends needs (${second} needs ${happy})`
+      : s.rel < s.secondDateAt
+        ? `: past the ${friends} friends needs, ${shortOf(s.secondDateAt)} the ${happy} ${second} needs`
+        : `: past the ${happy} ${second} needs (friends needs ${friends})`;
   return (
     `By the numbers: a date played for ${STRATEGY_LABELS[strategy].toLowerCase()} counts chemistry ${pct(w.chemistry)}, attraction ` +
     `${pct(w.attraction)} and trust ${pct(w.trust)}, minus ${pct(w.awkwardness)} of awkwardness` +
     `${dealbreakers ? ` and ${dealbreakerPenalty(version)} for ${dealbreakers === 1 ? "the tripped dealbreaker" : "each tripped dealbreaker"}` : ""}. ` +
-    `This one came out ${signed(s.rel, digits)} against an ordinary date: friends needs ${signed(s.friendsAt, digits)}, ${endingLabel("second_date", dateNumber).toLowerCase()} ${signed(s.secondDateAt, digits)}${short}.`
+    `This one came out ${signed(s.rel, digits)} against an ordinary date${where}.`
   );
+}
+
+/**
+ * #2574 (the 2026-12-03-2111 run: both visitors learned the marks only after their date): the marks an ending needs, said
+ * before booking (go_on_date's and start_own_date's previews and descriptions), from the engine's own marks, so it can't
+ * drift from what decides the ending or from endingNumbers above. `version`: the engine version new dates are decided with.
+ */
+export function endingMarksLine(version: number = CURRENT_ENGINE_VERSION): string {
+  const m = marks(version);
+  return `The ending reads the date's weighted score against an ordinary date (0): below ${signed(m.friendsAt)} is a disaster, ${signed(m.friendsAt)} friends, ${signed(m.secondDateAt)} a second date.`;
+}
+/** #2574: the same marks, short, for a tool's description. */
+export function endingMarksShort(version: number = CURRENT_ENGINE_VERSION): string {
+  const m = marks(version);
+  const mark = (n: number) => (Number.isInteger(n) ? `+${n}` : signed(n));
+  return `friends ${mark(m.friendsAt)}, second date ${mark(m.secondDateAt)}`;
 }
 
 export function endingWhy(

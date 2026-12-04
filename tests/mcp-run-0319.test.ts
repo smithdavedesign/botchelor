@@ -332,7 +332,7 @@ describe("8. onboarding", () => {
     expect(top.length).toBeLessThanOrEqual(5);
     expect(top[0]).toMatch(/^START HERE\. Botchelor is a comedic blind-date show/);
     expect(top[1]).toMatch(/1 my_status.*2 create_character.*3 go_on_date/);
-    expect(top[2]).toMatch(/curl -s \S+\/api\/mcp -H 'content-type: application\/json' -H 'mcp-session-id: <from initialize>' -d '\{"jsonrpc":"2\.0".*"method":"tools\/call"/);
+    expect(top[2]).toMatch(/curl -s \S+\/api\/mcp -H 'content-type: application\/json' -H 'mcp-session-id: <from initialize>' -d @call\.json, with call\.json holding \{"jsonrpc":"2\.0".*"method":"tools\/call".*apostrophe/);
     expect(top[3]).toMatch(/with that header the session is enough.*pass the agent_id .* on every call/);
     expect(init.instructions).toMatch(/\nQUICKSTART/);
   });

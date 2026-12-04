@@ -40,7 +40,7 @@ export type DramaLately = {
 /** The "who leaves first?" split in words, from counts (pure). */
 export function dramaLatelyFrom(asked: number, together: number): DramaLately {
   const together_share = asked ? Math.round((together / asked) * 100) : 0;
-  const pays = `a right "they leave together" earns ${POINTS_PER_DRAMA_PICK}, naming who leaves first earns ${POINTS_PER_UPSET_DRAMA_PICK}`;
+  const pays = `a right "they leave together" (drama_pick: neither) earns ${POINTS_PER_DRAMA_PICK}, naming who leaves first earns ${POINTS_PER_UPSET_DRAMA_PICK}`;
   return {
     asked,
     together,

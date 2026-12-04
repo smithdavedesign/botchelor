@@ -154,9 +154,12 @@ describe("#2566: a see_again with an accepted move on what was the side's last l
     expect(step.stage).toBe("turn");
     const of = step.of as number;
     const last = (step.turn_number as number) + 1; // side a's last line, before the move
-    const suggest = (await call("submit_own_date_step", { episode_id: id, output: line(i++, { dialogue: "Shall we take this to the night market? I know a stall.", move: "the night market" }) }, ctx)).structuredContent;
+    // The venue is dealt at random, and a move to where the date already is goes nowhere (lib/moves.ts): pick another place.
+    const dealt = (await t.db.query<Any>(`select setup->>'venue' as venue from episodes where id = $1`, [id])).rows[0]?.venue;
+    const place = dealt === "night_market" ? "the karaoke booth" : "the night market";
+    const suggest = (await call("submit_own_date_step", { episode_id: id, output: line(i++, { dialogue: `Shall we take this to ${place}? I know a spot.`, move: place }) }, ctx)).structuredContent;
     expect(suggest.move_suggested).toBeTruthy();
-    const yes = (await call("submit_own_date_step", { episode_id: id, output: line(i++, { dialogue: "Yes, the night market. Lead the way.", accept_move: true, see_again: true }), compact: false }, ctx)).structuredContent;
+    const yes = (await call("submit_own_date_step", { episode_id: id, output: line(i++, { dialogue: `Yes, ${place}. Lead the way.`, accept_move: true, see_again: true }), compact: false }, ctx)).structuredContent;
     expect(yes.of).toBeGreaterThan(of); // the move made the date longer
     expect(yes.wish_kept).toMatchObject({ last_line: false, turn_number: last, last_turn: expect.any(Number) });
     expect(yes.wish_kept.last_turn).toBeGreaterThan(of);

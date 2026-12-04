@@ -189,8 +189,10 @@ describe("sliding doors", () => {
     // Deterministic: the same change replayed gives the same alternate timeline.
     const again = await (await api.slidingDoors(ep.id, "bolder", creator)).json();
     expect(again.alternate).toEqual(body.alternate);
-    // Owner-only.
-    expect((await api.slidingDoors(ep.id, "bolder", newUserCookie())).status).toBe(404);
+    // For the characters' owners: anyone else is told why (#2635), not that the date doesn't exist.
+    const stranger = await api.slidingDoors(ep.id, "bolder", newUserCookie());
+    expect(stranger.status).toBe(403);
+    expect((await stranger.json()).error).toBe("not_yours");
   });
 
   it("explains a tipped ending and a tripped dealbreaker as the episode does, and says the alternate is the engine alone (#2420)", async () => {
