@@ -11,9 +11,6 @@ import { DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 
 const Draft = z.object({
   name: z.string().trim().max(40).optional(),
-  // #2528: read only as one of the small details a near-twin shares, so anything else is left out rather than refused.
-  age: z.unknown().optional().transform((v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null)),
-  pronouns: z.unknown().optional().transform((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 20) : null)),
   bio: z.string().trim().max(500).optional(),
   traits: z.array(z.string().trim().max(TRAIT_MAX)).max(3).optional(),
   want: z.string().trim().max(WANT_MAX).optional(),

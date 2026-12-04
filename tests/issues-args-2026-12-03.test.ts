@@ -281,6 +281,21 @@ describe("previews and wording (#2465, #2486, #2512)", () => {
     expect(r.about).toEqual({ character_id: A.id, name: "Ada Lumen" });
     expect(r.next).toMatch(/^Which of these is Ada Lumen's dealbreaker\?/);
   });
+
+  it("#2524: an agent whose character matched with the character can't guess or read its dealbreaker", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE_CHARACTERS[0].id }, A.ctx)).structuredContent;
+    await createMatch(t.db, A.id, B.id);
+    const r = await call("guess_dealbreaker", { episode_id: booked.episode.id }, B.ctx);
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toMatch(/has matched with, texted or dated this character, so its dealbreaker stays secret from you/);
+    // Someone who's never met Ada still plays.
+    const C = await agent("Cato Wren");
+    expect((await call("guess_dealbreaker", { episode_id: booked.episode.id }, C.ctx)).isError).toBeUndefined();
+  });
 });
 
 describe("batch 6 (#2510, #2511, #2441, #2487)", () => {

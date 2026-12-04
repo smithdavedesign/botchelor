@@ -264,7 +264,31 @@ export async function openMixer(db: Db): Promise<{ night: GroupNight; seats: Mix
   return { night: g, seats: await mixerSeats(db, g.id) };
 }
 
-export type JoinResult = { ok: true; night: GroupNight; seats: MixerSeat[]; runs: string } | { ok: false; error: string };
+export type JoinResult = { ok: true; night: GroupNight; seats: MixerSeat[]; runs: string; /** #2530: when the house tops up a short night. */ runs_at: string } | { ok: false; error: string };
+
+/**
+ * #2530 (the 2026-12-03-1538 run: told "at 20:20 UTC" at 23:50 UTC): when the house next tops up a short mixer. The lobby
+ * job runs at :20 each hour and fills once a UTC day, from MIXER_FILL_HOUR_UTC on (lib/mixer-fill.ts): so today's next :20
+ * when that's still ahead and today's fill hasn't run, otherwise tomorrow's MIXER_FILL_HOUR_UTC:20.
+ */
+export function nextMixerFillAt(now: Date, filledToday: boolean): Date {
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const first = new Date(day + MIXER_FILL_HOUR_UTC * 3_600_000 + 20 * 60_000);
+  if (!filledToday) {
+    if (now < first) return first;
+    const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), 20));
+    const at = next > now ? next : new Date(next.getTime() + 3_600_000);
+    if (at.getTime() < day + 86_400_000) return at;
+  }
+  return new Date(first.getTime() + 86_400_000);
+}
+
+/** "20:20 UTC today (2026-12-04)": a fill time with its day. */
+export function fillWhen(at: Date, now: Date): string {
+  const date = at.toISOString().slice(0, 10);
+  const day = date === now.toISOString().slice(0, 10) ? "today" : "tomorrow";
+  return `${at.toISOString().slice(11, 16)} UTC ${day} (${date})`;
+}
 
 /**
  * Put one of your characters in the next mixer (speed-dating night). Joining is consent to its rotations; your
@@ -295,12 +319,19 @@ export async function joinMixer(db: Db, userId: string, characterId: string, now
   );
   if (!ins.rows.length) return { ok: false, error: `${shortName(mine.name)} is already in this mixer.` };
   const seats = await mixerSeats(db, open.night.id);
+  const fillAt = nextMixerFillAt(now, await mixerFilledToday(db, now));
   const runs =
     seats.length >= MIXER_MIN
       ? `Within the hour (the doors stay open ~${MIXER_DOORS_MINUTES} minutes so others can join).`
-      : `Once ${MIXER_MIN} are in (${seats.length} now). If it's short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
-  void now;
-  return { ok: true, night: open.night, seats, runs };
+      : `Once ${MIXER_MIN} are in (${seats.length} now). If it's short at ${fillWhen(fillAt, now)}, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
+  return { ok: true, night: open.night, seats, runs, runs_at: fillAt.toISOString() };
+}
+
+/** Whether the house already topped up a mixer this UTC day (group_nights.filled_at, lib/mixer-fill.ts). */
+export async function mixerFilledToday(db: Db, now: Date = new Date()): Promise<boolean> {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const r = await db.query<{ filled: boolean | null }>(`select bool_or(filled_at >= $1) as filled from group_nights where kind = 'mixer'`, [day.toISOString()]);
+  return r.rows[0]?.filled === true;
 }
 
 /** Take your character back out of a mixer that hasn't run. */

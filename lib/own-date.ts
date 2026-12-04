@@ -2570,7 +2570,9 @@ export function turnShapeProblem(raw: string): string {
   }
   if (!o || typeof o !== "object" || Array.isArray(o)) return `${TURN_REJECTIONS.json} A turn takes ${TURN_SHAPES}.`;
   const bad: string[] = [];
-  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue)) bad.push('"dialogue" (what they say, in words; or "…" for a silent beat, with what they do in "action")');
+  // #2526 (the 2026-12-03-1507 run: a character who wants to "sit in silence" handed in dialogue "..."): a silent beat goes
+  // in as one (silentBeat) when its action has words; refused here, the turn had neither, so say how to write one.
+  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue)) bad.push('"dialogue" (what they say, in words; or "…" for a silent beat, with what they do in "action", a few words)');
   if ("action" in o && typeof o.action !== "string") bad.push('"action" (1-5 words, or "")');
   if ("emotion" in o && typeof o.emotion !== "string") bad.push('"emotion" (one word)');
   if ("interest_signal" in o && !Number.isFinite(Number(o.interest_signal))) bad.push(`"interest_signal" (a number from 0 to 1, not ${JSON.stringify(o.interest_signal)})`);
