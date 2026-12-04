@@ -14,6 +14,13 @@ import { shortName } from "./names";
 import { checkShowText } from "./safety";
 import { DATE_VENUES, PLACE_LABEL_MAX, type PlaceId, placeLabel, type VenueId, venueIdFor, venueName } from "./venues";
 
+/**
+ * #2683: the galleries that aren't art: a theatre's fly gallery, a shooting gallery, the peanut gallery, a press or public
+ * gallery (a parliament's or a court's), a minstrels' gallery, a viewing or whispering gallery, an organ gallery. A
+ * lookbehind, so the gallery keyword doesn't fire after one of these words.
+ */
+const GALLERY_NOT_ART = String.raw`(?<!\b(?:fly|shooting|peanut|press|public|strangers['’]?|minstrels?['’]?|viewing|spectators?['’]?|organ|whispering|choir)[\s-]+)`;
+
 /** The specific places first (2026-10-18), so "surfing" isn't just the beach and "a pub quiz" isn't the rooftop. */
 const SPECIFIC: [RegExp, VenueId][] = [
   [/\b(sky ?div\w*|parachut\w*|free ?fall)\b/i, "skydive"],
@@ -32,7 +39,9 @@ const SPECIFIC: [RegExp, VenueId][] = [
   [/\b(cooking class|cook(?:ing)? together)\b/i, "cooking_class"],
   [/\b(haunted|ghost tour|ghosts?)\b/i, "haunted_house"],
   // Chud × Nell (2026-10-18) agreed "the east wing" ten times over: it's the museum.
-  [/\b(museum|dinosaurs?|fossils?|east wing|west wing|sculpture (?:hall|garden)s?|exhibits?|exhibition|galler(?:y|ies))\b/i, "museum_night"],
+  // #2683 (the 2026-12-04-1047 run: a move to "the fly gallery", a theatre's catwalk, was dealt the museum): a gallery is
+  // the museum's unless a word in front makes it another kind (GALLERY_NOT_ART), which keeps their own words.
+  [new RegExp(String.raw`\b(museum|dinosaurs?|fossils?|east wing|west wing|sculpture (?:hall|garden)s?|exhibits?|exhibition|${GALLERY_NOT_ART}galler(?:y|ies))\b`, "i"), "museum_night"],
   [/\b(camping|campsite|tent|campfire)\b/i, "rainy_campsite"],
   [/\b(yoga|goats?)\b/i, "goat_yoga"],
   [/\b(pedalo|pedal ?boat|swan boat|rowing boat|boating lake)\b/i, "swan_pedalo"],

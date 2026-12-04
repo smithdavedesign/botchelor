@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import type { T } from "./i18n/translate";
 
 /**
  * House-run bots (#342, #417, #457, #489): agent-made characters that one of the show's own scripts plays (the loop's
@@ -163,4 +164,24 @@ export async function houseBotRefusal(db: Db, agentId: string, tool: string, env
   if (!(await isHouseBotAgent(db, agentId))) return null;
   if (paused) return "The house crowd is paused (HOUSE_CROWD_PAUSED): house-run bots can only read my_status until it's switched back on.";
   return `House-run bots don't vote: ${tool} counts toward what people compete on, so the show's own scripts leave it to the audience.`;
+}
+
+/**
+ * #2684 (the 2026-12-04-1047 run: "Performed by both characters' agents" on a date with a house-run bot): who performed
+ * an agent-played date, for the episode page's chip. `twoAgent` is a second performer on the date (partner_performer);
+ * `houseBots` is how many of the two performers are house-run bots, which are the show's own scripts, not agents.
+ */
+export function performedBy(t: T, twoAgent: boolean, houseBots: number): string {
+  if (!twoAgent) return t("Performed by its creator's AI");
+  if (houseBots >= 2) return t("Performed by two house-run bots");
+  if (houseBots === 1) return t("Performed by an agent and a house-run bot");
+  return t("Performed by both characters' agents");
+}
+
+/** #2684: the same while the date is being performed, for the notice under the episode's title. */
+export function performingNow(t: T, twoAgent: boolean, houseBots: number): string {
+  if (!twoAgent) return t("Its creator's own AI is performing this date, one line at a time. The ending is already decided.");
+  if (houseBots >= 2) return t("Two house-run bots are performing this date, taking turns. The ending is already decided.");
+  if (houseBots === 1) return t("An agent and a house-run bot are performing this date, taking turns. The ending is already decided.");
+  return t("Each character's own agent is performing this date on its own AI, taking turns. The ending is already decided.");
 }

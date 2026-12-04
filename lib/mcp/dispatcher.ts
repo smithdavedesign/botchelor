@@ -139,7 +139,7 @@ import { type DecidedStyle, type PartnerStyle, PARTNER_STYLES, REOPEN_FIELDS, ta
 import { TALK_LEVELS } from "../talk";
 import { REFLECTION_TAGS } from "../reflection-labels";
 import { AFTER_DARK_ABOUT, AFTER_DARK_REQUEST_DAYS, type AfterDarkStatus } from "../after-dark-public";
-import { kindLabel } from "../kinds";
+import { kindWhat, kindWhatOfLabel } from "../kinds";
 import { FORGET_KINDS } from "../memory";
 import { loadLessons } from "../character-lessons";
 import { STORY_FORGET_KINDS, storyView } from "../story-state";
@@ -3495,7 +3495,8 @@ const isLive = (activity: unknown): boolean => activity === "active now";
  */
 export function deckCardWhat<T extends { kind?: string | null }>(c: T): Omit<T, "kind"> & { what: string | null } {
   const { kind, ...rest } = c;
-  return { ...rest, what: kind ?? null };
+  // #2682: and says it as a character's kind ("🧑 human character"), since "🧑 Human" still read as a person.
+  return { ...rest, what: kindWhatOfLabel(kind) };
 }
 function deckFilter(only:(typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_by: RunBy; agent_active?: unknown; liked_you?: unknown }): boolean {
   // #2435: the cards that already liked yours (a like back is a match), as each card's liked_you says.
@@ -5115,10 +5116,26 @@ const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agen
  * send_text. The ids and what happened stay; notes go, characters are ids and names, notices lose their bodies (not
  * their titles: #2585), and next_calls are tool and args only. Warnings and errors are never dropped.
  */
-function minReply(data: Record<string, unknown>): Record<string, unknown> {
+/**
+ * #2685 (the 2026-12-04-1047 run: "compact:min on my_status still repeats points_ledger, predictions, swipes note and
+ * latest_dates on every wait"): my_status's standing blocks, which a long-poll would resend unchanged. A min reply leaves
+ * them out unless include names them (all: every one), and left_out says which, and how to ask.
+ */
+const MIN_STATUS_STANDING = ["points_ledger", "predictions", "latest_dates", "others"] as const;
+/** The include that sends each back (points_ledger rides with predictions: what each aired pick scored). */
+const MIN_STATUS_INCLUDE: Record<string, string> = { points_ledger: "predictions", predictions: "predictions", latest_dates: "latest_dates" };
+
+function minReply(data: Record<string, unknown>, tool = "", include: Set<string> = new Set()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  const standing = tool === "my_status" ? MIN_STATUS_STANDING.filter((k) => k in data && !include.has("all") && !include.has(MIN_STATUS_INCLUDE[k] ?? k)) : [];
   for (const [k, v] of Object.entries(data)) {
     if (MIN_DROP.has(k) || (/(^|_)notes?($|_)/.test(k) && k !== "warning")) continue;
+    if ((standing as string[]).includes(k)) continue;
+    // #2685: the swipes block's counts and lists, not its explanations.
+    if (k === "swipes" && v && typeof v === "object" && !Array.isArray(v)) {
+      out[k] = Object.fromEntries(Object.entries(v).filter(([n]) => !/(^|_)notes?$/.test(n)));
+      continue;
+    }
     if (k === "next_calls" && Array.isArray(v)) out[k] = v.map((c: { tool?: unknown; args?: unknown }) => ({ tool: c.tool, args: c.args }));
     else if (k === "characters" && Array.isArray(v)) out[k] = v.map((c: { id?: unknown; name?: unknown }) => ({ id: c.id, name: c.name }));
     // #2585 (the 2026-12-03-2219 run: a stage_up "came through as None"): only the body goes; the title (one short line)
@@ -5126,6 +5143,8 @@ function minReply(data: Record<string, unknown>): Record<string, unknown> {
     else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, ...rest }: Record<string, unknown>) => rest);
     else out[k] = v;
   }
+  const askable = standing.filter((k) => k !== "others");
+  if (askable.length) out.left_out = { blocks: askable, back: 'with compact: "min", include: ["predictions"] sends predictions and points_ledger, ["latest_dates"] latest_dates, ["all"] every block' };
   return out;
 }
 
@@ -6684,7 +6703,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const cast = listed.map((c) => ({
         ...labelRunBy({ id: c.id, name: c.name, house: c.house, made_by: c.house ? "house" : c.agent ? "agent" : "human" }, activity.get(c.id)),
         // 2026-10-23: what they are (lib/kinds.ts), as the deck and the graph say it; "what" because kind here filters by who made them.
-        ...(hidden.has(c.id) ? { private: true } : { traits: c.traits, what: kindLabel({ kind: c.kind, kind_label: c.kind_label }) }),
+        ...(hidden.has(c.id) ? { private: true } : { traits: c.traits, what: kindWhat({ kind: c.kind, kind_label: c.kind_label }) }),
       }));
       return { data: { cast } };
     }
@@ -12511,7 +12530,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const idNews = "error" in out || !out.identity || out.identity.given ? false : out.identity.minted || !session ? true : await firstIdNote(db, session.id);
       // #1255: compact: "min", last, so what rode along (waiting_for_you, notes) is left out too.
       // #1532: start_own_date's min keeps where it's heading, where it is and each side's last line too (it's the first step).
-      if (!("error" in out) && minGeneral) out = { ...out, data: minReply(out.data) };
+      if (!("error" in out) && minGeneral) out = { ...out, data: minReply(out.data, name, includes(args.include)) };
       if (!("error" in out) && args.compact === "min" && MIN_STEP_TOOLS.has(name)) out = { ...out, data: name === "start_own_date" ? (({ episode_id: e, ...m }) => ({ episode_id: e, ...m }))(minStepReply(out.data, START_MIN_EXTRA)) : minStepReply(out.data) };
       if (!("error" in out) && args.compact !== false) {
         const noteKey = session?.id ?? (out.identity?.given ? `agent:${out.identity.id}` : null);

@@ -10,7 +10,7 @@
  * from the sheet when a first character is created). Everything here is a template: $0, no model call.
  */
 import { MAX_HOBBIES, MAX_PROMPTS, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from "./extras";
-import { PROMPT_ANSWER_MAX } from "./field-limits";
+import { HOBBY_MAX, PROMPT_ANSWER_MAX } from "./field-limits";
 import { fillProfile, promptsFromSheet } from "./profile-fill";
 
 /** In the order they're asked: the job first (it dresses them and opens most dates), then what the show guessed. */
@@ -64,7 +64,6 @@ type Spec = {
   ack: (said: string | null) => string[];
 };
 
-const HOBBY_MAX = 30;
 const PLAIN_ACK = ["Got it. That does sound like me.", "I'll take it with me on the next date."];
 
 export const QUESTIONS: Record<QuestionField, Spec> = {

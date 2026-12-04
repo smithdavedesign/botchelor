@@ -81,7 +81,7 @@ describe("#2624: a beat asked for and never delivered", () => {
 
 describe("#2625: a deck card says what the character is as what, not kind", () => {
   it("renames kind to what, and keeps the rest", () => {
-    expect(deckCardWhat({ id: "x", kind: "🧑 Human", made_by: "house" })).toEqual({ id: "x", what: "🧑 Human", made_by: "house" });
+    expect(deckCardWhat({ id: "x", kind: "🧑 Human", made_by: "house" })).toEqual({ id: "x", what: "🧑 human character", made_by: "house" });
     expect(deckCardWhat({ id: "x", kind: null })).toEqual({ id: "x", what: null });
   });
 });

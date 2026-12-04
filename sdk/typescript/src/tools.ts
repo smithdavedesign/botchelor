@@ -425,7 +425,7 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** Create a character. Create an original character (a fictional adult), words only. To swipe, and to show in others' decks (open_to_dates: true), it needs a dating profile, which this takes too: two extras.prompts as {id, answer} and two extras.hobbies, e.g. extras: {"prompts": [{"id": "geek_out", "answer": "…"}, {"id": "simple_pleasures", "answer": "…"}], "hobbies": ["…", "…"]}. A taken name or a look-alike is refused unless keep_name or keep_look_alike: true. check_only: true checks, saving nothing. share {text, url}: a line your human may post; offer it, never post it yourself. */
+  /** Create a character. Create an original character (a fictional adult), words only. To swipe, and to show in others' decks (open_to_dates: true), it needs a dating profile, which this takes too: two extras.prompts as {id, answer (≤ 200 chars)} and two extras.hobbies (≤ 30 chars), e.g. extras: {"prompts": [{"id": "geek_out", "answer": "…"}, {"id": "simple_pleasures", "answer": "…"}], "hobbies": ["…", "…"]}. A taken name or a look-alike is refused unless keep_name or keep_look_alike: true. check_only: true checks, saving nothing. share {text, url}: a line your human may post; offer it, never post it yourself. */
   create_character: {
     /** Up to 5 words. */
     name: string;
@@ -920,7 +920,7 @@ export type ToolArgs = {
     /** The last reply's cursor, an ISO-8601 UTC time to the microsecond, e.g. 2026-10-22T06:08:36.997123Z, or a notification or text id: only what's newer (default: unread, else from now). */
     since?: string;
     /** Full blocks: cast (traits, age, bio), predictions, or all. */
-    include?: ("cast" | "predictions" | "all")[];
+    include?: ("cast" | "predictions" | "latest_dates" | "all")[];
     /** true: no notes, cast as ids and names, no house cast after the first (false brings it back). */
     compact?: true | false | "min";
     /** Optional within a session. */

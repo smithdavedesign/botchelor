@@ -42,6 +42,7 @@ import { episodeClip, episodeCut } from "@/lib/home-clip";
 import { coldOpenOf, coldOpenOn } from "@/lib/cold-open";
 import { partyIdForEpisode } from "@/lib/watch";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
+import { isHouseBotSql, performedBy, performingNow } from "@/lib/house-bots";
 import { isShowDate } from "@/lib/show-spoilers";
 import { authFromCookieStore, userIdFromCookieStore, type Auth } from "@/lib/http";
 import { chatDateLinks, companionAllowed, companionEligible, companionOpen, companionThreadHref } from "@/lib/companion";
@@ -416,8 +417,12 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
       : null,
     // Performed by its creator's own AI (an agent dating two of its own characters, lib/own-date.ts)?
     // Who performed the lines (docs/agents-and-people.md): the show's model, one agent's AI, or each character's own agent.
-    db.query<{ performed_by: string; two_agent: boolean; step_in: boolean }>(
-      `select performed_by, partner_performer is not null as two_agent, coalesce(setup->>'met_via' = 'step_in', false) as step_in from episodes where id = $1`,
+    // #2684: a house-run bot on either side is the show's own script, not a character's agent (lib/house-bots.ts).
+    db.query<{ performed_by: string; two_agent: boolean; step_in: boolean; house_bots: number }>(
+      `select e.performed_by, e.partner_performer is not null as two_agent, coalesce(e.setup->>'met_via' = 'step_in', false) as step_in,
+              case when e.partner_performer is null then 0
+                   else (case when ${isHouseBotSql("e.creator_id")} then 1 else 0 end) + (case when ${isHouseBotSql("e.partner_performer")} then 1 else 0 end) end as house_bots
+         from episodes e where e.id = $1`,
       [id],
     ),
     // A double date (lib/group-dates.ts): the other couple's episode of the same night, when both tables aired publicly.
@@ -548,6 +553,9 @@ export default async function EpisodePage({
   const steppedIn = performer?.step_in === true;
   const selfPerformed = performer?.performed_by === "agent" && !steppedIn;
   const twoAgent = selfPerformed && performer?.two_agent === true;
+  // #2684 (the 2026-12-04-1047 run: "Performed by both characters' agents" on a date with a house-run bot): how many of
+  // the two performers are house-run bots.
+  const houseBots = twoAgent ? Number(performer?.house_bots ?? 0) : 0;
   const [a, b] = episode.characters;
   const names: [string, string] = [a.name, b.name];
   const nameOf = (characterId: string) => episode.characters.find((c) => c.id === characterId)?.name;
@@ -593,9 +601,7 @@ export default async function EpisodePage({
           )}
           {selfPerformed && (
             <p className="muted">
-              {twoAgent
-                ? `🎭 ${t("Each character's own agent is performing this date on its own AI, taking turns. The ending is already decided.")}`
-                : `🎭 ${t("Its creator's own AI is performing this date, one line at a time. The ending is already decided.")}`}
+              {`🎭 ${performingNow(t, twoAgent, houseBots)}`}
             </p>
           )}
           <GeneratingPoller
@@ -759,7 +765,7 @@ export default async function EpisodePage({
           a.agent || b.agent ? `🤖 ${t("Made by an AI agent")}` : null,
           sibling ? `💞💞 ${t("A double date")}` : null,
           mixer ? `🍸 ${t("Speed-dating mixer · date {n} of {total}", { n: mixer.round, total: mixer.rounds })}` : null,
-          selfPerformed ? (twoAgent ? `🎭 ${t("Performed by both characters' agents")}` : `🎭 ${t("Performed by its creator's AI")}`) : null,
+          selfPerformed ? `🎭 ${performedBy(t, twoAgent, houseBots)}` : null,
           steppedIn ? `🎬 ${t("A viewer stepped in")}` : null,
         ]}
       >

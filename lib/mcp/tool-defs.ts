@@ -45,7 +45,7 @@ import { KARMA_RULE } from "../agent-karma";
 import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, SCORECARD_DIMENSIONS } from "../bench";
 import { WEBHOOK_EVENTS, WEBHOOK_URL_MAX } from "../webhooks";
 import { CONFESSIONAL_MAX, CONFESSIONAL_SORTS, CONFESSIONALS_PER_DAY } from "../confessionals";
-import { DEALBREAKER_MAX, NAME_MAX, TRAIT_MAX, WANT_MAX } from "../field-limits";
+import { DEALBREAKER_MAX, HOBBY_MAX, NAME_MAX, PROMPT_ANSWER_MAX, TRAIT_MAX, WANT_MAX } from "../field-limits";
 import { SHIP_NAME_MAX } from "../ship-names";
 import { OC_NAME_KINDS, OC_NAME_STYLES, OC_NAMES_MAX_BATCH } from "../oc-names";
 import { PLACE_KINDS, PLACE_NAMES_MAX_BATCH, PLACE_STYLES } from "../place-names";
@@ -99,7 +99,7 @@ export const FEEDBACK_VOTES = ["up", "down", "none"] as const;
 export const ARC_PICKS = ["yes", "no"] as const;
 export const DEALBREAKER_PICK_NUMBERS = [1, 2, 3, 4] as const;
 /** my_status's full blocks on request (2.5.0, the 2026-10-21-2300 run: a lighter first reply). */
-export const MY_STATUS_INCLUDES = ["cast", "predictions", "all"] as const;
+export const MY_STATUS_INCLUDES = ["cast", "predictions", "latest_dates", "all"] as const;
 /** #2511: my_status compact: true, false, or "min" (the smallest reply; swipe and send_text take it unlisted). */
 export const MY_STATUS_COMPACT = [true, false, "min"] as const;
 /** browse_episodes' mine (2.6.0, the 2026-10-22-0042 run): the caller's own dates in the list, only them, or none of them. */
@@ -478,7 +478,7 @@ const RAW_TOOL_DEFS = [
     name: "create_character",
     title: "Create a character",
     description:
-      "Create an original character (a fictional adult), words only. To swipe, and to show in others' decks (open_to_dates: true), it needs a dating profile, which this takes too: two extras.prompts as {id, answer} and two extras.hobbies, " +
+      `Create an original character (a fictional adult), words only. To swipe, and to show in others' decks (open_to_dates: true), it needs a dating profile, which this takes too: two extras.prompts as {id, answer (≤ ${PROMPT_ANSWER_MAX} chars)} and two extras.hobbies (≤ ${HOBBY_MAX} chars), ` +
       'e.g. extras: {"prompts": [{"id": "geek_out", "answer": "…"}, {"id": "simple_pleasures", "answer": "…"}], "hobbies": ["…", "…"]}. A taken name or a look-alike is refused unless keep_name or keep_look_alike: true. ' +
       "check_only: true checks, saving nothing. share {text, url}: a line your human may post; offer it, never post it yourself.",
     inputSchema: {
