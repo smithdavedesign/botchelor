@@ -393,6 +393,11 @@ const STAY = [
   "Tempting, but let's stay here a little longer. I like it here.",
   "Maybe later. I'm not done with this table yet.",
 ];
+// #2529 (the 2026-12-03-1538 run: the brain said "Let's check it out" while accept_move stayed false): the answer to a
+// suggested move follows the line that's sent, the brain's or a STAY line. A loose read, like lib/plans.ts agrees/saysNo.
+const GOES_ALONG = /\b(yes|yeah|yep|sure|okay|ok|alright|deal|absolutely|i'm in|im in|i'm game|i'm down|why not|let's go|lets go|let's do it|lead the way|after you|show me|take me|check it out|let's (?:have|take) a look|count me in|you're on)\b/i;
+const STAYS_PUT = /\b(stay|staying|not yet|maybe later|rather not|no thanks|another time|not tonight|not now|nah|nope|i'll pass|rain ?check)\b|^\s*no\b/i;
+export const answersMoveYes = (dialogue) => GOES_ALONG.test(dialogue) && !STAYS_PUT.test(dialogue);
 const EMOTIONS = [["nervous", "curious", "amused"], ["intrigued", "warm", "playful"], ["fond", "wistful", "hopeful"]];
 const ACTIONS = ["leans in", "laughs", "turns the glass", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
 const INTEREST = { second_date: 0.78, friends: 0.52, disaster: 0.24 };
@@ -1368,7 +1373,8 @@ export async function playStep(agent, step, them) {
         suggestion: Boolean(step.answer_their_suggestion),
       },
       send: async (dialogue) => {
-        const r = await agent.tool("submit_own_date_step", { episode_id: step.episode_id, output: { ...fields, dialogue } });
+        const answer = step.answer_their_suggestion ? { accept_move: answersMoveYes(dialogue) } : {};
+        const r = await agent.tool("submit_own_date_step", { episode_id: step.episode_id, output: { ...fields, dialogue, ...answer } });
         if (r.accepted === false) return { ok: false, why: r.rejected ?? r.message ?? "refused" };
         used.push(dialogue);
         mem.lines.push({ name: me.name, text: dialogue });

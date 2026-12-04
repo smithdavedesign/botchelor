@@ -63,6 +63,19 @@ const bevan: Sheet = {
   traits: ["shy", "wry", "patient"], want: "someone who notices small kindnesses", dealbreaker: "people who carve their initials into bark",
   extras: { occupation: "Tree surgeon", quirk: "Writes postcards to strangers, never signs them." },
 };
+// #2528, the 2026-12-03-1507 run: two agents' characters made minutes apart on one model (their sheets, as near as the report gives them).
+const henrietta: Sheet = {
+  id: "henrietta", name: "Henrietta Brack", bio: "41, appraises old harpsichords for auction houses and can date a soundboard by smell.",
+  traits: ["dry", "stubborn", "secretly sentimental"], want: "Someone who listens to a whole piece before talking", dealbreaker: "Humming along",
+  voice: "Clipped, precise sentences; a rare laugh that surprises her.",
+  extras: { occupation: "Harpsichord appraiser", prompts: [{ id: "geek_out", answer: "the scandal of the 1974 Ruckers forgery" }, { id: "simple_pleasures", answer: "a perfectly regulated keyboard" }] },
+};
+const isadora: Sheet = {
+  id: "isadora", name: "Isadora Brenner", bio: "41, restores 1970s pinball machines in a garage full of spare flippers.",
+  traits: ["precise", "dry-witted", "secretly sentimental"], want: "Someone who will sit in silence with her and not call it awkward", dealbreaker: "Tilting the machine",
+  voice: "Clipped sentences, then a sudden tangent about flipper springs.",
+  extras: { occupation: "Pinball restorer", prompts: [{ id: "geek_out", answer: "a 1974 score reel and why it sticks" }, { id: "simple_pleasures", answer: "a machine I just fixed" }] },
+};
 const house: Sheet[] = [...HOUSE_CHARACTERS, ...PREMIUM_HOUSE_CHARACTERS].map((c) => ({
   id: c.id, name: c.name, bio: c.bio, traits: c.traits, want: c.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: HOUSE_KITS[c.id],
 }));
@@ -124,6 +137,13 @@ describe("originality: concept twins (visitor runs 4 and 5)", () => {
     // Postcards alone, or strangers alone, aren't a hook.
     const collector: Sheet = { ...bevan, id: "collector", extras: { occupation: "Tree surgeon", quirk: "Collects vintage postcards of seaside piers." } };
     expect(twin(collector, teodor)).toBeNull();
+  });
+
+  it("the same character made twice by one model is a twin, whatever the nouns: Henrietta and Isadora (#2528)", () => {
+    expect(twin(isadora, henrietta)).toMatchObject({ kind: "concept", why: expect.stringMatching(/^Henrietta Brack reads like the same character made twice \(both: "secretly sentimental", a voice that starts "clipped", the year 1974, age 41\)\.$/) });
+    expect(twin(henrietta, isadora)?.kind).toBe("concept");
+    // One or two of the tells is a coincidence, not a twin.
+    expect(twin({ ...isadora, id: "isadora-2", voice: "Warm and quick.", extras: { occupation: "Pinball restorer" } }, henrietta)).toBeNull();
   });
 
   it("a shared first name alone is a lighter nudge, and costs less than reading like someone", () => {

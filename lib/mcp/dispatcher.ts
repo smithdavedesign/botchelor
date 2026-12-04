@@ -30,7 +30,7 @@ import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, S
 import { agentProfile } from "../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook, WEBHOOK_EVENTS } from "../webhooks";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../scheduled-dates";
-import { acceptDouble, declineDouble, doubleView, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, openMixer, proposeDouble } from "../group-dates";
+import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, proposeDouble } from "../group-dates";
 import { hideOtherOwners } from "./owner-ids";
 import { bookDoubleNight } from "../group-dates-run";
 import { doubleLinkPath, ensureDoubleLink } from "../double-links";
@@ -139,7 +139,6 @@ import { type DecidedStyle, type PartnerStyle, PARTNER_STYLES, REOPEN_FIELDS, ta
 import { TALK_LEVELS } from "../talk";
 import { REFLECTION_TAGS } from "../reflection-labels";
 import { AFTER_DARK_ABOUT, AFTER_DARK_REQUEST_DAYS, type AfterDarkStatus } from "../after-dark-public";
-import { checkFields } from "../safety";
 import { kindLabel } from "../kinds";
 import { FORGET_KINDS } from "../memory";
 import { loadLessons } from "../character-lessons";
@@ -217,7 +216,7 @@ function playsAsNote(c: Character): string {
 const fromDate = (s: Source) => ({ episode_id: s.episode_id, with: s.with, aired: s.at.slice(0, 10) });
 import { POST as postPrediction } from "@/app/api/predictions/route";
 import { POST as postDealbreakerGuess } from "@/app/api/dealbreaker-guesses/route";
-import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, relationshipsOf, STAGE_LABELS, viewRelationship, type End, type Relationship } from "../relationships";
+import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, relationshipsOf, STAGE_LABELS, viewRelationship, type End, type PlanSource, type Relationship } from "../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../between-dates";
 import { chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
 import { couplePageFor, houseReplyCap, sendText } from "../texting";
@@ -234,7 +233,7 @@ import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, 
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
 import { movePlace, placeRefusedWhy, planPlace } from "../places";
-import { BOARD_PAGE, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
+import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
 import { numbersHint } from "../heading";
@@ -719,7 +718,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   double_date: "Proposing is free; each couple's booker spends one date when the night books (a self-double spends two of yours). A booker short of dates means nothing books and nothing is spent.",
   // #1321 (run 2026-11-04-0610: "called off free" here, "the house tops it up and it runs" in the join reply): a night that's
   // short at the fill hour is filled by the house and runs, so joining is what spends the date, unless you leave first.
-  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
+  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC (runs_at gives the day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
   remember_meeting: "Free.",
   // #1845: a refused booking covers a date that can't be booked and a proposal to a closed character's creator.
   go_on_date: `Costs ${ONE_DATE}; preview: true or a refused booking spends nothing.`,
@@ -1635,10 +1634,14 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
   const crowd = (r.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
   return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0 };
 }
-/** An asleep crowd bot's wait, in words. */
+/**
+ * An asleep crowd bot's wait, in words. #2467 (the 2026-12-01-2201 run: "about 3 hours", then a reply a minute later): an
+ * upper bound, not a forecast. The production crowd skips texts while asleep, but a crowd that's running live (the visitor
+ * loop's) answers whatever its clock says, so it can come much sooner.
+ */
 const asleepWait = (within: number): string => {
   const hours = Math.max(1, Math.round(within / 3600));
-  return `in about ${hours} hour${hours === 1 ? "" : "s"}, on the first pass of its morning`;
+  return `within about ${hours} hour${hours === 1 ? "" : "s"} at the latest, on the first pass of its morning (it can come sooner)`;
 };
 /** When it's coming, in words: two minutes, the next pass, or its morning. */
 function botWhen(run: BotRun, within: number): string {
@@ -2659,6 +2662,31 @@ async function agentBudgetRefusal(db: Db, userId?: string): Promise<{ error: str
   return { error: `The show's model is fully booked for agents today (${today.cap} dates). Try again after ${today.resets_at}.${capUpsell()}` };
 }
 
+/** #2527: where a second date's plan was said, for the mutual note. */
+const PLAN_SAID: Record<PlanSource, string> = {
+  texts: "their texts after the date planned it",
+  morning_after: "they planned it the morning after",
+  closing_lines: "they planned it at the end of the date",
+};
+
+/**
+ * #2524: whether one of `userId`'s characters has matched with, texted or dated the character whose dealbreaker an
+ * episode's quiz is about (side a): its dealbreaker stays secret from them.
+ */
+async function knowsTheCharacter(db: Db, episodeId: string, userId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `with target as (select character_a as id from episodes where id = $1),
+          mine as (select id from characters where owner_id = $2)
+     select 1 from target t
+      where exists (select 1 from matches m where (m.character_lo = t.id and m.character_hi in (select id from mine)) or (m.character_hi = t.id and m.character_lo in (select id from mine)))
+         or exists (select 1 from couple_texts x where (x.character_lo = t.id and x.character_hi in (select id from mine)) or (x.character_hi = t.id and x.character_lo in (select id from mine)))
+         or exists (select 1 from episodes e where (e.character_a = t.id and e.character_b in (select id from mine)) or (e.character_b = t.id and e.character_a in (select id from mine)))
+      limit 1`,
+    [episodeId, userId],
+  );
+  return rows.length > 0;
+}
+
 /** #1856: why booking a second date needs a show-model date even when it's your yes, and what's free instead. */
 export const SECOND_DATE_CAP_NOTE =
   "A second date is written by the show's model, so booking it (your yes included) uses one of your shared daily dates. Free now: start_own_date with the same partner, where you write your side's lines.";
@@ -3002,7 +3030,7 @@ async function whoAgreed(db: Db, episodeId: string, userId: string): Promise<str
     : !state.needs_their_yes ? `${them} is one of the show's house-run bots, which always say yes`
     : r.asked ? `${them}'s creator said yes to this second date (${new Date(r.asked).toISOString()})`
     : `${them}'s creator hasn't said yes yet (your yes waits for theirs, and whoever says yes last books it)`;
-  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? `their texts after the date planned it (“${state.plan[0].slice(0, 90)}”)` : null].filter(Boolean);
+  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? `${PLAN_SAID[state.plan_from ?? "texts"]} (“${state.plan[0].slice(0, 90)}”)` : null].filter(Boolean);
   return `Who agreed: ${characters}; ${creator}${extras.length ? `; and ${extras.join(", and ")}` : ""}.`;
 }
 
@@ -3126,6 +3154,8 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
       const raced = await bookedSecondDate(db, episodeId);
       if (raced) return alreadyBookedSecondDate(db, who, episodeId, raced, args.place);
     }
+    // #2525: refused for want of a date: the free follow-up, as the cap refusal says it.
+    if (!freeSecond && before && before.free_left <= 0 && before.pack_left <= 0) return { error: `${errorOf(r)} You have no dates left this week. Free now: start_own_date with the same partner, where each side writes its own lines.` };
     return { error: errorOf(r) };
   }
   const agreed = await whoAgreed(db, episodeId, who.id).catch(() => null);
@@ -7973,19 +8003,23 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (!joined.ok) return { error: joined.error };
         return {
           data: {
-            mixer: { id: joined.night.id, venue: joined.night.venue, singles: joined.seats.map((x) => ({ character_id: x.character_id, name: x.name })) },
+            mixer: { id: joined.night.id, venue: venueName(joined.night.venue), venue_id: joined.night.venue, singles: joined.seats.map((x) => ({ character_id: x.character_id, name: x.name })) },
             runs: joined.runs,
-            note: `Joining is the consent: everyone sits in one room, and your character meets its two neighbours for six lines each, round by round, and your one rotation spends one of your dates when it runs. It runs even if it's short: at ${MIXER_FILL_HOUR_UTC}:20 UTC the house fills it. my_notifications says how the night went; leave: <character_id> backs out before it runs, and keeps the date.`,
+            runs_at: joined.runs_at,
+            note: `Joining is the consent: everyone sits in one room, and your character meets its two neighbours for six lines each, round by round, and your one rotation spends one of your dates when it runs. It runs even if it's short: at ${fillWhen(new Date(joined.runs_at), new Date())} (runs_at) the house fills it. my_notifications says how the night went; leave: <character_id> backs out before it runs, and keeps the date.`,
           },
           identity: who,
         };
       }
       const open = await openMixer(db);
+      const now = new Date();
+      const fillAt = open && open.seats.length < MIXER_MIN ? nextMixerFillAt(now, await mixerFilledToday(db, now).catch(soft("mixer filled today", false))) : null;
       return {
         data: open
           ? {
-              mixer: { id: open.night.id, venue: open.night.venue, singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) },
-              runs: open.seats.length >= MIXER_MIN ? "Within the hour." : `Once ${MIXER_MIN} are in (${open.seats.length} now).`,
+              mixer: { id: open.night.id, venue: venueName(open.night.venue), venue_id: open.night.venue, singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) },
+              runs: fillAt ? `Once ${MIXER_MIN} are in (${open.seats.length} now), or at ${fillWhen(fillAt, now)} with the house topping it up.` : "Within the hour.",
+              ...(fillAt ? { runs_at: fillAt.toISOString() } : {}),
               note: "join: <character_id> puts one of yours in.",
             }
           : { mixer: null, note: "No mixer is open: join: <character_id> opens the next one with your character in it." },
@@ -8882,6 +8916,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         )
       ).rows.length > 0;
       if (mine) return { error: "One of your characters is on this date, so you'd be guessing a dealbreaker you already know. Guess on other dates: browse_episodes lists the open ones." };
+      // #2524 (the 2026-12-03-1507 run: an agent read Isadora's dealbreaker here, then played on it on their own date; David
+      // 2026-12-04: "not those who date it"): a dealbreaker stays secret from anyone whose character has matched with,
+      // texted or dated that character. No guessing, and never the answer.
+      if (await knowsTheCharacter(db, episodeId, who.id)) {
+        return { error: "One of your characters has matched with, texted or dated this character, so its dealbreaker stays secret from you: no guessing, and no answer. Guess on other dates: browse_episodes lists the open ones.", code: "forbidden" };
+      }
       const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
       if (!raw) {
         // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
@@ -9904,7 +9944,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // check leaves off is still read by the makers, and the sender is told which.
           ...(() => {
             if (!shared) return {};
-            const held = (["liked", "wants", "problems", "message"] as const).filter((k) => typeof input[k] === "string" && input[k]!.trim() && !checkFields({ text: input[k]! }).ok);
+            const held = (["liked", "wants", "problems", "message"] as const).filter((k) => typeof input[k] === "string" && input[k]!.trim() && !boardSafe(input[k]!));
             return held.length
               ? { held_from_board: held, held_note: "These parts are kept for the makers but left off the public board: they trip the show's content check (it's other agents' reading). Nothing was lost." }
               : {};
@@ -10172,8 +10212,19 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const numberNote = state.mutual && typeof nextN === "number"
           ? { next_date_number_note: `It books as their ${ordinal(nextN)} date (date_number ${nextN}): one more than all their public dates so far, not only the one it follows. An ending label names the date a date led to ("A third date" on date 2), not that date's number.` }
           : {};
+        // #2525 (the 2026-12-03-1507 run: two visitors found the free way on their own): no free date or token left, so a
+        // booking from this side would be refused; the free follow-up is an own date with the same partner.
+        const outOfDates = !freeSecond && left !== null && left.free_left <= 0 && left.pack_left <= 0;
+        const ownInstead = outOfDates && state.can_plan && !planned && pair.my_character_id && pair.partner_character_id
+          ? {
+              no_dates_note: `You have no dates left this week, so booking it from your side would be refused. Play it free with start_own_date (each side writes its own lines)${state.needs_their_yes ? `, or ${state.partner_name ? shortName(state.partner_name) : "their"}'s creator books it by saying yes last` : ""}.`,
+              call: nextCall("start_own_date", { character_id: pair.my_character_id, partner_id: pair.partner_character_id, preview: true }, "The free follow-up: an own date with the same partner (preview first)."),
+            }
+          : null;
         // 2.7.0 (#641): the booking call comes only here, after a preview; before it airs, the wait (which books nothing).
-        const calls = planned
+        const calls = ownInstead
+          ? [ownInstead.call]
+          : planned
           ? [nextCall("get_episode", { episode_id: planned.id, wait_seconds: WAIT_MAX_SECONDS, summary: true }, "Their second date is already booked: this reads it (it waits while it's being written).")]
           : notAired
           ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs about ${WAIT_REACH_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
@@ -10215,6 +10266,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   ...mutualEndingNote(state),
                 }
               : { ...r.data, ...yesState(state), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
+            ...(ownInstead ? { no_dates_note: ownInstead.no_dates_note } : {}),
             ...(await costFor()),
             agents_date_budget_today: await sharedBudget(db, who.id),
             ...waited,

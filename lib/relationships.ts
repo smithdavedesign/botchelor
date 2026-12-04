@@ -95,7 +95,16 @@ export type Fact = { text: string; about: End; episode_id: string };
 /** A phrase both of them used and came back to: in their texts the morning after, or on a later date. */
 export type Joke = { phrase: string; episode_ids: string[] };
 /** A plan made after a date (its morning-after texts, or their texts before the next one), and whether a later date kept it. */
-export type Plan = { text: string; by: End; episode_id: string; status: "open" | "kept" | "missed"; kept_in: string | null };
+export type Plan = {
+  text: string;
+  by: End;
+  episode_id: string;
+  status: "open" | "kept" | "missed";
+  kept_in: string | null;
+  /** #2527: where it was said: a text after the date, the morning after, or the date's own closing lines (a self-performed date). */
+  from?: PlanSource;
+};
+export type PlanSource = "texts" | "morning_after" | "closing_lines";
 /** A text between dates (couple_texts), as the graph reads it: which end sent it, and when. */
 export type RelText = { who: End; text: string; at: string };
 
@@ -348,7 +357,7 @@ export const textMakesPlan = (text: string): boolean => PLAN.test(text.slice(0, 
  * texts before the next date come later and settle it (run 5: "Thursday" and "the 12:03 platform" were agreed by text),
  * so a side's latest plan-like text with something to it wins over its morning after.
  */
-function plansFrom(morningAfter: AfterglowLine[], textsAfter: RelText[], end: (side: "a" | "b") => End, episodeId: string): Plan[] {
+function plansFrom(morningAfter: AfterglowLine[], textsAfter: RelText[], end: (side: "a" | "b") => End, episodeId: string, linesFrom: PlanSource = "morning_after"): Plan[] {
   const score = (t: string) => planWords(t.slice(0, PLAN_MAX)).length + (venueForPlan([{ text: t.slice(0, PLAN_MAX) }]) ? 3 : 0);
   const plannable = (t: string) => textMakesPlan(t) && checkFields({ line: t.slice(0, PLAN_MAX) }).ok;
   const out: Plan[] = [];
@@ -357,7 +366,7 @@ function plansFrom(morningAfter: AfterglowLine[], textsAfter: RelText[], end: (s
     const texted = textsAfter.filter((t) => t.who === by && plannable(t.text) && score(t.text) > 0).at(-1)?.text;
     const lines = morningAfter.filter((l) => l.side === side && plannable(l.text));
     const text = texted ?? lines.reduce<AfterglowLine | null>((best, l) => (!best || score(l.text) >= score(best.text) ? l : best), null)?.text;
-    if (text) out.push({ text: text.slice(0, PLAN_MAX), by, episode_id: episodeId, status: "open", kept_in: null });
+    if (text) out.push({ text: text.slice(0, PLAN_MAX), by, episode_id: episodeId, status: "open", kept_in: null, from: texted ? "texts" : linesFrom });
   }
   return out;
 }
@@ -430,7 +439,7 @@ export function computeRelationship(
   const ms = (at: string | Date) => new Date(at).getTime();
   const byTime = [...texts].sort((x, y) => ms(x.at) - ms(y.at));
   const textsAfter = (i: number) => byTime.filter((t) => ms(t.at) > ms(sorted[i].created_at) && (i + 1 >= sorted.length || ms(t.at) < ms(sorted[i + 1].created_at)));
-  const plans = settlePlans(sorted.flatMap((e, i) => plansFrom(e.afterglow?.length ? e.afterglow : closing(e), textsAfter(i), endOf(e), e.id)), dates)
+  const plans = settlePlans(sorted.flatMap((e, i) => plansFrom(e.afterglow?.length ? e.afterglow : closing(e), textsAfter(i), endOf(e), e.id, e.afterglow?.length ? "morning_after" : "closing_lines")), dates)
     .reverse()
     .slice(0, PLANS_KEPT);
 

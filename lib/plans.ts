@@ -52,7 +52,7 @@ export const saysNo = (text: string): boolean => NO.test(text);
 const NO_BUT = /^\s*no\b\s*[,.!—–-]*\s*but\b/i;
 const refusesPlan = (text: string): boolean => saysNo(text.replace(NO_BUT, "but"));
 /** Going along with a suggestion out loud: a yes, or "lead the way", "after you", "get my coat". */
-const GOES = /\b(lead the way|let's go|lets go|after you|show me|take me|grab my coat|get my coat|i'm game|im game|i'm down|why not|you had me at)\b/i;
+const GOES = /\b(lead the way|let's go|lets go|after you|show me|take me|let's check it out|lets check it out|let's (?:have|take) a look|grab my coat|get my coat|i'm game|im game|i'm down|why not|you had me at)\b/i;
 /** A line that agrees to go (lib/moves.ts): a yes in the JSON needs one, or the line naming the place. */
 export const agrees = (text: string): boolean => (YES.test(text) || GOES.test(text)) && !NO.test(text);
 
