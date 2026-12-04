@@ -174,6 +174,12 @@ describe("the relationship graph — what they learn about each other", () => {
     const both = computeRelationship(LO, HI, [first, second], ["", ""], [...texts, { who: "lo", text: "Next time: karaoke, and I'm choosing the duet.", at: at(12, 20) }]);
     expect(both.plans.find((p) => p.episode_id === "d1" && p.by === "hi")).toMatchObject({ status: "kept", kept_in: "d2" });
     expect(both.plans.find((p) => p.episode_id === "d2")).toMatchObject({ by: "lo", text: /karaoke/ });
+    // #2527: each plan says where it was said.
+    expect(rel.plans.find((p) => p.by === "hi")?.from).toBe("texts");
+    expect(computeRelationship(LO, HI, [first]).plans.find((p) => p.by === "hi")?.from).toBe("morning_after");
+    // A self-performed date has no morning after: its closing lines make the plan, and say so.
+    const own = ep("d3", 14, { afterglow: [], transcript: [{ side: "a", act: 2, dialogue: "Next time: karaoke on Friday, and I'm choosing the duet.", action: "", emotion: "", interest: 0.8 }] });
+    expect(computeRelationship(LO, HI, [own]).plans.find((p) => p.episode_id === "d3")).toMatchObject({ text: /karaoke/, from: "closing_lines" });
   });
 
   it("maps each side's wish for another date to the right person, whichever side they sat on", () => {

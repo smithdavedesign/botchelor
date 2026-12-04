@@ -296,6 +296,35 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
   return [...new Set((b.traits ?? []).map((t) => t.trim().toLowerCase()))].filter((t) => mine.has(t));
 };
 
+/**
+ * #2528 (the 2026-12-03-1507 run: two agents' characters, minutes apart, on one model: both "secretly sentimental", both
+ * "Clipped" voices, both a "1974" detail, one restoring pinball machines and one appraising harpsichords): the small tells
+ * a model repeats when it makes the same character twice, which the story-term overlap misses when the nouns differ. Any
+ * PROFILE_TWIN_SIGNALS of them: the same multi-word trait, the same first word of the voice, the same year, the same age.
+ */
+const PROFILE_TWIN_SIGNALS = 3;
+const sheetText = (x: SheetDraft): string => {
+  const e = (x.extras ?? {}) as Record<string, unknown>;
+  const prompts = Array.isArray(e.prompts) ? (e.prompts as { answer?: unknown }[]).map((p) => (typeof p?.answer === "string" ? p.answer : "")) : [];
+  return [x.bio, x.want, x.voice, typeof e.occupation === "string" ? e.occupation : "", typeof e.quirk === "string" ? e.quirk : "", ...prompts].filter(Boolean).join(" ");
+};
+const voiceOpener = (x: SheetDraft): string => /^\W*([a-z]{4,})/i.exec(x.voice ?? "")?.[1]?.toLowerCase() ?? "";
+const yearsIn = (x: SheetDraft): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []);
+const ageOf = (x: SheetDraft): string => /\b([2-9]\d)(?:[- ]year[- ]old\b|,)/.exec(x.bio ?? "")?.[1] ?? "";
+export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
+  const out: string[] = [];
+  const phrase = sharedTraits(a, b).find((t) => t.includes(" "));
+  if (phrase) out.push(`"${phrase}"`);
+  const opener = voiceOpener(a);
+  if (opener && opener === voiceOpener(b)) out.push(`a voice that starts "${opener}"`);
+  const theirYears = yearsIn(b);
+  const year = [...yearsIn(a)].find((y) => theirYears.has(y));
+  if (year) out.push(`the year ${year}`);
+  const age = ageOf(a);
+  if (age && age === ageOf(b)) out.push(`age ${age}`);
+  return out;
+}
+
 const nameParts = (name: string | undefined) => (name ?? "").toLowerCase().replace(/[^a-z\s'-]/g, " ").trim().split(/\s+/).filter(Boolean);
 const firstName = (name: string | undefined) => nameParts(name)[0] ?? "";
 const surname = (name: string | undefined) => nameParts(name).slice(1).join(" ");
@@ -726,6 +755,10 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
   const traits = sharedTraits(sheet, other);
   if (traits.length >= SAME_TEMPERAMENT_TRAITS && concept.count >= SAME_TEMPERAMENT_TERMS) {
     return { ...base, kind: "concept", why: `${other.name} has the same temperament (${traits.join(", ")}) and a similar story${both}.`, score: 0.8 + concept.score };
+  }
+  const tells = profileTwinSignals(sheet, other);
+  if (tells.length >= PROFILE_TWIN_SIGNALS) {
+    return { ...base, kind: "concept", why: `${other.name} reads like the same character made twice (both: ${tells.join(", ")}).`, score: 0.7 + tells.length / 10 };
   }
   const first = firstName(sheet.name);
   const sameFirst = first.length >= 3 && first === firstName(other.name);

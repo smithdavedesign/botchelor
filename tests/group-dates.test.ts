@@ -390,9 +390,10 @@ describe("mixers (group dates M2)", () => {
     // both say a short night is filled and runs, spending the date, and that leaving first keeps it.
     const joined = await call("mixer", { join: a.id, agent_id: a.agentId }, a.ctx);
     expect(joined.isError).toBeUndefined();
-    expect(joined.structuredContent.runs).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house tops it up .* spending one of your dates: leave before then to keep it`));
-    expect(joined.structuredContent.note).toMatch(/at \d+:20 UTC the house fills it.*keeps the date/);
-    expect(TOOL_COSTS.mixer).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house fills it and it runs then`));
+    expect(joined.structuredContent.runs).toMatch(new RegExp(`short at \\d\\d:20 UTC (?:today|tomorrow) \\(\\d{4}-\\d\\d-\\d\\d\\), the house tops it up .* spending one of your dates: leave before then to keep it`));
+    expect(joined.structuredContent.runs_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:20:00\.000Z$/);
+    expect(joined.structuredContent.note).toMatch(/at \d+:20 UTC (?:today|tomorrow) \(\d{4}-\d\d-\d\d\) \(runs_at\) the house fills it.*keeps the date/);
+    expect(TOOL_COSTS.mixer).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC \\(runs_at gives the day\\), the house fills it and it runs then`));
     expect(TOOL_COSTS.mixer).toMatch(/leave: <character_id> before it runs keeps the date/);
     expect(TOOL_COSTS.mixer).not.toMatch(/never fills is called off free/);
     expect(String(TOOL_DEFS.find((d) => d.name === "mixer")!.description)).toMatch(/a night you're in runs and spends your date \(leave before it runs to keep it\); only one the house can't fill is called off, free/);
