@@ -70,12 +70,67 @@ const TRAIT_WORDS: Readonly<Record<string, RegExp>> = {
  * smuggling ring"). Everyday words ("the kind of person who…") are never read from a bio: they'd tag half the cast.
  */
 const BIO_WORDS: Readonly<Record<string, RegExp>> = {
-  not_human: /\b(vampire|ghost|dragon|alien|android|robot|demon|faerie|fairy|mermaid|merman|werewolf|centuries[- ]old|from another planet|not quite human)\b/,
+  not_human: /\b(from another planet|not quite human)\b/,
   dangerous: /\b(smuggl\w*|crime boss|mob boss|mafia|underworld|con artist|cat burglar|jewel thief)\b/,
   high_flyer: /\b(billionaire|millionaire|ceo|mogul|tycoon|heiress|heir to)\b/,
   protective: /\b(bodyguard|lifeguard|firefighter|paramedic|park ranger)\b/,
   nerd: /\b(physicist|astronomer|programmer|librarian|archivist|chess)\b/,
 };
+
+/** What a character can be that isn't human: read from a bio only where the bio says the character IS one (beingNotHuman). */
+const NOT_HUMAN_KINDS = "vampire|ghost|dragon|alien|android|robot|demon|faerie|fairy|mermaid|merman|werewolf|centuries[- ]old";
+/** Words after a kind that make it part of something else: a ghost light, a vampire hunter, a robot vacuum. */
+const KIND_COMPOUNDS = new Set(
+  ("light lights sign signs story stories town towns tour tours writer writers hunter hunters hunting slayer slayers ship ships " +
+    "fruit pepper novel novels film films movie movies show shows costume costumes mask masks walk walks train trains vacuum " +
+    "vacuums kit kits fiction lore play plays role roles part parts kite kites boat boats net nets orchid orchids squid " +
+    "clock clocks building buildings house houses church churches castle castles books book teeth fangs makeup").split(" "),
+);
+/** How a describing word before a kind ends ("lonely", "ancient", "retired", "grumpy"); a verb ("repairs") doesn't. */
+const ADJECTIVE_ENDING = /(?:ly|y|al|ic|less|ful|ous|ive|ish|old|ent|ant|ed|ing|er|est|ern|ian|ble)$/;
+/** Words that, before a kind in the same clause, make it a part, a costume or something done to one ("plays a vampire"). */
+const NOT_BEING =
+  /\b(?:play|plays|played|playing|role|roles|cast|costume|costumes|costumed|dressed|dresses|dressing|disguised|portray\w*|act|acts|acted|acting|understud\w*|stage|stages|staged|writ\w*|wrote|draw\w*|drew|paint\w*|sculpt\w*|hunt\w*|slay\w*|slew|stud\w*|read\w*|fear\w*|believ\w*|meet\w*|met|marr\w*|dat\w*|lov\w*|chas\w*|fight\w*|fought|saw|see\w*|tell\w*|told|collect\w*|build\w*|built|own\w*|keep\w*|kept|has|had|have|with|about|like|than|of|for|from|by|on|at|in|into|through|and)\b/;
+
+/**
+ * #2694 (the 2026-12-04-1154 run: a theatre technician who "dropped three Hamlets and one Ghost through the stage" came back
+ * not_human): a bio's not-human kind counts only when it says what the character is: "I am a ghost", "is a vampire", or the
+ * kind as the subject a clause opens on ("A vampire who runs…", "Centuries-old ghost; haunts…", "Lighthouse keeper.
+ * Part-time ghost."). Never a part, a costume or a mention: "plays the Ghost in Hamlet", "dressed as a vampire", "a ghost
+ * light", "one Ghost through the stage" (a capitalised kind mid-sentence is a role or a title).
+ */
+function beingNotHuman(original: string): boolean {
+  for (const clause of original.split(/[.;:!?()\n]+|\s[—–-]\s/)) {
+    const lower = clause.toLowerCase();
+    const kind = new RegExp(`\\b(${NOT_HUMAN_KINDS})\\b(?!['’]s)`, "g");
+    for (let m = kind.exec(lower); m; m = kind.exec(lower)) {
+      const before = lower.slice(0, m.index);
+      const next = lower.slice(m.index + m[0].length).match(/^\s+([a-z]+)/)?.[1];
+      if (next && KIND_COMPOUNDS.has(next)) continue;
+      const head = before.trim();
+      // Said of itself: "I am / I'm / is / was / became / turned into (a) (one or two words) ghost", with nobody else as the
+      // subject ("Is secretly a werewolf", "a baker who is a ghost", "and part-time ghost"; not "her brother is a ghost").
+      const said =
+        /(?:^|\b(?:i|who|and|but|which|that|yet|also)\s+)(?:[a-z]+ly\s+)?(?:i['’]m|am|was|is|are|being|became|become|becomes|turned\s+into|still|now|part|half|part-time)\s+(?:(?:a|an|the|one)\s+)?(?:[a-z'’-]+\s+){0,2}$/.test(
+          before.trimStart(),
+        );
+      // Or the subject a clause opens on: an article and up to two describing words first ("A lonely vampire", "Retired
+      // dragon"), never a verb that does something to one ("Repairs android phones", "Restores centuries-old clocks").
+      const words = head.split(/\s+/).filter(Boolean);
+      const describing = words.filter((w) => !/^(?:a|an|the|one)$/.test(w));
+      const opens = words.length <= 3 && !NOT_BEING.test(head) && describing.every((w) => w.includes("-") || ADJECTIVE_ENDING.test(w));
+      if (!said && !opens) continue;
+      // "Centuries-old" says what it is only of a being ("a centuries-old vampire", "is centuries old"), not of a thing.
+      if (m[1].startsWith("centuries") && !said && !(next && (new RegExp(`^(?:${NOT_HUMAN_KINDS}|being|creature|spirit)$`).test(next)))) continue;
+      // A capitalised kind past a clause's opening article is a role or a title ("dear old Ghost", "one Ghost").
+      const asWritten = clause.slice(m.index, m.index + m[0].length);
+      if (words.length >= 2 && /^\p{Lu}/u.test(asWritten) && !said) continue;
+      if (/\b(?:play\w*|role|cast|costume\w*|dressed|portray\w*)\b/.test(before)) continue;
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * The type tags a character's own words suggest, best first: a trait counts twice a bio, ties in the vocabulary's
@@ -88,7 +143,8 @@ export function autoTags(sheet: { traits: readonly string[]; bio?: string | null
   for (const id of CHARACTER_TAG_IDS) {
     const t = TRAIT_WORDS[id];
     const b = BIO_WORDS[id];
-    const n = (t ? traits.filter((w) => t.test(w)).length * 2 : 0) + (b && b.test(bio) ? 1 : 0);
+    const fromBio = (b && b.test(bio)) || (id === "not_human" && beingNotHuman(sheet.bio ?? ""));
+    const n = (t ? traits.filter((w) => t.test(w)).length * 2 : 0) + (fromBio ? 1 : 0);
     if (n) score.set(id, n);
   }
   return [...score.entries()]

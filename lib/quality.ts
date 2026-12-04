@@ -334,6 +334,51 @@ export function aboutThem(
   return m[0];
 }
 
+/** Gendered words for a person: what a line must not call a they/them partner (#2691). */
+const GENDERED_NOUN =
+  "(?:woman|women|man|men|lady|ladies|gentleman|gentlemen|guy|girl|boy|gal|fella|dude|bloke|lad|lass|sir|ma'am|madam|mister|bro)";
+/** Up to two describing words before the noun ("tough", "very tall"), never a word that starts a phrase about someone else. */
+const DESCRIBING = "(?:(?!(?:with|about|to|for|from|at|by|of|in|on|like|than|and|or|but|that|who|which|the|a|an|my|his|her|their|our|some|this)\\b)[\\p{L}'’-]+\\s+){0,2}?";
+/** "you're a woman who…", "you look like a man with…", "you're such a lady": a gendered noun said of the partner. */
+const CALLED_A = new RegExp(
+  `\\byou(?:['’]re|\\s+are|\\s+were|\\s+look(?:ed)?\\s+like|\\s+seem(?:ed)?\\s+like|\\s+sound(?:ed)?\\s+like)\\s+(?:(?:such|quite|really|so|just|still|clearly|obviously|a|an|the|one)\\s+){0,2}${DESCRIBING}${GENDERED_NOUN}\\b`,
+  "iu",
+);
+/** "you — a woman with a clipboard", "And you, a man of…": a gendered noun set beside "you". */
+const YOU_APPOSITIVE = new RegExp(
+  `(?:\\byou\\s*[—–]|(?:^|[.!?…]\\s+|\\b(?:and|but)\\s+)you\\s*,)\\s*(?:a|an)\\s+${DESCRIBING}${GENDERED_NOUN}\\b`,
+  "iu",
+);
+/**
+ * "Alright, tough guy," / "Thanks, sir." / "Listen, lady": a gendered noun as the name a line calls its listener. Not "man" or
+ * "boy", which open as exclamations too ("Man, this rain").
+ */
+const VOCATIVE = new RegExp(
+  `(?:^|[,—–!?.…]\\s*)(?:(?:my|young|old|dear|tough|big|little|wise|clever|lucky|nice|fancy|smart)\\s+)?(?:young\\s+man|lady|gentleman|guy|girl|gal|fella|dude|bloke|lad|lass|sir|ma'am|madam|mister|bro)(?=\\s*(?:[,!?.…;:—–]|$))`,
+  "iu",
+);
+/** The partner's pronoun in a line spoken to them: only these, never "her"/"his" (too often someone else's, as in aboutThem). */
+const GENDERED_PRONOUN = /\b(?:he|him|himself|she|herself)(?:['’](?:s|d|ll|ve))?\b/i;
+
+/**
+ * A line that genders a they/them partner (#2691, the 2026-12-04-1154 run: a show-written date called Wilhelmina Corr, they/them,
+ * "a woman with a clipboard"). The she and he checks above flag any word of the other gender; "they" can't be read that way,
+ * so this reads only words aimed at the partner: a gendered noun said to them ("you're a woman who…", "you, a man with…",
+ * "Alright, tough guy,") and their he/she, which in a line spoken to them is about them unless the line or the two before it
+ * name someone else (aboutThem's rule: a name, "my brother", "the waiter"). Quoted words and the action don't count.
+ * The words as written, or null.
+ */
+export function misgendersThey(text: string, self: string, them: string, before: readonly string[] = []): string | null {
+  const spoken = text.replace(/"[^"]*"|“[^”]*”|‘[^’]*’|\*[^*]*\*|\([^)]*\)/g, " ");
+  const noun = CALLED_A.exec(spoken) ?? YOU_APPOSITIVE.exec(spoken) ?? VOCATIVE.exec(spoken);
+  if (noun) return noun[0].replace(/^[\s,—–!?.…]+/, "").trim();
+  const m = GENDERED_PRONOUN.exec(spoken);
+  if (!m) return null;
+  const names = [them, self, ...them.split(/\s+/), ...self.split(/\s+/)];
+  if ([spoken, ...before.slice(-2)].some((t) => SOMEONE_ELSE.test(t) || otherNamesIn(t, names))) return null;
+  return m[0];
+}
+
 /** A romantic ask to meet again: out of place on a date that closes as friends (2.8.0). */
 const ASKS_FOR_A_DATE = /\b(?:second date|another date|a real date|date (?:you |me )?again|go out again|go out with me|when can i see you|kiss (?:you|me))\b/i;
 /** Any plan to meet again: out of place on a date that ends badly (2.8.0). */
@@ -412,7 +457,13 @@ export function lineIssues(
   const selfQuote = [...ngrams(contentWords(text, 3), 2)].some((g) => privateGrams.has(g));
 
   const pron = (ctx.pronouns?.[o] ?? other.pronouns ?? "").toLowerCase();
-  const misgendered = (pron.startsWith("she") && MASCULINE.test(text)) || (pron.startsWith("he") && FEMININE.test(text));
+  // #2691: a they/them partner gets the narrower check (only words aimed at them), and not at a shared table, where a line
+  // can be said to the other couple.
+  const neutral = /^(?:they|xe|ze|zie|ey|fae)\b/.test(pron) && !self.table;
+  const misgendered =
+    (pron.startsWith("she") && MASCULINE.test(text)) ||
+    (pron.startsWith("he") && FEMININE.test(text)) ||
+    (neutral && misgendersThey(text, self.name, other.name, before.slice(-2).map((t) => t.dialogue)) !== null);
 
   const mine = before.filter((t) => t.side === line.side);
   const opener = lineTokens.slice(0, 2).join(" ");
