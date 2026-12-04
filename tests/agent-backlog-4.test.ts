@@ -841,11 +841,13 @@ describe("the 2026-10-21 runs (#517, #519, #520, #529, #534, #535, #536, #537)",
     expect(Date.now() - started).toBeGreaterThanOrEqual(900);
     expect(waited).toMatchObject({ new_since: [], returned_because: "timeout" });
     expect(waited.waited_seconds).toBeGreaterThanOrEqual(1);
-    // An older since returns at once, and the reply says so instead of looking like a broken wait.
+    // An older since whose only item the first call already returned (#2688: an easy busy loop when it came back at once)
+    // waits for something new, then returns it marked, and says which cursor to pass.
     const stale = (await call("my_status", { since: new Date(Date.now() - 3_600_000).toISOString(), wait_seconds: 1 }, ctx)).structuredContent;
-    expect(stale.returned_because).toBe("new"); // 2.4.1: new | timeout | unread_at_start; since_note says it was already there
-    expect(stale.since_note).toMatch(/already newer than since/);
+    expect(stale.returned_because).toBe("timeout"); // 2.4.1: new | timeout | unread_at_start
+    expect(stale.already_returned_note).toMatch(/it waited for something new first/);
     expect(stale.new_since).toHaveLength(1);
+    expect(stale.new_since[0].already_returned).toBe(true);
   });
 
   it("the budget block says tokens are the topped-up pack, apart from the free dates (#539)", async () => {
