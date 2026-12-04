@@ -4,7 +4,7 @@ import { endingScore } from "@/lib/engine";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { HOUSE_KITS } from "@/lib/house-kits";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { profileTwinSignals, type SheetDraft } from "@/lib/originality";
+import { profileTwin, profileTwinSignals, type SheetDraft } from "@/lib/originality";
 import { movePlace, planPlace } from "@/lib/places";
 import { endingNumbers, scoreDigits } from "@/lib/why";
 import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
@@ -100,8 +100,9 @@ describe("#2554: same-model twins that share a voice tic, an age and a dealbreak
     }));
     const flagged: string[] = [];
     for (let i = 0; i < house.length; i++) for (let j = i + 1; j < house.length; j++) {
-      const tells = profileTwinSignals(house[i], house[j]);
-      if (tells.length >= 3) flagged.push(`${house[i].name} × ${house[j].name}: ${tells.join(", ")}`);
+      // #2603: by profileTwin's points (a want opened the same way counts two).
+      const r = profileTwin(house[i], house[j]);
+      if (r.twin) flagged.push(`${house[i].name} × ${house[j].name}: ${r.tells.join(", ")}`);
     }
     expect(flagged).toEqual([]);
   });
