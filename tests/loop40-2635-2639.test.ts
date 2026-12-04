@@ -229,7 +229,7 @@ describe("#2640: house-run bot texts", () => {
     expect(lines).toEqual(["The O burns out first, always."]);
     expect(await ownDateLines(agent, [{ from: "them", text: "hi" }], "Odile Brannock")).toEqual([]);
 
-    const me = { sheet: { name: "Odile Brannock", age: 34, bio: "Fixes neon signs.", traits: ["dry"], want: "someone curious", voice: "dry" } };
+    const me = { sheet: { name: "Odile Brannock", age: 34, bio: "Fixes neon signs.", traits: ["dry"], want: "someone curious", voice: "dry" }, lines: [], texts: [] };
     const system = replyMessages({ kind: "text", me, partner: { name: "Wren Halloway", pronouns: "they/them" }, history: [{ name: "Wren Halloway", text: "Which letter goes first?" }], extra: { dateLines: lines } })[0].content;
     expect(system).toContain("On your last date with Wren, you told them: The O burns out first, always. Those are facts about you now: what you text agrees with them.");
     // Context, never a list of lines to dodge (#1854).
