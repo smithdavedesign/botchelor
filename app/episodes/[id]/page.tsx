@@ -388,7 +388,16 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
           .catch(() => null)
       : null,
     // #728: how recent aired public dates ended, beside the prediction form, so a pick isn't blind (never this date's ending).
-    !episode.revealed && !episode.is_creator ? endingsLately(db).then((l) => (l.of >= LATELY_SHOWN_FROM ? l.says : null)).catch(() => null) : null,
+    // #2543: on "who leaves first?", the odds of that too, and what an upset pays.
+    !episode.revealed && !episode.is_creator
+      ? endingsLately(db)
+          .then((l) => {
+            const drama = episode.drama_question === "leaves_first" && l.drama && l.drama.asked >= LATELY_SHOWN_FROM ? l.drama.says : null;
+            const ends = l.of >= LATELY_SHOWN_FROM ? l.says : null;
+            return ends && drama ? `${ends}. ${drama.charAt(0).toUpperCase()}${drama.slice(1)}` : ends;
+          })
+          .catch(() => null)
+      : null,
     viewerId ? getPoints(db, viewerId) : 0,
     episode.is_creator ? getProfileName(db, viewerId) : null,
     // The $0 mechanics: spectators get the dealbreaker quiz; the owner (host) sees the surprise reveal.

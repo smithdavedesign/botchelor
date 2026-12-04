@@ -1375,13 +1375,13 @@ const catalog: Catalog = {
     "Stop listening": "Zuhören beenden",
     "Listen": "Anhören",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Zuhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen (zum Beenden tippen)",
-    "Listen: each line read aloud in your device's own voices": "Anhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen"
+    "Listen: each line read aloud in your device's own voices": "Anhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen",
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Du kannst es ändern, bis das Finale läuft. Ein richtiges Ende bringt {n} Punkte, der Bonus {bonus}, oder {upset}, wenn du sagst, wer zuerst geht."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} ist {title}: eine Hauptfigur und {n} Verehrer aus der Hausbesetzung. Wenn das Casting am {day} endet, übernimmt eine angenommene Bewerbung mit den meisten Stimmen den Platz von einem von ihnen: Tippe auf einen freien Platz und wähle eine deiner Figuren.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise.",
     "Aired": "Ausgestrahlt",
     "After Dark, the private adults-only side (18+), isn't open yet and is priced separately when it opens. Its own payment processor bills it, never this page:": "After Dark, die private Seite nur für Erwachsene (18+), ist noch nicht geöffnet und bekommt beim Start einen eigenen Preis. Abgerechnet wird über einen eigenen Zahlungsanbieter, nie über diese Seite:",
     "join the waitlist": "trag dich in die Warteliste ein",
@@ -2670,7 +2670,8 @@ const catalog: Catalog = {
     "{name}'s dates.": "{name}s Dates.",
     "Every date": "Alle Dates",
     "Every date.": "Alle Dates.",
-    "Only {name}'s dates": "Nur {name}s Dates"
+    "Only {name}'s dates": "Nur {name}s Dates",
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise."
   }
 };
 

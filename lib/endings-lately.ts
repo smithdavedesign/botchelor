@@ -5,7 +5,7 @@
  * ending. Cheap: one grouped count over the last LATELY_OF aired public dates, kept for LATELY_TTL_MS per database.
  */
 import type { Db } from "./db";
-import { ENDINGS, type Ending } from "./rules";
+import { ENDINGS, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK, type Ending } from "./rules";
 
 export const LATELY_OF = 100;
 export const LATELY_TTL_MS = 5 * 60_000;
@@ -22,7 +22,34 @@ export type EndingsLately = Record<Ending, number> & {
   shares: Record<Ending, number>;
   /** The mix in a line, e.g. "lately: 45% second date, 30% friends, 25% disaster (the last 100 aired public dates)". */
   says: string;
+  /** #2543: how "who leaves first?" went on the same dates, so a drama pick isn't blind either. */
+  drama?: DramaLately;
 };
+
+/** #2543 (David 2026-12-04: "show the odds, pay more for upsets"): the "who leaves first?" split lately. */
+export type DramaLately = {
+  /** Aired public dates that asked "who leaves first?". */
+  asked: number;
+  /** How many of them ended with the two leaving together. */
+  together: number;
+  /** together as a whole percent of asked. */
+  together_share: number;
+  says: string;
+};
+
+/** The "who leaves first?" split in words, from counts (pure). */
+export function dramaLatelyFrom(asked: number, together: number): DramaLately {
+  const together_share = asked ? Math.round((together / asked) * 100) : 0;
+  const pays = `a right "they leave together" earns ${POINTS_PER_DRAMA_PICK}, naming who leaves first earns ${POINTS_PER_UPSET_DRAMA_PICK}`;
+  return {
+    asked,
+    together,
+    together_share,
+    says: asked
+      ? `who leaves first: they left together on ${together_share}% of the last ${asked} aired public dates that asked it, so ${pays}`
+      : `who leaves first: no public date that asked it has aired yet; ${pays}`,
+  };
+}
 
 const WORDS: Record<Ending, string> = { second_date: "second date", friends: "friends", disaster: "disaster" };
 
@@ -52,7 +79,19 @@ export async function endingsLately(db: Db, now: number = Date.now()): Promise<E
       [LATELY_OF],
     )
   ).rows;
-  const value = latelyFrom(Object.fromEntries(ENDINGS.map((e) => [e, rows.find((r) => r.ending === e)?.k ?? 0])) as Record<Ending, number>);
+  const drama = (
+    await db.query<{ asked: number; together: number }>(
+      `select count(*)::int as asked, count(*) filter (where drama_answer = 'neither')::int as together
+         from (select drama_answer from episodes
+                where revealed_at is not null and visibility = 'public' and drama_question = 'leaves_first' and drama_answer is not null
+                order by revealed_at desc limit $1) x`,
+      [LATELY_OF],
+    )
+  ).rows[0];
+  const value = {
+    ...latelyFrom(Object.fromEntries(ENDINGS.map((e) => [e, rows.find((r) => r.ending === e)?.k ?? 0])) as Record<Ending, number>),
+    drama: dramaLatelyFrom(drama?.asked ?? 0, drama?.together ?? 0),
+  };
   cache.set(db, { at: now, value });
   return value;
 }

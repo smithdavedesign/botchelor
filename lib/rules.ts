@@ -85,13 +85,33 @@ export function pointsFor(pick: Ending, ending: Ending): number {
   return pick === ending ? POINTS_PER_CORRECT_PICK : 0;
 }
 
+/**
+ * #2543 (David 2026-12-04: "show the odds, pay more for upsets"): on "who leaves first?" they leave together on most
+ * dates, so a right "neither" is the safe call and naming who leaves first is the upset. A right upset pays
+ * UPSET_DRAMA_MULTIPLIER times the drama pick. "Who was turned down?" always names one of the two, so it has no upset.
+ */
+export const UPSET_DRAMA_MULTIPLIER = 3;
+export const POINTS_PER_UPSET_DRAMA_PICK = POINTS_PER_DRAMA_PICK * UPSET_DRAMA_MULTIPLIER;
+
+/** Whether this answer to this question is the upset (pure). */
+export function isUpsetAnswer(question: DramaQuestion | string | null | undefined, answer: DramaAnswer | string | null | undefined): boolean {
+  return question === "leaves_first" && (answer === "a" || answer === "b");
+}
+
+/** What a drama pick scored (pure): 0 when wrong, the upset's points when it named who leaves first, else the bonus. */
+export function dramaPickPoints(
+  pick: DramaAnswer | string | null | undefined,
+  episode: { drama_question?: DramaQuestion | string | null; drama_answer: DramaAnswer | string | null },
+): number {
+  if (!pick || pick !== episode.drama_answer) return 0;
+  return isUpsetAnswer(episode.drama_question, episode.drama_answer) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK;
+}
+
 export function predictionPoints(
   prediction: { pick: Ending; drama_pick: DramaAnswer | null },
-  episode: { ending: Ending; drama_answer: DramaAnswer | null },
+  episode: { ending: Ending; drama_question?: DramaQuestion | null; drama_answer: DramaAnswer | null },
 ): number {
-  const drama =
-    prediction.drama_pick !== null && prediction.drama_pick === episode.drama_answer ? POINTS_PER_DRAMA_PICK : 0;
-  return pointsFor(prediction.pick, episode.ending) + drama;
+  return pointsFor(prediction.pick, episode.ending) + dramaPickPoints(prediction.drama_pick, episode);
 }
 
 /**

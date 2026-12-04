@@ -133,7 +133,7 @@ import { createLinkCode, isLinked } from "../agent-links";
 import { hasAccount, isWebIdentity } from "../auth";
 import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, type FormatId } from "../formats";
 import { compatibility, loadTraitStats, MIN_EVIDENCE } from "../compatibility";
-import { AGENDA_IDS, AUTONOMY_LEVELS, dateNumberOf, DATE_VISIBILITIES, DRAMA_ANSWERS, DRAMA_QUESTION_LABELS, endingLabel, ENDING_LABELS, ENDINGS, FREE_EPISODES_PER_SEASON, WRITE_TIME, GAME_BUDGETS, STRATEGIES, POINTS_PER_ARC, POINTS_PER_CORRECT_PICK, POINTS_PER_DARE, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_RATING_RECEIVED, PRONOUNS, RATING_CATEGORY_IDS, SLIDING_DOOR_CHANGES, SLIDING_DOOR_IDS, type RatingCategory, WISH_NO_AT, WISH_YES_AT, writingEta } from "../rules";
+import { AGENDA_IDS, AUTONOMY_LEVELS, dateNumberOf, DATE_VISIBILITIES, DRAMA_ANSWERS, DRAMA_QUESTION_LABELS, endingLabel, ENDING_LABELS, ENDINGS, FREE_EPISODES_PER_SEASON, WRITE_TIME, GAME_BUDGETS, STRATEGIES, POINTS_PER_ARC, POINTS_PER_CORRECT_PICK, POINTS_PER_DARE, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK, dramaPickPoints, isUpsetAnswer, POINTS_PER_RATING_RECEIVED, PRONOUNS, RATING_CATEGORY_IDS, SLIDING_DOOR_CHANGES, SLIDING_DOOR_IDS, type RatingCategory, WISH_NO_AT, WISH_YES_AT, writingEta } from "../rules";
 import { AUDIENCES } from "../audience";
 import { type DecidedStyle, type PartnerStyle, PARTNER_STYLES, REOPEN_FIELDS, takenMessage } from "../partners-shared";
 import { TALK_LEVELS } from "../talk";
@@ -3977,12 +3977,12 @@ async function headsUpNotices(db: Db, agentId: string): Promise<Record<string, u
  * pick, and a dealbreaker guess, once it airs). points_from adds them up by source.
  */
 async function pointsLedger(db: Db, userId: string, limit: number): Promise<Record<string, unknown>[]> {
-  type Pick = { episode_id: string; a: string; b: string; pick: string; drama_pick: string | null; ending: string; drama_answer: string | null; at: string; is_public: boolean };
+  type Pick = { episode_id: string; a: string; b: string; pick: string; drama_pick: string | null; ending: string; drama_question: string | null; drama_answer: string | null; at: string; is_public: boolean };
   type Guess = { episode_id: string; a: string; b: string; pick: string; right: boolean; at: string; is_public: boolean };
   const [picks, guesses] = await Promise.all([
     db
       .query<Pick>(
-        `select p.episode_id, ca.name as a, cb.name as b, p.pick, p.drama_pick, e.ending, e.drama_answer, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public
+        `select p.episode_id, ca.name as a, cb.name as b, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public
            from predictions p join episodes e on e.id = p.episode_id
            join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
           where p.user_id = $1 and e.revealed_at is not null order by e.revealed_at desc limit $2`,
@@ -4006,7 +4006,7 @@ async function pointsLedger(db: Db, userId: string, limit: number): Promise<Reco
     ...picks.map((p) => {
       const right = p.pick === p.ending;
       const drama = p.drama_pick ? { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } : null;
-      const points = p.is_public ? (right ? POINTS_PER_CORRECT_PICK : 0) + (drama?.right ? POINTS_PER_DRAMA_PICK : 0) : 0;
+      const points = p.is_public ? (right ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0;
       return { episode_id: p.episode_id, date: `${p.a} × ${p.b}`, aired_at: p.at, kind: "prediction", you_said: p.pick, it_was: p.ending, right, ...(drama ? { drama } : {}), points, ...noPoints(p) };
     }),
     // The dealbreaker itself stays private to its owner: right or wrong is enough.
@@ -6422,7 +6422,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(you
             ? {
                 you: you.points > 0 ? { points_this_season: you.points, place: you.place, players: you.players } : { points_this_season: 0, players: you.players },
-                points_note: `One season score, the season pool: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick, once it airs (browse_episodes with open: true), plus arcs, dealbreaker guesses, dares and your backing settled this season. The board with names is revealed when the season closes.`,
+                points_note: `One season score, the season pool: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick (${POINTS_PER_UPSET_DRAMA_PICK} for naming who leaves first), once it airs (browse_episodes with open: true), plus arcs, dealbreaker guesses, dares and your backing settled this season. The board with names is revealed when the season closes.`,
               }
             : {}),
           leaderboard: Object.fromEntries(board),
@@ -6900,8 +6900,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #1191: the last hour, and the last 10 minutes (live_now), the window swipe_deck's only: live_agents uses.
         otherAgentsOn(db, who.id).catch(() => ({ n: 0, live: 0 })),
         db
-          .query<{ episode_id: string; pick: string; ending: string | null; revealed: boolean; a: string; b: string; drama_pick: string | null; drama_answer: string | null; is_public: boolean }>(
-            `select p.episode_id, p.pick, e.ending, e.revealed_at is not null as revealed, ca.name as a, cb.name as b, p.drama_pick, e.drama_answer, e.visibility = 'public' as is_public
+          .query<{ episode_id: string; pick: string; ending: string | null; revealed: boolean; a: string; b: string; drama_pick: string | null; drama_question: string | null; drama_answer: string | null; is_public: boolean }>(
+            `select p.episode_id, p.pick, e.ending, e.revealed_at is not null as revealed, ca.name as a, cb.name as b, p.drama_pick, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public
                from predictions p join episodes e on e.id = p.episode_id
                join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
               where p.user_id = $1 order by p.updated_at desc limit $2`,
@@ -6944,7 +6944,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const resolved = picks.filter((p) => p.revealed && p.ending);
       // 2.4.2: a pick scores as getPointsBreakdown counts it: when the date airs, on a public date, drama pick included.
       const pending = picks.filter((p) => !p.revealed && p.is_public);
-      const worth = (p: { drama_pick: string | null }) => POINTS_PER_CORRECT_PICK + (p.drama_pick ? POINTS_PER_DRAMA_PICK : 0);
+      const worth = (p: { drama_pick: string | null; drama_question?: string | null }) =>
+        POINTS_PER_CORRECT_PICK + (p.drama_pick ? (isUpsetAnswer(p.drama_question, p.drama_pick) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK) : 0);
       const allPicks = include.has("predictions");
       const pendingShown = pending.slice(0, allPicks ? 50 : 10);
       const pendingAir = await airTimings(db, pendingShown.map((p) => p.episode_id)).catch(() => new Map<string, AirTiming>());
@@ -6968,7 +6969,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               right: p.pick === p.ending,
               // #621: the drama pick's own result, so a 5-point bonus isn't a mystery either.
               ...(p.drama_pick ? { drama: { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } } : {}),
-              points: p.is_public ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + (p.drama_pick && p.drama_pick === p.drama_answer ? POINTS_PER_DRAMA_PICK : 0) : 0,
+              points: p.is_public ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
             })),
             note: `${POINTS_NOTE} points_waiting is the most your open picks can still earn; points_ledger says what each aired pick scored. include: ["predictions"] lists every pick.`,
           }
@@ -9171,7 +9172,20 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           prediction: r.data,
           ...(timing ?? {}),
           points_if_right: POINTS_PER_CORRECT_PICK,
-          ...(typeof args.drama_pick === "string" ? { drama_points_if_right: POINTS_PER_DRAMA_PICK } : {}),
+          ...(typeof args.drama_pick === "string"
+            ? {
+                // #2543: naming who leaves first is the upset, and pays more than "they leave together".
+                drama_points_if_right: isUpsetAnswer(
+                  await db
+                    .query<{ q: string | null }>(`select drama_question as q from episodes where id::text = $1`, [String(args.episode_id ?? "")])
+                    .then((x) => x.rows[0]?.q ?? null)
+                    .catch(soft("predict: drama question", null)),
+                  args.drama_pick,
+                )
+                  ? POINTS_PER_UPSET_DRAMA_PICK
+                  : POINTS_PER_DRAMA_PICK,
+              }
+            : {}),
           note: `${POINTS_NOTE} This one airs${when || " on its own"}: my_status lists the pick under predictions.pending until then, and you'll hear what it scored when it airs (a notification: my_status's new_since, and it wakes a wait). You can change your pick until it airs.`,
           ...picksFor(context),
           ...(await (async () => {

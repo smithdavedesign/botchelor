@@ -23,6 +23,7 @@ import {
   POINTS_PER_CORRECT_PICK,
   POINTS_PER_DEALBREAKER_PICK,
   POINTS_PER_DRAMA_PICK,
+  UPSET_DRAMA_MULTIPLIER,
   POINTS_PER_MATCHMAKER,
   POINTS_PER_ARC,
   POINTS_PER_BACKING,
@@ -1144,8 +1145,13 @@ export async function listMyEpisodes(db: Db, userId: string, limit = FEED_LIMIT)
  * predictionPoints(). Only placeholder names are spliced in, never values.
  */
 export function predictionPointsSql(pickPoints: `$${number}`, dramaPoints: `$${number}`): string {
+  // #2543: a right upset (naming who leaves first) pays UPSET_DRAMA_MULTIPLIER times the drama pick (dramaPickPoints).
+  // The multiplier is a code constant, checked to be a whole number, not a value from a caller.
+  const times = Number.isInteger(UPSET_DRAMA_MULTIPLIER) ? UPSET_DRAMA_MULTIPLIER : 1;
   return `(case when p.pick = e.ending then ${pickPoints}::int else 0 end
-         + case when p.drama_pick = e.drama_answer then ${dramaPoints}::int else 0 end)`;
+         + case when p.drama_pick = e.drama_answer
+                then ${dramaPoints}::int * (case when e.drama_question = 'leaves_first' and e.drama_answer in ('a', 'b') then ${times} else 1 end)
+                else 0 end)`;
 }
 
 /**
