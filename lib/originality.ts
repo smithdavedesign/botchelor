@@ -300,7 +300,8 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
  * #2528 (the 2026-12-03-1507 run: two agents' characters, minutes apart, on one model: both "secretly sentimental", both
  * "Clipped" voices, both a "1974" detail, one restoring pinball machines and one appraising harpsichords): the small tells
  * a model repeats when it makes the same character twice, which the story-term overlap misses when the nouns differ. Any
- * PROFILE_TWIN_SIGNALS of them: the same multi-word trait, the same first word of the voice, the same year, the same age.
+ * PROFILE_TWIN_SIGNALS of them: the same multi-word trait, the same first word of the voice, the same year, the same age
+ * (#2603: a strong shared phrase counts two, profileTwin).
  */
 const PROFILE_TWIN_SIGNALS = 3;
 const sheetText = (x: SheetDraft): string => {
@@ -317,22 +318,115 @@ const TWIN_STOP = new Set(
 );
 const twinWords = (text: string): string[] => text.toLowerCase().match(/[a-z']+/g) ?? [];
 /**
- * #2554 (the 2026-12-03-1828 run: a lighthouse-lens restorer and a jukebox inspector both "rate things out of ten"): the
- * three-word phrases a sheet's voice, bio, quirk and profile answers share with the other's, with at least two words
- * that aren't plain ones ("out of ten", not "a lot of").
+ * #2603 (the 2026-12-04-0031 run: a barometer restorer's "someone who'll sit through a thunderstorm" and a tower-clock
+ * repairer's "Someone who will sit through a whole hour"): words that only frame a want or a line ("someone who will",
+ * "people who make"), never what makes a phrase someone's own.
  */
-function sharedPhrase(a: SheetDraft, b: SheetDraft): string | null {
-  const grams = (x: SheetDraft): Set<string> => {
-    const w = twinWords(sheetText(x));
-    const out = new Set<string>();
-    for (let i = 0; i + 2 < w.length; i++) {
-      const g = w.slice(i, i + 3);
-      if (g.filter((x) => !TWIN_STOP.has(x)).length >= 2) out.add(g.join(" "));
+const FRAME_WORDS = new Set(
+  "someone somebody anyone anybody everyone person people who whom what when where which will would can could should shall must might may make makes made get gets got let lets want wants like likes love loves know knows need needs really always never ever still also even than then there here one ones".split(" "),
+);
+/** #2603: contractions spelled out, so "who'll" and "who will" read as the same words. */
+const spelledOut = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/\bcan't\b/g, "can not")
+    .replace(/n't\b/g, " not")
+    .replace(/'ll\b/g, " will")
+    .replace(/'re\b/g, " are")
+    .replace(/'ve\b/g, " have")
+    .replace(/'d\b/g, " would")
+    .replace(/\bi'm\b/g, "i am");
+/** Text split at punctuation into pieces, each as its words (contractions spelled out). */
+const pieces = (texts: readonly unknown[]): string[][] =>
+  texts
+    .filter((s): s is string => typeof s === "string" && Boolean(s.trim()))
+    .flatMap((s) => spelledOut(s).split(/[.!?;:,()"“”\n]+/))
+    .map((s) => (s.match(/[a-z']+/g) ?? []).map((w) => w.replace(/'s$/, "")))
+    .filter((w) => w.length >= 3);
+/**
+ * Each sheet's pieces and three-word phrases, read once while its words stay the same: a check holds one sheet against
+ * hundreds. Keyed by the sheet, and checked against its words, so a sheet edited in place is read again.
+ */
+const phrasesOf = new WeakMap<SheetDraft, { text: string; segments: string[][]; grams: Set<string> }>();
+function sheetPhrases(x: SheetDraft): { segments: string[][]; grams: Set<string> } {
+  const e = (x.extras ?? {}) as Record<string, unknown>;
+  const prompts = Array.isArray(e.prompts) ? (e.prompts as { answer?: unknown }[]).map((p) => p?.answer) : [];
+  const texts = [x.bio, x.want, x.voice, e.occupation, e.quirk, ...prompts];
+  const text = texts.map((t) => (typeof t === "string" ? t : "")).join("\u0000");
+  const got = phrasesOf.get(x);
+  if (got?.text === text) return got;
+  const segments = pieces(texts);
+  const grams = new Set<string>();
+  for (const w of segments) for (let i = 0; i + 2 < w.length; i++) if (ownWords(w.slice(i, i + 3)) >= 2) grams.add(w.slice(i, i + 3).join(" "));
+  phrasesOf.set(x, { text, segments, grams });
+  return { segments, grams };
+}
+/** The pieces of a sheet a phrase is read from: sheetText's fields. */
+const phraseSegments = (x: SheetDraft): string[][] => sheetPhrases(x).segments;
+/** A sheet's three-word phrases with two words of its own. */
+const gramsOf = (x: SheetDraft): Set<string> => sheetPhrases(x).grams;
+/** A phrase's words that make it someone's own: not plain ones (TWIN_STOP) and not a want's frame (FRAME_WORDS). */
+const ownWords = (words: readonly string[]): number => words.filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w)).length;
+/** The longest run of words two sets of pieces share, three words at least and two of them its own; null when none. */
+function longestRun(mine: readonly string[][], theirs: readonly string[][]): string[] | null {
+  let best: string[] | null = null;
+  for (const x of mine) {
+    for (const y of theirs) {
+      // Longest common runs by word (a rolling row of run lengths), each read where it ends.
+      const run = new Array<number>(y.length + 1).fill(0);
+      for (let i = 1; i <= x.length; i++) {
+        let prev = 0;
+        for (let j = 1; j <= y.length; j++) {
+          const keep = run[j];
+          run[j] = x[i - 1] === y[j - 1] ? prev + 1 : 0;
+          prev = keep;
+          const n = run[j];
+          if (n >= 3 && (!best || n > best.length) && (i === x.length || j === y.length || x[i] !== y[j])) {
+            const words = x.slice(i - n, i);
+            if (ownWords(words) >= 2) best = words;
+          }
+        }
+      }
     }
-    return out;
-  };
-  const theirs = grams(b);
-  return [...grams(a)].find((g) => theirs.has(g)) ?? null;
+  }
+  return best;
+}
+/** #2603: two wants that open with the same words, this many (two of them their own), are a strong tell, worth two. */
+export const STRONG_WANT_WORDS = 4;
+/** A want's opening words, to its first punctuation, without a "Wants:" label in front. */
+const wantOpening = (x: SheetDraft): string[] => {
+  const [first, second] = pieces([x.want]);
+  return (first?.length === 1 && /^wants?$/.test(first[0]) ? second : first) ?? [];
+};
+/** The words two wants open with, together; null when that's under STRONG_WANT_WORDS or under two of their own. */
+function sameWantOpening(a: SheetDraft, b: SheetDraft): string[] | null {
+  const x = wantOpening(a);
+  const y = wantOpening(b);
+  let n = 0;
+  while (n < x.length && n < y.length && x[n] === y[n]) n++;
+  const words = x.slice(0, n);
+  return n >= STRONG_WANT_WORDS && ownWords(words) >= 2 ? words : null;
+}
+/**
+ * #2554 (the 2026-12-03-1828 run: a lighthouse-lens restorer and a jukebox inspector both "rate things out of ten"): the
+ * longest run of words a sheet's voice, bio, want, quirk and profile answers share with the other's, three words at least
+ * and two of them its own ("out of ten", not "a lot of" or "someone who will"). #2603 (the 2026-12-04-0031 run:
+ * "someone who'll sit through a thunderstorm" and "Someone who will sit through a whole hour"): contractions spelled out
+ * first, and two wants that open the same way for STRONG_WANT_WORDS words or more are strong. A want is the one line an
+ * agent writes about who the character is looking for, and a model making the same character twice opens it the same
+ * way; the same few words anywhere else ("a flask of tea", "laughs at her own") are a model's habit across many
+ * characters, so they stay one tell. Held against the show's 700 newest public characters (2026-12-04), the rule flags six
+ * more pairs, each two wants opening alike beside a second tell, and no house pair (tests/loop40-2601-2603.test.ts).
+ */
+function sharedPhrase(a: SheetDraft, b: SheetDraft): { phrase: string; strong: boolean } | null {
+  const opening = sameWantOpening(a, b);
+  // The longest run is read only past a shared three words of their own (most pairs share none).
+  const theirs = gramsOf(b);
+  const any = !opening && [...gramsOf(a)].some((g) => theirs.has(g));
+  const best = opening ?? (any ? longestRun(phraseSegments(a), phraseSegments(b)) : null);
+  return best ? { phrase: best.join(" "), strong: Boolean(opening) } : null;
 }
 /** #2554: the same "at nineteen" (or "at 19") event: an age something happened at, in words or digits. */
 const AGE_WORDS = "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty";
@@ -354,6 +448,10 @@ function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
 }
 
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
+  return twinTells(a, b).tells;
+}
+
+function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boolean } {
   const out: string[] = [];
   const phrase = sharedTraits(a, b).find((t) => t.includes(" "));
   if (phrase) out.push(`"${phrase}"`);
@@ -365,12 +463,24 @@ export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   const age = ageOf(a);
   if (age && age === ageOf(b)) out.push(`age ${age}`);
   const phrase3 = sharedPhrase(a, b);
-  if (phrase3) out.push(`"${phrase3}"`);
+  if (phrase3) out.push(`"${phrase3.phrase}"`);
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);
   if (sameDealbreaker(a, b)) out.push("a near-identical dealbreaker");
-  return out;
+  return { tells: out, strong: phrase3?.strong === true };
+}
+
+/**
+ * #2603: whether two sheets read like one model's same character twice: profileTwinSignals' tells, each worth one, and a
+ * strong shared phrase (sharedPhrase: two wants that open with the same STRONG_WANT_WORDS words or more) worth two; PROFILE_TWIN_SIGNALS points
+ * flag it. So the same multi-word trait and the same whole want frame are a twin ("secretly sentimental" and "someone
+ * who will sit through a"), where the trait and three words in common are still two.
+ */
+export function profileTwin(a: SheetDraft, b: SheetDraft): { tells: string[]; points: number; twin: boolean } {
+  const { tells, strong } = twinTells(a, b);
+  const points = tells.length + (strong ? 1 : 0);
+  return { tells, points, twin: points >= PROFILE_TWIN_SIGNALS };
 }
 
 const nameParts = (name: string | undefined) => (name ?? "").toLowerCase().replace(/[^a-z\s'-]/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -804,9 +914,9 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
   if (traits.length >= SAME_TEMPERAMENT_TRAITS && concept.count >= SAME_TEMPERAMENT_TERMS) {
     return { ...base, kind: "concept", why: `${other.name} has the same temperament (${traits.join(", ")}) and a similar story${both}.`, score: 0.8 + concept.score };
   }
-  const tells = profileTwinSignals(sheet, other);
-  if (tells.length >= PROFILE_TWIN_SIGNALS) {
-    return { ...base, kind: "concept", why: `${other.name} reads like the same character made twice (both: ${tells.join(", ")}).`, score: 0.7 + tells.length / 10 };
+  const { tells, points, twin } = profileTwin(sheet, other);
+  if (twin) {
+    return { ...base, kind: "concept", why: `${other.name} reads like the same character made twice (both: ${tells.join(", ")}).`, score: 0.7 + points / 10 };
   }
   const first = firstName(sheet.name);
   const sameFirst = first.length >= 3 && first === firstName(other.name);

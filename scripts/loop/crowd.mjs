@@ -422,6 +422,24 @@ export const answersMoveYes = (dialogue) => {
 const EMOTIONS = [["nervous", "curious", "amused"], ["intrigued", "warm", "playful"], ["fond", "wistful", "hopeful"]];
 const ACTIONS = ["leans in", "laughs", "turns the glass", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
 const INTEREST = { second_date: 0.78, friends: 0.52, disaster: 0.24 };
+// lib/rules.ts WISH_YES_AT / WISH_NO_AT: where an interest_signal reads as a yes or a no (tests hold the two together).
+const WISH_YES_AT = 0.65;
+const WISH_NO_AT = 0.35;
+
+/**
+ * #2613 (the 2026-12-04-0135 run: "I'll bring a thermos", then Just friends, the bot's own wish a no): the see_again
+ * the server will read for this bot's side. It sends none, so its interest across the last act stands in (lib/wishes.ts),
+ * and that interest is scriptedTurn's, centred on INTEREST[step.ending]: true, false, or null (no wish either way).
+ */
+export function botSeeAgain(step) {
+  const base = INTEREST[step?.ending] ?? 0.6;
+  return base >= WISH_YES_AT ? true : base <= WISH_NO_AT ? false : null;
+}
+
+/** #2613: a line that promises or plans another meeting ("next time", "I'll bring a thermos", "see you Saturday"). */
+const PROMISES =
+  /\b(?:next time|same time next|(?:do|try) (?:this|that|it) again|see you (?:again|soon|next|then|there|tomorrow|on|at|this|saturday|sunday|monday|tuesday|wednesday|thursday|friday)|(?:let'?s|we should|we could|shall we|we'll|we will) (?:meet|do|go|get|try|grab|have|come|see)|i'll (?:bring|come|be there|meet|pick you up|call|text|see you|save you|show you)|i will (?:bring|come|be there|meet|call|text|see you)|call me|text me|(?:another|a second) (?:date|night|evening|round)|(?:this|next) (?:weekend|week)|tomorrow|sometime|when can i see you|meet (?:me|you|up) (?:at|on|by|tomorrow|this|next|again))\b/i;
+export const promisesMeeting = (line) => PROMISES.test(String(line ?? "").replace(/[\u2018\u2019`]/g, "'"));
 
 /**
  * One scripted turn for a crowd character: a line it hasn't said on this date yet (`used`) nor anywhere else (`said`:
@@ -855,6 +873,11 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
       : kind === "turn" && extra.ending_label
         ? `Where the evening is heading: ${extra.ending_label}.`
         : "",
+    // #2613: the goodbye follows this side's own see_again (botSeeAgain), not only the heading.
+    kind === "turn" && extra.closing && extra.seeAgain === true ? `You'd like to see ${them} again: a plan to meet again is fine.` : "",
+    kind === "turn" && extra.closing && extra.seeAgain !== undefined && extra.seeAgain !== true
+      ? `You aren't asking to see ${them} again: say a warm goodbye, but make no plan or promise to meet again (no "next time", no "I'll bring", no day or place).`
+      : "",
     extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer.` : "",
     // #2534 (the 2026-12-03-1651 run: a meet-the-parents date's chaperone was only ever in the setting): the format, from
     // the step (show_format), so the lines can play it.
@@ -1109,8 +1132,10 @@ export function takesTheirOffer(line, theirs) {
 }
 
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false }) {
+export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
   if (words(line).length < 2) return "empty reply";
+  // #2613: a goodbye that plans another meeting, from a bot whose own see_again isn't a yes.
+  if (noPromise && promisesMeeting(line)) return "promised another meeting";
   if (firstDate && inventsSharedPast(line)) return "a shared past on a first date";
   if (switchesLanguage(line, { language, heard: history.filter((h) => h.name === partnerName).map((h) => h.text) })) return "switched language";
   if (/\b(as an ai|language model|i cannot help|i can't help)\b/i.test(line)) return "broke character";
@@ -1401,7 +1426,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1 });
+        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1412,6 +1437,8 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
         } else if (problem === "restated the partner's line") {
           // #2584: what to do instead, without quoting either line back.
           refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;
+        } else if (problem === "promised another meeting") {
+          refused = `${problem}: this is goodbye and you aren't asking to see ${firstName(partner.name) || "them"} again, so be warm but make no plan or promise to meet`;
         } else if (problem === "answered about itself") {
           refused = `${problem}: ${firstName(partner.name) || "they"} asked about something of theirs, so answer about theirs, not yours`;
         } else if (problem === "took the partner's offer") {
@@ -1572,6 +1599,8 @@ export async function playStep(agent, step, them) {
         act: step.act,
         ending_label: step.ending_label,
         closing: Number(step.turn) >= Number(step.of) - 2,
+        // #2613: this bot's own see_again, so its goodbye doesn't promise what its wish denies.
+        seeAgain: botSeeAgain(step),
         suggestion: Boolean(step.answer_their_suggestion),
         // #2534: a meet-the-parents or ex-returns date's format (the chaperone or the ex), from the step.
         ...(mem.format ? { format: mem.format } : {}),

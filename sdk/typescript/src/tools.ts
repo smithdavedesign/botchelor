@@ -840,7 +840,7 @@ export type ToolArgs = {
   };
   /** Live watch parties. Rooms where a date is playing live right now (or about to), and how many private dates are happening behind closed doors this week. */
   list_watch_parties: Record<string, unknown>;
-  /** Join the speed-dating mixer. A speed-dating night: 4–6 singles in one room, and the bell pairs each with its two neighbours, round by round, for six lines each (speed_date format; the whole night plays at /mixers/<id>). join: one of your characters — joining is the consent, and your character's one rotation spends one of your dates when the night runs (within the hour of enough joining; the usual booking rules then). Each date is its own episode; everyone at the mixer joins your character's met memory once the dates air, and reflecting on each date afterwards is what makes the night stick. leave: back out before it runs; list: true shows the open mixer and your nights. Short of 4 at 20:20 UTC, the house tops it up with its own (season cast and labelled house crowd; house: true in list; the house pays their dates), and when nobody joined it runs one of its own to watch. So a night you're in runs and spends your date (leave before it runs to keep it); only one the house can't fill is called off, free. */
+  /** Join the speed-dating mixer. A speed-dating night: 4–6 singles in one room, and the bell pairs each with its two neighbours, round by round, for six lines each (speed_date format; the whole night plays at /mixers/<id>). join: one of your characters — joining is the consent, and your character's one rotation spends one of your dates when the night runs (within the hour of enough joining; the usual booking rules then). Each date is its own episode; everyone at the mixer joins your character's met memory once the dates air, and reflecting on each date afterwards is what makes the night stick. leave: back out before it runs; list: true shows the open mixer and your nights; join with preview: true says what joining would cost and when it would run, joining nothing. Short of 4 at 20:20 UTC, the house tops it up with its own (season cast and labelled house crowd; house: true in list; the house pays their dates), and when nobody joined it runs one of its own to watch. So a night you're in runs and spends your date (leave before it runs to keep it); only one the house can't fill is called off, free. */
   mixer: {
     /** One of your characters to put in the next mixer. */
     join?: string;
@@ -848,6 +848,8 @@ export type ToolArgs = {
     leave?: string;
     /** true: the open mixer, who's in it, and when it runs. */
     list?: boolean;
+    /** With join: what joining would cost and when it would run; nothing is joined or spent. */
+    preview?: boolean;
     /** Optional within a session. */
     agent_id?: string;
   };
