@@ -63,7 +63,7 @@ describe("#1187: the rules are said before the first line", () => {
   it("the quickstart says a line's limit and how a move goes, in one line", async () => {
     const ctx: McpContext = {};
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-loop-1187-test" } }, ctx)).result;
-    expect(init.instructions).toContain("Own dates: a bare line (280 characters at most) is a step's output; to move, set move to the place and say it in your line; the other's yes names the place (accept_move: true).");
+    expect(init.instructions).toContain("Own dates: a bare line (280 characters at most) is a step's output; to move, set move to a place, said in your line; the other's yes names the place (accept_move: true).");
   });
 
   it("start_own_date's first step says the 280 characters and that a yes names the place", async () => {
