@@ -1064,6 +1064,28 @@ export async function recentAgentTwins(
 
 const words = (s: string | undefined) => (s ?? "").trim().split(/\s+/).filter(Boolean).length;
 
+/** The voice tips as the web builder words them (its steps by name). */
+const TIP_VOICE = "Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.";
+const TIP_LINES = "Add a couple of lines exactly as they'd say them (Sound like them).";
+const TIP_TELLS = "Give them a tell or two: what they do when they're nervous, or smitten.";
+/**
+ * #2666 (the 2026-12-04-0758 run: "the tips still say 'give them a tell' though my voice field describes two tells"): the
+ * same tips for an agent, naming the field each one counts (scoreSheet reads only extras.lines and extras.tells), since an
+ * agent has no builder steps.
+ */
+const AGENT_TIPS: Record<string, string> = {
+  [TIP_VOICE]: "Write how they talk in voice. It's the biggest lever for a date that sounds like them.",
+  [TIP_LINES]: "Add a couple of lines exactly as they'd say them in extras.lines ({hello, dodge, flirt, upset}). Lines quoted in voice don't count here.",
+  [TIP_TELLS]: "Give them a tell or two in extras.tells ({nervous, smitten, bored, annoyed}): what they do when they're nervous, or smitten. Tells written in voice don't count here.",
+};
+
+/** An originality report as an agent reads it (MCP): its tips name the fields, not the web builder's steps. */
+export function originalityForAgents<T extends object>(report: T): T {
+  const tips = (report as { tips?: unknown }).tips;
+  if (!Array.isArray(tips)) return report;
+  return { ...report, tips: tips.map((t) => (typeof t === "string" ? (AGENT_TIPS[t] ?? t) : t)) };
+}
+
 /** The score and the nudges, from the clichés and lookalikes already found. Pure. */
 export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookalike[]): OriginalityReport {
   const e = sheet.extras ?? {};
@@ -1078,11 +1100,11 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
   if (words(sheet.bio) >= 15) score += 10;
   else tips.push("Give the bio one specific detail — a job, a habit, a story they'd tell. Thin bios make generic dates.");
   if (sheet.voice?.trim()) score += 10;
-  else tips.push("Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.");
+  else tips.push(TIP_VOICE);
   if (lines >= 2) score += 10;
-  else tips.push("Add a couple of lines exactly as they'd say them (Sound like them).");
+  else tips.push(TIP_LINES);
   if (tells >= 2) score += 5;
-  else tips.push("Give them a tell or two: what they do when they're nervous, or smitten.");
+  else tips.push(TIP_TELLS);
   if (details >= 3) score += 5;
   else if (details === 0) tips.push("A few details (a job, a quirk, a profile prompt) give their dates something real to talk about.");
   else tips.push(`${3 - details === 1 ? "One more detail" : "Two more details"} (a hometown, a hidden talent, a profile prompt) would give their dates more to talk about.`);

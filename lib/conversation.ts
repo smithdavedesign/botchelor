@@ -47,6 +47,8 @@ import { claimsSoFar, feelingSoFar, FEELINGS, readInner, repeatsThought, trustSt
 import { slipped } from "./cast-secrets";
 import { bringable, broughtUp, storyPrompt } from "./story-state";
 import { escapeRegExp } from "./text";
+import { TIC_CAP, ticsIn } from "./adult/asides";
+import { saysCatchphrase } from "./adult/continuity";
 
 /** One line of the date. `side` is "a"/"b"; `act` indexes DATE_ACTS. emotion is flavour; interest, see Turn.interest. */
 export type Turn = {
@@ -652,7 +654,10 @@ export function critiqueTurn(
   if (issues.repeated_opener) notes.push(`you started the same way as an earlier line ("${issues.repeated_opener}…") — say it differently`);
   if (issues.repeated_action) notes.push(`"${issues.repeated_action}" has already happened tonight — do something different, or nothing ("action": "")`);
   if (issues.name_tic) notes.push(`you said ${shortName(them.name)}'s name last time too — people don't say it every line`);
-  if (issues.motif_fixation) notes.push(`you keep circling "${issues.motif_fixation}" — drop that image and either say something real about your own life or ask ${shortName(them.name)} a genuine question`);
+  // #2665: the tic guard below names a short interjection without quoting it, so the motif note doesn't quote it either.
+  const tic = dateTic(before, turn, characters[turn.side === "a" ? 0 : 1].extras?.catchphrase);
+  const ticWords = tic ? ticsIn(turn.dialogue).flatMap((t) => t.split(" ")) : [];
+  if (issues.motif_fixation && !ticWords.includes(issues.motif_fixation)) notes.push(`you keep circling "${issues.motif_fixation}" — drop that image and either say something real about your own life or ask ${shortName(them.name)} a genuine question`);
   if (issues.never_said) notes.push(`you'd never say "${issues.never_said}" — put it your own way`);
   if (issues.sample_echo) notes.push("that repeats one of your example lines or something you said on an earlier date, word for word — say something new in that same voice");
   if (issues.near_duplicate) notes.push(`you've already said something like "${issues.near_duplicate}" earlier in this date — move the conversation on with a new specific or question`);
@@ -662,7 +667,25 @@ export function critiqueTurn(
   if (issues.stalled_beat) notes.push(`"${issues.stalled_beat}" has been asked for twice already: either it happens on this line (do it, in the action or the words) or the conversation moves on`);
   if (issues.near_name) notes.push(`"${issues.near_name.said}" isn't anyone's name here — you mean ${issues.near_name.meant}: use the right name`);
   if (issues.stale_catchphrase) notes.push(`"${issues.stale_catchphrase}" is a word you lean on every date — retire it tonight and reach for something fresh`);
+  // #2665: the same short interjection, or the sheet's catchphrase, past TIC_CAP times a date. Never quoted (#1854: a
+  // phrase named in the prompt primes the copy); the line in front of the model shows which one it is.
+  if (tic === "catchphrase") notes.push("that's your catchphrase again, and you've already said it twice tonight — keep the voice, but say what you mean in new words");
+  else if (tic === "interjection") notes.push("the short word or two this line says on its own is one you've already said twice tonight — keep the voice, but put it a different way, or go straight to the point");
   return notes.length ? notes.join("; ") : null;
+}
+
+/**
+ * #2665 (the 2026-12-04-0758 run: "Noted." six times in twelve lines): whether this line says, past TIC_CAP times this
+ * date by its speaker, a short interjection (lib/adult/asides.ts ticsIn, After Dark's tic guard) or the sheet's catchphrase
+ * (lib/adult/continuity.ts saysCatchphrase). The main show's other repetition checks compare runs of two words or more,
+ * so a one-word "Noted." never tripped them.
+ */
+export function dateTic(before: readonly Turn[], turn: Turn, catchphrase?: string | null): "interjection" | "catchphrase" | null {
+  const mine = before.filter((t) => t.side === turn.side).map((t) => t.dialogue);
+  if (catchphrase && saysCatchphrase(turn.dialogue, catchphrase) && mine.filter((l) => saysCatchphrase(l, catchphrase)).length >= TIC_CAP) return "catchphrase";
+  const counts = new Map<string, number>();
+  for (const l of mine) for (const t of new Set(ticsIn(l))) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return ticsIn(turn.dialogue).some((t) => (counts.get(t) ?? 0) >= TIC_CAP) ? "interjection" : null;
 }
 
 /** What the show's loop needs to run a date that can move, and to finish inside one function run. */
