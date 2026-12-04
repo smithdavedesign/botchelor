@@ -24,7 +24,22 @@ const at = (box: Box, v: DateVariable) => Math.round(box[v]?.final ?? 50);
 const say = (box: Box, v: DateVariable) => `${v} ${at(box, v)}`;
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
-const signed = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}`;
+const signed = (n: number, digits = 1) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(digits)}`;
+/**
+ * #2552 (the 2026-12-03-1828 run: "+16.0 against an ordinary date … a second date +16.0" on a date that ended friends):
+ * the fewest decimals (one to three) at which the score never prints as a mark it missed or passed, nor on the wrong
+ * side of it.
+ */
+export function scoreDigits(rel: number, marks: readonly number[]): number {
+  const clear = (d: number) =>
+    marks.every((m) => {
+      if (rel === m) return true;
+      const r = Number(rel.toFixed(d));
+      const k = Number(m.toFixed(d));
+      return rel < m ? r < k : r > k;
+    });
+  return [1, 2, 3].find(clear) ?? 3;
+}
 
 /**
  * The arithmetic behind the ending (run 5: "chemistry 62 was a disaster and 68 was friends?"): how the date's strategy
@@ -38,11 +53,15 @@ export function endingNumbers(box: Box | null | undefined, sides: readonly SideO
   const finals = Object.fromEntries(DATE_VARIABLES.map((v) => [v, box[v]!.final])) as Record<DateVariable, number>;
   const s = endingScore(strategy, finals, dealbreakers, version ?? 1);
   const w = s.weights;
+  const digits = scoreDigits(s.rel, [s.friendsAt, s.secondDateAt]);
+  // #2552: a near miss says so in words too, so the arithmetic can't read as a tie.
+  const missed = [s.secondDateAt, s.friendsAt].find((m) => s.rel < m && m - s.rel < 0.1);
+  const short = missed === undefined ? "" : ` (just short of the ${signed(missed, digits)} ${missed === s.secondDateAt ? endingLabel("second_date", dateNumber).toLowerCase() : "friends"} needs)`;
   return (
     `By the numbers: a date played for ${STRATEGY_LABELS[strategy].toLowerCase()} counts chemistry ${pct(w.chemistry)}, attraction ` +
     `${pct(w.attraction)} and trust ${pct(w.trust)}, minus ${pct(w.awkwardness)} of awkwardness` +
     `${dealbreakers ? ` and ${dealbreakerPenalty(version)} for ${dealbreakers === 1 ? "the tripped dealbreaker" : "each tripped dealbreaker"}` : ""}. ` +
-    `This one came out ${signed(s.rel)} against an ordinary date: friends needs ${signed(s.friendsAt)}, ${endingLabel("second_date", dateNumber).toLowerCase()} ${signed(s.secondDateAt)}.`
+    `This one came out ${signed(s.rel, digits)} against an ordinary date: friends needs ${signed(s.friendsAt, digits)}, ${endingLabel("second_date", dateNumber).toLowerCase()} ${signed(s.secondDateAt, digits)}${short}.`
   );
 }
 
