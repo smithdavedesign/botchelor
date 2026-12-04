@@ -19,7 +19,7 @@ import { teaseAfterAir } from "./after-date-text";
 import { lifeTextAfterAir } from "./character-life";
 import { giftOnAir } from "./character-gifts";
 import type { Db } from "./db";
-import type { DramaAnswer, DramaQuestion, Ending } from "./rules";
+import type { DramaAnswer, DramaQuestion, Ending, Strategy } from "./rules";
 import { forgetEndingsLately } from "./endings-lately";
 import { updateCharacterMemory } from "./memory";
 import { afterAired } from "./story-state";
@@ -29,7 +29,9 @@ import { markResourceUpdated } from "./mcp-subscriptions";
 import { pairNames } from "./names";
 import { notify, notifyAll } from "./notifications";
 import { settleDareForEpisode } from "./dare-points";
-import { ENDING_DETAIL_LABELS, endingDetailOf, ENDING_LABELS, predictionPoints, REPORT_HIDE_THRESHOLD, WATCH_DECISION_INDEX, WATCH_PHASES, WRITE_TIME } from "./rules";
+import { DRAMA_QUESTION_LABELS, dramaAnswerLabel, dramaPickPoints, ENDING_DETAIL_LABELS, endingDetailOf, ENDING_LABELS, predictionPoints, REPORT_HIDE_THRESHOLD, WATCH_DECISION_INDEX, WATCH_PHASES, WRITE_TIME } from "./rules";
+import { dateNumberSql } from "./date-number";
+import { endingWhy } from "./why";
 import { SHOW_DATE_TEASE, isShowDate } from "./show-spoilers";
 
 /**
@@ -121,15 +123,23 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
   return { ending: revealed.ending, predictions: tally ?? { total: 0, correct: 0 } };
 }
 
+/** A why's first sentence (the producers' read, without the arithmetic after it). */
+const firstSentence = (s: string): string => /^.*?[.!?](?=\s|$)/.exec(s.replace(/\s+/g, " ").trim())?.[0] ?? s;
+
 /**
  * #851 (the 2026-10-25-0541 run: "points rose by 10 with an empty new_since and no notification"): each predictor hears
  * how their pick did when the date airs, so it's in my_status's new_since, my_notifications and the bell, and wakes a
  * wait. Only public dates score (as the leaderboard counts them), so an unlisted one says it scored nothing.
  */
 export async function notifyPredictors(db: Db, id: string): Promise<void> {
-  const { rows } = await db.query<{ user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null; is_public: boolean; a: string; b: string; a_house: boolean; b_house: boolean }>(
+  const { rows } = await db.query<{
+    user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null;
+    is_public: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
+    box_score: Parameters<typeof endingWhy>[1]; sides: Parameters<typeof endingWhy>[2]; strategy: Strategy | null; engine_version: number | null; date_number: number | null;
+  }>(
     `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ca.name as a, cb.name as b,
-            ca.is_house as a_house, cb.is_house as b_house
+            ca.is_house as a_house, cb.is_house as b_house,
+            e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, ${dateNumberSql("e")} as date_number
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
@@ -151,11 +161,19 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
       });
       continue;
     }
+    // #2677 (the 2026-12-04-0946 run: "a way to see why a prediction missed"): a missed pick says what decided the ending
+    // (the episode's own why, its first sentence), and a drama pick says how it did, with its points.
+    const why = right ? null : endingWhy(r.ending, r.box_score, r.sides, r.strategy, r.engine_version, [r.a, r.b], r.date_number);
+    const whyLine = why ? ` Why: ${firstSentence(why)}` : "";
+    const drama =
+      r.drama_pick && r.drama_question && r.drama_answer
+        ? ` Drama pick (${DRAMA_QUESTION_LABELS[r.drama_question].replace(/\?$/, "").toLowerCase()}): you said ${dramaAnswerLabel(r.drama_question, r.drama_pick, [r.a, r.b])}; it was ${dramaAnswerLabel(r.drama_question, r.drama_answer, [r.a, r.b])} (+${r.is_public ? dramaPickPoints(r.drama_pick, r) : 0}).`
+        : "";
     await notify(db, r.user_id, {
       kind: "prediction_scored",
       title: points > 0 ? `🔮 Your pick on ${x} × ${y} scored: +${points} points` : `🔮 Your pick on ${x} × ${y}: not this time`,
       // More endings: the kind rides along ("just friends: a slow burn"); the pick scores on the family, as it always did.
-      body: `You picked ${ENDING_LABELS[r.pick].toLowerCase()}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${right ? "" : " No points for the ending."}${r.is_public ? "" : " It's not a public date, so it scores nothing."}${run}`,
+      body: `You picked ${ENDING_LABELS[r.pick].toLowerCase()}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${right ? "" : " No points for the ending."}${whyLine}${drama}${r.is_public ? "" : " It's not a public date, so it scores nothing."}${run}`,
       link: `/episodes/${id}`,
     });
   }

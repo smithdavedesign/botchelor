@@ -276,10 +276,24 @@ describe("the relationship graph — who sees what", () => {
     const view = viewRelationship(chain, { userId: "user-1", owner: true })!;
     // p2's recap counted no public dates before it, so it was written as a first date: "A second date", not "A third".
     expect(view.timeline.map((t) => [t.episode_id, t.ending_label, t.date_number])).toEqual([
-      ["u1", "Just friends", null],
-      ["p2", "A second date", null],
+      ["u1", "Just friends", 1],
+      ["p2", "A second date", 1],
       ["s3", "A third date", 2],
     ]);
+  });
+
+  it("a date started before the one before it aired keeps the timeline's times in order, and date 1 is numbered (#2669)", () => {
+    // Date 1 booked on day 1 airs on day 3; date 2 is booked on day 2, before it aired.
+    const chain = computeRelationship(LO, HI, [
+      ep("d1", 1, { revealed_at: new Date(Date.UTC(2026, 9, 3)).toISOString(), ending: "second_date" }),
+      ep("d2", 2, { revealed_at: null, followup_of: "d1", ending: "friends" }),
+    ]);
+    const view = viewRelationship(chain, { userId: "user-1", owner: true })!;
+    const [one, two] = view.timeline;
+    expect([one.episode_id, two.episode_id]).toEqual(["d1", "d2"]);
+    expect(one.at < two.at).toBe(true);
+    expect(one).toMatchObject({ at: one.booked_at, aired_at: new Date(Date.UTC(2026, 9, 3)).toISOString(), date_number: 1 });
+    expect(two).toMatchObject({ at: two.booked_at, aired_at: null, date_number: 2 });
   });
 
   it("a character brings into a date only the public record and the dates of whoever set this one up", () => {

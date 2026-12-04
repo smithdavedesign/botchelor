@@ -87,6 +87,8 @@ export function echoesPartner(line: string, theirs: string): string | null;
 export function answersAboutItself(line: string, theirs: string): string | null;
 /** #2646: a four-word run (one word meaning something) a line shares with the same character's earlier lines, or null. */
 export function repeatsOwnPhrase(line: string, earlier?: readonly string[]): string | null;
+/** #2616: a reply that offers what the partner just offered ("Soup's on me" after "I brought soup"): the thing, "paying", or null. */
+export function takesTheirOffer(line: string, theirs: string): string | null;
 /** Why a model line can't be sent, before the server sees it (null: it can). */
 export function lineProblem(
   line: string,

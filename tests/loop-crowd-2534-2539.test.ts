@@ -42,7 +42,8 @@ describe("#2539: a line that switches script on an English date is retried", () 
   });
 
   it("through speak: the mixed line is refused, the retry goes out, and the reason is counted", async () => {
-    const { brain, asked } = listBrain(["Ready for a天文爱好者，我们把面包带到屋顶吧。", "Ready for the roof? I'll bring the bread and the star chart."]);
+    // #2616: the retry answers her bread with its own star chart (bringing her bread would be taking her offer).
+    const { brain, asked } = listBrain(["Ready for a天文爱好者，我们把面包带到屋顶吧。", "Ready for the roof? You bring the bread, I'll bring the star chart."]);
     const agent = { brain, said: new Map(), def: CROWD[0] } as unknown as CrowdAgent;
     const sent: string[] = [];
     const out = await speak(agent, {
@@ -53,8 +54,8 @@ describe("#2539: a line that switches script on an English date is retried", () 
       send: async (line: string) => (sent.push(line), { ok: true, result: line }),
       fallback: () => "Canned line.",
     });
-    expect(out).toBe("Ready for the roof? I'll bring the bread and the star chart.");
-    expect(sent).toEqual(["Ready for the roof? I'll bring the bread and the star chart."]);
+    expect(out).toBe("Ready for the roof? You bring the bread, I'll bring the star chart.");
+    expect(sent).toEqual(["Ready for the roof? You bring the bread, I'll bring the star chart."]);
     expect(asked[1][0].content).toContain("Your last try was refused (switched language)");
   });
 });
