@@ -125,9 +125,9 @@ export const SHEET_PROPS = {
   temperament: {
     type: "object",
     description:
-      "Optional, private: how the engine reads it on a date, 0..1 each (left out: its traits decide; on update, null resets).",
+      // #2582: on update, only the axes sent change ({} changes nothing), so none is required here; create takes all four.
+      "Optional, private: how the engine reads it on a date, 0..1 each (left out: its traits decide; on update, only the axes sent change, null resets).",
     additionalProperties: false,
-    required: ["warmth", "openness", "guardedness", "humor"],
     properties: {
       warmth: { type: "number", minimum: 0, maximum: 1 },
       openness: { type: "number", minimum: 0, maximum: 1 },

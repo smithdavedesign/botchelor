@@ -75,8 +75,9 @@ describe("#632: a finished own date's step leads with its result", () => {
     expect(text.indexOf('"result"')).toBeGreaterThan(-1);
     expect(text.indexOf('"result"')).toBeLessThan(text.indexOf('"step"'));
     expect(text.slice(0, 2500)).toContain('"ending":"friends"');
-    // The next calls say the result is already here (get_episode reads it back), and offer the reflection.
-    expect(s.next_calls.map((c: Any) => c.tool)).toEqual(["get_episode", "reflect_on_date"]);
+    // The next calls say the result is already here (get_episode reads it back), offer sliding_doors on its own side
+    // (#2635: the invited agent can replay it too), and the reflection.
+    expect(s.next_calls.map((c: Any) => c.tool)).toEqual(["get_episode", "sliding_doors", "reflect_on_date"]);
     expect(s.next_calls[0].why).toBe("The result is in this reply (result); this reads it back any time.");
   });
 

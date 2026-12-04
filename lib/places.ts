@@ -12,7 +12,7 @@
  */
 import { shortName } from "./names";
 import { checkShowText } from "./safety";
-import { DATE_VENUES, PLACE_LABEL_MAX, type PlaceId, type VenueId, venueIdFor, venueName } from "./venues";
+import { DATE_VENUES, PLACE_LABEL_MAX, type PlaceId, placeLabel, type VenueId, venueIdFor, venueName } from "./venues";
 
 /** The specific places first (2026-10-18), so "surfing" isn't just the beach and "a pub quiz" isn't the rooftop. */
 const SPECIFIC: [RegExp, VenueId][] = [
@@ -303,6 +303,24 @@ export function movePlace(say: string, from: string, to: string): PlaceId | null
   return keptPlace(text);
 }
 
+/**
+ * #2580 (the 2026-12-03-2143 run: "a maritime museum after closing" was dealt as the museum after dark, and the stored setting
+ * and recap described its natural history hall under a T. rex): where a date booked with these words happens. As movePlace
+ * reads them, except that words read as one of the show's sets (not named as it) keep their own words on that set
+ * ("museum_night@a maritime museum after closing"): the set gives the backdrop and the venue id, the words name and
+ * describe the place (venue() reads them as its name and prompt), so none of the set's own props contradicts them. Words
+ * too long to keep (or that can't be kept) stay the set itself.
+ */
+export function bookedPlace(say: string, from: string, to: string): PlaceId | null {
+  const at = movePlace(say, from, to);
+  if (!at || at.includes("@") || venueIdFor(say.trim().replace(/[.!?]+$/, "")) === at) return at;
+  // Words that only name the set ("the night market", "the museum") are the set, as it is.
+  const core = placeCore(say).toLowerCase().replace(/^(?:the|a|an)\s+/, "");
+  if (core && venueName(at).toLowerCase().includes(core)) return at;
+  const words = placeLabel(keptPlace(say));
+  return words ? (`${at}@${words}` as PlaceId) : at;
+}
+
 /** A place's own words as a place of their own ("elsewhere@…"), or null when they can't name one on the show. */
 export function keptPlace(say: string): PlaceId | null {
   const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
@@ -499,6 +517,8 @@ export function setsCatalogue(): { sets: { id: VenueId; name: string; words: str
     sets: DATE_VENUES.map((v) => ({ id: v.id, name: v.name, words: (words.get(v.id) ?? []).slice(0, SET_EXAMPLE_WORDS) })),
     note:
       'A place whose words are one of a set\'s words, or its id or name ("the pub", "a jazz bar", "museum_night"), is dealt as that set. ' +
+      // #2580: a booked date keeps the agent's words as the place's name, on the set's backdrop (bookedPlace).
+      'A date you book keeps your words as the place\'s name, staged on that set (its id or name gives the set as it is). ' +
       'Words that match no set are kept as your own place, under your words ("the lighthouse", "the aquarium"); "my place" or "your place" is one of their homes.',
   };
 }

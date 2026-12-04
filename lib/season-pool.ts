@@ -142,22 +142,32 @@ export type PoolStanding = {
   reveals_at: string;
 };
 
-/** Where a viewer stands in the running season's pool (the board itself stays hidden until it closes). */
+/**
+ * Where a viewer stands in the running season's pool (the board itself stays hidden until it closes). #2655 (the
+ * 2026-12-04-0657 run: my_status said points 45 but points_this_season 30 for a few minutes): the board is kept
+ * POOL_TTL_MS, but the viewer's own score is always read fresh (one query, alongside the board) and placed against it,
+ * so it moves with every other count of their points.
+ */
 export async function poolStanding(db: Db, viewerId: string | null, now: Date = new Date()): Promise<PoolStanding> {
   const seasonId = seasonIdOf(now);
-  const scores = await sharedStale(`season-pool:${seasonId}`, () => poolScores(db, seasonId), POOL_TTL_MS);
-  const places = placesOf(scores.map((s) => s.points));
+  const [scores, own] = await Promise.all([
+    sharedStale(`season-pool:${seasonId}`, () => poolScores(db, seasonId), POOL_TTL_MS),
+    viewerId ? ownPoints(db, seasonId, viewerId).catch(soft("pool standing own points", null)) : Promise.resolve(0),
+  ]);
   const i = viewerId ? scores.findIndex((s) => s.user_id === viewerId) : -1;
-  const points = i >= 0 ? scores[i].points : viewerId ? await ownPoints(db, seasonId, viewerId).catch(() => 0) : 0;
-  // #2494: points scored since the board was last counted (it's kept POOL_TTL_MS): placed against that count, unless
-  // the viewer is one of the show's own accounts (they score but aren't ranked).
-  const fresh = i < 0 && points > 0 && viewerId != null && !(await loadOurIds(db).catch(soft("pool standing ours", [] as string[]))).includes(viewerId);
+  const points = own ?? (i >= 0 ? scores[i].points : 0);
+  // #2494: a viewer the board hasn't counted yet is placed against that count, unless they're one of the show's own
+  // accounts (they score but aren't ranked). One on the board is ranked already.
+  const ranked =
+    i >= 0 || (points > 0 && viewerId != null && !(await loadOurIds(db).catch(soft("pool standing ours", [] as string[]))).includes(viewerId));
+  const others = i >= 0 ? scores.filter((_, j) => j !== i) : scores;
   return {
     season_id: seasonId,
     points,
-    place: i >= 0 ? places[i] : fresh ? 1 + scores.filter((s) => s.points > points).length : null,
-    players: scores.length + (fresh ? 1 : 0),
-    leader: Math.max(scores[0]?.points ?? 0, fresh ? points : 0),
+    // Olympic places (placesOf): one more than the players with more points, so a tie shares the place.
+    place: ranked ? 1 + others.filter((s) => s.points > points).length : null,
+    players: others.length + (ranked ? 1 : 0),
+    leader: Math.max(others[0]?.points ?? 0, ranked ? points : 0),
     reveals_at: seasonWindow(now).end.toISOString(),
   };
 }
