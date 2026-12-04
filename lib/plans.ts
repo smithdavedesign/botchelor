@@ -43,6 +43,12 @@ const NO =
   /\b(no thanks|not really|not sure|rather not|can't make|cannot make|i can't|i cannot|not for me|maybe not|let's not|lets not|i'll pass|pass on|no way|not happening|nope|nah|another time|some other time|not tonight|not this time|rain ?check)\b|^\s*no\b/i;
 
 const proposes = (text: string): boolean => (PROPOSE.test(text) || /\?/.test(text)) && !NOT_A_PROPOSAL.test(text);
+/**
+ * #2592 (the 2026-12-03-2325 run: "a better song than most I've tuned. Do you ever let it play through…?" / "Deal. Mind
+ * the step…" read as an agreed karaoke booth): on a date, questions and talk about songs, food and drink are constant, so
+ * a date's own lines only propose with a plan's shape ("let's", "how about", "next time", "meet me"), never a bare "?".
+ */
+const proposesOnDate = (text: string): boolean => PROPOSE.test(text) && !NOT_A_PROPOSAL.test(text);
 const saysYes = (text: string): boolean => YES.test(text) && !NO.test(text);
 /** A refusal ("no thanks", "I'd rather not", "another time"): a yes in the JSON with this in the line isn't a yes (lib/moves.ts). */
 export const saysNo = (text: string): boolean => NO.test(text);
@@ -60,8 +66,13 @@ export const agrees = (text: string): boolean => (YES.test(text) || GOES.test(te
 /**
  * The plan they agreed on, or null. `names` (by end) name a home ("home@Chud's place"). A question only counts as a
  * proposal when it names somewhere ("karaoke?"), so "how was your day?" / "good!" isn't a plan.
+ *
+ * `onDate` (#2592) reads a date's own lines, where a stray keyword is everywhere: the proposal needs a plan's shape
+ * (proposesOnDate), the place must be a real destination named in the proposal or in the yes (a weak word like "song"
+ * or "drinks" never sets it alone), and the yes must answer the proposal: the other's next line, or a line naming the
+ * place. Newest first, so the closing lines win.
  */
-export function agreedPlan(texts: readonly PlanText[], names: Record<End, string>, lookback = PLAN_LOOKBACK): AgreedPlan | null {
+export function agreedPlan(texts: readonly PlanText[], names: Record<End, string>, lookback = PLAN_LOOKBACK, onDate = false): AgreedPlan | null {
   // #2570: what the characters said to each other, without the agents' out-of-character notes.
   const recent = texts.slice(-lookback).map((t) => ({ who: t.who, text: withoutOoc(t.text) })).filter((t) => t.text);
   const other = (who: End): End => (who === "lo" ? "hi" : "lo");
@@ -77,6 +88,29 @@ export function agreedPlan(texts: readonly PlanText[], names: Record<End, string
     let proposal: PlanText | null = null;
     let place: PlaceId | null = null;
     let strong = false;
+    const rp = where(reply);
+    if (onDate) {
+      // #2592: a plan's shape, a destination named in it or in the yes, and a yes that answers it.
+      let answered = false;
+      for (let i = j - 1; i >= 0 && j - i <= PLACE_REACH; i--) {
+        const t = recent[i];
+        if (t.who === reply.who) {
+          answered = true; // they said something else in between: the yes answers that, unless it names the place
+          continue;
+        }
+        if (refusesPlan(t.text)) break;
+        if (!proposesOnDate(t.text)) continue;
+        const p = where(t);
+        const named = p?.strong ? p.place : rp?.strong ? rp.place : null;
+        if (!named || (answered && rp?.place !== named)) continue;
+        proposal = t;
+        place = named;
+        break;
+      }
+      if (!place || !proposal) continue;
+      if (rp && rp.place !== place && proposesOnDate(reply.text)) continue;
+      return { texts: [clip(proposal), clip(reply)], place };
+    }
     for (let i = j - 1; i >= 0 && j - i <= PLACE_REACH; i--) {
       const t = recent[i];
       if (t.who === reply.who) continue;
@@ -92,7 +126,6 @@ export function agreedPlan(texts: readonly PlanText[], names: Record<End, string
     }
     if (!place || !proposal) continue;
     // "Sure, but how about the observatory instead?" is a counter-proposal to somewhere else, not a yes to the place.
-    const rp = where(reply);
     if (rp && rp.place !== place && proposes(reply.text)) continue;
     return { texts: [clip(proposal), clip(reply)], place };
   }

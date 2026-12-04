@@ -97,8 +97,14 @@ export function lineProblem(
     partnerPronouns?: string | null;
     language?: string | null;
     firstDate?: boolean;
+    /** #2613: a closing line from a bot whose see_again isn't a yes: a promise of another meeting is a problem. */
+    noPromise?: boolean;
   },
 ): string | null;
+/** #2613: the see_again the server reads for a house-run bot's side (its scripted interest): true, false or null. */
+export function botSeeAgain(step: { ending?: string } | null | undefined): boolean | null;
+/** #2613: whether a line promises or plans another meeting. */
+export function promisesMeeting(line: string): boolean;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
 export function crowdNames(): string[];
 export function fixNames(
@@ -110,7 +116,7 @@ export function replyMessages(opts: {
   me: CrowdEntry;
   partner: { name: string; profile?: string[]; pronouns?: string | null };
   history?: { name: string; text: string }[];
-  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number };
+  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null };
   said?: string[];
   refused?: string | null;
 }): ChatMessage[];
@@ -160,7 +166,7 @@ export function speak(
     me: { id: string; name: string; entry: CrowdEntry };
     partner: { name: string; profile?: string[]; pronouns?: string | null };
     history?: { name: string; text: string }[];
-    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number };
+    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null };
     send(line: string): Promise<{ ok: true; result: unknown } | { ok: false; why: string }>;
     fallback(attempt: number, said: string[]): string | null;
     log?: (m: string) => void;

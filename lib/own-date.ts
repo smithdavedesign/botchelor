@@ -61,9 +61,11 @@ import { agreedMatch, dateNotAgreed } from "./swipes";
 import { DATE_VISIBILITIES, DELETED_OWNER } from "./rules";
 import { houseBotSql, isHouseBotAgent } from "./house-bots";
 import { bookingAsk, roleplayForBooking, type BookingRoleplay } from "./date-roleplays";
-import { fillPremise, rolesLine } from "./roleplays";
+import { fillPremise, rolesLine, rolesOf, type RoleplayTerms } from "./roleplays";
 import type { RejectReason } from "./safety";
 import { narrateEpisode } from "./showrunner";
+import { checkEnding } from "./house-scenes";
+import { soft } from "./soft";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { loadChain } from "./text-chain";
@@ -357,6 +359,8 @@ export type OwnDateStep =
       show_format?: string;
       /** #2553: which date this is for the pair (1: their first; setup.date_number), when the booking stored one. */
       date_number?: number;
+      /** #2601: the roleplay the two agreed for this date, from the speaker's side, on every turn (stepRoleplay). */
+      roleplay?: StepRoleplay;
       /** A filled example of reply_format (#422). */
       example_reply: string;
       answer_their_suggestion?: string;
@@ -409,6 +413,8 @@ export type OwnDateStep =
       /** #1848: where the date is, while you wait too, and the note when the first lines ignore it. */
       where?: string;
       venue_note?: string;
+      /** #2601: the agreed roleplay from the waiting side's own seat (an invited side's first step is a wait). */
+      roleplay?: StepRoleplay;
       instructions: string;
     }
   | {
@@ -800,6 +806,31 @@ export function roleplayPlaceNote(where: string | null, started: boolean): strin
 }
 
 /**
+ * #2601 (the 2026-12-04-0031 run: "The Bell Hearing", agreed for a belfry, played at a swan pedalo, and neither side's
+ * steps said a word of it): the roleplay a date plays, on every turn step of both sides, compact steps and compact: "min"
+ * too (lib/mcp/dispatcher.ts stepTop's roleplay line). The premise in their names, who plays what from this side, and
+ * where it plays: the roleplay sets the story, never the place (#1205).
+ */
+export type StepRoleplay = { title: string; premise: string; you_play?: string; they_play?: string; plays_at: string; note: string };
+export function stepRoleplay(rp: RoleplayTerms | null | undefined, cast: readonly { id: string; name: string }[], meId: string, where: string): StepRoleplay | undefined {
+  if (!rp) return undefined;
+  const { mine, theirs } = rolesOf(rp, meId);
+  return {
+    title: rp.title,
+    premise: fillPremise(rp, cast),
+    ...(mine ? { you_play: mine } : {}),
+    ...(theirs ? { they_play: theirs } : {}),
+    plays_at: where,
+    note: `Agreed by both before the date: play it from the first line, in your own voice. It sets the story, not the place: it plays at ${where}, where the date was booked.`,
+  };
+}
+/** #2601: the same roleplay from the other side's seat (forViewer's waiting step). */
+const otherSeat = (rp: StepRoleplay): StepRoleplay => {
+  const { you_play: you, they_play: they, ...rest } = rp;
+  return { ...rest, ...(they ? { you_play: they } : {}), ...(you ? { they_play: you } : {}) };
+};
+
+/**
  * start_own_date with preview: true (#490): every check a start makes, and what the date would be, with nothing
  * written: who the partner is and who plays it (you, another agent, or a house-run bot), its length, who'd see it,
  * and what it costs (nothing: you write the lines).
@@ -969,7 +1000,12 @@ export async function startOwnDate(
         (starterBot
           ? `Two-agent date ${episodeId}, started by ${shortName(a.name)}, a house-run bot's character (one of the show's own scripts, not another agent): its lines come on their own. ${shortName(b.name)}: you perform, on your own model `
           : `Two-agent date ${episodeId}, started by ${shortName(a.name)}'s agent. ${shortName(a.name)}: their agent performs. ${shortName(b.name)}: you do, on your own model `) +
-        `(get_own_date_step; quiet ${OWN_DATE_HANDOVER_MINUTES} min on your move and the show's model takes it). Or decline_own_date. Lapses in ${OWN_DATE_TTL_HOURS} hours.`,
+        `(get_own_date_step; quiet ${OWN_DATE_HANDOVER_MINUTES} min on your move and the show's model takes it). Or decline_own_date. Lapses in ${OWN_DATE_TTL_HOURS} hours.` +
+        // #2601: the roleplay the two agreed, and your side of it (every step carries it too).
+        ((rp) =>
+          rp
+            ? ` It plays the roleplay you agreed, "${rp.title}": ${rp.premise}${rp.you_play ? ` ${shortName(b.name)} plays ${rp.you_play}.` : ""} It sets the story, not the place: it plays at ${rp.plays_at}.`
+            : "")(stepRoleplay(rp.roleplay, [{ id: a.id, name: a.name }, { id: b.id, name: b.name }], b.id, venueName(built.setup.venue))),
       link: `/episodes/${episodeId}`,
     });
   }
@@ -1384,6 +1420,10 @@ function stepFor(
       ...(formatId === "meet_the_parents" || formatId === "ex_returns" ? { show_format: formatNote(formatId, { ...fmtCtx, roleplay: undefined }) } : {}),
       // #2553 (the 2026-12-03-1828 run: a house bot said "just like the first time we met" on a first date).
       ...(typeof built.setup.date_number === "number" ? { date_number: built.setup.date_number } : {}),
+      // #2601: the agreed roleplay, from this side, on every turn (the prompt's tonights_roleplay is left out of compact steps).
+      ...((rp) => (rp ? { roleplay: rp } : {}))(
+        stepRoleplay(built.setup.roleplay, built.characters.map((c, i) => ({ id: ids[i], name: c.name })), ids[side === "a" ? 0 : 1], venueName(shape.place)),
+      ),
       act: actName(act, Boolean(built.input.history?.dates)),
       act_index: act,
       ending: decided.ending,
@@ -1527,6 +1567,8 @@ function forViewer(step: OwnDateStep, userId: string, performers: Performers, tw
       // #1848: where the date is, and the note when the first lines ignore it, for the side waiting too.
       where: step.where,
       ...(step.venue_note ? { venue_note: step.venue_note } : {}),
+      // #2601: the agreed roleplay, from the waiting side's seat.
+      ...(step.roleplay ? { roleplay: otherSeat(step.roleplay) } : {}),
       instructions:
         (show
           ? `The show's model plays ${step.speaker.name}'s side now`
@@ -1601,15 +1643,23 @@ async function finishOnShowModel(
   transcript: Turn[],
   finishedBy: string,
 ): Promise<boolean> {
-  let draft;
-  try {
-    // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
-    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
+  // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
+  const narrate = () =>
+    narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
       transcript,
       plan: null,
     });
+  let draft;
+  try {
+    draft = await narrate();
   } catch {
     return false;
+  }
+  // #2593: a finale that says the opposite of the ending ("Both would like another date" on a Just friends date) gets
+  // one more try, then a plain finale for the ending.
+  if (endingRefusal(draft.finale, decided.ending)) {
+    const again = await narrate().catch(soft("two-agent recap retry", null));
+    draft = again && !endingRefusal(again.finale, decided.ending) ? again : { ...draft, finale: plainFinale(decided.ending, [row.a_name, row.b_name]) };
   }
   const saved = await db.query(
     `update episodes
@@ -2316,6 +2366,9 @@ export async function submitOwnDateStep(
     // and no weekday or clock time on the plan in the finale.
     if (isLogistics(parsed.episode.best_line)) return refuse(RECAP_REJECTIONS.scheduling_best_line);
     if (isLogistics(parsed.episode.finale)) return refuse(RECAP_REJECTIONS.scheduled_plan);
+    // #2593: the finale lands on the date's own ending, never the opposite one.
+    const against = endingRefusal(parsed.episode.finale, decided.ending, built.input.date_number);
+    if (against) return refuse(against);
     if (opts.checkOnly) return { ok: true, step: current, checked: true };
     const draft = anchorBestLine(parsed.episode, transcript);
     const saved = await db.query(
@@ -2467,6 +2520,8 @@ export type OpenOwnDate = {
   partner_bot?: true;
   /** The show's model plays this side now (the other agent went quiet and its side was handed over). */
   show_plays?: { id: string; name: string };
+  /** #2601: the roleplay the date plays, by its title (each step has it in full). */
+  roleplay?: string;
 };
 
 /**
@@ -2548,6 +2603,7 @@ export async function openOwnDates(db: Db, userId: string): Promise<OpenOwnDate[
           }
         : {}),
       ...(row.handed_over ? { show_plays: { id: row[`${row.handed_over}_id`], name: row[`${row.handed_over}_name`] } } : {}),
+      ...(row.setup?.roleplay?.title ? { roleplay: row.setup.roleplay.title } : {}),
     });
   }
   return out;
@@ -2812,6 +2868,27 @@ export function degenerate(text: string): boolean {
     grams.set(g, (grams.get(g) ?? 0) + 1);
   }
   return Math.max(...grams.values()) >= 3;
+}
+
+/**
+ * #2593 (the 2026-12-03-2325 run: "the finale said 'Both would like another date' while … the ending stayed friends"):
+ * why a recap's finale can't stand against the date's ending (lib/house-scenes.ts checkEnding), naming the ending, or
+ * null when it agrees.
+ */
+export function endingRefusal(finale: string, ending: Ending, dateNumber?: number | null): string | null {
+  if (checkEnding(finale, { ending }) !== "contradicts") return null;
+  const label = endingLabel(ending, dateNumber);
+  if (ending === "second_date") return `The finale ends it (just friends, or badly), but this date ends as ${label}: land the finale there, with both of them wanting to see each other again.`;
+  const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
+  return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
+}
+
+/** #2593: a finale in plain words for the ending, for a show recap that twice said the opposite (checkEnding agrees with each). */
+export function plainFinale(ending: Ending, names: readonly [string, string]): string {
+  const [a, b] = names.map(shortName);
+  if (ending === "second_date") return `${a} and ${b} say goodnight wanting to see each other again.`;
+  if (ending === "friends") return `${a} and ${b} part warmly, as friends, and leave it there.`;
+  return `${a} and ${b} go their separate ways, and the night is over.`;
 }
 
 const RECAP_REJECTIONS: Record<string, string> = {

@@ -60,7 +60,7 @@ const turn = (s: "a" | "b", inner?: LineInner, interest = 0.5): Turn & { inner?:
 
 describe("engine v5: the same numbers as v4, the answers decide within a step", () => {
   it("new dates are v5, and v5 decides exactly what v4 does", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(5);
+    expect(CURRENT_ENGINE_VERSION).toBe(6); // v6 (#2605) is v5 with dealbreakers read on what they mean
     for (const { input, seed } of sampleDates(1500, 1101)) {
       expect(deterministicEngine.decide(input, seed, 5)).toEqual(deterministicEngine.decide(input, seed, 4));
     }

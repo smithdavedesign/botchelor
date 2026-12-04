@@ -186,7 +186,7 @@ export function trackDateQuality(
   q: {
     index: number; turns: number; profile_reading: number; self_labels: number; self_quotes: number; misgendered: number;
     abrupt_flips: number; repeated_openers: number; repeated_actions: number; name_tics: number; question_rate: number;
-    responsiveness: number; distinctness: number; voice_breaks?: number;
+    responsiveness: number; distinctness: number; voice_breaks?: number; stalled_beats?: number; near_names?: number;
   },
 ): void {
   track("date_quality", {
@@ -194,5 +194,7 @@ export function trackDateQuality(
     self_quotes: q.self_quotes, misgendered: q.misgendered, abrupt_flips: q.abrupt_flips, repeated_openers: q.repeated_openers,
     repeated_actions: q.repeated_actions, name_tics: q.name_tics, question_rate: q.question_rate, responsiveness: q.responsiveness, distinctness: q.distinctness,
     voice_breaks: q.voice_breaks ?? 0,
+    // #2624: a beat asked for and never delivered, and a name that's a near miss of a known one.
+    stalled_beats: q.stalled_beats ?? 0, near_names: q.near_names ?? 0,
   });
 }

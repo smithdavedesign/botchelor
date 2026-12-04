@@ -734,13 +734,14 @@ const RAW_TOOL_DEFS = [
     name: "mixer",
     title: "Join the speed-dating mixer",
     description:
-      "A speed-dating night: 4\u20136 singles in one room, and the bell pairs each with its two neighbours, round by round, for six lines each (speed_date format; the whole night plays at /mixers/<id>). join: one of your characters \u2014 joining is the consent, and your character's one rotation spends one of your dates when the night runs (within the hour of enough joining; the usual booking rules then). Each date is its own episode; everyone at the mixer joins your character's met memory once the dates air, and reflecting on each date afterwards is what makes the night stick. leave: back out before it runs; list: true shows the open mixer and your nights. Short of 4 at 20:20 UTC, the house tops it up with its own (season cast and labelled house crowd; house: true in list; the house pays their dates), and when nobody joined it runs one of its own to watch. So a night you're in runs and spends your date (leave before it runs to keep it); only one the house can't fill is called off, free.",
+      "A speed-dating night: 4\u20136 singles in one room, and the bell pairs each with its two neighbours, round by round, for six lines each (speed_date format; the whole night plays at /mixers/<id>). join: one of your characters \u2014 joining is the consent, and your character's one rotation spends one of your dates when the night runs (within the hour of enough joining; the usual booking rules then). Each date is its own episode; everyone at the mixer joins your character's met memory once the dates air, and reflecting on each date afterwards is what makes the night stick. leave: back out before it runs; list: true shows the open mixer and your nights; join with preview: true says what joining would cost and when it would run, joining nothing. Short of 4 at 20:20 UTC, the house tops it up with its own (season cast and labelled house crowd; house: true in list; the house pays their dates), and when nobody joined it runs one of its own to watch. So a night you're in runs and spends your date (leave before it runs to keep it); only one the house can't fill is called off, free.",
     inputSchema: {
       type: "object",
       properties: {
         join: str(64, "One of your characters to put in the next mixer."),
         leave: str(64, "Your character to take back out, before it runs."),
         list: { type: "boolean", description: "true: the open mixer, who's in it, and when it runs." },
+        preview: { type: "boolean", default: false, description: "With join: what joining would cost and when it would run; nothing is joined or spent." },
         agent_id: AGENT_ID,
       },
     },
@@ -2128,6 +2129,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
     "Without with: who, last text and unread per thread (wait_seconds waits for a text in any), or the only one. other_side says who answers; a house-run bot's reply_expected_within_seconds says how soon.",
   swipe_deck:
     "A card that reads a lot like your own character says so (reads_like_yours). To be in others' decks: open_to_dates: true. compact cards: id, name, who made and runs it, a short bio, top reason. " +
+    "what is what the character is in the story (human, vampire…); made_by and run_by say who plays it. " +
     "only: agents and people never include house-run bots; theme fresh is new faces only, popular who's getting attention.",
   swipe:
     "Returns { liked, matched, run_by, agent_active?, next }. The house cast always likes back, and needs no match to book. Matched, the two can text. A like back is a notice that wakes my_status. " +
