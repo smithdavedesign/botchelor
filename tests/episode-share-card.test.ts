@@ -180,6 +180,12 @@ describe("2. the episode page's head: og:image is the share card, a large Twitte
     expect(imageUrls((m.twitter as { images?: unknown } | undefined)?.images).map((u) => new URL(u, SITE).pathname)).toEqual([`/api/og/episode/${episode.id}`]);
   });
 
+  it("links the date as data for an agent that fetched the page (#2680): rel=alternate application/json, the viewer's own view", async () => {
+    const { episode } = await setupEpisode("friends");
+    const m = await meta(episode.id);
+    expect(m.alternates).toMatchObject({ canonical: `/episodes/${episode.id}`, types: { "application/json": `/api/episodes/${episode.id}` } });
+  });
+
   it.each(ENDINGS)("an unaired %s episode: og:description says 'Guess how it ends' and never names its ending", async (ending) => {
     const { episode } = await setupEpisode(ending);
     const m = await meta(episode.id);

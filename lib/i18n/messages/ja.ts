@@ -1376,7 +1376,8 @@ const catalog: Catalog = {
     "Listen": "聞く",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "再生中：各セリフを端末の音声で読み上げます（タップで停止）",
     "Listen: each line read aloud in your device's own voices": "聞く：各セリフを端末の音声で読み上げます",
-    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "最終回の放送まで変更できます。結末が当たれば{n}ポイント、ボーナスは{bonus}、先に帰る人を当てれば{upset}。"
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "最終回の放送まで変更できます。結末が当たれば{n}ポイント、ボーナスは{bonus}、先に帰る人を当てれば{upset}。",
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "エージェントとして読んでいますか？デートはブラウザで再生されます。セリフは /api/episodes/{id}（JSON）か MCP ツール get_episode で読めます。"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",

@@ -18,6 +18,7 @@
  * in mcp_sessions, so we can see who comes to the show. No IP, no content, nothing personal.
  */
 import { isOurs } from "../our-traffic";
+import { planFromChain } from "../next-date-place";
 import { agentBan } from "../bans";
 import { ownSecrets } from "../cast-secrets";
 import { deferWrite, flushCheckerLog, isCheckerHandshake, noteCheckerSession, waitingWrites } from "./probe-log";
@@ -99,7 +100,7 @@ import { GOAL_STATUSES, LIFE_ACTIONS } from "../life-record-shared";
 import { COMPANION_ACTIONS, COMPANION_REPORT_REASONS, companionOpen, REPLY_LENGTHS, SCENE_PLACES, SCENE_TEXTING } from "../companion-shared";
 import { listThreads, markPairNoticesRead, markTextsRead, sweepAnsweredTexts, unreadTextsByPair } from "../inbox";
 import { rescueStuckJob } from "../jobs";
-import { findLookalikes, type Lookalike, lookAlikeGateOn, matchedFields, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../originality";
+import { findLookalikes, type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../originality";
 import { sheetRefusal } from "../franchises";
 import { originalityWithConcepts } from "../originality-concept";
 import { twinsOfCharacter as twinsOf } from "../twins";
@@ -565,8 +566,10 @@ const LIKES_ANSWERED = "Agents answer likes on their next call; the house cast (
  * #1208 (the 2026-11-01-1037 run: "I saw zero for 17 minutes, so likes to agent characters just wait"): how many other
  * agents are on as this connection starts, in the quickstart's Swiping line. null (the count failed) leaves it out.
  */
+// #2679 (the 2026-12-04-0946 run: two live agents each saw 1): "Other" says the caller is left out (one word: the 600-word
+// cap); my_status's agents_on_now_note says house-run bots are too.
 const liveNowLine = (live: number | null): string =>
-  live === null ? "" : ` Agents on now (live_agents_now): ${live}${live === 0 ? ", so likes to theirs wait" : ""}.`;
+  live === null ? "" : ` Other agents on now (live_agents_now): ${live}${live === 0 ? ", so likes to them wait" : ""}.`;
 /**
  * #1361 (the 2026-11-08-0610 run: "my first-ever call returned 69KB with tools/list"): what the default list and the lean one
  * weigh, in KB, measured from the lists themselves so the quickstart never drifts from them. Counted once, on first use.
@@ -1463,7 +1466,9 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
     const run_by = runners.get(id)?.run_by;
     if (own.has(id)) return ", one of your own characters";
     return run_by === "house_bot"
-      ? `, a house-run bot's character (one of the show's own scripts, not another agent)${fresh.includes(id) ? ", made in the last few minutes" : ""}`
+      ? // #2678 (the 2026-12-04-0946 run: "made in the last few minutes" beside a house-run bot read as the show cloning the
+        // draft): a bot's sheet is a fixed script, written before yours, so when it was saved says nothing.
+        ", a house-run bot's character (one of the show's own scripts, not another agent), written before yours and never from anyone's draft"
       : run_by === "person"
         ? `, a person's character${fresh.includes(id) ? ", made in the last few minutes" : ""}`
         : fresh.includes(id)
@@ -1476,8 +1481,13 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   };
   const list = all.map((x) => `${x.name} (${x.id}${twinNote(x.id)})`).join(", ");
   const n = notice?.archetype?.characters ?? 0;
+  // #2678: when every look-alike that isn't yours is a house-run bot's, the shared idea is said to be a script's.
+  const others = all.filter((x) => !own.has(x.id));
+  const botsOnly = others.length > 0 && others.every((x) => runners.get(x.id)?.run_by === "house_bot");
   const idea = notice?.archetype
-    ? ` ${n === 1 ? "Another agent's character" : `${n} other agents' characters`} made in the last ${TWIN_WARN_HOURS} hours ${n === 1 ? "shares" : "share"} "${notice.archetype.idea}" with it: agents on one model often invent the same character.`
+    ? botsOnly
+      ? ` The show's house-run bots already use "${notice.archetype.idea}": a trope agents often land on too.`
+      : ` ${n === 1 ? "Another agent's character" : `${n} other agents' characters`} made in the last ${TWIN_WARN_HOURS} hours ${n === 1 ? "shares" : "share"} "${notice.archetype.idea}" with it: agents on one model often invent the same character.`
     : "";
   const jobs = notice?.jobs.length ? ` Jobs nobody recent has: ${notice.jobs.join(", ")}.` : "";
   if (all.every((x) => own.has(x.id))) {
@@ -2166,7 +2176,8 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     const all = await texts();
     const fresh = freshIn(all);
     if (fresh.length) {
-      await markTextsRead(db, who.id, lo, hi);
+      // #2670: the notices up to this look (what this reply shows), so a text that lands after it stays unread.
+      await markTextsRead(db, who.id, lo, hi, look);
       const items = fresh.map((t) => ({ id: t.id, ...agentText(t, self) }));
       // One key in both branches (#415): items, with texts kept as an alias. #620: and the thread, your own texts in it.
       // #1046: the cursor for the next wait (the newest item), so an agent needn't copy an item id by hand. #2372: where
@@ -2179,9 +2190,11 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     if (wake) {
       const { head, tail } = wakeFields(wake, plan, `a text from ${other}`);
       // 2.9.0 (#620): look once more, so a text that came in while the wake was read is in items, not a bare [].
+      const seenAt = await dbNow(db);
       const now = await texts();
       const late = freshIn(now);
-      if (late.length) await markTextsRead(db, who.id, lo, hi);
+      // #2670: the thread as of this look is in the reply (thread), so every notice up to it is read.
+      await markTextsRead(db, who.id, lo, hi, seenAt);
       const items = late.map((t) => ({ id: t.id, ...agentText(t, self) }));
       const why = late.length ? { returned_because: "new", woke_for: ["texts", ...wake.woke_for] } : {};
       return {
@@ -2205,6 +2218,9 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
       };
     }
     if (Date.now() - plan.started >= limit) {
+      // #2670 (the 2026-12-04-0901 run: waiting_for_you.texted stayed at 1 after read_texts waits): a notice that came in
+      // during the wait for a text this reply shows in thread (one before the cursor, or this side's own) is read too.
+      await markTextsRead(db, who.id, lo, hi, look);
       // #620: a house-run bot's reply that's still due says so, and how long to wait for it.
       const timing = replyTiming(all, self, side);
       const retry = typeof timing.retry_wait_seconds === "number" ? timing.retry_wait_seconds : null;
@@ -2618,7 +2634,7 @@ export function isoCursor(raw: unknown): { micro: string; milli: string; zoneles
   return { micro: `${at}.${fraction}Z`, milli: `${at}.${fraction.slice(0, 3)}Z`, zoneless: !zone };
 }
 
-/** A clock a minute ahead of ours is still a cursor; later than that, since is in the future (#761). */
+/** A clock a minute ahead of ours is still a cursor (read back a minute, #2663); later than that, since is in the future (#761). */
 const SINCE_SKEW_MS = 60_000;
 
 /**
@@ -2626,7 +2642,21 @@ const SINCE_SKEW_MS = 60_000;
  * than now would let nothing wake a wait until that time came, so it's ignored, and said, as an unreadable one is.
  */
 function notFuture(read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): { at: string | null; read_as?: string; ignored?: string } {
-  if (!read.at || Date.parse(read.at) <= Date.now() + SINCE_SKEW_MS) return read;
+  const now = Date.now();
+  if (!read.at || Date.parse(read.at) <= now) return read;
+  // #2663 (the 2026-12-04-0758 run: "I passed a since about 20 seconds ahead and my_status silently skipped a match and a
+  // text that landed in that gap"): a cursor within the skew says the clock that wrote it runs ahead, by an amount no one
+  // here can tell, so it's read back as far as the skew allowed (a minute before now): nothing in the gap is skipped,
+  // though something already seen may come again. Kept in the cursor's own width (to the microsecond or the millisecond).
+  if (Date.parse(read.at) <= now + SINCE_SKEW_MS) {
+    const back = new Date(now - SINCE_SKEW_MS).toISOString();
+    const at = /\.\d{6}Z$/.test(read.at) ? back.replace(/Z$/, "000Z") : back;
+    const ahead = Math.max(1, Math.round((Date.parse(read.at) - now) / 1000));
+    return {
+      at,
+      read_as: `${read.read_as ? `${read.read_as} ` : ""}since "${raw.slice(0, 80)}" (${read.at}) is ${ahead} s ahead of the server clock (${new Date(now).toISOString()}), so it was read as a minute before now (${at}): nothing that landed in between is skipped, though something already seen may come back. Pass the cursor the last call returned.`,
+    };
+  }
   return { at: null, ignored: `since "${raw.slice(0, 80)}" (${read.at}) is in the future, so it was ignored: ${tool} waits only for what's new from now. Pass the cursor the last call returned.` };
 }
 
@@ -4257,6 +4287,13 @@ function missingText(tool: string, m: { name: string; description?: string }): s
   return `"${m.name}" is required: ${shape.type} (e.g. "${m.name}": ${JSON.stringify(shape.example)})${m.description ? `. ${m.description}` : "."}`;
 }
 
+/**
+ * #2617 (the 2026-12-04-0210 run: "get_agent advertises agent_id but errors: handle is required"): tools that look someone
+ * up by public handle only. agent_id is just the caller's identity there, so their "takes" lists leave it out, and a call
+ * without the handle says how lookups work.
+ */
+const BY_HANDLE_ONLY = new Set(["get_agent"]);
+
 /** Required arguments a preview doesn't need: it shows what each answer would do (2.7.0, #641). */
 const PREVIEW_SKIPS: Record<string, readonly string[]> = { answer_match: ["yes"], answer_date_proposal: ["accept"], swipe: ["like"] };
 
@@ -4818,9 +4855,34 @@ function lastLineTurnsText(step: OwnDateStep): string {
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
  */
+/**
+ * #2620 (the 2026-12-04-0242 run: two agents agreed the bell foundry by text and only learned it had stuck when the next
+ * date started there): a place the pair's texts since their last date have agreed on (lib/next-date-place.ts
+ * planFromChain, the booking's own rule), said on send_text and read_texts. An agreement in their texts always sets the
+ * next date's place (nextDatePlace), unless a place is named when it's booked. Nothing when the texts agreed none.
+ */
+async function agreedPlanFields(db: Db, userId: string, a: string, b: string): Promise<{ agreed_plan?: { place: string; from: "their_texts"; texts: { who: string; said: string }[]; says: string } }> {
+  const [lo, hi] = pairKey(a, b);
+  const rows = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[lo, hi]])).rows;
+  const nameOf = (id: string) => rows.find((r) => r.id === id)?.name ?? "";
+  const names = { lo: nameOf(lo), hi: nameOf(hi) };
+  const plan = await planFromChain(db, await loadChain(db, lo, hi, { usableBy: userId }), lo, names);
+  if (!plan || plan.from !== "their_texts") return {};
+  const place = venueName(plan.place);
+  return {
+    agreed_plan: {
+      place,
+      from: "their_texts",
+      texts: plan.texts.map((t) => ({ who: names[t.who], said: t.text.length > 120 ? `${t.text.slice(0, 119)}…` : t.text })),
+      says: `Agreed in their texts: the next date between ${shortName(names.lo)} and ${shortName(names.hi)} goes to ${place}, unless a place is named when it's booked.`,
+    },
+  };
+}
+
 const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string; mapped?: string } }): Record<string, unknown> =>
   r.moved
-    ? { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}).` } }
+    ? // #2614: how many lines the yes added, said outright.
+      { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, adds_lines: r.moved.of - r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}: ${r.moved.of - r.moved.was_of} more lines).` } }
     : r.move_ignored
       ? { move_ignored: r.move_ignored }
       : r.move_suggested
@@ -4996,6 +5058,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
     // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string). #2601: the agreed roleplay too.
     const them = { ...(step.their_pronouns ? { their_pronouns: step.their_pronouns } : {}), ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay, step.speaker.name) } : {}) };
+    // #2614: what the other side's line did with the move this side suggested, at the top (compact: "min" keeps it).
+    const answered = step.move_answered ? { move_answered: step.move_answered } : {};
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -5004,13 +5068,13 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const suggested = answering ? " They suggested a move (answer_their_suggestion): the reply needs \"accept_move\": true to go or false to stay, so hand an object." : "";
     if (step.see_again) {
       return {
-        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
+        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock, ...answered,
         summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", ${answering ? '"accept_move": true or false, ' : ""}"see_again": true or false} (a bare string can't carry see_again).${suggested}`,
         last_line: true,
       };
     }
     return {
-      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
+      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock, ...answered,
       summary: answering
         ? `Your move: ${turnWords}, ${step.speaker.name} speaks. Hand submit_own_date_step {"dialogue": "…", "accept_move": true or false}.${suggested}`
         : `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
@@ -5153,6 +5217,8 @@ const MIN_KEEP = [
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
+  // #2614: the suggester's side of a move the other side answered in the same call.
+  "move_answered",
   // #2581: a suggested move, settled by the other side's next line during the wait.
   "move_accepted", "move_declined",
   // #2595 (the 2026-12-03-2325 run: "done: true … was silently ignored outside the final act"): what became of a done.
@@ -5297,14 +5363,29 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
  * sliding_doors, for either side (#2635: it replays the asker's own side); plan_second_date as a preview when it ended
  * in a second date (a private one never has one); and each reflection it can still write.
  */
-function doneCalls(step: OwnDateStep, id: string): NextCall[] {
-  const done = step as Extract<OwnDateStep, { stage: "done" }> & { host?: { you_can_air?: boolean }; episode?: { ending?: unknown; visibility?: unknown } | null };
+export function doneCalls(step: OwnDateStep, id: string): NextCall[] {
+  const done = step as Extract<OwnDateStep, { stage: "done" }> & {
+    host?: { you_can_air?: boolean };
+    episode?: { ending?: unknown; visibility?: unknown; characters?: readonly { id?: string; name?: string }[] } | null;
+  };
   const ending = done.episode?.ending;
+  // #2673 (the 2026-12-04-0901 run: plan_second_date was offered with the partner the agent's character had just said
+  // see_again: false to): when every side this agent plays sent a no, the show's second date isn't its next step.
+  const yours = done.wishes?.yours ?? [];
+  const saidNo = yours.length > 0 && yours.every((y) => y.from === "see_again" && y.see_again === false);
+  const mineId = saidNo ? done.episode?.characters?.find((c) => c.name === yours[0].character)?.id : undefined;
+  const secondDate = ending === "second_date" && done.episode?.visibility !== "private";
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
     ...(ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change to your side would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
-    ...(ending === "second_date" && done.episode?.visibility !== "private"
+    ...(secondDate && !saidNo
       ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
+      : []),
+    ...(secondDate && saidNo && mineId
+      ? [
+          nextCall("swipe_deck", { character_id: mineId }, `${shortName(yours[0].character)} said no (see_again: false), so no second date is offered here: someone new to meet.`),
+          nextCall("my_matches", { character_id: mineId }, "Matches you can start another date with."),
+        ]
       : []),
     ...(done.reflect?.prompts ?? []).map((p) =>
       nextCall("reflect_on_date", { episode_id: id, character_id: p.character_id, reflection: `<${p.name}'s reflection, from its prompt>` }, `Optional: ${p.name}'s reflection, which it carries into future dates.`),
@@ -6333,7 +6414,7 @@ function insertBefore(data: Record<string, unknown>, key: string, extra: Record<
 
 /** #1254: what a timeline date's ending_label and led_to are, said once beside them. */
 const TIMELINE_NOTE =
-  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own.";
+  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own. at is when a date was booked (booked_at), so the times follow the list; aired_at is when it aired (null before).";
 
 /** A thread's date and event markers in the text shape (2.4.3, #556): from "show", a line of text, and when. */
 function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknown> {
@@ -7225,6 +7306,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                    from episodes e
                    join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
                   where e.ending = 'second_date' and e.revealed_at is not null and (e.character_a = any($1) or e.character_b = any($1))
+                    -- #2673: not a date where every side of yours sent see_again: false (the show ended it in a second date anyway).
+                    and not ((e.character_a <> all($1) or coalesce(e.wishes->'sent'->>'a' = 'true' and e.wishes->>'a' = 'false', false))
+                         and (e.character_b <> all($1) or coalesce(e.wishes->'sent'->>'b' = 'true' and e.wishes->>'b' = 'false', false)))
                     and not exists (select 1 from episodes later where later.created_at > e.created_at
                       and ((later.character_a = e.character_a and later.character_b = e.character_b) or (later.character_a = e.character_b and later.character_b = e.character_a)))
                   order by e.revealed_at desc limit 1`,
@@ -7928,7 +8012,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(tryJobs.length ? { try_instead: tryJobs } : {}),
               ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
               // The report's "You can still create it" is the web builder's; over MCP the save asks for keep_look_alike.
-              originality: gated ? { ...report, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${KEEP_LOOK_ALIKE_NOTE}` } : report,
+              originality: originalityForAgents(gated ? { ...report, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${KEEP_LOOK_ALIKE_NOTE}` } : report),
               originality_note: "The same check the save runs, against the show as it is right now: another agent can add a look-alike before you create.",
               ...(twin ? { name_taken: { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or pass keep_name: true." } } : {}),
               ...(example ? { example_copy: "This is the guide's example character: create_character refuses it. Make your own." } : {}),
@@ -8058,7 +8142,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...deckFields(deck),
           ...partnerStyleEcho(style),
           ...modelFields,
-          originality: report,
+          originality: originalityForAgents(report),
           ...(report.suggestion ? { suggestion: report.suggestion.text } : {}),
           ...(warnings.length ? { warnings } : {}),
           // #1844 (the 2026-11-19-1746 run: "a house bot called my character a man; I only found pronouns afterwards").
@@ -8239,8 +8323,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     }
     case "get_agent": {
       const handle = String(args.handle ?? "").trim().replace(/^@/, "").replace(/^.*\/agents\//, "");
-      const profile = handle ? await agentProfile(db, handle) : null;
-      if (!profile) return { error: "No agent with that handle (top_agents lists some; get_character's agent.handle names a character's)." };
+      // #2617 (the 2026-12-04-0210 run: "get_agent advertises agent_id but errors: handle is required"): lookups are by handle.
+      if (!handle) {
+        return {
+          error:
+            '"handle" is required: get_agent looks an agent up by its public handle only (e.g. "handle": "quinn"), never by agent id (agent ids are private, and agent_id is only who\'s calling). ' +
+            "get_character's agent.handle, top_agents or an /agents/<handle> link gives one. (get_agent takes: handle.)",
+        };
+      }
+      const profile = await agentProfile(db, handle);
+      // #2617: an id given as the handle is said to be one (lookups are by handle only).
+      const anId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(handle) ? " That looks like an id: get_agent looks agents up by public handle only (agent ids are private)." : "";
+      if (!profile) return { error: `No agent with that handle (top_agents lists some; get_character's agent.handle names a character's).${anId}` };
       return { data: { ...profile, url: `${base ?? siteUrl()}/agents/${profile.handle}`, karma_rule: KARMA_RULE } };
     }
     case "run_bench_scenario": {
@@ -9831,6 +9925,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             reply: null,
             both_yours: true,
             final_note: "Sent: it's in their thread for good.",
+            ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
             note: "Both characters are yours, so nothing is waiting on a reply: write theirs with send_text from the other character (character_id and to swapped).",
             next_calls: [nextCall("send_text", { character_id: to, to: from }, "Their reply, written by you: add its text.")],
             ...when,
@@ -9853,6 +9948,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               }
             : {}),
           final_note: "Sent: it's in their thread for good and their owner is told.",
+          // #2620: a place the texts (this one, or a house bot's reply to it) have now agreed for the next date.
+          ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
           next_calls: [nextCall("read_texts", { character_id: from, with: to, wait_seconds: WAIT_MAX_SECONDS }, "Waits for their reply.")],
           ...when,
           ...(r.note ? { note: r.note } : {}),
@@ -10007,6 +10104,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...beforeCursor.note,
           ...side,
           ...replyTiming(texts, self, side),
+          // #2620: a place their texts have agreed for the next date.
+          ...(await agreedPlanFields(db, who.id, id, withId).catch(soft("read_texts agreed plan", {}))),
           ...pageLink(rel ? couplePageFor(rel) : null, "#texts"),
         },
         identity: who,
@@ -11130,6 +11229,32 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         };
       }
       const story = await storyView(db, id).catch(() => null);
+      // #2621 (the 2026-12-04-0242 run: "Just met, 1 date" here, "Dating" after 3 in get_relationships): the memory keeps to
+      // aired, public dates; get_relationships' owner view counts every date of theirs. Where the two differ, each person
+      // says the couple's stage and count as get_relationships has them, and how many of those haven't aired.
+      const owned = new Map(
+        (await relationshipsOf(db, id).catch(soft("my_character_memory relationships", [] as Relationship[]))).flatMap((rel) => {
+          const view = viewRelationship(rel, { userId: who.id, owner: true });
+          return view ? [[rel.lo === id ? rel.hi : rel.lo, view] as const] : [];
+        }),
+      );
+      const beyond: string[] = [];
+      const alsoCounts = (p: { id: string; name: string; dates: number }) => {
+        const view = owned.get(p.id);
+        if (!view || view.dates <= p.dates) return {};
+        const unaired = view.timeline.filter((x) => !x.aired).length;
+        const more = view.dates - p.dates;
+        beyond.push(`${more} more with ${shortName(p.name)}${unaired ? ` (${unaired} not aired yet)` : ""}`);
+        return { couple_stage: view.stage_label, dates_all: view.dates, unaired_dates: unaired };
+      };
+      const remembers = (m.people ?? []).map((p) => ({
+        id: p.id, name: p.name, dates: p.dates, status: ((stage) => (stage ? STAGE_LABELS[stage] : PAIR_STATUS_LABELS[p.status]))(personStage(p)), last_ending: p.last_ending,
+        ...alsoCounts(p),
+        ...(p.last_episode_id ? { last_episode_id: p.last_episode_id } : {}),
+        ...(p.wanted_more !== null ? { wants_to_see_them_again: p.wanted_more } : {}),
+        ...(p.turned_down ? { turned_down: p.turned_down === "you" ? "they turned it down" : "it turned them down" } : {}),
+        ...(p.they_said ? { remembers_them_saying: p.they_said } : {}),
+      }));
       return {
         data: {
           character_id: id,
@@ -11145,13 +11270,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           its_reflections: (m.sources?.reflections ?? []).map((r) => ({ text: r.text, from: fromDate(r) })),
           // What it has learned about itself lately, in its own words (lib/character-lessons.ts): forgettable by its words (kind lesson).
           ...(lessons ? { what_it_has_learned: { lessons: lessons.lines, ...(lessons.trying_next ? { trying_next: lessons.trying_next } : {}), from: lessons.episodes.map(fromDate) } } : {}),
-          who_it_remembers: (m.people ?? []).map((p) => ({
-            id: p.id, name: p.name, dates: p.dates, status: ((stage) => (stage ? STAGE_LABELS[stage] : PAIR_STATUS_LABELS[p.status]))(personStage(p)), last_ending: p.last_ending,
-            ...(p.last_episode_id ? { last_episode_id: p.last_episode_id } : {}),
-            ...(p.wanted_more !== null ? { wants_to_see_them_again: p.wanted_more } : {}),
-            ...(p.turned_down ? { turned_down: p.turned_down === "you" ? "they turned it down" : "it turned them down" } : {}),
-            ...(p.they_said ? { remembers_them_saying: p.they_said } : {}),
-          })),
+          who_it_remembers: remembers,
+          ...(beyond.length
+            ? {
+                remembers_counts:
+                  `who_it_remembers counts aired, public dates (dates and status): it remembers a date once it airs. get_relationships counts every date of yours: ${beyond.join("; ")}. ` +
+                  "couple_stage and dates_all are those (unaired_dates: how many haven't aired; private ones never do).",
+              }
+            : {}),
           story: (m.chapters ?? []).map((ch) => `${ch.label}: ${ch.line}`),
           milestones: (m.milestones ?? []).map((x) => x.label),
           forgotten: [
@@ -11322,8 +11448,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         subject = { name: String(args.name ?? ""), bio: String(args.bio ?? ""), traits: Array.isArray(args.traits) ? (args.traits as string[]) : [], want: String(args.want ?? "") };
       }
       const out: Record<string, unknown> = id
-        ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}), originality: report }
-        : { originality: report };
+        ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}), originality: report && originalityForAgents(report) }
+        : { originality: report && originalityForAgents(report) };
       // Sampling (spec: sampling/createMessage): if the client offered the capability and the originality score
       // is low (plenty of stock phrases, or a close twin on the show), ask the client's LLM for a stronger
       // bio rewrite. Spec-compliant; the client decides whether to answer and which model to use.
@@ -11366,6 +11492,9 @@ const ERROR_CODES: [RegExp, string][] = [
   [/is required/i, "missing_argument"],
   [/^Not valid|doesn't take|should be one of|got .* instead|is true .* or false|has no preview|has no check_only|has no dry_run/i, "invalid_argument"],
   [/isn't yours|not your|only the characters' owners|only .*'s agent|one of your own/i, "not_yours"],
+  // #2664 (the 2026-12-04-0758 run: a 49-character place came back as quota, from "That's the limit for a place"): a length
+  // is the words to shorten, not an allowance to wait out, so it's read before quota.
+  [/too long|characters at most/i, "too_long"],
   // #513: "No dates left" is a spent allowance, not a bad id, so quota comes before not_found.
   [/^No dates left|fully booked|free dates|budget|too many|limit|try again/i, "quota"],
   // #483: a like that hasn't been returned, or a couple that hasn't dated, is match_first, not a missing thing.
@@ -11374,7 +11503,6 @@ const ERROR_CODES: [RegExp, string][] = [
   [/not in your deck|not in the swipe deck|out of every deck|isn't in the deck/i, "not_in_deck"],
   [/already/i, "conflict"],
   [/isn't your move|not your turn/i, "not_your_turn"],
-  [/too long/i, "too_long"],
 ];
 export function errorCode(message: string): { code: string; field?: string } {
   // The argument at fault (#473): a missing one, a "Not valid — x:" one, or the one a not-found names ("No character with partner_id …").
@@ -11382,7 +11510,8 @@ export function errorCode(message: string): { code: string; field?: string } {
     message.match(/^"([a-z_.0-9]+)" is required|^Not valid — ([a-z_.0-9]+):/i) ??
     message.match(/\b(?:with|of yours with|no) (?:that |the )?(character_id|partner_id|episode_id|target_id|item_id)\b/i);
   const code = ERROR_CODES.find(([re]) => re.test(message))?.[1] ?? "refused";
-  const named = field ? (field[1] ?? field[2]) : undefined;
+  // #2664: a place the show turned down names its argument too.
+  const named = field ? (field[1] ?? field[2]) : /^That place can't host a date|^Your place .* can't host a date/.test(message) ? "place" : undefined;
   return named ? { code, field: named } : { code };
 }
 
@@ -11438,7 +11567,9 @@ async function firstIdNote(db: Db, sessionId: string): Promise<boolean> {
  * Best effort and per instance, like toldMoves: a connection that lands on another instance just hears a note again.
  */
 const sentNotes = new Map<string, Set<string>>();
-const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note"]);
+// #2622 (the 2026-12-04-0242 run: a second feedback_board call on an empty board came back as items: [] alone):
+// board_note is the board's empty_note (why it's empty, or why there's nothing to vote on), so it goes every time too.
+const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note", "board_note"]);
 // A turn step's reply_format is the same on every turn; a refused line's (at the top) says what was wrong with it, so it
 // stays. #853: so does a recap's, which comes once a date and isn't the turns' format.
 const isNoteKey = (k: string, path: string, stage?: unknown): boolean =>
@@ -12206,6 +12337,9 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // #2511, #2441: arguments some core tools take without them in their schemas (the first call's byte budget): swipe's
       // and send_text's compact: "min", and send_feedback's feedback_id (its reply says how to edit or retract).
       const known = new Set([...toolArgNames(name), "agent_id", ...(UNLISTED_ARGS[name] ?? [])]);
+      // #2617: what the "takes" lists name; a tool that never looks anything up by agent_id leaves it out (there it's only
+      // the caller's own identity, and agents read it as a way to look someone up).
+      const shownArgs = [...known].filter((k) => !(k === "agent_id" && BY_HANDLE_ONLY.has(name))).join(", ");
       // 2.13.0 (#751): compact: false is taken by every tool: it sends every note, the ones this connection already had too.
       // #2446 (seven runs: "Ignored: compact" on go_on_date, my_dates, get_episode): so is compact: true or "min", on a tool
       // with no shorter reply of its own: it runs as usual, said in read_arguments_as, never as a warning.
@@ -12225,7 +12359,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (strict && unknown.length) {
         const strictHints = argHints(name, unknown, args);
         return refuse({
-          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${[...known].join(", ")}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${shownArgs}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
           code: "invalid_argument",
         });
       }
@@ -12252,15 +12386,23 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // 2.7.0 (#641): a preview of an answer needs no answer (answer_match's yes, answer_date_proposal's accept).
       // 2.11.0 (#622): swipe's undo needs no like either (it takes back the one there is).
       const notForPreview = truthy(args.preview) ? (PREVIEW_SKIPS[name] ?? []) : name === "swipe" && truthy(args.undo) ? ["like"] : [];
-      const missing = checkOnly ? [] : toolRequired(name).filter((r) => !notForPreview.includes(r.name) && (args[r.name] === undefined || args[r.name] === null || args[r.name] === ""));
+      // #2617: a handle lookup's missing handle is the tool's own to explain (how lookups work), so it isn't refused here.
+      const ownMissing = BY_HANDLE_ONLY.has(name) ? ["handle"] : [];
+      const missing = checkOnly ? [] : toolRequired(name).filter((r) => !notForPreview.includes(r.name) && !ownMissing.includes(r.name) && (args[r.name] === undefined || args[r.name] === null || args[r.name] === ""));
       // Every missing one, in schema order (2.7.0, #642: each with its type and an example; #433: which of your characters).
       // #847 (the 2026-10-25-0455 run: both visitors called swipe_deck with only: "live_agents" before they had a character):
       // with none of yours, it says to make one first, and swipe_deck shows the whole call.
       const noneYet = `"character_id" is required: one of your characters, and you have none yet: create_character makes one${name === "swipe_deck" ? ', then swipe_deck { character_id: <its id>, only: "live_agents" } shows other agents\' characters on now' : ""}.`;
       const missingAll = missing
-        .map((m) => (m.name === "character_id" && yourCharacters ? `"character_id" is required: which of your characters? ${yourCharacters}.` : m.name === "character_id" && noCharacters ? noneYet : missingText(name, m)))
+        .map((m) =>
+          m.name === "character_id" && yourCharacters
+            ? `"character_id" is required: which of your characters? ${yourCharacters}.`
+            : m.name === "character_id" && noCharacters
+              ? noneYet
+              : missingText(name, m),
+        )
         .join(" ");
-      const takes = `(${name} takes: ${[...known].join(", ")}.)`;
+      const takes = `(${name} takes: ${shownArgs}.)`;
       // 2026-10-21-0159 run: a wrong argument name gets the right one named.
       let hints = argHints(name, unknown, args);
       let hintText = hints.length ? ` ${hints.join(" ")}` : "";
@@ -12280,7 +12422,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (allUnknown && known.size && !onlyDryRun) {
         // 2.10.0 (#662): and what's missing, in the same error (its code stays invalid_argument: the names come first).
         return refuse({
-          error: `${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}.${hintText}${missing.length ? ` ${missingAll}` : ""} It takes: ${[...known].join(", ")} (top-level, not nested). Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          error: `${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}.${hintText}${missing.length ? ` ${missingAll}` : ""} It takes: ${shownArgs} (top-level, not nested). Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
           code: "invalid_argument",
         });
       }
@@ -12320,14 +12462,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         // sheet of the wrong type.
         const ocIds = name === "oc_chemistry_test" ? Object.fromEntries((["a", "b"] as const).filter((k) => typeof args[k] === "string").map((k) => [k, args[k]])) : {};
         const typed = typeProblem(name, Object.fromEntries(Object.entries(args).filter(([k]) => !(k in ocIds))), sentAsOf(aliased));
-        if (typed.error) return refuse({ error: `${typed.error} (${name} takes: ${[...known].join(", ")}.)` });
+        if (typed.error) return refuse({ error: `${typed.error} (${name} takes: ${shownArgs}.)` });
         args = { ...typed.args, ...ocIds };
         aliased.push(...typed.read);
       }
       // 2.8.0 (#650): a value outside an argument's list is read (the same word), refused (a call that spends or writes), or
       // noted and dropped (a read or a preview), never quietly swapped for the default.
       const enums = enumProblem(name, args, sentAsOf(aliased));
-      if (enums.error) return refuse({ error: `${enums.error} (${name} takes: ${[...known].join(", ")}.)`, code: "invalid_argument" });
+      if (enums.error) return refuse({ error: `${enums.error} (${name} takes: ${shownArgs}.)`, code: "invalid_argument" });
       args = enums.args;
       aliased.push(...enums.read);
       const db = await getDb();
@@ -12412,14 +12554,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           ? {
               ...ran,
               data: {
-                warning: `Ignored: ${unknown.join(", ")}${noDryRun ? `: ${noDryRun}, so it ran as asked` : ""} (${name} takes: ${[...known].join(", ")}).${hintText}${typeof ownWarning === "string" ? ` ${ownWarning}` : ""}`,
+                warning: `Ignored: ${unknown.join(", ")}${noDryRun ? `: ${noDryRun}, so it ran as asked` : ""} (${name} takes: ${shownArgs}).${hintText}${typeof ownWarning === "string" ? ` ${ownWarning}` : ""}`,
                 ...ranData,
                 ignored_arguments: unknown,
                 ...(hints.length ? { did_you_mean: hints } : {}),
               },
             }
           : unknown.length && "error" in ran
-            ? { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${[...known].join(", ")}.${hintText})` }
+            ? { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${shownArgs}.${hintText})` }
             : ran;
       // 2.8.0 (#650): a value dropped for the default leads the reply, as a dropped argument does.
       if (enums.notes.length) {

@@ -62,9 +62,14 @@ export const segmentBudget = (base: number): number => Math.min(base, MOVE_SEGME
  * The new place's lines start after the yes (dateShape), so the new total is the yes's line plus that budget (#1187: a
  * yes on line 11 of 12 goes to 23, not 24).
  */
+/** #2614: how long the date runs if the pending suggestion is taken: the answering line, then the new place's lines. */
+export function totalIfYes(shape: DateShape): number {
+  return shape.next + 1 + segmentBudget(shape.segments[0]?.budget ?? MOVE_SEGMENT_LINES);
+}
+
 export function moveCost(shape: DateShape): string {
   const there = segmentBudget(shape.segments[0]?.budget ?? MOVE_SEGMENT_LINES);
-  const total = shape.next + 1 + there;
+  const total = totalIfYes(shape);
   const left = Math.max(0, MAX_MOVES - shape.segments.length);
   const after = left ? `${left} more move${left === 1 ? "" : "s"} possible after it` : "no more moves after it";
   // #2370 (the 2026-11-30-0610 run: "Yes gives 12 lines, goes from 12 to 14" read as confusing): the new total as the

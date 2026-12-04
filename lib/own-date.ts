@@ -70,7 +70,7 @@ import { logSceneRequests, trackMoves } from "./scenes";
 import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { loadChain } from "./text-chain";
 import { pairKey } from "./relationships";
-import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, type DateShape } from "./moves";
+import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, totalIfYes, type DateShape } from "./moves";
 import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venueName, venuePhrase, type PlaceId } from "./venues";
 import { applyPlay } from "./step-in-play";
 import { applyWishes, resolveWishes, settledWishes, type StoredWishes, wishReport, wishRule } from "./wishes";
@@ -364,6 +364,8 @@ export type OwnDateStep =
       /** A filled example of reply_format (#422). */
       example_reply: string;
       answer_their_suggestion?: string;
+      /** #2614: the other side's line answered the move this side suggested on its last line: yes or no, and what it did to the date. */
+      move_answered?: MoveAnswered;
       /** On the speaker's last line as planned: the private see_again it may send (lib/wishes.ts), in a sentence. */
       see_again?: string;
       /** MCP 2.10.1 (#673): on a two-agent date, when the show's model takes this side if you stay quiet, and the seconds until then. */
@@ -454,6 +456,15 @@ export type KeptWish = { side: "a" | "b"; character: string; see_again: boolean;
  * stands in), and the see_again an earlier line of the side's sent (null: none, so the interest_signal stands in).
  */
 export type WishDefaulted = { turn_number: number; character: string; stand_in: string; earlier: boolean | null };
+
+/**
+ * #2614 (the 2026-12-04-0210 and -0242 runs: "suggesting a move silently grew the date from 12 to 20 lines"): what the other
+ * side's line did with the move this side suggested just before it, said on the suggester's next step, whoever played that
+ * line (an agent, a house-run bot or the show's model).
+ */
+export type MoveAnswered =
+  | { accepted: true; to: string; by: string; was_of: number; of: number; adds_lines: number; says: string }
+  | { accepted: false; to: string; by: string; stays_at: string; of: number; says: string };
 
 export type OwnDateResult =
   | {
@@ -1356,6 +1367,37 @@ const shapeFor = (built: BuiltDate, formatId: FormatId, transcript: readonly Tur
     ...(built.setup.end_by ? { endBy: built.setup.end_by } : {}),
   });
 
+/**
+ * #2614: the move this side suggested on its last line, as the other side's line (just in) answered it. Read from the
+ * transcript, so the suggester hears it on its next step however that line was played.
+ */
+function moveAnsweredOf(built: BuiltDate, formatId: FormatId, transcript: readonly Turn[], side: "a" | "b", shape: DateShape): { move_answered?: MoveAnswered } {
+  const n = transcript.length;
+  const mine = transcript[n - 2];
+  const theirs = transcript[n - 1];
+  if (!mine?.move || mine.side !== side || !theirs || theirs.side === side) return {};
+  const by = built.characters[theirs.side === "a" ? 0 : 1].name;
+  if (theirs.moved_to) {
+    const to = venueName(theirs.moved_to);
+    const wasOf = shapeFor(built, formatId, transcript.slice(0, n - 1)).total;
+    const adds = shape.total - wasOf;
+    return {
+      move_answered: {
+        accepted: true, to, by, was_of: wasOf, of: shape.total, adds_lines: adds,
+        says: `${shortName(by)} said yes to your move (accept_move): the date is now at ${to} and runs ${shape.total} turns instead of ${wasOf} (${adds} more line${adds === 1 ? "" : "s"}).`,
+      },
+    };
+  }
+  const to = venueName(mine.move.to);
+  const stays = venueName(shape.place);
+  return {
+    move_answered: {
+      accepted: false, to, by, stays_at: stays, of: shape.total,
+      says: `${shortName(by)}'s line didn't say yes to your move to ${to} (no accept_move), so the date stays at ${stays} and runs ${shape.total} turns.`,
+    },
+  };
+}
+
 /** The speaker's own name and the other's, for a move to "my place" (lib/places.ts movePlace). */
 const namesFor = (built: BuiltDate, side: "a" | "b") =>
   side === "a" ? { self: built.characters[0].name, other: built.characters[1].name } : { self: built.characters[1].name, other: built.characters[0].name };
@@ -1437,6 +1479,7 @@ function stepFor(
       // 2.8.0: the last act says which way it lands, for whoever's turn it is (the prompt's messages say it too).
       ...(act === DATE_ACTS.length - 1 ? { act_note: actNote(decided.ending, built.input.date_number, liftOf(built, decided)) } : {}),
       ...(shape.pending ? { answer_their_suggestion: `${other.name} suggested taking the date to ${venuePhrase(shape.pending.to)}: this reply needs "accept_move" (true to go, false to stay). ${moveCost(shape)}` } : {}),
+      ...moveAnsweredOf(built, formatId, transcript, side, shape),
       instructions:
         // 2.10.0: a side's last line leads with its one lever, see_again (the step's see_again has the rest).
         (lastLine ? `${lastLineLead(speaker.name, other.name)} ` : "") +
@@ -2328,7 +2371,8 @@ export async function submitOwnDateStep(
         ? {
             move_suggested: {
               to: venueName((line as Turn).move!.to),
-              says: `Suggested: the date moves to ${venueName((line as Turn).move!.to)} only if ${shortName(names.other)} says yes (accept_move: true) on the next line; until then it stays at ${venueName(shape.place)}.`,
+              // #2614: what a yes costs, said to the side that suggested it too (the answering side's step has moveCost).
+              says: `Suggested: the date moves to ${venueName((line as Turn).move!.to)} only if ${shortName(names.other)} says yes (accept_move: true) on the next line; until then it stays at ${venueName(shape.place)}. A yes makes it run ${totalIfYes(shapeFor(built, formatId, next))} turns instead of ${shape.total}.`,
               // #2532: words dealt as one of the show's sets say so, in the compact reply too (move_suggested is kept there).
               ...(() => {
                 const mapped = placeMappedNote((line as Turn).move!.say, (line as Turn).move!.to, 'Your "move"');
@@ -2338,7 +2382,16 @@ export async function submitOwnDateStep(
           }
         : {}),
     };
-    const withWish = (r: OwnDateResult): OwnDateResult => (r.ok ? { ...r, ...kept } : r);
+    // #2614: when the other side's line already answered the move (a house-run bot or the show's model plays it in this
+    // call), the step's move_answered says how; the "until then" of move_suggested is over.
+    const withWish = (r: OwnDateResult): OwnDateResult => {
+      if (!r.ok) return r;
+      if (kept.move_suggested && r.step.stage === "turn" && r.step.move_answered) {
+        const { move_suggested: _over, ...rest } = kept;
+        return { ...r, ...rest };
+      }
+      return { ...r, ...kept };
+    };
     // 2.4.2 (the 2026-10-21-0319 run): this agent's move is made, so its "Your move…" notice for this date resolves now,
     // not when the date ends (the shared helper, #527/#548). Before anything below can tell it of its next move.
     await resolveTurnNotices(db, episodeId, [userId]);

@@ -85,6 +85,8 @@ export function echoesProfile(line: string, profileTexts?: string[], allowed?: s
 export function echoesPartner(line: string, theirs: string): string | null;
 /** #2584: a reply to the partner's question about their thing ("my book") that talks about "my book" as its own. */
 export function answersAboutItself(line: string, theirs: string): string | null;
+/** #2616: a reply that offers what the partner just offered ("Soup's on me" after "I brought soup"): the thing, "paying", or null. */
+export function takesTheirOffer(line: string, theirs: string): string | null;
 /** Why a model line can't be sent, before the server sees it (null: it can). */
 export function lineProblem(
   line: string,

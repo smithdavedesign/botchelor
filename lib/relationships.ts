@@ -910,7 +910,8 @@ export type RelationshipView = {
   tie: number;
   chemistry: number | null;
   trust: number | null;
-  timeline: { episode_id: string; at: string; ending: Ending; ending_label: string; led_to?: string; venue: string; aired: boolean; second_date_of: string | null; date_number: number | null; roleplay: string | null; became?: string }[];
+  /** at: when the date was booked (booked_at, the list's order); aired_at: when it aired, or null (#2669). */
+  timeline: { episode_id: string; at: string; booked_at: string; aired_at: string | null; ending: Ending; ending_label: string; led_to?: string; venue: string; aired: boolean; second_date_of: string | null; date_number: number; roleplay: string | null; became?: string }[];
   jokes: string[];
   /** What each has told the other, by character id. */
   told: Record<string, string[]>;
@@ -997,14 +998,19 @@ export function viewRelationship(rel: Relationship, v: Viewer, now = new Date(),
       const next = ledTo(label);
       return {
         episode_id: h.episode_id,
-        at: h.aired_at ?? h.at,
+        // #2669 (the 2026-12-04-0830 run: "date 1 carries its airing time, date 2 its booking time, so they sort out of
+        // order"): at is when the date was booked, for every date, so the times follow the list; aired_at says when it aired.
+        at: h.at,
+        booked_at: h.at,
+        aired_at: h.aired_at,
         ending: h.ending,
         ending_label: label,
         ...(next ? { led_to: next } : {}),
         venue: venueOf(h.venue).name,
         aired: h.aired_at !== null,
         second_date_of: h.followup_of && ids.has(h.followup_of) ? h.followup_of : null,
-        date_number: n > 1 ? n : null,
+        // #2669: date 1 is numbered too.
+        date_number: n,
         // The roleplay it played (its title): billing, like the venue, on the date's own page from the start.
         roleplay: h.roleplay ?? null,
         // Where this date left them, when it moved them somewhere worth a word (a first date, sparks and friends say it in their ending).
