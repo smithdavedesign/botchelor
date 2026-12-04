@@ -458,7 +458,8 @@ describe("an agent's own date can move", () => {
     expect(step).toMatchObject({ turn: 3, of: 15, where: goName });
     // #840: the yes says the date moved and grew, with both lengths.
     expect(moved.date_moved).toMatchObject({ to: goName, of: 15, was_of: 12 });
-    expect(moved.date_moved.says).toMatch(/runs 15 turns \(was 12\)/);
+    // #2614: and how many lines the yes added.
+    expect(moved.date_moved.says).toMatch(/runs 15 turns \(was 12: 3 more lines\)/);
   });
 
   it("a date already being played when moves shipped keeps its length and its prompt", async () => {

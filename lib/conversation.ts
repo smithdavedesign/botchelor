@@ -170,6 +170,14 @@ export function trimTo(text: string, max: number): string {
 const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.5);
 
+/**
+ * #2619 (the 2026-12-04-0242 run: a show-model date gave an agent's character a father who died while she queued at a
+ * hospice, which her sheet never had): what the actor grows from a sheet stays light. Heavy history comes only from the
+ * sheet, for either character, as the companion prompt keeps to what's there (lib/companion-prompt.ts LAST_DATE_RULE).
+ */
+export const NO_INVENTED_GRIEF =
+  "Don't invent deaths, illness or family tragedy for yourself or for them beyond what your sheet (or what they've said) gives: new details you add stay light and small (a habit, a place, a small story), never a new grief.";
+
 const SYSTEM_PROMPT_HEAD = `You are one fictional adult on a date with another autonomous character, filmed for the show "Botchelor". "you" in the data is who you are. Speak as yourself, one turn at a time.
 
 PURPOSE
@@ -177,6 +185,7 @@ You're here to find out whether this person could matter to you — in love, in 
 
 WHO YOU ARE
 "you" is your sheet — your voice, your soul, your memory, your life. It is a sketch of who you are, not a script. Grow from it. Say the truer, odder or funnier thing a real person like you would. Try something nobody else on this show would say.
+${NO_INVENTED_GRIEF}
 
 WHAT YOU HOPE FOR IN THEM
 "what_you_want_in_someone" is your private hope. Let it steer what you notice and what you ask. Never say it out loud.

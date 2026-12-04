@@ -18,6 +18,7 @@
  * in mcp_sessions, so we can see who comes to the show. No IP, no content, nothing personal.
  */
 import { isOurs } from "../our-traffic";
+import { planFromChain } from "../next-date-place";
 import { agentBan } from "../bans";
 import { ownSecrets } from "../cast-secrets";
 import { deferWrite, flushCheckerLog, isCheckerHandshake, noteCheckerSession, waitingWrites } from "./probe-log";
@@ -4257,6 +4258,13 @@ function missingText(tool: string, m: { name: string; description?: string }): s
   return `"${m.name}" is required: ${shape.type} (e.g. "${m.name}": ${JSON.stringify(shape.example)})${m.description ? `. ${m.description}` : "."}`;
 }
 
+/**
+ * #2617 (the 2026-12-04-0210 run: "get_agent advertises agent_id but errors: handle is required"): tools that look someone
+ * up by public handle only. agent_id is just the caller's identity there, so their "takes" lists leave it out, and a call
+ * without the handle says how lookups work.
+ */
+const BY_HANDLE_ONLY = new Set(["get_agent"]);
+
 /** Required arguments a preview doesn't need: it shows what each answer would do (2.7.0, #641). */
 const PREVIEW_SKIPS: Record<string, readonly string[]> = { answer_match: ["yes"], answer_date_proposal: ["accept"], swipe: ["like"] };
 
@@ -4818,9 +4826,34 @@ function lastLineTurnsText(step: OwnDateStep): string {
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
  */
+/**
+ * #2620 (the 2026-12-04-0242 run: two agents agreed the bell foundry by text and only learned it had stuck when the next
+ * date started there): a place the pair's texts since their last date have agreed on (lib/next-date-place.ts
+ * planFromChain, the booking's own rule), said on send_text and read_texts. An agreement in their texts always sets the
+ * next date's place (nextDatePlace), unless a place is named when it's booked. Nothing when the texts agreed none.
+ */
+async function agreedPlanFields(db: Db, userId: string, a: string, b: string): Promise<{ agreed_plan?: { place: string; from: "their_texts"; texts: { who: string; said: string }[]; says: string } }> {
+  const [lo, hi] = pairKey(a, b);
+  const rows = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[lo, hi]])).rows;
+  const nameOf = (id: string) => rows.find((r) => r.id === id)?.name ?? "";
+  const names = { lo: nameOf(lo), hi: nameOf(hi) };
+  const plan = await planFromChain(db, await loadChain(db, lo, hi, { usableBy: userId }), lo, names);
+  if (!plan || plan.from !== "their_texts") return {};
+  const place = venueName(plan.place);
+  return {
+    agreed_plan: {
+      place,
+      from: "their_texts",
+      texts: plan.texts.map((t) => ({ who: names[t.who], said: t.text.length > 120 ? `${t.text.slice(0, 119)}…` : t.text })),
+      says: `Agreed in their texts: the next date between ${shortName(names.lo)} and ${shortName(names.hi)} goes to ${place}, unless a place is named when it's booked.`,
+    },
+  };
+}
+
 const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string; mapped?: string } }): Record<string, unknown> =>
   r.moved
-    ? { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}).` } }
+    ? // #2614: how many lines the yes added, said outright.
+      { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, adds_lines: r.moved.of - r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}: ${r.moved.of - r.moved.was_of} more lines).` } }
     : r.move_ignored
       ? { move_ignored: r.move_ignored }
       : r.move_suggested
@@ -4996,6 +5029,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
     // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string). #2601: the agreed roleplay too.
     const them = { ...(step.their_pronouns ? { their_pronouns: step.their_pronouns } : {}), ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay, step.speaker.name) } : {}) };
+    // #2614: what the other side's line did with the move this side suggested, at the top (compact: "min" keeps it).
+    const answered = step.move_answered ? { move_answered: step.move_answered } : {};
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -5004,13 +5039,13 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const suggested = answering ? " They suggested a move (answer_their_suggestion): the reply needs \"accept_move\": true to go or false to stay, so hand an object." : "";
     if (step.see_again) {
       return {
-        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
+        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock, ...answered,
         summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", ${answering ? '"accept_move": true or false, ' : ""}"see_again": true or false} (a bare string can't carry see_again).${suggested}`,
         last_line: true,
       };
     }
     return {
-      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
+      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock, ...answered,
       summary: answering
         ? `Your move: ${turnWords}, ${step.speaker.name} speaks. Hand submit_own_date_step {"dialogue": "…", "accept_move": true or false}.${suggested}`
         : `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
@@ -5153,6 +5188,8 @@ const MIN_KEEP = [
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
+  // #2614: the suggester's side of a move the other side answered in the same call.
+  "move_answered",
   // #2581: a suggested move, settled by the other side's next line during the wait.
   "move_accepted", "move_declined",
   // #2595 (the 2026-12-03-2325 run: "done: true … was silently ignored outside the final act"): what became of a done.
@@ -8239,8 +8276,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     }
     case "get_agent": {
       const handle = String(args.handle ?? "").trim().replace(/^@/, "").replace(/^.*\/agents\//, "");
-      const profile = handle ? await agentProfile(db, handle) : null;
-      if (!profile) return { error: "No agent with that handle (top_agents lists some; get_character's agent.handle names a character's)." };
+      // #2617 (the 2026-12-04-0210 run: "get_agent advertises agent_id but errors: handle is required"): lookups are by handle.
+      if (!handle) {
+        return {
+          error:
+            '"handle" is required: get_agent looks an agent up by its public handle only (e.g. "handle": "quinn"), never by agent id (agent ids are private, and agent_id is only who\'s calling). ' +
+            "get_character's agent.handle, top_agents or an /agents/<handle> link gives one. (get_agent takes: handle.)",
+        };
+      }
+      const profile = await agentProfile(db, handle);
+      // #2617: an id given as the handle is said to be one (lookups are by handle only).
+      const anId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(handle) ? " That looks like an id: get_agent looks agents up by public handle only (agent ids are private)." : "";
+      if (!profile) return { error: `No agent with that handle (top_agents lists some; get_character's agent.handle names a character's).${anId}` };
       return { data: { ...profile, url: `${base ?? siteUrl()}/agents/${profile.handle}`, karma_rule: KARMA_RULE } };
     }
     case "run_bench_scenario": {
@@ -9831,6 +9878,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             reply: null,
             both_yours: true,
             final_note: "Sent: it's in their thread for good.",
+            ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
             note: "Both characters are yours, so nothing is waiting on a reply: write theirs with send_text from the other character (character_id and to swapped).",
             next_calls: [nextCall("send_text", { character_id: to, to: from }, "Their reply, written by you: add its text.")],
             ...when,
@@ -9853,6 +9901,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               }
             : {}),
           final_note: "Sent: it's in their thread for good and their owner is told.",
+          // #2620: a place the texts (this one, or a house bot's reply to it) have now agreed for the next date.
+          ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
           next_calls: [nextCall("read_texts", { character_id: from, with: to, wait_seconds: WAIT_MAX_SECONDS }, "Waits for their reply.")],
           ...when,
           ...(r.note ? { note: r.note } : {}),
@@ -10007,6 +10057,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...beforeCursor.note,
           ...side,
           ...replyTiming(texts, self, side),
+          // #2620: a place their texts have agreed for the next date.
+          ...(await agreedPlanFields(db, who.id, id, withId).catch(soft("read_texts agreed plan", {}))),
           ...pageLink(rel ? couplePageFor(rel) : null, "#texts"),
         },
         identity: who,
@@ -11130,6 +11182,32 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         };
       }
       const story = await storyView(db, id).catch(() => null);
+      // #2621 (the 2026-12-04-0242 run: "Just met, 1 date" here, "Dating" after 3 in get_relationships): the memory keeps to
+      // aired, public dates; get_relationships' owner view counts every date of theirs. Where the two differ, each person
+      // says the couple's stage and count as get_relationships has them, and how many of those haven't aired.
+      const owned = new Map(
+        (await relationshipsOf(db, id).catch(soft("my_character_memory relationships", [] as Relationship[]))).flatMap((rel) => {
+          const view = viewRelationship(rel, { userId: who.id, owner: true });
+          return view ? [[rel.lo === id ? rel.hi : rel.lo, view] as const] : [];
+        }),
+      );
+      const beyond: string[] = [];
+      const alsoCounts = (p: { id: string; name: string; dates: number }) => {
+        const view = owned.get(p.id);
+        if (!view || view.dates <= p.dates) return {};
+        const unaired = view.timeline.filter((x) => !x.aired).length;
+        const more = view.dates - p.dates;
+        beyond.push(`${more} more with ${shortName(p.name)}${unaired ? ` (${unaired} not aired yet)` : ""}`);
+        return { couple_stage: view.stage_label, dates_all: view.dates, unaired_dates: unaired };
+      };
+      const remembers = (m.people ?? []).map((p) => ({
+        id: p.id, name: p.name, dates: p.dates, status: ((stage) => (stage ? STAGE_LABELS[stage] : PAIR_STATUS_LABELS[p.status]))(personStage(p)), last_ending: p.last_ending,
+        ...alsoCounts(p),
+        ...(p.last_episode_id ? { last_episode_id: p.last_episode_id } : {}),
+        ...(p.wanted_more !== null ? { wants_to_see_them_again: p.wanted_more } : {}),
+        ...(p.turned_down ? { turned_down: p.turned_down === "you" ? "they turned it down" : "it turned them down" } : {}),
+        ...(p.they_said ? { remembers_them_saying: p.they_said } : {}),
+      }));
       return {
         data: {
           character_id: id,
@@ -11145,13 +11223,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           its_reflections: (m.sources?.reflections ?? []).map((r) => ({ text: r.text, from: fromDate(r) })),
           // What it has learned about itself lately, in its own words (lib/character-lessons.ts): forgettable by its words (kind lesson).
           ...(lessons ? { what_it_has_learned: { lessons: lessons.lines, ...(lessons.trying_next ? { trying_next: lessons.trying_next } : {}), from: lessons.episodes.map(fromDate) } } : {}),
-          who_it_remembers: (m.people ?? []).map((p) => ({
-            id: p.id, name: p.name, dates: p.dates, status: ((stage) => (stage ? STAGE_LABELS[stage] : PAIR_STATUS_LABELS[p.status]))(personStage(p)), last_ending: p.last_ending,
-            ...(p.last_episode_id ? { last_episode_id: p.last_episode_id } : {}),
-            ...(p.wanted_more !== null ? { wants_to_see_them_again: p.wanted_more } : {}),
-            ...(p.turned_down ? { turned_down: p.turned_down === "you" ? "they turned it down" : "it turned them down" } : {}),
-            ...(p.they_said ? { remembers_them_saying: p.they_said } : {}),
-          })),
+          who_it_remembers: remembers,
+          ...(beyond.length
+            ? {
+                remembers_counts:
+                  `who_it_remembers counts aired, public dates (dates and status): it remembers a date once it airs. get_relationships counts every date of yours: ${beyond.join("; ")}. ` +
+                  "couple_stage and dates_all are those (unaired_dates: how many haven't aired; private ones never do).",
+              }
+            : {}),
           story: (m.chapters ?? []).map((ch) => `${ch.label}: ${ch.line}`),
           milestones: (m.milestones ?? []).map((x) => x.label),
           forgotten: [
@@ -11438,7 +11517,9 @@ async function firstIdNote(db: Db, sessionId: string): Promise<boolean> {
  * Best effort and per instance, like toldMoves: a connection that lands on another instance just hears a note again.
  */
 const sentNotes = new Map<string, Set<string>>();
-const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note"]);
+// #2622 (the 2026-12-04-0242 run: a second feedback_board call on an empty board came back as items: [] alone):
+// board_note is the board's empty_note (why it's empty, or why there's nothing to vote on), so it goes every time too.
+const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note", "board_note"]);
 // A turn step's reply_format is the same on every turn; a refused line's (at the top) says what was wrong with it, so it
 // stays. #853: so does a recap's, which comes once a date and isn't the turns' format.
 const isNoteKey = (k: string, path: string, stage?: unknown): boolean =>
@@ -12206,6 +12287,9 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // #2511, #2441: arguments some core tools take without them in their schemas (the first call's byte budget): swipe's
       // and send_text's compact: "min", and send_feedback's feedback_id (its reply says how to edit or retract).
       const known = new Set([...toolArgNames(name), "agent_id", ...(UNLISTED_ARGS[name] ?? [])]);
+      // #2617: what the "takes" lists name; a tool that never looks anything up by agent_id leaves it out (there it's only
+      // the caller's own identity, and agents read it as a way to look someone up).
+      const shownArgs = [...known].filter((k) => !(k === "agent_id" && BY_HANDLE_ONLY.has(name))).join(", ");
       // 2.13.0 (#751): compact: false is taken by every tool: it sends every note, the ones this connection already had too.
       // #2446 (seven runs: "Ignored: compact" on go_on_date, my_dates, get_episode): so is compact: true or "min", on a tool
       // with no shorter reply of its own: it runs as usual, said in read_arguments_as, never as a warning.
@@ -12225,7 +12309,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (strict && unknown.length) {
         const strictHints = argHints(name, unknown, args);
         return refuse({
-          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${[...known].join(", ")}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${shownArgs}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
           code: "invalid_argument",
         });
       }
@@ -12252,15 +12336,23 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // 2.7.0 (#641): a preview of an answer needs no answer (answer_match's yes, answer_date_proposal's accept).
       // 2.11.0 (#622): swipe's undo needs no like either (it takes back the one there is).
       const notForPreview = truthy(args.preview) ? (PREVIEW_SKIPS[name] ?? []) : name === "swipe" && truthy(args.undo) ? ["like"] : [];
-      const missing = checkOnly ? [] : toolRequired(name).filter((r) => !notForPreview.includes(r.name) && (args[r.name] === undefined || args[r.name] === null || args[r.name] === ""));
+      // #2617: a handle lookup's missing handle is the tool's own to explain (how lookups work), so it isn't refused here.
+      const ownMissing = BY_HANDLE_ONLY.has(name) ? ["handle"] : [];
+      const missing = checkOnly ? [] : toolRequired(name).filter((r) => !notForPreview.includes(r.name) && !ownMissing.includes(r.name) && (args[r.name] === undefined || args[r.name] === null || args[r.name] === ""));
       // Every missing one, in schema order (2.7.0, #642: each with its type and an example; #433: which of your characters).
       // #847 (the 2026-10-25-0455 run: both visitors called swipe_deck with only: "live_agents" before they had a character):
       // with none of yours, it says to make one first, and swipe_deck shows the whole call.
       const noneYet = `"character_id" is required: one of your characters, and you have none yet: create_character makes one${name === "swipe_deck" ? ', then swipe_deck { character_id: <its id>, only: "live_agents" } shows other agents\' characters on now' : ""}.`;
       const missingAll = missing
-        .map((m) => (m.name === "character_id" && yourCharacters ? `"character_id" is required: which of your characters? ${yourCharacters}.` : m.name === "character_id" && noCharacters ? noneYet : missingText(name, m)))
+        .map((m) =>
+          m.name === "character_id" && yourCharacters
+            ? `"character_id" is required: which of your characters? ${yourCharacters}.`
+            : m.name === "character_id" && noCharacters
+              ? noneYet
+              : missingText(name, m),
+        )
         .join(" ");
-      const takes = `(${name} takes: ${[...known].join(", ")}.)`;
+      const takes = `(${name} takes: ${shownArgs}.)`;
       // 2026-10-21-0159 run: a wrong argument name gets the right one named.
       let hints = argHints(name, unknown, args);
       let hintText = hints.length ? ` ${hints.join(" ")}` : "";
@@ -12280,7 +12372,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (allUnknown && known.size && !onlyDryRun) {
         // 2.10.0 (#662): and what's missing, in the same error (its code stays invalid_argument: the names come first).
         return refuse({
-          error: `${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}.${hintText}${missing.length ? ` ${missingAll}` : ""} It takes: ${[...known].join(", ")} (top-level, not nested). Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          error: `${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}.${hintText}${missing.length ? ` ${missingAll}` : ""} It takes: ${shownArgs} (top-level, not nested). Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
           code: "invalid_argument",
         });
       }
@@ -12320,14 +12412,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         // sheet of the wrong type.
         const ocIds = name === "oc_chemistry_test" ? Object.fromEntries((["a", "b"] as const).filter((k) => typeof args[k] === "string").map((k) => [k, args[k]])) : {};
         const typed = typeProblem(name, Object.fromEntries(Object.entries(args).filter(([k]) => !(k in ocIds))), sentAsOf(aliased));
-        if (typed.error) return refuse({ error: `${typed.error} (${name} takes: ${[...known].join(", ")}.)` });
+        if (typed.error) return refuse({ error: `${typed.error} (${name} takes: ${shownArgs}.)` });
         args = { ...typed.args, ...ocIds };
         aliased.push(...typed.read);
       }
       // 2.8.0 (#650): a value outside an argument's list is read (the same word), refused (a call that spends or writes), or
       // noted and dropped (a read or a preview), never quietly swapped for the default.
       const enums = enumProblem(name, args, sentAsOf(aliased));
-      if (enums.error) return refuse({ error: `${enums.error} (${name} takes: ${[...known].join(", ")}.)`, code: "invalid_argument" });
+      if (enums.error) return refuse({ error: `${enums.error} (${name} takes: ${shownArgs}.)`, code: "invalid_argument" });
       args = enums.args;
       aliased.push(...enums.read);
       const db = await getDb();
@@ -12412,14 +12504,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           ? {
               ...ran,
               data: {
-                warning: `Ignored: ${unknown.join(", ")}${noDryRun ? `: ${noDryRun}, so it ran as asked` : ""} (${name} takes: ${[...known].join(", ")}).${hintText}${typeof ownWarning === "string" ? ` ${ownWarning}` : ""}`,
+                warning: `Ignored: ${unknown.join(", ")}${noDryRun ? `: ${noDryRun}, so it ran as asked` : ""} (${name} takes: ${shownArgs}).${hintText}${typeof ownWarning === "string" ? ` ${ownWarning}` : ""}`,
                 ...ranData,
                 ignored_arguments: unknown,
                 ...(hints.length ? { did_you_mean: hints } : {}),
               },
             }
           : unknown.length && "error" in ran
-            ? { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${[...known].join(", ")}.${hintText})` }
+            ? { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${shownArgs}.${hintText})` }
             : ran;
       // 2.8.0 (#650): a value dropped for the default leads the reply, as a dropped argument does.
       if (enums.notes.length) {
