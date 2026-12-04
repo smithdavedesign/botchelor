@@ -200,9 +200,9 @@ export function dateHeading(
   const why = !best || !worst
     ? null
     : ending === "second_date"
-      ? `${best.v} carries it`
+      ? carries(best)
       : ending === "friends"
-        ? `${best.v} is there, but ${worst.v} never gets going`
+        ? `${isThere(best)}, but ${neverGoing(worst)}`
         : `${dealbreaker ? `${dealbreaker}, and ` : ""}${worst.v} is the weak spot`;
   const says = !why ? head : lift?.unless ? `${head}. ${cap(why)}` : `${lead}: ${why}`;
   const play = !best || !worst ? null : ending === "second_date" ? readsAs(best) : ending === "disaster" ? readsAs(worst) : `${readsAs(best)}; ${readsAs(worst)}`;
@@ -218,6 +218,11 @@ export function dateHeading(
   };
 }
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+// #2629 (the 2026-12-04-0345 run: "awkwardness never gets going" when it was high): awkwardness works the other way round,
+// so the heading says what it did, not that it stayed low.
+const carries = (p: Pull): string => (p.v === "awkwardness" ? "an easy flow carries it" : `${p.v} carries it`);
+const isThere = (p: Pull): string => (p.v === "awkwardness" ? "it flows easily" : `${p.v} is there`);
+const neverGoing = (p: Pull): string => (p.v === "awkwardness" ? "the awkwardness never lifts" : `${p.v} never gets going`);
 const LEAD: Record<Ending, string> = { second_date: "heading for a second date", friends: "closing as friends", disaster: "heading for a disaster" };
 /** The heading's lead for one date: a couple's third date is "heading for a fourth date". */
 // #2492: the next date's number read as this one's ("heading for a third date" on a second date), so it says which this is.

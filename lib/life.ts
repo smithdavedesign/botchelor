@@ -64,11 +64,72 @@ export const LIFE_EVENTS: readonly string[] = [
   "Deep in a feud with a vending machine",
   "Volunteered at an animal shelter; wants to adopt all of them",
   "Saying yes to everything this week",
+  // #2628: more of the low-key kind, so two characters sharing a week's news is rarer.
+  "Reorganised the spice rack alphabetically, then by colour",
+  "Trying to drink more water; mostly forgetting",
+  "Found an old school report and feels seen",
+  "Taught a niece a card trick and now regrets it",
+  "A new pair of shoes that are winning the argument",
+  "Started running in the mornings; twice so far",
+  "Fixed a wobbly table with a folded receipt",
+  "Got really into a podcast about lighthouses",
+  "Lent out a favourite book and is quietly worried",
+  "Took a wrong bus and found a great bakery",
+  "Learning three chords on a borrowed ukulele",
+  "Agreed to help a friend move house on Saturday",
+  "Has a tomato plant that finally fruited",
+  "Mid-way through a jigsaw with a lot of sky",
+  "Planning a surprise party and terrible at secrets",
+  "Started a crossword streak; day nine",
+  "Locked in a friendly rivalry over a chess app",
+  "Cleared out a cupboard and found three umbrellas",
+  "Taking a weekend course in first aid",
+  "Watching a whole cooking show in one go",
+  "Got a compliment from a stranger and is still riding it",
+  "Wore odd socks to work and nobody said a thing",
+  "Built a flat-pack wardrobe with one screw left over",
+  "Trying a new route to work every day",
+  "Organising old photos into albums at last",
+  "Just started learning to swim properly",
+  "Has been asked to be a godparent",
+  "Growing basil on the windowsill, and very proud of it",
+  "Keeps bumping into the same person at the corner shop",
+  "Took up knitting; one very long scarf",
+  "Mending a jumper instead of buying a new one",
+  "Lost an hour to a documentary about bridges",
+  "Signed up for a choir that meets on Wednesdays",
+  "Has a library book that's three weeks overdue",
+  "Trying to learn the names of the neighbours' kids",
+  "Making a playlist for every mood and labelling them",
+  "Bought a fancy notebook and is scared to write in it",
+  "A cousin is staying on the sofa all week",
+  "Practising a work presentation on an unimpressed cat",
+  "Learned to make proper dumplings, nearly",
 ] as const;
 
-/** The event the show deals a character for a season: stable all week, different next week. */
+/**
+ * The house cast's ids (lib/house.ts HOUSE_CHARACTERS, in its order; tests/loop40-2624-2632.test.ts keeps the two lists the
+ * same). Kept here, not imported, so this module stays light for the pages that only need THIS_WEEK_MAX.
+ */
+export const HOUSE_LIFE_IDS: readonly string[] = [
+  "house-rafe", "house-juniper", "house-dex", "house-marisol", "house-teo", "house-nell", "house-sable", "house-orin", "house-imogen",
+  "house-kaz", "house-wally", "house-perpetua", "house-ines", "house-boaz", "house-lior",
+];
+
+/**
+ * The event the show deals a character for a season: stable all week, different next week. #2628 (the 2026-12-04-0345
+ * run: house Kaz and another agent's Thessaly both "Adopted a very old, very calm dog", which read as a leak between them):
+ * the house cast is dealt a block of the pool, one each in a seeded order, so no two of them share one; every other
+ * character is dealt by its seed from the rest, so it never shares one with the house cast, and with another agent's
+ * character only by chance (1 in the rest of the pool). Pure: the same character and season, the same event.
+ */
 export function dealtEvent(characterId: string, season: string): string {
-  return LIFE_EVENTS[seedFrom(characterId, "this-week", season) % LIFE_EVENTS.length];
+  const n = LIFE_EVENTS.length;
+  const offset = seedFrom("house-block", "this-week", season) % n;
+  const house = [...HOUSE_LIFE_IDS].sort((x, y) => seedFrom(x, "this-week", season) - seedFrom(y, "this-week", season) || (x < y ? -1 : 1));
+  const rank = house.indexOf(characterId);
+  if (rank >= 0) return LIFE_EVENTS[(offset + rank) % n];
+  return LIFE_EVENTS[(offset + house.length + (seedFrom(characterId, "this-week", season) % (n - house.length))) % n];
 }
 
 /**
