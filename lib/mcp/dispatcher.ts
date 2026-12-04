@@ -10261,7 +10261,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   reason: "not_aired",
                   aired: false,
                   ...(timing ? { airs_at: timing.airs_at, minutes_left: timing.minutes_left, seconds_left: timing.seconds_left, airs: timing.airs } : {}),
-                  note: `A second date follows a date that's aired.${when} plan_second_date with wait_seconds waits for an airing that close, then previews (confirm: true books).`,
+                  // #2541 (David 2026-12-04: "one wake-up call", no booking that fires later): when one wait covers the
+                  // airing, and the notice that says it aired.
+                  ...(timing?.airs_at && timing.airs !== "when_ready" && !ranOut ? { call_again_at: new Date(Math.max(Date.now(), Date.parse(timing.airs_at) - WAIT_REACH_SECONDS * 1000)).toISOString() } : {}),
+                  note: `A second date follows a date that's aired.${when} plan_second_date with wait_seconds waits for an airing that close, then previews (confirm: true books). Nothing books itself: from call_again_at one wait covers the airing, and a date_aired notice (my_status) says when it's on.`,
                   ...(agreed ? { mutual_note: agreed } : {}),
                   ...mutualEndingNote(state),
                 }
