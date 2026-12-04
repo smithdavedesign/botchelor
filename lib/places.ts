@@ -197,11 +197,15 @@ const PRIVATE_ON_RAILS = /\b(?:sleepers?|sleeping|couchettes?|compartments?|bert
 // #2532 (a visitor's date "in the back of a mobile library van"): a van that's a public counter, like a food truck, isn't
 // the van above. Somebody's own van ("my ice-cream van") is still refused.
 const PUBLIC_VAN = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\b(?:(?:mobile\s+)?librar(?:y|ies)|book|ice[\s-]?cream|food|coffee|burger|chip|street[\s-]food)[\s-]vans?\b/gi;
+// #2630 (the 2026-12-04-0345 run: "the paint shed under car four", a funicular's car, was refused as a car): a numbered car
+// ("car four", "car 3", "car no. 2") is one of a line's cars, as "the last car" is; a private car is never numbered so.
+// Never somebody's own ("my car 4") or its seats ("car 4 back seat" still names a back seat).
+const NUMBERED_CAR = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\bcars?\s+(?:no\.?\s*|number\s+)?(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?![\s-]seats?\b)/gi;
 /** Whether a place's words name somewhere the show won't film a date: NOT_A_VENUE, read past the cars that run on rails. */
 function notAVenue(label: string): boolean {
   if (PRIVATE_ON_RAILS.test(label)) return NOT_A_VENUE.test(label);
   const rest = ON_RAILS.test(label) ? label.replace(LAST_CAR, " ") : label;
-  return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " ").replace(PUBLIC_VAN, " "));
+  return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " ").replace(NUMBERED_CAR, " ").replace(PUBLIC_VAN, " "));
 }
 /** A link or a handle. */
 const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\//i;

@@ -40,6 +40,7 @@ const rows = [
   ["Self-labels + self-quotes / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => (x.metrics.self_labels ?? 0) + (x.metrics.self_quotes ?? 0)))],
   ["Repeated openers / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.repeated_openers ?? 0))],
   ["Repeated stage directions / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.repeated_actions ?? 0))],
+  ["Stalled beats / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.stalled_beats ?? 0))],
   ["Name tics / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.name_tics ?? 0))],
   ["Misgendering (lines / date)", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.misgendered))],
   ["Abrupt flips / date", (r) => mean(r.results.filter((x) => x.metrics).map((x) => x.metrics.abrupt_flips))],

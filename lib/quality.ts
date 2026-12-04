@@ -16,6 +16,8 @@
  *  - repeated_actions: a stage direction the date has already used ("adjusts reading glasses" again, or the
  *    other character copying "brushes dumpling dust off knee"). They show in the chat, so a loop is visible.
  *  - name_tics: saying the other's name in line after line ("Oh, Orin…", "…, Orin!"); people rarely do.
+ *  - stalled_beats: a beat asked for line after line and never delivered ("go on then, sing the first line", #2624).
+ *  - near_names: a name that's a near miss of someone's on the date or in its memory ("Ottoline" for Ottilie, #2624).
  *  - question_rate / responsiveness: real first dates are mostly questions and follow-ups, not quip
  *    ping-pong; a reply should pick up something the other actually said.
  *  - distinctness: two different people use different words.
@@ -28,6 +30,7 @@ import type { Character } from "./character";
 import type { Turn } from "./conversation";
 import { escapeRegExp } from "./text";
 import { shortName } from "./names";
+import { editDistance } from "./mcp/edit-distance";
 
 const STOPWORDS = new Set(
   (
@@ -150,7 +153,96 @@ export type LineIssues = {
    * written (their he/she, or their name and a third-person verb), or null. See aboutThem.
    */
   about_them: string | null;
+  /**
+   * #2624 (the 2026-12-04-0314 run: 4 of 12 lines on "go on then, sing the first line", never sung): the word of a beat
+   * this line and the two before it keep asking for, or putting off, without it happening (in a line's action or a sung
+   * ♪). See stalledBeat. Null when the beat lands or the talk moves on.
+   */
+  stalled_beat: string | null;
+  /** #2624 ("Ottoline" for the friend Ottilie): a name in this line that's a near miss of a known one, and that one. See nearName. */
+  near_name: { said: string; meant: string } | null;
 };
+
+/**
+ * Words that ask for a beat or put it off: "go on", "I'm waiting", "you first", "give me a second". Not a bare question
+ * mark: three questions about one topic is a conversation, not a stall.
+ */
+const ASK_OR_DEFER =
+  /\b(?:go on|come on|go ahead|let'?s hear|(?:i'?m |still )?waiting|you first|after you|your turn|you promised|you owe me|any (?:time|minute|second) now|whenever you'?re ready|not yet|not until|only if|hold on|give me a (?:sec|second|minute|moment)|first (?:line|verse|note|bar)|do it|are you going to|getting there|warming up)\b/i;
+
+/** A word's rough stem, so "sing", "sings" and "singing" are one beat. */
+const stem = (w: string): string => {
+  const s = w.replace(/(?:ing|ed|es|s)$/, "");
+  return s.length >= 3 ? s : w;
+};
+
+/**
+ * #2624: the beat this line stalls on, if any. This line and the two before it all ask for something or put it off
+ * (ASK_OR_DEFER), at least two of them name the same distinctive word ("sing"), and no line's action does it (nor a ♪
+ * line). The word, or null. Exported for tests.
+ */
+export function stalledBeat(before: readonly Turn[], line: Turn, names: readonly string[] = []): string | null {
+  if (before.length < 2) return null;
+  const window = [...before.slice(-2), line];
+  if (!window.every((t) => ASK_OR_DEFER.test(t.dialogue ?? ""))) return null;
+  const skip = new Set(names.flatMap((n) => tokens(n)));
+  const said = new Map<string, string>(); // stem → the word as first said
+  const beatWords = (t: Turn) =>
+    new Set(
+      contentWords(t.dialogue ?? "", 4)
+        .filter((w) => !EVERYDAY_WORDS.has(w) && !skip.has(w))
+        .map((w) => {
+          const k = stem(w);
+          if (!said.has(k)) said.set(k, w);
+          return k;
+        }),
+    );
+  const sets = window.map(beatWords);
+  const counts = new Map<string, number>();
+  for (const set of sets) for (const w of set) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const delivered = (w: string) => window.some((t) => (t.dialogue ?? "").includes("♪") || tokens(t.action ?? "").some((a) => stem(a) === w));
+  // The beat this line itself names first, then any the window shares.
+  const hit = [...sets[2], ...sets[0], ...sets[1]].find((w) => (counts.get(w) ?? 0) >= 2 && !delivered(w));
+  return hit ? (said.get(hit) ?? hit) : null;
+}
+
+const CAPITALISED = /\b\p{Lu}\p{Ll}{4,}\b/gu;
+const knownNamesCache = new WeakMap<object, Set<string>>();
+/** Every capitalised word a character's sheet and memory carry (its friends, its pets, its exes): the names it knows. */
+function namesIn(c: Character): Set<string> {
+  const hit = knownNamesCache.get(c);
+  if (hit) return hit;
+  let text = "";
+  try {
+    text = JSON.stringify(c);
+  } catch {
+    text = `${c.name} ${c.bio}`;
+  }
+  const out = new Set(text.match(CAPITALISED) ?? []);
+  knownNamesCache.set(c, out);
+  return out;
+}
+
+/**
+ * #2624: a capitalised word in `text` that isn't a name anyone here knows but is a near miss of one that is (edit distance
+ * 1 or 2, the same first two letters, neither a prefix of the other): "Ottoline" when the friend is Ottilie. `known`: the
+ * names in play (both sheets and memories, what's been said, the venue). Exported for tests.
+ */
+export function nearName(text: string, known: ReadonlySet<string>): { said: string; meant: string } | null {
+  const lowerKnown = [...known].filter((k) => k.length >= 5);
+  for (const said of new Set(text.match(CAPITALISED) ?? [])) {
+    if (known.has(said)) continue;
+    const low = said.toLowerCase();
+    if (STOPWORDS.has(low) || EVERYDAY_WORDS.has(low)) continue;
+    const meant = lowerKnown.find((k) => {
+      const kl = k.toLowerCase();
+      if (kl === low || kl.slice(0, 2) !== low.slice(0, 2) || kl.startsWith(low) || low.startsWith(kl)) return false;
+      return editDistance(low, kl) <= 2;
+    });
+    if (meant) return { said, meant };
+  }
+  return null;
+}
 
 /** A name's first word, without trailing punctuation ("Ottoline Brack" → "Ottoline"). */
 const firstNameOf = (name: string) => (name.trim().split(/\s+/)[0] ?? "").replace(/[^\p{L}\p{N}'’-]+$/u, "");
@@ -424,6 +516,8 @@ export function lineIssues(
     catchphrase,
     mirrored_other: mirroredOther,
     stale_catchphrase: staleCatchphrase,
+    stalled_beat: stalledBeat(before, line, [self.name, other.name]),
+    near_name: nearName(text, new Set([...namesIn(self), ...namesIn(other), ...(`${ctx.shared ?? ""} ${before.map((t) => t.dialogue).join(" ")}`.match(CAPITALISED) ?? [])])),
   };
 }
 
@@ -454,6 +548,10 @@ export type QualityMetrics = {
   stale_catchphrases: number;
   /** Lines that called their own speaker by name (2.7.0, #645): the other side's line on the wrong turn. Not in the index. */
   self_addresses: number;
+  /** #2624: lines that asked for (or put off) a beat that's been asked for twice already and never happened. */
+  stalled_beats: number;
+  /** #2624: lines that used a near miss of a known name ("Ottoline" for Ottilie). Not in the index. */
+  near_names: number;
   distinctness: number;
   grounding: [number, number];
   /** 0..100: one headline number combining the above (higher is more genuine). */
@@ -481,7 +579,7 @@ export function transcriptQuality(transcript: Turn[], characters: [Character, Ch
   const spread = n ? Math.sqrt(wordsPerLine.reduce((x, w) => x + (w - avg) ** 2, 0) / n) : 0;
 
   let profileReading = 0, selfLabels = 0, selfQuotes = 0, misgendered = 0, abrupt = 0, repeated = 0, repeatedActions = 0, nameTics = 0, voiceBreaks = 0;
-  let nearDuplicates = 0, catchphrases = 0, mirrored = 0, staleCatchphrases = 0, selfAddresses = 0;
+  let nearDuplicates = 0, catchphrases = 0, mirrored = 0, staleCatchphrases = 0, selfAddresses = 0, stalledBeats = 0, nearNames = 0;
   let responsive = 0, replies = 0;
   const lastInterest: [number | null, number | null] = [null, null];
   const sideWords: [Set<string>, Set<string>] = [new Set(), new Set()];
@@ -505,6 +603,8 @@ export function transcriptQuality(transcript: Turn[], characters: [Character, Ch
     if (issues.mirrored_other) mirrored++;
     if (issues.stale_catchphrase) staleCatchphrases++;
     if (issues.self_address) selfAddresses++;
+    if (issues.stalled_beat) stalledBeats++;
+    if (issues.near_name) nearNames++;
 
     const content = new Set(contentWords(t.dialogue));
     linesBy[s]++;
@@ -538,7 +638,8 @@ export function transcriptQuality(transcript: Turn[], characters: [Character, Ch
         1 - Math.min(1, abrupt / 2),
         1 - Math.min(1, ((repeated + repeatedActions + nameTics) / n) * 3),
         // The new David 2026-10-18 checks (Cass×Dex): a tic that fills a date tanks the score harder than one slip.
-        1 - Math.min(1, ((nearDuplicates + catchphrases + mirrored) / n) * 2),
+        // #2624: a beat asked for line after line and never delivered is the same loop in new words.
+        1 - Math.min(1, ((nearDuplicates + catchphrases + mirrored + stalledBeats) / n) * 2),
         Math.min(1, questionRate / 0.35),
         responsiveness,
         distinctness,
@@ -569,6 +670,8 @@ export function transcriptQuality(transcript: Turn[], characters: [Character, Ch
     mirrored,
     stale_catchphrases: staleCatchphrases,
     self_addresses: selfAddresses,
+    stalled_beats: stalledBeats,
+    near_names: nearNames,
     distinctness: r2(distinctness),
     grounding: [r2(grounding[0]), r2(grounding[1])],
     index,

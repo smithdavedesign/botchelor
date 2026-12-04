@@ -658,6 +658,9 @@ export function critiqueTurn(
   if (issues.near_duplicate) notes.push(`you've already said something like "${issues.near_duplicate}" earlier in this date — move the conversation on with a new specific or question`);
   if (issues.catchphrase) notes.push(`"${issues.catchphrase}" is becoming a tic — you've used it twice already, say what you mean a different way`);
   if (issues.mirrored_other) notes.push(`you're echoing ${shortName(them.name)}'s last line ("${issues.mirrored_other}") — answer with your own words, don't copy their shape`);
+  // #2624 (the 2026-12-04-0314 run: "go on then, sing the first line" for 4 of 12 lines, never sung; "Ottoline" for Ottilie).
+  if (issues.stalled_beat) notes.push(`"${issues.stalled_beat}" has been asked for twice already: either it happens on this line (do it, in the action or the words) or the conversation moves on`);
+  if (issues.near_name) notes.push(`"${issues.near_name.said}" isn't anyone's name here — you mean ${issues.near_name.meant}: use the right name`);
   if (issues.stale_catchphrase) notes.push(`"${issues.stale_catchphrase}" is a word you lean on every date — retire it tonight and reach for something fresh`);
   return notes.length ? notes.join("; ") : null;
 }

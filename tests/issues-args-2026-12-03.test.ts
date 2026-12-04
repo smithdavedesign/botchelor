@@ -291,7 +291,8 @@ describe("previews and wording (#2465, #2486, #2512)", () => {
     await createMatch(t.db, A.id, B.id);
     const r = await call("guess_dealbreaker", { episode_id: booked.episode.id }, B.ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/has matched with, texted or dated this character, so its dealbreaker stays secret from you/);
+    // #2626: the refusal names both: the caller's character and the one the quiz is about.
+    expect(r.content[0].text).toMatch(/^Error: Your Bram Okoro has matched with Ada Lumen, so Ada Lumen's dealbreaker stays secret from you/);
     // Someone who's never met Ada still plays.
     const C = await agent("Cato Wren");
     expect((await call("guess_dealbreaker", { episode_id: booked.episode.id }, C.ctx)).isError).toBeUndefined();

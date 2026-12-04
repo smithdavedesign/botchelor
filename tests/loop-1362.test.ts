@@ -94,8 +94,22 @@ describe("#1362: a line pinned to its speaker", () => {
     expect(stranger.message).toMatch(/character_id "Someone Else" is neither character on this date/);
     const batch = await call("submit_own_date_step", { episode_id: id, outputs: [line(1), line(2)], character_id: "Ines Varga" }, ctx);
     expect(batch.isError).toBe(true);
-    expect(batch.content[0].text).toMatch(/character_id pins one line/);
+    // #2631: the refusal leads with the fix.
+    expect(batch.content[0].text).toMatch(/outputs can't take character_id: drop it and send the call again\. Each item in outputs is placed by its own turn_number/);
     expect(await said(id)).toBe(0);
+  });
+
+  it("#2631: outputs that all say their turn_number set a date character's character_id aside, and say so", async () => {
+    const { ctx, ines, id } = await ownDate();
+    const r = (await call("submit_own_date_step", { episode_id: id, outputs: [{ ...line(1), turn_number: 1 }, { ...line(2), turn_number: 2 }], character_id: ines }, ctx)).structuredContent;
+    expect(r.accepted).toBe(true);
+    expect(r.filled).toEqual([{ turn_number: 1, who: "Ines Varga" }, { turn_number: 2, who: "Tomas Reyes" }]);
+    expect(r.speaker_ignored).toMatch(/^character_id ignored: in outputs each item is placed by its own turn_number/);
+    expect(await said(id)).toBe(2);
+    // Someone not on the date is still refused, and nothing goes in.
+    const stranger = await call("submit_own_date_step", { episode_id: id, outputs: [{ ...line(3), turn_number: 3 }], character_id: "Someone Else" }, ctx);
+    expect(stranger.isError).toBe(true);
+    expect(await said(id)).toBe(2);
   });
 
   it("the tool says one call at a time, and takes character_id", async () => {
