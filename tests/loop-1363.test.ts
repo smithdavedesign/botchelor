@@ -66,7 +66,9 @@ describe("#1363: a moved date's label follows the story", () => {
     const { ctx } = await movedDate({ moved: true, revealed: true });
     const full = (await call("get_episode", { episode_id: "ep-1363" }, ctx)).structuredContent;
     const e = full.episode ?? full;
-    expect(e.venue).toBe("ice_rink");
+    // #2641: the venue by its name, the id beside it.
+    expect(e.venue).toBe("An ice rink, and neither can skate");
+    expect(e.venue_id).toBe("ice_rink");
     expect(e.places).toEqual(["ice_rink", "elsewhere@a harbour wall", "elsewhere@the cocoa stand"]);
     const summary = (await call("get_episode", { episode_id: "ep-1363", summary: true }, ctx)).structuredContent;
     expect(summary.episode.venue).toBe("An ice rink, and neither can skate, then a harbour wall, then the cocoa stand");

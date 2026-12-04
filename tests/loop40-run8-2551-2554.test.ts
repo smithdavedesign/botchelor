@@ -46,7 +46,8 @@ describe("#2552: a near miss never prints as the mark", () => {
     const line = endingNumbers(box, [side, side], "genuine_chemistry", 3)!;
     const mark = s.secondDateAt.toFixed(2);
     expect(line).toContain(`came out +${(s.secondDateAt - 0.04).toFixed(2)} against an ordinary date`);
-    expect(line).toContain(`a second date +${mark} (just short of the +${mark} a second date needs)`);
+    // #2574: where the score sits against both marks, in words.
+    expect(line).toContain(`just short of the +${mark} a second date needs`);
     expect(line).not.toContain(`came out +${s.secondDateAt.toFixed(1)} `);
   });
 });

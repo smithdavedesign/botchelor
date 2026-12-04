@@ -3,7 +3,7 @@ import { buildTurnMessages, MIN_CLOCK_LINES, parseTurnResult, simulateConversati
 import { fixedEngine } from "@/lib/engine";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import type { ChatMessage, Model } from "@/lib/model";
-import { dateShape, moveProblem, placesPhrase, settleLine, whereItHappened, type DateShape } from "@/lib/moves";
+import { dateShape, moveProblem, placesPhrase, settleLine, voiced, whereItHappened, type DateShape } from "@/lib/moves";
 import { movePlace, placeRefusedWhy } from "@/lib/places";
 import { dateLines } from "@/lib/own-date";
 import { actForTurn, MAX_MOVES } from "@/lib/rules";
@@ -157,6 +157,23 @@ describe("settleLine: a move takes a proposal and a yes", () => {
     const pier = moveProblem({ move: "the breakwater at six" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Hot chocolate in July.", true);
     expect(pier).toMatch(/doesn't suggest going to "the breakwater at six" \(your words in "move", which the show reads as the pier at night\)/);
     expect(moveProblem({ move: "the beach" }, shapeAfter(played(2, 12)), CHUD, "Nell", "Shall we walk down to the beach?")).toBeNull();
+  });
+
+  it("hears any word that names the place on a line that invites, not just its last or head word (#2654)", () => {
+    const early = shapeAfter(played(2, 12));
+    const lamp = { move: "the lighthouse lamp room" };
+    const asked = "The lighthouse is a five-minute walk from here. Would you like to see Margaret?";
+    expect(moveProblem(lamp, early, CHUD, "Nell", asked, true)).toBeNull();
+    expect(settleLine(line("a", 0, { dialogue: asked }), lamp, early, CHUD).move?.say).toBe("the lighthouse lamp room");
+    expect(voiced("Let's climb up to the lighthouse.", "the lighthouse lamp room", "elsewhere@the lighthouse lamp room", CHUD)).toBe(true);
+    // A line that names nothing from the place, or only words any place has, still isn't a proposal.
+    expect(moveProblem(lamp, early, CHUD, "Nell", "Would you like more tea?", true)).toMatch(/doesn't suggest going to/);
+    expect(voiced("Nice lamp. Shall we?", "the lighthouse lamp room", "elsewhere@the lighthouse lamp room", CHUD)).toBe(false);
+    expect(voiced("It's so quiet tonight, isn't it?", "a quiet little bakery", "elsewhere@a quiet little bakery", CHUD)).toBe(false);
+    // Naming the place's word without asking or inviting is talk about it, not a move there.
+    expect(voiced("The lighthouse was my grandfather's.", "the lighthouse lamp room", "elsewhere@the lighthouse lamp room", CHUD)).toBe(false);
+    // The 2026-10-18 hot chocolate line stays refused.
+    expect(moveProblem({ move: "rainy alley" }, early, CHUD, "Nell", "Hot chocolate in July?", true)).toMatch(/doesn't suggest going to rainy alley/);
   });
 });
 

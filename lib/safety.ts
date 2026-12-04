@@ -137,9 +137,18 @@ const MINOR_AGE_PATTERNS = [
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
 
-/** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords). */
+/** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords), a clock time as a word (withoutClockTimes). */
 function fold(text: string): string {
-  return joinNumberWords(dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
+  return joinNumberWords(withoutClockTimes(dropEnumerations(text)).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
+}
+
+// #2637/#2602 (the 2026-12-04-0448 run): "I was on the platform at 11:31" was refused as a minor: once punctuation is
+// spaced out, "was … at 11 31" reads as "was … at 11" (CHILDHOOD_AGE_PATTERNS). A clock time, H:MM or HH:MM with an
+// optional am/pm, is never an age, so it becomes one word before any pattern runs. Only the time itself: an age said
+// beside it ("she is 11, at 11:31") is still its own number and is still refused.
+const CLOCK_TIME = /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])(?:\s*[ap]\.?\s?m\b\.?)?/gi;
+function withoutClockTimes(text: string): string {
+  return text.includes(":") ? text.replace(CLOCK_TIME, " clocktime ") : text;
 }
 
 // #2546 (the 2026-12-03-1756 run, first fixed in #2545): "sixty-eight years old" was refused as a minor, because every

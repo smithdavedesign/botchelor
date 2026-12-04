@@ -8,6 +8,7 @@ import { EXCLUSIVE_SOON } from "@/lib/mcp/constants";
 import { BOOKED_ENDING_NOTE, ENDING_RULE, normaliseArgs, otherCharacterAlias, OWN_ENDING_NOTE } from "@/lib/mcp/dispatcher";
 import { MCP_RESOURCES } from "@/lib/mcp/resources";
 import { resetSubscriptionsForTests, SUBSCRIBABLE } from "@/lib/mcp-subscriptions";
+import { endingMarksLine } from "@/lib/why";
 import { clipBody, notify } from "@/lib/notifications";
 import { conceptTerms, type SheetDraft, termWeights, twinWhy } from "@/lib/originality";
 import { warnWhenSparksOut } from "@/lib/partners";
@@ -412,7 +413,7 @@ describe("4. #632's comment: a finished own date returns its result (main's #659
     expect((await call("sliding_doors", got.next_calls[1].args, ctx)).isError).toBeUndefined();
   });
 
-  it("on a two-agent date both agents get the result; sliding_doors is offered to the agent that set it up only", async () => {
+  it("on a two-agent date both agents get the result and sliding_doors on their own side (#2635)", async () => {
     const { A, B } = await agreed();
     scriptOutcome({ ending: "friends" });
     scriptedModel([episodeJson(), episodeJson()]);
@@ -420,7 +421,11 @@ describe("4. #632's comment: a finished own date returns its result (main's #659
     for (let i = 0; i < 6; i++) await call("submit_own_date_step", { episode_id: id, output: line(i) }, (i % 2 === 0 ? A : B).ctx);
     const theirs = (await call("get_own_date_step", { episode_id: id }, B.ctx)).structuredContent;
     expect(theirs.result).toMatchObject({ ending: "friends" });
-    expect(theirs.next_calls.map((c: Any) => c.tool)).not.toContain("sliding_doors");
+    // #2635: the invited agent replays its own side too (it was refused as "not found").
+    const doors = theirs.next_calls.find((c: Any) => c.tool === "sliding_doors");
+    const replay = await call("sliding_doors", doors.args, B.ctx);
+    expect(replay.isError).toBeUndefined();
+    expect(replay.structuredContent.sliding_doors.what_changed).toMatch(/Hestia's side stayed as it was/);
     expect(theirs.next_calls.map((c: Any) => c.tool)).not.toContain("plan_second_date");
     const mine = (await call("get_own_date_step", { episode_id: id }, A.ctx)).structuredContent;
     expect(mine.next_calls.map((c: Any) => c.tool)).toContain("sliding_doors");
@@ -544,7 +549,9 @@ describe("7. how an ending is made, said before booking", () => {
     expect(p.ending_note).toBe(BOOKED_ENDING_NOTE);
     expect(p.ending_note).toMatch(/^How it ends: decided when it's booked, from the two characters' sheets and the date's setup/);
     expect(p.ending_note).toMatch(/strategy, agenda, autonomy, game_budget\) change the odds; format and visibility don't, and nothing said on the date does\. sliding_doors/);
-    expect(p.ending_note).not.toMatch(/\d/);
+    // No numbers of this date's; #2574: only the marks every ending is read against.
+    expect(p.ending_note.replace(endingMarksLine(), "")).not.toMatch(/\d/);
+    expect(p.ending_note.endsWith(endingMarksLine())).toBe(true);
     expect(p.ending).toBeUndefined();
     expect(p.box_score).toBeUndefined();
   });

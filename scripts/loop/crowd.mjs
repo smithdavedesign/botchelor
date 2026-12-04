@@ -888,6 +888,12 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
         ? `This is date number ${extra.dateNumber} with ${them}: you have met before, but only bring up what you remember from the lines below.`
         : "",
     kind === "turn" && extra.format ? `Tonight's format: ${extra.format} Let it show in your lines now and then; the date is still between you and ${them}.` : "",
+    // #2640 (the 2026-12-04-0520 run: Odile's text said the T burns out first; on the date she had said the O): what it
+    // said on their latest date, as facts about that night. Not a list of lines to avoid: a list like that gets copied
+    // back by a small model (#1854), so these are context, and the repeat guard (speak) keeps a text from re-sending one.
+    kind === "text" && extra.dateLines?.length
+      ? `On your last date with ${them}, you told them: ${extra.dateLines.map((l) => l.replace(/\s+/g, " ").trim()).join(" / ")} Those are facts about you now: what you text agrees with them.`
+      : "",
     "Rules:",
     `- Write only ${first}'s next ${what}: 1 to 3 short sentences, in your own voice. Plain words: no emoji, no hashtags, no quotation marks, no name in front, no actions in asterisks.`,
     // 2026-10-21-0419: a crowd character called its date by the wrong name. The exact first name, said once.
@@ -984,6 +990,20 @@ const GENDERED_YOU = {
 };
 
 /**
+ * #2640 (the 2026-12-04-0520 run: a house bot texted a they/them character "Tough guy"): a gendered word used to address
+ * them, at the start of a line or a clause and ending it ("Tough guy, …", "…, big guy.", "Thanks, lad!", "Girl, …").
+ * Never "the guy at the bar" or "you guys" (no address), and never "Oh man," / "Boy, that was fast" (interjections): a
+ * bare man or boy only counts with a word before it ("big man", "lucky boy"), and not "oh".
+ */
+const ADDRESS_START = String.raw`(?:^|[,.!?;:—–…]\s*|\b(?:hey|okay|ok|well|listen|look|thanks|thank you|night|morning|evening|hi|hello|sorry|come on)\s+)`;
+const ADDRESS_END = String.raw`(?=\s*(?:[,.!?;:—–…]|$))`;
+const NOT_A_DESCRIBER = String.raw`(?!(?:the|a|an|that|this|some|your|his|her|their|our|one|any|every|no|oh|ah|aw|my)\b)`;
+const ADDRESS_YOU = {
+  m: new RegExp(`${ADDRESS_START}(?:${NOT_A_DESCRIBER}[a-z]+\\s+)?(?:guy|fella|fellow|lad|dude|bro|sir|mister|chap)\\b${ADDRESS_END}|${ADDRESS_START}${NOT_A_DESCRIBER}[a-z]+\\s+(?:man|boy)\\b${ADDRESS_END}`, "i"),
+  f: new RegExp(`${ADDRESS_START}(?:${NOT_A_DESCRIBER}[a-z]+\\s+)?(?:girl|gal|lady|lass|missy|ma'am|madam)${ADDRESS_END}`, "i"),
+};
+
+/**
  * Whether a line genders the partner against what they've said (#1844): a "man"/"sir" for anyone not he/him, a
  * "woman"/"ma'am" for anyone not she/her. With no pronouns given, either is a slip. Returns the words or null.
  */
@@ -991,8 +1011,8 @@ export function gendersPartner(line, pronouns) {
   const p = String(pronouns ?? "").toLowerCase();
   for (const [g, re] of Object.entries(GENDERED_YOU)) {
     if ((g === "m" && p.startsWith("he")) || (g === "f" && p.startsWith("she"))) continue;
-    const m = line.match(re);
-    if (m) return m[0];
+    const m = line.match(re) ?? line.match(ADDRESS_YOU[g]);
+    if (m) return m[0].replace(/^[\s,.!?;:—–…]+/, "");
   }
   return null;
 }
@@ -1426,7 +1446,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
+        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1536,6 +1556,28 @@ const entryFor = (agent, id) => agent.chars.find((c) => c.id === id);
 const promptAnswers = (c) => (Array.isArray(c?.extras?.prompts) ? c.extras.prompts.map((p) => p?.answer).filter((a) => typeof a === "string" && a) : []);
 
 /** Who a reply is to: their name and their profile prompt answers (the crowd's own, or read once with get_character). */
+/**
+ * #2640: this character's own last few lines on its latest date with them, from a read_texts thread's date marker
+ * (episode_id) and get_episode's transcript ("Name: line"). [] when they haven't dated or it can't be read.
+ */
+export async function ownDateLines(agent, items, myName, { max = 3, log = () => {} } = {}) {
+  const date = [...(items ?? [])].reverse().find((i) => i?.kind === "date" && i.episode_id);
+  if (!date) return [];
+  try {
+    const r = await agent.tool("get_episode", { episode_id: date.episode_id, transcript_only: true });
+    return linesBy(r?.episode?.lines ?? [], myName).slice(-max);
+  } catch (e) {
+    log(`date lines for ${firstName(myName)}: ${e.message}`);
+    return [];
+  }
+}
+
+/** The lines of a "Name: line" transcript said by `name` (its first name, as get_episode writes it), without the name. */
+export function linesBy(lines, name) {
+  const tag = `${firstName(name)}: `;
+  return lines.filter((l) => typeof l === "string" && l.startsWith(tag)).map((l) => l.slice(tag.length).trim()).filter(Boolean);
+}
+
 export async function partnerFor(agent, name, id) {
   const known = (id && agent.crowd?.get(id)) || [...(agent.crowd?.values() ?? [])].find((c) => !id && c.name === name);
   if (known) return { name: known.name, profile: promptAnswers(known.entry.sheet), pronouns: known.entry.sheet.pronouns ?? null };
@@ -1819,6 +1861,7 @@ async function socialise(agent, ctx, log) {
           me,
           partner: await partnerFor(agent, m.with.name, other),
           history: thread.map((t) => ({ name: t.from === "them" ? m.with.name : me.name, text: t.text })),
+          extra: { dateLines: await ownDateLines(agent, items, me.name, { log }) },
           send: async (text) => {
             // Model calls queue up, so they may have texted again while this was written: sent under their newer text,
             // a reply to the older one reads as off-topic (2026-10-22-0400). Dropped, the next rounds answer the newest.

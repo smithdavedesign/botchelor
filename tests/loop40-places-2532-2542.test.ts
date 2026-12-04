@@ -224,8 +224,9 @@ describe("#2532: compact replies say what became of a named place", () => {
     const a = await character(ctx, "Isadora Quell");
     const b = await character(ctx, "Ottoline Brack");
     const mapped = (await call("start_own_date", { character_id: a, partner_id: b, format: "speed_date", place: "the breakwater at six", compact: "min" }, ctx)).structuredContent;
-    expect(mapped.place_used).toBe("mapped");
-    expect(mapped.place_note).toMatch(/"the breakwater at six" is dealt as The pier at night/);
+    // #2580: kept in its words, on the pier's set.
+    expect(mapped.place_used).toBe("kept");
+    expect(mapped.place_note).toMatch(/"the breakwater at six" is kept in your words \(The breakwater at six\), staged on the show's "The pier at night" set/);
     await call("decline_own_date", { episode_id: mapped.episode_id }, ctx);
 
     const preview = (await call("start_own_date", { character_id: a, partner_id: b, format: "speed_date", place: "a rooftop pigeon loft", compact: "min", preview: true }, ctx)).structuredContent;

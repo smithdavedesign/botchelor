@@ -89,7 +89,8 @@ describe("the why line shows the arithmetic (run 5: 62 a disaster, 68 friends)",
     const why = endingWhy("disaster", box(62, 48, 48, 50), [outcomeSide(), outcomeSide()], "genuine_chemistry", 3)!;
     // 0.45×62 + 0.3×48 + 0.2×48 − 0.4×50 = 31.9; an ordinary date scores 29.9 under the same strategy.
     expect(why).toMatch(/By the numbers: a date played for genuine chemistry counts chemistry 45%, attraction 30% and trust 20%, minus 40% of awkwardness\./);
-    expect(why).toMatch(/This one came out \+2\.0 against an ordinary date: friends needs \+6\.5, a second date \+12\.0\.$/);
+    // #2574: a positive score under the friends mark reads as short of it.
+    expect(why).toMatch(/This one came out \+2\.0 against an ordinary date, short of the \+6\.5 friends needs \(a second date needs \+12\.0\)\.$/);
     expect(endingNumbers(box(62, 48, 48, 50), [outcomeSide({ dealbreaker_hit: "smoking" }), outcomeSide()], "genuine_chemistry", 3)).toMatch(/and 11 for the tripped dealbreaker\. This one came out −9\.0/);
     // Only where it can be reproduced: not for a v1 date, nor without its sides.
     expect(endingNumbers(box(62, 48, 48, 50), [outcomeSide(), outcomeSide()], "genuine_chemistry", 1)).toBeNull();
