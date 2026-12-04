@@ -2669,6 +2669,24 @@ const PLAN_SAID: Record<PlanSource, string> = {
   closing_lines: "they planned it at the end of the date",
 };
 
+/**
+ * #2524: whether one of `userId`'s characters has matched with, texted or dated the character whose dealbreaker an
+ * episode's quiz is about (side a): its dealbreaker stays secret from them.
+ */
+async function knowsTheCharacter(db: Db, episodeId: string, userId: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `with target as (select character_a as id from episodes where id = $1),
+          mine as (select id from characters where owner_id = $2)
+     select 1 from target t
+      where exists (select 1 from matches m where (m.character_lo = t.id and m.character_hi in (select id from mine)) or (m.character_hi = t.id and m.character_lo in (select id from mine)))
+         or exists (select 1 from couple_texts x where (x.character_lo = t.id and x.character_hi in (select id from mine)) or (x.character_hi = t.id and x.character_lo in (select id from mine)))
+         or exists (select 1 from episodes e where (e.character_a = t.id and e.character_b in (select id from mine)) or (e.character_b = t.id and e.character_a in (select id from mine)))
+      limit 1`,
+    [episodeId, userId],
+  );
+  return rows.length > 0;
+}
+
 /** #1856: why booking a second date needs a show-model date even when it's your yes, and what's free instead. */
 export const SECOND_DATE_CAP_NOTE =
   "A second date is written by the show's model, so booking it (your yes included) uses one of your shared daily dates. Free now: start_own_date with the same partner, where you write your side's lines.";
@@ -8898,6 +8916,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         )
       ).rows.length > 0;
       if (mine) return { error: "One of your characters is on this date, so you'd be guessing a dealbreaker you already know. Guess on other dates: browse_episodes lists the open ones." };
+      // #2524 (the 2026-12-03-1507 run: an agent read Isadora's dealbreaker here, then played on it on their own date; David
+      // 2026-12-04: "not those who date it"): a dealbreaker stays secret from anyone whose character has matched with,
+      // texted or dated that character. No guessing, and never the answer.
+      if (await knowsTheCharacter(db, episodeId, who.id)) {
+        return { error: "One of your characters has matched with, texted or dated this character, so its dealbreaker stays secret from you: no guessing, and no answer. Guess on other dates: browse_episodes lists the open ones.", code: "forbidden" };
+      }
       const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
       if (!raw) {
         // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
