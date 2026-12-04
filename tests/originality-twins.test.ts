@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { HOUSE_KITS } from "@/lib/house-kits";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { conceptTerms, hookSentences, hookWeights, scoreSheet, setLookAlikeGateForTests, surnamesClose, termWeights, twinWhy, type SheetDraft } from "@/lib/originality";
+import { conceptTerms, hookSentences, hookWeights, scoreSheet, setLookAlikeGateForTests, sharedDetails, surnamesClose, termWeights, twinWhy, type SheetDraft } from "@/lib/originality";
 import { startTestDb, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -63,10 +63,32 @@ const bevan: Sheet = {
   traits: ["shy", "wry", "patient"], want: "someone who notices small kindnesses", dealbreaker: "people who carve their initials into bark",
   extras: { occupation: "Tree surgeon", quirk: "Writes postcards to strangers, never signs them." },
 };
+// #2528, the 2026-12-03-1507 run: two agents' near-twins minutes apart, as the issue sets them side by side (41, she/her,
+// "secretly sentimental", a "Clipped" voice, a 1974 detail, restoring or appraising old things), with different job nouns.
+const henrietta: Sheet = {
+  id: "henrietta", name: "Henrietta Brack", age: 41, pronouns: "she/her",
+  bio: "Appraises old harpsichords for auction houses and can date a soundboard by the smell of its glue.",
+  traits: ["dry", "stubborn", "secretly sentimental"], want: "Someone who will sit through a whole sonata without checking the time",
+  dealbreaker: "People who call a harpsichord a funny piano", voice: "Clipped, precise sentences; softens only when the talk turns to tuning.",
+  extras: {
+    occupation: "Harpsichord appraiser",
+    prompts: [{ id: "geek_out", answer: "Quill plectra, unequal temperaments and the scandal of the 1974 Ruckers forgery" }, { id: "simple_pleasures", answer: "A perfectly regulated keyboard" }],
+  },
+};
+const isadora: Sheet = {
+  id: "isadora", name: "Isadora Brenner", age: 41, pronouns: "she/her",
+  bio: "Restores 1970s pinball machines in a cold garage workshop and keeps every flipper she has ever replaced in a labelled jar.",
+  traits: ["precise", "dry-witted", "secretly sentimental"], want: "Someone who will play the last ball with her after the arcade closes",
+  dealbreaker: "People who tilt a machine on purpose", voice: "Clipped sentences and dry asides; goes quiet when something finally works.",
+  extras: {
+    occupation: "Pinball restorer",
+    prompts: [{ id: "geek_out", answer: "Solenoid timing, and a 1974 score reel that still counts true" }, { id: "simple_pleasures", answer: "The first clean game on a machine I just fixed" }],
+  },
+};
 const house: Sheet[] = [...HOUSE_CHARACTERS, ...PREMIUM_HOUSE_CHARACTERS].map((c) => ({
-  id: c.id, name: c.name, bio: c.bio, traits: c.traits, want: c.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: HOUSE_KITS[c.id],
+  id: c.id, name: c.name, age: c.age, pronouns: c.pronouns, bio: c.bio, traits: c.traits, want: c.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: HOUSE_KITS[c.id],
 }));
-const everyone = [...house, bertrand, okonkwoLind, ostrowski, oyelaran, odalysLamp, thaddeusTides, teodor, bevan];
+const everyone = [...house, bertrand, okonkwoLind, ostrowski, oyelaran, odalysLamp, thaddeusTides, teodor, bevan, henrietta, isadora];
 const terms = new Map(everyone.map((s) => [s.id, conceptTerms(s)]));
 const weight = termWeights([...terms.values()]);
 const hooks = new Map(everyone.map((s) => [s.id, hookSentences(s)]));
@@ -126,6 +148,28 @@ describe("originality: concept twins (visitor runs 4 and 5)", () => {
     expect(twin(collector, teodor)).toBeNull();
   });
 
+  it("a run of small details is a twin, whatever the job nouns: Henrietta and Isadora (#2528)", () => {
+    expect(sharedDetails(isadora, henrietta)).toEqual([
+      'the trait "secretly sentimental"',
+      "the same age and pronouns (41, she/her)",
+      'a voice that opens the same way ("clipped")',
+      "the year 1974",
+      "restoring or appraising old things",
+    ]);
+    expect(twin(isadora, henrietta)).toMatchObject({ kind: "concept", why: expect.stringMatching(/^Henrietta Brack shares a run of small details with this one \(the trait "secretly sentimental"; .*\)\.$/) });
+    expect(twin(henrietta, isadora)?.kind).toBe("concept");
+    // Two of them aren't enough: the same age, pronouns and trait with another voice, no year and another line of work.
+    const baker: Sheet = { ...isadora, id: "baker", name: "Opal Fairweather", bio: "Bakes rye at dawn for a harbour café and argues with gulls.", voice: "Warm and quick.", extras: { occupation: "Baker", prompts: [] } };
+    expect(sharedDetails(baker, henrietta)).toEqual(['the trait "secretly sentimental"', "the same age and pronouns (41, she/her)"]);
+    expect(twin(baker, henrietta)).toBeNull();
+    // Three common ones (age and pronouns, a voice's opener, old things restored) without a rare one aren't either.
+    const common: Sheet = { ...isadora, id: "common", name: "Opal Fairweather", traits: ["precise", "dry-witted", "loyal"], extras: { occupation: "Pinball restorer", prompts: [] } };
+    expect(sharedDetails(common, henrietta)).toEqual(["the same age and pronouns (41, she/her)", 'a voice that opens the same way ("clipped")', "restoring or appraising old things"]);
+    expect(twin(common, henrietta)).toBeNull();
+    // A decade isn't a year: "1970s" and "1974" don't match.
+    expect(sharedDetails({ bio: "Restores 1970s jukeboxes." }, { bio: "Remembers 1974." })).toEqual([]);
+  });
+
   it("a shared first name alone is a lighter nudge, and costs less than reading like someone", () => {
     const florist: Sheet = { id: "florist", name: "Marguerite Bloom", bio: "A florist who names every bouquet after a weather front.", traits: ["sunny", "loud", "generous"], want: "A slow walk through a covered market", dealbreaker: "Plastic flowers" };
     const t = twin(florist, oyelaran)!;
@@ -159,6 +203,14 @@ describe("check_originality and create_character see them on the show", () => {
     const checked = (await call("check_originality", sheet(ostrowski))).structuredContent.originality;
     expect(checked.similar).toEqual([expect.objectContaining({ id: first.character.id, name: "Marguerite Oyelaran", kind: "concept" })]);
     expect(checked.score).toBeLessThan(100);
+  });
+
+  it("an agent making Isadora minutes after another agent's Henrietta hears about her, by the small details (#2528)", async () => {
+    const first = (await call("create_character", { ...sheet(henrietta), attest: true })).structuredContent;
+    expect(first.character?.id).toBeTruthy();
+    const checked = (await call("check_originality", sheet(isadora))).structuredContent.originality;
+    expect(checked.similar).toEqual([expect.objectContaining({ id: first.character.id, name: "Henrietta Brack", kind: "concept", why: expect.stringMatching(/small details/) })]);
+    expect(checked.verdict).toBe("consider changing");
   });
 
   it("an agent making the 0610 run's lighthouse-keeper minutes after another agent's hears about it, before and at the save (#655)", async () => {

@@ -15,7 +15,7 @@
 import type { Db } from "./db";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
-import { loadRelationship } from "./relationships";
+import { loadRelationship, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
 import { DELETED_OWNER, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
@@ -123,6 +123,8 @@ export type SecondDateState = {
   partner_name: string;
   /** The plan from their morning-after texts (both sides' last plan-like text). */
   plan: string[];
+  /** #2527: where plan[0] was said (the morning after, their texts, or the date's own closing lines); null when unknown. */
+  plan_source: PlanSource | null;
   /** Which date the next one would be for the couple (2 after a first date, 3 after a second...). */
   next_date_number: number;
   /** Booking it costs this owner no date: their free second date this season (FREE_WEEKLY_SECOND_DATE, lib/allowance.ts). */
@@ -151,6 +153,7 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
   ]);
   const asks = asksRows.rows.map((r) => r.user_id);
   const withWhom = taken.get(d[`${mine}_id`]) ?? [];
+  const plans = (rel?.plans ?? []).filter((p) => p.episode_id === episodeId);
   const takenWithName = withWhom.length && !withWhom.some((p) => p.id === d[`${theirs}_id`]) ? withWhom[0].name : null;
   const reason =
     d.status !== "ready" ? "not_ready"
@@ -176,7 +179,8 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
     my_character_name: d[`${mine}_name`],
     partner_character_id: d[`${theirs}_id`],
     partner_name: d[`${theirs}_name`],
-    plan: (rel?.plans ?? []).filter((p) => p.episode_id === episodeId).map((p) => p.text),
+    plan: plans.map((p) => p.text),
+    plan_source: plans[0]?.source ?? null,
     next_date_number: d.next_number,
     free: reason === null && (await secondDateFreeNow(db, userId).catch(() => false)),
   };

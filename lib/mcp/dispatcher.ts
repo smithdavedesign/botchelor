@@ -119,7 +119,7 @@ import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
-import { pendingSecondDateYeses, savedYesPlace, secondDateState } from "../second-date";
+import { pendingSecondDateYeses, savedYesPlace, secondDateState, type SecondDateState } from "../second-date";
 import { seasonCastCards, seasonCastIds, showCastIds, SURVIVORS } from "../season-cast";
 import { seasonIdOf, seasonLabel, seasonWindow } from "../season-window";
 import { seasonStanding } from "../leagues";
@@ -1331,7 +1331,7 @@ function sheetDraftOf(x: Record<string, unknown>): SheetDraft {
     extras = null;
   }
   const s = (v: unknown) => (typeof v === "string" ? v : "");
-  return { name: s(x.name), bio: s(x.bio), traits: Array.isArray(x.traits) ? x.traits.filter((t): t is string => typeof t === "string") : [], want: s(x.want), dealbreaker: s(x.dealbreaker), voice: typeof x.voice === "string" ? x.voice : null, extras };
+  return { name: s(x.name), age: typeof x.age === "number" ? x.age : null, pronouns: typeof x.pronouns === "string" ? x.pronouns : null, bio: s(x.bio), traits: Array.isArray(x.traits) ? x.traits.filter((t): t is string => typeof t === "string") : [], want: s(x.want), dealbreaker: s(x.dealbreaker), voice: typeof x.voice === "string" ? x.voice : null, extras };
 }
 
 /** Other agents' recent look-alikes, as create_character tells them (2.6.0). */
@@ -2946,12 +2946,25 @@ export function yesState(state: { can_plan?: boolean; needs_their_yes?: boolean;
 }
 
 /**
+ * #2527 (the 2026-12-03-1507 run: "mutual_note says 'their texts after the date planned it' but quotes a line from the
+ * date itself"): where the pair's plan was said: at the end of the date (a self-performed date has no morning after, so its
+ * closing lines count), the morning after, or in their texts between dates.
+ */
+export function planSaidWhere(source: SecondDateState["plan_source"], plan: string): string {
+  const quote = `(“${plan.slice(0, 90)}”)`;
+  return source === "closing_lines" ? `they planned it out loud at the end of that date ${quote}`
+    : source === "afterglow" ? `their texts the morning after planned it ${quote}`
+    : source === "texts" ? `their texts after the date planned it ${quote}`
+    : `they made a plan for it ${quote}`;
+}
+
+/**
  * Who agreed to a couple's second date, and where each yes came from (2.10.0, #661, the 2026-10-22-0800 run: "the reply said
  * mutual: true, which I took as their consent, but I couldn't see where it came from"): the two characters (both wanted
  * another when the date ended: the engine's call, which two see_again yeses can tip), the other character's creator (the
  * house cast and the house-run bots always say yes; otherwise their own yes to this second date, or not yet: open to dates is a
  * yes to first dates only, #1343),
- * and, when there's one, the match both said yes to and the plan in their texts. Null when the date isn't mutual.
+ * and, when there's one, the match both said yes to and the plan they made (planSaidWhere says where). Null when the date isn't mutual.
  */
 async function whoAgreed(db: Db, episodeId: string, userId: string): Promise<string | null> {
   const state = await secondDateState(db, episodeId, userId).catch(() => null);
@@ -2975,7 +2988,7 @@ async function whoAgreed(db: Db, episodeId: string, userId: string): Promise<str
     : !state.needs_their_yes ? `${them} is one of the show's house-run bots, which always say yes`
     : r.asked ? `${them}'s creator said yes to this second date (${new Date(r.asked).toISOString()})`
     : `${them}'s creator hasn't said yes yet (your yes waits for theirs, and whoever says yes last books it)`;
-  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? `their texts after the date planned it (“${state.plan[0].slice(0, 90)}”)` : null].filter(Boolean);
+  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? planSaidWhere(state.plan_source, state.plan[0]) : null].filter(Boolean);
   return `Who agreed: ${characters}; ${creator}${extras.length ? `; and ${extras.join(", and ")}` : ""}.`;
 }
 
@@ -3098,6 +3111,17 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
     if (owner && (r.data.error === "planned" || r.data.error === "already_planned")) {
       const raced = await bookedSecondDate(db, episodeId);
       if (raced) return alreadyBookedSecondDate(db, who, episodeId, raced, args.place);
+    }
+    // #2525: out of dates, the free way on is the same pair's own date: said by name, with the call.
+    if (r.data.error === "episode_limit_reached") {
+      const state = await secondDateState(db, episodeId, who.id, typeof args.character_id === "string" ? args.character_id : null).catch(() => null);
+      if (state) {
+        return {
+          error: `${errorOf(r)} For this second date: play it free with start_own_date (${shortName(state.my_character_name)} and ${shortName(state.partner_name)}), where each side writes its own lines.`,
+          code: "quota",
+          details: { next_calls: [nextCall("start_own_date", { character_id: state.my_character_id, partner_id: state.partner_character_id, preview: true }, "Free with no dates left: the follow-up played as an own date (preview first; without preview it starts).")] },
+        };
+      }
     }
     return { error: errorOf(r) };
   }
@@ -7184,7 +7208,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const sheet = await callRoute(postCharacter, { agentId: who?.id, body: { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience"]), attest: true, check_only: true } });
           if (sheet.status >= 500) return checkFailed("create_character");
           if (!sheet.ok) return { error: `${extrasHint(errorOf(sheet))} (Nothing was saved; create_character would refuse this sheet the same way.)` };
-          const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
+          const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "age", "pronouns", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
           if (r.status >= 500) return checkFailed("create_character");
           if (!r.ok) return { error: errorOf(r) };
           // 2.6.0 (the 2026-10-22-0042 run): other agents' recent look-alikes, named before anything is saved, with jobs to pick.
@@ -9883,8 +9907,26 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const numberNote = state.mutual && typeof nextN === "number"
           ? { next_date_number_note: `It books as their ${ordinal(nextN)} date (date_number ${nextN}): one more than all their public dates so far, not only the one it follows. An ending label names the date a date led to ("A third date" on date 2), not that date's number.` }
           : {};
+        // #2525 (the 2026-12-03-1507 run: "said it would need 'a date you don't have'", and the free way on was found by
+        // hand): no free date and no token left, so a yes that books would be refused. Say so, and that start_own_date plays
+        // the follow-up free; when the other creator's yes is still to come, a yes now is free and theirs books it on their
+        // dates (whoever says yes last books it, which stays as it is).
+        const ids = r.data as { my_character_id?: string; partner_character_id?: string };
+        const outOfDates = !freeSecond && left !== null && left.free_left <= 0 && left.pack_left <= 0 && state.mutual === true && !planned;
+        const theyCanBook = outOfDates && state.needs_their_yes === true && !state.they_asked;
+        const ownDateCall =
+          outOfDates && ids.my_character_id && ids.partner_character_id
+            ? nextCall("start_own_date", { character_id: ids.my_character_id, partner_id: ids.partner_character_id, preview: true }, "Free with no dates left: the follow-up played as an own date, each side writing its own lines (preview first; without preview it starts).")
+            : null;
+        const noDates = outOfDates
+          ? {
+              no_dates_note:
+                `You have no dates left this week (free ones come back ${left.resets_at}), so a yes that books this second date would be refused: play it free with start_own_date, where each side writes its own lines.` +
+                (theyCanBook ? ` Or say yes now (free while it waits): ${state.partner_name ?? "their"}'s creator's yes then books it on their dates, since whoever says yes last books it.` : ""),
+            }
+          : {};
         // 2.7.0 (#641): the booking call comes only here, after a preview; before it airs, the wait (which books nothing).
-        const calls = planned
+        const bookCalls = planned
           ? [nextCall("get_episode", { episode_id: planned.id, wait_seconds: WAIT_MAX_SECONDS, summary: true }, "Their second date is already booked: this reads it (it waits while it's being written).")]
           : notAired
           ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs ${WAIT_MAX_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
@@ -9893,12 +9935,16 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 nextCall(
                   "plan_second_date",
                   { episode_id: params.id },
-                  state.needs_their_yes && !state.they_asked
+                  theyCanBook
+                    ? `Says yes for you (free): ${state.partner_name ?? "their"}'s creator's yes then books it, on their dates.`
+                    : state.needs_their_yes && !state.they_asked
                     ? `Says yes for you: it's booked (spending ${wouldSpend}) once ${state.partner_name ?? "their"}'s creator says yes too.`
                     : `Books it: spends ${wouldSpend}.`,
                 ),
               ]
             : [];
+        // Out of dates: the own date leads, and a booking yes that would be refused is left out.
+        const calls = ownDateCall ? [ownDateCall, ...(theyCanBook || notAired ? bookCalls : [])] : bookCalls;
         return {
           data: {
             ...(woke?.head ?? {}),
@@ -9927,6 +9973,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 }
               : { ...r.data, ...yesState(state), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
             ...(await costFor()),
+            ...noDates,
             agents_date_budget_today: await sharedBudget(db, who.id),
             ...waited,
             // The wait's own note joins the one that leads (wait_note keeps its place at the top).
@@ -10372,7 +10419,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const c = await loadCharacter(db, id);
         if (!c) return { error: "No such character." };
         // #1128: fields sent beside character_id are checked in place of the saved ones (an edit tried before saving it).
-        const saved = { name: c.name, bio: c.bio, traits: c.persona.traits, want: c.persona.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: c.extras };
+        const saved = { name: c.name, age: c.age, pronouns: c.pronouns ?? null, bio: c.bio, traits: c.persona.traits, want: c.persona.want, dealbreaker: c.dealbreaker, voice: c.voice, extras: c.extras };
         const given = (["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"] as const).filter((k) => args[k] !== undefined && args[k] !== null);
         const sheet = {
           ...saved,
@@ -10393,7 +10440,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         }
         subject = { name: sheet.name, bio: sheet.bio, traits: sheet.traits, want: sheet.want };
       } else {
-        const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
+        const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "age", "pronouns", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
         if (r.status >= 500) return checkFailed("check_originality");
         if (!r.ok) return { error: errorOf(r) };
         report = r.data as Record<string, unknown>;

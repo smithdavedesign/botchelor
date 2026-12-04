@@ -509,6 +509,18 @@ function movesNote(shape: DateShape, they: string): Record<string, string> {
   return {};
 }
 
+/**
+ * #2526 (the 2026-12-03-1507 run: a character whose want is "someone who will sit in silence with her" couldn't hand in a
+ * turn of "..."): an agent's own-date turn may be a silent beat: no spoken words, only what they do (an action with words).
+ * It's stored with this as its line, so the transcript, the player and the narrator read it as a pause, not a missing line.
+ */
+export const SILENT_LINE = "…";
+/** The fewest letters a silent beat's action takes (a beat says what they do: "nods" is enough, "x" isn't). */
+const SILENT_ACTION_LETTERS = 3;
+/** True when a line is a silent beat: SILENT_LINE spoken, and an action with words. */
+export const isSilentBeat = (turn: { dialogue: string; action?: string }): boolean =>
+  turn.dialogue === SILENT_LINE && (turn.action?.match(/\p{L}/gu) ?? []).length >= SILENT_ACTION_LETTERS;
+
 /** Why a reply couldn't be used (content-free; for the logs). */
 export type TurnRejection = "json" | "schema" | "filtered" | "no_english";
 
@@ -520,8 +532,11 @@ export function parseTurnResult(
   raw: string,
   side: "a" | "b",
   act: number,
-  /** `english`: the date is in another language (languageBlock), so a line that isn't English must carry its translation. */
-  opts: { english?: boolean } = {},
+  /**
+   * `english`: the date is in another language (languageBlock), so a line that isn't English must carry its translation.
+   * `silentBeats`: an agent's own date, where a silent beat (SILENT_LINE with an action, #2526) is a line.
+   */
+  opts: { english?: boolean; silentBeats?: boolean } = {},
 ):
   | { turn: Turn; reply: MoveReply; wish?: boolean; /** The line in English (a date in another language), for the checks only. */ english?: string; /** Its private feeling, thought and note (lib/inner-life.ts). */ inner?: LineInner; /** It says it walks out (honoured only where offered). */ walkOut?: true }
   | { rejected: TurnRejection; /** Which content rule a filtered line broke (#474). */ reason?: RejectReason } {
@@ -536,7 +551,9 @@ export function parseTurnResult(
   const parsed = TurnOutput.safeParse(json);
   if (!parsed.success) return { rejected: "schema" };
   // A spoken line has to have words: the schema's min(1) let "." and "…" through (date 1 ended on "[b] .", 2026-10-18).
-  if (!/\p{L}/u.test(parsed.data.dialogue)) return { rejected: "schema" };
+  // An agent's silent beat (#2526) is the one line without words: SILENT_LINE, with what they do in its action.
+  const silent = opts.silentBeats === true && isSilentBeat({ dialogue: parsed.data.dialogue, action: parsed.data.action });
+  if (!silent && !/\p{L}/u.test(parsed.data.dialogue)) return { rejected: "schema" };
   const dialogue = trimTo(parsed.data.dialogue, TURN_DIALOGUE_MAX);
   const action = trimTo(parsed.data.action ?? "", ACTION_MAX);
   const emotion = trimTo(parsed.data.emotion ?? "", EMOTION_MAX);

@@ -19,6 +19,9 @@ import { DELETED_OWNER } from "./rules";
 
 export type SheetDraft = {
   name?: string;
+  /** Age and pronouns: read only together, as one of the small details a near-twin shares (#2528). */
+  age?: number | null;
+  pronouns?: string | null;
   bio?: string;
   traits?: readonly string[];
   want?: string;
@@ -701,6 +704,61 @@ async function renameSuggestion(db: Db, sheet: SheetDraft, twins: Compared[], re
   };
 }
 
+/* ------------------------------------------- small details (#2528) ------------------------------------------- */
+/*
+ * The 2026-12-03-1507 run: two agents on one model made Henrietta (41, she/her, "dry, stubborn, secretly sentimental",
+ * appraises old harpsichords, a "Clipped, precise" voice, a 1974 forgery) and Isadora (41, she/her, "precise, dry-witted,
+ * secretly sentimental", restores 1970s pinball machines, a "Clipped" voice, a 1974 score reel) minutes apart. The job
+ * nouns differ, so the concept overlap stayed under every bar above. A model making the same character twice repeats its
+ * small details: several of them together read as one character.
+ */
+/** How many small details two sheets share to read as twins (with DETAIL_TWIN_TERMS concept terms besides). */
+const DETAIL_TWIN_AT = 3;
+const DETAIL_TWIN_TERMS = 2;
+const detailNorm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** A trait of two words or more ("secretly sentimental"), as written: one word ("dry") is too common to count here. */
+const longTraits = (sheet: SheetDraft) => new Set((sheet.traits ?? []).map(detailNorm).filter((t) => t.split(" ").length >= 2));
+/** The voice's first word ("Clipped, precise sentences"), when it's a distinctive one. */
+const voiceOpener = (sheet: SheetDraft): string | null => {
+  const w = /^[a-z0-9]*/.exec(detailNorm(sheet.voice ?? ""))?.[0] ?? "";
+  return w.length >= 4 && !EVERYDAY_WORDS.has(w) ? w : null;
+};
+/** The years a sheet names anywhere (a 1974 forgery, a 1974 score reel); a decade ("1970s") isn't one. */
+const yearsOf = (sheet: SheetDraft): Set<string> => {
+  const e = sheet.extras ?? {};
+  const text = [conceptText(sheet), sheet.voice ?? "", ...Object.values(e.lines ?? {}), ...Object.values(e.tells ?? {})].join(" ");
+  return new Set(text.match(/\b(?:1[5-9]\d\d|20[0-4]\d)\b(?!s)/g) ?? []);
+};
+/** Restoring, appraising or mending old things: the craft archetype agents keep landing on, whatever the thing. */
+const CRAFT = /\b(restor\w*|apprais\w*|repair\w*|mend(s|er|ing)?|refurbish\w*|rebuild\w*|conservator)\b/;
+const OLD = /\b(old|antique\w*|vintage|historic\w*|\d{4}s|century|centuries)\b/;
+const oldCraft = (sheet: SheetDraft): boolean => {
+  const work = `${sheet.extras?.occupation ?? ""} ${sheet.bio ?? ""}`.toLowerCase();
+  return CRAFT.test(work) && OLD.test(work);
+};
+
+/**
+ * The small details two sheets share (#2528), each in words: a long trait, age and pronouns, a voice's opener, a year, a
+ * craft. `rare`: the two that hardly ever match by chance (the same multi-word trait, the same year); a twin by details
+ * needs one of them, so a common age, voice and line of work never add up to one on their own.
+ */
+function detailsShared(a: SheetDraft, b: SheetDraft): { says: string; rare: boolean }[] {
+  const out: { says: string; rare: boolean }[] = [];
+  const theirTraits = longTraits(b);
+  const traits = [...longTraits(a)].filter((t) => theirTraits.has(t));
+  if (traits.length) out.push({ says: `the trait "${traits[0]}"`, rare: true });
+  if (a.age != null && a.age === b.age && a.pronouns && detailNorm(a.pronouns) === detailNorm(b.pronouns ?? "")) out.push({ says: `the same age and pronouns (${a.age}, ${a.pronouns})`, rare: false });
+  const opener = voiceOpener(a);
+  if (opener && opener === voiceOpener(b)) out.push({ says: `a voice that opens the same way ("${opener}")`, rare: false });
+  const theirYears = yearsOf(b);
+  const years = [...yearsOf(a)].filter((y) => theirYears.has(y));
+  if (years.length) out.push({ says: `the year ${years[0]}`, rare: true });
+  if (oldCraft(a) && oldCraft(b)) out.push({ says: "restoring or appraising old things", rare: false });
+  return out;
+}
+/** detailsShared, in words. */
+export const sharedDetails = (a: SheetDraft, b: SheetDraft): string[] => detailsShared(a, b).map((d) => d.says);
+
 /** Both sheets' hookSentences and the hook terms' weights, for twinWhy's hook signal (#1177). */
 export type HookPair = { mine: Set<string>[]; theirs: Set<string>[]; weight: (term: string) => number };
 
@@ -727,6 +785,10 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
   if (traits.length >= SAME_TEMPERAMENT_TRAITS && concept.count >= SAME_TEMPERAMENT_TERMS) {
     return { ...base, kind: "concept", why: `${other.name} has the same temperament (${traits.join(", ")}) and a similar story${both}.`, score: 0.8 + concept.score };
   }
+  const details = detailsShared(sheet, other);
+  if (details.length >= DETAIL_TWIN_AT && details.some((d) => d.rare) && concept.count >= DETAIL_TWIN_TERMS) {
+    return { ...base, kind: "concept", why: `${other.name} shares a run of small details with this one (${details.map((d) => d.says).join("; ")}).`, score: 0.8 + details.length / 20 };
+  }
   const first = firstName(sheet.name);
   const sameFirst = first.length >= 3 && first === firstName(other.name);
   const closeSurname = surnamesClose(sheet.name, other.name);
@@ -741,7 +803,7 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
 }
 
 /** `agent`: made over MCP (not the house cast); `made_at`: when it was made (2.6.0, for the recent-twin warning). */
-type Row = { id: string; name: string; bio: string; traits: string[]; want: string; voice: string | null; extras: CharacterExtras | null; recent: boolean; agent: boolean; made_at: string };
+type Row = { id: string; name: string; age: number | null; pronouns: string | null; bio: string; traits: string[]; want: string; voice: string | null; extras: CharacterExtras | null; recent: boolean; agent: boolean; made_at: string };
 
 /** Characters already on the show that read almost the same (or share the name). Excludes `excludeId` (the one being edited). */
 export async function findLookalikes(db: Db, sheet: SheetDraft, excludeId: string | null = null, limit = 3): Promise<Lookalike[]> {
@@ -762,7 +824,7 @@ async function lookalikesWithRecent(
     db.query<Row>(
       // Only characters anyone can see (data plan Tier 2): a twin note names the other character and the terms it
       // shares, so a private character or a deleted account's never takes part.
-      `select id, name, bio, traits, want, voice, extras, ${recentSql} and not is_house and visibility = 'public' as recent, ${extra} from characters
+      `select id, name, bio, traits, want, voice, extras, age, pronouns, ${recentSql} and not is_house and visibility = 'public' as recent, ${extra} from characters
         where ($1::text is null or id <> $1) and visibility = 'public' and owner_id is distinct from $2
         order by is_house desc, created_at desc
         limit 500`,
@@ -770,7 +832,7 @@ async function lookalikesWithRecent(
     ),
     // 2.4.3: every public character made in the last RECENT_HOURS, by anyone (characters_created_idx), whatever the cap above left out.
     db.query<Row>(
-      `select id, name, bio, traits, want, voice, extras, true as recent, ${extra} from characters
+      `select id, name, bio, traits, want, voice, extras, age, pronouns, true as recent, ${extra} from characters
         where ${recentSql} and not is_house and visibility = 'public' and owner_id is distinct from $2 and ($1::text is null or id <> $1)
         order by created_at desc
         limit ${RECENT_LIMIT}`,
