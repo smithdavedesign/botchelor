@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { invalidateGraph } from "@/lib/graph-cache";
+import { forgetEndingsLately } from "@/lib/endings-lately";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { TAKEN_DOWN, takenDownSql } from "@/lib/moderation";
 import { DATE_VISIBILITIES } from "@/lib/rules";
@@ -61,6 +62,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   await refreshEpisodePair(db, id).catch(() => {});
   // And so does the Constellation (lib/graph-cache.ts): off it at once; a date made public shows on the next refresh.
   invalidateGraph({ soft: visibility === "public" });
+  // #2600: the endings mix (lib/endings-lately.ts) counts aired public dates only, so it's read afresh.
+  forgetEndingsLately();
   // The stored memory (and the public arc it shows) counts aired public dates: taking one offline takes it out.
   const pair = (await db.query<{ a: string; b: string }>(`select character_a as a, character_b as b from episodes where id = $1`, [id])).rows[0];
   if (pair) await Promise.all([updateCharacterMemory(db, pair.a), updateCharacterMemory(db, pair.b)]).catch(() => {});

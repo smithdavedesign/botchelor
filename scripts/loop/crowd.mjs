@@ -395,9 +395,30 @@ const STAY = [
 ];
 // #2529 (the 2026-12-03-1538 run: the brain said "Let's check it out" while accept_move stayed false): the answer to a
 // suggested move follows the line that's sent, the brain's or a STAY line. A loose read, like lib/plans.ts agrees/saysNo.
-const GOES_ALONG = /\b(yes|yeah|yep|sure|okay|ok|alright|deal|absolutely|i'm in|im in|i'm game|i'm down|why not|let's go|lets go|let's do it|lead the way|after you|show me|take me|check it out|let's (?:have|take) a look|count me in|you're on)\b/i;
-const STAYS_PUT = /\b(stay|staying|not yet|maybe later|rather not|no thanks|another time|not tonight|not now|nah|nope|i'll pass|rain ?check)\b|^\s*no\b/i;
-export const answersMoveYes = (dialogue) => GOES_ALONG.test(dialogue) && !STAYS_PUT.test(dialogue);
+// #2597 (the 2026-12-03-2358 run: "The lighthouse sounds perfect. Let's see what's missing" went out with accept_move
+// false): the common ways of agreeing too, "<place> sounds perfect", "let's see/try/head", "I'd love that", "lead on".
+// A refusal (STAYS_PUT) always wins, so "Sounds lovely, but let's stay a bit" is still a no.
+const GOES_ALONG = new RegExp(
+  "\\b(?:" +
+    [
+      "yes|yeah|yep|yup|sure|okay|ok|alright|all right|deal|absolutely|definitely|of course|gladly|happily|with pleasure",
+      "i'm in|im in|i'm game|im game|i'm down|count me in|you're on|youre on|why not|say no more|you had me at|twist my arm",
+      "perfect|great idea|good idea|lovely idea|brilliant idea|works for me|i'd (?:love|like) (?:that|to)|i would love|love to|that'd be (?:lovely|great|nice|fun|perfect)",
+      "sounds? (?:perfect|great|good|lovely|fun|nice|amazing|wonderful|ideal|right|fine|promising|magical|like a plan|like fun|like an adventure)",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+// "let's" alone isn't a yes ("let's stay", "let's talk"): only with a verb that goes somewhere.
+const LETS_GO = /\b(?:let'?s|let us) (?:go|see|try|head|move|walk|wander|explore|check|find out|get going|get out of here|make a move|swap|do (?:it|that|this)|(?:have|take) a look|give it a (?:go|try|shot|whirl))\b/i;
+const GOES_TOO = /\b(?:lead (?:the way|on)|after you|show me|take me|check it out|i'm coming|coming with you|right behind you|grab my coat|get my coat)\b/i;
+const STAYS_PUT =
+  /\b(?:(?:let'?s|let us|rather|we should|i want to|i'd like to|prefer to|happy to|better) stay|stay (?:here|put|a (?:bit|little|while)|longer|for now|where we are)|staying|not yet|maybe later|maybe another|rather not|no thanks|another time|some other time|not tonight|not now|not this time|nah|nope|i'll pass|rain ?check|let'?s not|not (?:so |too |quite )?sure|not really|don't think so|not for me|(?:in )?no (?:hurry|rush)|not leaving|(?:don't|do not) want to (?:go|leave)|(?:fine|ok|okay|happy|good|comfortable|cosy|cozy) (?:right )?here)\b|^\s*no\b(?! way)/i;
+export const answersMoveYes = (dialogue) => {
+  const t = String(dialogue ?? "").replace(/[\u2018\u2019`]/g, "'");
+  if (STAYS_PUT.test(t)) return false;
+  return LETS_GO.test(t) || GOES_TOO.test(t) || GOES_ALONG.test(t);
+};
 const EMOTIONS = [["nervous", "curious", "amused"], ["intrigued", "warm", "playful"], ["fond", "wistful", "hopeful"]];
 const ACTIONS = ["leans in", "laughs", "turns the glass", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
 const INTEREST = { second_date: 0.78, friends: 0.52, disaster: 0.24 };

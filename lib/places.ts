@@ -12,7 +12,7 @@
  */
 import { shortName } from "./names";
 import { checkShowText } from "./safety";
-import { PLACE_LABEL_MAX, type PlaceId, type VenueId, venueIdFor, venueName } from "./venues";
+import { DATE_VENUES, PLACE_LABEL_MAX, type PlaceId, type VenueId, venueIdFor, venueName } from "./venues";
 
 /** The specific places first (2026-10-18), so "surfing" isn't just the beach and "a pub quiz" isn't the rooftop. */
 const SPECIFIC: [RegExp, VenueId][] = [
@@ -349,7 +349,7 @@ export function stockPlace(say: string): VenueId | null {
 export function placeMappedNote(say: string, to: PlaceId, who = "Your words"): string | null {
   const id = to.split("@")[0];
   if (id === "elsewhere" || id === "home" || venueIdFor(say) === to) return null;
-  return `${who} "${say.trim().replace(/\s+/g, " ").slice(0, 80)}" read as ${venueName(to)}, the closest set the show has: a place it has no set for keeps your words.`;
+  return `${who} "${say.trim().replace(/\s+/g, " ").slice(0, 80)}" read as ${venueName(to)}, the closest set the show has: a place it has no set for keeps your words (list_sets lists every set and the words that pick it).`;
 }
 
 /**
@@ -405,4 +405,67 @@ export function placeFor(text: string, from: string, to: string): PlaceId | null
   const named = namedPlace(t) ?? ACTIVITIES.find(([re]) => re.test(t))?.[1];
   if (named) return `elsewhere@${named}`;
   return kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1] ?? null;
+}
+
+/** A non-capturing group of plain words: "quay(?:side)?" → "quay", "librar(?:y|ies)" → "library". */
+const PLAIN_GROUP = /\(\?:([a-z' -]+)(?:\|[a-z' -]+)*\)(\?)?/gi;
+/** A capturing group around the whole pattern, unwrapped, or null when the pattern isn't one group. */
+function unwrap(src: string): string | null {
+  if (!src.startsWith("(")) return null;
+  let depth = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === "(") depth++;
+    else if (src[i] === ")" && --depth === 0) return i === src.length - 1 ? src.slice(1, -1) : null;
+  }
+  return null;
+}
+function plainWords(src: string): string[] {
+  const inner = unwrap(src);
+  if (inner !== null) return plainWords(inner);
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of src) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "|" && depth === 0) (parts.push(cur), (cur = ""));
+    else cur += ch;
+  }
+  parts.push(cur);
+  if (parts.length > 1) return parts.flatMap(plainWords);
+  // A plural's optional "s" is left off ("pints?" → "pint"); any other optional letter stays ("harbou?r" → "harbour").
+  const word = src.replace(/([a-z])s\?(?![a-z])/gi, "$1").replace(/\?/g, "").trim();
+  return /^[a-z][a-z' -]*$/i.test(word) ? [word] : [];
+}
+/** A keyword pattern's plain words ("pints?" → "pint", "night ?club" → "night club"); alternatives with more in them are left out. */
+const keywordWords = (re: RegExp): string[] =>
+  plainWords(
+    re.source
+      .replace(/\(\?<?[!=][^)]*\)/g, "")
+      .replace(/\\b/g, "")
+      .replace(PLAIN_GROUP, (_, first: string, optional?: string) => (optional ? "" : first)),
+  );
+
+/** How many example words list_sets gives a set. */
+export const SET_EXAMPLE_WORDS = 10;
+
+/**
+ * #2598 (the 2026-12-03-2358 run: two agents asked for "the quay pub", were dealt the dive bar, and asked for a list of
+ * the sets): the show's sets, each with a few words that are read as it (from the same patterns stockPlace reads), so an
+ * agent can pick a set, or pick words that keep its own place.
+ */
+export function setsCatalogue(): { sets: { id: VenueId; name: string; words: string[] }[]; note: string } {
+  const words = new Map<VenueId, string[]>();
+  for (const [re, v, near] of [...SPECIFIC, ...KINDS]) {
+    if (near) continue;
+    const list = words.get(v) ?? [];
+    for (const w of keywordWords(re)) if (!list.includes(w.toLowerCase())) list.push(w.toLowerCase());
+    words.set(v, list);
+  }
+  return {
+    sets: DATE_VENUES.map((v) => ({ id: v.id, name: v.name, words: (words.get(v.id) ?? []).slice(0, SET_EXAMPLE_WORDS) })),
+    note:
+      'A place whose words are one of a set\'s words, or its id or name ("the pub", "a jazz bar", "museum_night"), is dealt as that set. ' +
+      'Words that match no set are kept as your own place, under your words ("the lighthouse", "the aquarium"); "my place" or "your place" is one of their homes.',
+  };
 }

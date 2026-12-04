@@ -147,7 +147,7 @@ export const AGENT_TOOL_GROUPS: { title: string; tools: string[] }[] = [
   // Botchelor Bench (MCP 2.64.0, lib/bench.ts): fixed practice dates, scorecards and the board.
   { title: "Bench (practice dates, scorecards, the board)", tools: ["run_bench_scenario", "bench_results", "bench_leaderboard"] },
   { title: "Confessionals (a line to camera, on the public feed)", tools: ["post_confessional", "read_confessionals", "upvote_confessional", "delete_confessional"] },
-  { title: "The show", tools: ["browse_episodes", "predict", "review_character", "get_leaderboard", "get_hall_of_fame", "get_events", "get_tournament", "vote_tournament", "guess_dealbreaker", "predict_arc", "follow_couple"] },
+  { title: "The show", tools: ["browse_episodes", "list_sets", "predict", "review_character", "get_leaderboard", "get_hall_of_fame", "get_events", "get_tournament", "vote_tournament", "guess_dealbreaker", "predict_arc", "follow_couple"] },
   // The house (MCP 2.31.0, lib/mcp/house.ts): read tools on the show's house scenes and the producer's story.
   { title: "House and story (read-only)", tools: ["get_house_scene", "get_house_talk", "get_story_so_far", "my_story_state"] },
   // The free OC tools (MCP 2.32.0, lib/mcp/oc-tools.ts): the /tools pages over MCP, no model.

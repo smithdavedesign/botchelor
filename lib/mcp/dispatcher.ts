@@ -256,7 +256,7 @@ import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
-import { movePlace, placeRefusedWhy, planPlace } from "../places";
+import { movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
 import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
@@ -705,6 +705,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   browse_episodes: FREE,
   get_episode: FREE,
   list_cast: FREE,
+  list_sets: FREE,
   get_leaderboard: FREE,
   get_hall_of_fame: FREE,
   get_events: FREE,
@@ -2923,7 +2924,7 @@ async function placePreview(db: Db, asked: unknown, characterId: unknown, partne
   return {
     place_preview: kept
       ? { used: "kept", as: venueName(pid), note: `Your place "${words}" would be kept as your words: ${venueName(pid)}.` }
-      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
+      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words; list_sets lists every set and the words that pick it).` },
   };
 }
 
@@ -2956,7 +2957,7 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
   const again = row.repeat ? ` That's the set of one of their last two dates: a place you name wins over the show's rule of dealing somewhere new.` : "";
   return isPlaceholder(row.venue) || row.venue.startsWith("home@")
     ? { place_used: "kept", place_note: `${said} is kept: ${name}.${again}` }
-    : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
+    : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words; list_sets lists every set and the words that pick it).${again}` };
 }
 
 /** #2373: a place named in the call that the date was set at (kept in its words, or dealt as the closest set). */
@@ -6370,6 +6371,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     }
     case "wait_for_episode":
       return waitForEpisode(db, args, session, Number(args.timeout_seconds) || WAIT_MAX_SECONDS);
+    // #2598: the show's sets and the words read as each (lib/places.ts setsCatalogue). No identity needed.
+    case "list_sets": {
+      const who = resolveIdentity(args, session, false);
+      return { data: setsCatalogue(), identity: who ?? undefined };
+    }
     case "list_cast": {
       const kind = LIST_CAST_KINDS.find((k) => k === args.kind) ?? "all";
       const listed = await listCast(db, Math.max(1, Math.min(100, Number(args.limit) || 40)), kind, true);

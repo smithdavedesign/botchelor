@@ -20,6 +20,7 @@ import { lifeTextAfterAir } from "./character-life";
 import { giftOnAir } from "./character-gifts";
 import type { Db } from "./db";
 import type { DramaAnswer, DramaQuestion, Ending } from "./rules";
+import { forgetEndingsLately } from "./endings-lately";
 import { updateCharacterMemory } from "./memory";
 import { afterAired } from "./story-state";
 import { mixerQuietUsers, notifyNightAired, siblingCharacters } from "./group-dates";
@@ -76,6 +77,8 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
     )
   ).rows[0];
   if (!revealed) return null;
+  // #2600: the endings mix (lib/endings-lately.ts) counts it from the next read, not five minutes on.
+  forgetEndingsLately();
   // Its episode title (docs/show-style.md), written once by the free model. Fire-and-forget: airing often happens on a
   // page open (airIfDue), which must never wait on a model call; the template stands in if the call fails or the
   // process dies first (lib/episode-title.ts falls back at read time wherever no stored title exists).
