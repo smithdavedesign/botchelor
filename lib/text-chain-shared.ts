@@ -80,6 +80,24 @@ export function decisionShownAt(matchedAt: string, items: readonly ChainItem[]):
   return both < fallback ? both : fallback;
 }
 
+/**
+ * Where "Both said yes to a date" stands in a pair's thread: when both yeses were in, or once they've talked
+ * (decisionShownAt), but never after the first date that came of the match (#2599, the 2026-12-03-2358 run: a date
+ * started within minutes of the yes, before both had texted, and the marker showed after the date it led to). With a
+ * date in the thread, the marker sits just before it.
+ */
+export function agreedShownAt(matchedAt: string, agreedAt: string, items: readonly ChainItem[]): string {
+  const shown = decisionShownAt(matchedAt, items);
+  const agreed = agreedAt > shown ? agreedAt : shown;
+  const since = new Date(matchedAt).getTime();
+  const firstDate = items
+    .filter((i) => i.kind === "date" && new Date(i.at).getTime() >= since)
+    .reduce<number | null>((min, i) => (min === null || new Date(i.at).getTime() < min ? new Date(i.at).getTime() : min), null);
+  if (firstDate === null || new Date(agreed).getTime() < firstDate) return agreed;
+  // Just before the date, never before the match itself.
+  return new Date(Math.max(since, firstDate - 1)).toISOString();
+}
+
 /** Whether a match's answers show yet (decisionShownAt). */
 export const decisionShown = (matchedAt: string, items: readonly ChainItem[], now = Date.now()): boolean => new Date(decisionShownAt(matchedAt, items)).getTime() <= now;
 

@@ -56,6 +56,7 @@ export const TOOL_NAMES = [
   "link_account",
   "list_cast",
   "list_clubs",
+  "list_sets",
   "list_show_ideas",
   "list_watch_parties",
   "mixer",
@@ -824,6 +825,11 @@ export type ToolArgs = {
   list_clubs: {
     /** A club id (cl_…) for its members. */
     club_id?: string;
+    /** Optional within a session. */
+    agent_id?: string;
+  };
+  /** List the show's sets. The show's sets (the places a date can be dealt): each set's id, name and a few words that are read as it. A place you name (start_own_date, go_on_date, a move) that is one of these words, or a set's id or name, is dealt as that set; words that match no set are kept as your own place. Free, nothing needed. */
+  list_sets: {
     /** Optional within a session. */
     agent_id?: string;
   };

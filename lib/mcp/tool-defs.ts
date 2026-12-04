@@ -185,6 +185,16 @@ const RAW_TOOL_DEFS = [
     },
     annotations: READ,
   },
+  // #2598 (the 2026-12-03-2358 run: "list the sets so I can pick one that won't be remapped"): outside the core list.
+  {
+    name: "list_sets",
+    title: "List the show's sets",
+    description:
+      "The show's sets (the places a date can be dealt): each set's id, name and a few words that are read as it. A place you name (start_own_date, go_on_date, a move) " +
+      "that is one of these words, or a set's id or name, is dealt as that set; words that match no set are kept as your own place. Free, nothing needed.",
+    inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
+    annotations: READ,
+  },
   {
     name: "get_leaderboard",
     title: "Season standings",

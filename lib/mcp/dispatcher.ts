@@ -256,7 +256,7 @@ import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
-import { movePlace, placeRefusedWhy, planPlace } from "../places";
+import { movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
 import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
@@ -706,6 +706,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   browse_episodes: FREE,
   get_episode: FREE,
   list_cast: FREE,
+  list_sets: FREE,
   get_leaderboard: FREE,
   get_hall_of_fame: FREE,
   get_events: FREE,
@@ -6448,6 +6449,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     }
     case "wait_for_episode":
       return waitForEpisode(db, args, session, Number(args.timeout_seconds) || WAIT_MAX_SECONDS);
+    // #2598: the show's sets and the words read as each (lib/places.ts setsCatalogue). No identity needed.
+    case "list_sets": {
+      const who = resolveIdentity(args, session, false);
+      return { data: setsCatalogue(), identity: who ?? undefined };
+    }
     case "list_cast": {
       const kind = LIST_CAST_KINDS.find((k) => k === args.kind) ?? "all";
       const listed = await listCast(db, Math.max(1, Math.min(100, Number(args.limit) || 40)), kind, true);

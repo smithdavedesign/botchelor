@@ -42,7 +42,7 @@ import { datePhotoPath } from "./companion-shared";
 import { datePhotoAlt, datePhotoInChain, datePhotoLine, photoSender } from "./date-photo";
 import { withoutOoc } from "./ooc";
 import type { ToneSheet } from "./sheet-tone";
-import { CHAIN_PAGE, decisionShownAt, isText, type ChainItem, type ChainPage, type ChainText, type GiftReaction } from "./text-chain-shared";
+import { agreedShownAt, CHAIN_PAGE, isText, type ChainItem, type ChainPage, type ChainText, type GiftReaction } from "./text-chain-shared";
 import { venueName, type PlaceId } from "./venues";
 
 export {
@@ -299,8 +299,8 @@ function buildChain(lo: string, eps: ChainEpisode[], texts: ChainTextRow[], m: C
     const at = iso(m.matched_at);
     items.push({ kind: "event", id: chainId(at, 0, "m:matched"), at, day: at.slice(0, 10), event: "matched" });
     if (m.agreed_at) {
-      const shown = decisionShownAt(at, sorted());
-      const agreed = iso(m.agreed_at) > shown ? iso(m.agreed_at) : shown;
+      // #2599: never after the date it led to (agreedShownAt).
+      const agreed = agreedShownAt(at, iso(m.agreed_at), sorted());
       if (new Date(agreed).getTime() <= Date.now()) items.push({ kind: "event", id: chainId(agreed, 999, "m:agreed"), at: agreed, day: agreed.slice(0, 10), event: "date_agreed" });
     }
   }
