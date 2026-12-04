@@ -127,7 +127,7 @@ The other workflows aren't required checks; each that alarms opens (or comments 
   (00:30), year end, Sunday night and end of February (`scripts/clock-edges.mjs`). `CLOCK_AHEAD_DAYS=<n>` or
   `CLOCK_AT=<ISO instant>` before `npx vitest run --maxWorkers=1 <files>` does the same locally, so a test with a
   hard-coded date, or one that breaks in a month's last hours, fails there before it would fail every PR.
-- `browser-suites.yml`, weekly: `e2e:companion-plan` and `e2e:after-dark`. `npm run e2e:visual` is no longer a per-PR gate: run it
+- `browser-suites.yml`, weekly: `e2e:after-dark`. `e2e:companion-plan` runs on every PR in `ci.yml` (since 2026-12-04). `npm run e2e:visual` is no longer a per-PR gate: run it
 (or `ONLY=<route>` for one page) when a change is mostly layout.
 - `live-face-check.yml`, on a PR or push to main that touches `workers/live-face*`: compiles the live-face workers'
   Python and lints their Dockerfiles, in under a minute. No alarm; a red run shows on the PR.
