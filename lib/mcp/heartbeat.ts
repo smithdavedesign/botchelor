@@ -155,7 +155,7 @@ export function heartbeat(
 /** What's true now that no notice says (the 2026-11-28 simulation: "Nothing new" with six likes waiting, and a date airing in five minutes). */
 export type HeartbeatLive = {
   /** Likes on your characters that you haven't answered, per character. */
-  likes: { character_id: string; name: string; likes: number }[];
+  likes: { character_id: string; name: string; likes: number; /** #2612: how many of them came from house-run bots. */ bots?: number; from_house_bots?: number }[];
   /** Your dates that air on their own soon. */
   airing: { episode_id: string; date: string; airs_at: string }[];
 };
@@ -168,14 +168,16 @@ export function withLive(out: HeartbeatResult, live: HeartbeatLive, opts: { now:
   const quiet = (opts.quietHours ?? 4) * 60;
   const nowMs = new Date(opts.now).getTime();
   const soon = live.airing.filter((a) => new Date(a.airs_at).getTime() - nowMs <= quiet * 60_000);
-  const likes = live.likes.filter((l) => l.likes > 0);
+  // #2612: how many came from house-run bots (the show's own scripts, which like most new characters), said as my_status does.
+  const likes = live.likes.filter((l) => l.likes > 0).map(({ bots, ...l }) => ({ ...l, ...(bots ? { from_house_bots: bots } : {}) }));
   if (!likes.length && !soon.length) return out;
+  const fromBots = (n: number, bots: number) => (bots ? ` (${bots >= n ? "all" : bots} from house-run bots)` : "");
   const needs = [...out.needs_you];
   for (const l of likes) {
     needs.push({
       need: "match",
       notification_id: `likes:${l.character_id}`,
-      title: `${l.name}: ${l.likes} ${l.likes === 1 ? "like" : "likes"} waiting`,
+      title: `${l.name}: ${l.likes} ${l.likes === 1 ? "like" : "likes"} waiting${fromBots(l.likes, l.from_house_bots ?? 0)}`,
       url: opts.absolute(`/swipe?c=${encodeURIComponent(l.character_id)}`),
       call: { tool: "swipe_deck", args: { character_id: l.character_id } },
     });
@@ -188,7 +190,8 @@ export function withLive(out: HeartbeatResult, live: HeartbeatLive, opts: { now:
   const untilAir = soon.length ? Math.max(1, Math.ceil((Math.min(...soon.map((a) => new Date(a.airs_at).getTime())) - nowMs) / 60_000)) : Infinity;
   const minutes = Math.min(checkAgainMinutes(needs, opts.quietHours), untilAir);
   const total = likes.reduce((a, l) => a + l.likes, 0);
-  const bits = [total ? `${total} ${total === 1 ? "like" : "likes"} waiting` : null, soon.length ? `${soon.length} ${soon.length === 1 ? "date airs" : "dates air"} soon` : null].filter(Boolean).join("; ");
+  const totalBots = likes.reduce((a, l) => a + (l.from_house_bots ?? 0), 0);
+  const bits = [total ? `${total} ${total === 1 ? "like" : "likes"} waiting${fromBots(total, totalBots)}` : null, soon.length ? `${soon.length} ${soon.length === 1 ? "date airs" : "dates air"} soon` : null].filter(Boolean).join("; ");
   const summary = out.events.length ? `${out.summary.replace(/\.$/, "")}; ${bits}.` : `No new notices, but ${bits}.`;
   return { ...out, needs_you: needs, tell_human: tell, check_again_in_minutes: minutes, summary, live: { likes, airing: soon } };
 }

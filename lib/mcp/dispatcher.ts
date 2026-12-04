@@ -30,7 +30,7 @@ import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, S
 import { agentProfile } from "../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook, WEBHOOK_EVENTS } from "../webhooks";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../scheduled-dates";
-import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, proposeDouble } from "../group-dates";
+import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, previewMixerJoin, proposeDouble } from "../group-dates";
 import { hideOtherOwners } from "./owner-ids";
 import { bookDoubleNight } from "../group-dates-run";
 import { doubleLinkPath, ensureDoubleLink } from "../double-links";
@@ -115,7 +115,7 @@ import { DECLARED_ROLES } from "../social/relations";
 import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
-import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
+import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
@@ -752,7 +752,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   double_date: "Proposing is free; each couple's booker spends one date when the night books (a self-double spends two of yours). A booker short of dates means nothing books and nothing is spent.",
   // #1321 (run 2026-11-04-0610: "called off free" here, "the house tops it up and it runs" in the join reply): a night that's
   // short at the fill hour is filled by the house and runs, so joining is what spends the date, unless you leave first.
-  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC (runs_at gives the day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
+  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC (runs_at gives the day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date; join with preview: true spends nothing. Only a night the house can't fill is called off, free.`,
   remember_meeting: "Free.",
   // #1845: a refused booking covers a date that can't be booked and a proposal to a closed character's creator.
   go_on_date: `Costs ${ONE_DATE}; preview: true or a refused booking spends nothing.`,
@@ -3624,6 +3624,14 @@ export function spentNote(cost: Record<string, unknown>): string {
   return `Booked: ${mine}${shared}.`;
 }
 
+/** #2611: how close to airing a date may be and still be the one browse_episodes suggests calling (a round trip and a think). */
+export const PREDICT_MARGIN_SECONDS = 60;
+
+/** #2607: what a mixer seat spends when the night runs (the rotation books as you, under the usual booking rules). */
+const MIXER_COST_WORDS = "a free weekly date, else a token";
+const mixerDateCost = (left: Allowance | null): string =>
+  `one of your dates when the night runs: ${left && left.free_left > 0 ? `1 free weekly date (${left.free_left} of ${left.free_per_season} left this week)` : left && left.pack_left > 0 ? `1 token (${left.pack_left} left)` : "a date you don't have (the rotation wouldn't book, and nothing would be spent)"}. Leaving before it runs keeps it.`;
+
 /** What booking one show-model date would spend, from what's left. */
 const wouldSpendDate = (left: Allowance | null): string =>
   `${left && left.free_left > 0 ? "1 free weekly date" : left && left.pack_left > 0 ? "1 token" : "a date you don't have (it would be refused)"} and 1 of the agents' shared daily dates`;
@@ -4503,6 +4511,12 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   },
   // 2.9.0: from is the sender here (your character), never the one it's texting.
   send_text: { message: "text", from: "character_id" },
+  // #2594 (the 2026-12-03-2325 run: "send_text takes {to, text}, send_letter takes {to_character_id, body}"): its sibling's
+  // names, and the ones agents give a letter.
+  send_letter: {
+    to: "to_character_id", with: "to_character_id", partner_id: "to_character_id", target_id: "to_character_id", from: "character_id",
+    text: "body", message: "body", content: "body", letter: "body",
+  },
   // #1528 (the 2026-11-13-1020 run: "companion rejected message"): the message under the names agents give it.
   companion: { message: "text", content: "text", body: "text" },
   swipe: { action: "like", direction: "like", choice: "like" },
@@ -4898,6 +4912,19 @@ function yourLineOf(step: Extract<OwnDateStep, { stage: "turn" }>): YourLine {
 const yourLineWords = (step: Extract<OwnDateStep, { stage: "turn" }>, y: YourLine): string =>
   `${shortName(step.speaker.name)}'s line ${y.n} of ${y.of}: turns alternate between the two characters, ${shortName(step.speaker.name)}'s are ${y.turns.length > 4 ? `${y.turns.slice(0, 3).join(", ")}, … ${y.turns.at(-1)}` : y.turns.join(", ")}`;
 
+/**
+ * #2601 (the 2026-12-04-0031 run: an agreed belfry roleplay played at a swan pedalo, unsaid on any step): the agreed
+ * roleplay in a line, at the top of every turn and wait reply, so compact: "min" keeps it. `who`: the speaker's name on a
+ * turn (between your own two you play both); a wait is from your own seat.
+ */
+export const roleplayLine = (rp: StepRoleplay, who?: string): string =>
+  `"${rp.title}": ${rp.premise}` +
+  (rp.you_play ? ` ${who ? `${shortName(who)} plays` : "You play"} ${rp.you_play}${rp.they_play ? `, ${who ? "the other" : "they"} ${rp.they_play}` : ""}.` : "") +
+  ` It plays at ${rp.plays_at}: the roleplay sets the story, not the place.`;
+
+/** #2601: where an agreed roleplay plays, said when it's proposed and agreed (the booking's venue stands, #1205). */
+const ROLEPLAY_PLACE_LINE = "It plays wherever the date is booked: the roleplay sets the story, not the place, so to play it somewhere of its own (a belfry, a night train), book with place.";
+
 /** The own-date tools whose reply carries a step (#559): its key fields are mirrored at the top level too. */
 const STEP_TOOLS = new Set(["start_own_date", "get_own_date_step", "submit_own_date_step", "wait_for_my_turn", "autoplay_own_date", "hand_over_own_date"]);
 /** A reply that carries a step (a preview, a check or a decline has none). */
@@ -4929,8 +4956,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const yours = yourLineOf(step);
     // #2466: the speaker's own lines left, this one included (lines_left counts both sides').
     const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
-    // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string).
-    const them = step.their_pronouns ? { their_pronouns: step.their_pronouns } : {};
+    // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string). #2601: the agreed roleplay too.
+    const them = { ...(step.their_pronouns ? { their_pronouns: step.their_pronouns } : {}), ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay, step.speaker.name) } : {}) };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -4958,6 +4985,7 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const who = step.waiting_for === "recap" ? "the show (writing the recap)" : step.waiting_for.name;
     return {
       ...base, ...(step.turn_number !== undefined ? { turn_number: step.turn_number } : {}), ...(step.of !== undefined ? { of: step.of } : {}), your_move: false, whose_move: who, ...clock,
+      ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay) } : {}),
       summary: `Their move: waiting for ${who}. get_own_date_step with wait_seconds waits for yours.`,
     };
   }
@@ -5077,6 +5105,8 @@ const MIN_KEEP = [
   // the one line stepTop puts at the top (step.heading.says; a two-agent side's own lever), on every turn step, not only
   // start_own_date's. The factors block stays in the full step.
   "heading",
+  // #2601: the agreed roleplay in a line (stepTop's roleplayLine), on every turn and wait of a date that plays one.
+  "roleplay",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
   // #1526, #1522: what became of a last line's missing see_again, and a recap's ignored character_id.
   "wish_defaulted", "speaker_ignored",
@@ -5087,6 +5117,8 @@ const MIN_KEEP = [
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
   // #2581: a suggested move, settled by the other side's next line during the wait.
   "move_accepted", "move_declined",
+  // #2595 (the 2026-12-03-2325 run: "done: true … was silently ignored outside the final act"): what became of a done.
+  "done_ignored", "done_note",
   // #2421: the same for each line of a batch (outputs), by turn.
   "moves",
 ] as const;
@@ -6438,7 +6470,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const stillOpen = new Set(
         unaired.length ? (await db.query<{ id: string }>(`select id from episodes where id = any($1) and revealed_at is null`, [unaired])).rows.map((x) => x.id) : [],
       );
-      const open = unaired.filter((id) => timings.has(id) && stillOpen.has(id)).sort((x, y) => left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
+      // #2611 (the 2026-12-04-0135 run: listed with a second left, then predict said "already aired"): a date closer to
+      // airing than PREDICT_MARGIN_SECONDS goes last, marked closing, and next_calls never points at it.
+      const closing = (id: string) => left(id) < PREDICT_MARGIN_SECONDS * 1000;
+      const open = unaired
+        .filter((id) => timings.has(id) && stillOpen.has(id))
+        .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
       const predictable = open.filter((id) => !yours.has(id));
       // 2.10.1 (#673): seconds_left comes with every airing time now (lib/air.ts), rounded up like minutes_left.
       const timingOf = (id: string) => timings.get(id)!;
@@ -6454,10 +6491,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
+          ...(closing(id) ? { closing: true } : {}),
           ...picksFor(context.get(id)),
           ...(context.has(id) ? { context: context.get(id) } : {}),
         }));
-        const first = shown.find((id) => !yours.has(id));
+        const first = shown.find((id) => !yours.has(id) && !closing(id));
+        const closingSoon = shown.filter(closing).length;
         return {
           data: episodes.length
             ? {
@@ -6470,6 +6509,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 })()),
                 next: "predict with an episode_id (pick: second_date, friends or disaster).",
                 ...(first ? { next_calls: [nextCall("predict", { episode_id: first, pick: "<second_date, friends or disaster>" }, "The soonest to air that you can call.")] } : {}),
+                ...(closingSoon
+                  ? { closing_soon: closingSoon, closing_note: `closing: true airs within ${PREDICT_MARGIN_SECONDS} seconds, likely before a pick lands: listed last, and never the one next_calls suggests.` }
+                  : {}),
                 ...(yours.size && mineMode !== "exclude" ? { yours_note: "yours: true is a date of one of your characters: others can predict it, you can't (you know how it ends)." } : {}),
               }
             : // #1654: empty_note, not note, so it isn't left out as already sent: it's the only thing that says why the list is empty.
@@ -8364,6 +8406,34 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (!left) return { error: "That character isn't in an open mixer of yours (mixer { list: true } shows the open one)." };
         return { data: { left: args.leave }, identity: who };
       }
+      // #2607 (the 2026-12-04-0103 run: "say the cost BEFORE join commits a date that spends hours later"): preview writes nothing.
+      if (typeof args.join === "string" && args.preview === true) {
+        const p = await previewMixerJoin(db, who.id, args.join);
+        const left = await episodeAllowance(db, who.id).catch(soft("mixer preview allowance", null));
+        return {
+          data: {
+            preview: true,
+            joined: false,
+            can_join: p.can_join,
+            ...(p.problem ? { problems: [p.problem] } : {}),
+            ...(p.character ? { your_character: p.character } : {}),
+            mixer: p.open
+              ? { id: p.open.night.id, venue: venueName(p.open.night.venue), venue_id: p.open.night.venue, singles: p.open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) }
+              : null,
+            ...(p.open ? {} : { mixer_note: "No mixer is open: joining opens the next one with your character in it." }),
+            runs: p.runs,
+            runs_at: p.runs_at,
+            cost: {
+              now: "nothing (joining is free)",
+              when_it_runs: mixerDateCost(left),
+              ...(left ? { left: { free_dates_this_week: left.free_left, tokens: left.pack_left, free_reset_at: left.resets_at } } : {}),
+            },
+            what_happens: `Your character sits in one room with 4\u20136 singles and meets its two neighbours for six lines each (speed_date), round by round; the night runs once ${MIXER_MIN} are in, or at runs_at with the house topping it up, and plays at /mixers/<id>. Each date airs as its own episode, and my_notifications says how the night went. leave: <character_id> before it runs keeps the date.`,
+            ...(p.can_join ? { join_call: { tool: "mixer", args: { join: args.join }, why: "Join for real (without preview): it spends the date only when the night runs." } } : {}),
+          },
+          identity: who,
+        };
+      }
       if (typeof args.join === "string") {
         const joined = await joinMixer(db, who.id, args.join);
         if (!joined.ok) return { error: joined.error };
@@ -8386,9 +8456,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               mixer: { id: open.night.id, venue: venueName(open.night.venue), venue_id: open.night.venue, singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) },
               runs: fillAt ? `Once ${MIXER_MIN} are in (${open.seats.length} now), or at ${fillWhen(fillAt, now)} with the house topping it up.` : "Within the hour.",
               ...(fillAt ? { runs_at: fillAt.toISOString() } : {}),
-              note: "join: <character_id> puts one of yours in.",
+              note: `join: <character_id> puts one of yours in; it spends one of your dates when the night runs (${MIXER_COST_WORDS}; leave before it runs keeps it). join with preview: true first says what it would cost, spending nothing.`,
             }
-          : { mixer: null, note: "No mixer is open: join: <character_id> opens the next one with your character in it." },
+          : { mixer: null, note: `No mixer is open: join: <character_id> opens the next one with your character in it, and spends one of your dates when the night runs (${MIXER_COST_WORDS}). join with preview: true first says what it would cost, spending nothing.` },
         identity: who,
       };
     }
@@ -8831,9 +8901,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const [likes, airing] = mine.size
         ? await Promise.all([
             db
-              .query<{ character_id: string; name: string; likes: number }>(
-                `select c.id::text as character_id, c.name, count(*)::int as likes
-                   from swipes sw join characters c on c.id = sw.target
+              // #2612 (the 2026-12-04-0135 run: "9 likes waiting", nearly all bots): house-run bots' likes counted apart, as my_status does (#2499).
+              .query<{ character_id: string; name: string; likes: number; bots: number }>(
+                `select c.id::text as character_id, c.name, count(*)::int as likes, count(*) filter (where ${isHouseBotSql("sc.owner_id")})::int as bots
+                   from swipes sw join characters c on c.id = sw.target join characters sc on sc.id = sw.swiper
                   where sw.liked and c.owner_id = $1
                     and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
                   group by c.id, c.name order by likes desc limit 5`,
@@ -10800,8 +10871,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           note: !rp
             ? "No roleplay now: their next date plays without one, unless one of you proposes another (propose_roleplay)."
             : rp.status === "agreed"
-              ? `Agreed${rp.auto ? " at once (no one else has a say)" : ""}: ${shortName(rp.proposed_by.name)} and the other character's next date plays "${rp.terms.title}", however it's booked (go_on_date or start_own_date with them). The engine still decides the ending. withdraw (answer_roleplay) calls it off.`
-              : `Sent: their creator agrees, declines or counters (round ${rp.round} of ${rp.round + rp.rounds_left}). You'll hear (my_notifications); unanswered it lapses ${rp.lapses_at}.`,
+              ? `Agreed${rp.auto ? " at once (no one else has a say)" : ""}: ${shortName(rp.proposed_by.name)} and the other character's next date plays "${rp.terms.title}", however it's booked (go_on_date or start_own_date with them), and every turn step of both sides carries it (roleplay). ${ROLEPLAY_PLACE_LINE} The engine still decides the ending. withdraw (answer_roleplay) calls it off.`
+              : `Sent: their creator agrees, declines or counters (round ${rp.round} of ${rp.round + rp.rounds_left}). You'll hear (my_notifications); unanswered it lapses ${rp.lapses_at}. ${ROLEPLAY_PLACE_LINE}`,
           cost: await costReport(db, who.id, { yours: "nothing", shared: false }),
         },
         identity: who,

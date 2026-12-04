@@ -12,8 +12,9 @@ import {
 import type { DatePlan } from "./beats";
 import { characterSelfView, type Character } from "./character";
 import { bestLine, type Turn } from "./conversation";
-import type { DateInput, Outcome, SideSetup } from "./engine";
+import { strongCues, type DateInput, type Outcome, type SideSetup } from "./engine";
 import { ModelError, type ChatMessage, type Model } from "./model";
+import { shortName } from "./names";
 import { venue, venuePhrase, type PlaceId } from "./venues";
 import { DEFAULT_FORMAT, formatNote, type FormatContext, type FormatId } from "./formats";
 import { quotedPrivate } from "./private-leak";
@@ -258,18 +259,151 @@ export function anchorBestLine(draft: EpisodeDraft, transcript: Turn[]): Episode
 const THIRD_PERSON: Record<string, RegExp> = { "he/him": /\b(he|him|his|himself)\b/gi, "she/her": /\b(she|her|hers|herself)\b/gi };
 const mentions = (line: string, pronouns: string): number => (line.match(THIRD_PERSON[pronouns]) ?? []).length;
 
+/** Who a confessional is checked against: their pronouns, and (#2606) the sheet that says what's theirs. */
+type ConfessionalCharacter = Pick<Character, "pronouns"> & Partial<Pick<Character, "name" | "bio" | "extras" | "persona">>;
+
+/** The fields that say what's particular to someone (what they do, their quirk, their own lines), not generic traits. */
+const OWN_DETAIL_FIELDS = ["occupation", "quirk", "catchphrase", "hidden_talent", "signature_item", "go_to_order", "guilty_pleasure", "pet_peeve"] as const;
+const FIRST_PERSON = new Set(["i", "im", "ive", "id", "ill", "me", "my", "mine", "myself", "we", "us", "our", "ours"]);
+const PRONOUN_WORDS: Record<string, readonly string[]> = {
+  "he/him": ["he", "him", "his", "himself", "hes"],
+  "she/her": ["she", "her", "hers", "herself", "shes"],
+  "they/them": ["they", "them", "their", "theirs", "themselves", "themself", "theyre"],
+};
+const nameWords = (c: ConfessionalCharacter): string[] => (c.name ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+const pronounWords = (c: ConfessionalCharacter): readonly string[] =>
+  PRONOUN_WORDS[c.pronouns ?? ""] ?? [...PRONOUN_WORDS["he/him"], ...PRONOUN_WORDS["she/her"], ...PRONOUN_WORDS["they/them"]];
+
+type OwnDetail = { text: string; words: string[]; need: number };
+
+/** Every public detail on someone's sheet, one text each (a bio sentence by sentence). */
+function sheetDetails(c: ConfessionalCharacter): string[] {
+  const x = c.extras ?? {};
+  return [
+    ...OWN_DETAIL_FIELDS.map((f) => x[f] ?? ""),
+    ...(x.hobbies ?? []),
+    ...Object.values(x.lines ?? {}),
+    ...(x.facts ?? []).filter((f) => !f.private).map((f) => f.value),
+    ...(c.bio ?? "").split(/(?<=[.!?])\s+/),
+  ].filter((t): t is string => typeof t === "string" && t.trim().length > 0);
+}
+
+/**
+ * #2606: the details only `c` has (none of their meaningful words is anywhere on `other`'s sheet or in either name).
+ * A one-word detail needs that word; a longer one two of its words, as a dealbreaker does (lib/engine.ts dealbreakerTrip).
+ */
+function ownDetails(c: ConfessionalCharacter, other: ConfessionalCharacter): OwnDetail[] {
+  const theirs = new Set<string>([...nameWords(c), ...nameWords(other)]);
+  for (const t of [...sheetDetails(other), ...(other.persona?.traits ?? []), other.persona?.want ?? ""]) for (const w of strongCues(t)) theirs.add(w);
+  const out: OwnDetail[] = [];
+  for (const text of sheetDetails(c)) {
+    const words = [...strongCues(text)].filter((w) => !theirs.has(w));
+    if (words.length > 0) out.push({ text, words, need: Math.min(2, words.length) });
+  }
+  return out;
+}
+
+type Owner = "self" | "self_named" | "other";
+type OwnedSentence = { owned: Map<string, Set<Owner>>; mentionsOther: boolean };
+
+/**
+ * Each sentence's meaningful words, with whom each is said about: the nearest person before it (I/my, the speaker's
+ * own name, or the other's name or pronouns). A confessional is the speaker in the first person, so a he/she there is
+ * the other, whatever their two pronouns are.
+ */
+function ownedWords(line: string, speaker: ConfessionalCharacter, other: ConfessionalCharacter): OwnedSentence[] {
+  const selfNamed = new Set(nameWords(speaker));
+  const otherRefs = new Set([...nameWords(other), ...pronounWords(other)]);
+  return line.split(/(?<=[.!?;])\s+/).map((sentence) => {
+    const owned = new Map<string, Set<Owner>>();
+    let owner: Owner | null = null;
+    let mentionsOther = false;
+    for (const raw of sentence.toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9]+/)) {
+      if (!raw) continue;
+      if (FIRST_PERSON.has(raw)) owner = "self";
+      else if (selfNamed.has(raw)) owner = "self_named";
+      else if (otherRefs.has(raw)) (owner = "other"), (mentionsOther = true);
+      else if (owner) for (const cue of strongCues(raw)) (owned.get(cue) ?? owned.set(cue, new Set()).get(cue)!).add(owner);
+    }
+    return { owned, mentionsOther };
+  });
+}
+
+const carries = (owned: Map<string, Set<Owner>>, d: OwnDetail, by: (o: Set<Owner>) => boolean): boolean =>
+  d.words.filter((w) => owned.has(w) && by(owned.get(w)!)).length >= d.need;
+
+type Ownership = { givesOther: string | null; takesOthers: string | null; namesSelf: boolean };
+
+/**
+ * #2606: what a confessional says of the other that is really the speaker's own (Wendell's diary cam: "Orin is a man who
+ * keeps a ledger of small talk", Wendell's quirk), what it claims for the speaker that is really the other's ("I keep a
+ * ledger…" in Orin's, or "Orin is a man who…" there), and whether it speaks of its own speaker by name with one of
+ * theirs (a sign the two were handed back swapped). A sentence carrying details of both is left alone.
+ */
+function traitOwnership(line: string, speaker: ConfessionalCharacter, other: ConfessionalCharacter): Ownership {
+  const mine = ownDetails(speaker, other);
+  const theirs = ownDetails(other, speaker);
+  const out: Ownership = { givesOther: null, takesOthers: null, namesSelf: false };
+  if (mine.length === 0 && theirs.length === 0) return out;
+  for (const { owned, mentionsOther } of ownedWords(line, speaker, other)) {
+    const hasMine = mine.some((d) => carries(owned, d, () => true));
+    const hasTheirs = theirs.some((d) => carries(owned, d, () => true));
+    if (hasMine && hasTheirs) continue;
+    for (const d of mine) {
+      if (!out.givesOther && carries(owned, d, (o) => o.has("other") && !o.has("self"))) out.givesOther = d.text;
+      if (carries(owned, d, (o) => o.has("self_named"))) out.namesSelf = true;
+    }
+    for (const d of theirs) {
+      const claimed = (o: Set<Owner>) => o.has("self_named") || (!mentionsOther && o.has("self") && !o.has("other"));
+      if (!out.takesOthers && carries(owned, d, claimed)) out.takesOthers = d.text;
+    }
+  }
+  return out;
+}
+
 /**
  * The confessionals in the right order. Each is one character speaking about the OTHER, but a model now and then hands
  * them back swapped (2026-11-02: Juniper's diary cam read "She is hard to read…", about herself). When the two have
  * different he/she pronouns and each line speaks only of its own speaker's, and so only of the other's once swapped,
- * they're swapped back. Anything less clear (they/them, both or neither in a line) is left as written.
+ * they're swapped back. #2606: whatever the pronouns, so are two that each give the other (or name) their own speaker's
+ * particular details. Anything less clear (they/them, both or neither in a line) is left as written.
  */
-export function orderConfessionals(draft: EpisodeDraft, characters: readonly [Pick<Character, "pronouns">, Pick<Character, "pronouns">]): EpisodeDraft {
-  const [pa, pb] = [characters[0].pronouns ?? "", characters[1].pronouns ?? ""];
-  if (!THIRD_PERSON[pa] || !THIRD_PERSON[pb] || pa === pb || draft.confessionals.length !== 2) return draft;
+export function orderConfessionals(draft: EpisodeDraft, characters: readonly [ConfessionalCharacter, ConfessionalCharacter]): EpisodeDraft {
+  if (draft.confessionals.length !== 2) return draft;
   const [ca, cb] = draft.confessionals;
-  const swapped = mentions(ca, pa) > 0 && mentions(ca, pb) === 0 && mentions(cb, pb) > 0 && mentions(cb, pa) === 0;
-  return swapped ? { ...draft, confessionals: [cb, ca] } : draft;
+  const [pa, pb] = [characters[0].pronouns ?? "", characters[1].pronouns ?? ""];
+  if (THIRD_PERSON[pa] && THIRD_PERSON[pb] && pa !== pb) {
+    const swapped = mentions(ca, pa) > 0 && mentions(ca, pb) === 0 && mentions(cb, pb) > 0 && mentions(cb, pa) === 0;
+    if (swapped) return { ...draft, confessionals: [cb, ca] };
+  }
+  const [ta, tb] = [traitOwnership(ca, characters[0], characters[1]), traitOwnership(cb, characters[1], characters[0])];
+  const marked = (t: Ownership) => t.givesOther !== null || t.namesSelf;
+  return marked(ta) && marked(tb) ? { ...draft, confessionals: [cb, ca] } : draft;
+}
+
+/**
+ * #2606: the first confessional (after orderConfessionals) that gives the other character one of its own speaker's
+ * particular details, with a note for the narrator's retry; null when each keeps to its own.
+ */
+export function confessionalTraitSlip(draft: EpisodeDraft, characters: readonly [ConfessionalCharacter, ConfessionalCharacter]): { index: 0 | 1; note: string } | null {
+  if (draft.confessionals.length !== 2) return null;
+  for (const index of [0, 1] as const) {
+    const [speaker, other] = [characters[index], characters[1 - index]];
+    const { givesOther, takesOthers } = traitOwnership(draft.confessionals[index], speaker, other);
+    const [s, o] = [speaker.name ?? "the speaker", other.name ?? "the other"];
+    const fix = `rewrite it so ${s} speaks in the first person about ${o}, with only what is ${o}'s or what ${o} really did on the date. Reply with the whole episode JSON again.`;
+    if (givesOther) return { index, note: `Confessional ${index + 1} is ${s} speaking about ${o}, but it gives ${o} ${s}'s own detail ("${givesOther}"). That is ${s}'s, not ${o}'s: ${fix}` };
+    if (takesOthers) return { index, note: `Confessional ${index + 1} is ${s} speaking about ${o}, but it gives ${s} ${o}'s detail ("${takesOthers}"). That is ${o}'s, not ${s}'s: ${fix}` };
+  }
+  return null;
+}
+
+/** #2606: a plain confessional for the last try's slip, true to the ending and claiming nothing about either sheet. */
+export function plainConfessional(ending: Outcome["ending"], otherName: string): string {
+  const o = shortName(otherName) || "They";
+  if (ending === "second_date") return `I'd like to see ${o} again, and that surprised me.`;
+  if (ending === "friends") return `${o} was good company tonight; I'm not sure yet that it's more than that.`;
+  return `${o} and I didn't click tonight, and I think we both knew it.`;
 }
 
 /** What only the narrator is told: each character's soul (the one it's given), dealbreaker, and the creator's note. */
@@ -312,17 +446,34 @@ export async function narrateEpisode(
   const leaks = (e: EpisodeDraft) => quotedPrivate(shownTexts(e), secret, open) !== null;
   const finished = (e: EpisodeDraft) => orderConfessionals(anchorBestLine(e, story?.transcript ?? []), characters);
   const reasons: string[] = [];
+  // #2606: a confessional that gives one character the other's own detail goes back once with a note saying whose it is;
+  // on the last try it's replaced with a plain one rather than airing the wrong person's trait.
+  let retryNote: ChatMessage[] = [];
   for (let attempt = 0; attempt < SHOWRUNNER_ATTEMPTS; attempt++) {
     let raw: string;
     try {
-      raw = await model.complete(messages, { temperature: 0.7 });
+      raw = await model.complete([...messages, ...retryNote], { temperature: 0.7 });
     } catch (err) {
       reasons.push(err instanceof ModelError ? err.message : "model_error");
       continue;
     }
     const result = parseEpisode(raw);
     if (result.ok) {
-      const episode = finished(result.episode);
+      let episode = finished(result.episode);
+      const slip = confessionalTraitSlip(episode, characters);
+      if (slip && attempt < SHOWRUNNER_ATTEMPTS - 1) {
+        reasons.push("confessional_trait");
+        retryNote = [
+          { role: "assistant", content: raw },
+          { role: "user", content: slip.note },
+        ];
+        continue;
+      }
+      for (let n = 0, last = slip; last && n < 2; n++, last = confessionalTraitSlip(episode, characters)) {
+        const confessionals = [...episode.confessionals];
+        confessionals[last.index] = plainConfessional(outcome.ending, characters[1 - last.index].name);
+        episode = { ...episode, confessionals };
+      }
       if (!leaks(episode)) return episode;
       reasons.push("private_leak");
       continue;

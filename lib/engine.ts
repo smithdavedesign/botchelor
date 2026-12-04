@@ -154,9 +154,13 @@ export type Outcome = {
  *      privately "see them again?" (yes / maybe / no, with a reason), and the two answers decide the ending within one
  *      step of the engine's (lib/choices.ts choiceEnding): the engine is the guardrail on the mix, not the author of
  *      every ending. v4 dates keep the old 40% wish roll, so they replay exactly as they were.
+ *   v6 (2026-12-04, #2605): v5 with a dealbreaker read on what it means rather than on any one shared word. A
+ *      hyphenated compound stays whole ("key-cutting" is one cue, not "key" and "cutting"), and a dealbreaker of two or
+ *      more meaningful words needs two of them on the other's sheet ("Cutting in line" no longer trips on a key-cutter's
+ *      "cutting"; one-word ones like "Smokers" trip as before). Everything else is v5's to the decimal (dealbreakerTrip).
  */
-export type EngineVersion = 1 | 2 | 3 | 4 | 5;
-export const CURRENT_ENGINE_VERSION: EngineVersion = 5;
+export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6;
+export const CURRENT_ENGINE_VERSION: EngineVersion = 6;
 
 export interface Engine {
   decide(input: DateInput, seed: number, version?: EngineVersion): Outcome;
@@ -221,8 +225,8 @@ const V4_WEAK_WORDS = new Set([
   "last", "next", "well", "right", "real", "actually", "please",
 ]);
 
-/** v4: the cues that can carry a want or a dealbreaker: cues() without the little words. */
-function strongCues(text: string): Set<string> {
+/** v4: the cues that can carry a want or a dealbreaker: cues() without the little words (also lib/showrunner.ts's trait check). */
+export function strongCues(text: string): Set<string> {
   const out = new Set<string>();
   for (const w of cues(text)) if (!V4_WEAK_WORDS.has(w)) out.add(w);
   return out;
@@ -231,6 +235,34 @@ function strongCues(text: string): Set<string> {
 /** v4: what the other character *is* (traits, bio, appearance), which is what trips a dealbreaker; what they want isn't. */
 function presence(sheet: CharacterSheet): string {
   return `${sheet.traits.join(" ")} ${sheet.bio} ${sheet.appearance ?? ""}`;
+}
+
+/** v6 (#2605): cues() with a hyphenated compound kept whole, so "key-cutting" is one cue and never "cutting". */
+function compoundCues(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9-]+/)) {
+    const token = raw.replace(/^-+|-+$/g, "");
+    if (!token) continue;
+    if (token.includes("-")) out.add(norm(token));
+    else if (!STOPWORDS.has(token)) {
+      const n = norm(token);
+      if (n.length >= 3 && !STOPWORDS.has(n)) out.add(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * v6 (#2605): whether a dealbreaker trips on the other's presence, and on which of its words. Compounds stay whole on
+ * both sides, and a dealbreaker of several meaningful words needs two of them: one shared word used in another sense
+ * ("line", "running", "late") isn't the thing someone can't stand. Returns the first matched word (the box score's cue).
+ */
+export function dealbreakerTrip(dealbreaker: string, presenceText: string): string | null {
+  const words = [...compoundCues(dealbreaker)].filter((w) => !V4_WEAK_WORDS.has(w));
+  if (words.length === 0) return null;
+  const hay = compoundCues(presenceText);
+  const hits = words.filter((w) => hay.has(w));
+  return hits.length >= Math.min(2, words.length) ? hits[0] : null;
 }
 
 /* ---------------------------------- soul signals ---------------------------------- */
@@ -416,7 +448,12 @@ function readSide(self: SideSetup, other: SideSetup, version: EngineVersion): Si
   const v4 = version >= 4;
   return {
     wantCue: firstShared(v4 ? strongCues(self.sheet.want) : cues(self.sheet.want), otherSurface),
-    dealbreakerCue: v4 ? firstShared(strongCues(self.sheet.dealbreaker), presence(other.sheet)) : firstShared(cues(self.sheet.dealbreaker), otherSurface),
+    dealbreakerCue:
+      version >= 6
+        ? dealbreakerTrip(self.sheet.dealbreaker, presence(other.sheet))
+        : v4
+          ? firstShared(strongCues(self.sheet.dealbreaker), presence(other.sheet))
+          : firstShared(cues(self.sheet.dealbreaker), otherSurface),
     // seek-type agendas are met by a matching cue; avoid-type agendas are met when the thing stays absent.
     agendaMet: a.seeks.length > 0 ? seekHit : !avoidHit,
     agendaClash: avoidHit,
