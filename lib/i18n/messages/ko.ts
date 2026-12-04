@@ -1375,13 +1375,13 @@ const catalog: Catalog = {
     "Stop listening": "듣기 중지",
     "Listen": "듣기",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "듣는 중: 각 대사를 기기의 목소리로 읽어 줍니다 (탭하면 중지)",
-    "Listen: each line read aloud in your device's own voices": "듣기: 각 대사를 기기의 목소리로 읽어 줍니다"
+    "Listen: each line read aloud in your device's own voices": "듣기: 각 대사를 기기의 목소리로 읽어 줍니다",
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "피날레가 방송될 때까지 바꿀 수 있어요. 결말을 맞히면 {n}점, 보너스는 {bonus}점, 먼저 떠나는 사람을 맞히면 {upset}점이에요."
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month}은(는) {title}: 주인공 한 명과 하우스 캐스트에서 뽑힌 구혼자 {n}명. {day}에 캐스팅이 마감되면 승인된 지원자 중 표를 가장 많이 받은 캐릭터가 그중 한 자리를 차지해요. 빈자리를 눌러 내 캐릭터를 골라 보세요.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "포인트는 이번 시즌에 방송된 데이트에서 쌓입니다. 결말을 맞히면 {ending}, 보너스 질문은 {bonus}, 절대 안 되는 조건을 맞히면 {dealbreaker}. 포인트와 배지는 무료이며 상품은 없습니다.",
     "Aired": "방송됨",
     "After Dark, the private adults-only side (18+), isn't open yet and is priced separately when it opens. Its own payment processor bills it, never this page:": "After Dark(18세 이상 전용 비공개 공간)는 아직 열리지 않았고, 열리면 별도 요금이 붙어요. 결제는 이 페이지가 아니라 전용 결제 대행사에서 해요:",
     "join the waitlist": "대기자 명단에 등록하기",
@@ -2670,7 +2670,8 @@ const catalog: Catalog = {
     "{name}'s dates.": "{name}의 데이트.",
     "Every date": "모든 데이트",
     "Every date.": "모든 데이트.",
-    "Only {name}'s dates": "{name}의 데이트만"
+    "Only {name}'s dates": "{name}의 데이트만",
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "포인트는 이번 시즌에 방송된 데이트에서 쌓입니다. 결말을 맞히면 {ending}, 보너스 질문은 {bonus}(먼저 떠나는 사람을 맞히면 {upset}), 절대 안 되는 조건을 맞히면 {dealbreaker}. 포인트와 배지는 무료이며 상품은 없습니다."
   }
 };
 

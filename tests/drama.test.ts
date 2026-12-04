@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getEpisodeView } from "@/lib/game";
-import { POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK } from "@/lib/rules";
+import { POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK } from "@/lib/rules";
 import { api, newUserCookie, setupEpisode, startTestDb, userIdOf } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -47,9 +47,10 @@ describe("POST /api/predictions with a drama pick", () => {
   });
 
   it.each([
-    ["the ending and the drama answer", "friends", "b", POINTS_PER_CORRECT_PICK + POINTS_PER_DRAMA_PICK],
+    // #2543: "b" names who leaves first, the upset, so it pays the upset's points.
+    ["the ending and the drama answer", "friends", "b", POINTS_PER_CORRECT_PICK + POINTS_PER_UPSET_DRAMA_PICK],
     ["only the ending", "friends", "a", POINTS_PER_CORRECT_PICK],
-    ["only the drama answer", "disaster", "b", POINTS_PER_DRAMA_PICK],
+    ["only the drama answer", "disaster", "b", POINTS_PER_UPSET_DRAMA_PICK],
     ["neither", "disaster", "neither", 0],
   ])("scores a spectator who got %s right", async (_label, pick, drama_pick, points) => {
     expect([POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK]).toEqual([10, 5]);

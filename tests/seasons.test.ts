@@ -40,10 +40,11 @@ type Pick = [ending: string, drama: string];
 
 /**
  * Two aired episodes, each with a drama question. Episode one ends "friends" (drama answer "b"),
- * episode two ends "disaster" (drama answer "a"): a right ending is 10 points, a right drama pick 5.
+ * episode two ends "disaster" (drama answer "a"): a right ending is 10 points, a right drama pick 5. Both ask "who was
+ * turned down?", which has no upset (#2543: naming who leaves first pays more; tests/drama-upset-2543).
  */
 async function airTwoEpisodes(picks: [cookie: string, one: Pick, two: Pick][]): Promise<[string, string]> {
-  const one = await setupEpisode("friends", { drama_question: "leaves_first", drama_answer: "b" });
+  const one = await setupEpisode("friends", { drama_question: "rejected", drama_answer: "b" });
   const two = await setupEpisode("disaster", { drama_question: "rejected", drama_answer: "a" });
   for (const [cookie, [p1, d1], [p2, d2]] of picks) {
     expect((await api.predict({ episode_id: one.episode.id, pick: p1, drama_pick: d1 }, cookie)).status).toBe(201);

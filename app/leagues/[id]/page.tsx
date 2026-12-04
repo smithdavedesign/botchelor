@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n/server";
 import { userIdFromCookieStore } from "@/lib/http";
 import { getLeague } from "@/lib/leagues";
 import { getProfileName } from "@/lib/people";
-import { PODIUM_SIZE, POINTS_PER_CORRECT_PICK, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK } from "@/lib/rules";
+import { PODIUM_SIZE, POINTS_PER_CORRECT_PICK, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK } from "@/lib/rules";
 import { seasonLabel, tryCloseDueSeasons } from "@/lib/seasons";
 import { InviteFriends, JoinLeague } from "./LeagueActions";
 
@@ -84,9 +84,10 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
       <details className="ux-fold league-points">
         <summary>How points work</summary>
         <p className="muted">
-          {t("Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.", {
+          {t("Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.", {
             ending: POINTS_PER_CORRECT_PICK,
             bonus: POINTS_PER_DRAMA_PICK,
+            upset: POINTS_PER_UPSET_DRAMA_PICK,
             dealbreaker: POINTS_PER_DEALBREAKER_PICK,
           })}
         </p>

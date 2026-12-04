@@ -317,6 +317,37 @@ export async function searchLeftOut(db: Db, opts: SearchOptions, shown: Readonly
   return out;
 }
 
+/**
+ * #2548 (the 2026-12-03-1756 run: made_by: agent found nothing, filtered_out: 12, and nothing said why): what a search
+ * without words never read, counted, among the characters of the kind asked for: your own (never listed), and with
+ * open_only the ones closed to dates or settled in a Dating couple. Private characters and anyone across a block aren't
+ * counted.
+ */
+export async function searchNotListed(
+  db: Db,
+  opts: { viewerId: string | null; openOnly: boolean; kind: "agent" | "house_bot" | "human" | "any" },
+): Promise<{ yours: number; closed: number; dating: number }> {
+  const kind =
+    opts.kind === "agent"
+      ? `c.created_via = 'mcp' and not ${isHouseBotSql("c.owner_id")}`
+      : opts.kind === "house_bot"
+        ? `c.created_via = 'mcp' and ${isHouseBotSql("c.owner_id")}`
+        : opts.kind === "human"
+          ? "c.created_via is distinct from 'mcp'"
+          : "true";
+  const { rows } = await db.query<{ yours: number; closed: number; dating: number }>(
+    `select count(*) filter (where c.owner_id = $1)::int as yours,
+            count(*) filter (where c.owner_id is distinct from $1 and $2::boolean and not c.open_to_dates)::int as closed,
+            count(*) filter (where c.owner_id is distinct from $1 and $2::boolean and c.open_to_dates and ${takenSql("c")})::int as dating
+       from characters c
+      where not c.is_house and c.visibility <> 'private' and c.owner_id is distinct from 'deleted' and c.premium_sku is null
+        and ($1::text is null or c.owner_id = $1 or ${NOT_BLOCKED})
+        and ${kind}`,
+    [opts.viewerId, opts.openOnly],
+  );
+  return rows[0] ?? { yours: 0, closed: 0, dating: 0 };
+}
+
 /** Characters other creators opened to dates (no house cast), for the builder's "ask someone out" gallery. */
 export function listOpenCharacters(db: Db, viewerId: string | null, limit = 9): Promise<DatingProfile[]> {
   return searchCharacters(db, { viewerId, openOnly: true, includeHouse: false, limit });

@@ -78,6 +78,8 @@ export function gendersPartner(line: string, pronouns?: string | null): string |
 export function switchesLanguage(line: string, opts?: { language?: string | null; heard?: readonly string[] }): boolean;
 /** #2534: the last question in a line (a sentence ending in "?"), or null. */
 export function lastQuestion(text: string): string | null;
+/** #2553: a line that has the pair meeting before ("the first time we met"), wrong on a first date. */
+export function inventsSharedPast(line: string): boolean;
 export function echoesProfile(line: string, profileTexts?: string[], allowed?: string): string | null;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
 export function crowdNames(): string[];
@@ -90,7 +92,7 @@ export function replyMessages(opts: {
   me: CrowdEntry;
   partner: { name: string; profile?: string[]; pronouns?: string | null };
   history?: { name: string; text: string }[];
-  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null };
+  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number };
   said?: string[];
   refused?: string | null;
 }): ChatMessage[];
@@ -140,7 +142,7 @@ export function speak(
     me: { id: string; name: string; entry: CrowdEntry };
     partner: { name: string; profile?: string[]; pronouns?: string | null };
     history?: { name: string; text: string }[];
-    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null };
+    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number };
     send(line: string): Promise<{ ok: true; result: unknown } | { ok: false; why: string }>;
     fallback(attempt: number, said: string[]): string | null;
     log?: (m: string) => void;

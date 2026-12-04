@@ -313,7 +313,8 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
     measure("get_own_date_step (done)", await call("get_own_date_step", { episode_id: ep }, A));
     report();
     // The ratchet, between your own two: a later step's default reply (2,970 bytes at turn 5, as before #2306: with no
-    // wait and nothing waiting on anyone, it's the step, the lines so far and the call to make).
-    expect(sizeOf("submit_own_date_step (turn 5)")).toBeLessThan(3_100);
+    // wait and nothing waiting on anyone, it's the step, the lines so far and the call to make). #2553: the step's
+    // date_number (16 bytes) took it to 3,106, so the cap moved to 3,130.
+    expect(sizeOf("submit_own_date_step (turn 5)")).toBeLessThan(3_130);
   }, 60_000);
 });

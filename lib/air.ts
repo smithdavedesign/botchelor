@@ -19,7 +19,7 @@ import { teaseAfterAir } from "./after-date-text";
 import { lifeTextAfterAir } from "./character-life";
 import { giftOnAir } from "./character-gifts";
 import type { Db } from "./db";
-import type { DramaAnswer, Ending } from "./rules";
+import type { DramaAnswer, DramaQuestion, Ending } from "./rules";
 import { updateCharacterMemory } from "./memory";
 import { afterAired } from "./story-state";
 import { mixerQuietUsers, notifyNightAired, siblingCharacters } from "./group-dates";
@@ -124,8 +124,8 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
  * wait. Only public dates score (as the leaderboard counts them), so an unlisted one says it scored nothing.
  */
 export async function notifyPredictors(db: Db, id: string): Promise<void> {
-  const { rows } = await db.query<{ user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_answer: DramaAnswer | null; is_public: boolean; a: string; b: string; a_house: boolean; b_house: boolean }>(
-    `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_answer, e.visibility = 'public' as is_public, ca.name as a, cb.name as b,
+  const { rows } = await db.query<{ user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null; is_public: boolean; a: string; b: string; a_house: boolean; b_house: boolean }>(
+    `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ca.name as a, cb.name as b,
             ca.is_house as a_house, cb.is_house as b_house
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b

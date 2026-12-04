@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD, lastQuestion, replyMessages, speak, switchesLanguage, type CrowdAgent } from "../scripts/loop/crowd.mjs";
+import { CROWD, inventsSharedPast, lastQuestion, replyMessages, speak, switchesLanguage, type CrowdAgent } from "../scripts/loop/crowd.mjs";
 
 // The crowd's house bots on own dates (scripts/loop/crowd.mjs): #2534 (they asked the same thing three turns running,
 // ignored direct questions, gave one character's things to the other, and never played the date's format) and #2539
@@ -82,5 +82,44 @@ describe("#2534: the bot answers their question, keeps whose is whose, and plays
     const system = replyMessages({ kind: "turn", me: odile.entry, partner: { name: "Ottoline Brack" }, history: [], extra: { format: note } })[0].content;
     expect(system).toContain(`Tonight's format: ${note}`);
     expect(replyMessages({ kind: "turn", me: odile.entry, partner: { name: "Ottoline Brack" }, history: [] })[0].content).not.toContain("Tonight's format");
+  });
+});
+
+// #2553 (the 2026-12-03-1828 run): a house bot said "just like the first time we met" on a first date, and told its
+// date's jukebox story as its own.
+describe("#2553: the bot knows which date this is, and whose stories are whose", () => {
+  it("says a first date is a first meeting, a later date a later one, and that their stories are theirs", () => {
+    const prompt = (dateNumber?: number) =>
+      replyMessages({ kind: "turn", me: odile.entry, partner: { name: "Teodor Malm" }, history: [{ name: "Teodor Malm", text: "The jukebox at the ferry bar only plays one song." }], extra: dateNumber ? { dateNumber } : {} })[0].content;
+    expect(prompt(1)).toContain("This is your first date with Teodor: you have never met in person before tonight");
+    expect(prompt(2)).toContain("This is date number 2 with Teodor: you have met before");
+    expect(prompt(2)).not.toContain("first date with");
+    expect(prompt()).not.toMatch(/first date with|date number/);
+    expect(prompt(1)).toContain("A story Teodor told is Teodor's: never tell it as your own");
+  });
+
+  it("retries a first-date line that recalls a shared past, and lets a later date's through", async () => {
+    expect(inventsSharedPast("Just like the first time we met, you ordered two coffees.")).toBe(true);
+    expect(inventsSharedPast("It's good to see you again.")).toBe(true);
+    expect(inventsSharedPast("I'd love to see you again sometime.")).toBe(false);
+    expect(inventsSharedPast("The last time I was here, the jukebox broke.")).toBe(false);
+    const run = async (dateNumber: number) => {
+      const { brain, asked } = listBrain(["Just like the first time we met, you're early.", "You're early, and I like that. Coffee?"]);
+      const agent = { brain, said: new Map(), def: CROWD[0] } as unknown as CrowdAgent;
+      const out = await speak(agent, {
+        kind: "turn",
+        me: odile,
+        partner: { name: "Teodor Malm", profile: [], pronouns: "he/him" },
+        history: [{ name: "Teodor Malm", text: "I got here twenty minutes early." }],
+        extra: { dateNumber },
+        send: async (line: string) => ({ ok: true, result: line }),
+        fallback: () => "Canned line.",
+      });
+      return { out, asked };
+    };
+    const first = await run(1);
+    expect(first.out).toBe("You're early, and I like that. Coffee?");
+    expect(first.asked[1][0].content).toContain("Your last try was refused (a shared past on a first date)");
+    expect((await run(3)).out).toBe("Just like the first time we met, you're early.");
   });
 });
