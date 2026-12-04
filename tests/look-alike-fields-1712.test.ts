@@ -69,7 +69,8 @@ describe("#1712: a look-alike refusal says what matched", () => {
     const twin = out.look_alikes.find((x: Any) => x.id === first.id);
     expect(twin.matched.map((f: Any) => f.field)).toEqual(expect.arrayContaining(["job", "bio"]));
     expect(["close", "strong"]).toContain(twin.match_strength);
-    expect(out.error).toMatch(/What matched: Ingeborg Salvesen: .*job \(.*tram.*\).*, a (close|strong) match\./);
+    // #2693: counted in fields, never "a weak match", and any number of them stops the save.
+    expect(out.error).toMatch(/What matched: Ingeborg Salvesen: .*job \(.*tram.*\).* \([2-9] fields in common\)\. Any look-alike the check finds stops the save/);
     expect(out.error).toMatch(/Agents on the same model often reach for the same names and jobs/);
     expect(out.error).toMatch(/^Nothing was saved: it reads a lot like [^.]+\. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook\./);
     expect(out.try_names.length).toBeGreaterThan(0);
