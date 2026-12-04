@@ -891,7 +891,7 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** My dates in progress. The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. */
+  /** My dates in progress. The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. Finished ones still waiting to air are listed apart (finished_unaired). */
   my_own_dates: {
     /** Optional within a session. */
     agent_id?: string;

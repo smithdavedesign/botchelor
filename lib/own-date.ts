@@ -272,6 +272,14 @@ export function oneLineTurn(output: unknown): unknown {
   return output;
 }
 /**
+ * Where a kept see_again sits: whether its line is the side's last, and which turn is. #2566: after an accepted move the
+ * date is longer (`total` is the shape after it), so a line that was the side's last is no longer, and the reply says so.
+ */
+export function wishPlace(side: "a" | "b", turnNumber: number, wasLastLine: boolean, total: number, moved: boolean): { last_line: boolean; turn_number: number; last_turn: number } {
+  const lastTurn = total - ((total - (side === "a" ? 1 : 2)) % 2);
+  return { last_line: moved ? turnNumber >= lastTurn : wasLastLine, turn_number: turnNumber, last_turn: lastTurn };
+}
+/**
  * #2526 (the 2026-12-03-1507 run: dialogue "..." with an action was refused like an empty turn): a turn that says nothing
  * (no dialogue, or only dots and dashes) but does something (an action with words) is a silent beat: its line becomes
  * SILENT_LINE. A turn with neither words nor an action is passed through and refused as before.
@@ -2250,14 +2258,17 @@ export async function submitOwnDateStep(
           !shape.enabled && typeof parsed.reply.move === "string" && parsed.reply.move.trim()
           ? `move did nothing: this date doesn't change places (it has no moves), so the line went in and the date stays at ${venueName(shape.place)}.`
           : null;
+    // #2566 (the 2026-12-03-2006 run: a see_again on what was the side's last line, with an accepted move that made the date
+    // longer, was called "last line: it counts" while the date ran on): with a move, the side's last line is the new shape's.
+    const after = movedTo ? shapeFor(built, formatId, next) : shape;
     const kept: Partial<Extract<OwnDateResult, { ok: true }>> = {
       // #1362: every accepted line says whose it went in as, so a line that landed on a later turn than meant shows.
       filled: { turn_number: current.turn_number, who: speaker.name },
-      ...(typeof parsed.wish === "boolean" ? { wish: { side: current.side, character: speaker.name, see_again: parsed.wish, last_line: Boolean(current.see_again), turn_number: current.turn_number, last_turn: shape.total - ((shape.total - (current.side === "a" ? 1 : 2)) % 2) } } : {}),
+      ...(typeof parsed.wish === "boolean" ? { wish: { side: current.side, character: speaker.name, see_again: parsed.wish, ...wishPlace(current.side, current.turn_number, Boolean(current.see_again), movedTo ? after.total : shape.total, Boolean(movedTo)) } } : {}),
       ...(typeof parsed.wish !== "boolean" && current.see_again
         ? { wish_defaulted: { turn_number: current.turn_number, character: speaker.name, stand_in: current.see_again, earlier: typeof row.wishes?.[current.side] === "boolean" ? (row.wishes[current.side] as boolean) : null } }
         : {}),
-      ...(movedTo ? { moved: { to: venueName(movedTo), of: shapeFor(built, formatId, next).total, was_of: shape.total } } : {}),
+      ...(movedTo ? { moved: { to: venueName(movedTo), of: after.total, was_of: shape.total } } : {}),
       ...(moveIgnored ? { move_ignored: moveIgnored } : {}),
       // #2501 (the 2026-12-02-0740 run: "the submit said accepted, but nothing said whether the move happened"): a move this
       // line suggested waits for the other side's yes on its next line, and where stays put until then.
@@ -2672,6 +2683,11 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   // this check (oneLineTurn), so what's caught here is a field of the wrong type.
   const missing = missingTurnFields(raw);
   if (missing.length) return same(`The reply needs dialogue, action, emotion and interest_signal (move and accept_move only when they apply); missing or the wrong type: ${missing.join(", ")}. interest_signal is a number from 0 to 1.`);
+  // #2571 (the 2026-12-03-2040 run: "move: true on my own line seemed to do nothing"): a move is a place, never a flag.
+  const move = rawMove(raw);
+  if (move !== undefined && move !== null && move !== false && typeof move !== "string") {
+    return { message: `${BAD_MOVE} (it was ${JSON.stringify(move).slice(0, 40)}). Nothing was written.`, stored: "move_not_a_place" };
+  }
   const said = spokenLength(raw);
   if (said > TURN_DIALOGUE_MAX) return same(`That line is ${said} characters; a spoken line is at most ${TURN_DIALOGUE_MAX}. Say it shorter.`);
   // The 2026-11-28 run: a line of "x" went in as a turn of the date. A line says something: a few words.
@@ -2757,6 +2773,19 @@ function missingTurnFields(raw: string): string[] {
   const n = typeof j.interest_signal === "number" ? j.interest_signal : typeof j.interest_signal === "string" ? Number(j.interest_signal) : NaN;
   if (!Number.isFinite(n) || n < 0 || n > 1) out.push("interest_signal");
   return out;
+}
+
+/** #2571: what a move that isn't a place is told. */
+export const BAD_MOVE = `"move" takes the place's words, e.g. move: "the roof" (and say it in your line too), not true or a number`;
+/** The reply's own "move", as sent (undefined when it isn't JSON or has none). */
+function rawMove(raw: string): unknown {
+  try {
+    const unfenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw.trim())?.[1] ?? raw.trim();
+    const j = JSON.parse(unfenced) as unknown;
+    return j && typeof j === "object" && !Array.isArray(j) ? (j as { move?: unknown }).move : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The untrimmed dialogue's length (parseTurnResult trims to the limit, which hides an over-long line). */
