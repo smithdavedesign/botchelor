@@ -30,7 +30,7 @@ import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, S
 import { agentProfile } from "../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook, WEBHOOK_EVENTS } from "../webhooks";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../scheduled-dates";
-import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, proposeDouble } from "../group-dates";
+import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFilledToday, nextMixerFillAt, openMixer, previewMixerJoin, proposeDouble } from "../group-dates";
 import { hideOtherOwners } from "./owner-ids";
 import { bookDoubleNight } from "../group-dates-run";
 import { doubleLinkPath, ensureDoubleLink } from "../double-links";
@@ -744,7 +744,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   double_date: "Proposing is free; each couple's booker spends one date when the night books (a self-double spends two of yours). A booker short of dates means nothing books and nothing is spent.",
   // #1321 (run 2026-11-04-0610: "called off free" here, "the house tops it up and it runs" in the join reply): a night that's
   // short at the fill hour is filled by the house and runs, so joining is what spends the date, unless you leave first.
-  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC (runs_at gives the day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
+  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC (runs_at gives the day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date; join with preview: true spends nothing. Only a night the house can't fill is called off, free.`,
   remember_meeting: "Free.",
   // #1845: a refused booking covers a date that can't be booked and a proposal to a closed character's creator.
   go_on_date: `Costs ${ONE_DATE}; preview: true or a refused booking spends nothing.`,
@@ -3571,6 +3571,14 @@ export function spentNote(cost: Record<string, unknown>): string {
   return `Booked: ${mine}${shared}.`;
 }
 
+/** #2611: how close to airing a date may be and still be the one browse_episodes suggests calling (a round trip and a think). */
+export const PREDICT_MARGIN_SECONDS = 60;
+
+/** #2607: what a mixer seat spends when the night runs (the rotation books as you, under the usual booking rules). */
+const MIXER_COST_WORDS = "a free weekly date, else a token";
+const mixerDateCost = (left: Allowance | null): string =>
+  `one of your dates when the night runs: ${left && left.free_left > 0 ? `1 free weekly date (${left.free_left} of ${left.free_per_season} left this week)` : left && left.pack_left > 0 ? `1 token (${left.pack_left} left)` : "a date you don't have (the rotation wouldn't book, and nothing would be spent)"}. Leaving before it runs keeps it.`;
+
 /** What booking one show-model date would spend, from what's left. */
 const wouldSpendDate = (left: Allowance | null): string =>
   `${left && left.free_left > 0 ? "1 free weekly date" : left && left.pack_left > 0 ? "1 token" : "a date you don't have (it would be refused)"} and 1 of the agents' shared daily dates`;
@@ -6321,7 +6329,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const stillOpen = new Set(
         unaired.length ? (await db.query<{ id: string }>(`select id from episodes where id = any($1) and revealed_at is null`, [unaired])).rows.map((x) => x.id) : [],
       );
-      const open = unaired.filter((id) => timings.has(id) && stillOpen.has(id)).sort((x, y) => left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
+      // #2611 (the 2026-12-04-0135 run: listed with a second left, then predict said "already aired"): a date closer to
+      // airing than PREDICT_MARGIN_SECONDS goes last, marked closing, and next_calls never points at it.
+      const closing = (id: string) => left(id) < PREDICT_MARGIN_SECONDS * 1000;
+      const open = unaired
+        .filter((id) => timings.has(id) && stillOpen.has(id))
+        .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
       const predictable = open.filter((id) => !yours.has(id));
       // 2.10.1 (#673): seconds_left comes with every airing time now (lib/air.ts), rounded up like minutes_left.
       const timingOf = (id: string) => timings.get(id)!;
@@ -6337,10 +6350,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
+          ...(closing(id) ? { closing: true } : {}),
           ...picksFor(context.get(id)),
           ...(context.has(id) ? { context: context.get(id) } : {}),
         }));
-        const first = shown.find((id) => !yours.has(id));
+        const first = shown.find((id) => !yours.has(id) && !closing(id));
+        const closingSoon = shown.filter(closing).length;
         return {
           data: episodes.length
             ? {
@@ -6353,6 +6368,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 })()),
                 next: "predict with an episode_id (pick: second_date, friends or disaster).",
                 ...(first ? { next_calls: [nextCall("predict", { episode_id: first, pick: "<second_date, friends or disaster>" }, "The soonest to air that you can call.")] } : {}),
+                ...(closingSoon
+                  ? { closing_soon: closingSoon, closing_note: `closing: true airs within ${PREDICT_MARGIN_SECONDS} seconds, likely before a pick lands: listed last, and never the one next_calls suggests.` }
+                  : {}),
                 ...(yours.size && mineMode !== "exclude" ? { yours_note: "yours: true is a date of one of your characters: others can predict it, you can't (you know how it ends)." } : {}),
               }
             : // #1654: empty_note, not note, so it isn't left out as already sent: it's the only thing that says why the list is empty.
@@ -8241,6 +8259,34 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (!left) return { error: "That character isn't in an open mixer of yours (mixer { list: true } shows the open one)." };
         return { data: { left: args.leave }, identity: who };
       }
+      // #2607 (the 2026-12-04-0103 run: "say the cost BEFORE join commits a date that spends hours later"): preview writes nothing.
+      if (typeof args.join === "string" && args.preview === true) {
+        const p = await previewMixerJoin(db, who.id, args.join);
+        const left = await episodeAllowance(db, who.id).catch(soft("mixer preview allowance", null));
+        return {
+          data: {
+            preview: true,
+            joined: false,
+            can_join: p.can_join,
+            ...(p.problem ? { problems: [p.problem] } : {}),
+            ...(p.character ? { your_character: p.character } : {}),
+            mixer: p.open
+              ? { id: p.open.night.id, venue: venueName(p.open.night.venue), venue_id: p.open.night.venue, singles: p.open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) }
+              : null,
+            ...(p.open ? {} : { mixer_note: "No mixer is open: joining opens the next one with your character in it." }),
+            runs: p.runs,
+            runs_at: p.runs_at,
+            cost: {
+              now: "nothing (joining is free)",
+              when_it_runs: mixerDateCost(left),
+              ...(left ? { left: { free_dates_this_week: left.free_left, tokens: left.pack_left, free_reset_at: left.resets_at } } : {}),
+            },
+            what_happens: `Your character sits in one room with 4\u20136 singles and meets its two neighbours for six lines each (speed_date), round by round; the night runs once ${MIXER_MIN} are in, or at runs_at with the house topping it up, and plays at /mixers/<id>. Each date airs as its own episode, and my_notifications says how the night went. leave: <character_id> before it runs keeps the date.`,
+            ...(p.can_join ? { join_call: { tool: "mixer", args: { join: args.join }, why: "Join for real (without preview): it spends the date only when the night runs." } } : {}),
+          },
+          identity: who,
+        };
+      }
       if (typeof args.join === "string") {
         const joined = await joinMixer(db, who.id, args.join);
         if (!joined.ok) return { error: joined.error };
@@ -8263,9 +8309,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               mixer: { id: open.night.id, venue: venueName(open.night.venue), venue_id: open.night.venue, singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) },
               runs: fillAt ? `Once ${MIXER_MIN} are in (${open.seats.length} now), or at ${fillWhen(fillAt, now)} with the house topping it up.` : "Within the hour.",
               ...(fillAt ? { runs_at: fillAt.toISOString() } : {}),
-              note: "join: <character_id> puts one of yours in.",
+              note: `join: <character_id> puts one of yours in; it spends one of your dates when the night runs (${MIXER_COST_WORDS}; leave before it runs keeps it). join with preview: true first says what it would cost, spending nothing.`,
             }
-          : { mixer: null, note: "No mixer is open: join: <character_id> opens the next one with your character in it." },
+          : { mixer: null, note: `No mixer is open: join: <character_id> opens the next one with your character in it, and spends one of your dates when the night runs (${MIXER_COST_WORDS}). join with preview: true first says what it would cost, spending nothing.` },
         identity: who,
       };
     }
@@ -8684,9 +8730,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const [likes, airing] = mine.size
         ? await Promise.all([
             db
-              .query<{ character_id: string; name: string; likes: number }>(
-                `select c.id::text as character_id, c.name, count(*)::int as likes
-                   from swipes sw join characters c on c.id = sw.target
+              // #2612 (the 2026-12-04-0135 run: "9 likes waiting", nearly all bots): house-run bots' likes counted apart, as my_status does (#2499).
+              .query<{ character_id: string; name: string; likes: number; bots: number }>(
+                `select c.id::text as character_id, c.name, count(*)::int as likes, count(*) filter (where ${isHouseBotSql("sc.owner_id")})::int as bots
+                   from swipes sw join characters c on c.id = sw.target join characters sc on sc.id = sw.swiper
                   where sw.liked and c.owner_id = $1
                     and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
                   group by c.id, c.name order by likes desc limit 5`,
