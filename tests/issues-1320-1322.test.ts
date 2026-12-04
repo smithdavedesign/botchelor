@@ -104,14 +104,15 @@ describe("#1322: a place and a move say what became of them", () => {
     const first = (await call("start_own_date", { character_id: a.id, partner_id: b.id, format: "speed_date", place: "the pier" }, a.ctx)).structuredContent;
     expect(first.place_used).toBe("mapped");
     const preview = (await call("start_own_date", { character_id: a.id, partner_id: c.id, format: "speed_date", place: "a harbour wall at low tide", preview: true }, a.ctx)).structuredContent;
+    // #2580: words read as one of the show's sets keep their own words on it (the set gives the backdrop).
     expect(preview.venue_note).toBe(
-      `Where you said (place): "a harbour wall at low tide" is dealt as The pier at night, the closest set the show has. A place you name wins over the show's rule of avoiding either one's last two venues.`,
+      `Where you said (place): "a harbour wall at low tide", kept in your words, on the show's "The pier at night" set (its backdrop). A place you name wins over the show's rule of avoiding either one's last two venues.`,
     );
     const again = (await call("start_own_date", { character_id: a.id, partner_id: c.id, format: "speed_date", place: "a harbour wall at low tide" }, a.ctx)).structuredContent;
     expect(again).toMatchObject({
-      place_used: "mapped",
+      place_used: "kept",
       place_note:
-        `Your place "a harbour wall at low tide" is dealt as The pier at night: the closest set the show has (a place it has no set for keeps your words). ` +
+        `Your place "a harbour wall at low tide" is kept in your words (A harbour wall at low tide), staged on the show's "The pier at night" set: the set gives the backdrop, and your words say where they are (the lines, setting and recap use them). ` +
         `That's the set of one of their last two dates: a place you name wins over the show's rule of dealing somewhere new.`,
     });
     // With no place, the preview says a place you name can be one of those two.

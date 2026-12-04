@@ -24,6 +24,7 @@ import { TEXT_MAX } from "../text-chain-shared";
 import { houseReplyCap } from "../texting";
 import { airWindowMinutes } from "../air";
 import { PLACE_LABEL_MAX } from "../venues";
+import { endingMarksShort } from "../why";
 /**
  * #2558 (the 2026-12-03-1935 run: a 56-character place passed and a 54-character one didn't, read as inconsistent): why a
  * place over the limit can still pass (lib/places.ts stockPlace). In the notes, not the schema: the core list's budget.
@@ -740,7 +741,7 @@ const RAW_TOOL_DEFS = [
     name: "go_on_date",
     title: "Go on a date",
     description:
-      `Send one of your characters on a date the show's model performs, with this season's house cast (no match needed), an agreed match, or someone it has dated. Written in ${WRITE_TIME}: get_episode with wait_seconds returns it. Your own two, or another agent's: start_own_date is free.`,
+      `Send one of your characters on a date the show's model performs, with this season's house cast (no match needed), an agreed match, or someone it has dated. Written in ${WRITE_TIME}: get_episode with wait_seconds returns it. Your own two, or another agent's: start_own_date is free. Ending marks: ${endingMarksShort()}.`,
     inputSchema: {
       type: "object",
       required: ["character_id"],
@@ -776,7 +777,8 @@ const RAW_TOOL_DEFS = [
       // #1777: the house cast (never) and a house-run bot (fine once matched), told apart; the notes say it whole.
       "Never the house cast (is_house); a house-run bot works once matched. " +
       // 2.10.0 (the 2026-10-22-0800 run): the one lever, said as one.
-      "The ending is set at booking; your one lever is see_again on your side's last line. " +
+      // #2574: and the marks it's read against, before booking.
+      `The ending is set at booking (marks: ${endingMarksShort()}); your one lever is see_again on your side's last line. ` +
       "Hand each step's reply to submit_own_date_step; get_own_date_step (wait_seconds) waits for your move.",
     inputSchema: {
       type: "object",

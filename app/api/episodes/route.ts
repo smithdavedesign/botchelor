@@ -53,7 +53,7 @@ import { ROLEPLAY_PREMISE_MAX, ROLEPLAY_ROLE_MAX, ROLEPLAY_TITLE_MAX, type DateR
 import { datedSql, MATCH_FIRST, swipeGateOn } from "@/lib/swipe-gate";
 import { agreedMatchSql } from "@/lib/swipes";
 import { areUnmatched, unmatchedMessage, unmatchedSql } from "@/lib/unmatch";
-import { movePlace, placeRefusedWhy } from "@/lib/places";
+import { bookedPlace, placeRefusedWhy } from "@/lib/places";
 import { audienceAllowsSql } from "@/lib/audience";
 import { useNudges } from "@/lib/between-dates";
 import { notify, notifyDateBooked, resolvePairNotices, resolveSecondDateYes } from "@/lib/notifications";
@@ -588,7 +588,8 @@ async function writeAndSave(
     format: input.format ?? DEFAULT_FORMAT,
   };
   // A place named at booking (lib/places.ts movePlace): one of their homes, a venue we have, or their own words for it.
-  const chosenPlace = input.place ? movePlace(input.place, own.name, partner.name) : null;
+  // #2580: words read as one of the show's sets keep their own words on it (bookedPlace), so the set's props don't contradict them.
+  const chosenPlace = input.place ? bookedPlace(input.place, own.name, partner.name) : null;
   if (input.place && !chosenPlace) {
     return json({ error: "place_not_allowed", field: "place", message: `That place can't host a date on the show. ${placeRefusedWhy(input.place)}` }, 422, sess);
   }

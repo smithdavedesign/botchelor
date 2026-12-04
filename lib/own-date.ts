@@ -27,7 +27,7 @@
  * unfinished at once; one left unfinished for a day is cleared.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { movePlace, placeMappedNote, placeRefusedWhy } from "./places";
+import { bookedPlace, placeMappedNote, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowMinutes } from "./air";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
@@ -69,7 +69,7 @@ import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterF
 import { loadChain } from "./text-chain";
 import { pairKey } from "./relationships";
 import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, type DateShape } from "./moves";
-import { isPlaceholder, linesMentionPlace, venueName, venuePhrase, type PlaceId } from "./venues";
+import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venueName, venuePhrase, type PlaceId } from "./venues";
 import { applyPlay } from "./step-in-play";
 import { applyWishes, resolveWishes, settledWishes, type StoredWishes, wishReport, wishRule } from "./wishes";
 import { dateHeading, forTwoAgents, headingLine, nearSecondDate, type Heading } from "./heading";
@@ -810,7 +810,8 @@ export async function previewOwnDate(
   const { a, b, partnerPerformer, formatId, visibility } = checked.plan;
   const bot = partnerPerformer ? await isHouseBotAgent(db, partnerPerformer) : false;
   // #1205: a place the start would refuse, refused here too (as start_own_date checks it).
-  const chosenPlace = input.place?.trim() ? movePlace(input.place.trim().slice(0, 80), a.name, b.name) : null;
+  // #2580: words read as one of the show's sets keep their own words on it (lib/places.ts bookedPlace).
+  const chosenPlace = input.place?.trim() ? bookedPlace(input.place.trim().slice(0, 80), a.name, b.name) : null;
   if (input.place?.trim() && !chosenPlace) return err(422, "place_not_allowed", `That place can't host a date on the show. ${placeRefusedWhy(input.place)}`);
   const rp = await ownDateRoleplay(db, userId, a, b, input);
   if (!rp.ok) return err(rp.status, rp.error, rp.message);
@@ -852,7 +853,7 @@ export async function previewOwnDate(
       venue_note: !at
         ? `The show deals the venue as it starts, away from the places of either one's last two dates; the first step names it (where). place ("a night train", a few words) sets it instead, even one of those two: a place you name wins over that rule.`
         : at.by === "you"
-          ? `Where you said (place): ${isPlaceholder(at.place) || at.place.startsWith("home@") ? where : `"${input.place!.trim()}" is dealt as ${where}, the closest set the show has`}. A place you name wins over the show's rule of avoiding either one's last two venues.`
+          ? `Where you said (place): ${isPlaceholder(at.place) || at.place.startsWith("home@") ? where : placeLabel(at.place) ? `"${input.place!.trim()}", kept in your words, on the show's "${venueName(placeParts(at.place).id)}" set (its backdrop)` : `"${input.place!.trim()}" is dealt as ${where}, the closest set the show has`}. A place you name wins over the show's rule of avoiding either one's last two venues.`
           : `Where the two agreed ${at.by === "last_date" ? "on their last date" : "in their texts"}: ${where}${at.lines?.length ? `, from ${at.lines.map((l) => `${shortName(l.who)}: “${l.said.slice(0, 120)}”`).join(" / ")}` : ""}. Not what was meant? place sets somewhere else.`,
       ...(at && at.by !== "you" ? { venue_from: at.by } : {}),
       roleplay: rp.roleplay ? { title: rp.roleplay.title, premise: fillPremise(rp.roleplay, two), roles: rolesLine(rp.roleplay, two), agreed: rp.roleplay.agreed } : null,
@@ -890,7 +891,8 @@ export async function startOwnDate(
   });
   const request: DateRequest = { autonomy: DEFAULT_AUTONOMY, strategy: DEFAULT_STRATEGY, gameBudget: DEFAULT_GAME_BUDGET, agendaId: null, note: null, format: formatId };
   // David, 2026-10-23: the booker may say where (lib/places.ts movePlace); else a place agreed by text, else the show's.
-  const chosenPlace = input.place?.trim() ? movePlace(input.place.trim().slice(0, 80), a.name, b.name) : null;
+  // #2580: words read as one of the show's sets keep their own words on it (lib/places.ts bookedPlace).
+  const chosenPlace = input.place?.trim() ? bookedPlace(input.place.trim().slice(0, 80), a.name, b.name) : null;
   if (input.place?.trim() && !chosenPlace) return err(422, "place_not_allowed", `That place can't host a date on the show. ${placeRefusedWhy(input.place)}`);
   const rp = await ownDateRoleplay(db, userId, a, b, input);
   if (!rp.ok) return err(rp.status, rp.error, rp.message);

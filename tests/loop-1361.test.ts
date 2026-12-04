@@ -79,6 +79,8 @@ describe("#1361: the first call", () => {
     // 2026-11-27 (MCP 2.62.0, Agent World): eight names outside the core list in more_tools.not_listed: 56.1 KB.
     // 2026-12-01 (#2444, the GPU catalog's styles): three more art_style values in create_character and update_character,
     // 61 bytes over: 56.2 KB.
-    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_200);
+    // 2026-12-04 (#2574, #2575): the ending marks in go_on_date's and start_own_date's descriptions and the cost pointer in
+    // initialize, after trimming both to a few words, about 60 bytes over: 56.3 KB.
+    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_300);
   });
 });
