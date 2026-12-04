@@ -14,6 +14,7 @@ import { characterSelfView, type Character } from "./character";
 import { bestLine, type Turn } from "./conversation";
 import { strongCues, type DateInput, type Outcome, type SideSetup } from "./engine";
 import { ModelError, type ChatMessage, type Model } from "./model";
+import { shortName } from "./names";
 import { venue, venuePhrase, type PlaceId } from "./venues";
 import { DEFAULT_FORMAT, formatNote, type FormatContext, type FormatId } from "./formats";
 import { quotedPrivate } from "./private-leak";
@@ -399,7 +400,7 @@ export function confessionalTraitSlip(draft: EpisodeDraft, characters: readonly 
 
 /** #2606: a plain confessional for the last try's slip, true to the ending and claiming nothing about either sheet. */
 export function plainConfessional(ending: Outcome["ending"], otherName: string): string {
-  const o = otherName.trim().split(/\s+/)[0] || "They";
+  const o = shortName(otherName) || "They";
   if (ending === "second_date") return `I'd like to see ${o} again, and that surprised me.`;
   if (ending === "friends") return `${o} was good company tonight; I'm not sure yet that it's more than that.`;
   return `${o} and I didn't click tonight, and I think we both knew it.`;
