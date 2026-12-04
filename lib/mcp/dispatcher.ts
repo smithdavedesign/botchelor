@@ -11506,7 +11506,8 @@ async function firstIdNote(db: Db, sessionId: string): Promise<boolean> {
  * Best effort and per instance, like toldMoves: a connection that lands on another instance just hears a note again.
  */
 const sentNotes = new Map<string, Set<string>>();
-const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note"]);
+// #2688: already_returned_note too: it says the since was an old one, and which cursor to pass.
+const NEWS_NOTES = new Set(["your_move_note", "date_agreed_note", "woke_note", "since_note", "already_returned_note", "unread_at_start_note", "wait_note", "this_week_note", "undo_note", "agent_id_note", "notes_left_out_note", "empty_note"]);
 // A turn step's reply_format is the same on every turn; a refused line's (at the top) says what was wrong with it, so it
 // stays. #853: so does a recap's, which comes once a date and isn't the turns' format.
 const isNoteKey = (k: string, path: string, stage?: unknown): boolean =>

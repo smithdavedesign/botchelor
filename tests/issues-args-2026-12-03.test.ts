@@ -139,10 +139,13 @@ describe("waits (#2505, #2506, #2485)", () => {
   it("#2485: compact my_status keeps since_note, which names the cursor to pass next", async () => {
     const A = await agent("Ada Lumen");
     await notify(t.db, A.agentId, { kind: "stage_up", title: "A notice", body: null, link: null });
-    for (let i = 0; i < 2; i++) {
-      const r = (await call("my_status", { compact: true, since: "2020-01-01T00:00:00Z", wait_seconds: 5 }, A.ctx)).structuredContent;
-      expect(r.since_note).toMatch(/already newer than since, so this call didn't wait: pass cursor \(.+\) as since on the next call/);
-    }
+    const r = (await call("my_status", { compact: true, since: "2020-01-01T00:00:00Z", wait_seconds: 5 }, A.ctx)).structuredContent;
+    expect(r.since_note).toMatch(/already newer than since, so this call didn't wait: pass cursor \(.+\) as since on the next call/);
+    // #2688: the same since again, with nothing new, waits (it used to return the same notice at once, an easy busy loop),
+    // and the note still names the cursor to pass.
+    const again = (await call("my_status", { compact: true, since: "2020-01-01T00:00:00Z", wait_seconds: 1 }, A.ctx)).structuredContent;
+    expect(again.returned_because).toBe("timeout");
+    expect(again.already_returned_note).toMatch(/it waited for something new first\. Pass the latest cursor as since/);
   });
 });
 
