@@ -680,14 +680,22 @@ async function recentVenues(db: Db, ids: string[], excludeEpisodeId: string): Pr
 
 /* ------------------------------------- Sliding Doors ------------------------------------- */
 
-function varySetup(setup: DateSetup, change: SlidingDoorChange): DateSetup {
+/** The side a Sliding Doors run changes: the asker's own character's (#2635). "a" is the booking side. */
+export type DoorSide = "a" | "b";
+
+/**
+ * The setup with one thing changed on `side`. The setup holds only the booking side's autonomy (side b always ran on the
+ * default), so side b's autonomy change is `altAutonomyB` (replayDoors). The strategy is the booking side's and sets how the
+ * whole date's ending is weighed, so long_game changes it whichever side asks (what_changed says so).
+ */
+function varySetup(setup: DateSetup, change: SlidingDoorChange, side: DoorSide = "a"): DateSetup {
   switch (change) {
     case "bolder":
-      return { ...setup, autonomy: "unpredictable" };
+      return side === "a" ? { ...setup, autonomy: "unpredictable" } : setup;
     case "safer":
-      return { ...setup, autonomy: "guided" };
+      return side === "a" ? { ...setup, autonomy: "guided" } : setup;
     case "bigger_budget":
-      return { ...setup, game_budget_a: 100 };
+      return side === "a" ? { ...setup, game_budget_a: 100 } : { ...setup, game_budget_b: 100 };
     case "long_game":
       return { ...setup, strategy: "long_term" };
   }
@@ -734,7 +742,7 @@ const toSheet = (r: DoorRow, p: "a" | "b"): CharacterSheet => ({
 
 export type SlidingDoorsResult = {
   change: SlidingDoorChange;
-  /** In words: what was changed, and on whose side (always the side of the character whose owner booked it). */
+  /** In words: what was changed, and on whose side (the asker's own character's: the booker's, or the guest's on a two-agent date). */
   what_changed: string;
   base: { ending: Ending; box_score: BoxScore; why?: string };
   alternate: { ending: Ending; box_score: BoxScore; why?: string };
@@ -793,7 +801,16 @@ async function computeDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pr
   return (await replayDoors(db, row, change))?.result ?? null;
 }
 
-async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Promise<{ result: SlidingDoorsResult; record: DoorsRecord } | null> {
+/** Side b's autonomy on the alternate: bolder or safer on side b changes it; everything else leaves the default it ran on. */
+const altAutonomyB = (change: SlidingDoorChange, side: DoorSide): Autonomy =>
+  side === "b" && change === "bolder" ? "unpredictable" : side === "b" && change === "safer" ? "guided" : DEFAULT_AUTONOMY;
+
+async function replayDoors(
+  db: Db,
+  row: DoorRow,
+  change: SlidingDoorChange,
+  side: DoorSide = "a",
+): Promise<{ result: SlidingDoorsResult; record: DoorsRecord } | null> {
   if (!row.setup || row.seed === null || !row.box_score) return null;
   const seed = Number(row.seed);
   const setup = row.setup;
@@ -812,7 +829,7 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
   const sigA = setup.signals_a ?? fromSoul(soulA);
   const sigB = setup.signals_b ?? fromSoul(soulB);
 
-  const build = (s: DateSetup): DateInput => ({
+  const build = (s: DateSetup, autonomyB: Autonomy = DEFAULT_AUTONOMY): DateInput => ({
     a: {
       sheet: setup.sheet_a ?? toSheet(row, "a"),
       signals: sigA,
@@ -825,7 +842,7 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
     b: {
       sheet: setup.sheet_b ?? toSheet(row, "b"),
       signals: sigB,
-      autonomy: DEFAULT_AUTONOMY,
+      autonomy: autonomyB,
       strategy: DEFAULT_STRATEGY,
       agendaId: s.agenda_b,
       note: null,
@@ -836,8 +853,8 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
 
   // Replay under the calibration the date was decided with (v1 for dates from before versioning).
   const version = setup.engine_version ?? 1;
-  const varied = varySetup(setup, change);
-  const { outcome: alt, trace: altTrace } = deterministicTraced(build(varied), seed, version);
+  const varied = varySetup(setup, change, side);
+  const { outcome: alt, trace: altTrace } = deterministicTraced(build(varied, altAutonomyB(change, side)), seed, version);
   // #2420: the base reads as the episode's own `why` does (lib/game.ts): the date's sides (whose dealbreaker tripped, by
   // first name, never the cue) and, when the two sides' wishes or answers tipped the ending, the line that says so.
   const names: [string, string] = [row.a_name, row.b_name];
@@ -854,7 +871,7 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
       .join(" ") || null;
   const result: SlidingDoorsResult = {
     change,
-    what_changed: `${shortName(row.a_name)}'s side was ${CHANGE_SAYS[change]}; ${shortName(row.b_name)}'s stayed as it was. ${CHANGE_HOW[change]}`,
+    what_changed: whatChanged(row, change, side),
     base: { ending: row.ending, box_score: row.box_score, ...(baseWhy ? { why: baseWhy } : {}) },
     alternate: { ending: alt.ending, box_score: alt.variables, ...(altWhy ? { why: altWhy } : {}) },
     note: `A what-if only: the date's real ending stays ${row.ending.replace("_", " ")} (set at booking, and nothing after changes it). The alternate shows what other numbers would have given; it isn't a lever.`,
@@ -880,6 +897,17 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
   return { result, record };
 }
 
+/** What a run changed, on whose side (#2635: either side's owner can ask, and the change is made on the asker's side). */
+function whatChanged(row: DoorRow, change: SlidingDoorChange, side: DoorSide): string {
+  const [mine, theirs] = side === "a" ? [row.a_name, row.b_name] : [row.b_name, row.a_name];
+  if (side === "b" && change === "long_game") {
+    // The engine weighs the ending by the booking side's strategy, so on side b the long game changes how the whole date
+    // is scored, not one side's play.
+    return `The date was scored for long-term compatibility (the ending weighed on trust most), as if ${shortName(row.a_name)}'s side, which booked it and sets how its ending is weighed, had played the long game; ${shortName(row.b_name)}'s side stayed as it was. ${CHANGE_HOW[change]}`;
+  }
+  return `${shortName(mine)}'s side was ${CHANGE_SAYS[change]}; ${shortName(theirs)}'s stayed as it was. ${CHANGE_HOW[change]}`;
+}
+
 /** Keeps one owner's Sliding Doors run (episode_variations); asking again counts, never duplicates. Best effort. */
 async function saveDoors(db: Db, episodeId: string, change: SlidingDoorChange, r: DoorsRecord): Promise<void> {
   await db
@@ -893,24 +921,52 @@ async function saveDoors(db: Db, episodeId: string, change: SlidingDoorChange, r
     .catch(() => {});
 }
 
+/** Why a Sliding Doors run was refused (#2635: an honest reason, not "episode not found" for a date that exists). */
+export type SlidingDoorsRefusal = { status: 403 | 404 | 409; error: "episode_not_found" | "not_yours" | "not_ready"; message: string };
+
 /**
- * Replays an owner's date with exactly one input changed, reusing the stored seed so the only
- * difference is the change (PRD "Sliding doors"). No model call: the engine recomputes the outcome
- * deterministically, so the two timelines are a fair, reproducible comparison. Owner-only.
+ * Replays a date with exactly one input changed, reusing the stored seed so the only difference is the change (PRD
+ * "Sliding doors"). No model call: the engine recomputes the outcome deterministically, so the two timelines are a
+ * fair, reproducible comparison. For the owner of either character on the date (#2635: the guest on a two-agent own
+ * date too), with the change made on the asker's own side. It isn't a privacy wall: the chaos replay below runs the
+ * same replay for anyone who can see the date; it's kept to the owners because it's a question about their own date.
  */
-export async function slidingDoors(
+export async function slidingDoorsFor(
   db: Db,
   episodeId: string,
   userId: string,
   change: SlidingDoorChange,
-): Promise<SlidingDoorsResult | null> {
-  const row = (await db.query<DoorRow>(`${DOORS_SELECT} where e.id = $1 and e.creator_id = $2`, [episodeId, userId])).rows[0];
-  if (!row) return null;
-  const doors = await replayDoors(db, row, change);
-  // The owner's what-if is kept as a counterfactual (data plan Tier 1). The chaos replay below never is: a watch party
-  // polls it constantly, and it isn't anyone's question about their own date.
-  if (doors) await saveDoors(db, row.episode_id, change, doors.record);
-  return doors?.result ?? null;
+): Promise<{ ok: true; result: SlidingDoorsResult; side: DoorSide } | ({ ok: false } & SlidingDoorsRefusal)> {
+  const row = (
+    await db.query<DoorRow & { creator_id: string | null; partner_performer: string | null; a_owner: string | null; b_owner: string | null; visibility: string | null }>(
+      `${DOORS_SELECT.replace("select e.id as episode_id,", "select e.creator_id, e.partner_performer, e.visibility, a.owner_id a_owner, b.owner_id b_owner, e.id as episode_id,")}
+        where e.id = $1`,
+      [episodeId],
+    )
+  ).rows[0];
+  const notFound = { ok: false as const, status: 404 as const, error: "episode_not_found" as const, message: "No date with that id." };
+  if (!row) return notFound;
+  // The booking side first (as before #2635), then whichever character the asker owns.
+  const side: DoorSide | null =
+    row.creator_id === userId || row.a_owner === userId ? "a" : row.b_owner === userId || row.partner_performer === userId ? "b" : null;
+  if (!side) {
+    // A private date is its owners' alone (getEpisodeView): to anyone else it doesn't exist.
+    if (row.visibility === "private") return notFound;
+    return { ok: false, status: 403, error: "not_yours", message: "Only the characters' owners can replay this date (each replays their own side)." };
+  }
+  const doors = await replayDoors(db, row, change, side);
+  if (!doors) return { ok: false, status: 409, error: "not_ready", message: "This date can't be replayed yet: it hasn't been decided (or it predates replays)." };
+  // The booker's what-if is kept as a counterfactual (data plan Tier 1), as it always was. The guest's isn't: the
+  // table holds one run per change and belongs to the booker's account. The chaos replay below never is: a watch
+  // party polls it constantly, and it isn't anyone's question about their own date.
+  if (side === "a" && row.creator_id === userId) await saveDoors(db, row.episode_id, change, doors.record);
+  return { ok: true, result: doors.result, side };
+}
+
+/** slidingDoorsFor's result alone, or null when it was refused. */
+export async function slidingDoors(db: Db, episodeId: string, userId: string, change: SlidingDoorChange): Promise<SlidingDoorsResult | null> {
+  const r = await slidingDoorsFor(db, episodeId, userId, change);
+  return r.ok ? r.result : null;
 }
 
 /**

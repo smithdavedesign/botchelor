@@ -239,6 +239,35 @@ export async function savedYesPlace(db: Db, episodeId: string, userId: string): 
   return rows[0]?.place ?? null;
 }
 
+/**
+ * #2578 (the 2026-12-03-2143 run: one side said yes to a second date with a place, the other side then started an own date
+ * somewhere else, and the yes was settled unsaid): the other creator's yes to a second date of this pair that still waits,
+ * on the pair's newest ready date, with the place it named. Read before an own date starts (that date settles it).
+ */
+export async function theirWaitingYes(
+  db: Db,
+  userId: string,
+  mineId: string,
+  partnerId: string,
+): Promise<{ episode_id: string; place: string | null; said_at: string } | null> {
+  const row = (
+    await db.query<{ id: string; place: string | null; at: Date | string }>(
+      `select e.id, r.place, r.created_at as at
+         from episodes e join second_date_requests r on r.episode_id = e.id and r.user_id <> $3
+        where e.status = 'ready' and ((e.character_a = $1 and e.character_b = $2) or (e.character_a = $2 and e.character_b = $1))
+          and not exists (select 1 from episodes f where f.followup_of = e.id)
+          and e.id = (select l.id from episodes l where l.status = 'ready' and l.varies_episode_id is null
+                       and ((l.character_a = $1 and l.character_b = $2) or (l.character_a = $2 and l.character_b = $1)) order by l.created_at desc limit 1)
+        order by r.created_at desc limit 1`,
+      [mineId, partnerId, userId],
+    )
+  ).rows[0];
+  if (!row) return null;
+  const state = await secondDateState(db, row.id, userId, mineId);
+  if (!state?.can_plan || !state.they_asked || state.you_asked) return null;
+  return { episode_id: row.id, place: row.place, said_at: new Date(row.at).toISOString() };
+}
+
 /** One second-date yes that's waiting: on the other creator (yours) or on you (theirs). */
 export type PendingSecondDateYes = {
   episode_id: string;

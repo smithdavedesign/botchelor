@@ -81,6 +81,8 @@ describe("#1361: the first call", () => {
     // 61 bytes over: 56.2 KB.
     // 2026-12-03 (#2589): extras says the shape of lines ({hello, dodge, flirt, upset}) and tells, in create_character and
     // update_character, so a list isn't sent for an object: 18 bytes over, 56.3 KB.
+    // 2026-12-04 (#2574, #2575): the ending marks in go_on_date's and start_own_date's descriptions and the cost pointer in
+    // initialize, trimmed to a few words to stay under the same 56.3 KB.
     expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_300);
   });
 });

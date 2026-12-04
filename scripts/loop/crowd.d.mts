@@ -116,7 +116,7 @@ export function replyMessages(opts: {
   me: CrowdEntry;
   partner: { name: string; profile?: string[]; pronouns?: string | null };
   history?: { name: string; text: string }[];
-  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null };
+  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[] };
   said?: string[];
   refused?: string | null;
 }): ChatMessage[];
@@ -159,6 +159,15 @@ export type CrowdAgent = {
   said: Map<string, string[]>;
   tool(name: string, args?: Record<string, unknown>): Promise<Record<string, unknown>>;
 };
+/** #2640: this character's last few lines on its latest date with them (a read_texts thread's date marker → get_episode). */
+export function ownDateLines(
+  agent: { tool(name: string, args?: Record<string, unknown>): Promise<unknown> },
+  items: Record<string, unknown>[] | undefined,
+  myName: string,
+  opts?: { max?: number; log?: (m: string) => void },
+): Promise<string[]>;
+/** The lines of a "Name: line" transcript said by `name`, without the name. */
+export function linesBy(lines: unknown[], name: string): string[];
 export function speak(
   agent: CrowdAgent,
   opts: {
@@ -166,7 +175,7 @@ export function speak(
     me: { id: string; name: string; entry: CrowdEntry };
     partner: { name: string; profile?: string[]; pronouns?: string | null };
     history?: { name: string; text: string }[];
-    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null };
+    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[] };
     send(line: string): Promise<{ ok: true; result: unknown } | { ok: false; why: string }>;
     fallback(attempt: number, said: string[]): string | null;
     log?: (m: string) => void;

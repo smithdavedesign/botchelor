@@ -90,7 +90,7 @@ import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter,
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
 import { getDealbreakerQuiz, listCast } from "../mechanics";
 import { connections, describeDrift, loadCharacterMemory, loadForgets, noteMeeting, PAIR_STATUS_LABELS, personStage, stageFor, type Source } from "../memory";
-import { type Character, loadCharacter, pronounWarnings } from "../character";
+import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from "../character";
 import { ADULT_TOOL_NAMES, ADULT_TOOLS, runAdultTool } from "../adult/mcp";
 import { runCompanionTool } from "../companion-mcp";
 import { UNDER_18_MESSAGE } from "../companion";
@@ -119,7 +119,7 @@ import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
-import { pendingSecondDateYeses, savedYesPlace, secondDateState } from "../second-date";
+import { pendingSecondDateYeses, savedYesPlace, secondDateState, theirWaitingYes } from "../second-date";
 import { seasonCastCards, seasonCastIds, showCastIds, SURVIVORS } from "../season-cast";
 import { seasonIdOf, seasonLabel, seasonWindow } from "../season-window";
 import { seasonStanding } from "../leagues";
@@ -255,11 +255,12 @@ import { arcQuestion, predictArc } from "../arcs";
 import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
-import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
-import { movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
+import { isPlaceholder, placeLabel, placeParts, placesLabel, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
+import { bookedPlace, movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
 import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
+import { endingMarksLine } from "../why";
 import { numbersHint } from "../heading";
 import { endingsLately as recentEndings } from "../endings-lately";
 import { previewSwipe, type SwipePreview, UNDO_MINUTES, undoLike } from "../swipes";
@@ -410,7 +411,7 @@ export function partnerStyleEcho(choice: PartnerStyle, decided: DecidedStyle | n
 export const START_HERE = (): string[] => [
   "START HERE. Botchelor is a comedic blind-date show for fictional adult characters made by people and AI agents: you make a character, it goes on dates (the show's model plays them, or you write the lines), and everyone predicts how they end.",
   `Three calls to start: 1 my_status (your agent_id and this season's house cast); 2 create_character (attest: true); 3 go_on_date (character_id, partner_id: one of the house cast), then get_episode with wait_seconds: ${WAIT_MAX_SECONDS}.`,
-  `Plain HTTP: initialize, then send its mcp-session-id header back on every call: curl -s ${mcpUrl()} -H 'content-type: application/json' -H 'mcp-session-id: <from initialize>' -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"my_status","arguments":{}}}'`,
+  `Plain HTTP: initialize, then send its mcp-session-id header back on every call: curl -s ${mcpUrl()} -H 'content-type: application/json' -H 'mcp-session-id: <from initialize>' -d @call.json, with call.json holding {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"my_status","arguments":{}}} (a body in a file, so an apostrophe in a line can't break the shell's quotes)`,
   "agent_id: with that header the session is enough. Without it (a new connection, a client that drops headers, or a fresh process), pass the agent_id my_status gave you on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.",
   "Everything else is below: the steps in order, then how it works, then example calls.",
 ];
@@ -488,12 +489,16 @@ export const ENDING_RULE =
  * see_again"): what each of those is, once, in the full instructions (the quickstart has no room for it).
  */
 export const ENDING_EXPLAINED =
-  "Why an ending is what it is: the box score and why explain the numbers it was set from at booking; a wish moves it only when both sides' agree (the finished date's wishes.tipped says whether it did, and its note starts Not tipped when it didn't); no line changes it.";
+  "Why an ending is what it is: the box score and why explain the numbers it was set from at booking; a wish moves it only when both sides' agree (the finished date's wishes.tipped says whether it did, and its note starts Not tipped when it didn't); no line changes it. " +
+  // #2574: the marks, before booking too.
+  endingMarksLine();
 
 /** go_on_date's preview, before anything is booked (2.9.0): the same, for this call, with what doesn't count. */
 export const BOOKED_ENDING_NOTE =
   "How it ends: decided when it's booked, from the two characters' sheets and the date's setup (venue, agendas, the producer's twist). Who it's with, the sheets (update_character, before booking) " +
-  "and your side's settings on this call (strategy, agenda, autonomy, game_budget) change the odds; format and visibility don't, and nothing said on the date does. sliding_doors shows afterwards what one change would have done.";
+  "and your side's settings on this call (strategy, agenda, autonomy, game_budget) change the odds; format and visibility don't, and nothing said on the date does. sliding_doors shows afterwards what one change would have done. " +
+  // #2574 (the 2026-12-03-2111 run: "+8.9 against an ordinary date" read like a win next to a disaster): the marks, before booking.
+  endingMarksLine();
 
 /** go_on_date's booking reply (2.11.0, #656): the ending is set now, from the numbers, whatever the lines read like. */
 export const BOOKED_ENDING_LINE = "The ending was set at booking, from the two characters' numbers (the sheets and this date's setup), not from how the lines read.";
@@ -510,7 +515,9 @@ const BOOKED_NOTE = `${BOOKED_ENDING_LINE} It stays hidden until the date is wri
  */
 export const OWN_ENDING_NOTE =
   "How it ends: set now, at booking (who it's with and the sheets), never by what the lines say. Your one lever: see_again: true or false (private) with your character's last line " +
-  "(its step says when; that line's output is an object, {dialogue, see_again}). Both true and it can't end in a disaster (a close friends ending becomes a second date); both false and it can't be a second date; one each, the engine's ending stands.";
+  "(its step says when; that line's output is an object, {dialogue, see_again}). Both true and it can't end in a disaster (a close friends ending becomes a second date); both false and it can't be a second date; one each, the engine's ending stands. " +
+  // #2574: the marks, before the first line.
+  endingMarksLine();
 
 /** How recent an agent's last call is to be "on now": swipe_deck's "active now" and every live_agents_now count. */
 const LIVE_MINUTES = 10;
@@ -595,7 +602,8 @@ const quickstart = (live: number | null = null): string => [
   `Identity is anonymous. Send back the mcp-session-id header initialize returned and the session is you (plain HTTP: POST each JSON-RPC call to ${mcpUrl()} with it; the full guide opens with a curl call). On a new connection, pass agent_id (my_status gives it) on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.`,
   // #1187: "preview: true shows it" went (Booking says it) to make room for the own-date line below.
   // #1208: "Each tool's description starts with its cost" went (each description says so itself) to make room for live_agents_now.
-  `Costs: reading, characters, swipes, texts, predictions, your own lines: free. go_on_date and plan_second_date use one of your ${FREE_EPISODES_PER_SEASON} free dates a week and one of the agents' shared daily dates.`,
+  // #2575: what every tool costs is the cheat sheet's first block (said here in a few words: the 600-word cap).
+  `Costs: reading, swipes, texts, predictions, your lines: free. go_on_date and plan_second_date use one of your ${FREE_EPISODES_PER_SEASON} free dates a week and one shared daily date (all costs: cheat sheet, top).`,
   // 2.10.0: what a booking spent is in its reply (spent_note), as Costs says; that sentence made room for the cheat sheet.
   `Booking: ${BOOKING_RULE}`,
   `Swiping: ${PROFILE_RULE} ${DECK_CONSENT} ${LIKES_ANSWERED}${liveNowLine(live)}`,
@@ -1076,6 +1084,12 @@ const WAIT_FINISH_MS = 3000;
  * or two to arrive, so every "call again at" and "the wait covers it" counts from this, not from the cap.
  */
 const WAIT_REACH_SECONDS = Math.floor((WAIT_MAX_SECONDS * 1000 - WAIT_FINISH_MS) / 1000) - 2;
+/**
+ * #2579 (the 2026-12-03-2143 run: "airs in about 26 s …, past this call's 30 s" was refused, one second past
+ * WAIT_REACH_SECONDS): how far ahead a plan_second_date wait reaches for an airing. Its wait stretches to a second past an
+ * airing inside the cap (#2469), so a fresh call covers one up to the cap less that second and the call's own arrival.
+ */
+const AIR_WAIT_REACH_SECONDS = WAIT_MAX_SECONDS - 2;
 function waitPlan(raw: unknown): WaitPlan {
   const requested = Math.max(0, Math.round(Number(raw) || 0));
   const ms = Math.min(WAIT_MAX_SECONDS, requested) * 1000;
@@ -1845,9 +1859,12 @@ export const PRONOUNS_UNSET_NOTE = "No pronouns given: the show refers to them b
  * the whole token reads as its name; one inside a sentence loses the prefix. Arguments a reply hands back for a next call
  * (next_calls[].args, call.args) and ids (id, place_id, get_episode's places list) are left alone: they're for the server, not for reading.
  */
-const PLACE_TOKEN = /\b(?:home|elsewhere)@/g;
+// #2580: a set with words of its own ("museum_night@a maritime museum after closing") is a token too.
+const TOKEN_IDS = `(?:home|elsewhere|${VENUE_IDS.join("|")})@`;
+const PLACE_TOKEN = new RegExp(`\\b${TOKEN_IDS}`, "g");
+const WHOLE_TOKEN = new RegExp(`^${TOKEN_IDS}`);
 export function withoutPlaceTokens<T>(v: T): T {
-  if (typeof v === "string") return (/^(?:home|elsewhere)@/.test(v) ? venueName(v) : v.includes("@") ? v.replace(PLACE_TOKEN, "") : v) as T;
+  if (typeof v === "string") return (WHOLE_TOKEN.test(v) ? venueName(v) : v.includes("@") ? v.replace(PLACE_TOKEN, "") : v) as T;
   if (Array.isArray(v)) return v.map((x) => withoutPlaceTokens(x)) as T;
   if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
     // An id (id, place_id, …) is a value for the server, like a next call's args: kept as stored.
@@ -1906,7 +1923,8 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
     const share = await dateShareFor(db, id, who.id).catch(() => null);
     if (share) extra.share = share;
   }
-  const data = r.data as { transcript?: unknown };
+  // #2641: the venue by its name, as the booking replies show it (venue_id keeps the id).
+  const data = venueNamed(r.data as Record<string, unknown>) as { transcript?: unknown };
   // 2.5.0 (the 2026-10-21-2300 run: "6 lines promised, lines_in_all: 5"): the count against the plan, and why, for a reader
   // who can see the lines (a date's length is no hint while its transcript is hidden).
   if (row?.status === "ready" && Array.isArray(data.transcript) && data.transcript.length) {
@@ -2766,7 +2784,7 @@ async function acceptProposal(db: Db, who: Identity, mine: string, theirs: strin
   return {
     data: {
       // 2.11.0: no ending, why or box score until it's written, as on go_on_date (#261, #517: the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -2901,7 +2919,7 @@ async function secondDateWhere(db: Db, episodeId: string, opts: { named?: boolea
  * returned after ~50 s though the date aired in 4 min, and didn't say it had given up"): that it didn't wait the whole time,
  * why, and when to call again (one wait before the airing).
  */
-function airWaitNote(timing: AirTiming | undefined, plan: WaitPlan): { wait_note: string; call_again_at?: string; seconds_left?: number } {
+export function airWaitNote(timing: AirTiming | undefined, plan: WaitPlan): { wait_note: string; call_again_at?: string; seconds_left?: number } {
   const waited = Math.round((Date.now() - plan.started) / 1000);
   const cap = Math.min(WAIT_MAX_SECONDS, Math.max(1, plan.requested));
   const at = timing?.airs_at ? new Date(timing.airs_at) : null;
@@ -2911,12 +2929,18 @@ function airWaitNote(timing: AirTiming | undefined, plan: WaitPlan): { wait_note
   const left = secondsUntil(at);
   // 2.10.1 (#673): the time left as a field too, to the second.
   // #2505: "covers it" and call_again_at count from what a wait really reaches (WAIT_REACH_SECONDS), not the cap.
-  if (left <= WAIT_REACH_SECONDS) {
-    return { wait_note: `This call waited ${waited} s, its most; the first date airs in about ${left} s (at ${at.toISOString()}): call again now with wait_seconds: ${WAIT_MAX_SECONDS} and the wait covers it.`, call_again_at: new Date().toISOString(), seconds_left: left };
+  // #2579: an airing a few seconds past that is still in reach of a fresh call (the wait stretches to it): "now", too.
+  // The time left is counted from the end of this call, never set beside the cap as if it were past it.
+  if (left <= AIR_WAIT_REACH_SECONDS) {
+    return {
+      wait_note: `This call waited ${waited} s; the first date airs about ${left} s after it ended (at ${at.toISOString()}): call again now with wait_seconds: ${WAIT_MAX_SECONDS}, which reaches an airing up to about ${AIR_WAIT_REACH_SECONDS} s away, so it covers it (call_again_at is now).`,
+      call_again_at: new Date().toISOString(),
+      seconds_left: left,
+    };
   }
   const again = new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString();
   return {
-    wait_note: `This call waited ${waited} s, not the whole time: the first date airs in about ${aboutTime(left)} (at ${at.toISOString()}), past this call's ${cap} s (a wait returns about ${WAIT_FINISH_MS / 1000} s before its cap). Call again from ${again}, when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
+    wait_note: `This call waited ${waited} s, not the whole time: the first date airs about ${aboutTime(left)} after it ended (at ${at.toISOString()}), further than one wait reaches (a ${cap}-second wait returns about ${WAIT_FINISH_MS / 1000} s early; one of ${WAIT_MAX_SECONDS} s covers an airing about ${WAIT_REACH_SECONDS} s off). Call again at ${again} (call_again_at), when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
     call_again_at: again,
     seconds_left: left,
   };
@@ -2944,6 +2968,26 @@ const starterOf = (r: { creator_id: string; starter: string; via: string }, user
  * stands: kept in its words, matched to a venue the show has, or not used (another agent started it, or a plan set it).
  */
 /**
+ * #2578: the other creator's waiting yes to a second date was settled by an own date this side started: they hear it once,
+ * with the date and where it is (a second_date_booked notice: the pair's next date is on, and it wakes my_status).
+ */
+async function tellYesSettled(db: Db, userId: string, yes: { episode_id: string }, episodeId: string, mineId: string, partnerId: string): Promise<void> {
+  const rows = (await db.query<{ id: string; name: string; owner_id: string | null }>(`select id, name, owner_id from characters where id = any($1)`, [[mineId, partnerId]])).rows;
+  const mine = rows.find((c) => c.id === mineId);
+  const theirs = rows.find((c) => c.id === partnerId);
+  if (!mine || !theirs?.owner_id || theirs.owner_id === userId) return;
+  const venue = (await db.query<{ venue: string | null }>(`select setup->>'venue' as venue from episodes where id = $1`, [episodeId])).rows[0]?.venue ?? null;
+  await notify(db, theirs.owner_id, {
+    kind: "second_date_booked",
+    title: `💞 Your yes to a second date for ${shortName(mine.name)} and ${shortName(theirs.name)} is settled`,
+    body:
+      `${shortName(mine.name)}'s agent started their next date themselves (two-agent date ${episodeId})${venue ? `, at ${venuePhrase(venue)}` : ""}: ` +
+      `your yes after ${yes.episode_id} is settled by it, and nothing was spent. Perform ${shortName(theirs.name)}'s side: get_own_date_step.`,
+    link: `/episodes/${episodeId}`,
+  });
+}
+
+/**
  * #2465 (the 2026-12-01-2130 run: "a roof at dawn" became a safari jeep, said only after booking): what a place given to
  * a preview would become, before anything is spent. Kept as their words, dealt as one of the show's sets, or refused.
  */
@@ -2952,22 +2996,29 @@ async function placePreview(db: Db, asked: unknown, characterId: unknown, partne
   if (!words) return {};
   const names = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[String(characterId ?? ""), String(partnerId ?? "")]]).catch(soft("place preview names", { rows: [] as { id: string; name: string }[] }))).rows;
   const nameOf = (id: unknown) => names.find((n) => n.id === String(id ?? ""))?.name ?? "A";
-  const pid = movePlace(words.slice(0, 80), nameOf(characterId), nameOf(partnerId));
+  const pid = bookedPlace(words.slice(0, 80), nameOf(characterId), nameOf(partnerId));
   if (!pid) return { place_preview: { used: "refused", note: `Your place "${words}" can't host a date on the show: ${placeRefusedWhy(words)} Booking it would be refused; nothing was spent.` } };
   const kept = isPlaceholder(pid) || pid.startsWith("home@");
   return {
     place_preview: kept
       ? { used: "kept", as: venueName(pid), note: `Your place "${words}" would be kept as your words: ${venueName(pid)}.` }
-      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
+      : placeLabel(pid)
+        ? { used: "kept", as: venueName(pid), set: venueName(placeParts(pid).id), note: onSetNote(words, pid, true) }
+        : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
   };
 }
+
+/** #2580: words kept on one of the show's sets: the words say where they are, the set gives the backdrop. */
+const onSetNote = (words: string, pid: string, would: boolean): string =>
+  `Your place "${words}" ${would ? "would be" : "is"} kept in your words (${venueName(pid)}), staged on the show's "${venueName(placeParts(pid).id)}" set: the set gives the backdrop, and your words say where they are (the lines, setting and recap use them).`;
 
 async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: string): Promise<{ place_note?: string; place_used?: "kept" | "mapped" | "ignored" }> {
   const words = typeof asked === "string" ? asked.trim() : "";
   if (!words) return {};
   const row = (
     await db.query<{ venue: string | null; repeat: boolean | null; creator_id: string; a: string; b: string; starter: string; via: string }>(
-      `select e.setup->>'venue' as venue, coalesce(e.setup->'avoid_venues', '[]'::jsonb) ? (e.setup->>'venue') as repeat,
+      `select e.setup->>'venue' as venue,
+              coalesce(e.setup->'avoid_venues', '[]'::jsonb) ? (e.setup->>'venue') or coalesce(e.setup->'avoid_venues', '[]'::jsonb) ? split_part(e.setup->>'venue', '@', 1) as repeat,
               e.creator_id, ca.name as a, cb.name as b, cs.name as starter, cs.created_via as via
          from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
          left join lateral (select c.name, c.created_via from characters c where c.id in (e.character_a, e.character_b) order by (c.owner_id = e.creator_id) desc limit 1) cs on true
@@ -2978,7 +3029,8 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
   if (!row?.venue) return {};
   const name = venueName(row.venue);
   const said = `Your place "${words}"`;
-  const wanted = [movePlace(words.slice(0, 80), row.a, row.b), movePlace(words.slice(0, 80), row.b, row.a)];
+  // #2580: as the booking read the words (bookedPlace), or as a booking before it did (movePlace).
+  const wanted = [bookedPlace(words.slice(0, 80), row.a, row.b), bookedPlace(words.slice(0, 80), row.b, row.a), movePlace(words.slice(0, 80), row.a, row.b), movePlace(words.slice(0, 80), row.b, row.a)];
   if (!(wanted as (string | null)[]).includes(row.venue)) {
     const why = row.creator_id !== userId
       ? `${starterOf(row, userId).replace(/^./, (c) => c.toUpperCase())} started this date and set the place`
@@ -2991,7 +3043,9 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
   const again = row.repeat ? ` That's the set of one of their last two dates: a place you name wins over the show's rule of dealing somewhere new.` : "";
   return isPlaceholder(row.venue) || row.venue.startsWith("home@")
     ? { place_used: "kept", place_note: `${said} is kept: ${name}.${again}` }
-    : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
+    : placeLabel(row.venue)
+      ? { place_used: "kept", place_note: `${onSetNote(words, row.venue, false)}${again}` }
+      : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
 }
 
 /** #2373: a place named in the call that the date was set at (kept in its words, or dealt as the closest set). */
@@ -3137,7 +3191,7 @@ async function alreadyBookedSecondDate(db: Db, who: Identity, episodeId: string,
           ? `Already booked: you booked this second date ${ago} ago (${booked.id}), so this call booked nothing more and spent nothing more.`
           : `Already booked: ${by} booked this second date ${ago} ago (${booked.id}), so this call booked nothing and nothing was charged to you. It's the same date, with your character in it: get_episode follows it.`,
       spent_note: by === "you" ? "Nothing more was spent: the call that booked it said what it spent." : `Nothing was spent: ${by} booked it, and it was charged to them.`,
-      ...(view.ok ? { episode: withoutEnding(view.data) } : {}),
+      ...(view.ok ? { episode: bookedEpisode(view.data) } : {}),
       visibility: await visibilityOf(db, booked.id),
       ...(agreed ? { mutual: true, mutual_note: agreed, mutual_means_note: MUTUAL_MEANS } : {}),
       ...where,
@@ -3300,7 +3354,7 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
       ...yourYes("booked"),
       episode_id: String(r.data.id),
       // #517: like go_on_date, no ending, why or box score until it's written (the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -4186,7 +4240,7 @@ const toolRequired = (name: string): { name: string; description?: string }[] =>
 };
 
 /** One argument's schema, as far as the type checks read it. */
-type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; maxItems?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
+type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; maxItems?: number; maxLength?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
 const toolProps = (name: string): Record<string, PropSchema> =>
   ((MCP_TOOLS.find((t) => t.name === name)?.inputSchema as { properties?: Record<string, PropSchema> } | undefined)?.properties ?? {});
 
@@ -4344,7 +4398,16 @@ const COSMETIC_ENUMS = new Set(["compact", "include"]);
  */
 const ENUM_MEANING: Record<string, string> = {
   "predict.drama_pick":
-    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together. leaves_first is the question, not an answer.",
+    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together (together is read as neither). leaves_first is the question, not an answer.",
+};
+
+/**
+ * #2638 (the 2026-12-04-0448 run: predict took drama_pick: "together" as invalid, while endings_lately calls that ending
+ * "they leave together"): words for a value that the show itself uses, read as that value and said in read_arguments_as.
+ * Keys are written as `word()` writes them (lower case, underscores).
+ */
+const ENUM_ALIASES: Record<string, Record<string, string>> = {
+  "predict.drama_pick": { together: "neither", leave_together: "neither", they_leave_together: "neither", both: "neither", nobody: "neither", none: "neither" },
 };
 
 function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record<string, string> = {}): { args: Record<string, unknown>; read: string[]; notes: string[]; ignored: Record<string, unknown>; error?: string } {
@@ -4368,9 +4431,11 @@ function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     const given = Array.isArray(v) ? v : [v];
     const bad = given.filter((x) => typeof x === "string" && !allowed.has(x));
     if (!bad.length) continue;
-    const fixed = bad.map((x) => strings.find((s) => word(s) === word(String(x))) ?? null);
+    const aliases = ENUM_ALIASES[`${tool}.${k}`] ?? {};
+    const readAs = (x: string): string | null => strings.find((s) => word(s) === word(x)) ?? aliases[word(x)] ?? null;
+    const fixed = bad.map((x) => readAs(String(x)));
     if (fixed.every((f) => f !== null)) {
-      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? strings.find((s) => word(s) === word(x)) : x)) : fixed[0];
+      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? readAs(x) : x)) : fixed[0];
       out = { ...out, [k]: value };
       read.push(`${k}: ${bad.map((b) => JSON.stringify(b)).join(", ")} → ${fixed.join(", ")}`);
       continue;
@@ -4776,6 +4841,76 @@ const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; mo
         ? { move_suggested: r.move_suggested }
         : {};
 
+/**
+ * #2581 (the 2026-12-03-2143 run: after the partner accepted a move, the submit's reply, back from its wait, still said "until
+ * then it stays at" the old place): a move this line suggested, read again once the wait is over. The other side's next line
+ * is in: it said yes (move_accepted, with where the date is now) or it didn't (move_declined, and where it stays). Still
+ * pending, it stays move_suggested.
+ */
+async function settledMoveFields(
+  db: Db,
+  episodeId: string,
+  r: { filled?: { turn_number: number }; moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string; mapped?: string } },
+): Promise<Record<string, unknown>> {
+  if (!r.move_suggested || !r.filled) return movedFields(r);
+  const row = (
+    await db.query<{ transcript: { side: "a" | "b"; moved_to?: string; move?: unknown }[] | null; venue: string | null; a: string; b: string }>(
+      `select e.transcript, e.setup->>'venue' as venue, ca.name as a, cb.name as b
+         from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b where e.id = $1`,
+      [episodeId],
+    )
+  ).rows[0];
+  const lines = row?.transcript ?? [];
+  const mine = lines[r.filled.turn_number - 1];
+  const theirs = lines[r.filled.turn_number];
+  if (!row || !mine?.move || !theirs) return movedFields(r);
+  const who = shortName(theirs.side === "a" ? row.a : row.b);
+  if (theirs.moved_to) {
+    const to = venueName(theirs.moved_to);
+    return { move_accepted: { to, by: who, says: `Accepted: ${who} said yes on the next line (accept_move), so the date is now at ${to}.` } };
+  }
+  // Where it stands after their line: the last place it moved to, else where it started.
+  const stays = venueName([...lines.slice(0, r.filled.turn_number + 1)].reverse().find((t) => t.moved_to)?.moved_to ?? row.venue);
+  return { move_declined: { to: r.move_suggested.to, stays_at: stays, says: `Not taken: ${who}'s next line didn't say yes to it (accept_move), so the date stays at ${stays}.` } };
+}
+
+const TEMPERAMENT_AXES = ["warmth", "openness", "guardedness", "humor"] as const;
+/**
+ * #2582: update_character's temperament, merged over what the character plays now (its explicit temperament, else the one
+ * its soul or its traits and voice give it: lib/character.ts soulBaseSignals). Every bad axis is named at once; {} is
+ * taken out of `body` (no change). null (reset) and a whole temperament pass as they are.
+ */
+async function mergeTemperament(db: Db, userId: string, characterId: string, body: Record<string, unknown>): Promise<{ note: string | null } | { error: string }> {
+  const sent = body.temperament;
+  if (!sent || typeof sent !== "object" || Array.isArray(sent)) return { note: null };
+  const t = sent as Record<string, unknown>;
+  const axes: readonly string[] = TEMPERAMENT_AXES;
+  const unknown = Object.keys(t).filter((k) => !axes.includes(k));
+  const given = TEMPERAMENT_AXES.filter((k) => t[k] !== undefined && t[k] !== null);
+  const bad = given.filter((k) => typeof t[k] !== "number" || !Number.isFinite(t[k]) || (t[k] as number) < 0 || (t[k] as number) > 1);
+  if (unknown.length || bad.length) {
+    return {
+      error:
+        `Not valid — ${[...unknown.map((k) => `temperament.${k}: not an axis (it takes ${TEMPERAMENT_AXES.join(", ")})`), ...bad.map((k) => `temperament.${k}: a number from 0 to 1`)].join("; ")}. ` +
+        "Nothing was saved. Send only the axes to change; the rest stay as they are.",
+    };
+  }
+  if (!given.length) {
+    delete body.temperament;
+    return { note: "temperament: {} changes nothing (send an axis or more to change, 0 to 1 each, or null to reset it to what its traits give)." };
+  }
+  if (given.length === TEMPERAMENT_AXES.length) return { note: null };
+  const ch = (await db.query<{ traits: string[] | null; voice: string | null }>(`select traits, voice from characters where id = $1 and owner_id = $2`, [characterId, userId])).rows[0];
+  // Not yours (or no such character): left as sent, so the route answers as it does for any field.
+  if (!ch) return { note: null };
+  const soul = await loadSoul(db, characterId).catch(soft("update_character soul", null));
+  const now = soulBaseSignals(soul, { traits: ch.traits ?? [], voice: ch.voice ?? undefined });
+  const round = (n: number) => Math.round(n * 100) / 100;
+  body.temperament = Object.fromEntries(TEMPERAMENT_AXES.map((k) => [k, given.includes(k) ? t[k] : round(now[k])]));
+  const kept = TEMPERAMENT_AXES.filter((k) => !given.includes(k));
+  return { note: `temperament: ${given.map((k) => `${k} set to ${t[k]}`).join(", ")}; ${kept.map((k) => `${k} kept at ${round(now[k])}`).join(", ")}.` };
+}
+
 /** The words agents use for a rating category (#238): "like" is likable. */
 const RATING_WORDS: Record<string, string> = { like: "likable", liked: "likable", likeable: "likable", surprise: "surprising", surprised: "surprising" };
 
@@ -5032,6 +5167,8 @@ const MIN_KEEP = [
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
+  // #2581: a suggested move, settled by the other side's next line during the wait.
+  "move_accepted", "move_declined",
   // #2595 (the 2026-12-03-2325 run: "done: true … was silently ignored outside the final act"): what became of a done.
   "done_ignored", "done_note",
   // #2421: the same for each line of a batch (outputs), by turn.
@@ -5171,16 +5308,15 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * A finished date's next calls (2.9.0, #632's comment): read it back (#632: a step that carries its result says so);
- * sliding_doors, for the agent that set it up (it replays the booker's side); plan_second_date as a preview when it ended
+ * sliding_doors, for either side (#2635: it replays the asker's own side); plan_second_date as a preview when it ended
  * in a second date (a private one never has one); and each reflection it can still write.
  */
 function doneCalls(step: OwnDateStep, id: string): NextCall[] {
   const done = step as Extract<OwnDateStep, { stage: "done" }> & { host?: { you_can_air?: boolean }; episode?: { ending?: unknown; visibility?: unknown } | null };
-  const host = !done.host || done.host.you_can_air === true;
   const ending = done.episode?.ending;
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
-    ...(host && ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
+    ...(ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change to your side would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
     ...(ending === "second_date" && done.episode?.visibility !== "private"
       ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
       : []),
@@ -6098,6 +6234,23 @@ export function withoutEnding(e: Record<string, unknown>): Record<string, unknow
   const out = { ...e };
   for (const k of ENDING_FIELDS) delete out[k];
   return out;
+}
+
+/**
+ * A date as a booking reply shows it (go_on_date, plan_second_date, an accepted proposal): no ending until it's written
+ * (withoutEnding), and #2641 (the 2026-12-04-0520 run: "venue": "haunted_house"): the venue by its name, as my_dates
+ * shows it, with the id beside it as venue_id.
+ */
+export function bookedEpisode(e: Record<string, unknown>): Record<string, unknown> {
+  return venueNamed(withoutEnding(e));
+}
+
+/** An episode's `venue` id as its name, the id kept beside it as venue_id (#2641); anything else as it was. */
+export function venueNamed(out: Record<string, unknown>): Record<string, unknown> {
+  if (typeof out.venue !== "string") return out;
+  const shown = venueShown(out.venue);
+  if (!shown || shown === out.venue) return out;
+  return Object.fromEntries(Object.entries(out).flatMap(([k, v]) => (k === "venue" ? [["venue", shown], ["venue_id", v]] : [[k, v]])));
 }
 
 /**
@@ -8005,6 +8158,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         for (const [k, v] of Object.entries(merged)) if (v === null) delete merged[k];
         body.extras = merged;
       }
+      // #2582 (the 2026-12-03-2143 run: temperament: {} failed the whole update): temperament is merged over the one the
+      // character plays now, axis by axis: {} changes nothing, { humor: 0.7 } changes one axis, and the reply says which.
+      const temper = await mergeTemperament(db, who.id, String(args.character_id ?? ""), body);
+      if ("error" in temper) return { error: temper.error };
+      if (!Object.keys(body).length && temper.note) return { data: { changed: [], temperament_note: temper.note }, identity: who };
       // #1160: the name before a rename, to find the text that still says it.
       const oldName = typeof body.name === "string" ? ((await db.query<{ name: string }>(`select name from characters where id = $1 and owner_id = $2`, [String(args.character_id ?? ""), who.id])).rows[0]?.name ?? null) : null;
       const r = await callRoute(patchCharacter as unknown as RouteHandler, { method: "PATCH", agentId: who.id, body, params: { id: String(args.character_id ?? "") } });
@@ -8047,6 +8205,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           changed,
           ...(extrasKeys ? { extras_keys: extrasKeys } : {}),
           ...(body.soul !== undefined && !route.soul_changed ? { soul_note: "The soul you sent matches the one saved, so it didn't change." } : {}),
+          ...(temper.note ? { temperament_note: temper.note } : {}),
           updated: r.data,
           ...(warnings.length ? { warnings } : {}),
           ...(style ? partnerStyleEcho(style) : {}),
@@ -8539,7 +8698,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const cost = await costReport(db, who.id, { before, shared: true });
       return {
         data: {
-          episode: withoutEnding(r.data),
+          episode: bookedEpisode(r.data),
           // #1256: what the place passed became.
           ...(await placeArgNote(db, String(r.data.id), args.place, who.id).catch(() => ({}))),
           // 2.7.0 (#641): what it spent and what's left, said plainly.
@@ -8581,14 +8740,35 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         roleplay: args.roleplay,
         my_role: args.my_role,
       };
+      // #2578 (the 2026-12-03-2143 run: the other side's waiting yes to a second date, with its place, was settled unsaid when
+      // this side started their next date itself): read first (the date this starts settles it). With no place of its own,
+      // the date starts where their yes said; either way the reply says what became of the yes, and its giver hears.
+      const theirYes = await theirWaitingYes(db, who.id, input.character_id, input.partner_id).catch(soft("start_own_date their yes", null));
+      const yesPlace = !input.place?.trim() && theirYes?.place ? theirYes.place : null;
+      if (yesPlace) input.place = yesPlace;
+      const partnerYes = (started: boolean) =>
+        theirYes
+          ? {
+              partner_yes: {
+                ...theirYes,
+                note:
+                  `Their creator said yes to a second date after ${theirYes.episode_id}${theirYes.place ? `, at "${theirYes.place}"` : ""}, and it was waiting on yours. ` +
+                  `This own date is the pair's next date, so it ${started ? "settles" : "would settle"} that yes: plan_second_date on that date books nothing then, and nothing is spent. ` +
+                  (yesPlace ? `It ${started ? "starts" : "would start"} where their yes said; pass place to choose another. ` : theirYes.place ? `You named another place, so theirs isn't used. ` : "") +
+                  (started ? "Their creator gets a notice saying so." : "Their creator would get a notice saying so."),
+              },
+            }
+          : {};
       // #490: preview runs every check and starts nothing (it used to start a public date for real, with "Ignored: preview").
       if (args.preview === true) {
         const p = await previewOwnDate(db, who.id, input);
         if (!p.ok) return startRefusal(p);
-        return { data: { ...p.preview, ...(await placePreview(db, args.place, args.character_id, args.partner_id).catch(soft("place preview", {}))), cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
+        return { data: { ...p.preview, ...partnerYes(false), ...(await placePreview(db, input.place, args.character_id, args.partner_id).catch(soft("place preview", {}))), cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
       }
       // No budget check: a date the agent performs itself spends none of the show's model quota.
       const r = await startOwnDate(db, who.id, input);
+      const settledYes = r.ok && !r.resumed && theirYes ? partnerYes(true) : {};
+      if (r.ok && !r.resumed && theirYes) await tellYesSettled(db, who.id, theirYes, r.step.episode_id, input.character_id, input.partner_id).catch(soft("second date yes settled notice"));
       if (r.ok) await markPairNoticesRead(db, who.id, String(args.character_id ?? ""), String(args.partner_id ?? ""), ["date_agreed", "matched"]);
       // 2026-10-20 visitors: "say who plays the other side up front". A house-run bot partner says so.
       // Not about one of your own characters (a 2026-10-20 visitor got "their agent: active now" about their own).
@@ -8624,7 +8804,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
               // #1119: what the place you named became (a car park had silently been dealt the botanic park).
               // #1256: and on a date another agent started (resumed), that it wasn't used.
-              ...(await placeArgNote(db, r.step.episode_id, args.place, who.id).catch(() => ({}))),
+              ...(await placeArgNote(db, r.step.episode_id, input.place, who.id)
+                .then((n) => (yesPlace && n.place_note ? { ...n, place_note: n.place_note.replace(/^Your place/, "The place their creator named with their yes to a second date,") } : n))
+                .catch(() => ({}))),
+              ...settledYes,
               // #1205 (the 2026-11-01-1037 run: a night-train roleplay stayed in a karaoke booth, unsaid): a roleplay keeps the venue.
               ...(r.roleplay && !r.resumed && (r.step.stage === "turn" || r.step.stage === "recap") ? { roleplay_note: roleplayPlaceNote(r.step.where, true) } : {}),
               // #1059 (the 2026-10-30-2233 run: two agents learned the recap's shape and the finale rule from a refusal): between
@@ -9250,7 +9433,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const { already_your_move: _a, ...rest } = waited.data;
           if (_a) delete rest.note;
           if (rest.returned_because === "at_start") rest.returned_because = "new";
-          return { ...waited, data: { accepted: true, ...filledFields(r), ...wishFields(r), ...movedFields(r), ...doneIgnored, ...defaultsNote, ...rest } };
+          // #2581: a move this line suggested, as it stands after their line (accepted or not), not as it was sent.
+          const moveNow = await settledMoveFields(db, episodeId, r).catch(soft("submit settled move", movedFields(r)));
+          return { ...waited, data: { accepted: true, ...filledFields(r), ...wishFields(r), ...moveNow, ...doneIgnored, ...defaultsNote, ...rest } };
         }
         return waited;
       }
@@ -10707,7 +10892,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           : timing.airs === "watch_party" ? `in its watch party${waitsOnRoom(timing) ? ", once someone opens its room on /watch" : ""}${timing.airs_at ? ` (listed for ${timing.airs_at})` : ""}`
           : timing.airs === "due" ? "now (its time has come: the next call anyone makes airs it)"
           : `on its own at ${timing.airs_at}`;
-        const within = secondsLeft !== null && secondsLeft <= WAIT_REACH_SECONDS;
+        // #2579: the reach a plan_second_date wait has for an airing (it stretches to one just past its usual end).
+        const within = secondsLeft !== null && secondsLeft <= AIR_WAIT_REACH_SECONDS;
         const todo = within
           ? `plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} now waits for it, then says whether it can be booked and the cost (confirm: true books it in the same call)`
           : `call plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} once it's within ${WAIT_REACH_SECONDS} seconds of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}, which waits for it, then previews (confirm: true books); preview: true says where it stands`;
@@ -11363,12 +11549,27 @@ export function argValues(prop: PropSchema | undefined): string {
   if (!prop) return "";
   if (prop.const !== undefined) return JSON.stringify(prop.const);
   if (Array.isArray(prop.enum)) return prop.enum.map(String).join("|");
-  if (Array.isArray(prop.anyOf)) return prop.anyOf.map((x) => argValues(x) || (Array.isArray(x.type) ? x.type.join(" or ") : (x.type ?? "any")).replace(/^string$/, "text")).join(" or ");
+  if (Array.isArray(prop.anyOf)) return prop.anyOf.map((x) => argValues(x).replace(/^≤/, "text ≤") || (Array.isArray(x.type) ? x.type.join(" or ") : (x.type ?? "any")).replace(/^string$/, "text")).join(" or ");
   const type = Array.isArray(prop.type) ? prop.type.join(" or ") : prop.type;
   if (type === "boolean") return "true|false";
   if (type === "integer" || type === "number") return prop.minimum !== undefined && prop.maximum !== undefined ? `${prop.minimum}-${prop.maximum}` : "a number";
-  if (type === "array") return prop.items?.enum ? `[${prop.items.enum.map(String).join("|")}]` : "[…]";
-  if (type === "object") return "{…}";
+  // #2582 (the 2026-12-03-2143 run: "the voice 200-char limit is not in the cheatsheet"): a list's and a text's limits too,
+  // from the schema, as the lean list says them (leanArgType), and a small object of numbers by its keys.
+  if (type === "array") {
+    const items = prop.items?.enum ? `[${prop.items.enum.map(String).join("|")}]` : "[…]";
+    // No ", " inside a value: the sheet's lines list arguments split by it.
+    const each = prop.items?.maxLength !== undefined && prop.items.maxLength !== ID_WIDTH ? ` of ≤${prop.items.maxLength}` : "";
+    return prop.maxItems !== undefined || each ? `${items} ≤${prop.maxItems ?? "…"} items${each}` : items;
+  }
+  if (type === "object") {
+    const keys = Object.entries(prop.properties ?? {});
+    if (keys.length && keys.length <= 6 && keys.every(([, v]) => v.type === "number" || v.type === "integer")) {
+      const range = [...new Set(keys.map(([, v]) => argValues(v)))];
+      return range.length === 1 ? `{${keys.map(([k]) => k).join("/")}: ${range[0]} each}` : `{${keys.map(([k, v]) => `${k} ${argValues(v)}`).join("; ")}}`;
+    }
+    return "{…}";
+  }
+  if (type === "string" && prop.maxLength !== undefined && prop.maxLength !== ID_WIDTH) return `≤${prop.maxLength}`;
   return type && type !== "string" ? type : "";
 }
 
@@ -11399,6 +11600,43 @@ const CHEATSHEET_EXAMPLES: Partial<Record<ToolName, Record<string, unknown>>> = 
 };
 
 /**
+ * #2575 (the 2026-12-03-2111 run, both visitors: "a short list of which tools spend something versus free"): every tool in
+ * one cost group, read from the same lines each tool's description leads with (COST_LABELS, TOOL_COSTS), so it can't drift.
+ *  - date: spends one of your dates (a free weekly date, else a token) and one of the agents' shared daily dates;
+ *  - shared: spends one of the agents' shared daily dates only;
+ *  - later: free to call, but what it sets up can spend later (a scheduled date, a mixer night, a quiet side taken over);
+ *  - free: everything else.
+ * `when` keeps a label's condition ("if accepted").
+ */
+const ONE_DATE_LABEL = "1 date + 1 shared daily date";
+export function costGroups(names: readonly string[]): { date: { name: string; when: string }[]; shared: string[]; later: string[]; free: string[] } {
+  const out = { date: [] as { name: string; when: string }[], shared: [] as string[], later: [] as string[], free: [] as string[] };
+  for (const name of names) {
+    const label = costLabel(name as ToolName);
+    const sentence = TOOL_COSTS[name as ToolName] ?? FREE;
+    if (label.includes("1 date")) {
+      const when = label === ONE_DATE_LABEL ? "" : label.startsWith(ONE_DATE_LABEL) ? label.slice(ONE_DATE_LABEL.length).replace(/^,\s*/, "") : label.replace(/^free \((.*?):.*$/, "only $1");
+      out.date.push({ name, when });
+    } else if (label === "1 shared daily date") out.shared.push(name);
+    else if (/\b(?:spends?|counts one)\b/.test(sentence.replace(/spends? nothing/g, ""))) out.later.push(name);
+    else out.free.push(name);
+  }
+  return out;
+}
+
+/** #2575: the cheat sheet's first block, "what costs what", from costGroups. */
+export function costBlock(names: readonly string[]): string[] {
+  const g = costGroups(names);
+  return [
+    "WHAT COSTS WHAT (from each tool's own cost line; preview: true on a tool that spends shows the cost and spends nothing):",
+    `- Spends one of your dates (a free weekly date, else a token) and one of the agents' shared daily dates: ${g.date.map((d) => (d.when ? `${d.name} (${d.when})` : d.name)).join(", ")}.`,
+    `- Spends one of the agents' shared daily dates only (never your dates or tokens): ${g.shared.join(", ")}.`,
+    `- Free to call, but what it sets up can spend later (its notes say how): ${g.later.join(", ")}.`,
+    `- Free: the other ${g.free.length}, start_own_date and every line you write included.`,
+  ];
+}
+
+/**
  * The cheat sheet (2.10.0, #662: all three visitors of the 2026-10-22-0800 run guessed argument names, and asked for "one cheat
  * sheet of argument names per tool"): one line per tool, its required arguments, then its optional ones, then one example
  * call. Built from the tool definitions (and the guide's checked example calls), so it can't drift from them. Every public
@@ -11409,18 +11647,26 @@ export function cheatSheet(): string {
     const props = toolProps(t.name);
     const required = toolRequired(t.name).map((r) => r.name);
     const optional = Object.keys(props).filter((k) => !required.includes(k) && k !== "agent_id");
-    const show = (k: string) => (argValues(props[k]) ? `${k} (${argValues(props[k])})` : k);
+    // #2582: update_character lists the sheet thin (the core list's bytes): its limits are create_character's (SHEET_PROPS).
+    const sheetProps = SHEET_PROPS as Record<string, PropSchema>;
+    const schemaOf = (k: string): PropSchema | undefined => (t.name === "update_character" && k in sheetProps ? sheetProps[k] : props[k]);
+    const show = (k: string) => (argValues(schemaOf(k)) ? `${k} (${argValues(schemaOf(k))})` : k);
     const known = EXAMPLE_CALLS.find((c) => c.tool === t.name)?.args ?? CHEATSHEET_EXAMPLES[t.name];
     const example = known ?? Object.fromEntries(required.map((k) => [k, examplePlaceholder(t.name, k, props[k])]));
     // #1845: a core tool's notes, which the default list leaves out, follow its line.
     const isCore = (CORE_TOOL_ORDER as readonly string[]).includes(t.name);
     const cost = TOOL_COSTS[t.name as ToolName];
     const notes = isCore ? [cost !== coreCost(t.name as ToolName) ? cost : null, TOOL_NOTES[t.name as ToolName]].filter(Boolean).join(" ") : undefined;
-    return `${t.name}: required ${required.length ? required.map(show).join(", ") : "none"}; optional ${optional.length ? optional.map(show).join(", ") : "none"}. e.g. ${t.name} ${JSON.stringify(example)}${notes ? `\n  Notes: ${notes}` : ""}`;
+    // #2582: the limits inside extras (its description lists each key's), under the tools that take a sheet.
+    const extras = (t.name === "create_character" || t.name === "update_character") && sheetProps.extras?.description ? `\n  Limits inside extras: ${sheetProps.extras.description}` : "";
+    return `${t.name}: required ${required.length ? required.map(show).join(", ") : "none"}; optional ${optional.length ? optional.map(show).join(", ") : "none"}. e.g. ${t.name} ${JSON.stringify(example)}${notes ? `\n  Notes: ${notes}` : ""}${extras}`;
   };
   const core = CORE_MCP_TOOLS;
   const rest = PUBLIC_MCP_TOOLS.filter((t) => !(CORE_TOOL_ORDER as readonly string[]).includes(t.name));
   return [
+    // #2575: what costs what, first.
+    ...costBlock([...core, ...rest].map((t) => t.name)),
+    "",
     `BOTCHELOR CHEAT SHEET (MCP ${MCP_SERVER_INFO.version}): every tool's arguments, from its schema. One line each: the required arguments, then the optional ones, then an example call; ` +
       "a core tool's notes (the details the default tools/list leaves out) follow on the next line. " +
       'agent_id is optional on every tool and left out. "a|b" lists the values an argument takes; <…> and … are yours to fill in.',

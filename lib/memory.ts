@@ -1093,7 +1093,7 @@ export function pairHasMet(pair: Record<string, unknown> | null | undefined): bo
  * date 7 because the same joke and the same shared line were in multiple blocks of every later prompt).
  *
  * Keeps: times, where you stand, how it ended for you, how it's been (chemistry), up to 2 things they told you,
- * one inside joke, one line each said, tonight's plan when it exists. Null when you've never met.
+ * one inside joke, the things they named (#2636), one line each said, tonight's plan when it exists. Null when you've never met.
  */
 export function remembered(
   char: { memory?: CharacterMemory | null; pair?: Record<string, unknown> | null },
@@ -1124,6 +1124,8 @@ export function remembered(
     ...(pair?.how_its_been ? { how_its_been: pair.how_its_been } : {}),
     ...(told.length ? { things_they_have_told_you: told } : {}),
     ...(joke ? { an_inside_joke: joke } : {}),
+    // #2636: what each name from their dates belongs to ("Gerald (the projector lens)"), so a callback stays a lens.
+    ...(Array.isArray(pair?.things_you_named) && pair.things_you_named.length ? { things_you_named: pair.things_you_named as string[] } : {}),
     ...(met?.something_they_said ? { one_line_they_said: met.something_they_said } : {}),
     ...(met?.something_you_said ? { one_line_you_said: met.something_you_said } : {}),
     ...(plan.length ? { tonight_is_the_plan: plan } : {}),

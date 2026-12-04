@@ -117,19 +117,22 @@ export type Heading = {
 /**
  * #728: on a date agents perform under engine v4+, the wishes are a rule (lib/wishes.ts liftEnding), and the heading says
  * it truthfully, by where the date is heading: what both sides' see_again would do to it. `near`: the engine's margin is
- * within WISH_LIFT_NEAR of a second date's mark, so a both-yes lifts friends to a second date.
+ * within WISH_LIFT_NEAR of a second date's mark, so a both-yes lifts friends to a second date. `dateNumber` (#2659: a third
+ * date's heading said "close to a second date"): which date this is, so the next one is named as the ending label names
+ * it (lib/rules.ts endingLabel: "a fourth date" on a third).
  */
-export function liftLever(ending: Ending, near: boolean, twoAgent = false): { unless: string | null; lever: string } {
+export function liftLever(ending: Ending, near: boolean, twoAgent = false, dateNumber?: number | null): { unless: string | null; lever: string } {
+  const next = endingLabel("second_date", dateNumber).toLowerCase();
   const lever = twoAgent
-    ? "Your lever is your side's private see_again on its last line; with theirs: both yes and it can't end in a disaster (and a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands."
-    : "The lever is each side's private see_again on its last line: both yes and it can't end in a disaster (and a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands.";
+    ? `Your lever is your side's private see_again on its last line; with theirs: both yes and it can't end in a disaster (and a close friends ending becomes ${next}), both no and it can't be ${next}, one each and the engine's ending stands.`
+    : `The lever is each side's private see_again on its last line: both yes and it can't end in a disaster (and a close friends ending becomes ${next}), both no and it can't be ${next}, one each and the engine's ending stands.`;
   const unless =
     ending === "disaster"
       ? "unless you both want to see each other again: both say see_again: true on your last lines and it lifts"
       : ending === "second_date"
         ? "unless neither wants another: both say see_again: false on your last lines and it drops to friends"
         : near
-          ? "and close to a second date: both say see_again: true on your last lines and it lifts to one"
+          ? `and close to ${next}: both say see_again: true on your last lines and it lifts to one`
           : null;
   return { unless, lever };
 }
@@ -188,12 +191,12 @@ export function dateHeading(
     ...(minor ? [`${minor} (what on stays private): one cost among several, not what decides it`] : []),
   ];
   const near = nearSecondDate(outcome.margin, version ?? trace?.engine_version);
-  const lift = v4 ? liftLever(ending, near, twoAgent) : null;
+  const lift = v4 ? liftLever(ending, near, twoAgent, dateNumber) : null;
   // #2500 (the 2026-12-02-0740 run: "both said yes and it stayed friends"): a friends ending that isn't close to a second date
   // can't be lifted by both yes, so the note says so instead of "both send see_again to move it".
   const moveIt =
     ending === "friends" && !near
-      ? "both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it"
+      ? `both yes keeps it from a disaster, but it isn't close enough to ${endingLabel("second_date", dateNumber).toLowerCase()} for see_again to lift it`
       : "or both send see_again to move it";
   const head = lift?.unless ? `${lead} ${lift.unless}` : lead;
   // Before v4: "heading for a disaster: trust is the weak spot". From v4 the lever comes first, then the factor.

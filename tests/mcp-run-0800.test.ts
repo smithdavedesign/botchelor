@@ -89,7 +89,9 @@ describe("1. the see_again lever, where it matters", () => {
     const started = (await call("start_own_date", { character_id: own.a, partner_id: own.b }, own.ctx)).structuredContent;
     expect(started.ending_note.startsWith(OWN_ENDING_NOTE)).toBe(true);
     expect(OWN_ENDING_NOTE).toBe(
-      "How it ends: set now, at booking (who it's with and the sheets), never by what the lines say. Your one lever: see_again: true or false (private) with your character's last line (its step says when; that line's output is an object, {dialogue, see_again}). Both true and it can't end in a disaster (a close friends ending becomes a second date); both false and it can't be a second date; one each, the engine's ending stands.",
+      "How it ends: set now, at booking (who it's with and the sheets), never by what the lines say. Your one lever: see_again: true or false (private) with your character's last line (its step says when; that line's output is an object, {dialogue, see_again}). Both true and it can't end in a disaster (a close friends ending becomes a second date); both false and it can't be a second date; one each, the engine's ending stands. " +
+        // #2574: and the marks, before the first line.
+        "The ending reads the date's weighted score against an ordinary date (0): below +11.0 is a disaster, +11.0 friends, +16.0 a second date.",
     );
     const keys = Object.keys(started);
     expect(keys.indexOf("ending_note")).toBeLessThan(keys.indexOf("step"));
@@ -516,7 +518,8 @@ describe("5. waits that say why (#619's comment)", () => {
     const booked = (await call("go_on_date", { character_id: A.id, partner_id: HOUSE.id }, A.ctx)).structuredContent;
     const r = (await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 1 }, A.ctx)).structuredContent;
     expect(Object.keys(r).slice(0, 2)).toEqual(["wait_note", "call_again_at"]);
-    expect(r.wait_note).toMatch(/^This call waited 1 s, not the whole time: the first date airs in about \d+ min \(at (\S+)\), past this call's 1 s \(a wait returns about 3 s before its cap\)\. Call again from (\S+), when one 30-second wait covers it \(next_calls has the call\)\./);
+    // #2579: the time left is counted from the end of the call, never set beside the cap; "call again at" names call_again_at.
+    expect(r.wait_note).toMatch(/^This call waited 1 s, not the whole time: the first date airs about \d+ min after it ended \(at (\S+)\), further than one wait reaches \(a 1-second wait returns about 3 s early; one of 30 s covers an airing about 25 s off\)\. Call again at (\S+) \(call_again_at\), when one 30-second wait covers it \(next_calls has the call\)\./);
     // #1057: one 30-second wait (it was 50); #2505: which really reaches about 25 s ahead (it returns 3 s early, and a call takes a moment).
     expect(Date.parse(r.call_again_at)).toBe(Date.parse(r.second_date.airs_at) - 25_000);
     expect(r.next_calls[0]).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true } });

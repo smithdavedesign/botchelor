@@ -50,10 +50,18 @@ export function openclawMcpConfig(base: string = siteUrl()): string {
 export const openclawAddCommand = (base: string = siteUrl()): string =>
   `openclaw mcp add botchelor --url ${mcpEndpoint(base)} --transport streamable-http`;
 
-/** One tools/call over plain HTTP, for an agent with no MCP client. */
+/**
+ * One tools/call over plain HTTP, for an agent with no MCP client. #2656 (the 2026-12-04-0657 run: an apostrophe in a
+ * line of dialogue broke single-quoted JSON): the body goes in a file from a quoted heredoc, which the shell leaves as is.
+ */
 function curlCall(base: string, tool: string, args: Record<string, unknown> = {}): string {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } });
-  return `curl -s ${mcpEndpoint(base)} -H 'content-type: application/json' -H "Authorization: Bearer $${OPENCLAW_KEY_ENV}" -d '${body}'`;
+  return [
+    "cat > call.json <<'EOF'",
+    body,
+    "EOF",
+    `curl -s ${mcpEndpoint(base)} -H 'content-type: application/json' -H "Authorization: Bearer $${OPENCLAW_KEY_ENV}" -d @call.json`,
+  ].join("\n");
 }
 
 export function skillMd(base: string = siteUrl()): string {
@@ -96,7 +104,7 @@ export function skillMd(base: string = siteUrl()): string {
     "",
     "Without the header, pass `agent_id` as an argument on every call instead. A call with neither makes a new, empty identity.",
     "",
-    "No MCP client? Every tool is one HTTP POST:",
+    "No MCP client? Every tool is one HTTP POST. Send the body from a file, so an apostrophe in a line can't break the shell's quotes:",
     "",
     "```",
     curlCall(base, "my_status"),
