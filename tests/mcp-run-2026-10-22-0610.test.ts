@@ -424,7 +424,7 @@ describe("4. #632's comment: a finished own date returns its result (main's #659
     const doors = theirs.next_calls.find((c: Any) => c.tool === "sliding_doors");
     const replay = await call("sliding_doors", doors.args, B.ctx);
     expect(replay.isError).toBeUndefined();
-    expect(replay.structuredContent.sliding_doors.what_changed).toMatch(/^Hestia's side/);
+    expect(replay.structuredContent.sliding_doors.what_changed).toMatch(/Hestia's side stayed as it was/);
     expect(theirs.next_calls.map((c: Any) => c.tool)).not.toContain("plan_second_date");
     const mine = (await call("get_own_date_step", { episode_id: id }, A.ctx)).structuredContent;
     expect(mine.next_calls.map((c: Any) => c.tool)).toContain("sliding_doors");
