@@ -64,6 +64,8 @@ import { bookingAsk, roleplayForBooking, type BookingRoleplay } from "./date-rol
 import { fillPremise, rolesLine } from "./roleplays";
 import type { RejectReason } from "./safety";
 import { narrateEpisode } from "./showrunner";
+import { checkEnding } from "./house-scenes";
+import { soft } from "./soft";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { loadChain } from "./text-chain";
@@ -1601,15 +1603,23 @@ async function finishOnShowModel(
   transcript: Turn[],
   finishedBy: string,
 ): Promise<boolean> {
-  let draft;
-  try {
-    // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
-    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
+  // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
+  const narrate = () =>
+    narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
       transcript,
       plan: null,
     });
+  let draft;
+  try {
+    draft = await narrate();
   } catch {
     return false;
+  }
+  // #2593: a finale that says the opposite of the ending ("Both would like another date" on a Just friends date) gets
+  // one more try, then a plain finale for the ending.
+  if (endingRefusal(draft.finale, decided.ending)) {
+    const again = await narrate().catch(soft("two-agent recap retry", null));
+    draft = again && !endingRefusal(again.finale, decided.ending) ? again : { ...draft, finale: plainFinale(decided.ending, [row.a_name, row.b_name]) };
   }
   const saved = await db.query(
     `update episodes
@@ -2316,6 +2326,9 @@ export async function submitOwnDateStep(
     // and no weekday or clock time on the plan in the finale.
     if (isLogistics(parsed.episode.best_line)) return refuse(RECAP_REJECTIONS.scheduling_best_line);
     if (isLogistics(parsed.episode.finale)) return refuse(RECAP_REJECTIONS.scheduled_plan);
+    // #2593: the finale lands on the date's own ending, never the opposite one.
+    const against = endingRefusal(parsed.episode.finale, decided.ending, built.input.date_number);
+    if (against) return refuse(against);
     if (opts.checkOnly) return { ok: true, step: current, checked: true };
     const draft = anchorBestLine(parsed.episode, transcript);
     const saved = await db.query(
@@ -2812,6 +2825,27 @@ export function degenerate(text: string): boolean {
     grams.set(g, (grams.get(g) ?? 0) + 1);
   }
   return Math.max(...grams.values()) >= 3;
+}
+
+/**
+ * #2593 (the 2026-12-03-2325 run: "the finale said 'Both would like another date' while … the ending stayed friends"):
+ * why a recap's finale can't stand against the date's ending (lib/house-scenes.ts checkEnding), naming the ending, or
+ * null when it agrees.
+ */
+export function endingRefusal(finale: string, ending: Ending, dateNumber?: number | null): string | null {
+  if (checkEnding(finale, { ending }) !== "contradicts") return null;
+  const label = endingLabel(ending, dateNumber);
+  if (ending === "second_date") return `The finale ends it (just friends, or badly), but this date ends as ${label}: land the finale there, with both of them wanting to see each other again.`;
+  const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
+  return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
+}
+
+/** #2593: a finale in plain words for the ending, for a show recap that twice said the opposite (checkEnding agrees with each). */
+export function plainFinale(ending: Ending, names: readonly [string, string]): string {
+  const [a, b] = names.map(shortName);
+  if (ending === "second_date") return `${a} and ${b} say goodnight wanting to see each other again.`;
+  if (ending === "friends") return `${a} and ${b} part warmly, as friends, and leave it there.`;
+  return `${a} and ${b} go their separate ways, and the night is over.`;
 }
 
 const RECAP_REJECTIONS: Record<string, string> = {

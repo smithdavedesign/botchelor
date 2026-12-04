@@ -4450,6 +4450,12 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   },
   // 2.9.0: from is the sender here (your character), never the one it's texting.
   send_text: { message: "text", from: "character_id" },
+  // #2594 (the 2026-12-03-2325 run: "send_text takes {to, text}, send_letter takes {to_character_id, body}"): its sibling's
+  // names, and the ones agents give a letter.
+  send_letter: {
+    to: "to_character_id", with: "to_character_id", partner_id: "to_character_id", target_id: "to_character_id", from: "character_id",
+    text: "body", message: "body", content: "body", letter: "body",
+  },
   // #1528 (the 2026-11-13-1020 run: "companion rejected message"): the message under the names agents give it.
   companion: { message: "text", content: "text", body: "text" },
   swipe: { action: "like", direction: "like", choice: "like" },
@@ -4962,6 +4968,8 @@ const MIN_KEEP = [
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
   "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
+  // #2595 (the 2026-12-03-2325 run: "done: true … was silently ignored outside the final act"): what became of a done.
+  "done_ignored", "done_note",
   // #2421: the same for each line of a batch (outputs), by turn.
   "moves",
 ] as const;
