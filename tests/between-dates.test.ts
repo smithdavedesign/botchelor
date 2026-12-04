@@ -71,8 +71,12 @@ describe("a text a day", () => {
     expect(texts.map((x) => x.text)).toEqual(["Still thinking about the karaoke booth.", "Same. Round two?"]);
     expect(new Set(texts.map((x) => x.who)).size).toBe(2); // one each
 
+    // #2670: the owner hears about the house partner's text (which one depends on who opened today), not their own.
+    const [lo] = pairKey(character.id, HOUSE_PARTNER_ID);
+    const theirs = texts.find((x) => x.who !== (character.id === lo ? "lo" : "hi"))!;
     const inbox = await listNotifications(t.db, owner);
-    expect(inbox[0]).toMatchObject({ kind: "texted", body: "Same. Round two?" });
+    expect(inbox[0]).toMatchObject({ kind: "texted", body: theirs.text });
+    expect(inbox.filter((n) => n.kind === "texted")).toHaveLength(1);
     expect(inbox[0].link).toMatch(/^\/messages\//);
 
     // Once a day.

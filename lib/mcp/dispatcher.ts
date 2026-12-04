@@ -5187,7 +5187,7 @@ export function doneCalls(step: OwnDateStep, id: string): NextCall[] {
       : []),
     ...(secondDate && saidNo && mineId
       ? [
-          nextCall("swipe_deck", { character_id: mineId }, `${yours[0].character.split(" ")[0]} said no (see_again: false), so no second date is offered here: someone new to meet.`),
+          nextCall("swipe_deck", { character_id: mineId }, `${shortName(yours[0].character)} said no (see_again: false), so no second date is offered here: someone new to meet.`),
           nextCall("my_matches", { character_id: mineId }, "Matches you can start another date with."),
         ]
       : []),

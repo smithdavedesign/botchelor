@@ -301,7 +301,8 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
  * "Clipped" voices, both a "1974" detail, one restoring pinball machines and one appraising harpsichords): the small tells
  * a model repeats when it makes the same character twice, which the story-term overlap misses when the nouns differ. Any
  * PROFILE_TWIN_SIGNALS of them: the same multi-word trait, the same first word of the voice, the same year, the same age
- * (#2603: a strong shared phrase counts two, profileTwin).
+ * (#2603: a strong shared phrase counts two, profileTwin). #2671: a multi-word trait in the other's own words, and the
+ * same counted detail ("eleven brass gauges"); an age and pronouns given as fields are never a tell.
  */
 const PROFILE_TWIN_SIGNALS = 3;
 const sheetText = (x: SheetDraft): string => {
@@ -486,14 +487,14 @@ function countedDetails(x: SheetDraft): { count: string; words: string[]; stems:
  * the same count and two of the words after it, the odd specific detail a model repeats when it makes one character
  * twice. Named as the first sheet wrote it; null when none.
  */
-function sharedCountedDetail(a: SheetDraft, b: SheetDraft): string | null {
+function sharedCountedDetail(a: SheetDraft, b: SheetDraft): { count: string; phrase: string } | null {
   const theirs = countedDetails(b);
   if (!theirs.length) return null;
   for (const mine of countedDetails(a)) {
     for (const other of theirs) {
       if (other.count !== mine.count) continue;
       const shared = mine.words.filter((w) => other.stems.has(stem(w)));
-      if (new Set(shared.map(stem)).size >= 2) return [mine.count, ...shared].join(" ");
+      if (new Set(shared.map(stem)).size >= 2) return { count: mine.count, phrase: [mine.count, ...shared].join(" ") };
     }
   }
   return null;
@@ -518,7 +519,7 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
   if (phrase3) out.push(`"${phrase3.phrase}"`);
   // #2671: a counted detail the shared phrase doesn't already name.
   const detail = sharedCountedDetail(a, b);
-  if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.split(" ")[0]} `))) out.push(`"${detail}"`);
+  if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.count} `))) out.push(`"${detail.phrase}"`);
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);
