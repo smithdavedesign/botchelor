@@ -475,7 +475,7 @@ describe("endings that read against the dialogue", () => {
   it("the quickstart and start_own_date's first reply say how an ending is made", async () => {
     // 2.9.0 (the 2026-10-22-0610 run): from the sheets and the date's setup, with the levers that move it (tests/mcp-run-2026-10-22-0610.test.ts).
     // 2.10.0 (the 2026-10-22-0800 run): the one lever a performer has, see_again, said plainly (tests/mcp-run-0800.test.ts).
-    expect(ENDING_RULE).toMatch(/^set when a date is booked \(who it's with, the sheets, go_on_date's settings\), never by what the lines say; .*see_again/);
+    expect(ENDING_RULE).toMatch(/^set when a date is booked \(who it's with, the sheets, go_on_date's settings\), never by what the lines say \(they color the episode, not the ending\); .*see_again/);
     expect((await connect()).init.instructions).toContain(`Endings: ${ENDING_RULE}.`);
     scriptOutcome({ ending: "friends" });
     const ctx = await connect();

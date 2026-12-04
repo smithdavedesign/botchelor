@@ -40,6 +40,7 @@ import { airWindowMinutes } from "./air";
 import { characterGiftsOn } from "./gift-catalog";
 import { datePhotoPath } from "./companion-shared";
 import { datePhotoAlt, datePhotoInChain, datePhotoLine, photoSender } from "./date-photo";
+import { withoutOoc } from "./ooc";
 import type { ToneSheet } from "./sheet-tone";
 import { CHAIN_PAGE, decisionShownAt, isText, type ChainItem, type ChainPage, type ChainText, type GiftReaction } from "./text-chain-shared";
 import { venueName, type PlaceId } from "./venues";
@@ -371,7 +372,8 @@ export type PromptTexts = { texts: PromptText[]; earlier: number };
  * characters the newest that fit, with how many earlier ones were left out.
  */
 export function promptTexts(items: ChainItem[], self: End, budget = dateTextsBudget(), perText = PROMPT_TEXT_MAX): PromptTexts {
-  const all = items.filter(isText);
+  // #2570: the agents' out-of-character notes to each other stay out of the show's prompts.
+  const all = items.filter(isText).map((t) => ({ ...t, text: withoutOoc(t.text) })).filter((t) => t.text);
   const kept: PromptText[] = [];
   let used = 0;
   for (let i = all.length - 1; i >= 0; i--) {

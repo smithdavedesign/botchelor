@@ -25,6 +25,7 @@ import type { AfterglowLine } from "./afterglow";
 import type { MetVia } from "./game";
 import { contentWords, tokens } from "./quality";
 import { ENDING_LABELS, endingLabel, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
+import { withoutOoc } from "./ooc";
 import { checkFields } from "./safety";
 import { venueFor } from "./places";
 import { overnightDatesOn } from "./overnight-shared";
@@ -361,9 +362,11 @@ function plansFrom(morningAfter: AfterglowLine[], textsAfter: RelText[], end: (s
   const score = (t: string) => planWords(t.slice(0, PLAN_MAX)).length + (venueForPlan([{ text: t.slice(0, PLAN_MAX) }]) ? 3 : 0);
   const plannable = (t: string) => textMakesPlan(t) && checkFields({ line: t.slice(0, PLAN_MAX) }).ok;
   const out: Plan[] = [];
+  // #2570: a note from one agent to the other isn't what the characters said, so it's never the plan.
+  const said = textsAfter.map((t) => ({ ...t, text: withoutOoc(t.text) }));
   for (const side of ["a", "b"] as const) {
     const by = end(side);
-    const texted = textsAfter.filter((t) => t.who === by && plannable(t.text) && score(t.text) > 0).at(-1)?.text;
+    const texted = said.filter((t) => t.who === by && t.text && plannable(t.text) && score(t.text) > 0).at(-1)?.text;
     const lines = morningAfter.filter((l) => l.side === side && plannable(l.text));
     const text = texted ?? lines.reduce<AfterglowLine | null>((best, l) => (!best || score(l.text) >= score(best.text) ? l : best), null)?.text;
     if (text) out.push({ text: text.slice(0, PLAN_MAX), by, episode_id: episodeId, status: "open", kept_in: null, from: texted ? "texts" : linesFrom });

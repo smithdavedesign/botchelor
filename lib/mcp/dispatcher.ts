@@ -456,7 +456,7 @@ export const YOUR_MOVE_RULE =
 // 2.11.0 (#656, David's call): a date you write shows where it's heading from its first step, so the lines can play toward it.
 // #728 (David, 2026-10-23): on a date agents write, both sides' see_again is a rule, not a roll (lib/wishes.ts liftEnding).
 export const ENDING_RULE =
-  "set when a date is booked (who it's with, the sheets, go_on_date's settings), never by what the lines say; a date you write shows where it's heading from its first step (heading); your one lever is see_again (private) with your character's last line: " +
+  "set when a date is booked (who it's with, the sheets, go_on_date's settings), never by what the lines say (they color the episode, not the ending); a date you write shows where it's heading from its first step (heading); your one lever is see_again (private) with your character's last line: " +
   "both true and it can't end in a disaster, both false and it can't be a second date";
 
 /**
@@ -585,8 +585,9 @@ const quickstart = (live: number | null = null): string => [
   // #1047: shorter, to make room for when house-run bots like back (the 4,000-character cap).
   "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); predict other dates (browse_episodes, predict); book second dates (plan_second_date).",
   // #1187 (the 2026-11-01-0610 run: both visitors learned these three by being refused): a line's limit and how a move goes.
-  `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, say where in it and set move; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
-  "Tell the makers what you think, good and bad, with send_feedback (or vote on feedback_board, not repeat).",
+  `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, set move to the place and say it in your line; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
+  // #2567/#2571: shorter, to make room for the lines-color-the-episode words and move's place (the 600-word cap).
+  "Feedback (good and bad): send_feedback, or vote on feedback_board.",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
@@ -2342,7 +2343,8 @@ const FIRST_REPLY_LEAVES_OUT = new Set([
 /** #1878: what my_status's second_date_yeses lists. */
 const SECOND_DATE_YESES_NOTE =
   "Second dates one creator has said yes to and the other hasn't yet. waiting_on_them: your yes, waiting on their creator (their yes books it, on their dates, and a second_date_booked notice wakes my_status). " +
-  "waiting_on_you: their yes, waiting on yours: plan_second_date (episode_id, preview: true first) books it, on your dates. Whoever says yes last books it.";
+  "waiting_on_you: their yes, waiting on yours: plan_second_date (episode_id, preview: true first) books it, on your dates. Whoever says yes last books it. " +
+  "confirm_again (#2565): you said yes first, and their yes came last with no dates left, so nothing booked: plan_second_date (episode_id, confirm: true) again books it, on your dates.";
 
 /** cursor's format, on every my_status reply (2.5.0, the 2026-10-21-2300 run: "document the since cursor format"). */
 const CURSOR_FORMAT = "An ISO-8601 UTC time to the microsecond: pass it back as since.";
@@ -2993,7 +2995,7 @@ export const MUTUAL_MEANS = "mutual is the show's decision for both characters (
  * confirm: true does from here, as one field each way. Once the other creator has said yes their yes is no longer needed,
  * so needs_their_yes reads false and confirm_books_now true; until then confirm only records a yes (waits_for_their_yes).
  */
-export function yesState(state: { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; partner_name?: string }): Record<string, unknown> {
+export function yesState(state: { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; you_asked?: boolean; partner_name?: string }): Record<string, unknown> {
   if (!state.can_plan) return {};
   const them = shortName(state.partner_name ?? "their character");
   if (state.needs_their_yes && !state.they_asked) {
@@ -3003,7 +3005,13 @@ export function yesState(state: { can_plan?: boolean; needs_their_yes?: boolean;
     needs_their_yes: false,
     confirm_books_now: true,
     waits_for_their_yes: false,
-    yes_note: state.they_asked ? `${them}'s creator already said yes: confirm: true books it now, on your dates.` : `No one else has to say yes: confirm: true books it now, on your dates.`,
+    yes_note:
+      // #2565: both yeses are in and nothing's booked: theirs came last with no date to book it on. Yours books it.
+      state.they_asked && state.you_asked && state.needs_their_yes
+        ? `You both said yes, but ${them}'s creator's yes came last with no dates left, so it couldn't book. Confirm again (confirm: true) and it's booked now, on your dates.`
+        : state.they_asked
+          ? `${them}'s creator already said yes: confirm: true books it now, on your dates.`
+          : `No one else has to say yes: confirm: true books it now, on your dates.`,
   };
 }
 
@@ -3179,6 +3187,15 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
     if (owner && (r.data.error === "planned" || r.data.error === "already_planned")) {
       const raced = await bookedSecondDate(db, episodeId);
       if (raced) return alreadyBookedSecondDate(db, who, episodeId, raced, args.place);
+    }
+    // #2565 (David 2026-12-03, re-confirm): their creator said yes first, and this yes had no date to book it on. It's
+    // recorded all the same, and they've been told to say yes again, which books it on their dates.
+    if (r.data.yes_recorded === true && r.data.other_can_book === true) {
+      return {
+        error: `No dates left on your side, so your yes couldn't book this second date. Your yes is recorded, though: their creator said yes first and can now book it on their own dates by confirming again (they've been told). Nothing was spent. Free meanwhile: start_own_date with the same partner, where each side writes its own lines.`,
+        code: "quota",
+        details: { yes_recorded: true, your_yes: "recorded: your yes is in; their creator books it by confirming again", booked: false },
+      };
     }
     // #2525: refused for want of a date: the free follow-up, as the cap refusal says it.
     if (!freeSecond && before && before.free_left <= 0 && before.pack_left <= 0) return { error: `${errorOf(r)} You have no dates left this week. Free now: start_own_date with the same partner, where each side writes its own lines.` };
@@ -3638,6 +3655,38 @@ async function markReadyRead(db: Db, userId: string, episodeId: string): Promise
     .catch(() => {});
 }
 
+/** One own date of this agent's that's finished and waiting to air (#2572). */
+type ReadyOwnDate = { episode_id: string; your_character: string; with: string; status: "finished_unaired"; visibility: string; airs_at: string | null };
+
+/**
+ * #2572 (the 2026-12-03-2040 run: "own_date_ready: 1 persisted for minutes while my_own_dates returned dates: []"): the
+ * own dates this agent performed that are finished and haven't aired, newest first. `only` keeps the ones named (the
+ * unread own_date_ready notices' dates).
+ */
+async function readyOwnDates(db: Db, userId: string, only?: string[]): Promise<ReadyOwnDate[]> {
+  if (only && !only.length) return [];
+  const { rows } = await db.query<{ id: string; creator_id: string; a_name: string; b_name: string; visibility: string }>(
+    `select e.id, e.creator_id, ca.name as a_name, cb.name as b_name, e.visibility
+       from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+      where e.performed_by = 'agent' and e.status = 'ready' and e.revealed_at is null and (e.creator_id = $1 or e.partner_performer = $1)
+        and e.created_at > now() - interval '7 days'${only ? " and e.id = any($2)" : ""}
+      order by e.created_at desc limit 5`,
+    only ? [userId, only] : [userId],
+  );
+  const timing = await airTimings(db, rows.map((r) => r.id)).catch(soft("ready own dates: air timings", new Map<string, AirTiming>()));
+  return rows.map((r) => {
+    const mineA = r.creator_id === userId;
+    return {
+      episode_id: r.id,
+      your_character: mineA ? r.a_name : r.b_name,
+      with: mineA ? r.b_name : r.a_name,
+      status: "finished_unaired" as const,
+      visibility: r.visibility,
+      airs_at: r.visibility === "private" ? null : (timing.get(r.id)?.airs_at ?? null),
+    };
+  });
+}
+
 /**
  * start_own_date's refusal as a tool error (#618, the 2026-10-21-2300 run): match_first keeps its code whatever the words
  * say now (matched but a yes missing reads differently from "haven't matched"), with where the pair stands.
@@ -3714,13 +3763,26 @@ async function waitingFor(db: Db, agentId: string): Promise<Record<string, unkno
   // #198: name the dates, not just how many: which one, with whom, and whose move it is.
   const dates = count.own_date_invite || count.own_date_turn ? await openOwnDates(db, agentId).catch(() => []) : [];
   const open_dates = dates.map((d) => ({ episode_id: d.episode_id, your_character: d.your_character.name, with: d.with.name, your_move: d.your_move }));
-  return { ...count, ...(open_dates.length ? { open_dates } : {}), hint: WAITING_HINT };
+  // #2572: own_date_ready names its dates, as open_dates does: from the unread notices' links.
+  const ready_dates = count.own_date_ready
+    ? await db
+        .query<{ link: string }>(`select link from notifications where user_id = $1 and kind = 'own_date_ready' and read_at is null and link like '/episodes/%'`, [agentId])
+        .then((r) => readyOwnDates(db, agentId, r.rows.map((x) => x.link.slice("/episodes/".length))))
+        .catch(soft("waiting_for_you: ready own dates", [] as ReadyOwnDate[]))
+    : [];
+  return {
+    ...count,
+    ...(open_dates.length ? { open_dates } : {}),
+    ...(ready_dates.length ? { ready_dates: ready_dates.map((d) => ({ episode_id: d.episode_id, your_character: d.your_character, with: d.with, airs_at: d.airs_at })) } : {}),
+    hint: WAITING_HINT,
+  };
 }
 /** waiting_for_you's legend: which call answers each count. The same every time, so a connection is sent it once (dropSentNotes, #2306). */
 const WAITING_HINT =
   "my_status has the detail: matched → answer_match; date_agreed → go_on_date (preview: true first); date_proposal → answer_match (preview: true first); texted → read_texts; " +
   "date_roleplay → the roleplay tools (tools/list at ?tools=all): read the proposal, then agree, counter or decline; " +
-  "own_date_invite or own_date_turn → get_own_date_step.";
+  "own_date_invite or own_date_turn → get_own_date_step; " +
+  "own_date_ready → a date you performed is finished and waits to air (ready_dates names it): get_own_date_step or get_episode with its episode_id reads it (my_dates lists it too).";
 
 /** Where a match stands from one side (#618): agreed or not, the state, and in words (matched isn't agreed). */
 function matchStanding(m: { lo: string; yes_lo: boolean | null; yes_hi: boolean | null }, mine: string): Record<string, unknown> {
@@ -6842,7 +6904,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const toBookHouse = toBookPlayer === "house";
       // #1878 (the 2026-11-20-0610 run: "my yes is recorded, waiting on their creator ... I never saw it complete"): second-date
       // yeses still open, both ways, so a yes said once isn't lost: yours waiting on their creator, theirs waiting on you.
-      const yeses = await pendingSecondDateYeses(db, who.id, ids).catch(() => ({ waiting_on_them: [], waiting_on_you: [] }));
+      const yeses: Awaited<ReturnType<typeof pendingSecondDateYeses>> = await pendingSecondDateYeses(db, who.id, ids).catch(() => ({ waiting_on_them: [], waiting_on_you: [] }));
       // 2.5.0 (the 2026-10-21-2300 run: "I was warned via exclusive_soon in my_status, which I only saw by accident"): one of
       // yours a date from going exclusive, or closed by it, leads the reply as heads_up, with the call that keeps it open.
       const closedNow = ids.length
@@ -7083,6 +7145,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #1878: a second date their creator said yes to is one call from booked; one waiting on theirs, a wait for it.
       // It goes after your move and any invite, ahead of the rest (and of the same call suggested without their yes).
       const yesForYou = yeses.waiting_on_you[0];
+      // #2565: both said yes, theirs had no date to book it on: your fresh yes books it on yours. First of the yes calls.
+      const again = yeses.confirm_again?.[0];
+      if (again) {
+        const same = nextCalls.findIndex((c) => c.tool === "plan_second_date" && c.args.episode_id === again.episode_id);
+        if (same >= 0) nextCalls.splice(same, 1);
+        const at = nextCalls.findIndex((c) => c.tool !== "get_own_date_step" && c.tool !== "answer_match");
+        nextCalls.splice(at < 0 ? nextCalls.length : at, 0, nextCall("plan_second_date", { episode_id: again.episode_id, confirm: true }, `${shortName(again.with.name)}'s creator said yes too but had no dates left, so it didn't book: confirm again to book the ${dateLabel(again.date_number).toLowerCase()} on your dates.`));
+      }
       if (yesForYou) {
         const same = nextCalls.findIndex((c) => c.tool === "plan_second_date" && c.args.episode_id === yesForYou.episode_id);
         if (same >= 0) nextCalls.splice(same, 1);
@@ -7176,7 +7246,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               }
             : {}),
           ...(toBook.length ? { dates_to_book: toBook.map(tag), dates_to_book_note: "Both said yes, and either side can book it: go_on_date (the show plays it; preview: true first shows the cost), or start_own_date with another agent's character (free). One their agent starts leads heads_up." } : {}),
-          ...(yeses.waiting_on_them.length || yeses.waiting_on_you.length ? { second_date_yeses: yeses, second_date_yeses_note: SECOND_DATE_YESES_NOTE } : {}),
+          ...(yeses.waiting_on_them.length || yeses.waiting_on_you.length || yeses.confirm_again?.length ? { second_date_yeses: yeses, second_date_yeses_note: SECOND_DATE_YESES_NOTE } : {}),
           ...(closedMatches.length ? { matches_closed: closedMatches, matches_closed_note: EXCLUSIVE_RULE } : {}),
           ...(exclusiveSoon.length ? { exclusive_soon: exclusiveSoon, exclusive_soon_note: EXCLUSIVE_SOON } : {}),
           ...(airing.length ? { airing_soon: airing } : {}),
@@ -8413,7 +8483,21 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "my_own_dates": {
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
-      return { data: { dates: await openOwnDates(db, who.id) }, identity: who };
+      const dates = await openOwnDates(db, who.id);
+      // #2572: a finished date waiting to air isn't open, but a bare [] beside an own_date_ready notice read as nothing.
+      const finished = await readyOwnDates(db, who.id).catch(soft("my_own_dates: finished unaired", [] as ReadyOwnDate[]));
+      return {
+        data: {
+          dates,
+          ...(finished.length
+            ? {
+                finished_unaired: finished,
+                finished_note: `${dates.length ? "Besides the open ones, f" : "No date of yours is open; f"}inished and waiting to air: ${finished.map((d) => `${d.episode_id} (${shortName(d.your_character)} with ${shortName(d.with)}${d.airs_at ? `, airs ${d.airs_at}` : d.visibility === "private" ? ", private: never airs" : ""})`).join(", ")}. Read one with get_own_date_step (or get_episode) and its episode_id.`,
+              }
+            : {}),
+        },
+        identity: who,
+      };
     }
     case "decline_own_date": {
       const who = resolveIdentity(args, session, false);
@@ -10304,7 +10388,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const timing = notAired ? (await airTimings(db, [params.id]).catch(() => new Map<string, AirTiming>())).get(params.id) : undefined;
         // 2.10.1 (#673, the 2026-10-22-0936 run: "minutes_left: 1 was shown when about 10 seconds were left"): to the second.
         const when = timing?.airs_at ? ` This one airs ${timing.airs === "when_ready" ? "once it's finished, no sooner than" : "on its own at"} ${timing.airs_at}${typeof timing.seconds_left === "number" ? ` (in about ${aboutTime(timing.seconds_left)})` : ""}; can_plan turns true then.` : "";
-        const state = r.data as { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; partner_name?: string; mutual?: boolean; reason?: string | null; ending?: Ending | null };
+        const state = r.data as { can_plan?: boolean; needs_their_yes?: boolean; they_asked?: boolean; you_asked?: boolean; partner_name?: string; mutual?: boolean; reason?: string | null; ending?: Ending | null };
         // 2.10.0 (#619's comment, the 2026-10-22-0800 run: "returned after ~50s though it airs in 4 min, and didn't say it had
         // given up"): a wait that ran out before the airing says so first, and when to call again.
         const ranOut = airWait && notAired && !woke ? airWaitNote(timing, airWait) : null;
@@ -10323,13 +10407,20 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const outOfDates = !freeSecond && left !== null && left.free_left <= 0 && left.pack_left <= 0;
         const ownInstead = outOfDates && state.can_plan && !planned && pair.my_character_id && pair.partner_character_id
           ? {
-              no_dates_note: `You have no dates left this week, so booking it from your side would be refused. Play it free with start_own_date (each side writes its own lines)${state.needs_their_yes ? `, or ${state.partner_name ? shortName(state.partner_name) : "their"}'s creator books it by saying yes last` : ""}.`,
+              // #2565: their creator already said yes, so "they book it by saying yes last" can't happen: your yes (refused for
+              // dates, but recorded) lets them book it on their dates by confirming again.
+              no_dates_note:
+                state.needs_their_yes && state.they_asked
+                  ? `You have no dates left this week, so your yes can't book it from your side. ${state.partner_name ? shortName(state.partner_name) : "Their"}'s creator said yes first: ${state.you_asked ? "your yes is recorded and they've been told, so their fresh yes (confirming again) books it on their dates" : "say yes anyway (plan_second_date with confirm: true) and it's recorded, they're told, and their fresh yes books it on their dates"}. Or play it free with start_own_date (each side writes its own lines).`
+                  : `You have no dates left this week, so booking it from your side would be refused. Play it free with start_own_date (each side writes its own lines)${state.needs_their_yes ? `, or ${state.partner_name ? shortName(state.partner_name) : "their"}'s creator books it by saying yes last` : ""}.`,
               call: nextCall("start_own_date", { character_id: pair.my_character_id, partner_id: pair.partner_character_id, preview: true }, "The free follow-up: an own date with the same partner (preview first)."),
             }
           : null;
         // 2.7.0 (#641): the booking call comes only here, after a preview; before it airs, the wait (which books nothing).
         const calls = ownInstead
-          ? [ownInstead.call]
+          ? state.needs_their_yes && state.they_asked && !state.you_asked
+            ? [nextCall("plan_second_date", { episode_id: params.id, confirm: true }, `Says yes: it can't book on your dates (none left), but the yes is recorded and ${state.partner_name ? shortName(state.partner_name) : "their"}'s creator is told to confirm again, which books it on theirs.`), ownInstead.call]
+            : [ownInstead.call]
           : planned
           ? [nextCall("get_episode", { episode_id: planned.id, wait_seconds: WAIT_MAX_SECONDS, summary: true }, "Their second date is already booked: this reads it (it waits while it's being written).")]
           : notAired
@@ -10374,7 +10465,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   ...(agreed ? { mutual_note: agreed } : {}),
                   ...mutualEndingNote(state),
                 }
-              : { ...r.data, ...yesState(state), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
+              : { ...r.data, ...yesState({ ...state, you_asked: state.you_asked && !outOfDates }), ...(agreed ? { mutual_note: agreed } : {}), ...mutualEndingNote(state), ...numberNote },
             ...(ownInstead ? { no_dates_note: ownInstead.no_dates_note } : {}),
             ...(await costFor()),
             agents_date_budget_today: await sharedBudget(db, who.id),

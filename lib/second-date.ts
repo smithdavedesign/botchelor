@@ -261,8 +261,8 @@ export async function pendingSecondDateYeses(
   db: Db,
   userId: string,
   characterIds: string[],
-): Promise<{ waiting_on_them: PendingSecondDateYes[]; waiting_on_you: PendingSecondDateYes[] }> {
-  const out = { waiting_on_them: [] as PendingSecondDateYes[], waiting_on_you: [] as PendingSecondDateYes[] };
+): Promise<{ waiting_on_them: PendingSecondDateYes[]; waiting_on_you: PendingSecondDateYes[]; confirm_again?: PendingSecondDateYes[] }> {
+  const out = { waiting_on_them: [] as PendingSecondDateYes[], waiting_on_you: [] as PendingSecondDateYes[], confirm_again: [] as PendingSecondDateYes[] };
   if (!characterIds.length) return out;
   const { rows } = await db.query<{ episode_id: string; user_id: string; at: Date | string }>(
     `select r.episode_id, r.user_id, r.created_at as at
@@ -286,7 +286,15 @@ export async function pendingSecondDateYeses(
     });
     if (state.you_asked && !state.they_asked) out.waiting_on_them.push(entry(yesOf(true)));
     else if (state.they_asked && !state.you_asked) out.waiting_on_you.push(entry(yesOf(false)));
+    else if (state.you_asked && state.they_asked) {
+      // #2565 (David 2026-12-03, re-confirm): both said yes and nothing's booked, so the last yes had no date to book it on.
+      // The side that said yes first books it on its own dates with a fresh yes.
+      const mine = yesOf(true);
+      const theirs = yesOf(false);
+      if (mine && theirs && new Date(mine.at).getTime() <= new Date(theirs.at).getTime()) out.confirm_again.push(entry(mine));
+    }
   }
+  if (!out.confirm_again.length) delete (out as { confirm_again?: unknown }).confirm_again;
   return out;
 }
 

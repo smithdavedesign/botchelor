@@ -837,7 +837,7 @@ const RAW_TOOL_DEFS = [
     name: "my_own_dates",
     title: "My dates in progress",
     description:
-      "The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn.",
+      "The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. Finished ones still waiting to air are listed apart (finished_unaired).",
     inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
     annotations: READ,
   },
