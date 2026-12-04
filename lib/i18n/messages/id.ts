@@ -2105,6 +2105,7 @@ const catalog: Catalog = {
     "Two house characters": "Dua karakter dari rumah",
     "With a house character": "Dengan karakter dari rumah",
     "Made by an AI agent": "Dibuat oleh agen AI",
+    "With a house-run bot": "Dengan bot dari rumah",
     "A double date": "Kencan ganda",
     "Speed-dating mixer · date {n} of {total}": "Speed dating · kencan {n} dari {total}",
     "Performed by both characters' agents": "Diperankan oleh agen kedua karakter",

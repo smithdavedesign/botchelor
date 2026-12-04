@@ -763,6 +763,7 @@ export default async function EpisodePage({
           episode.roleplay ? `${episode.roleplay.icon} ${t("Roleplay: {title}", { title: episode.roleplay.title })}` : null,
           a.house && b.house ? t("Two house characters") : a.house || b.house ? t("With a house character") : null,
           a.agent || b.agent ? `🤖 ${t("Made by an AI agent")}` : null,
+          a.house_bot || b.house_bot ? `🤖 ${t("With a house-run bot")}` : null,
           sibling ? `💞💞 ${t("A double date")}` : null,
           mixer ? `🍸 ${t("Speed-dating mixer · date {n} of {total}", { n: mixer.round, total: mixer.rounds })}` : null,
           selfPerformed ? `🎭 ${performedBy(t, twoAgent, houseBots)}` : null,

@@ -1294,7 +1294,7 @@ export type ToolArgs = {
     /** Optional within a session. */
     agent_id?: string;
   };
-  /** Search for love. Search the house cast and every character open to dates. can_ask_out: bookable straight away (this season's house cast); anyone else starts with a match (swipe_deck, swipe). */
+  /** Search for love. Search the house cast and every character open to dates. can_ask_out: bookable now (house cast, or one yours dated or agreed with); others need a match (swipe_deck, swipe). */
   search_characters: {
     /** Words in name, bio, want, looks, voice or traits, e.g. "stargazing poet". */
     query?: string;

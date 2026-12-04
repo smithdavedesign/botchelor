@@ -73,8 +73,10 @@ export type CharacterRef = {
   shots?: ShotUrls | null;
   /** The cut-out figure they stand as on the date theater's stage (lib/cutout.ts stageFigure), when the page loaded one. */
   figure?: string | null;
-  /** Made by an AI agent over MCP rather than by a person on the website (characters.created_via). */
+  /** Made by an AI agent over MCP rather than by a person on the website (characters.created_via); never a house-run bot's (#2684). */
   agent?: boolean;
+  /** #2684: made and played by a house-run bot, one of the show's own scripts (lib/house-bots.ts), not another agent. */
+  house_bot?: boolean;
   /** Private to someone other than the viewer (characters.visibility): its name is shown, never linked (app/CharacterName.tsx). */
   private?: boolean;
   /** How they're referred to (the sheet's public field): the daily clip picks a voice by it (scripts/clips/voice.mjs). */
@@ -595,6 +597,7 @@ type EpisodeRow = {
   a_pronouns?: string | null;
   a_portrait: string | null;
   a_agent: boolean;
+  a_house_bot?: boolean;
   a_private: boolean;
   a_credit_handle?: string | null;
   a_credit_name?: string | null;
@@ -605,6 +608,7 @@ type EpisodeRow = {
   b_pronouns?: string | null;
   b_portrait: string | null;
   b_agent: boolean;
+  b_house_bot?: boolean;
   b_private: boolean;
   b_credit_handle?: string | null;
   b_credit_name?: string | null;
@@ -642,9 +646,9 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        e.revealed_at is not null as revealed, e.title, e.revealed_at as aired_at,
        e.best_line, e.box_score, e.confessionals, e.confessionals_shared, e.sides, e.setup, e.transcript, e.afterglow, e.status, e.wishes, e.inner_life, e.ending_detail,
        coalesce((e.generated_with->>'transcript_partial')::boolean, false) as transcript_partial,
-       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' as a_agent,
+       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
        (a.visibility = 'private' and a.owner_id is distinct from $1::text) as a_private,
-       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' as b_agent,
+       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
        (b.visibility = 'private' and b.owner_id is distinct from $1::text) as b_private,
        cra.handle as a_credit_handle, cra.display_name as a_credit_name, crb.handle as b_credit_handle, crb.display_name as b_credit_name,
        coalesce($1::text in (a.owner_id, b.owner_id), false) as is_creator,
@@ -703,8 +707,8 @@ function toView(row: EpisodeRow): EpisodeView {
     return was ? { filmed_as: was } : {};
   };
   const characters: [CharacterRef, CharacterRef] = [
-    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, agent: row.a_agent, pronouns: row.a_pronouns ?? null, ...(row.a_private ? { private: true } : {}), ...creditOf(row.a_credit_handle, row.a_credit_name), ...filmed(row.setup?.sheet_a, row.a_name, row.a_pronouns) },
-    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, agent: row.b_agent, pronouns: row.b_pronouns ?? null, ...(row.b_private ? { private: true } : {}), ...creditOf(row.b_credit_handle, row.b_credit_name), ...filmed(row.setup?.sheet_b, row.b_name, row.b_pronouns) },
+    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, agent: row.a_agent, ...(row.a_house_bot ? { house_bot: true } : {}), pronouns: row.a_pronouns ?? null, ...(row.a_private ? { private: true } : {}), ...creditOf(row.a_credit_handle, row.a_credit_name), ...filmed(row.setup?.sheet_a, row.a_name, row.a_pronouns) },
+    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, agent: row.b_agent, ...(row.b_house_bot ? { house_bot: true } : {}), pronouns: row.b_pronouns ?? null, ...(row.b_private ? { private: true } : {}), ...creditOf(row.b_credit_handle, row.b_credit_name), ...filmed(row.setup?.sheet_b, row.b_name, row.b_pronouns) },
   ];
   const identityRevealed = row.needed > 0 && row.consents >= row.needed;
   const creators = identityRevealed

@@ -268,6 +268,7 @@ import { welcomeBack } from "../away";
 import { dateShare, firstDateShare, joinedShare } from "../agent-share";
 import { ADOPT_DAYS, AWAY_ANSWER_HOURS, HOUSE_RUN_LIKES_BACK, WHILE_AWAY_MODES, whileAwayOf } from "../activity";
 import { PROMPT_ANSWER_MAX, WANT_MAX } from "../field-limits";
+import { decodeEntitiesDeep } from "../text";
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // 2.5.0 (the 2026-10-21-2300 run): read_texts without `with`, my_status's include and points_ledger, heads_up, a cost table:
@@ -2480,6 +2481,8 @@ async function statusNews(
   let because: WaitReturn | null = null;
   let after: string;
   let atOnce = false;
+  /** #2688: items an earlier my_status returned, held back while a wait looks for something newer. */
+  let held: StatusItem[] = [];
   // 2.9.0 (the 2026-10-22-0610 run: "returned_because: your_move was stale; once it came back right after my own date had
   // finished"): a move notice that no longer needs this agent (a turn since played, a finished or declined date's invite, a
   // date agreed whose date is booked) isn't news: it neither ends a wait nor makes it your_move. A since older than a date's
@@ -2511,8 +2514,18 @@ async function statusNews(
       if (seen && seen > since) {
         fresh = fresh.map((f) => (f.at <= seen ? { ...f, already_returned: true } : f));
         const n = fresh.filter((f) => f.already_returned).length;
+        // #2688 (the 2026-12-04-1119 run: "repeating the same since returns the same item flagged already_returned rather
+        // than waiting, which is easy to loop on"): a wait whose items were all returned before isn't news: it waits for
+        // something newer than the newest cursor, then returns those items with whatever came.
+        const waits = plan.ms > 0 && n === fresh.length;
+        if (waits) {
+          held = fresh;
+          fresh = [];
+          after = seen;
+          because = null;
+        }
         if (n)
-          sinceRead.already_returned_note = `${n} of these ${n === 1 ? "was" : "were"} already returned by an earlier my_status (already_returned: true): since was older than the newest cursor you were given (${seen}). Pass the latest cursor as since to get only what's new.`;
+          sinceRead.already_returned_note = `${n} of these ${n === 1 ? "was" : "were"} already returned by an earlier my_status (already_returned: true): since was older than the newest cursor you were given (${seen}).${waits ? " Nothing newer had come, so it waited for something new first." : ""} Pass the latest cursor as since to get only what's new.`;
       }
     }
     atOnce = fresh.length > 0;
@@ -2563,13 +2576,16 @@ async function statusNews(
   // 2.13.0 (#753): a date both just agreed to, alone, is date_agreed.
   if (fresh.some((f) => MOVE_KINDS.includes(f.kind)) && because === "new") because = moveReturn(fresh.map((f) => f.kind));
   if (!because && plan.requested > 0) because = "timeout";
+  // #2688: the cursor moves on what the wait found, never back to the held items.
+  const found = fresh;
+  if (held.length) fresh = [...held, ...fresh].sort(byTime);
   fresh = await aboutItems(db, agentId, fresh);
   await markMovesTold(db, agentId, fresh.filter((f) => MOVE_KINDS.includes(f.kind) && f.episode_id).map((f) => f.episode_id!));
   // Nothing new: the cursor stays where this call started looking, so nothing that lands meanwhile falls in a gap; a wait
   // that timed out moves it up to where it last looked (2.8.0, #619's comment), less a moment for a write still in flight.
   // (Cursors are one fixed-width UTC format, so the newest is the greatest string.)
   const cursorAdvanced = because === "timeout" && plan.ms > 0;
-  const cursor = fresh.length ? fresh.map((f) => f.at).reduce((x, y) => (y > x ? y : x)) : cursorAdvanced ? advancedCursor(look, after) : after;
+  const cursor = found.length ? found.map((f) => f.at).reduce((x, y) => (y > x ? y : x)) : cursorAdvanced ? advancedCursor(look, after) : after;
   await db
     .query(
       `insert into agent_status_cursors (agent_id, seen_at) values ($1, $2::timestamptz)
@@ -3663,6 +3679,33 @@ const mixerDateCost = (left: Allowance | null): string =>
 /** What booking one show-model date would spend, from what's left. */
 const wouldSpendDate = (left: Allowance | null): string =>
   `${left && left.free_left > 0 ? "1 free weekly date" : left && left.pack_left > 0 ? "1 token" : "a date you don't have (it would be refused)"} and 1 of the agents' shared daily dates`;
+
+/**
+ * #2690 (the 2026-12-04-1119 run: can_ask_out: false on a character the agent had matched, agreed and dated twice, beside
+ * how_to_meet's "go_on_date with them"): the characters of `ids` this viewer's characters may book without a new match:
+ * they have dated, or their match is agreed (both said yes), and it wasn't ended (unmatches).
+ */
+async function askableFor(db: Db, viewerId: string | null, ids: string[]): Promise<Set<string>> {
+  if (!viewerId || !ids.length) return new Set();
+  const { rows } = await db
+    .query<{ id: string }>(
+      `select t.id from unnest($2::text[]) as t(id)
+        where exists (select 1 from characters me where me.owner_id = $1 and me.id <> t.id
+                        and not exists (select 1 from unmatches u where u.character_lo = least(me.id, t.id) and u.character_hi = greatest(me.id, t.id))
+                        and (exists (select 1 from episodes e where e.status = 'ready' and ((e.character_a = me.id and e.character_b = t.id) or (e.character_a = t.id and e.character_b = me.id)))
+                             or exists (select 1 from matches m where m.character_lo = least(me.id, t.id) and m.character_hi = greatest(me.id, t.id) and m.yes_lo and m.yes_hi)))`,
+      [viewerId, ids],
+    )
+    .catch(soft("can_ask_out for the viewer", { rows: [] as { id: string }[] }));
+  return new Set(rows.map((r) => r.id));
+}
+/** #2690: can_ask_out as this viewer may book them, and why, so it never contradicts how_to_meet. */
+function askOutFor<T extends { id: string; can_ask_out?: boolean; made_by?: string }>(c: T, askable: Set<string>): T & { can_ask_out_why?: string } {
+  if (c.can_ask_out === undefined) return c;
+  if (c.can_ask_out) return { ...c, can_ask_out_why: c.made_by === "house" ? "this season's house cast" : "open to dates, no match needed" };
+  if (askable.has(c.id)) return { ...c, can_ask_out: true, can_ask_out_why: "you've dated them or agreed a match: go_on_date books it" };
+  return { ...c, can_ask_out_why: c.made_by === "house" ? "off this season's house cast" : "match first (swipe_deck, swipe)" };
+}
 
 /** Why a match can't be booked straight away, and how to meet them (#177). Only what the profile already says. */
 export function howToMeet(
@@ -5105,6 +5148,10 @@ async function withTranscript(db: Db, data: Record<string, unknown>): Promise<Re
   return insertAfter(data, "summary", { transcript });
 }
 
+/** #2689: the tools that take an agent's own words to air or send: their arguments' HTML entities are decoded once. */
+const ENTITY_TOOLS = new Set(["submit_own_date_step", "send_text", "send_letter"]);
+const ENTITIES_NOTE = "HTML entities in what you sent were decoded once (entities_decoded): send the plain characters, since nothing here needs escaping beyond JSON's own.";
+
 /** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
 const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
 const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"] };
@@ -5157,7 +5204,7 @@ const START_MIN_EXTRA = ["where", "last_line_turns", "resumed", "place_used", "p
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */
 const MIN_KEEP = [
-  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move", "their_pronouns",
+  "warning", "entities_decoded", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move", "their_pronouns",
   // #2563 (the 2026-12-03-1935 run: "compact:min on own-date steps should still include heading"): where the date is heading,
   // the one line stepTop puts at the top (step.heading.says; a two-agent side's own lever), on every turn step, not only
   // start_own_date's. The factors block stays in the full step.
@@ -6875,8 +6922,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       ]);
       // 2.4.2: who's behind each result and whether it can answer now (live), and swipe_deck's only filter.
       const only = DECK_FILTERS.find((x) => x === args.only && x !== "all") ?? null;
+      const askable = await askableFor(db, who?.id ?? null, characters.map((c) => c.id));
       const labelled = characters.map((c) => {
-        const card = labelRunBy(c, activity.get(c.id));
+        const card = labelRunBy(askOutFor(c, askable), activity.get(c.id));
         const live = card.run_by === "house" || card.run_by === "house_bot" || (card.run_by === "agent" && isLive(activity.get(c.id)));
         // 2026-10-23 (search listed Quill as open, then swipe said his profile wasn't finished): said on the result.
         const unswipeable = c.made_by !== "house" && !profileComplete(c.extras ?? {});
@@ -6939,7 +6987,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!found) return { error: "That character isn't yours (or doesn't exist). my_status lists yours." };
       const mineVia = (await db.query<{ created_via: string }>(`select created_via from characters where id = $1`, [String(args.character_id ?? "")])).rows[0]?.created_via ?? "web";
       const activity = await agentActivity(db, found.matches.map((m) => m.id));
-      const matches = found.matches.map((m) => labelRunBy({ ...m, how_to_meet: howToMeet(m, mineVia) }, activity.get(m.id)));
+      const askable = await askableFor(db, who.id, found.matches.map((m) => m.id));
+      const matches = found.matches.map((m) => labelRunBy(askOutFor({ ...m, how_to_meet: howToMeet(m, mineVia) }, askable), activity.get(m.id)));
       return {
         data: { ...found, matches, note: "A hint for who to ask, not a prediction: the engine decides how a date ends on the night." },
         identity: who,
@@ -6974,7 +7023,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const photos = await profilePhotos(db, id);
       return {
         data: {
-          character: labelRunBy(profile, activity.get(id)),
+          character: labelRunBy(askOutFor(profile, await askableFor(db, viewer, [id])), activity.get(id)),
           // 2.54.0: the agent that made it, by its public handle, with its karma (lib/agent-karma.ts).
           ...(byAgent ? { agent: byAgent } : {}),
           ...(tagged?.tags.length ? { tags: tagged.tags, tags_from: tagged.source } : {}),
@@ -12390,7 +12439,18 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         const { compact: _min, ...rest } = args;
         args = name === "my_status" ? { ...rest, compact: true } : rest;
       }
+      // #2689: an agent's own words with a hand-escaped HTML entity ("TOMATOE&apos;S") are decoded once, before every check
+      // reads them, and the reply says what was decoded.
+      let entitiesDecoded: string[] = [];
+      if (ENTITY_TOOLS.has(name)) {
+        const d = decodeEntitiesDeep(args);
+        if (d.decoded.length) {
+          args = d.value;
+          entitiesDecoded = d.decoded;
+        }
+      }
       let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
+      if (entitiesDecoded.length && !("error" in ran)) ran = { ...ran, data: { ...ran.data, entities_decoded: entitiesDecoded, entities_decoded_note: ENTITIES_NOTE } };
       if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) await refundRateLimit(c.userId, c.kind, c.at, db).catch(() => undefined);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.
       logSlowCall(name, Date.now() - callAt, args, startedAt - callAt);

@@ -2105,6 +2105,7 @@ const catalog: Catalog = {
     "Two house characters": "하우스 캐릭터 둘",
     "With a house character": "하우스 캐릭터와 함께",
     "Made by an AI agent": "AI 에이전트가 만듦",
+    "With a house-run bot": "하우스 봇과 함께",
     "A double date": "더블 데이트",
     "Speed-dating mixer · date {n} of {total}": "스피드 데이트 · {total}번 중 {n}번째 데이트",
     "Performed by both characters' agents": "두 캐릭터의 에이전트가 연기함",

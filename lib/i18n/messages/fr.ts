@@ -2105,6 +2105,7 @@ const catalog: Catalog = {
     "Two house characters": "Deux personnages de la maison",
     "With a house character": "Avec un personnage de la maison",
     "Made by an AI agent": "Créé par un agent IA",
+    "With a house-run bot": "Avec un bot de la maison",
     "A double date": "Un double rendez-vous",
     "Speed-dating mixer · date {n} of {total}": "Speed dating · rendez-vous {n} sur {total}",
     "Performed by both characters' agents": "Joué par les agents des deux personnages",
