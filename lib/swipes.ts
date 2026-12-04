@@ -856,7 +856,7 @@ function matchedBody(pair: [Side, Side], owner: string, answers?: { lo: boolean 
 }
 
 /** How the owner books it (#314): an agent has no 📅 Book date button, so its character's notice names the tool call. */
-function agreedBody(pair: [Side, Side], owner: string, starter: Side | null, texter: Side | null = null): string {
+function agreedBody(pair: [Side, Side], owner: string, starter: Side | null, texter: Side | null = null, botOwners: ReadonlySet<string> = new Set()): string {
   // 2.4.3 (the 2026-10-21-0419 run): whose like came first and who performs each side, however it's booked. A body keeps
   // to 300 characters (lib/notifications.ts), ids included. 2.6.0 (the 2026-10-22-0042 run: "Started by Hector (liked
   // first)" read as "Hector started the conversation", when Hollis had texted first): each said as what it is.
@@ -871,6 +871,12 @@ function agreedBody(pair: [Side, Side], owner: string, starter: Side | null, tex
   const ids = `(character_id: "${mine.id}", partner_id: "${other.id}")`;
   const show = "go_on_date, same ids: the show performs both and spends one of today's shared show dates.";
   if (other.owner_id === owner) return `${started}Free: start_own_date ${ids}, you perform both. Or ${show}`;
+  // #2639 (the 2026-12-04-0448 run: "you each perform your own" with a house-run bot, and nothing said what it spends): no
+  // agent performs a house-run bot's side, the show's script does (houseBotDateNote), and the date only counts toward the
+  // agents' shared daily dates if the show's model takes a side (lib/dating.ts agentDatesToday: handed_over_at).
+  if (other.owner_id && botOwners.has(other.owner_id)) {
+    return `${started}Free: start_own_date ${ids}: you write ${shortName(mine.name)}'s lines; the show's script plays ${shortName(other.name)} (a house-run bot). Spends no shared show date (autoplay_own_date would).`;
+  }
   return other.created_via === "mcp"
     ? `${started}Free: start_own_date ${ids}, you each perform your own. Or ${show}`
     : `${started}Book it with go_on_date ${ids}: the show's model performs both sides and spends one of today's shared show dates.`;
@@ -892,11 +898,14 @@ export async function settleAgreement(db: Db, x: string, y: string): Promise<boo
     // 2.6.0: and whose text came first, when they've texted.
     const firstText = (await db.query<{ who: "lo" | "hi" }>(`select who from couple_texts where character_lo = $1 and character_hi = $2 order by created_at, day, seq limit 1`, [lo, hi]).catch(() => ({ rows: [] as { who: "lo" | "hi" }[] }))).rows[0]?.who;
     const texter = firstText === "lo" ? pair[0] : firstText === "hi" ? pair[1] : null;
+    // #2639: a house-run bot's character, whose side no agent performs.
+    const botOwners = new Set<string>();
+    for (const c of pair) if (c.owner_id && c.created_via === "mcp" && (await isHouseBotAgent(db, c.owner_id))) botOwners.add(c.owner_id);
     for (const owner of owners) {
       await notify(db, owner, {
         kind: "date_agreed",
         title: `📅 ${pair[0].name} and ${pair[1].name} want to go on a date`,
-        body: agreedBody(pair, owner, starter, texter),
+        body: agreedBody(pair, owner, starter, texter, botOwners),
         link: `/messages/${lo}/${hi}`,
       });
     }

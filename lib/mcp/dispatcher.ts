@@ -4296,7 +4296,16 @@ const COSMETIC_ENUMS = new Set(["compact", "include"]);
  */
 const ENUM_MEANING: Record<string, string> = {
   "predict.drama_pick":
-    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together. leaves_first is the question, not an answer.",
+    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together (together is read as neither). leaves_first is the question, not an answer.",
+};
+
+/**
+ * #2638 (the 2026-12-04-0448 run: predict took drama_pick: "together" as invalid, while endings_lately calls that ending
+ * "they leave together"): words for a value that the show itself uses, read as that value and said in read_arguments_as.
+ * Keys are written as `word()` writes them (lower case, underscores).
+ */
+const ENUM_ALIASES: Record<string, Record<string, string>> = {
+  "predict.drama_pick": { together: "neither", leave_together: "neither", they_leave_together: "neither", both: "neither", nobody: "neither", none: "neither" },
 };
 
 function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record<string, string> = {}): { args: Record<string, unknown>; read: string[]; notes: string[]; ignored: Record<string, unknown>; error?: string } {
@@ -4320,9 +4329,11 @@ function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     const given = Array.isArray(v) ? v : [v];
     const bad = given.filter((x) => typeof x === "string" && !allowed.has(x));
     if (!bad.length) continue;
-    const fixed = bad.map((x) => strings.find((s) => word(s) === word(String(x))) ?? null);
+    const aliases = ENUM_ALIASES[`${tool}.${k}`] ?? {};
+    const readAs = (x: string): string | null => strings.find((s) => word(s) === word(x)) ?? aliases[word(x)] ?? null;
+    const fixed = bad.map((x) => readAs(String(x)));
     if (fixed.every((f) => f !== null)) {
-      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? strings.find((s) => word(s) === word(x)) : x)) : fixed[0];
+      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? readAs(x) : x)) : fixed[0];
       out = { ...out, [k]: value };
       read.push(`${k}: ${bad.map((b) => JSON.stringify(b)).join(", ")} → ${fixed.join(", ")}`);
       continue;
@@ -5099,16 +5110,15 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * A finished date's next calls (2.9.0, #632's comment): read it back (#632: a step that carries its result says so);
- * sliding_doors, for the agent that set it up (it replays the booker's side); plan_second_date as a preview when it ended
+ * sliding_doors, for either side (#2635: it replays the asker's own side); plan_second_date as a preview when it ended
  * in a second date (a private one never has one); and each reflection it can still write.
  */
 function doneCalls(step: OwnDateStep, id: string): NextCall[] {
   const done = step as Extract<OwnDateStep, { stage: "done" }> & { host?: { you_can_air?: boolean }; episode?: { ending?: unknown; visibility?: unknown } | null };
-  const host = !done.host || done.host.you_can_air === true;
   const ending = done.episode?.ending;
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
-    ...(host && ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
+    ...(ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change to your side would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
     ...(ending === "second_date" && done.episode?.visibility !== "private"
       ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
       : []),
