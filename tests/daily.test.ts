@@ -141,7 +141,8 @@ describe("the showcase bar (template rooms are the shop window)", () => {
     "Deal, though I warn you my voice frightens seagulls.",
     "Then we'll practise somewhere gull-free. Where's the quietest place you know?",
     "A bandstand in the park after midnight. Nobody goes there but the night bus drivers on their break.",
-    "Do they ever request anything?",
+    // #2645: the last line closes the date (one ending on a question goes back to the critic once).
+    "Then I'll see you at the bandstand. Goodnight.",
   ].slice(0, CONVERSATION_TURNS).map(line);
 
   it("a date under the bar gets one more take — same outcome — and the better take airs", async () => {

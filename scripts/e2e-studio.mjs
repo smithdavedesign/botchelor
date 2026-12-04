@@ -214,7 +214,7 @@ async function main() {
   };
   try {
     const owner = await admin(`studio${Date.now() % 1e6}`);
-    const recipient = await admin(`juno${Date.now() % 1e6}`);
+    await admin(`juno${Date.now() % 1e6}`);
     const keys = await owner.request.post(`${app.base}/api/admin/after-dark/settings`, { data: { venice_key: "placeholder-venice-e2e-0001", hive_key: "placeholder-hive-e2e-0001", enabled: true } });
     assert(keys.ok(), `saving placeholder keys: HTTP ${keys.status()}`);
     await stopApp(app);

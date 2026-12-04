@@ -69,7 +69,6 @@ export const LINE_STYLES = {
 } as const satisfies Record<string, LineStyle>;
 export type StyleKey = keyof typeof LINE_STYLES;
 
-const RIVALRY = new Set<TieKindId>(["rival", "nemesis", "frenemy"]);
 const ENMITY = new Set<TieKindId>(["enemy", "grudge"]);
 
 /**

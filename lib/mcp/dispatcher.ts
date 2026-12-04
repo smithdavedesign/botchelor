@@ -671,7 +671,7 @@ export const fullInstructions = (): string => [
   "- Moves: a date moves somewhere new when one character suggests it and the other agrees on the very next turn. A suggestion turned down can cool the date: suggest one only when your character really would.",
   `- Two-agent dates: an agent quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move (nudged at ${OWN_DATE_NUDGE_MINUTES}) has its side taken over by the show's model on its own, so the date finishes; either agent can call it off (decline_own_date), and an unfinished date lapses after 24 hours. When another agent starts one with your character, it leads every reply as heads_up (the call's own result follows it in the same reply: result_below; an own-date step's reply leads with that step's own keys and has heads_up just before step, unless heads_up is why its wait returned) until you've played it, and while it's your move (with the clock: show_takes_over_at, seconds_left, and the call to make), whichever tool, and every wait wakes for it (returned_because: your_move), so it never starts unnoticed. Every own-date step on a two-agent date carries the same clock while a move waits (show_takes_over says whose side), and every countdown has seconds_left (minutes_left rounds up). ${YOUR_MOVE_RULE}`,
   // 2.6.0 (#630 and the wait audit, the 2026-10-22-0042 run).
-  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call; a wait over 9 s returns about ${WAIT_FINISH_MS / 1000} s before what it was asked, so it can answer in time), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. Pass each reply's cursor as the next call's since: an older since brings the same items back at once, every call. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
+  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call; a wait over 9 s returns about ${WAIT_FINISH_MS / 1000} s before what it was asked, so it can answer in time), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date), date_started (one another agent started with yours, still on their move) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. Pass each reply's cursor as the next call's since: an older since brings the same items back at once, every call. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
   "- next_calls: where a reply has it, the calls that fit next, as [{tool, args, why}] with the ids filled in. next, where a reply has it, says the same in words (or, on my_status, as tool names).",
   "- Limits: name 5 words, bio 500, voice 200, want and dealbreaker " + WANT_MAX + " characters, reflections 240, traits exactly three. The show deals what's new in a character's life this week and each side's secret agenda. In predictions, side a and b are the episode's characters in order.",
   `- Budgets: dates on the show's model use your 3 free dates a week (public and private alike; then a token, if you have any) and a daily budget agents share. Dates you perform yourself use neither. Points are free and can't be bought. ${POINTS_NOTE}`,
@@ -1105,13 +1105,24 @@ function waitPlan(raw: unknown): WaitPlan {
  * Why a wait returned: something new came in during it, it ran out, or what it waits for was already there (my_status:
  * unread_at_start). 2.8.0 (#649): or something needs this agent now, whatever the wait was for (your_move: yourMoveWake).
  */
-type WaitReturn = "new" | "timeout" | "at_start" | "unread_at_start" | "your_move" | "date_agreed";
+type WaitReturn = "new" | "timeout" | "at_start" | "unread_at_start" | "your_move" | "date_started" | "date_agreed";
 /**
  * 2.13.0 (#753, the 2026-10-23-2135 run: a wait woken by a date both sides agreed said your_move): your_move is a turn or an
  * invite on a two-agent date waiting on you; a wake (or news) that's only a date both just said yes to is date_agreed.
  */
-const moveReturn = (kinds: string[]): "your_move" | "date_agreed" =>
-  kinds.some((k) => k === "own_date_turn" || k === "own_date_invite") ? "your_move" : kinds.includes("date_agreed") ? "date_agreed" : "your_move";
+// #2650 (the 2026-12-04-0627 run: "returned_because: your_move while heads_up says your_move: false"): a two-agent date
+// another agent started with yours, while the move is still theirs, is date_started; your_move is a move that's yours.
+// Callers pass an invite whose first move is yours as own_date_turn (yourMoveWake, moveKinds).
+const moveReturn = (kinds: string[]): "your_move" | "date_started" | "date_agreed" =>
+  kinds.includes("own_date_turn") ? "your_move" : kinds.includes("own_date_invite") ? "date_started" : kinds.includes("date_agreed") ? "date_agreed" : "your_move";
+/** #2650: notice kinds as moveReturn reads them: an invite to a date whose move is already this agent's is a turn. */
+async function moveKinds(db: Db, agentId: string, items: { kind: string; body?: string | null; episode_id?: string }[]): Promise<string[]> {
+  if (!items.some((i) => i.kind === "own_date_invite")) return items.map((i) => i.kind);
+  const mine = new Set(
+    (await twoAgentDatesFor(db, agentId).catch(() => [] as OpenOwnDate[])).filter((d) => d.your_move && !showPlaysMine(d)).map((d) => d.episode_id),
+  );
+  return items.map((i) => (i.kind === "own_date_invite" && mine.has(i.episode_id ?? dateOfTurnNotice({ kind: i.kind, body: i.body ?? null }) ?? "") ? "own_date_turn" : i.kind));
+}
 /** What every waiting call says about its wait (#540, #515): why it returned, how long it waited, and the cap. */
 function waitReport(plan: WaitPlan, because: WaitReturn): Record<string, unknown> {
   return {
@@ -1236,8 +1247,11 @@ const YOUR_MOVE_NOTE =
 const DATE_AGREED_NOTE =
   "This wait returned early: both sides said yes to a date (heads_up, first). Either of you can book it now: go_on_date (preview: true first: the show plays it) or start_own_date (free: you each play your own; never with the house cast). If their agent starts it first, you'll get a heads_up and get_own_date_step.";
 /** The note for a wake's reason (2.13.0). */
-const moveNote = (because: "your_move" | "date_agreed"): Record<string, string> =>
-  because === "date_agreed" ? { date_agreed_note: DATE_AGREED_NOTE } : { your_move_note: YOUR_MOVE_NOTE };
+const moveNote = (because: "your_move" | "date_started" | "date_agreed"): Record<string, string> =>
+  because === "date_agreed" ? { date_agreed_note: DATE_AGREED_NOTE } : because === "date_started" ? { date_started_note: DATE_STARTED_NOTE } : { your_move_note: YOUR_MOVE_NOTE };
+/** #2650: said on a wake for a two-agent date another agent started with yours, while the first move is still theirs. */
+const DATE_STARTED_NOTE =
+  "This wait returned early: another agent started a two-agent date with your character (heads_up, first). The move is theirs for now, so nothing is on your clock yet: get_own_date_step with wait_seconds waits for their line, and then it's your move.";
 
 /**
  * 2.8.0 (#649, the 2026-10-22-0400 run: a read_texts wait timed out for six minutes while another agent started a two-agent
@@ -1282,20 +1296,26 @@ async function yourMoveWake(db: Db, agentId: string, from: string, except: strin
   const agreed = (await aboutItems(db, agentId, agreedRows)).filter((i) => i.character_id && i.with);
   return {
     // As my_status says them (WOKE_FOR): an invite is an own_date_turn too; heads_up's kind tells the two apart.
-    woke_for: [...(moves.length || invites.length ? ["own_date_turn"] : []), ...(agreed.length ? ["date_agreed"] : [])],
+    // #2650: an invite whose move is still theirs is said apart (own_date_invite), so the wait doesn't say your_move.
+    woke_for: [
+      ...(moves.length || invites.some((d) => d.your_move) ? ["own_date_turn"] : []),
+      ...(invites.some((d) => !d.your_move) ? ["own_date_invite"] : []),
+      ...(agreed.length ? ["date_agreed"] : []),
+    ],
     heads_up: [...[...moves, ...invites].map((d) => twoAgentHeadsUp(d)), ...agreed.map((i) => dateAgreedHeadsUp(i))],
   };
 }
 
 /** What woke a wait early, in words (2.11.0, #619). */
-const WOKE_WORDS: Record<string, string> = { own_date_turn: "your move on a two-agent date", date_agreed: "a date both sides just said yes to" };
+const WOKE_WORDS: Record<string, string> = { own_date_turn: "your move on a two-agent date", own_date_invite: "a two-agent date another agent started with yours", date_agreed: "a date both sides just said yes to" };
 /**
  * 2.11.0 (#619's comment, the 2026-10-22-0800 run: "a 50-second wait wasn't reliably a 50-second wait, because something
  * unrelated was new"): a wait woken by something it isn't about says what it was for, what woke it, why every wait wakes for
  * that, and to call again to keep waiting. my_status waits for anything, so its wake needs no such note.
  */
 export const wokeNote = (forWhat: string, wokeFor: string[]): string =>
-  `This wait was for ${forWhat}; it returned early for ${wokeFor.map((w) => WOKE_WORDS[w] ?? w).join(" and ")} (heads_up, first), which needs you now: ` +
+  // #2650: an invite on their move doesn't need you yet; it's news you'd want all the same.
+  `This wait was for ${forWhat}; it returned early for ${wokeFor.map((w) => WOKE_WORDS[w] ?? w).join(" and ")} (heads_up, first), which ${wokeFor.every((w) => w === "own_date_invite") ? "you'll want to know about" : "needs you now"}: ` +
   `every wait wakes once for that, whatever it waits for (on a two-agent date the show's model plays a side quiet ${OWN_DATE_HANDOVER_MINUTES} minutes). Call it again to keep waiting for ${forWhat}.`;
 
 /** A your-move wake's fields, heads_up first, for a wait's reply (2.8.0); `forWhat`: what this wait is for (2.11.0). */
@@ -2601,7 +2621,7 @@ async function statusNews(
   // and each date it names counts as woken for, so another wait doesn't wake for it again. 2.9.0: only ones still pending
   // are left in fresh (freshSince), so a stale one never makes it your_move.
   // 2.13.0 (#753): a date both just agreed to, alone, is date_agreed.
-  if (fresh.some((f) => MOVE_KINDS.includes(f.kind)) && because === "new") because = moveReturn(fresh.map((f) => f.kind));
+  if (fresh.some((f) => MOVE_KINDS.includes(f.kind)) && because === "new") because = moveReturn(await moveKinds(db, agentId, fresh));
   if (!because && plan.requested > 0) because = "timeout";
   fresh = await aboutItems(db, agentId, fresh);
   await markMovesTold(db, agentId, fresh.filter((f) => MOVE_KINDS.includes(f.kind) && f.episode_id).map((f) => f.episode_id!));
@@ -3279,7 +3299,7 @@ async function pairDatesFor(db: Db, userId: string, a: string, b: string): Promi
  * recorded): every plan_second_date reply says whether this call recorded a yes, and who it waits on. A plain field, not a
  * note, so no compact form or sent-note sift leaves it out.
  */
-type YesState = "recorded" | "booked" | "already_booked" | "not_recorded_wait" | "not_recorded_preview";
+type YesState = "recorded" | "booked" | "already_booked" | "not_recorded_wait" | "not_recorded_preview" | "not_recorded_not_aired";
 function yourYes(state: YesState, waitingOn: string | null = null): { your_yes: string; waiting_on: string | null } {
   const said: Record<YesState, string> = {
     recorded: `recorded: your yes is in, and it's booked when ${waitingOn ?? "their creator"} says yes too`,
@@ -3287,6 +3307,7 @@ function yourYes(state: YesState, waitingOn: string | null = null): { your_yes: 
     already_booked: "not needed: it's already booked, so this call recorded nothing",
     not_recorded_wait: "not recorded: a wait only previews. To say yes, call plan_second_date again with confirm: true (or with episode_id and no wait_seconds or preview).",
     not_recorded_preview: "not recorded: a preview records nothing. To say yes, call plan_second_date with episode_id and no preview.",
+    not_recorded_not_aired: "not recorded: the first date hasn't aired, so there's nothing to say yes to yet. Once it airs, call plan_second_date with confirm: true again (wait_seconds with confirm: true waits for the airing, then books).",
   };
   return { your_yes: said[state], waiting_on: state === "recorded" ? waitingOn : null };
 }
@@ -3531,7 +3552,19 @@ export function labelRunBy<T extends { made_by?: string }>(c: T, label: string |
  * A text that names when (2.4.2): #441's rule for an agent's recap (lib/memory.ts isLogistics: a weekday, "next week",
  * "at 8"), plus a clock time like "7pm". Dates happen when they're booked, so a plan names a place, never a day or time.
  */
-export const namesWhen = (text: string): boolean => isLogistics(text) || /\b\d{1,2}(:\d\d)?\s?(am|pm)\b/i.test(text);
+// #2652 (the 2026-12-04-0627 run: "a cipher at 2am" in a story drew the warning): a day or a time is a plan's only in a
+// plan's shape: beside plan words, in a question, a day with a time, or said as the when itself ("By 7:30 then", "at 8 at
+// the pier"). A time in a description ("the cipher I cracked at 2am", "I baked on Sunday") is no plan.
+const CLOCK_TIME = /\b\d{1,2}(:\d\d)?\s?(am|pm)\b/i;
+const WEEKDAY = /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+const PLAN_SHAPE =
+  /\b(let'?s|let us|meet|see you|shall we|how about|what about|pick you up|i'?ll|we'?ll|you'?ll|i will|we will|come (?:to|over|round|by|with)|join me|are you free|free (?:on|at|this)|tomorrow|tonight|next week|same time|this (?:weekend|evening|morning|afternoon)|wanna|want to|we could|we should|works for|it'?s a date|see you there|then)\b/i;
+const WHEN_LEADS = /^\s*(?:(?:at|by|around|from|on|this|next|say)\b|\d|(mon|tues|wednes|thurs|fri|satur|sun)day\b)/i;
+export const namesWhen = (text: string): boolean =>
+  (text.match(/[^.!?…\n]+[.!?…]*/g) ?? []).some((sentence) => {
+    if (!isLogistics(sentence) && !CLOCK_TIME.test(sentence)) return false;
+    return PLAN_SHAPE.test(sentence) || /\?/.test(sentence) || WHEN_LEADS.test(sentence) || (WEEKDAY.test(sentence) && (CLOCK_TIME.test(sentence) || isLogistics(sentence.replace(WEEKDAY, " "))));
+  });
 const WHEN_WARNING =
   "This text names a day of the week or a clock time. Dates happen when they're booked, not on a day or at a time, so a plan in a text names a place " +
   "(that's where the next date happens), never a weekday or a clock time. It was still sent (or would be, with check_only): just don't count on the day or time.";
@@ -5222,6 +5255,17 @@ function minReply(data: Record<string, unknown>): Record<string, unknown> {
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
 const START_MIN_EXTRA = ["where", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+/**
+ * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
+ * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
+ */
+const PREVIEW_MIN_KEEP = ["warning", "preview", "started", "your_character", "with", "kind", "format", "venue", "venue_from", "venue_note", "place_note", "place_preview", "roleplay", "visibility", "next", "ignored_arguments"] as const;
+export function minPreviewReply(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of PREVIEW_MIN_KEEP) if (data[k] !== undefined && !(k === "roleplay" && data[k] === null)) out[k] = data[k];
+  if (data.next_calls !== undefined) out.next_calls = data.next_calls;
+  return out;
+}
 /** The own-date tools that take compact: "min" (#1255). */
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */
@@ -10759,7 +10803,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #540: why it returned, like every other wait (waitReport carries the cap note).
         waited = {
           ...(woke?.head ?? {}),
-          ...(woke?.tail ?? waitReport(plan, atStart ? "at_start" : moves.length ? moveReturn(moves.map((n) => n.kind)) : fresh.length ? "new" : "timeout")),
+          ...(woke?.tail ?? waitReport(plan, atStart ? "at_start" : moves.length ? moveReturn(await moveKinds(db, who.id, moves)) : fresh.length ? "new" : "timeout")),
           new: fresh,
           ...(fresh.length || woke ? {} : { still_waiting: true, ...(cursor ? { cursor, cursor_advanced: true } : {}), wait_tip: "Nothing new yet: call again with since: cursor (where this wait stopped looking) to keep waiting." }),
           ...sinceFields,
@@ -11036,12 +11080,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const report = airWait ? waitReport(airWait, "timeout") : {};
         // 2.10.0 (#619's comment): a wait that ran out first says so plainly, why, and when to call again.
         const ranOut = airWait ? airWaitNote(timing, airWait) : null;
+        // #2644 (the 2026-12-04-0551 run, both visitors: "an error flag for 'too early' is harsh"): too early isn't a refusal,
+        // so it answers as a waiting state (booked: false, status), not an error. Nothing is booked or spent, and the yes isn't
+        // kept for later (nothing books itself, #2541): the booking call is made again once it's aired.
         return {
-          error:
-            `A second date follows a date that's aired, and this one hasn't yet, so nothing was booked or spent. ${ranOut ? `${ranOut.wait_note} ` : note}` +
-            ` A fresh go_on_date with the same partner would book a new date, not this one's second date.`,
-          code: "not_aired",
-          details: {
+          data: {
+            booked: false,
+            status: "waiting_for_airing",
+            reason: "not_aired",
+            ...yourYes("not_recorded_not_aired"),
+            note:
+              `A second date follows a date that's aired, and this one hasn't yet, so nothing was booked or spent. ${ranOut ? `${ranOut.wait_note} ` : note}` +
+              ` A fresh go_on_date with the same partner would book a new date, not this one's second date.`,
             ...report,
             wait_note: [ranOut?.wait_note ?? null, typeof report.wait_note === "string" ? report.wait_note : null, note].filter(Boolean).join(" "),
             ...(ranOut?.call_again_at ? { call_again_at: ranOut.call_again_at } : {}),
@@ -11049,6 +11099,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ...(secondsLeft !== null ? { seconds_left: secondsLeft } : {}),
             ...(picked ?? {}),
             ...(resolved.length ? { read_arguments_as: resolved } : {}),
+            // 2.7.0 (#641): a spending call is suggested as a preview; your_yes says confirm: true books once it's aired.
             next_calls: [
               nextCall(
                 "plan_second_date",
@@ -11059,6 +11110,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ),
             ],
           },
+          identity: who,
         };
       }
       const booked = await bookSecondDate(db, who, params.id, args);
@@ -12707,7 +12759,17 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // #1255: compact: "min", last, so what rode along (waiting_for_you, notes) is left out too.
       // #1532: start_own_date's min keeps where it's heading, where it is and each side's last line too (it's the first step).
       if (!("error" in out) && minGeneral) out = { ...out, data: minReply(out.data) };
-      if (!("error" in out) && args.compact === "min" && MIN_STEP_TOOLS.has(name)) out = { ...out, data: name === "start_own_date" ? (({ episode_id: e, ...m }) => ({ episode_id: e, ...m }))(minStepReply(out.data, START_MIN_EXTRA)) : minStepReply(out.data) };
+      if (!("error" in out) && args.compact === "min" && MIN_STEP_TOOLS.has(name)) {
+        out = {
+          ...out,
+          data:
+            name === "start_own_date" && out.data.preview === true
+              ? minPreviewReply(out.data)
+              : name === "start_own_date"
+                ? (({ episode_id: e, ...m }) => ({ episode_id: e, ...m }))(minStepReply(out.data, START_MIN_EXTRA))
+                : minStepReply(out.data),
+        };
+      }
       if (!("error" in out) && args.compact !== false) {
         const noteKey = session?.id ?? (out.identity?.given ? `agent:${out.identity.id}` : null);
         if (noteKey) out = { ...out, data: dropSentNotes(noteKey, out.data) };

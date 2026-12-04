@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { percent, shortDay, type Interval } from "@/lib/chart";
 import type { CharacterRow, CohortRow, Insights, VenueRow } from "@/lib/insights";

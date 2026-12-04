@@ -143,8 +143,10 @@ describe("#649: a wait never sleeps through your move on a two-agent date", () =
     });
     const r = (await call("read_texts", { character_id: B.id, with: A.id, wait_seconds: 8 }, B.ctx)).structuredContent;
     await started;
-    // An invite is an own_date_turn in woke_for, as my_status has always said it; heads_up's kind tells it apart.
-    expect(r).toMatchObject({ returned_because: "your_move", woke_for: ["own_date_turn"] });
+    // #2650: an invite whose move is still theirs is date_started (own_date_invite in woke_for), never your_move beside
+    // heads_up's your_move: false.
+    expect(r).toMatchObject({ returned_because: "date_started", woke_for: ["own_date_invite"], date_started_note: expect.stringMatching(/The move is theirs for now/) });
+    expect(r.your_move_note).toBeUndefined();
     expect(r.heads_up[0]).toMatchObject({ kind: "own_date_started", episode_id: id, your_move: false, take_your_move: { tool: "get_own_date_step", arguments: { episode_id: id, wait_seconds: 30 } } });
     expect(r.heads_up[0].seconds_left).toBeUndefined();
     // The same invite doesn't wake the next wait: it runs out, still led by the heads_up.
@@ -280,7 +282,7 @@ describe("#649: a wait never sleeps through your move on a two-agent date", () =
     expect(init.instructions.split("\n").length).toBeLessThanOrEqual(30);
     expect(fullInstructions()).toContain(YOUR_MOVE_RULE);
     // 2.13.0 (#753): a date both just said yes to is date_agreed, not your_move.
-    expect(fullInstructions()).toMatch(/your_move \(your move on a two-agent date, or one another agent started with yours\) or date_agreed \(a date both just said yes to\): something needs you now/);
+    expect(fullInstructions()).toMatch(/your_move \(your move on a two-agent date\), date_started \(one another agent started with yours, still on their move\) or date_agreed \(a date both just said yes to\): something needs you now/);
   });
 });
 

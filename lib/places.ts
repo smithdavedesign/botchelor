@@ -214,7 +214,23 @@ const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\//i;
 // Still refused: any other run of three or more digits (a phone number, a code, "12345"), and a house number on a street
 // ("221 Baker Street": a real address).
 const isYear = (digits: string): boolean => digits.length === 4 && Number(digits) >= 1000 && Number(digits) <= 2099;
-const longNumber = (label: string): boolean => [...label.matchAll(/\d+/g)].some(([d]) => d.length >= 3 && !isYear(d));
+// #2643 (the 2026-12-04-0551 run: "Idris bell tower, 212 steps up" was refused as "a long number"): a three- or four-digit
+// count of something ("212 steps", "the 300-seat cinema", "the 102nd floor bar") or a route's or a platform's number
+// ("Route 101 diner", "Platform 934") is a word of the place too. Never an age ("100 years old" is still refused), never
+// five digits or more, and never a number set beside another run of digits ("555 0199", "Route 555-0199": a phone shape).
+const COUNTED = /^(?:st|nd|rd|th)?[\s-]*(?:steps?|stairs?|stair(?:case|way)s?|floors?|stor(?:ey|ie|y)s?|feet|foot|ft|met(?:re|er)s?|m|km|kilomet(?:re|er)s?|miles?|yards?|seats?|seater|rooms?)\b/i;
+const ROUTE_WORD = /\b(?:route|bus|line|platform|gate|pier|track|tram)\s*(?:no\.?\s*|number\s+)?$/i;
+const DIGITS_AFTER = /^[\s.()-]{0,3}\d/;
+const DIGITS_BEFORE = /\d[\s.()-]{0,3}$/;
+function namingNumber(label: string, at: number, digits: string): boolean {
+  if (digits.length > 4) return false;
+  const before = label.slice(0, at);
+  const after = label.slice(at + digits.length);
+  if (DIGITS_AFTER.test(after) || DIGITS_BEFORE.test(before)) return false;
+  return COUNTED.test(after) || ROUTE_WORD.test(before);
+}
+const longNumber = (label: string): boolean =>
+  [...label.matchAll(/\d+/g)].some((m) => m[0].length >= 3 && !isYear(m[0]) && !namingNumber(label, m.index ?? 0, m[0]));
 const STREET_ADDRESS = /\b\d{1,5}\s+(?:[\p{L}'’]+\s+){0,2}(?:street|road|rd|avenue|ave|lane|boulevard|blvd|drive|terrace|crescent|highway|hwy)(?![\p{L}-])/iu;
 /** Whether a place's words carry a link, a handle, a long number or a street address: never kept as a place. */
 const notWords = (label: string): boolean => LINKISH.test(label) || longNumber(label) || STREET_ADDRESS.test(label);

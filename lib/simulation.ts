@@ -20,7 +20,6 @@ import {
   type DateHistory,
   type DateInput,
   type EngineTrace,
-  type Outcome,
   type SideOutcome,
   type SideSetup,
   type SoulSignals,
@@ -44,7 +43,7 @@ import { engineHistory, loadRelationship, pairContext, pairKey, pairSharedWords,
 import { peopleForDate, type DatePeople } from "./social/people-lines";
 import { warnWhenSparksOut } from "./partners";
 import { loadSoul, type StoredSoul } from "./souls";
-import { isText, loadChain, promptTexts, type ChainItem, type PromptTexts } from "./text-chain";
+import { isText, loadChain, promptTexts, type PromptTexts } from "./text-chain";
 import type { Turn } from "./conversation";
 import { nextDateNumber } from "./date-number";
 import { nextDatePlace, planFromChain, plannedFromPlans } from "./next-date-place";

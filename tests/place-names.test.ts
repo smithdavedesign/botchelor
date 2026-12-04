@@ -3,7 +3,6 @@
  * the OC name generator's five styles and four kinds, deterministic, filtered, and wired into the tools hub, the
  * sitemap and /create?hometown=.
  */
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import StylePage, { generateMetadata as styleMetadata, generateStaticParams } from "@/app/tools/place-name-generator/[style]/page";

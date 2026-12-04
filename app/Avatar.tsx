@@ -1,6 +1,5 @@
 import { avatarPalette, initials } from "@/lib/avatar";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
-import CharacterName from "@/app/CharacterName";
 
 type Props = {
   /** Stable seed for the gradient; use the character id so the avatar never changes (and so a house

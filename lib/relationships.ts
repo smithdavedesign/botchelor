@@ -354,6 +354,29 @@ const CLOSING_LINES = 4;
 /** Words that mean a plan was kept when a later date mentions them: the plan's own content words. */
 const planWords = (text: string) => [...new Set(contentWords(text, 4))].filter((w) => !["bring", "next", "time", "meet", "works", "deal"].includes(w));
 
+// #2645: when a plan is for isn't what it is: a date carrying it out needn't say "Sunday" (and the actors are told never to
+// name a day or a time), so these words never decide whether a plan happened.
+const PLAN_WHEN = new Set(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "tonight", "tomorrow", "weekend", "together", "week", "morning", "evening", "afternoon", "later", "soon"]);
+
+/** The words that say a date carried out a plan (#2645): its own content words, without who said it or when it's for. */
+export function planKeyWords(text: string): string[] {
+  const said = text.replace(/^[^:“"]{1,40}:\s*/, "").slice(0, PLAN_MAX);
+  return planWords(said).filter((w) => !PLAN_WHEN.has(w));
+}
+
+/**
+ * Whether these words carry out a plan (#2645), read as settlePlans reads a kept plan: two of its key words, or its only
+ * one, said (a word's ending aside: "clock" in "clocks"). A plan with no key words ("Deal.") can't be checked: true.
+ */
+export function planCarriedOut(planText: string, said: string): boolean {
+  const words = planKeyWords(planText);
+  if (!words.length) return true;
+  const heard = contentWords(said, 4);
+  const stem = (w: string) => w.slice(0, Math.max(4, w.length - 2));
+  const hit = words.filter((w) => heard.some((h) => h.startsWith(stem(w)))).length;
+  return hit >= Math.min(2, words.length);
+}
+
 /** True when a text reads like a plan (a time, a place, a promise): one sent between dates updates the couple's plans. */
 export const textMakesPlan = (text: string): boolean => PLAN.test(text.slice(0, PLAN_MAX));
 

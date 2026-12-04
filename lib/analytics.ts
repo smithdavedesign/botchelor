@@ -56,6 +56,7 @@ export type AnalyticsEvent =
   | "daily_job_load" // what one daily-job request cost the instance: time, memory peak, longest event-loop stall (lib/job-meter.ts)
   | "date_quality" // the free genuineness metrics for one generated conversation (lib/quality.ts) — no content
   | "date_stray_names" // #2487: first names from elsewhere on the show said on a show-model date (names and a count, no lines)
+  | "date_end_checks" // #2645: a show-model date that never carried out the plan agreed by text, or ended on a hanging question (flags only, no lines)
   | "bot_visit" // a crawler or AI agent let past the 18+ gate (lib/bots.ts): its name, kind and the path
   | "agent_connected" // an MCP client initialized: its self-declared name/version, and the session we issued
   | "agent_tool_call" // one MCP tool call: the tool, the client and whether it succeeded — never arguments
