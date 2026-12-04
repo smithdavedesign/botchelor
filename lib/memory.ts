@@ -1129,6 +1129,8 @@ export function remembered(
     ...(plan.length ? { tonight_is_the_plan: plan } : {}),
     // Who they were to each other before the show (lib/character-links.ts), as this side tells it.
     ...(typeof pair?.before_the_show === "string" ? { before_the_show: pair.before_the_show } : {}),
+    // #2667: where their last date left this side (lib/stance.ts): facts to continue from.
+    ...(pair?.where_you_left_it && typeof pair.where_you_left_it === "object" ? { where_you_left_it: pair.where_you_left_it } : {}),
     // What After Dark left behind, only ever its PG note (lib/adult/memory.ts).
     ...(typeof pair?.what_happened_after_your_last_date === "string" ? { what_happened_after_your_last_date: pair.what_happened_after_your_last_date } : {}),
   };

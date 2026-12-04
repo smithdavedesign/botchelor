@@ -36,6 +36,7 @@ import { leanedOnWords, loadCharacterMemory, pairMemory, pendingReflections, wit
 import { activeNudge, alsoSeeing } from "./between-dates";
 import { planLines, type AgreedPlan } from "./plans";
 import { afterDarkNote, withAfterDark } from "./adult/memory";
+import { lastStance } from "./stance";
 import { nightTogetherFact } from "./overnight";
 import { linkBetween, linkContext, linkLine, type CharacterLink } from "./character-links";
 import { engineHistory, loadRelationship, pairContext, pairKey, pairSharedWords, PUBLIC_ONLY, refreshRelationship, type End, type Relationship } from "./relationships";
@@ -239,6 +240,9 @@ export type DateParts = {
    */
   lifeA?: string[];
   lifeB?: string[];
+  /** #2667: where the last date between them left each side (lib/stance.ts lastStance): its own prompt only. */
+  stanceA?: Record<string, unknown> | null;
+  stanceB?: Record<string, unknown> | null;
   /** Each side's life record (lib/life-record.ts lifeRecordForPrompt): all of it in its own view, public entries in the other's. */
   recordA?: LifePrompt;
   recordB?: LifePrompt;
@@ -306,6 +310,9 @@ export function assembleDate(p: DateParts): BuiltDate {
   if (p.recordB && (Object.keys(p.recordB.self).length || p.recordB.goals?.length || p.recordB.growth?.length)) charB.life = p.recordB;
   if (p.lifeA?.length) charA.pair = withRemembered(charA.pair ?? null, p.lifeA);
   if (p.lifeB?.length) charB.pair = withRemembered(charB.pair ?? null, p.lifeB);
+  // #2667: where their last date left each side, to continue from (never the other's see_again).
+  if (p.stanceA) charA.pair = { ...(charA.pair ?? {}), where_you_left_it: p.stanceA };
+  if (p.stanceB) charB.pair = { ...(charB.pair ?? {}), where_you_left_it: p.stanceB };
   // A side with no note still knows the one fixed fact of an overnight date that carried on (lib/overnight.ts): the
   // same slot, a template sentence, so their next date isn't written as if nothing happened. Never the engine.
   if (p.nightTogether && !p.afterDark?.a) charA.pair = withAfterDark(charA.pair ?? null, p.nightTogether);
@@ -565,6 +572,12 @@ export async function buildDate(
   const [lessonsA, lessonsB] = await Promise.all([lessonsForPrompt(db, a.id), lessonsForPrompt(db, b.id)]);
   // What each remembers of its life so far (lib/character-memories.ts), the memories about the other first.
   const [lifeA, lifeB] = await Promise.all([lifeMemories(db, a.id, b.id, b.sheet.name), lifeMemories(db, b.id, a.id, a.sheet.name)]);
+  // #2667: where their last date left each side (its ending, its own see_again, the last thing each said), from the dates
+  // this creator may bring in.
+  const [stanceA, stanceB] =
+    opts.creatorId !== undefined
+      ? await Promise.all([lastStance(db, a.id, b.id, opts.creatorId, episodeId), lastStance(db, b.id, a.id, opts.creatorId, episodeId)])
+      : [null, null];
   // Each one's life record (lib/life-record.ts; empty with LIFE_RECORD=0): jobs, places, family and the rest.
   const [recordA, recordB] = await Promise.all([lifeRecordForPrompt(db, a.id), lifeRecordForPrompt(db, b.id)]);
   // What each thinks of the other, has heard about them and wants this week (lib/story-state.ts; null with STORY_STATE=0).
@@ -613,7 +626,7 @@ export async function buildDate(
     venuePool: opts.venuePool ?? null, producerPick: opts.producerPick ?? null, introduction: opts.introduction ?? null, people,
     extrasA: rowOf(a.id)?.extras ?? null, extrasB: rowOf(b.id)?.extras ?? null,
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,
-    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, lifeA, lifeB, recordA, recordB, storyA, storyB,
+    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, lifeA, lifeB, stanceA, stanceB, recordA, recordB, storyA, storyB,
     overusedA, overusedB,
     thisWeekA: thisWeek(a.id, rowOf(a.id)?.this_week), thisWeekB: thisWeek(b.id, rowOf(b.id)?.this_week),
   });

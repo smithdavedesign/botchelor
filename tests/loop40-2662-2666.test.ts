@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { assembleCharacter, type Character } from "@/lib/character";
-import { critiqueTurn, dateTic, type Turn } from "@/lib/conversation";
-import { NEUTRAL_SIGNALS, type DateInput, type SideSetup } from "@/lib/engine";
+import { buildTurnMessages, critiqueTurn, dateTic, type Turn } from "@/lib/conversation";
+import { fixedEngine, NEUTRAL_SIGNALS, type DateInput, type SideSetup } from "@/lib/engine";
 import { numbersHint, weakest, weakSpotLine } from "@/lib/heading";
 import { errorCode } from "@/lib/mcp";
 import { originalityForAgents, scoreSheet } from "@/lib/originality";
 import { placeRefusedWhy } from "@/lib/places";
+import { STANCE_RULE, stanceFrom } from "@/lib/stance";
 import { endingWhy } from "@/lib/why";
 
 // The 2026-12-04-0758 loop run: #2662 (a disaster's why naming two causes), #2665 (a one-word tic on the show's dates),
-// #2664 (a too-long place read as a quota), #2666 (originality tips that don't name extras.tells). #2663 (a since a little
+// #2664 (a too-long place read as a quota), #2666 (originality tips that don't name extras.tells); and the -0830 run's
+// #2667 part 1 (a show-written follow-up undoing the arc: each side's stance carried forward). #2663 (a since a little
 // ahead of the clock) is in tests/mcp-run-0215.test.ts beside #761.
 
 const box = (chemistry: number, attraction: number, trust: number, awkwardness: number) => ({
@@ -120,5 +122,54 @@ describe("#2666: originality tips name extras.tells and extras.lines for an agen
     expect(told.tips.join(" ")).not.toMatch(/tell or two/);
     // A report without tips (an error body) passes through.
     expect(originalityForAgents({ error: "x" })).toEqual({ error: "x" });
+  });
+});
+
+describe("#2667 (part 1): a follow-up date carries where the last one left each side", () => {
+  const sheet = (name: string) => ({ name, age: 34, bio: `A ledger clerk called ${name}.`, traits: ["dry", "curious", "warm"], want: "someone patient", dealbreaker: "liars", house: false });
+  const side = (name: string): SideSetup => ({ sheet: sheet(name), signals: NEUTRAL_SIGNALS, autonomy: "balanced", strategy: "genuine_chemistry", agendaId: "find_funny", note: null, gameBudget: 25 });
+  const INPUT: DateInput = { a: side("Ottoline Vask"), b: side("Isadora Okoro-Sato") };
+  const char = (id: string, s: SideSetup, extra: Partial<Character> = {}): Character => ({ ...assembleCharacter({ id, sheet: s.sheet, soul: null, memory: null }), ...extra });
+  const last = {
+    ending: "second_date" as const,
+    transcript: [
+      { side: "a" as const, dialogue: "I'm done rating things out of ten. Tonight was just good." },
+      { side: "b" as const, dialogue: "Then I'll stop keeping score too. Same time next week?" },
+    ],
+    see_a: "yes",
+    see_b: "yes",
+    reason_a: "She made me stop grading everything.",
+    reason_b: "I want more of this.",
+    date_number: 2,
+  };
+
+  it("names the ending, its own see_again and reason, and both last lines, as facts to continue from", () => {
+    const a = stanceFrom({ ...last, is_a: true })!;
+    expect(a).toEqual({
+      last_date_ended: "A third date",
+      your_see_again: "yes, you wanted to see them again: “She made me stop grading everything.”",
+      your_last_line: "I'm done rating things out of ten. Tonight was just good.",
+      their_last_line: "Then I'll stop keeping score too. Same time next week?",
+      carry_on: STANCE_RULE,
+    });
+    expect(STANCE_RULE).toMatch(/a habit given up/);
+    expect(STANCE_RULE).toMatch(/Don't invent relatives or backstory/);
+    // The other side's see_again and reason are its own.
+    const b = stanceFrom({ ...last, is_a: false })!;
+    expect(b.your_see_again).toBe("yes, you wanted to see them again: “I want more of this.”");
+    expect(JSON.stringify(b)).not.toMatch(/stop grading/);
+    expect(stanceFrom({ ...last, transcript: [], see_a: null, see_b: null, is_a: true })).toBeNull();
+  });
+
+  it("reaches the show's prompt for that side's lines", () => {
+    const stance = stanceFrom({ ...last, is_a: true })!;
+    const chars: [Character, Character] = [
+      char("otto", INPUT.a, { pronouns: "she/her", pair: { times_together: 2, where_you_left_it: stance } }),
+      char("isa", INPUT.b, { pronouns: "she/her", pair: { times_together: 2 } }),
+    ];
+    const data = JSON.parse(
+      buildTurnMessages(INPUT, fixedEngine({ ending: "second_date" }).decide(INPUT, 1), chars, "a_hard_question", "rooftop_bar", [], 0, "classic", {}, { totalTurns: 6 }).messages[1].content.replace(/^[^\n]*\n/, ""),
+    );
+    expect(data.what_you_remember_about_them.where_you_left_it).toEqual(stance);
   });
 });

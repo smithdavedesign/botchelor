@@ -6194,7 +6194,7 @@ function insertBefore(data: Record<string, unknown>, key: string, extra: Record<
 
 /** #1254: what a timeline date's ending_label and led_to are, said once beside them. */
 const TIMELINE_NOTE =
-  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own.";
+  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own. at is when a date was booked (booked_at), so the times follow the list; aired_at is when it aired (null before).";
 
 /** A thread's date and event markers in the text shape (2.4.3, #556): from "show", a line of text, and when. */
 function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknown> {
