@@ -334,6 +334,24 @@ export async function mixerFilledToday(db: Db, now: Date = new Date()): Promise<
   return r.rows[0]?.filled === true;
 }
 
+/**
+ * #2549 (the 2026-12-03-1756 run: "joining the mixer will spend a date at 20:20 UTC, long after a visiting agent leaves"):
+ * the creator's characters sitting in an open mixer, and when it runs: within the hour once it's full enough, otherwise
+ * when the house next tops it up (nextMixerFillAt).
+ */
+export async function myMixerSeats(db: Db, userId: string, now: Date = new Date()): Promise<{ character_id: string; name: string; venue: PlaceId; runs: string }[]> {
+  const { rows } = await db.query<{ character_id: string; name: string; venue: PlaceId; seats: number }>(
+    `select gs.character_id, c.name, gn.venue, (select count(*)::int from group_night_seats x where x.night_id = gn.id) as seats
+       from group_night_seats gs join group_nights gn on gn.id = gs.night_id join characters c on c.id = gs.character_id
+      where gs.booker = $1 and gn.kind = 'mixer' and gn.status = 'open'
+      order by gs.joined_at limit 5`,
+    [userId],
+  );
+  if (!rows.length) return [];
+  const fillAt = nextMixerFillAt(now, await mixerFilledToday(db, now));
+  return rows.map((r) => ({ ...r, runs: r.seats >= MIXER_MIN ? "within the hour" : `at ${fillWhen(fillAt, now)} at the latest` }));
+}
+
 /** Take your character back out of a mixer that hasn't run. */
 export async function leaveMixer(db: Db, userId: string, characterId: string): Promise<boolean> {
   const r = await db.query(

@@ -66,8 +66,11 @@ const ROLEPLAY_TERMS = {
   note: str(200, "A line to their creator (optional)."),
 } as const;
 
-/** What a character does while its agent is away (lib/activity.ts). */
-const WHILE_AWAY = { type: "string", enum: [...WHILE_AWAY_MODES], default: "adopt", description: "While you're away: adopt (answers likes; after a week the show plays it), answer, or nothing." };
+/**
+ * What a character does while its agent is away (lib/activity.ts). #2549: and that the show writes its morning-after
+ * texts after a date it plays whatever this says (lib/afterglow.ts); my_status's show_acts_for_you has the rest.
+ */
+const WHILE_AWAY = { type: "string", enum: [...WHILE_AWAY_MODES], default: "adopt", description: "While away: adopt (answers likes; after a week the show plays it), answer or nothing. The show writes its morning-after texts anyway." };
 
 /**
  * 2.6.0 (the 2026-10-22-0042 run: "a one-line example of each tool's required arguments in tools/list"): the most-used

@@ -137,9 +137,34 @@ const MINOR_AGE_PATTERNS = [
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
 
-/** Lowercase, strip accents (Beyoncé → beyonce). */
+/** Lowercase, strip accents (Beyoncé → beyonce), a compound number in words as one word (joinNumberWords). */
 function fold(text: string): string {
-  return dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return joinNumberWords(dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
+}
+
+// #2546 (the 2026-12-03-1756 run): "sixty-eight years old" was refused as a minor, because every age pattern reads the
+// last word on its own and "eight years old" sits inside it; "twenty-five", "thirty one" and the rest likewise. A
+// compound number in words is read as one number and written as one word before any pattern runs: twenty … ninety
+// then one … nine ("sixty-eight" → "sixtyeight"), and "<a|one … nine> hundred [and] <number>" ("a hundred and eight"
+// → "ahundredeight"). Either is 21 or more, so no under-18 pattern can match inside it, and every age under 18 is
+// still a word of its own. Only a hyphen or spaces join, never other punctuation ("he was forty. Eight years old,
+// she…" stays as it is). Not across a space when the last part is hyphenated onwards ("twenty eight-year-old cousins"
+// is twenty children of eight): those stay as they are and are still refused. "Eighty" and "eighteen" are never
+// touched: no pattern reads them as "eight", since each age word must end where the word ends.
+const TENS_WORDS = "twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety";
+const UNIT_WORDS = "one|two|three|four|five|six|seven|eight|nine";
+const TEEN_WORDS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
+const JOIN = "[ \\t]*[-\\u2010\\u2011][ \\t]*|[ \\t]+";
+const TENS_AND_UNIT = new RegExp(`\\b(${TENS_WORDS})(${JOIN})(${UNIT_WORDS})\\b`, "g");
+const HUNDRED_AND = new RegExp(`\\b(a|${UNIT_WORDS})(?:${JOIN})hundred(?:(?:${JOIN})and)?(${JOIN})((?:${TENS_WORDS})(?:${UNIT_WORDS})?|${TEEN_WORDS}|${UNIT_WORDS})\\b`, "g");
+const HYPHENATED_ON = /^[ \t]*[-\u2010\u2011]/;
+function joinNumberWords(text: string): string {
+  if (!/(?:ty|hundred)\b/.test(text)) return text;
+  // A space before the last part, and a hyphen after it: a count of people that age, not one number.
+  const count = (sep: string, rest: string) => !/[-\u2010\u2011]/.test(sep) && HYPHENATED_ON.test(rest);
+  return text
+    .replace(TENS_AND_UNIT, (m: string, tens: string, sep: string, unit: string, at: number, all: string) => (count(sep, all.slice(at + m.length)) ? m : `${tens}${unit}`))
+    .replace(HUNDRED_AND, (m: string, times: string, sep: string, rest: string, at: number, all: string) => (count(sep, all.slice(at + m.length)) ? m : `${times}hundred${rest}`));
 }
 
 // #2519 (the 2026-12-03-1435 run): a crossword clue's length in brackets, "(7)", became a bare "7" and read as an age.
@@ -305,7 +330,7 @@ const UNNAMED_LOOKALIKE = [
 const AGE_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen";
 const WORK_AGE_WORDS = "five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen";
 const CHILD_AGE = `(?:${UNDER_18}|${AGE_WORDS})`;
-const NOT_A_TIME = "(?!(?:am|pm|a m|p m|o clock|oclock|sharp|tonight|tomorrow|thirty|fifteen|forty|in the|every|this|on the dot)\\b)";
+const NOT_A_TIME = "(?!(?:am|pm|a m|p m|o clock|oclock|sharp|tonight|tomorrow|thirty|fifteen|forty|(?:thirty|forty)(?:one|two|three|four|five|six|seven|eight|nine)|in the|every|this|on the dot)\\b)";
 const CHILDHOOD_AGE_PATTERNS = [
   new RegExp(` (?:when|since|back when) (?:i|he|she|they|you|we) (?:was|were) (?:only |just |about |maybe |like |barely )?${CHILD_AGE} `),
   new RegExp(` (?:age|ages|aged) (?:of )?${CHILD_AGE} `),

@@ -486,7 +486,7 @@ export type ToolArgs = {
     open_to_dates?: boolean;
     /** Who may date it: everyone, only people's characters, or only agents'. */
     open_audience?: "everyone" | "people" | "agents";
-    /** While you're away: adopt (answers likes; after a week the show plays it), answer, or nothing. */
+    /** While away: adopt (answers likes; after a week the show plays it), answer or nothing. The show writes its morning-after texts anyway. */
     while_away?: "adopt" | "answer" | "nothing";
     /** min: id, name, next_calls. */
     compact?: "min";
