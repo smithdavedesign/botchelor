@@ -72,7 +72,9 @@ describe("#2369: the show's own characters are the ones it can prove are its own
     await world();
     // The guess for counts is as it was: these read as our traffic.
     const ours = await loadOurIds(t.db);
-    for (const id of [VISITOR, VERIFY, LINKED, BOT, ADMIN]) expect(ours, id).toContain(id);
+    for (const id of [VERIFY, LINKED, BOT, ADMIN]) expect(ours, id).toContain(id);
+    // #2609 (David 2026-12-04): an agent calling from curl isn't our traffic any more.
+    expect(ours).not.toContain(VISITOR);
     // What the server can prove: the admin and the agent an admin linked.
     expect((await loadHouseIds(t.db)).sort()).toEqual([ADMIN, LINKED].sort());
 

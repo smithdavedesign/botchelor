@@ -37,6 +37,8 @@ const BY_PATH: Record<string, string> = {
   "temperament.humor": "Playfulness, 0 to 1.",
   hiding: "What they hide on dates.",
   this_week: "What's new this week.",
+  "plan_second_date.check": "Same as preview.",
+  replace_extras: "true: replace whole.",
   keep_look_alike: "true: keep a look-alike.",
   keep_name: "true: keep a taken name.",
   open_to_dates: "true: open to dates.",
