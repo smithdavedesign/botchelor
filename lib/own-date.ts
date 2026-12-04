@@ -27,7 +27,7 @@
  * unfinished at once; one left unfinished for a day is cleared.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { movePlace, placeRefusedWhy } from "./places";
+import { movePlace, placeMappedNote, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowMinutes } from "./air";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
@@ -454,7 +454,7 @@ export type OwnDateResult =
       /** #1322: accept_move was true but the date didn't move, and why (no suggestion to answer, or no moves on this date). */
       move_ignored?: string;
       /** #2501: a move this line suggested, waiting on the other side's accept_move. */
-      move_suggested?: { to: string; says: string };
+      move_suggested?: { to: string; says: string; mapped?: string };
       /** 2.10.1 (#672): a see_again sent with something that carries none (the recap), and why. */
       wish_ignored?: string;
       /** #1860: a side's last line came as a bare string and was held: whose it is and the line, for a resubmit with see_again. */
@@ -2247,7 +2247,17 @@ export async function submitOwnDateStep(
       // #2501 (the 2026-12-02-0740 run: "the submit said accepted, but nothing said whether the move happened"): a move this
       // line suggested waits for the other side's yes on its next line, and where stays put until then.
       ...((line as Turn).move
-        ? { move_suggested: { to: venueName((line as Turn).move!.to), says: `Suggested: the date moves to ${venueName((line as Turn).move!.to)} only if ${shortName(names.other)} says yes (accept_move: true) on the next line; until then it stays at ${venueName(shape.place)}.` } }
+        ? {
+            move_suggested: {
+              to: venueName((line as Turn).move!.to),
+              says: `Suggested: the date moves to ${venueName((line as Turn).move!.to)} only if ${shortName(names.other)} says yes (accept_move: true) on the next line; until then it stays at ${venueName(shape.place)}.`,
+              // #2532: words dealt as one of the show's sets say so, in the compact reply too (move_suggested is kept there).
+              ...(() => {
+                const mapped = placeMappedNote((line as Turn).move!.say, (line as Turn).move!.to, 'Your "move"');
+                return mapped ? { mapped } : {};
+              })(),
+            },
+          }
         : {}),
     };
     const withWish = (r: OwnDateResult): OwnDateResult => (r.ok ? { ...r, ...kept } : r);

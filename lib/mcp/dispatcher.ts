@@ -4577,7 +4577,7 @@ function lastLineTurnsText(step: OwnDateStep): string {
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
  */
-const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string } }): Record<string, unknown> =>
+const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string; mapped?: string } }): Record<string, unknown> =>
   r.moved
     ? { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}).` } }
     : r.move_ignored
@@ -4803,7 +4803,9 @@ function minReply(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** #1532: what start_own_date's compact: "min" keeps beside MIN_KEEP's. */
-const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed"] as const;
+// #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
+// became of a place the call named, and a preview's place_preview.
+const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /** The own-date tools that take compact: "min" (#1255). */
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */

@@ -15,11 +15,13 @@
 import type { Db } from "./db";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
-import { loadRelationship, type PlanSource } from "./relationships";
+import { loadRelationship, type Plan, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
 import { DELETED_OWNER, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
-import { planPlace } from "./places";
+import { nextDatePlace, planFromChain, plannedFromPlans } from "./next-date-place";
+import { loadChain } from "./text-chain";
+import { soft } from "./soft";
 import { venueName } from "./venues";
 
 type DateRow = {
@@ -190,7 +192,8 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
       const from = (rel?.plans ?? []).find((p) => p.episode_id === episodeId)?.from;
       return from ? { plan_from: from } : {};
     })(),
-    ...planPlaceNote(rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name),
+    // Only while there's a second date to plan: it reads their chain, as the booking does.
+    ...(mutual && !d.planned && d.status === "ready" ? await planPlaceNote(db, userId, rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name).catch(soft("second date plan note", {})) : {}),
     next_date_number: d.next_number,
     // #2439: whether booking it would cost no date, said even while something else stops it (the other yes, the airing),
     // so it agrees with the preview's cost line, which names the free second date by the same check.
@@ -335,21 +338,33 @@ export async function checkSecondDate(
   return { ok: true, followupOf: episodeId, visibility: stricter(requested ?? d.visibility, d.visibility), dateNumber: d.next_number };
 }
 
-/** #2493: where the plan from their texts would put the next date (the same rule as the booking, lib/simulation.ts). */
-function planPlaceNote(
-  rel: { plans?: { episode_id?: string; text: string; by: "lo" | "hi" }[]; history?: { venue?: string | null }[] } | null,
+/**
+ * #2493: where their plan would put the next date. #2538 (the 2026-12-03-1651 run: this note said a café, and the date
+ * was booked at date 1's hot air balloon): read by the booking's own rule (lib/next-date-place.ts), from the same
+ * agreement and plans buildDate reads, so what it promises is what gets booked.
+ */
+async function planPlaceNote(
+  db: Db,
+  userId: string,
+  rel: { plans?: Plan[]; history?: { venue?: string | null }[] } | null,
   episodeId: string,
   aId: string,
   aName: string,
   bId: string,
   bName: string,
-): { plan_place_note?: string } {
-  const plans = (rel?.plans ?? []).filter((p) => p.episode_id === episodeId);
-  if (!plans.length) return {};
-  const [lo, hi] = aId < bId ? [aName, bName] : [bName, aName];
-  const planned = planPlace(plans.map((p) => ({ text: p.text, from: p.by === "lo" ? lo : hi, to: p.by === "lo" ? hi : lo })));
+): Promise<{ plan_place_note?: string }> {
+  const [loId, hiId] = aId < bId ? [aId, bId] : [bId, aId];
+  const names = { lo: aId < bId ? aName : bName, hi: aId < bId ? bName : aName };
+  const agreed = await planFromChain(db, await loadChain(db, loId, hiId, { usableBy: userId }), loId, names).catch(soft("second date plan", null));
+  const planned = plannedFromPlans(rel?.plans ?? [], episodeId, names);
   const last = (rel?.history ?? []).slice(-1)[0]?.venue;
-  if (!planned) return { plan_place_note: "No place in their texts' plan matched a set the show has, so the show deals one (never where their last two dates were). Pass place to choose it." };
-  if (planned === last) return { plan_place_note: `Their plan names ${venueName(planned)}, where their last date was, so the show deals somewhere new unless you pass place.` };
-  return { plan_place_note: `Their texts' plan puts it at ${venueName(planned)}.` };
+  const pick = nextDatePlace({ agreed, planned, lastVenue: last });
+  if (pick.from === "agreed") {
+    const where = pick.agreed?.from === "their_texts" ? "in their texts" : "on their last date";
+    return { plan_place_note: `They agreed ${where} to go to ${venueName(pick.place)}, so that's where it's booked (unless you pass place).` };
+  }
+  if (pick.from === "plans") return { plan_place_note: `Their texts' plan puts it at ${venueName(pick.place)}.` };
+  if (!(rel?.plans ?? []).some((p) => p.episode_id === episodeId)) return {};
+  if (pick.repeat) return { plan_place_note: `Their plan names ${venueName(pick.repeat)}, where their last date was, so the show deals somewhere new unless you pass place.` };
+  return { plan_place_note: "No place in their texts' plan matched a set the show has, so the show deals one (never where their last two dates were). Pass place to choose it." };
 }

@@ -12,7 +12,7 @@
  */
 import { shortName } from "./names";
 import { checkShowText } from "./safety";
-import { PLACE_LABEL_MAX, type PlaceId, type VenueId, venueIdFor } from "./venues";
+import { PLACE_LABEL_MAX, type PlaceId, type VenueId, venueIdFor, venueName } from "./venues";
 
 /** The specific places first (2026-10-18), so "surfing" isn't just the beach and "a pub quiz" isn't the rooftop. */
 const SPECIFIC: [RegExp, VenueId][] = [
@@ -85,7 +85,21 @@ const KINDS: [RegExp, VenueId, "near"?][] = [
   [/\b(bar)\b/i, "rooftop_bar", "near"],
   [/\b(restaurant|tasting menu)\b/i, "tasting_menu"],
 ];
-const kind = (t: string, near: boolean): VenueId | undefined => KINDS.find(([re, , n]) => Boolean(n) === near && re.test(t))?.[1];
+const kind = (t: string, near: boolean): VenueId | undefined => KINDS.find(([re, , n]) => Boolean(n) === near && fires(re, t))?.[1];
+
+/**
+ * #2532 (the 2026-12-03 runs: "Cable Street ghost sign" became the haunted house, "a mobile library van" the bookshop, "a
+ * rooftop pigeon loft" a rooftop bar): a keyword followed by one of these names something else, so it isn't that venue.
+ */
+const OTHER_THING = /^[\s-]+(?:signs?|signposts?|vans?|bus(?:es)?|cards?|kitchens?|towns?|writers?|stor(?:y|ies)|lofts?|pigeons?|ships?|tickets?|posters?|murals?|adverts?|fines?|nets?|peppers?)(?![\p{L}])/iu;
+const GLOBAL = new WeakMap<RegExp, RegExp>();
+/** Whether a keyword pattern names its venue somewhere in `t`: a match that only modifies another noun doesn't count. */
+function fires(re: RegExp, t: string): boolean {
+  let g = GLOBAL.get(re);
+  if (!g) GLOBAL.set(re, (g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`)));
+  for (const m of t.matchAll(g)) if (!OTHER_THING.test(t.slice(m.index + m[0].length))) return true;
+  return false;
+}
 
 /**
  * Things to do that the library has no set for yet: they become the placeholder with a name ("elsewhere@the cinema"),
@@ -128,7 +142,7 @@ export const PLACE_KEYWORDS: readonly [RegExp, VenueId][] = [...SPECIFIC, ...KIN
 
 /** The library venue a text names, or null (lib/relationships.ts venueForPlan reads plans with it). */
 export function venueFor(text: string): VenueId | null {
-  return PLACE_KEYWORDS.find(([re]) => re.test(text))?.[1] ?? null;
+  return PLACE_KEYWORDS.find(([re]) => fires(re, text))?.[1] ?? null;
 }
 
 /** One of their homes. "mine"/"my place" is the sender's; "yours"/"your place" is the other's. A bedroom is a living room. */
@@ -151,7 +165,9 @@ const PLACE_NOUNS = new Set(
     "warehouse factory atelier bakehouse creamery dairy deli tavern inn taproom speakeasy teahouse tearoom " +
     "cathedral church abbey belfry clocktower windmill watermill arboretum glasshouse bandstand gazebo pavilion " +
     "promenade boardwalk esplanade seafront waterfront quay quayside wharf jetty towpath cove bay lagoon dunes " +
-    "courtyard cloister maze labyrinth crypt catacombs tunnel tunnels allotment stables paddock velodrome arena auditorium"
+    "courtyard cloister maze labyrinth crypt catacombs tunnel tunnels allotment stables paddock velodrome arena auditorium " +
+    // #2532: "the breakwater" is a place of its own when the date is at the pier.
+    "breakwater seawall loft"
   ).split(" "),
 );
 /** Place words too plain to name a place alone: "the place" is nowhere; "that little noodle place" is somewhere. */
@@ -171,16 +187,21 @@ const NOT_A_VENUE = /\b(bed|beds|bedroom|bathroom|bath|shower|hotel room|motel|m
 // tram, a train or the like (a "rear car seat" is a back seat still). Only that car is read past: "my car by the tram
 // stop" and "the hotel room above the tram depot" are refused as before.
 const RAIL_CAR = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\b(?:tram|tramway|street|cable|trolley|train|rail|railway|railroad|subway|metro|funicular|monorail|dining|buffet|bar|lounge|observation)[\s-]cars?\b/gi;
-const LAST_CAR = /\bthe (?:very )?(?:last|first|final|front|rear|end|middle) cars?\b(?![\s-]seats?\b)/gi;
+// #2537 (the 2026-12-03-1651 run: "the funicular, last car up" was refused as a car): "the" is optional, since there it
+// belongs to the funicular. Never somebody's own ("my last car").
+const LAST_CAR = /(?<!\b(?:my|your|his|her|our|their)\s(?:very\s)?)\b(?:the )?(?:very )?(?:last|first|final|front|rear|end|middle) cars?\b(?![\s-]seats?\b)/gi;
 const ON_RAILS = /\b(?:trams?|tramways?|trains?|trolleys?|street[\s-]?cars?|cable[\s-]cars?|rail(?:way|road|yard)?s?|subways?|metros?|funiculars?|monorails?)\b/i;
 // Never past a bedroom on rails (a sleeper, a couchette, a compartment) or a private car: a place that names one of
 // these keeps its car, and is refused for it.
 const PRIVATE_ON_RAILS = /\b(?:sleepers?|sleeping|couchettes?|compartments?|berths?|bunks?|roomettes?|private)\b/i;
+// #2532 (a visitor's date "in the back of a mobile library van"): a van that's a public counter, like a food truck, isn't
+// the van above. Somebody's own van ("my ice-cream van") is still refused.
+const PUBLIC_VAN = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\b(?:(?:mobile\s+)?librar(?:y|ies)|book|ice[\s-]?cream|food|coffee|burger|chip|street[\s-]food)[\s-]vans?\b/gi;
 /** Whether a place's words name somewhere the show won't film a date: NOT_A_VENUE, read past the cars that run on rails. */
 function notAVenue(label: string): boolean {
   if (PRIVATE_ON_RAILS.test(label)) return NOT_A_VENUE.test(label);
   const rest = ON_RAILS.test(label) ? label.replace(LAST_CAR, " ") : label;
-  return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " "));
+  return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " ").replace(PUBLIC_VAN, " "));
 }
 const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\/|\d{3,}/i;
 
@@ -214,11 +235,11 @@ export function placeProposal(text: string, from: string, to: string): { place: 
   const t = text.slice(0, 300);
   if (MY_HOME.test(t)) return { place: `home@${shortName(from)}'s place`, strong: true };
   if (YOUR_HOME.test(t)) return { place: `home@${shortName(to)}'s place`, strong: true };
-  const specific = SPECIFIC.find(([re]) => re.test(t))?.[1];
+  const specific = SPECIFIC.find(([re]) => fires(re, t))?.[1];
   if (specific) return { place: specific, strong: true };
   const named = namedPlace(t) ?? ACTIVITIES.find(([re]) => re.test(t))?.[1];
   if (named) return { place: `elsewhere@${named}`, strong: true };
-  const weak = kind(t, false) ?? kind(t, true) ?? HINTS.find(([re]) => re.test(t))?.[1];
+  const weak = kind(t, false) ?? kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1];
   return weak ? { place: weak, strong: false } : null;
 }
 
@@ -244,11 +265,88 @@ export function movePlace(say: string, from: string, to: string): PlaceId | null
     if (whose) return `home@${shortName(whose)}'s place`;
   }
   // A library venue only when it IS the place; something merely like it keeps their own words, on the placeholder.
-  const known = SPECIFIC.find(([re]) => re.test(text))?.[1] ?? kind(text, false);
+  const known = stockPlace(text);
   if (known) return known;
-  const label = text.replace(/^(?:to|at|into|over to)\s+/i, "");
-  if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
+  return keptPlace(text);
+}
+
+/** A place's own words as a place of their own ("elsewhere@…"), or null when they can't name one on the show. */
+export function keptPlace(say: string): PlaceId | null {
+  const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
+  if (!label || label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
   return `elsewhere@${label}`;
+}
+
+/**
+ * #2532: the part of a place's words that names it, its head: "Breakwater at dawn" → "Breakwater", "the funicular, last car
+ * up" → "the funicular", "the back of a mobile library van" → "a mobile library van".
+ */
+const PART_OF = /^(?:(?:the|a|an)\s+)?(?:(?:very|far|other)\s+)?(?:back|top|end|edge|front|middle|foot|bottom|side|roof|steps|top floor|upper deck|corner)\s+of\s+/i;
+const CORE_END = /\s*(?:[,;:()—–]|\s-\s|\b(?:at|by|on|in|near|with|under|over|beside|behind|after|before|during|for|from|off|outside|inside|above|below|past|across|along|around|until|till|of|to|tonight|today|tomorrow|then|and|or|where|which|that)\b)/i;
+export function placeCore(say: string): string {
+  const t = say.trim().replace(/\s+/g, " ").replace(/^(?:to|at|into|over to|back to)\s+/i, "").replace(PART_OF, "");
+  const end = CORE_END.exec(t);
+  return (end && end.index > 0 ? t.slice(0, end.index) : t).trim();
+}
+const WORDS = /[\p{L}\p{N}'’-]+/gu;
+/** Words after a venue's keyword that leave it that kind of place ("the jazz bar", "a pottery studio", "a museum tour"). */
+const SAME_PLACE = new Set(
+  ("bar bars club lounge room rooms hall house shop store class classes lesson lessons session sessions night nights tour tours ride rides " +
+    "trip trips date dates spot alley lane lanes rink wall booth stall venue centre center studio gym school parlour parlor deck terrace " +
+    "garden gardens park pit floor show party evening quiz theatre theater").split(" "),
+);
+/** Words before a keyword that don't make it a different place ("the corner café", "a little bookshop"). */
+export const isPlaceWord = (w: string): boolean => {
+  const n = w.toLowerCase().replace(/['’]s$/, "");
+  return n.split("-").some((p) => PLACE_NOUNS.has(p) && !PLAIN_NOUNS.has(p));
+};
+/** The stock sets with a time of day of their own: an agent's dawn there is another place ("Breakwater at dawn"). */
+const NIGHT_SETS = new Set<VenueId>(["night_beach", "museum_night", "laundromat", "late_night_diner", "night_market", "pier_at_night", "late_bookshop", "gothic_manor", "stargazing_hill", "old_cinema"]);
+const DAYTIME = /\b(?:dawn|sunrise|daybreak|first light|morning|noon|midday|lunch(?:time)?|afternoon|daytime|daylight|breakfast|brunch)\b/i;
+
+/**
+ * Whether a keyword names the place these words are, not something about it: it's the head of the place's words, or
+ * followed only by words that keep it that kind of place ("the jazz bar"), and nothing before it names another place
+ * it belongs to ("the rink café" is the rink's café, not the stock corner café).
+ */
+function headsPlace(re: RegExp, core: string): boolean {
+  let g = GLOBAL.get(re);
+  if (!g) GLOBAL.set(re, (g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`)));
+  for (const m of core.matchAll(g)) {
+    const after = core.slice(m.index + m[0].length).match(WORDS) ?? [];
+    if (!after.every((w) => SAME_PLACE.has(w.toLowerCase()))) continue;
+    const before = core.slice(0, m.index).match(WORDS) ?? [];
+    if (before.some((w) => isPlaceWord(w) && !re.test(w))) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The stock set an agent's own place words are (#2532), or null when they name somewhere else and keep their words: the
+ * keyword has to be the place itself, not a word in another place's name ("Cable Street ghost sign", "a mobile library
+ * van", "a rooftop pigeon loft", "the rink café"), and a night set isn't a place named for the daytime ("Breakwater at
+ * dawn" isn't the pier at night).
+ */
+export function stockPlace(say: string): VenueId | null {
+  const core = placeCore(say);
+  if (!core) return null;
+  for (const [re, v, near] of [...SPECIFIC, ...KINDS]) {
+    if (near || !headsPlace(re, core)) continue;
+    if (NIGHT_SETS.has(v) && DAYTIME.test(say)) continue;
+    return v;
+  }
+  return null;
+}
+
+/**
+ * #2532: what became of a place's words, said when they were dealt as one of the show's sets ('Your "move" "the breakwater"
+ * read as The pier at night, the closest set the show has…'), or null when they were kept as they are.
+ */
+export function placeMappedNote(say: string, to: PlaceId, who = "Your words"): string | null {
+  const id = to.split("@")[0];
+  if (id === "elsewhere" || id === "home" || venueIdFor(say) === to) return null;
+  return `${who} "${say.trim().replace(/\s+/g, " ").slice(0, 80)}" read as ${venueName(to)}, the closest set the show has: a place it has no set for keeps your words.`;
 }
 
 /**
@@ -288,9 +386,9 @@ export function placeFor(text: string, from: string, to: string): PlaceId | null
   const t = text.slice(0, 300);
   if (MY_HOME.test(t)) return `home@${shortName(from)}'s place`;
   if (YOUR_HOME.test(t)) return `home@${shortName(to)}'s place`;
-  const specific = SPECIFIC.find(([re]) => re.test(t))?.[1] ?? kind(t, false);
+  const specific = SPECIFIC.find(([re]) => fires(re, t))?.[1] ?? kind(t, false);
   if (specific) return specific;
   const named = namedPlace(t) ?? ACTIVITIES.find(([re]) => re.test(t))?.[1];
   if (named) return `elsewhere@${named}`;
-  return kind(t, true) ?? HINTS.find(([re]) => re.test(t))?.[1] ?? null;
+  return kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1] ?? null;
 }
