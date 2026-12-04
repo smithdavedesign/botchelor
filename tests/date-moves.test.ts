@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildTurnMessages, MIN_CLOCK_LINES, parseTurnResult, simulateConversation, type Turn } from "@/lib/conversation";
+import { MIN_CLOCK_LINES, parseTurnResult, simulateConversation, type Turn } from "@/lib/conversation";
 import { fixedEngine } from "@/lib/engine";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import type { ChatMessage, Model } from "@/lib/model";

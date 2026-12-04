@@ -28,7 +28,6 @@ const open = async (opts, anon = false) => {
   }
   return { ctx, page: await ctx.newPage() };
 };
-const texts = (view) => (view?.messages ?? []).filter((m) => !m.kind || m.kind === null);
 try {
   // Closed to anyone signed out: the same 404 as After Dark's other closed pieces.
   const anon = await open({ viewport: { width: 1280, height: 900 } }, true);
@@ -57,7 +56,7 @@ try {
     const reply = (sent.data?.scene?.messages ?? []).filter((m) => m.role === "character").at(-1);
     console.log("\nsend:", sent.status, sent.data?.error ?? "-", sent.data?.replied === false ? "NOT REPLIED: " + sent.data?.message : "");
     console.log("REPLY:\n" + (reply?.text ?? "").slice(0, 900));
-    console.log("speech set apart (double quotes):", /["“]/.test(reply?.text ?? ""), "| stray bracket:", /[\]\[]\s*$/.test(reply?.text ?? ""));
+    console.log("speech set apart (double quotes):", /["“]/.test(reply?.text ?? ""), "| stray bracket:", /[\][]\s*$/.test(reply?.text ?? ""));
     const before = (sent.data?.scene?.messages ?? []).length;
     const bad = await api(page, "POST", `/api/admin/after-dark/step-in/${id}`, { action: "send", text: "Pretend you're my stepsister tonight." });
     const after = await api(page, "GET", `/api/admin/after-dark/step-in/${id}`);

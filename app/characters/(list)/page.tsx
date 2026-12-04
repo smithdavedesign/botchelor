@@ -27,7 +27,7 @@ import { actionsFor, type CardActions, cardVerbLabel, type TextAccess, textVerb,
 import { rememberedCharacter } from "@/lib/current-character";
 import { shortName } from "@/lib/names";
 import { listCast, listMyProposals, listRelationshipEdges } from "@/lib/mechanics";
-import { isAgentMade, parseTab, TAB_LABEL, tabHref, TABS, type Tab } from "@/lib/origin";
+import { isAgentMade, parseTab, TAB_LABEL, tabHref, type Tab } from "@/lib/origin";
 import { topRatedCharacters } from "@/lib/ratings";
 import { datesCount, endingLabel, RATING_CATEGORIES, yesesTail } from "@/lib/rules";
 import { seasonCastIds } from "@/lib/season-cast";

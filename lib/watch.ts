@@ -19,7 +19,7 @@ import type { Db } from "./db";
 import { dateNumberSql } from "./date-number";
 import { decideTraced, seedFrom } from "./engine";
 import { introductionFor, type Introduction } from "./social/introductions";
-import { track, trackDateQuality } from "./analytics";
+import { trackDateQuality } from "./analytics";
 import { trackEpisodeCostKept, trackKept } from "./ops-log";
 import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
@@ -49,7 +49,6 @@ import { getProfileName } from "./people";
 import {
   DATE_ACTS,
   DRAMA_QUESTION_LABELS,
-  dateNumberOf,
   dramaAnswerLabel,
   endingLabel,
   REPORT_HIDE_THRESHOLD,
@@ -104,9 +103,7 @@ export const SYSTEM_CREATOR_ID = "system";
  */
 export const SHOWCASE_MIN_INDEX = 75;
 
-const VERDICT_INDEX = WATCH_PHASE_INDEX.verdict;
 const ACT2_INDEX = WATCH_PHASE_INDEX.act2;
-const WRAP_INDEX = WATCH_PHASE_INDEX.wrap;
 const LAST_AT = WATCH_PHASES[WATCH_PHASES.length - 1].at;
 
 /**

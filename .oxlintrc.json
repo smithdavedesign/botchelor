@@ -1,7 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "nextjs", "typescript"],
-  "categories": { "correctness": "off" },
+  "plugins": [
+    "react",
+    "nextjs",
+    "typescript"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "nextjs/no-img-element": "error",
     "typescript/no-explicit-any": "error",
@@ -25,16 +31,55 @@
     "no-unsafe-optional-chaining": "error",
     "no-useless-backreference": "error",
     "use-isnan": "error",
-    "valid-typeof": "error"
+    "valid-typeof": "error",
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "react/set-state-in-effect": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/immutability": "off",
+    "nextjs/no-html-link-for-pages": "off",
+    "eslint/no-unused-expressions": "off"
   },
   "overrides": [
     {
-      "files": ["**/*.tsx"],
+      "files": [
+        "**/*.tsx"
+      ],
       "rules": {
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "error"
       }
+    },
+    {
+      "files": [
+        "lib/mcp/**"
+      ],
+      "rules": {
+        "eslint/no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "tests/**"
+      ],
+      "rules": {
+        "react/no-children-prop": "off"
+      }
     }
   ],
-  "ignorePatterns": [".next/**", "node_modules/**", "next-env.d.ts", "video/**"]
+  "ignorePatterns": [
+    ".next/**",
+    "node_modules/**",
+    "next-env.d.ts",
+    "video/**"
+  ]
 }

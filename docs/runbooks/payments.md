@@ -16,7 +16,7 @@ signature, `lib/stripe.ts` `verifyStripeSignature`):
 
 Every other event is answered 200 and ignored. Each endpoint's event list in the Stripe dashboard has to include the
 events above, `checkout.session.async_payment_succeeded` too, or a plan paid by a delayed method never starts. The main webhook applies each refund and dispute event once
-(`payment_events`, by Stripe's event id), so a retry never refunds or alerts twice.
+(`payment_events`, by Stripe's event id), so a retry never refunds or alerts twice. All three webhooks claim events through one helper, `lib/stripe-events.ts` (2026-12-04).
 
 **Alerts.** A dispute opened or closed, a partial refund, a refund with no order and a pass for an unknown agent each
 email the admins and the contact address (`payment_alert`, which has the house alerts' reserve beside the daily email

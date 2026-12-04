@@ -350,7 +350,6 @@ function roleplayLines(rp: Roleplay, you: 0 | 1, characterName: string, place: s
 /** The messages for one reply: the system prompt, the scene so far as turns, and the turn the reply answers. */
 export function stepInMessages(args: StepInPrompt): ChatMessage[] {
   const { character: c, place, limits } = args;
-  const name = first(c.name);
   const persona = args.persona?.name ? args.persona : null;
   const viewerIs = args.roleplay?.you === 1 ? "b" : "a";
   const earlier = (args.earlier ?? []).filter(Boolean);

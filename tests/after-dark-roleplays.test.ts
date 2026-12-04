@@ -1,12 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/after-dark/route";
 import { setAdultModelForTests } from "@/lib/adult/mode";
-import { FRAMINGS, profileLines, TURN_ONS, turnOnsFor } from "@/lib/adult/profile";
 import { ROLEPLAYS, roleplayLine, roleplayObstacle, roleplayReminder, type Roleplay } from "@/lib/adult/roleplays";
-import { SET_SCENE_MAX } from "@/lib/adult/scenes";
 import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
@@ -16,8 +11,6 @@ import { cardTexts } from "@/lib/scene-cards";
 import { adultCardIssue } from "@/lib/scene-card-check";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { setSetsFetchForTests } from "@/lib/sets";
-import { loadCharacter } from "@/lib/character";
-import { getPublicCharacter } from "@/lib/game";
 import { BASE_URL, newUserCookie, startTestDb, userIdOf } from "./helpers";
 
 // Roleplays for a chapter (lib/adult/roleplays.ts; David, 2026-10-25): picked with the place in Scene & roleplay, held to

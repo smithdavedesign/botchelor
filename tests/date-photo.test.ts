@@ -32,7 +32,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import type { ChatMessage } from "@/lib/model";
 import { ENDING_LABELS, ENDINGS, type Ending } from "@/lib/rules";
 import { venueName } from "@/lib/venues";
-import { api, BASE_URL, newUserCookie, setupEpisode, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
+import { BASE_URL, newUserCookie, setupEpisode, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;

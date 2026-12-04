@@ -94,7 +94,7 @@ export function creditLines(characters) {
 
 /** The caption to paste: the hook, a question for the comments, where to watch it all, AI disclosure, credits, tags. */
 export function postCaption(e, { hook, tags = "" } = {}) {
-  const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
+  const [, b] = (e.characters ?? []).map((c) => firstName(c.name));
   return [
     hookFor(e, hook),
     "",

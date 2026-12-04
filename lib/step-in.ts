@@ -35,7 +35,7 @@ import { recordSlips, type SecretSlip } from "./cast-secrets";
 import type { Db } from "./db";
 import { decideTraced } from "./engine";
 import { endingDetail as detailOf, walkOutSide } from "./ending-detail";
-import { DEFAULT_FORMAT, format as showFormat, formatContextOf, type FormatId } from "./formats";
+import { format as showFormat, formatContextOf, type FormatId } from "./formats";
 import type { CharacterRef, StepInSetup } from "./game";
 import { invalidateGraph } from "./graph-cache";
 import { innerOf, outerLine, type LineInner, type StoredInner } from "./inner-life";
@@ -61,7 +61,7 @@ import { areUnmatched } from "./unmatch";
 import { overLimit } from "./limits";
 import { personaForScene, showPersona } from "./persona";
 import { stepInSharePath } from "./step-in-share";
-import { DISCLOSURE_EVERY, DISCLOSURE_IDLE_MINUTES, disclosureText, PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_OWNER_PREFIX, type Persona, type StepInLine, type StepInView } from "./step-in-shared";
+import { DISCLOSURE_EVERY, DISCLOSURE_IDLE_MINUTES, disclosureText, PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_OWNER_PREFIX, type Persona, type StepInView } from "./step-in-shared";
 
 export * from "./step-in-shared";
 

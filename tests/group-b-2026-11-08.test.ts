@@ -28,7 +28,7 @@ import { ensureRevealVote, revealBoard, revealDayOf, revealNote, revealTimes, ru
 import { seasonIdOf } from "@/lib/season-window";
 import { clearSharedCache, setSharedCacheForTests } from "@/lib/shared-cache";
 import type { Ending } from "@/lib/rules";
-import { api, episodeJson, newUserCookie, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf } from "./helpers";
+import { api, episodeJson, newUserCookie, scriptedModel, setupEpisode, startTestDb, userIdOf } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {

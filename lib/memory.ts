@@ -29,7 +29,7 @@ import type { Stage } from "./relationships";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import { checkFields, contentMessage } from "./safety";
 import { weekIdOf as seasonIdAt } from "./season-window";
-import { venue, venuePhrase, type PlaceId } from "./venues";
+import { venuePhrase, type PlaceId } from "./venues";
 import { forgetEpisodes, rememberSfw } from "./character-memories";
 
 /** Max learned drift per signal axis. Small on purpose: a character evolves, it does not transform. */
