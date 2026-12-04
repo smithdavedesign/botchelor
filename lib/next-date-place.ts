@@ -43,7 +43,9 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
     there = [row?.venue ?? null, ...(row?.transcript ?? []).map((t) => t.moved_to ?? null)].filter((v): v is PlaceId => Boolean(v));
   }
   const conversation = [...said, ...since];
-  const plan = agreedPlan(conversation, names, conversation.length);
+  // #2592: any plan this finds holds a line of the date's own (a plan in the texts alone was found above), so it's read
+  // the strict way a date's lines need.
+  const plan = agreedPlan(conversation, names, conversation.length, true);
   if (!plan) return null;
   // #2508 (the 2026-12-02-0810 run: "Where the two agreed in their texts: A corner café", but nothing was agreed by text):
   // whether the lines that set it were their texts, or their last date's own lines.
