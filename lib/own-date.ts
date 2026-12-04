@@ -346,7 +346,9 @@ export type OwnDateStep =
        * #2534: a meet-the-parents or ex-returns date's format, in a sentence (the chaperone or the ex by name), on every
        * turn, so a performer that only reads compact steps can play it. Classic and speed dates leave it out.
        */
-      format_note?: string;
+      show_format?: string;
+      /** #2553: which date this is for the pair (1: their first; setup.date_number), when the booking stored one. */
+      date_number?: number;
       /** A filled example of reply_format (#422). */
       example_reply: string;
       answer_their_suggestion?: string;
@@ -1371,7 +1373,9 @@ function stepFor(
       you_are: `${side}: ${speaker.name}`,
       speaker: { id: ids[side === "a" ? 0 : 1], name: speaker.name },
       ...(other.pronouns ? { their_pronouns: other.pronouns } : {}),
-      ...(formatId === "meet_the_parents" || formatId === "ex_returns" ? { format_note: formatNote(formatId, { ...fmtCtx, roleplay: undefined }) } : {}),
+      ...(formatId === "meet_the_parents" || formatId === "ex_returns" ? { show_format: formatNote(formatId, { ...fmtCtx, roleplay: undefined }) } : {}),
+      // #2553 (the 2026-12-03-1828 run: a house bot said "just like the first time we met" on a first date).
+      ...(typeof built.setup.date_number === "number" ? { date_number: built.setup.date_number } : {}),
       act: actName(act, Boolean(built.input.history?.dates)),
       act_index: act,
       ending: decided.ending,

@@ -836,7 +836,13 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
         : "",
     extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer.` : "",
     // #2534 (the 2026-12-03-1651 run: a meet-the-parents date's chaperone was only ever in the setting): the format, from
-    // the step (format_note), so the lines can play it.
+    // the step (show_format), so the lines can play it.
+    // #2553 (the 2026-12-03-1828 run: "just like the first time we met", on a first date): which date this is.
+    kind === "turn" && extra.dateNumber === 1
+      ? `This is your first date with ${them}: you have never met in person before tonight (texting isn't meeting), so you share no past to recall. Never say "again", "last time" or "the first time we met".`
+      : kind === "turn" && extra.dateNumber > 1
+        ? `This is date number ${extra.dateNumber} with ${them}: you have met before, but only bring up what you remember from the lines below.`
+        : "",
     kind === "turn" && extra.format ? `Tonight's format: ${extra.format} Let it show in your lines now and then; the date is still between you and ${them}.` : "",
     "Rules:",
     `- Write only ${first}'s next ${what}: 1 to 3 short sentences, in your own voice. Plain words: no emoji, no hashtags, no quotation marks, no name in front, no actions in asterisks.`,
@@ -850,6 +856,8 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
     partner.name
       ? `- Keep whose is whose: your job, home, things and stories are yours (above). ${them}'s are only what ${them} has said to you. Never give ${them} anything of yours, and never make up something ${them} has, does or did.`
       : "",
+    // #2553: Teodor told his date's jukebox story as his own.
+    partner.name ? `- A story ${them} told is ${them}'s: never tell it as your own, or say it happened to you.` : "",
     // 2026-11-19-1746 (#1844): Ines called a visitor's Pip "a man"; Pip's sheet gave no pronouns.
     partner.name
       ? partner.pronouns
@@ -956,9 +964,14 @@ export function switchesLanguage(line, { language = "en", heard = [] } = {}) {
   return !heard.some((t) => OTHER_SCRIPT.test(String(t ?? "")));
 }
 
+/** #2553: a line that has the two meeting before, wrong on a first date ("just like the first time we met"). */
+const SHARED_PAST = /\b(?:the first time we met|last time we (?:met|saw each other|talked|were here|were together)|since we last (?:met|saw|talked)|(?:meet|meeting|met) (?:up )?again|like old times|good to see you again)\b/i;
+export const inventsSharedPast = (line) => SHARED_PAST.test(String(line ?? ""));
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns, language }) {
+function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns, language, firstDate = false }) {
   if (words(line).length < 2) return "empty reply";
+  if (firstDate && inventsSharedPast(line)) return "a shared past on a first date";
   if (switchesLanguage(line, { language, heard: history.filter((h) => h.name === partnerName).map((h) => h.text) })) return "switched language";
   if (/\b(as an ai|language model|i cannot help|i can't help)\b/i.test(line)) return "broke character";
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
@@ -1245,7 +1258,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en" });
+        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1 });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1386,6 +1399,8 @@ export async function playStep(agent, step, them) {
     const me = entryFor(agent, step.speaker?.id);
     if (!me) return null;
     if (step.where) mem.venue = step.where;
+    // #2534: a meet-the-parents or ex-returns date's format, kept for the date's later steps.
+    if (step.show_format) mem.format = step.show_format;
     mergeLastLines(mem.lines, step.last_lines);
     const used = mem.used.get(me.id) ?? [];
     mem.used.set(me.id, used);
@@ -1406,7 +1421,9 @@ export async function playStep(agent, step, them) {
         closing: Number(step.turn) >= Number(step.of) - 2,
         suggestion: Boolean(step.answer_their_suggestion),
         // #2534: a meet-the-parents or ex-returns date's format (the chaperone or the ex), from the step.
-        ...(step.format_note ? { format: step.format_note } : {}),
+        ...(mem.format ? { format: mem.format } : {}),
+        // #2553: which date this is (the step's, else what the crowd booked it as).
+        ...(Number(step.date_number ?? mem.dateNumber) > 0 ? { dateNumber: Number(step.date_number ?? mem.dateNumber) } : {}),
       },
       send: async (dialogue) => {
         const answer = step.answer_their_suggestion ? { accept_move: answersMoveYes(dialogue) } : {};
