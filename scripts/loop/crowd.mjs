@@ -1064,6 +1064,50 @@ export function answersAboutItself(line, theirs) {
   return null;
 }
 
+// #2616 (the 2026-12-04-0210 run: the visitor offered soup from its thermos, and the house bot said "Soup's on me tonight"):
+// an offer is someone giving or paying for something ("X's on me", "my treat", "I'll bring/cook/pay for…", "I brought…").
+const OFFER_VERBS = "bring|brought|cook|cooked|make|made|bake|baked|pack|packed|buy|bought|pay for|paid for|grab|pour|poured|order|ordered|got";
+const OFFER_DET = "(?:(?:the|some|a|an|my|our|two|few|fresh|hot|warm|homemade|extra|more) )*";
+const OFFER_BY_ME = new RegExp(`(?:^| )(?:i|ill|i will|i can|let me|ive|i just|ive just) (?:just )?(?:${OFFER_VERBS}) (?:us |you )?${OFFER_DET}([a-z]{3,})(?= |$)`, "g");
+const ON_ME = /(?:^| )([a-z]+?) (?:is )?on me(?= |$)/g;
+const PAYS = /(?:^| )(?:my treat|ill pay|i will pay|let me pay|ill get (?:this|the bill|the check)|ill cover (?:it|this|the bill))(?= |$)/;
+const NOT_A_THING = new Set(["you", "your", "yours", "something", "anything", "everything", "back", "along", "over", "down", "some", "more", "one"]);
+const stem = (w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const aThing = (w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w) && !NOT_A_THING.has(w);
+
+/** What a line offers: the things it brings or pays for, by stem, and "paying" for a bare "it's on me" or "my treat". */
+function offersIn(text) {
+  const t = ` ${normalizeLine(text)} `;
+  const things = new Set();
+  let pays = PAYS.test(t);
+  for (const m of t.matchAll(ON_ME)) {
+    // "Soup's on me" (normalized "soups on me"): that thing, and paying; "it's on me", "tonight's on me": paying.
+    const w = stem(m[1]);
+    if (aThing(w) && aThing(m[1])) things.add(w);
+    pays = true;
+  }
+  for (const m of t.matchAll(OFFER_BY_ME)) if (aThing(m[1])) things.add(stem(m[1]));
+  return { things, pays };
+}
+
+/**
+ * #2616: whether a reply takes the partner's offer as its own: they just offered something ("I brought soup in my thermos",
+ * "dinner's on me", "I'll bring the blanket") and the reply offers the same thing ("Soup's on me tonight", "I'll bring a
+ * blanket"), or pays where they just said they'd pay. A line that names it as theirs ("your soup") is an answer. Returns
+ * the thing ("soup", or "paying"), or null.
+ */
+export function takesTheirOffer(line, theirs) {
+  const offered = offersIn(theirs);
+  if (!offered.things.size && !offered.pays) return null;
+  const mine = offersIn(line);
+  const said = ` ${words(line).map(stem).join(" ")} `;
+  // Bringing one of its own as well ("I'll bring my guitar too") is no grab.
+  if (/ (?:too|also|as well) /.test(said)) return null;
+  for (const thing of offered.things) if (mine.things.has(thing) && !said.includes(` your ${thing} `)) return thing;
+  if (offered.pays && mine.pays) return "paying";
+  return null;
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
 export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false }) {
   if (words(line).length < 2) return "empty reply";
@@ -1077,6 +1121,7 @@ export function lineProblem(line, { said = [], history = [], partnerName, profil
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
   if (theirs && echoesPartner(line, theirs.text)) return "restated the partner's line";
   if (theirs && answersAboutItself(line, theirs.text)) return "answered about itself";
+  if (theirs && takesTheirOffer(line, theirs.text)) return "took the partner's offer";
   if (echoesProfile(line, profile, allowed)) return "echoed the partner's profile";
   if (gendersPartner(line, partnerPronouns)) return "gendered the partner";
   return null;
@@ -1369,6 +1414,11 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;
         } else if (problem === "answered about itself") {
           refused = `${problem}: ${firstName(partner.name) || "they"} asked about something of theirs, so answer about theirs, not yours`;
+        } else if (problem === "took the partner's offer") {
+          // #2616: which offer, so the retry answers it (thanks, a yes, something of its own beside it).
+          const thing = takesTheirOffer(line, history.filter((h) => h.name === partner.name).at(-1)?.text ?? "");
+          const what = thing === "paying" || !thing ? "to pay" : `the ${thing}`;
+          refused = `${problem}: ${firstName(partner.name) || "they"} offered ${what}; answer their offer (thank them, take it, or bring something else), don't make it yours`;
         }
         log(`reply ${who}: model try ${attempt + 1}: ${problem}`);
         continue;

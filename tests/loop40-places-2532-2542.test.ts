@@ -271,7 +271,10 @@ describe("#2538: the second date goes where its preview said", () => {
     if (sent.isError) throw new Error(sent.content[0].text);
 
     const preview = (await call("plan_second_date", { episode_id: first, preview: true }, A.ctx)).structuredContent;
-    expect(preview.second_date.plan_place_note).toBe("Their texts' plan puts it at A corner café that closes in an hour.");
+    // #2615: whose words, where they were said, and that they read as one of the show's sets.
+    expect(preview.second_date.plan_place_note).toBe(
+      'Perpetua\'s plan in their texts after the date ("Tea at the Marlowe Tea Rooms on Sunday? Best scones in town.") reads as the show\'s set A corner café that closes in an hour, so that\'s where it\'s booked (unless you pass place to choose somewhere else).',
+    );
 
     await call("plan_second_date", { episode_id: first, confirm: true }, A.ctx);
     scriptedModel([episodeJson(), episodeJson()]);
