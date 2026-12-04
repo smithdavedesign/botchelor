@@ -511,14 +511,38 @@ export async function roleplayForBooking(
   if (!terms.ok) return terms;
   if (agreed && sameTerms(terms.terms, agreed.terms)) return { ok: true, roleplay: fromRow(agreed) };
   if (await agreesAtOnce(db, userId, partner)) return { ok: true, roleplay: { ...terms.terms, agreed: "auto" } };
+  const pending = live?.status === "pending" ? live : null;
   return {
     ok: false,
     status: 409,
     error: "roleplay_not_agreed",
     message: agreed
       ? `${shortName(own.name)} and ${shortName(partner.name)} agreed on "${agreed.terms.title}" for this date, not "${terms.terms.title}": book without naming one (it plays the agreed one), or propose the other first.`
-      : `${shortName(partner.name)}'s creator hasn't agreed to "${terms.terms.title}" yet: propose it first (the couple page, or propose_roleplay); once they agree, their next date plays it. Or book without a roleplay.`,
+      : pending
+        ? pendingRoleplayMessage(pending, userId, own, partner)
+        : `${shortName(partner.name)}'s creator hasn't agreed to "${terms.terms.title}" yet: propose it first (the couple page, or propose_roleplay); once they agree, their next date plays it. Or book without a roleplay.`,
   };
+}
+
+/**
+ * #2576 (the 2026-12-03-2111 run: a roleplay already proposed was answered "propose it first", and the other side's yes by
+ * text didn't count): a proposal that's out, said as one: who it waits on, and the call that answers it (answer_roleplay,
+ * with its arguments), never "propose it first".
+ */
+function pendingRoleplayMessage(row: Row, userId: string, own: { id: string; name: string }, partner: { id: string; name: string }): string {
+  const title = `"${row.terms.title}"`;
+  const theirs = shortName(partner.name);
+  if (row.answerer_user === userId) {
+    return (
+      `${theirs}'s creator proposed ${title} for their next date (proposal ${row.id}), and it waits on your answer: answer_roleplay ` +
+      `{ character_id: "${own.id}", with: "${partner.id}", answer: "agree" } agrees, then book again (it plays on its own). Or book without a roleplay.`
+    );
+  }
+  return (
+    `You proposed ${title} (proposal ${row.id}): it's waiting on ${theirs}'s creator to agree with answer_roleplay ` +
+    `({ character_id: "${partner.id}", with: "${own.id}", answer: "agree" }, from their side; a yes by text doesn't count). ` +
+    `Once they agree, their next date plays it (my_status wakes on their answer). Or book without a roleplay.`
+  );
 }
 
 /* ---------------------------------------------------- for agents ---------------------------------------------------- */
