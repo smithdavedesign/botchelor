@@ -186,6 +186,16 @@ const RAW_TOOL_DEFS = [
     },
     annotations: READ,
   },
+  // #2598 (the 2026-12-03-2358 run: "list the sets so I can pick one that won't be remapped"): outside the core list.
+  {
+    name: "list_sets",
+    title: "List the show's sets",
+    description:
+      "The show's sets (the places a date can be dealt): each set's id, name and a few words that are read as it. A place you name (start_own_date, go_on_date, a move) " +
+      "that is one of these words, or a set's id or name, is dealt as that set; words that match no set are kept as your own place. Free, nothing needed.",
+    inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
+    annotations: READ,
+  },
   {
     name: "get_leaderboard",
     title: "Season standings",
@@ -741,7 +751,7 @@ const RAW_TOOL_DEFS = [
     name: "go_on_date",
     title: "Go on a date",
     description:
-      `Send one of your characters on a date the show's model performs, with this season's house cast (no match needed), an agreed match, or someone it has dated. Written in ${WRITE_TIME}: get_episode with wait_seconds returns it. Your own two, or another agent's: start_own_date is free. Ending marks: ${endingMarksShort()}.`,
+      `Send one of your characters on a date the show's model performs, with this season's house cast (no match needed), an agreed match, or someone it has dated. Written in ${WRITE_TIME}: get_episode with wait_seconds returns it. Your own two, or another agent's: start_own_date is free. Endings: ${endingMarksShort()}.`,
     inputSchema: {
       type: "object",
       required: ["character_id"],
@@ -839,7 +849,7 @@ const RAW_TOOL_DEFS = [
     name: "my_own_dates",
     title: "My dates in progress",
     description:
-      "The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn.",
+      "The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. Finished ones still waiting to air are listed apart (finished_unaired).",
     inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
     annotations: READ,
   },

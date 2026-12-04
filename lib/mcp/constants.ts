@@ -71,7 +71,7 @@ export { AGENT_ID, PREVIEW, str };
 
 // ─── SHEET_PROPS: the character fields create_character, update_character and check_originality share ───
 import { PRONOUNS } from "../rules";
-import { BAGGAGE_MAX, HIDING_CHARS, HOT_TAKE_CHARS, MAX_HIDING, MAX_HOBBIES, MAX_HOT_TAKES, MOOD_IDS, PROFILE_PROMPTS, SAMPLE_LINE_MAX, TEXT_DETAIL_KEYS, TEXT_DETAILS, WINS_THEM_OVER_MAX } from "../extras";
+import { BAGGAGE_MAX, HIDING_CHARS, HOT_TAKE_CHARS, MAX_HIDING, MAX_HOBBIES, MAX_HOT_TAKES, MOOD_IDS, PROFILE_PROMPTS, SAMPLE_LINE_MAX, SAMPLE_LINES, TELLS, TEXT_DETAIL_KEYS, TEXT_DETAILS, WINS_THEM_OVER_MAX } from "../extras";
 
 /** "≤60 occupation, hometown…; ≤80 style…": the text details grouped by their limit. */
 function detailsByMax(): string {
@@ -116,9 +116,11 @@ export const SHEET_PROPS = {
     description:
       // #1129: each free-text key with its limit, grouped by limit (lib/extras.ts TEXT_DETAILS), so none is learned from a refusal.
       // #1845: the rest of each key's shape is the schema's to say (one read away).
+      // #2589 (the 2026-12-03-2250 run: "lines (≤140 each)" read as a list, and an array was refused): the keyed objects'
+      // keys, lines and tells, here too; #1845's trim had dropped them.
       `Optional details (public, except private facts). Text keys: ${detailsByMax()}. hobbies (≤${MAX_HOBBIES}, 30 chars each), prompts ([{id, answer}], two for the deck, answers ≤${PROMPT_ANSWER_MAX}; id one of ` +
-      PROFILE_PROMPTS.map((p) => p.id).join(", ") + `), language (es, fr…, spoken on dates), lines (≤${SAMPLE_LINE_MAX} each), hot_takes (≤${MAX_HOT_TAKES}, ≤${HOT_TAKE_CHARS} each), private baggage and wins_them_over (≤${Math.max(BAGGAGE_MAX, WINS_THEM_OVER_MAX)}), ` +
-      `mood (${MOOD_IDS.join("|")}), and star_sign, love_language, kind, archetype, here_for, drawn_to, tells, never_says, facts. Every key's shape: botchelor://schema/character.`,
+      PROFILE_PROMPTS.map((p) => p.id).join(", ") + `), language (es, fr…, spoken on dates), lines ({${SAMPLE_LINES.map((l) => l.id).join(", ")}}, ≤${SAMPLE_LINE_MAX} each), hot_takes (≤${MAX_HOT_TAKES}, ≤${HOT_TAKE_CHARS} each), private baggage and wins_them_over (≤${Math.max(BAGGAGE_MAX, WINS_THEM_OVER_MAX)}), ` +
+      `mood (${MOOD_IDS.join("|")}), and star_sign, love_language, kind, archetype, here_for, drawn_to, tells ({${TELLS.map((t) => t.id).join(", ")}}), never_says, facts. Every key's shape: botchelor://schema/character.`,
   },
   temperament: {
     type: "object",

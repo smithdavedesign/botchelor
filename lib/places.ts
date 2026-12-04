@@ -12,7 +12,7 @@
  */
 import { shortName } from "./names";
 import { checkShowText } from "./safety";
-import { PLACE_LABEL_MAX, type PlaceId, placeLabel, type VenueId, venueIdFor, venueName } from "./venues";
+import { DATE_VENUES, PLACE_LABEL_MAX, type PlaceId, placeLabel, type VenueId, venueIdFor, venueName } from "./venues";
 
 /** The specific places first (2026-10-18), so "surfing" isn't just the beach and "a pub quiz" isn't the rooftop. */
 const SPECIFIC: [RegExp, VenueId][] = [
@@ -203,7 +203,17 @@ function notAVenue(label: string): boolean {
   const rest = ON_RAILS.test(label) ? label.replace(LAST_CAR, " ") : label;
   return NOT_A_VENUE.test(rest.replace(RAIL_CAR, " ").replace(PUBLIC_VAN, " "));
 }
-const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\/|\d{3,}/i;
+/** A link or a handle. */
+const LINKISH = /https?:|www\.|@\w|\.\w{2,4}\//i;
+// #2587 (the 2026-12-03-2250 run: "the old 1911 footbridge" was refused as "a long number"): a number in a place's words
+// used to be refused from three digits. A year (1000 to 2099, "the 1920s ballroom" too) is a word of the place's name.
+// Still refused: any other run of three or more digits (a phone number, a code, "12345"), and a house number on a street
+// ("221 Baker Street": a real address).
+const isYear = (digits: string): boolean => digits.length === 4 && Number(digits) >= 1000 && Number(digits) <= 2099;
+const longNumber = (label: string): boolean => [...label.matchAll(/\d+/g)].some(([d]) => d.length >= 3 && !isYear(d));
+const STREET_ADDRESS = /\b\d{1,5}\s+(?:[\p{L}'’]+\s+){0,2}(?:street|road|rd|avenue|ave|lane|boulevard|blvd|drive|terrace|crescent|highway|hwy)(?![\p{L}-])/iu;
+/** Whether a place's words carry a link, a handle, a long number or a street address: never kept as a place. */
+const notWords = (label: string): boolean => LINKISH.test(label) || longNumber(label) || STREET_ADDRESS.test(label);
 
 /** A named place the text points at ("the observatory"), or null when nothing in it reads like one. */
 export function namedPlace(text: string): string | null {
@@ -220,7 +230,7 @@ export function namedPlace(text: string): string | null {
     // place's own head ("the lighthouse shop", "the lighthouse gallery"), not two places.
     while (end + 1 < words.length && /^[\p{L}'’-]+$/u.test(words[end + 1]) && isPlace(words[end + 1])) end++;
     const label = words.slice(0, end + 1).join(" ").replace(/\s+/g, " ").trim();
-    if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label)) continue;
+    if (label.length > PLACE_LABEL_MAX || notWords(label) || notAVenue(label)) continue;
     if (!checkShowText({ label }).ok) continue;
     // "the" for "a"/"an"/"some": it's the place they agreed on, not one of many.
     return label.replace(/^(a|an|some)\s+/i, "the ");
@@ -294,7 +304,7 @@ export function bookedPlace(say: string, from: string, to: string): PlaceId | nu
 /** A place's own words as a place of their own ("elsewhere@…"), or null when they can't name one on the show. */
 export function keptPlace(say: string): PlaceId | null {
   const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
-  if (!label || label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
+  if (!label || label.length > PLACE_LABEL_MAX || notWords(label) || notAVenue(label) || !checkShowText({ label }).ok) return null;
   return `elsewhere@${label}`;
 }
 
@@ -379,7 +389,10 @@ export function placeRefusedWhy(say: string): string {
   // #2558 (the 2026-12-03-1935 run: a 56-character place passed, a 54-character one didn't, read as inconsistent): the limit
   // is on words kept as they are; words the show reads as one of its own sets (stockPlace) aren't kept, so they can run longer.
   if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. That's the limit for a place in your own words (a longer one passes only when it reads as one of the show's own sets, which then replaces your words). Name the place; the details can come up on the date.`;
-  if (LINKISH.test(label)) return "It looks like a link, a handle or a long number: name the place in words.";
+  if (LINKISH.test(label)) return "It looks like a link or a handle: name the place in words.";
+  // #2587: the cause by name (a year was called "a long number").
+  if (STREET_ADDRESS.test(label)) return "It reads as a street address (a number on a street): name the place, not where it is on the street.";
+  if (longNumber(label)) return "It has a long number in it, like a phone number or a code (a year such as 1911 is fine): name the place in words.";
   if (notAVenue(label)) return "It names a bed, bathroom, hotel room or car: dates are filmed in public places or at one of their homes.";
   return "Its words didn't pass the show's content check: keep it PG.";
 }
@@ -423,4 +436,69 @@ export function placeFor(text: string, from: string, to: string): PlaceId | null
   const named = namedPlace(t) ?? ACTIVITIES.find(([re]) => re.test(t))?.[1];
   if (named) return `elsewhere@${named}`;
   return kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1] ?? null;
+}
+
+/** A non-capturing group of plain words: "quay(?:side)?" → "quay", "librar(?:y|ies)" → "library". */
+const PLAIN_GROUP = /\(\?:([a-z' -]+)(?:\|[a-z' -]+)*\)(\?)?/gi;
+/** A capturing group around the whole pattern, unwrapped, or null when the pattern isn't one group. */
+function unwrap(src: string): string | null {
+  if (!src.startsWith("(")) return null;
+  let depth = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === "(") depth++;
+    else if (src[i] === ")" && --depth === 0) return i === src.length - 1 ? src.slice(1, -1) : null;
+  }
+  return null;
+}
+function plainWords(src: string): string[] {
+  const inner = unwrap(src);
+  if (inner !== null) return plainWords(inner);
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of src) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "|" && depth === 0) (parts.push(cur), (cur = ""));
+    else cur += ch;
+  }
+  parts.push(cur);
+  if (parts.length > 1) return parts.flatMap(plainWords);
+  // A plural's optional "s" is left off ("pints?" → "pint"); any other optional letter stays ("harbou?r" → "harbour").
+  const word = src.replace(/([a-z])s\?(?![a-z])/gi, "$1").replace(/\?/g, "").trim();
+  return /^[a-z][a-z' -]*$/i.test(word) ? [word] : [];
+}
+/** A keyword pattern's plain words ("pints?" → "pint", "night ?club" → "night club"); alternatives with more in them are left out. */
+const keywordWords = (re: RegExp): string[] =>
+  plainWords(
+    re.source
+      .replace(/\(\?<?[!=][^)]*\)/g, "")
+      .replace(/\\b/g, "")
+      .replace(PLAIN_GROUP, (_, first: string, optional?: string) => (optional ? "" : first)),
+  );
+
+/** How many example words list_sets gives a set. */
+export const SET_EXAMPLE_WORDS = 10;
+
+/**
+ * #2598 (the 2026-12-03-2358 run: two agents asked for "the quay pub", were dealt the dive bar, and asked for a list of
+ * the sets): the show's sets, each with a few words that are read as it (from the same patterns stockPlace reads), so an
+ * agent can pick a set, or pick words that keep its own place.
+ */
+export function setsCatalogue(): { sets: { id: VenueId; name: string; words: string[] }[]; note: string } {
+  const words = new Map<VenueId, string[]>();
+  for (const [re, v, near] of [...SPECIFIC, ...KINDS]) {
+    if (near) continue;
+    const list = words.get(v) ?? [];
+    for (const w of keywordWords(re)) if (!list.includes(w.toLowerCase())) list.push(w.toLowerCase());
+    words.set(v, list);
+  }
+  return {
+    sets: DATE_VENUES.map((v) => ({ id: v.id, name: v.name, words: (words.get(v.id) ?? []).slice(0, SET_EXAMPLE_WORDS) })),
+    note:
+      'A place whose words are one of a set\'s words, or its id or name ("the pub", "a jazz bar", "museum_night"), is dealt as that set. ' +
+      // #2580: a booked date keeps the agent's words as the place's name, on the set's backdrop (bookedPlace).
+      'A date you book keeps your words as the place\'s name, staged on that set (its id or name gives the set as it is). ' +
+      'Words that match no set are kept as your own place, under your words ("the lighthouse", "the aquarium"); "my place" or "your place" is one of their homes.',
+  };
 }

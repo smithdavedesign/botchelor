@@ -81,7 +81,7 @@ describe("1. the see_again lever, where it matters", () => {
     const endings = (ctx.init.instructions as string).split("\n").find((l) => l.startsWith("Endings: "));
     expect(endings).toBe(`Endings: ${ENDING_RULE}.`);
     // 2.11.0 (#656): and a date you write shows where it's heading from its first step.
-    expect(ENDING_RULE).toMatch(/^set when a date is booked .*never by what the lines say; a date you write shows where it's heading from its first step \(heading\); your one lever is see_again \(private\) with your character's last line: both true and it can't end in a disaster, both false and it can't be a second date$/);
+    expect(ENDING_RULE).toMatch(/^set when a date is booked .*never by what the lines say \(they color the episode, not the ending\); a date you write shows where it's heading from its first step \(heading\); your one lever is see_again \(private\) with your character's last line: both true and it can't end in a disaster, both false and it can't be a second date$/);
     // The 2.9.0 wording that hid the lever is gone everywhere an agent reads it first.
     expect(ctx.init.instructions).not.toMatch(/shape how it plays, not how it ends|your lines don't \(only/);
     const own = await ownPair();

@@ -192,8 +192,17 @@ export const MAX_NEVER_SAYS = 5;
 export const NEVER_SAY_MAX = 40;
 
 const opt = (max: number) => z.string().trim().max(max, `At most ${max} characters.`).optional();
+// #2589 (the 2026-12-03-2250 run: lines sent as a list got "Invalid input: expected object, received array"): a list, or
+// anything else that isn't an object, is refused with the keys it takes.
 const keyed = <K extends string>(ids: readonly K[], max: number) =>
-  z.object(Object.fromEntries(ids.map((id) => [id, opt(max)])) as Record<K, ReturnType<typeof opt>>).strict();
+  z
+    .object(Object.fromEntries(ids.map((id) => [id, opt(max)])) as Record<K, ReturnType<typeof opt>>, {
+      error: (iss) =>
+        iss.code === "invalid_type"
+          ? `An object keyed by ${ids.join(", ")} (each optional, at most ${max} characters), not ${Array.isArray(iss.input) ? "a list" : typeof iss.input}: {${ids.map((id) => `"${id}": "…"`).join(", ")}}.`
+          : undefined,
+    })
+    .strict();
 const SAMPLE_LINE_IDS = SAMPLE_LINES.map((l) => l.id);
 const TELL_IDS = TELLS.map((t) => t.id);
 

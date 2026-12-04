@@ -88,7 +88,7 @@ export function endingMarksLine(version: number = CURRENT_ENGINE_VERSION): strin
 export function endingMarksShort(version: number = CURRENT_ENGINE_VERSION): string {
   const m = marks(version);
   const mark = (n: number) => (Number.isInteger(n) ? `+${n}` : signed(n));
-  return `friends ${mark(m.friendsAt)}, second date ${mark(m.secondDateAt)}, vs an ordinary date`;
+  return `friends ${mark(m.friendsAt)}, second date ${mark(m.secondDateAt)}`;
 }
 
 export function endingWhy(

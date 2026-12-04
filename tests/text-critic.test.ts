@@ -4,7 +4,7 @@ import { buildTextMessages } from "@/lib/between-dates";
 import { assembleCharacter, type Character } from "@/lib/character";
 import { fixedEngine, NEUTRAL_SIGNALS, type DateInput, type SideSetup } from "@/lib/engine";
 import { ModelError, type ChatMessage, type Model } from "@/lib/model";
-import { critiqueText, planAlreadyMade, writeCritiquedText, type ThreadText } from "@/lib/text-critic";
+import { critiqueText, planAlreadyMade, repeatsOwnText, writeCritiquedText, type ThreadText } from "@/lib/text-critic";
 
 // Chud × Nell (2026-10-18): the date held together; the texts after it didn't. Chud opened 11 of 12 texts with
 // "Hello good looking", and the two re-proposed "meet me by the east wing" ten times. Texts had no critic.
@@ -120,6 +120,49 @@ describe("the morning after runs the critic too", () => {
       "So what does a conservator do on a day off?",
     ]);
     expect((calls[3].at(-1) as Any).content).toMatch(/^Revise that text:/);
+  });
+});
+
+// #2586 (the 2026-12-03-2219 run, Thessaly × Nell at goat yoga): two "I am still hearing that goat jaw" texts in a row.
+// A revision that failed kept the flagged text, and one that said it again was never read again.
+describe("#2586: the morning after never sends a text that nearly repeats one its sender sent", () => {
+  const side = (s: typeof CHUD): SideSetup => ({ sheet: s, signals: NEUTRAL_SIGNALS, autonomy: "balanced", strategy: "genuine_chemistry", agendaId: "find_funny", note: null, gameBudget: 25 });
+  const input: DateInput = { a: side(CHUD), b: side(NELL) };
+  const outcome = fixedEngine({ ending: "second_date" }).decide(input, 1);
+  const goat = "I am still hearing that goat jaw chewing through my yoga mat.";
+  const run = async (after: string[]) => {
+    const outputs = [JSON.stringify({ text: goat }), JSON.stringify({ text: "Ha, that goat was the real instructor." }), JSON.stringify({ text: `Morning. ${goat}` }), ...after];
+    const calls: ChatMessage[][] = [];
+    const m: Model = { async complete(messages) { calls.push(messages); const next = outputs.shift(); if (next === undefined) throw new Error("out"); return next; } };
+    const cut: string[][] = [];
+    const thread = await simulateAfterglow(m, input, outcome, [chud, nell], "rainy_campsite", "classic", 4, {}, [], undefined, null, (r) => cut.push(r));
+    return { thread: thread.map((t) => t.text), calls, cut };
+  };
+
+  it("the critic names the repeat", () => {
+    expect(repeatsOwnText([say(chud, goat), say(nell, "Ha.")], `Morning. ${goat}`, chud, nell)).not.toBeNull();
+    expect(repeatsOwnText([say(chud, goat), say(nell, "Ha.")], "Same time next week? I'll bring a spare mat.", chud, nell)).toBeNull();
+  });
+
+  it("a revision that says it again gets one more try, and when that repeats too the exchange ends before it", async () => {
+    const again = JSON.stringify({ text: `Honestly, ${goat}` });
+    const { thread, calls, cut } = await run([again, again]);
+    expect(thread).toEqual([goat, "Ha, that goat was the real instructor."]);
+    expect(calls).toHaveLength(5);
+    expect(cut).toEqual([["afterglow_2_near_duplicate"]]);
+    expect(JSON.stringify(cut)).not.toContain("goat");
+  });
+
+  it("a revision that fails doesn't keep the repeat", async () => {
+    const { thread, cut } = await run(["not json", "still not json"]);
+    expect(thread).toHaveLength(2);
+    expect(cut).toEqual([["afterglow_2_near_duplicate"]]);
+  });
+
+  it("a second revision that says something new is sent, and the thread goes on", async () => {
+    const { thread, cut } = await run([JSON.stringify({ text: `Honestly, ${goat}` }), JSON.stringify({ text: "Same time next week? I'll bring a spare mat." }), JSON.stringify({ text: "Deal, and a snack for the goat." })]);
+    expect(thread).toEqual([goat, "Ha, that goat was the real instructor.", "Same time next week? I'll bring a spare mat.", "Deal, and a snack for the goat."]);
+    expect(cut).toEqual([]);
   });
 });
 

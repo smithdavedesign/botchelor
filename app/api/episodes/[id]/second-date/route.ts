@@ -8,6 +8,7 @@ import { handle, json, parseBody, passOn, readJson, session } from "@/lib/http";
 import { notify, ownersOf } from "@/lib/notifications";
 import { movePlace, placeRefusedWhy } from "@/lib/places";
 import { savedYesPlace, sayYesToSecondDate, secondDateState } from "@/lib/second-date";
+import { soft } from "@/lib/soft";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -100,7 +101,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const headers = new Headers(req.headers);
   headers.set("content-type", "application/json");
   headers.delete("content-length");
-  return createEpisode(
+  const res = await createEpisode(
     passOn(
       req,
       new Request(new URL("/api/episodes", req.url), {
@@ -115,5 +116,40 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
         }),
       }),
     ),
+  );
+  if (res.status !== 429 || !state.needs_their_yes || !state.they_asked) return res;
+  // #2565 (David 2026-12-03, re-confirm): the other creator said yes first, and this yes is the last one but has no date to
+  // book it on. The yes stays recorded (above), and the side that said yes first is told it can book it now, on its own
+  // dates, by saying yes again. Nobody's date is spent without their own fresh yes.
+  const body = (await res.clone().json().catch(soft("second date: refusal body", null))) as Record<string, unknown> | null;
+  if (body?.error !== "episode_limit_reached") return res;
+  const partner = shortName(state.partner_name);
+  const owners = await ownersOf(db, [state.partner_character_id]);
+  const firstYes = owners.get(state.partner_character_id);
+  const link = `/episodes/${id}`;
+  const told = firstYes
+    ? (
+        await db
+          .query(`select 1 from notifications where user_id = $1 and kind = 'second_date_yes' and link = $2 and read_at is null and title like '%confirm again%'`, [firstYes, link])
+          .catch(soft("second date: confirm-again notice", { rows: [] as unknown[] }))
+      ).rows.length > 0
+    : true;
+  if (!told) {
+    await notify(db, firstYes, {
+      kind: "second_date_yes",
+      title: `💌 ${shortName(state.my_character_name)}'s creator said yes too: confirm again to book it`,
+      body: `Their yes is in, but they have no dates left this week, so it couldn't book on their side. Say yes again (plan_second_date with episode_id ${id}, or Plan it on the date's page) and it's booked on your dates.`,
+      link,
+    });
+  }
+  return json(
+    {
+      ...body,
+      yes_recorded: true,
+      other_can_book: true,
+      message: `${String(body.message ?? "No dates left.")} Your yes is recorded, though: ${partner}'s creator said yes first and can book it on their dates by saying yes again. They've been told.`,
+    },
+    429,
+    sess,
   );
 });

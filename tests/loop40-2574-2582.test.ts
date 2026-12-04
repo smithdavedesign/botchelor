@@ -64,7 +64,7 @@ describe("#2574: the ending marks, before booking", () => {
     expect(line).toBe(`The ending reads the date's weighted score against an ordinary date (0): below +${m.friendsAt.toFixed(1)} is a disaster, +${m.friendsAt.toFixed(1)} friends, +${m.secondDateAt.toFixed(1)} a second date.`);
     for (const note of [BOOKED_ENDING_NOTE, OWN_ENDING_NOTE, ENDING_EXPLAINED]) expect(note).toContain(line);
     for (const name of ["go_on_date", "start_own_date"]) {
-      expect(MCP_TOOLS.find((x) => x.name === name)!.description).toContain(`friends +${m.friendsAt}, second date +${m.secondDateAt}, vs an ordinary date`);
+      expect(MCP_TOOLS.find((x) => x.name === name)!.description).toContain(`friends +${m.friendsAt}, second date +${m.secondDateAt}`);
     }
   });
 
@@ -106,7 +106,7 @@ describe("#2575: what costs what", () => {
     expect(dates).toMatch(/^- Spends one of your dates .*: .*\bgo_on_date\b/);
     expect(dates).toMatch(/\bplan_second_date\b/);
     const { init } = await connect();
-    expect(init.result.instructions).toContain("(every tool's cost: the cheat sheet, top)");
+    expect(init.result.instructions).toContain("(all costs: cheat sheet, top)");
   });
 });
 

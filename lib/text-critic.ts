@@ -37,6 +37,15 @@ export function critiqueText(thread: readonly ThreadText[], text: string, me: Ch
   return notes.length ? notes.join("; ") : null;
 }
 
+/**
+ * #2586: the run of words a text shares with one its sender already sent (lineIssues' near_duplicate: four content words
+ * in a row from one of their last six), or null. What the morning after won't send even after a revision.
+ */
+export function repeatsOwnText(thread: readonly ThreadText[], text: string, me: Character, them: Character): string | null {
+  const before = thread.map((t) => asTurn(t.from === me.name ? "a" : "b", t.text));
+  return lineIssues(before, asTurn("a", text), [me, them]).near_duplicate ?? null;
+}
+
 /** How far back a thread is read for a plan the two already made. */
 const PLAN_LOOKBACK = 8;
 

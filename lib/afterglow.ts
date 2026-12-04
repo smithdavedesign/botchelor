@@ -25,7 +25,8 @@ import { checkFields } from "./safety";
 import { textsForPrompt } from "./text-chain";
 import { whereItHappened } from "./moves";
 import type { PlaceId } from "./venues";
-import { critiqueText, planAlreadyMade } from "./text-critic";
+import { critiqueText, planAlreadyMade, repeatsOwnText } from "./text-critic";
+import { soft } from "./soft";
 
 /** One text in the morning-after thread. `side` is "a"/"b". A spoiler-free list; no act/score fields. */
 export type AfterglowLine = { side: "a" | "b"; text: string };
@@ -42,6 +43,8 @@ export class AfterglowError extends Error {
 
 /** One text plus one retry; then the exchange ends at the texts already written (afterglowWorthKeeping). */
 export const AFTERGLOW_ATTEMPTS = 2;
+/** Revisions a flagged text gets: one, and a second only while it nearly repeats a text its sender already sent (#2586). */
+export const AFTERGLOW_REVISIONS = 2;
 /** A text is a text: shorter than a date line. */
 export const AFTERGLOW_TEXT_MAX = 200;
 
@@ -250,13 +253,27 @@ export async function simulateAfterglow(
     }
     // The same repetition critic as a date's lines (lib/text-critic.ts): one revision, kept only if it parses.
     const before = thread.map((t) => ({ from: characters[t.side === "a" ? 0 : 1].name, text: t.text }));
-    const note = critiqueText(before, line.text, me, them);
-    if (note) {
-      const revised = await turnModel
+    let note = critiqueText(before, line.text, me, them);
+    for (let revision = 0; note && revision < AFTERGLOW_REVISIONS; revision++) {
+      const reply = await turnModel
         .complete([...messages, { role: "assistant", content: raw }, { role: "user", content: `Revise that text: ${note}. Reply with the JSON again.` }], { temperature: 0.9 })
-        .then((r) => parseAfterglowLine(r, side))
-        .catch(() => null);
-      if (revised) line = revised;
+        .catch(soft("afterglow: revision", null));
+      const revised = reply ? parseAfterglowLine(reply, side) : null;
+      if (revised && reply) {
+        line = revised;
+        raw = reply;
+      }
+      // #2586: a second revision only for a text that still nearly repeats one this side sent; other notes get one.
+      note = repeatsOwnText(before, line.text, me, them) ? critiqueText(before, line.text, me, them) : null;
+    }
+    // #2586 (the 2026-12-03-2219 run: two "I am still hearing that goat jaw" texts in a row): a text that still nearly
+    // repeats one its sender already sent, because the revisions failed or said it again, isn't sent. The exchange ends
+    // there, like a text that couldn't be written (nobody texts past a text that was never sent).
+    if (repeatsOwnText(before, line.text, me, them)) {
+      reasons.push(`afterglow_${i}_near_duplicate`);
+      if (!afterglowWorthKeeping(thread, silent)) throw new AfterglowError(reasons);
+      onCut?.(reasons);
+      return thread;
     }
     thread.push(line);
   }
