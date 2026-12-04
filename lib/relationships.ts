@@ -50,6 +50,7 @@ export { STAGE_LABELS, stageOf, type BaseStage, type Stage, type StageMarks };
 type Env = Record<string, string | undefined>;
 import { venue as venueOf, type PlaceId, type VenueId } from "./venues";
 import { escapeRegExp } from "./text";
+import { namedThingLine, namedThings, NAMED_THINGS_KEPT, type NamedThing } from "./named-things";
 
 /** The canonical (sorted) key for a pair: one unordered pair is one edge. */
 export const pairKey = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
@@ -95,6 +96,8 @@ export type HistoryItem = {
 export type Fact = { text: string; about: End; episode_id: string };
 /** A phrase both of them used and came back to: in their texts the morning after, or on a later date. */
 export type Joke = { phrase: string; episode_ids: string[] };
+/** A name they gave something on a date or in their texts after it, and what it is, as they said it (#2636). */
+export type Thing = NamedThing & { episode_id: string };
 /** A plan made after a date (its morning-after texts, or their texts before the next one), and whether a later date kept it. */
 export type Plan = {
   text: string;
@@ -144,6 +147,8 @@ export type Relationship = {
   facts: Fact[];
   jokes: Joke[];
   plans: Plan[];
+  /** Things they named ("Gerald", the projector lens): kept so a later date knows Gerald is a lens (#2636). Absent when none. */
+  things?: Thing[];
   /** What happened to them besides their dates, on the public record: a finale's engagement or wedding, a feud in the house. */
   marks: StageMarks;
 };
@@ -446,6 +451,15 @@ export function computeRelationship(
     .reverse()
     .slice(0, PLANS_KEPT);
 
+  // #2636: what they named on each date (its lines, its morning after and their texts before the next), so a later
+  // prompt that calls back "Gerald" can say Gerald is the projector lens. Not a roleplay's: its lines are its roles'.
+  const things: Thing[] = [];
+  sorted.forEach((e, i) => {
+    if (e.roleplay) return;
+    const lines = [...(e.transcript ?? []).map((t) => t.dialogue), ...(e.afterglow ?? []).map((l) => l.text), ...textsAfter(i).map((t) => withoutOoc(t.text))];
+    for (const t of namedThings(lines, names)) if (!things.some((x) => x.name === t.name)) things.push({ ...t, episode_id: e.id });
+  });
+
   return {
     lo,
     hi,
@@ -455,6 +469,7 @@ export function computeRelationship(
     facts: keptFacts,
     jokes: findJokes(dates, names),
     plans,
+    ...(things.length ? { things: things.slice(-NAMED_THINGS_KEPT) } : {}),
     marks,
   };
 }
@@ -605,7 +620,7 @@ export async function refreshRelationship(db: Db, x: string, y: string, env: Env
     [
       lo, hi, a.dates, a.second_dates, a.last_ending, a.mutual_yes, a.chemistry, a.trust, a.stage, a.tie, a.first_at, a.last_at,
       p.dates, p.second_dates, p.last_ending, p.stage, p.tie, p.last_at,
-      JSON.stringify({ history: rel.history, facts: rel.facts, jokes: rel.jokes, plans: rel.plans, ...(Object.keys(marks).length ? { marks } : {}) }),
+      JSON.stringify({ history: rel.history, facts: rel.facts, jokes: rel.jokes, plans: rel.plans, ...(rel.things?.length ? { things: rel.things } : {}), ...(Object.keys(marks).length ? { marks } : {}) }),
       on ? a.shown : null, on ? p.shown : null,
     ],
   );
@@ -741,7 +756,7 @@ type RelRow = {
   public_stage: BaseStage | null;
   public_tie: number;
   public_last_at: Date | string | null;
-  detail: { history: HistoryItem[]; facts: Fact[]; jokes: Joke[]; plans: Plan[]; marks?: StageMarks } | null;
+  detail: { history: HistoryItem[]; facts: Fact[]; jokes: Joke[]; plans: Plan[]; things?: Thing[]; marks?: StageMarks } | null;
   computed_at: Date | string | null;
   shown_stage: Stage | null;
   public_shown_stage: Stage | null;
@@ -769,6 +784,7 @@ function fromRow(r: RelRow, env: Env = process.env): Relationship {
     facts: d.facts,
     jokes: d.jokes,
     plans: d.plans,
+    ...(d.things?.length ? { things: d.things } : {}),
     marks,
   };
 }
@@ -1035,6 +1051,7 @@ export function pairContext(rel: Relationship | null, selfId: string, creatorId:
   const s = summarize(usable, false, rel.marks);
   const told = rel.facts.filter((f) => f.about !== me && ids.has(f.episode_id)).map((f) => f.text).slice(0, 4);
   const jokes = rel.jokes.filter((j) => j.episode_ids.some((id) => ids.has(id))).map((j) => j.phrase);
+  const things = (rel.things ?? []).filter((t) => ids.has(t.episode_id)).map(namedThingLine);
   const plan = followupOf && ids.has(followupOf) ? rel.plans.filter((p) => p.episode_id === followupOf) : [];
   const feeling = FEELING(s.chemistry);
   const played = [...new Set(usable.flatMap((h) => (h.roleplay ? [h.roleplay] : [])))].slice(-4);
@@ -1045,6 +1062,8 @@ export function pairContext(rel: Relationship | null, selfId: string, creatorId:
     ...(feeling ? { how_its_been: feeling } : {}),
     ...(told.length ? { things_they_have_told_you: told } : {}),
     ...(jokes.length ? { your_inside_jokes: jokes } : {}),
+    // #2636: a name from their dates and what it belongs to, as they said it ("Gerald (the projector lens)").
+    ...(things.length ? { things_you_named: things } : {}),
     ...(plan.length ? { tonight_is_the_plan_you_made: plan.map((p) => `${p.by === me ? "You" : "They"}: “${p.text}”`) } : {}),
     // Games they played together, remembered as games: a nod to one is fine, but who they really are is the rest of this.
     ...(played.length ? { roleplays_you_have_played: played } : {}),

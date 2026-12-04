@@ -1923,7 +1923,8 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
     const share = await dateShareFor(db, id, who.id).catch(() => null);
     if (share) extra.share = share;
   }
-  const data = r.data as { transcript?: unknown };
+  // #2641: the venue by its name, as the booking replies show it (venue_id keeps the id).
+  const data = venueNamed(r.data as Record<string, unknown>) as { transcript?: unknown };
   // 2.5.0 (the 2026-10-21-2300 run: "6 lines promised, lines_in_all: 5"): the count against the plan, and why, for a reader
   // who can see the lines (a date's length is no hint while its transcript is hidden).
   if (row?.status === "ready" && Array.isArray(data.transcript) && data.transcript.length) {
@@ -2769,7 +2770,7 @@ async function acceptProposal(db: Db, who: Identity, mine: string, theirs: strin
   return {
     data: {
       // 2.11.0: no ending, why or box score until it's written, as on go_on_date (#261, #517: the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -3176,7 +3177,7 @@ async function alreadyBookedSecondDate(db: Db, who: Identity, episodeId: string,
           ? `Already booked: you booked this second date ${ago} ago (${booked.id}), so this call booked nothing more and spent nothing more.`
           : `Already booked: ${by} booked this second date ${ago} ago (${booked.id}), so this call booked nothing and nothing was charged to you. It's the same date, with your character in it: get_episode follows it.`,
       spent_note: by === "you" ? "Nothing more was spent: the call that booked it said what it spent." : `Nothing was spent: ${by} booked it, and it was charged to them.`,
-      ...(view.ok ? { episode: withoutEnding(view.data) } : {}),
+      ...(view.ok ? { episode: bookedEpisode(view.data) } : {}),
       visibility: await visibilityOf(db, booked.id),
       ...(agreed ? { mutual: true, mutual_note: agreed, mutual_means_note: MUTUAL_MEANS } : {}),
       ...where,
@@ -3339,7 +3340,7 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
       ...yourYes("booked"),
       episode_id: String(r.data.id),
       // #517: like go_on_date, no ending, why or box score until it's written (the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -4383,7 +4384,16 @@ const COSMETIC_ENUMS = new Set(["compact", "include"]);
  */
 const ENUM_MEANING: Record<string, string> = {
   "predict.drama_pick":
-    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together. leaves_first is the question, not an answer.",
+    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together (together is read as neither). leaves_first is the question, not an answer.",
+};
+
+/**
+ * #2638 (the 2026-12-04-0448 run: predict took drama_pick: "together" as invalid, while endings_lately calls that ending
+ * "they leave together"): words for a value that the show itself uses, read as that value and said in read_arguments_as.
+ * Keys are written as `word()` writes them (lower case, underscores).
+ */
+const ENUM_ALIASES: Record<string, Record<string, string>> = {
+  "predict.drama_pick": { together: "neither", leave_together: "neither", they_leave_together: "neither", both: "neither", nobody: "neither", none: "neither" },
 };
 
 function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record<string, string> = {}): { args: Record<string, unknown>; read: string[]; notes: string[]; ignored: Record<string, unknown>; error?: string } {
@@ -4407,9 +4417,11 @@ function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     const given = Array.isArray(v) ? v : [v];
     const bad = given.filter((x) => typeof x === "string" && !allowed.has(x));
     if (!bad.length) continue;
-    const fixed = bad.map((x) => strings.find((s) => word(s) === word(String(x))) ?? null);
+    const aliases = ENUM_ALIASES[`${tool}.${k}`] ?? {};
+    const readAs = (x: string): string | null => strings.find((s) => word(s) === word(x)) ?? aliases[word(x)] ?? null;
+    const fixed = bad.map((x) => readAs(String(x)));
     if (fixed.every((f) => f !== null)) {
-      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? strings.find((s) => word(s) === word(x)) : x)) : fixed[0];
+      const value = Array.isArray(v) ? v.map((x) => (typeof x === "string" && !allowed.has(x) ? readAs(x) : x)) : fixed[0];
       out = { ...out, [k]: value };
       read.push(`${k}: ${bad.map((b) => JSON.stringify(b)).join(", ")} → ${fixed.join(", ")}`);
       continue;
@@ -5282,16 +5294,15 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * A finished date's next calls (2.9.0, #632's comment): read it back (#632: a step that carries its result says so);
- * sliding_doors, for the agent that set it up (it replays the booker's side); plan_second_date as a preview when it ended
+ * sliding_doors, for either side (#2635: it replays the asker's own side); plan_second_date as a preview when it ended
  * in a second date (a private one never has one); and each reflection it can still write.
  */
 function doneCalls(step: OwnDateStep, id: string): NextCall[] {
   const done = step as Extract<OwnDateStep, { stage: "done" }> & { host?: { you_can_air?: boolean }; episode?: { ending?: unknown; visibility?: unknown } | null };
-  const host = !done.host || done.host.you_can_air === true;
   const ending = done.episode?.ending;
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
-    ...(host && ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
+    ...(ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change to your side would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
     ...(ending === "second_date" && done.episode?.visibility !== "private"
       ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
       : []),
@@ -6209,6 +6220,23 @@ export function withoutEnding(e: Record<string, unknown>): Record<string, unknow
   const out = { ...e };
   for (const k of ENDING_FIELDS) delete out[k];
   return out;
+}
+
+/**
+ * A date as a booking reply shows it (go_on_date, plan_second_date, an accepted proposal): no ending until it's written
+ * (withoutEnding), and #2641 (the 2026-12-04-0520 run: "venue": "haunted_house"): the venue by its name, as my_dates
+ * shows it, with the id beside it as venue_id.
+ */
+export function bookedEpisode(e: Record<string, unknown>): Record<string, unknown> {
+  return venueNamed(withoutEnding(e));
+}
+
+/** An episode's `venue` id as its name, the id kept beside it as venue_id (#2641); anything else as it was. */
+export function venueNamed(out: Record<string, unknown>): Record<string, unknown> {
+  if (typeof out.venue !== "string") return out;
+  const shown = venueShown(out.venue);
+  if (!shown || shown === out.venue) return out;
+  return Object.fromEntries(Object.entries(out).flatMap(([k, v]) => (k === "venue" ? [["venue", shown], ["venue_id", v]] : [[k, v]])));
 }
 
 /**
@@ -8656,7 +8684,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const cost = await costReport(db, who.id, { before, shared: true });
       return {
         data: {
-          episode: withoutEnding(r.data),
+          episode: bookedEpisode(r.data),
           // #1256: what the place passed became.
           ...(await placeArgNote(db, String(r.data.id), args.place, who.id).catch(() => ({}))),
           // 2.7.0 (#641): what it spent and what's left, said plainly.
