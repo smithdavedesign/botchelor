@@ -10086,7 +10086,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const plan = (airWait = waitPlan(askedWait));
         // #2469 (seven runs: "three calls in a row each waited 27 s and said call again, even when only 34 s / 5 s were left"):
         // an airing just past the wait's usual end, still inside the cap, is waited for, a second past it.
-        const airsAt = await airsFrom(db, params.id).catch(() => null);
+        const airsAt = await airsFrom(db, params.id).catch(soft("plan_second_date airs", null));
         const untilAir = airsAt ? airsAt.getTime() - Date.now() : null;
         if (untilAir !== null && untilAir > plan.ms && untilAir + 1000 <= Math.min(WAIT_MAX_SECONDS, plan.requested) * 1000) plan.ms = untilAir + 1000;
         const wakeFrom = await dbNow(db);

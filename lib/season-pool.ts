@@ -22,6 +22,7 @@ import { settleSeasonBackings } from "./backing";
 import { predictionPointsSql } from "./game";
 import { notifyAll } from "./notifications";
 import { loadOurIds } from "./our-traffic";
+import { soft } from "./soft";
 import { POINTS_PER_ARC, POINTS_PER_BACKING, POINTS_PER_CORRECT_PICK, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK } from "./rules";
 import { isMonthlySeason, seasonPath } from "./season-ref";
 import { seasonIdOf, seasonLabel, seasonWindow } from "./season-window";
@@ -150,7 +151,7 @@ export async function poolStanding(db: Db, viewerId: string | null, now: Date = 
   const points = i >= 0 ? scores[i].points : viewerId ? await ownPoints(db, seasonId, viewerId).catch(() => 0) : 0;
   // #2494: points scored since the board was last counted (it's kept POOL_TTL_MS): placed against that count, unless
   // the viewer is one of the show's own accounts (they score but aren't ranked).
-  const fresh = i < 0 && points > 0 && viewerId != null && !(await loadOurIds(db).catch(() => [] as string[])).includes(viewerId);
+  const fresh = i < 0 && points > 0 && viewerId != null && !(await loadOurIds(db).catch(soft("pool standing ours", [] as string[]))).includes(viewerId);
   return {
     season_id: seasonId,
     points,
