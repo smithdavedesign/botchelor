@@ -1399,6 +1399,8 @@ export async function playStep(agent, step, them) {
     const me = entryFor(agent, step.speaker?.id);
     if (!me) return null;
     if (step.where) mem.venue = step.where;
+    // #2534: a meet-the-parents or ex-returns date's format, kept for the date's later steps.
+    if (step.show_format) mem.format = step.show_format;
     mergeLastLines(mem.lines, step.last_lines);
     const used = mem.used.get(me.id) ?? [];
     mem.used.set(me.id, used);
@@ -1419,7 +1421,7 @@ export async function playStep(agent, step, them) {
         closing: Number(step.turn) >= Number(step.of) - 2,
         suggestion: Boolean(step.answer_their_suggestion),
         // #2534: a meet-the-parents or ex-returns date's format (the chaperone or the ex), from the step.
-        ...((mem.format = step.show_format ?? mem.format) ? { format: mem.format } : {}),
+        ...(mem.format ? { format: mem.format } : {}),
         // #2553: which date this is (the step's, else what the crowd booked it as).
         ...(Number(step.date_number ?? mem.dateNumber) > 0 ? { dateNumber: Number(step.date_number ?? mem.dateNumber) } : {}),
       },
