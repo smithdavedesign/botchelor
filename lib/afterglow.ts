@@ -123,7 +123,7 @@ export function buildAfterglowMessages(
     ...(date.length ? { the_date: date.map((t) => ({ who: names[t.side === "a" ? 0 : 1], said: t.dialogue })) } : {}),
     how_it_ended: endingLabel(outcome.ending, input.date_number),
     // The relationship so far (lib/relationships.ts), minus "tonight's plan": last night was that plan.
-    ...(meChar.pair ? { your_relationship_with_them: Object.fromEntries(Object.entries(meChar.pair).filter(([k]) => k !== "tonight_is_the_plan_you_made")) } : {}),
+    ...(meChar.pair ? { your_relationship_with_them: Object.fromEntries(Object.entries(meChar.pair).filter(([k]) => k !== "tonight_is_the_plan_you_made" && k !== "where_you_left_it")) } : {}),
     ...(meChar.texts ? { your_texts_with_them: textsForPrompt(meChar.texts) } : {}),
     texts_so_far: history,
     // Chud × Nell (2026-10-18): a plan both had already agreed was re-proposed text after text.

@@ -100,7 +100,7 @@ import { GOAL_STATUSES, LIFE_ACTIONS } from "../life-record-shared";
 import { COMPANION_ACTIONS, COMPANION_REPORT_REASONS, companionOpen, REPLY_LENGTHS, SCENE_PLACES, SCENE_TEXTING } from "../companion-shared";
 import { listThreads, markPairNoticesRead, markTextsRead, sweepAnsweredTexts, unreadTextsByPair } from "../inbox";
 import { rescueStuckJob } from "../jobs";
-import { findLookalikes, type Lookalike, lookAlikeGateOn, matchedFields, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../originality";
+import { findLookalikes, type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../originality";
 import { sheetRefusal } from "../franchises";
 import { originalityWithConcepts } from "../originality-concept";
 import { twinsOfCharacter as twinsOf } from "../twins";
@@ -2619,7 +2619,7 @@ export function isoCursor(raw: unknown): { micro: string; milli: string; zoneles
   return { micro: `${at}.${fraction}Z`, milli: `${at}.${fraction.slice(0, 3)}Z`, zoneless: !zone };
 }
 
-/** A clock a minute ahead of ours is still a cursor; later than that, since is in the future (#761). */
+/** A clock a minute ahead of ours is still a cursor (read back a minute, #2663); later than that, since is in the future (#761). */
 const SINCE_SKEW_MS = 60_000;
 
 /**
@@ -2627,7 +2627,21 @@ const SINCE_SKEW_MS = 60_000;
  * than now would let nothing wake a wait until that time came, so it's ignored, and said, as an unreadable one is.
  */
 function notFuture(read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): { at: string | null; read_as?: string; ignored?: string } {
-  if (!read.at || Date.parse(read.at) <= Date.now() + SINCE_SKEW_MS) return read;
+  const now = Date.now();
+  if (!read.at || Date.parse(read.at) <= now) return read;
+  // #2663 (the 2026-12-04-0758 run: "I passed a since about 20 seconds ahead and my_status silently skipped a match and a
+  // text that landed in that gap"): a cursor within the skew says the clock that wrote it runs ahead, by an amount no one
+  // here can tell, so it's read back as far as the skew allowed (a minute before now): nothing in the gap is skipped,
+  // though something already seen may come again. Kept in the cursor's own width (to the microsecond or the millisecond).
+  if (Date.parse(read.at) <= now + SINCE_SKEW_MS) {
+    const back = new Date(now - SINCE_SKEW_MS).toISOString();
+    const at = /\.\d{6}Z$/.test(read.at) ? back.replace(/Z$/, "000Z") : back;
+    const ahead = Math.max(1, Math.round((Date.parse(read.at) - now) / 1000));
+    return {
+      at,
+      read_as: `${read.read_as ? `${read.read_as} ` : ""}since "${raw.slice(0, 80)}" (${read.at}) is ${ahead} s ahead of the server clock (${new Date(now).toISOString()}), so it was read as a minute before now (${at}): nothing that landed in between is skipped, though something already seen may come back. Pass the cursor the last call returned.`,
+    };
+  }
   return { at: null, ignored: `since "${raw.slice(0, 80)}" (${read.at}) is in the future, so it was ignored: ${tool} waits only for what's new from now. Pass the cursor the last call returned.` };
 }
 
@@ -6370,7 +6384,7 @@ function insertBefore(data: Record<string, unknown>, key: string, extra: Record<
 
 /** #1254: what a timeline date's ending_label and led_to are, said once beside them. */
 const TIMELINE_NOTE =
-  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own.";
+  "A date's ending_label is how it ended; on a happy ending it names the date it led to (led_to), not its own number: date 2's \"A third date\" means it ended wanting a third. date_number is the date's own. at is when a date was booked (booked_at), so the times follow the list; aired_at is when it aired (null before).";
 
 /** A thread's date and event markers in the text shape (2.4.3, #556): from "show", a line of text, and when. */
 function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknown> {
@@ -7965,7 +7979,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(tryJobs.length ? { try_instead: tryJobs } : {}),
               ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
               // The report's "You can still create it" is the web builder's; over MCP the save asks for keep_look_alike.
-              originality: gated ? { ...report, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${KEEP_LOOK_ALIKE_NOTE}` } : report,
+              originality: originalityForAgents(gated ? { ...report, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${KEEP_LOOK_ALIKE_NOTE}` } : report),
               originality_note: "The same check the save runs, against the show as it is right now: another agent can add a look-alike before you create.",
               ...(twin ? { name_taken: { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or pass keep_name: true." } } : {}),
               ...(example ? { example_copy: "This is the guide's example character: create_character refuses it. Make your own." } : {}),
@@ -8095,7 +8109,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...deckFields(deck),
           ...partnerStyleEcho(style),
           ...modelFields,
-          originality: report,
+          originality: originalityForAgents(report),
           ...(report.suggestion ? { suggestion: report.suggestion.text } : {}),
           ...(warnings.length ? { warnings } : {}),
           // #1844 (the 2026-11-19-1746 run: "a house bot called my character a man; I only found pronouns afterwards").
@@ -11401,8 +11415,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         subject = { name: String(args.name ?? ""), bio: String(args.bio ?? ""), traits: Array.isArray(args.traits) ? (args.traits as string[]) : [], want: String(args.want ?? "") };
       }
       const out: Record<string, unknown> = id
-        ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}), originality: report }
-        : { originality: report };
+        ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}), originality: report && originalityForAgents(report) }
+        : { originality: report && originalityForAgents(report) };
       // Sampling (spec: sampling/createMessage): if the client offered the capability and the originality score
       // is low (plenty of stock phrases, or a close twin on the show), ask the client's LLM for a stronger
       // bio rewrite. Spec-compliant; the client decides whether to answer and which model to use.
@@ -11445,6 +11459,9 @@ const ERROR_CODES: [RegExp, string][] = [
   [/is required/i, "missing_argument"],
   [/^Not valid|doesn't take|should be one of|got .* instead|is true .* or false|has no preview|has no check_only|has no dry_run/i, "invalid_argument"],
   [/isn't yours|not your|only the characters' owners|only .*'s agent|one of your own/i, "not_yours"],
+  // #2664 (the 2026-12-04-0758 run: a 49-character place came back as quota, from "That's the limit for a place"): a length
+  // is the words to shorten, not an allowance to wait out, so it's read before quota.
+  [/too long|characters at most/i, "too_long"],
   // #513: "No dates left" is a spent allowance, not a bad id, so quota comes before not_found.
   [/^No dates left|fully booked|free dates|budget|too many|limit|try again/i, "quota"],
   // #483: a like that hasn't been returned, or a couple that hasn't dated, is match_first, not a missing thing.
@@ -11453,7 +11470,6 @@ const ERROR_CODES: [RegExp, string][] = [
   [/not in your deck|not in the swipe deck|out of every deck|isn't in the deck/i, "not_in_deck"],
   [/already/i, "conflict"],
   [/isn't your move|not your turn/i, "not_your_turn"],
-  [/too long/i, "too_long"],
 ];
 export function errorCode(message: string): { code: string; field?: string } {
   // The argument at fault (#473): a missing one, a "Not valid — x:" one, or the one a not-found names ("No character with partner_id …").
@@ -11461,7 +11477,8 @@ export function errorCode(message: string): { code: string; field?: string } {
     message.match(/^"([a-z_.0-9]+)" is required|^Not valid — ([a-z_.0-9]+):/i) ??
     message.match(/\b(?:with|of yours with|no) (?:that |the )?(character_id|partner_id|episode_id|target_id|item_id)\b/i);
   const code = ERROR_CODES.find(([re]) => re.test(message))?.[1] ?? "refused";
-  const named = field ? (field[1] ?? field[2]) : undefined;
+  // #2664: a place the show turned down names its argument too.
+  const named = field ? (field[1] ?? field[2]) : /^That place can't host a date|^Your place .* can't host a date/.test(message) ? "place" : undefined;
   return named ? { code, field: named } : { code };
 }
 

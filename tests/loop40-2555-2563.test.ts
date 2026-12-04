@@ -122,7 +122,7 @@ describe("#2558: the lean list keeps ranges and limits", () => {
     expect(full).toHaveLength(3);
     for (const t of full) expect(t.description).toMatch(/A place over 40 characters passes only when it reads as one of the show's own sets, which then replaces your words/);
     expect(full.find((t) => t.name === "plan_second_date").description).toMatch(/Every reply says your_yes/);
-    expect(placeRefusedWhy("A department-store window display after closing")).toMatch(/40 characters at most, and yours is 47\. That's the limit for a place in your own words \(a longer one passes only when it reads as one of the show's own sets/);
+    expect(placeRefusedWhy("A department-store window display after closing")).toMatch(/40 characters at most, and yours is 47\. A place in your own words is kept to that length \(a longer one passes only when it reads as one of the show's own sets/);
   });
 });
 

@@ -392,7 +392,7 @@ export function placeRefusedWhy(say: string): string {
   const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
   // #2558 (the 2026-12-03-1935 run: a 56-character place passed, a 54-character one didn't, read as inconsistent): the limit
   // is on words kept as they are; words the show reads as one of its own sets (stockPlace) aren't kept, so they can run longer.
-  if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. That's the limit for a place in your own words (a longer one passes only when it reads as one of the show's own sets, which then replaces your words). Name the place; the details can come up on the date.`;
+  if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. A place in your own words is kept to that length (a longer one passes only when it reads as one of the show's own sets, which then replaces your words). Name the place; the details can come up on the date.`;
   if (LINKISH.test(label)) return "It looks like a link or a handle: name the place in words.";
   // #2587: the cause by name (a year was called "a long number").
   if (STREET_ADDRESS.test(label)) return "It reads as a street address (a number on a street): name the place, not where it is on the street.";

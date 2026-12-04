@@ -331,7 +331,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
                     <p className="couple-date-when small">
                       <Link href={`/episodes/${t.episode_id}`}>Date {t.n}</Link>{" "}
                       <span className="muted">
-                        · <When iso={t.at} style="date" />
+                        · <When iso={t.aired_at ?? t.at} style="date" />
                       </span>
                     </p>
                     <p className="couple-date-venue">{t.venue}</p>
