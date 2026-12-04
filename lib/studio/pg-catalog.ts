@@ -279,7 +279,6 @@ export const PG_CUSTOM_MAX = 300;
 export type PgPlan = { parts: { group: PgGroupId; words: string }[]; beach: boolean; custom: string | null; place: string | null; ownPlace: string | null };
 export type PgPlanResult = { ok: true; plan: PgPlan } | { ok: false; error: string; message: string };
 
-const groupOf = (id: string) => PG_GROUPS.find((g) => g.id === id) as PgGroup | undefined;
 
 /** Checks the picks against the menus and returns the words for each part. Unknown ids, too many, swimwear away from water: refused. */
 export function planPgShoot(choices: PgChoices): PgPlanResult {

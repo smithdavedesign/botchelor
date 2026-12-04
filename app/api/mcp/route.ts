@@ -123,7 +123,7 @@ export function OPTIONS(): Response {
  * row, or a checker's, which is only written later: lib/mcp/probe-log.ts). Not tied to the address that opened it: hosted
  * clients can send from more than one, and the id itself is a random secret. Null when it may; else the reply that says why not.
  */
-async function streamSessionRefusal(sessionId: string, visitor: string | null): Promise<Response | null> {
+async function streamSessionRefusal(sessionId: string, _visitor: string | null): Promise<Response | null> {
   const refuse = (status: number, error: string, message: string) => new Response(JSON.stringify({ error, message }), { status, headers: JSON_HEADERS });
   if (sessionId.length > 64) return refuse(404, "unknown_session", "No such session: initialize first, and open the stream with the mcp-session-id it gave you.");
   if (isCheckerSession(sessionId)) return null;

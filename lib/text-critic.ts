@@ -14,7 +14,7 @@ import type { Turn } from "./conversation";
 import type { ChatMessage, Model } from "./model";
 import { ModelError } from "./model";
 import { shortName } from "./names";
-import { lineIssues } from "./quality";
+import { contentWords, lineIssues, tokens } from "./quality";
 import { textMakesPlan } from "./relationships";
 import { checkFieldsAnyLanguage, needsTranslation } from "./language-check";
 
@@ -44,6 +44,41 @@ export function critiqueText(thread: readonly ThreadText[], text: string, me: Ch
 export function repeatsOwnText(thread: readonly ThreadText[], text: string, me: Character, them: Character): string | null {
   const before = thread.map((t) => asTurn(t.from === me.name ? "a" : "b", t.text));
   return lineIssues(before, asTurn("a", text), [me, them]).near_duplicate ?? null;
+}
+
+/**
+ * #2651 (the 2026-12-04-0627 run: both sides' morning-after texts had "the flat gutter" and "the fern margin", and read as
+ * one voice): the images this text takes from the other side's texts in the same exchange: two-word images (two content
+ * words side by side) they used, or their distinctive words (six letters or more), enough to read as theirs. Never a name, a word of
+ * the place they were (`place`), or a word of a plan they proposed (saying yes to a plan names it again). Empty when none.
+ */
+export function borrowedImages(thread: readonly ThreadText[], text: string, me: Pick<Character, "name">, them: Pick<Character, "name">, place = ""): string[] {
+  const theirs = thread.filter((t) => t.from === them.name && !talksPlan(t.text)).map((t) => t.text);
+  if (!theirs.length) return [];
+  const skip = new Set([...tokens(me.name), ...tokens(them.name), ...tokens(place)]);
+  const words = (t: string) => contentWords(t, 4).filter((w) => !skip.has(w));
+  const pairs = (t: string) => {
+    const ws = tokens(t);
+    const out = new Set<string>();
+    const keep = new Set(words(t));
+    for (let i = 0; i + 1 < ws.length; i++) if (keep.has(ws[i]) && keep.has(ws[i + 1])) out.add(`${ws[i]} ${ws[i + 1]}`);
+    return out;
+  };
+  // Naming one thing they mentioned is answering them ("the spare keys"); it reads as one voice from two of their images,
+  // or one and another of their distinctive words, or three such words.
+  const theirPairs = new Set(theirs.flatMap((t) => [...pairs(t)]));
+  const shared = [...pairs(text)].filter((p) => theirPairs.has(p));
+  const inPairs = new Set(shared.flatMap((p) => p.split(" ")));
+  const theirWords = new Set(theirs.flatMap(words).filter((w) => w.length >= 6));
+  const same = [...new Set(words(text).filter((w) => w.length >= 6 && theirWords.has(w) && !inPairs.has(w)))];
+  if (shared.length >= 2 || (shared.length === 1 && same.length >= 1)) return [...shared, ...same];
+  return same.length >= 3 ? same : [];
+}
+
+/** #2651: the critic's note for borrowed images, or null. */
+export function borrowedNote(thread: readonly ThreadText[], text: string, me: Pick<Character, "name">, them: Pick<Character, "name">, place = ""): string | null {
+  const took = borrowedImages(thread, text, me, them, place);
+  return took.length ? `"${took.slice(0, 3).join('", "')}" is ${shortName(them.name)}'s image from their texts — say what you mean with your own images, in your own voice` : null;
 }
 
 /** How far back a thread is read for a plan the two already made. */

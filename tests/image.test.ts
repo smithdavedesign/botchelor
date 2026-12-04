@@ -3,7 +3,6 @@ import { GET as getAsset } from "@/app/api/assets/[id]/route";
 import { POST as generateRoute } from "@/app/api/characters/[id]/portrait/route";
 import { setDbForTests } from "@/lib/db";
 import { generatePortrait, imageModelFor, isPortraitStyle, PORTRAIT_STYLES, portraitPrompt } from "@/lib/image";
-import { recordAsset, reviewAsset } from "@/lib/assets";
 import { saveUserKey } from "@/lib/keys";
 import { registerAccount } from "@/lib/auth";
 import { HIVE_MODERATION, HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";

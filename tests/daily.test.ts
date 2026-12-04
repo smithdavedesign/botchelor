@@ -126,7 +126,9 @@ describe("a Botchelor season's lobby (2026-12-02: Season 3 offered only suitors 
 describe("the showcase bar (template rooms are the shop window)", () => {
   const line = (dialogue: string) => JSON.stringify({ dialogue, action: "", emotion: "curious", interest_signal: 0.5 });
   // Quip ping-pong: no questions, the same words from both sides, every line the same length.
-  const flat = Array.from({ length: CONVERSATION_TURNS }, () => line("Nice weather."));
+  // Each side says each one twice at most: a third time is a tic the critic sends back (#2665). Short words: a longer one
+  // said on every other line is a motif it sends back too.
+  const flat = Array.from({ length: CONVERSATION_TURNS }, (_, i) => line(["Nice day.", "Oh, sure.", "Fair, yes."][Math.floor(i / 2) % 3]));
   const alive = [
     "What brings you out on a night like this?",
     "Curiosity, mostly, and a friend who dared me. What about you?",
@@ -139,7 +141,8 @@ describe("the showcase bar (template rooms are the shop window)", () => {
     "Deal, though I warn you my voice frightens seagulls.",
     "Then we'll practise somewhere gull-free. Where's the quietest place you know?",
     "A bandstand in the park after midnight. Nobody goes there but the night bus drivers on their break.",
-    "Do they ever request anything?",
+    // #2645: the last line closes the date (one ending on a question goes back to the critic once).
+    "Then I'll see you at the bandstand. Goodnight.",
   ].slice(0, CONVERSATION_TURNS).map(line);
 
   it("a date under the bar gets one more take — same outcome — and the better take airs", async () => {

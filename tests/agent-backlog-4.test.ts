@@ -321,7 +321,9 @@ describe("a house date over MCP", () => {
     const { ctx, id } = await agentWith("Ada Lumen");
     const booked = await houseDate(ctx, id);
     const byPair = await call("plan_second_date", { character_id: id, with: HOUSE_PARTNER_ID }, ctx);
-    expect(byPair.isError).toBe(true);
+    // #2644: too early is a waiting state, not an error.
+    expect(byPair.isError).toBeUndefined();
+    expect(byPair.structuredContent).toMatchObject({ booked: false, status: "waiting_for_airing" });
     expect(byPair.content[0].text).toMatch(/hasn't yet.*wait_seconds/);
     expect(byPair.content[0].text).not.toMatch(/is required/);
     // The window is in the future: a one-second wait says when to come back instead of blocking. 2.7.0 (#641): a wait never

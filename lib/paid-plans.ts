@@ -13,6 +13,7 @@ import { siteUrl } from "./site";
 import { centsIn, isTestModeLink, paymentLinkUrl, RENEWAL_GRACE_MS } from "./stripe";
 import { plusMonth } from "./billing-dates";
 import { soft } from "./soft";
+import { claimStripeEvent } from "./stripe-events";
 
 type Env = Record<string, string | undefined>;
 
@@ -150,17 +151,7 @@ const PLAN_CLAIM_MINUTES = 10;
  * over, so an attempt that threw is retried.
  */
 export async function claimPlanEvent(db: Db, eventId: string, type: string): Promise<"fresh" | "in_progress" | "done"> {
-  const id = eventId.slice(0, 120);
-  const fresh = await db.query(
-    `insert into plan_events (event_id, type, outcome) values ($1, $2, 'received')
-     on conflict (event_id) do update set received_at = now()
-       where plan_events.outcome = 'received' and plan_events.received_at < now() - interval '${PLAN_CLAIM_MINUTES} minutes'
-     returning event_id`,
-    [id, type.slice(0, 80)],
-  );
-  if (fresh.rows.length) return "fresh";
-  const prior = (await db.query<{ outcome: string }>(`select outcome from plan_events where event_id = $1`, [id])).rows[0];
-  return prior?.outcome === "received" ? "in_progress" : "done";
+  return claimStripeEvent(db, "plan_events", eventId, type, PLAN_CLAIM_MINUTES);
 }
 
 /**

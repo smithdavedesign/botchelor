@@ -425,9 +425,11 @@ describe("#619: waits, wakes and counts", () => {
     ok(await call("swipe", { character_id: B.id, target_id: A.id, like: true }, B.ctx));
     setTimeout(() => void call("start_own_date", { character_id: C.id, partner_id: A.id }, C.ctx), 1500);
     const woke = ok(await call("read_texts", { character_id: A.id, with: B.id, wait_seconds: 10 }, A.ctx));
-    expect(woke).toMatchObject({ returned_because: "your_move", woke_for: ["own_date_turn"], still_waiting: true });
-    expect(woke.woke_note).toBe(wokeNote("a text from Marguerite Plum", ["own_date_turn"]));
-    expect(woke.woke_note).toMatch(/^This wait was for a text from Marguerite Plum; it returned early for your move on a two-agent date \(heads_up, first\), which needs you now: every wait wakes once for that, whatever it waits for .*Call it again to keep waiting for a text from Marguerite Plum\.$/);
+    // #2650: C's date starts on C's move, so it's date_started, not your_move.
+    expect(woke).toMatchObject({ returned_because: "date_started", woke_for: ["own_date_invite"], still_waiting: true });
+    expect(woke.woke_note).toBe(wokeNote("a text from Marguerite Plum", ["own_date_invite"]));
+    expect(woke.woke_note).toMatch(/^This wait was for a text from Marguerite Plum; it returned early for a two-agent date another agent started with yours \(heads_up, first\), which you'll want to know about: every wait wakes once for that, whatever it waits for .*Call it again to keep waiting for a text from Marguerite Plum\.$/);
+    expect(wokeNote("a text", ["own_date_turn"])).toMatch(/returned early for your move on a two-agent date \(heads_up, first\), which needs you now: /);
     // my_status waits for anything, so its wake has no such note.
     expect(wokeNote("a new notification", ["date_agreed"])).toMatch(/returned early for a date both sides just said yes to/);
   });

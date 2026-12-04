@@ -170,11 +170,29 @@ jobs:
           path: .next/cache
           key: next-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
 
+  # The Companion Plan's browser suite (scripts/e2e-companion-plan.mjs): free replies, the plan page, Stripe's signed
+  # webhook, a cancel. Companion is the paid product, so it runs on every PR, not only weekly (2026-12-04 tech debt
+  # review: about 300 PRs merge a week, many autonomously, and a broken checkout could have stayed live for days). Its
+  # own build with a stub model, no keys, nothing paid. After Dark's suite stays weekly in browser-suites.yml.
+  e2e-companion-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: echo "CHROMIUM_PATH=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
+      - run: npm run e2e:companion-plan
+
   # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
   # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which
   # counts as passing). The next green main doesn't close the issue: whoever fixes it does, with the fix linked.
   main-red:
-    needs: [typecheck, test, build, e2e]
+    needs: [typecheck, test, build, e2e, e2e-companion-plan]
     if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

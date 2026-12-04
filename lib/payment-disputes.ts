@@ -17,6 +17,7 @@
  */
 import type { Db } from "./db";
 import { orderForPayment, refundOrder } from "./payments";
+import { claimStripeEvent } from "./stripe-events";
 
 /** How long an event's claim holds before a retry may take it over (the attempt that claimed it died, or threw). */
 const CLAIM_MINUTES = 10;
@@ -48,17 +49,7 @@ export const PAYMENT_HELD = {
  * is taken over, so an attempt that threw is retried.
  */
 export async function claimPaymentEvent(db: Db, eventId: string, type: string): Promise<"fresh" | "in_progress" | "done"> {
-  const id = eventId.slice(0, 120);
-  const fresh = await db.query(
-    `insert into payment_events (event_id, type, outcome) values ($1, $2, 'received')
-     on conflict (event_id) do update set received_at = now()
-       where payment_events.outcome = 'received' and payment_events.received_at < now() - interval '${CLAIM_MINUTES} minutes'
-     returning event_id`,
-    [id, type.slice(0, 80)],
-  );
-  if (fresh.rows.length) return "fresh";
-  const prior = (await db.query<{ outcome: string }>(`select outcome from payment_events where event_id = $1`, [id])).rows[0];
-  return prior?.outcome === "received" ? "in_progress" : "done";
+  return claimStripeEvent(db, "payment_events", eventId, type, CLAIM_MINUTES);
 }
 
 export async function finishPaymentEvent(db: Db, eventId: string, outcome: string, orderId: string | null): Promise<void> {

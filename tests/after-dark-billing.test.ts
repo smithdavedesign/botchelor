@@ -419,7 +419,7 @@ describe("Segpay's postbacks", () => {
   });
 
   it("renewal: the same tranid twice is applied once (form-posted too)", async () => {
-    const who = await subscribed();
+    await subscribed();
     const rebill = new URLSearchParams({ action: "Auth", stage: "Rebill", approved: "Yes", trantype: "Sale", purchaseid: "880", tranid: "5002", rint: "30" });
     for (let i = 0; i < 2; i++) {
       const res = await segpayPost(

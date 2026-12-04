@@ -98,7 +98,7 @@ describe("the picker's last step", () => {
 
   it("shows the roleplay's three openings from your side when you play it yourself, either role", () => {
     expect(openingsShown({ value: { roleplay_id: "stowaway", my_role: 0 }, me: "You", them: "Mara", asYou: true })).toEqual(
-      STOWAWAY.card.openings.map((o) => expect.stringMatching(/\b[Yy]ou\b/)),
+      STOWAWAY.card.openings.map(() => expect.stringMatching(/\b[Yy]ou\b/)),
     );
     const asStowaway = openingsShown({ value: { roleplay_id: "stowaway", my_role: 1 }, me: "You", them: "Mara", asYou: true });
     const asCaptain = openingsShown({ value: { roleplay_id: "stowaway", my_role: 0 }, me: "You", them: "Mara", asYou: true });

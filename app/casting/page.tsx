@@ -6,7 +6,6 @@ import LeadFace from "./LeadFace";
 import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import Tilt from "@/app/motion/Tilt";
-import Icon from "@/app/Icon";
 import { AUDITION_MIN_DATES, auditionPicks, castingBoard, type AuditionPick } from "@/lib/auditions";
 import { auditionWords } from "@/lib/audition-words";
 import { isInsider } from "@/lib/crowd-threshold";

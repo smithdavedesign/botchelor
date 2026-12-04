@@ -354,6 +354,29 @@ const CLOSING_LINES = 4;
 /** Words that mean a plan was kept when a later date mentions them: the plan's own content words. */
 const planWords = (text: string) => [...new Set(contentWords(text, 4))].filter((w) => !["bring", "next", "time", "meet", "works", "deal"].includes(w));
 
+// #2645: when a plan is for isn't what it is: a date carrying it out needn't say "Sunday" (and the actors are told never to
+// name a day or a time), so these words never decide whether a plan happened.
+const PLAN_WHEN = new Set(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "tonight", "tomorrow", "weekend", "together", "week", "morning", "evening", "afternoon", "later", "soon"]);
+
+/** The words that say a date carried out a plan (#2645): its own content words, without who said it or when it's for. */
+export function planKeyWords(text: string): string[] {
+  const said = text.replace(/^[^:“"]{1,40}:\s*/, "").slice(0, PLAN_MAX);
+  return planWords(said).filter((w) => !PLAN_WHEN.has(w));
+}
+
+/**
+ * Whether these words carry out a plan (#2645), read as settlePlans reads a kept plan: two of its key words, or its only
+ * one, said (a word's ending aside: "clock" in "clocks"). A plan with no key words ("Deal.") can't be checked: true.
+ */
+export function planCarriedOut(planText: string, said: string): boolean {
+  const words = planKeyWords(planText);
+  if (!words.length) return true;
+  const heard = contentWords(said, 4);
+  const stem = (w: string) => w.slice(0, Math.max(4, w.length - 2));
+  const hit = words.filter((w) => heard.some((h) => h.startsWith(stem(w)))).length;
+  return hit >= Math.min(2, words.length);
+}
+
 /** True when a text reads like a plan (a time, a place, a promise): one sent between dates updates the couple's plans. */
 export const textMakesPlan = (text: string): boolean => PLAN.test(text.slice(0, PLAN_MAX));
 
@@ -910,7 +933,8 @@ export type RelationshipView = {
   tie: number;
   chemistry: number | null;
   trust: number | null;
-  timeline: { episode_id: string; at: string; ending: Ending; ending_label: string; led_to?: string; venue: string; aired: boolean; second_date_of: string | null; date_number: number | null; roleplay: string | null; became?: string }[];
+  /** at: when the date was booked (booked_at, the list's order); aired_at: when it aired, or null (#2669). */
+  timeline: { episode_id: string; at: string; booked_at: string; aired_at: string | null; ending: Ending; ending_label: string; led_to?: string; venue: string; aired: boolean; second_date_of: string | null; date_number: number; roleplay: string | null; became?: string }[];
   jokes: string[];
   /** What each has told the other, by character id. */
   told: Record<string, string[]>;
@@ -997,14 +1021,19 @@ export function viewRelationship(rel: Relationship, v: Viewer, now = new Date(),
       const next = ledTo(label);
       return {
         episode_id: h.episode_id,
-        at: h.aired_at ?? h.at,
+        // #2669 (the 2026-12-04-0830 run: "date 1 carries its airing time, date 2 its booking time, so they sort out of
+        // order"): at is when the date was booked, for every date, so the times follow the list; aired_at says when it aired.
+        at: h.at,
+        booked_at: h.at,
+        aired_at: h.aired_at,
         ending: h.ending,
         ending_label: label,
         ...(next ? { led_to: next } : {}),
         venue: venueOf(h.venue).name,
         aired: h.aired_at !== null,
         second_date_of: h.followup_of && ids.has(h.followup_of) ? h.followup_of : null,
-        date_number: n > 1 ? n : null,
+        // #2669: date 1 is numbered too.
+        date_number: n,
         // The roleplay it played (its title): billing, like the venue, on the date's own page from the start.
         roleplay: h.roleplay ?? null,
         // Where this date left them, when it moved them somewhere worth a word (a first date, sparks and friends say it in their ending).

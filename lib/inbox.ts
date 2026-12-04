@@ -10,6 +10,7 @@ import { getPublicCharacter } from "./game";
 import { markPairNotices, pairNoticeLinks } from "./notifications";
 import { loadRelationship, pairKey, viewRelationship } from "./relationships";
 import type { Ending } from "./rules";
+import { soft } from "./soft";
 import { matchView } from "./swipes";
 import { chainPage, decisionShown, loadChain, loadChainsFor, type ChainItem, type ChainText } from "./text-chain";
 import { unmatchedSql } from "./unmatch";
@@ -106,14 +107,20 @@ export const textedLinks = (lo: string, hi: string) => [`/messages/${lo}/${hi}`,
 
 /**
  * Marks this pair's "texted" notifications read for one viewer (opening the thread, read_texts, wait_for_text), and
- * moves the thread's own read mark (thread_reads), which is what the Matches page's dot goes by.
+ * moves the thread's own read mark (thread_reads), which is what the Matches page's dot goes by. `upTo` (#2670: a wait
+ * that ends having shown the thread as of a moment): only the notices up to that moment, so a text after it stays new.
  */
-export async function markTextsRead(db: Db, userId: string, lo: string, hi: string): Promise<void> {
+export async function markTextsRead(db: Db, userId: string, lo: string, hi: string, upTo?: string | Date): Promise<void> {
+  // A database time stays as it came (to the microsecond); a Date to the millisecond.
+  const until = upTo === undefined ? null : typeof upTo === "string" ? upTo : upTo.toISOString();
   await Promise.all([
     db
-      .query(`update notifications set read_at = now() where user_id = $1 and kind = 'texted' and read_at is null and link = any($2)`, [userId, textedLinks(lo, hi)])
-      .catch(() => {}),
-    setThreadRead(db, userId, lo, hi, new Date()),
+      .query(
+        `update notifications set read_at = now() where user_id = $1 and kind = 'texted' and read_at is null and link = any($2)${until ? " and created_at <= $3::timestamptz" : ""}`,
+        until ? [userId, textedLinks(lo, hi), until] : [userId, textedLinks(lo, hi)],
+      )
+      .catch(soft("markTextsRead: the pair's texted notices")),
+    setThreadRead(db, userId, lo, hi, until ? new Date(until) : new Date()),
   ]);
 }
 
