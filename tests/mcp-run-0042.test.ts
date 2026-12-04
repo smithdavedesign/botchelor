@@ -127,15 +127,19 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     // 2.10.0 (#619's comment, the 2026-10-22-0800 run): that it didn't wait the whole time leads, with why and when to call again.
     expect(r.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .* A wait never books/);
     expect(r.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
-    // With confirm: true it would have booked, so running out is the not_aired refusal, with the wait's report.
+    // With confirm: true it would have booked, so running out is the not_aired waiting state (#2644: not an error), with the
+    // wait's report.
     const confirmed = await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 1, confirm: true }, A.ctx);
-    expect(confirmed.isError).toBe(true);
-    expect(confirmed.content[0].text).toMatch(/hasn't yet, so nothing was booked or spent\. This call waited 1 s, not the whole time: the first date airs in about \d+ min \(at \S+\), past this call's 1 s \(a wait returns about 3 s before its cap\)\. Call again from \S+, when one 30-second wait covers it/);
-    expect(confirmed.structuredContent).toMatchObject({ code: "not_aired", returned_because: "timeout", wait_cap_seconds: 30, airs: "scheduled" });
+    expect(confirmed.isError).toBeUndefined();
+    expect(confirmed.structuredContent.note).toMatch(/hasn't yet, so nothing was booked or spent\. This call waited 1 s, not the whole time: the first date airs in about \d+ min \(at \S+\), past this call's 1 s \(a wait returns about 3 s before its cap\)\. Call again from \S+, when one 30-second wait covers it/);
+    expect(confirmed.structuredContent).toMatchObject({ booked: false, status: "waiting_for_airing", reason: "not_aired", returned_because: "timeout", wait_cap_seconds: 30, airs: "scheduled" });
     expect(confirmed.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .*It airs on its own at /);
     expect(confirmed.structuredContent.seconds_left).toBeGreaterThan(60);
     expect(Date.parse(confirmed.structuredContent.airs_at)).toBeGreaterThan(Date.now());
-    expect(confirmed.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
+    expect(confirmed.structuredContent.next_calls).toEqual([
+      { tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, confirm: true }, why: expect.any(String) },
+      { tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) },
+    ]);
     // Without a wait, the same note, and no wait report.
     const now = (await call("plan_second_date", { episode_id: booked.episode.id }, A.ctx)).structuredContent;
     expect(now.returned_because).toBeUndefined();

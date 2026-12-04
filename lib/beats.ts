@@ -71,6 +71,11 @@ type Side = 0 | 1;
 const letter = (s: Side) => (s === 0 ? "a" : "b");
 const other = (s: Side): Side => (s === 0 ? 1 : 0);
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * #2645 (the 2026-12-04-0551 run: "fix the clock together on Sunday" was texted, and the second date never did): a plan they
+ * agreed by text is the date's premise, not flavour. Said to the director with the plan's texts.
+ */
+const PLAN_HAPPENS = "Act one opens on that plan, and what they agreed to do happens on screen in the first half: it's the premise of tonight, not a mention.";
 
 /** How each secret agenda reads as a private goal, in the agent's own second person. */
 const AGENDA_GOALS: Record<AgendaId, string> = {
@@ -265,7 +270,7 @@ export function dateFacts(input: DateInput, outcome: Outcome, characters: [Chara
     if (!met && typeof pair.times_together === "number" && pair.times_together > 0) facts.push(`${names[0]} and ${names[1]} have met before (${pair.times_together === 1 ? "one date" : `${pair.times_together} dates`}). Play it as people who remember each other.`);
     if (typeof pair.where_you_stand_now === "string") facts.push(`Where they stand: ${pair.where_you_stand_now.toLowerCase()}.`);
     if (Array.isArray(pair.your_inside_jokes) && pair.your_inside_jokes.length) facts.push(`Their inside jokes: ${pair.your_inside_jokes.map((j) => `"${j}"`).join(", ")}. One can come back, unforced.`);
-    if (Array.isArray(pair.tonight_is_the_plan_you_made)) facts.push(`Tonight is the ${dateLabel(input.date_number ?? 2).toLowerCase()} they planned in their texts: ${pair.tonight_is_the_plan_you_made.join(" ")} Act one opens on that plan.`);
+    if (Array.isArray(pair.tonight_is_the_plan_you_made)) facts.push(`Tonight is the ${dateLabel(input.date_number ?? 2).toLowerCase()} they planned in their texts: ${pair.tonight_is_the_plan_you_made.join(" ")} ${PLAN_HAPPENS}`);
   }
   // The plan they agreed to by text (lib/plans.ts): tonight is it, even on a first date planned in a match chat.
   const planned = characters[0].tonightsPlan;
@@ -273,8 +278,8 @@ export function dateFacts(input: DateInput, outcome: Outcome, characters: [Chara
     const said = planned.map((l) => l.replace(/^You:/, `${names[0]}:`).replace(/^They:/, `${names[1]}:`)).join(" ");
     facts.push(
       met || pairHasMet(characters[0].pair) || pairHasMet(characters[1].pair)
-        ? `Tonight is the date they planned in their texts: ${said} Act one opens on that plan.`
-        : `Tonight is their first date, and it's the plan they made in their texts: ${said} They've only texted until now. Act one opens on that plan.`,
+        ? `Tonight is the date they planned in their texts: ${said} ${PLAN_HAPPENS}`
+        : `Tonight is their first date, and it's the plan they made in their texts: ${said} They've only texted until now. ${PLAN_HAPPENS}`,
     );
   }
   // Their texts between dates (lib/text-chain.ts): both sent and read them, so the date can pick up a thread from them.

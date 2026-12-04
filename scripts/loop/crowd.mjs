@@ -1036,6 +1036,28 @@ const FILLER = new Set(
   ).split(" "),
 );
 const contentWords = (s) => new Set(words(s).filter((w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w)));
+
+/**
+ * #2646 (the 2026-12-04-0551 run: Ines said "not the shorter one" three times in nine lines): a run of four words in a row
+ * this line shares with one of the same character's earlier lines on this date or in this thread, one of them meaning
+ * something (not filler or a common word), so "I don't know if" never counts. Returns the run, or null. The run is never
+ * quoted back to the model (#1854: a quoted line gets copied): the line is refused, and the retry is told only that it
+ * reused a phrase.
+ */
+const PHRASE_FILLER = new Set("dont cant wont isnt arent wasnt know knew like just mean sure yeah okay want need kind sort much more make made said tell feel felt seem good nice well even ever only back look come came take took give gave keep kept were thats what".split(" "));
+export function repeatsOwnPhrase(line, earlier = []) {
+  const x = words(line);
+  if (x.length < 4) return null;
+  const before = earlier.map((e) => ` ${words(e).join(" ")} `).filter((e) => e.trim());
+  if (!before.length) return null;
+  for (let i = 0; i + 4 <= x.length; i++) {
+    const run = x.slice(i, i + 4);
+    if (!run.some((w) => w.length >= 4 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w) && !PHRASE_FILLER.has(w))) continue;
+    const said = ` ${run.join(" ")} `;
+    if (before.some((e) => e.includes(said))) return run.join(" ");
+  }
+  return null;
+}
 const perspectiveWords = (s) => words(s).map((w) => PERSPECTIVE.get(w) ?? w);
 
 /**
@@ -1088,7 +1110,7 @@ export function answersAboutItself(line, theirs) {
 }
 
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
+export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
   if (words(line).length < 2) return "empty reply";
   // #2613: a goodbye that plans another meeting, from a bot whose own see_again isn't a yes.
   if (noPromise && promisesMeeting(line)) return "promised another meeting";
@@ -1098,6 +1120,11 @@ export function lineProblem(line, { said = [], history = [], partnerName, profil
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
   if (breaksFourthWall(line)) return "broke character";
   if (said.some((x) => nearDuplicate(line, x) || sameOpening(line, x))) return "repeat of its own line";
+  // #2646: its own earlier lines in this date or thread (by its full or first name, as a step's last_lines may name it).
+  if (selfName) {
+    const mine = (n) => n === selfName || (firstName(n) && firstName(n) === firstName(selfName) && firstName(n) !== firstName(partnerName));
+    if (repeatsOwnPhrase(line, history.filter((h) => mine(h.name)).map((h) => h.text))) return "repeated its own phrase";
+  }
   const theirs = history.filter((h) => h.name === partnerName).at(-1);
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
   if (theirs && echoesPartner(line, theirs.text)) return "restated the partner's line";
@@ -1381,7 +1408,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
+        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1389,6 +1416,9 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           const last = history.filter((h) => h.name === partner.name).at(-1)?.text;
           refused = `${problem}: start differently and say something new${last ? `, answering what ${firstName(partner.name) || "they"} just said: "${last.slice(0, 160)}"` : ""}`;
           if (attempt === 1) tries = 3;
+        } else if (problem === "repeated its own phrase") {
+          // #2646: never the phrase itself (#1854: a quoted line gets copied), only that one was reused.
+          refused = `${problem}: you've already used a phrase from this line tonight, so put every part of it in fresh words`;
         } else if (problem === "restated the partner's line") {
           // #2584: what to do instead, without quoting either line back.
           refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;

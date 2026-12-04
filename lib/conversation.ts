@@ -47,6 +47,7 @@ import { claimsSoFar, feelingSoFar, FEELINGS, readInner, repeatsThought, trustSt
 import { slipped } from "./cast-secrets";
 import { bringable, broughtUp, storyPrompt } from "./story-state";
 import { escapeRegExp } from "./text";
+import { planCarriedOut } from "./relationships";
 
 /** One line of the date. `side` is "a"/"b"; `act` indexes DATE_ACTS. emotion is flavour; interest, see Turn.interest. */
 export type Turn = {
@@ -407,6 +408,8 @@ export function buildTurnMessages(
     })(),
     ...(together ? { what_you_remember_about_them: together } : {}),
     ...(meChar.tonightsPlan?.length ? { tonight_is_the_plan_you_made: meChar.tonightsPlan } : {}),
+    // #2645: the plan is the date's premise, not flavour, until it's happened.
+    ...(!closing && planTonight(meChar).length && !planKept(planTonight(meChar), transcript) ? { the_plan_is_tonight: PLAN_PREMISE } : {}),
     ...(meChar.overused?.length ? { words_youve_leaned_on_lately: meChar.overused } : {}),
     ...(meChar.texts ? { your_texts_with_them: textsForPrompt(meChar.texts) } : {}),
     ...(() => {
@@ -719,6 +722,37 @@ export const suggestionNote = (to: PlaceId): string =>
   `A note from the show's producer: suggest the two of you go to ${venuePhrase(to)} next. Propose it on this line, in your own words and voice, and put the place in "move". They can still say no.`;
 
 /**
+ * #2645 (the 2026-12-04-0551 run: two agents texted "fix the clock together on Sunday", and the second date the show played
+ * never did): the plan the two agreed by text that tonight is, as this side reads it ("You: “…”"): an agreed plan
+ * (lib/plans.ts), else a second date's plan from the pair's texts (lib/relationships.ts pairContext). Empty when none.
+ */
+export function planTonight(c: Pick<Character, "tonightsPlan" | "pair">): string[] {
+  if (c.tonightsPlan?.length) return c.tonightsPlan;
+  const p = (c.pair as { tonight_is_the_plan_you_made?: unknown } | null | undefined)?.tonight_is_the_plan_you_made;
+  return Array.isArray(p) ? p.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Whether a date's lines carried out tonight's plan (#2645): any of its texts' key words said or done. No plan: true. */
+export function planKept(plan: readonly string[], lines: readonly { dialogue: string; action?: string }[]): boolean {
+  if (!plan.length) return true;
+  const said = lines.map((t) => `${t.dialogue} ${t.action ?? ""}`).join(" ");
+  return plan.some((p) => planCarriedOut(p, said));
+}
+
+const PLAN_PREMISE =
+  "Tonight is the plan you two agreed in your texts: it's the premise of this date, not something to mention. What you agreed to do happens on screen in the first half: do it together, in the actions and the words, in your own voice.";
+
+/** #2645: a line that ends on a question (its last words, past a closing quote or a dash). */
+export const endsOnQuestion = (dialogue: string): boolean => /\?\s*["”’')\]]*\s*$/.test(dialogue.trim());
+
+/** #2645: the date's last line ends on a question nobody will answer: the date reads as cut off. Null when it closes. */
+export function hangingEnd(transcript: readonly Turn[]): string | null {
+  const last = transcript.at(-1);
+  if (!last || last.walked_out || last.time_up) return null;
+  return endsOnQuestion(last.dialogue) ? last.dialogue.slice(-80) : null;
+}
+
+/**
  * Runs the whole date as a turn-by-turn two-agent conversation, played from the date's beat sheet. Returns
  * the transcript, or throws ConversationError if a turn can't be produced (the caller keeps the recap).
  */
@@ -760,6 +794,8 @@ export async function simulateConversation(
   const moves = Boolean(opts.moves) && format(formatId).moves !== false;
   let endBy: number | undefined = opts.endBy;
   const startedAt = transcript.length;
+  // #2645: the plan note goes out once a date.
+  let planNudged = false;
   // The show's time limit set endBy (not a goodbye): the last line then says so (time_up).
   let clockEnd = false;
   // Bounded however the date moves: the base length, a fresh stretch per move, and the two-line wrap-up.
@@ -817,6 +853,21 @@ export async function simulateConversation(
       // The critic (on the English, in another language), and whether its move fields fit where the date stands.
       const critiqued = parsed.english ? { ...parsed.turn, dialogue: parsed.english } : parsed.turn;
       const notes = draft ? [] : [critiqueTurn(transcript.map(inEnglish), critiqued, input, characters, venueId), moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue)].filter(Boolean);
+      if (!draft) {
+        // #2645: tonight is the plan they agreed by text. Past the first half with none of it done yet, the line is sent
+        // back once to carry it out (once a date: a second miss keeps the date, and the job logs it).
+        const plan = planTonight(characters[side === "a" ? 0 : 1]);
+        if (!planNudged && plan.length && i + 1 >= Math.ceil(shape.total / 2) && !shape.closing && !planKept(plan, [...transcript.map(inEnglish), critiqued])) {
+          planNudged = true;
+          notes.push(`tonight is the plan you two agreed in your texts (${plan.join(" ")}), and it hasn't happened yet: carry it out now, on this line (start doing it, in the action or the words), not only talk about it`);
+        }
+        // #2645 (the same run: the date "ended mid-question with no goodbye"): the date's last line closes it, never a
+        // question left hanging for an answer that never comes.
+        const lastLine = (parsed.turn.done === true && shape.closing) || i + 1 >= shape.total;
+        if (lastLine && !parsed.walkOut && endsOnQuestion(critiqued.dialogue)) {
+          notes.push("this is the date's last line, and it ends on a question nobody will answer: close the date instead (a goodbye or a last beat), no open question");
+        }
+      }
       if (notes.length && attempt + 1 < TURN_ATTEMPTS) {
         draft = parsed;
         draftBy = answeredBy;
