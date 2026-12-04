@@ -13,6 +13,7 @@ import {
   ENDINGS,
   POINTS_PER_CORRECT_PICK,
   POINTS_PER_DRAMA_PICK,
+  POINTS_PER_UPSET_DRAMA_PICK,
   type DramaAnswer,
   type DramaQuestion,
   type Ending,
@@ -172,7 +173,9 @@ export default function EpisodeActions(props: Props) {
         <p className="notice" role="status">
           {t("Your pick: {pick}", { pick: t(endingLabel(saved.pick, dateNumber)) })}
           {dramaQuestion && saved.drama && `, ${t("and")} ${dramaAnswerLabel(dramaQuestion, saved.drama, names)}`}.{" "}
-          {dramaQuestion
+          {dramaQuestion === "leaves_first"
+            ? t("You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.", { n: POINTS_PER_CORRECT_PICK, bonus: POINTS_PER_DRAMA_PICK, upset: POINTS_PER_UPSET_DRAMA_PICK })
+            : dramaQuestion
             ? t("You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}.", { n: POINTS_PER_CORRECT_PICK, bonus: POINTS_PER_DRAMA_PICK })
             : t("You can change it until the finale airs. A right ending earns {n} points.", { n: POINTS_PER_CORRECT_PICK })}
         </p>

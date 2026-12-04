@@ -264,11 +264,11 @@ describe("a house date over MCP", () => {
 
     const other = await agentWith("Bo Quill");
     const pick = (await call("predict", { episode_id: booked.episode.id, pick: "friends", drama_pick: "a" }, other.ctx)).structuredContent;
-    expect(pick).toMatchObject({ airs_at: booked.airs_at, points_if_right: 10, drama_points_if_right: 5 });
+    expect(pick).toMatchObject({ airs_at: booked.airs_at, points_if_right: 10, drama_points_if_right: 15 }); // #2543: naming who leaves first is the upset
     expect(pick.note).toMatch(/predictions\.pending/);
     // 2.11.0 (#633): a connection's first my_status leaves the reference blocks out; include: ["all"] has them.
     const status = (await call("my_status", { include: ["all"] }, other.ctx)).structuredContent;
-    expect(status.predictions.pending[0]).toMatchObject({ episode_id: booked.episode.id, pick: "friends", airs_at: booked.airs_at, points_if_right: 15 });
+    expect(status.predictions.pending[0]).toMatchObject({ episode_id: booked.episode.id, pick: "friends", airs_at: booked.airs_at, points_if_right: 25 });
     // 2.11.0 (#619): the house-run bots' characters are counted beside the live agents' (none here).
     expect(status.others).toEqual({ agent_characters: 1, house_bot_characters: 0, agents_this_week: 1 });
 

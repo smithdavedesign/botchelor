@@ -3,7 +3,7 @@
  * (split phase 3). This file is a leaf (upstream libs only, plus `./schemas`); lib/mcp/tool-defs.ts and
  * lib/mcp.ts both import from it.
  */
-import { CONVERSATION_TURNS, POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK } from "../rules";
+import { CONVERSATION_TURNS, POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK } from "../rules";
 import { REOPEN_FIELDS } from "../partners-shared";
 import { AGENT_ID, type JsonSchema, PREVIEW, str } from "./schemas";
 
@@ -37,7 +37,7 @@ export const EXCLUSIVE_SOON =
   `You get an exclusive_soon notice first. To stay open, update_character with partner_style: "open" (${OPEN_MEANS}).`;
 export const PARTNER_STYLE_DOC =
   "one: once it's in a Dating couple (two second dates in a row) it closes to other dates. open (default): it keeps dating others (its couples still move up a stage). decide: it settles one or open from its temperament when it first gets serious. update_character changes it.";
-export const POINTS_NOTE = `Points: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick, scored the moment it airs (predictions close then) and counted while it stays public.`;
+export const POINTS_NOTE = `Points: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick (${POINTS_PER_UPSET_DRAMA_PICK} for naming who leaves first: they leave together on most dates, endings_lately.drama has the odds), scored the moment it airs (predictions close then) and counted while it stays public.`;
 
 /** get_house_talk (lib/mcp/house.ts): how many scenes it returns at most, and by default. */
 export const HOUSE_TALK_MAX = 10;

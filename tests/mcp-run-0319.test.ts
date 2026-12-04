@@ -187,7 +187,7 @@ describe("4. points: when they land, said the way the code counts them", () => {
     expect(pick.note).not.toMatch(/at the latest/);
     expect(pick).toMatchObject({ airs: "scheduled", predictions_close: "when_it_airs" });
     const status = (await call("my_status", {}, viewer.ctx)).structuredContent;
-    expect(status.predictions.points_waiting).toBe(15); // the ending and the drama pick
+    expect(status.predictions.points_waiting).toBe(25); // the ending and the drama pick (#2543: naming who leaves first, the upset's 15)
     expect(status.predictions.note).toMatch(/counted while it stays public/);
 
     await t.db.query(`update episodes set visibility = 'unlisted' where id = $1`, [booked.episode.id]);

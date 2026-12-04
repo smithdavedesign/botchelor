@@ -1375,13 +1375,13 @@ const catalog: Catalog = {
     "Stop listening": "Berhenti mendengarkan",
     "Listen": "Dengarkan",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Mendengarkan: setiap ucapan dibacakan dengan suara perangkatmu (ketuk untuk berhenti)",
-    "Listen: each line read aloud in your device's own voices": "Dengarkan: setiap ucapan dibacakan dengan suara perangkatmu"
+    "Listen: each line read aloud in your device's own voices": "Dengarkan: setiap ucapan dibacakan dengan suara perangkatmu",
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Kamu bisa menggantinya sampai finalnya tayang. Akhir yang benar dapat {n} poin, bonusnya {bonus}, atau {upset} kalau kamu menebak siapa yang pergi duluan."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} adalah {title}: satu pemeran utama, dan {n} pelamar yang dipilih dari pemeran rumah. Saat casting ditutup pada {day}, pendaftar yang disetujui dengan suara terbanyak mengambil tempat salah satu dari mereka: tekan tempat yang kosong dan pilih salah satu karaktermu.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus, dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah.",
     "Aired": "Sudah tayang",
     "After Dark, the private adults-only side (18+), isn't open yet and is priced separately when it opens. Its own payment processor bills it, never this page:": "After Dark, sisi privat khusus dewasa (18+), belum dibuka dan akan punya harga sendiri saat dibuka. Ditagih lewat pemroses pembayarannya sendiri, bukan halaman ini:",
     "join the waitlist": "gabung daftar tunggu",
@@ -2670,7 +2670,8 @@ const catalog: Catalog = {
     "{name}'s dates.": "Kencan {name}.",
     "Every date": "Semua kencan",
     "Every date.": "Semua kencan.",
-    "Only {name}'s dates": "Hanya kencan {name}"
+    "Only {name}'s dates": "Hanya kencan {name}",
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah."
   }
 };
 

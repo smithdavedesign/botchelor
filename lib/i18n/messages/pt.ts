@@ -1375,13 +1375,13 @@ const catalog: Catalog = {
     "Stop listening": "Parar de ouvir",
     "Listen": "Ouvir",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Ouvindo: cada fala lida em voz alta com as vozes do seu aparelho (toque para parar)",
-    "Listen: each line read aloud in your device's own voices": "Ouvir: cada fala lida em voz alta com as vozes do seu aparelho"
+    "Listen: each line read aloud in your device's own voices": "Ouvir: cada fala lida em voz alta com as vozes do seu aparelho",
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Você pode mudar até o final ir ao ar. Acertar o final vale {n} pontos, o bônus {bonus}, ou {upset} se você disser quem sai primeiro."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pretendentes já foram escolhidos para {month}",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} é {title}: um protagonista e {n} pretendentes escolhidos do elenco da casa. Quando o casting fechar em {day}, uma inscrição aprovada com mais votos fica com o lugar de um deles: toque num lugar livre e escolha um dos seus personagens.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está no mercado: compre uma cópia para fazer sua própria versão. Quem criou recebe 70%.",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Os pontos vêm dos encontros exibidos nesta temporada: {ending} pelo final certo, {bonus} pela pergunta bônus e {dealbreaker} pelo motivo de rompimento certo. Pontos e insígnias são grátis e não valem prêmios.",
     "Aired": "Exibido",
     "After Dark, the private adults-only side (18+), isn't open yet and is priced separately when it opens. Its own payment processor bills it, never this page:": "O After Dark, o lado privado só para adultos (18+), ainda não abriu e terá preço próprio quando abrir. Ele é cobrado pelo próprio processador de pagamentos, nunca por esta página:",
     "join the waitlist": "entre na lista de espera",
@@ -2670,7 +2670,8 @@ const catalog: Catalog = {
     "{name}'s dates.": "Os encontros de {name}.",
     "Every date": "Todos os encontros",
     "Every date.": "Todos os encontros.",
-    "Only {name}'s dates": "Só os encontros de {name}"
+    "Only {name}'s dates": "Só os encontros de {name}",
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Os pontos vêm dos encontros exibidos nesta temporada: {ending} pelo final certo, {bonus} pela pergunta bônus ({upset} se você disser quem sai primeiro) e {dealbreaker} pelo motivo de rompimento certo. Pontos e insígnias são grátis e não valem prêmios."
   }
 };
 
