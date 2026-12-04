@@ -281,7 +281,7 @@ const WALK_OUT_NOTE = `If you've had enough of tonight, you can walk out instead
  */
 const STORY_SECTION = `WHAT YOU THINK AND WHAT YOU'VE HEARD
 "your_story" is private, like your soul: "what_you_think_of_them" is your own opinion of them going in, and "this_week_you_want" is what you're after this week. Let them colour how you are tonight; never recite them, and never say the want out loud.`;
-const STORY_HEARD_NOTE = ` "what_youve_heard_about_them" is talk you heard before tonight, numbered, with who told you. It's hearsay: it may be wrong, and they were there. One of them may come up when the moment fits: ask them about it, tease them or doubt it, in your own words, and you can say who told you. At most once in the whole date, and put its number in "brought_up"; otherwise "brought_up" is 0. Plenty of dates it never comes up at all.`;
+const STORY_HEARD_NOTE = ` "what_youve_heard_about_them" is talk you heard before tonight, numbered, with who told you. It's hearsay: it may be wrong, and they were there. One of them may come up when the moment fits: ask them about it, tease them or doubt it, in your own words, and say where you got it (who told you, or that you watched it air): it's someone else's word about them, never something you noticed yourself tonight. At most once in the whole date, and put its number in "brought_up"; otherwise "brought_up" is 0. Plenty of dates it never comes up at all.`;
 const withStory = (prompt: string, heard: boolean): string => {
   const out = prompt.replace("\n\nJSON\n", `\n\n${STORY_SECTION}${heard ? STORY_HEARD_NOTE : ""}\n\nJSON\n`);
   return heard ? out.replace(/"they_claimed":"",/g, '"they_claimed":"","brought_up":0,') : out;
@@ -382,6 +382,9 @@ export function buildTurnMessages(
     // A person who stepped into the date as themselves (lib/step-in.ts): who they are in scenes, as they wrote it.
     ...(themChar.scenePersona ? { who_youre_with_in_this_scene: themChar.scenePersona } : {}),
     where: venue(place).prompt,
+    // #2556 (the 2026-12-03-1858 run: a second date booked at "a harbourside flat viewing" drifted back to the lighthouse's
+    // stairs and stool): on a date after the first, tonight's place said plainly, and last time's as memory only. Every act.
+    ...(together && together.times >= 1 ? { tonight_not_last_time: tonightNotLastTime(place, meChar.memory?.people?.find((p) => p.id === themChar.id)?.last_venue ?? null) } : {}),
     // They moved (lib/moves.ts): where they've been, and the act's plan kept but set where they are now.
     ...(moved ? { you_moved: `You started at ${shape!.segments.map((s) => venuePhrase(s.place)).join(", then went to ")}. You're there now.` } : {}),
     // The roleplay has its own block below (with this side's role), so the format's note leaves it out.
@@ -640,6 +643,8 @@ export function critiqueTurn(
     const me = characters[turn.side === "a" ? 0 : 1];
     notes.push(`you called yourself by name ("${issues.self_address}"): you are ${shortName(me.name)}, talking to ${shortName(them.name)} — write ${shortName(me.name)}'s own line, and use ${shortName(them.name)}'s name if you mean them`);
   }
+  // #2555 (the 2026-12-03-1858 run: "does he fix the glass", said to him): the line talks about them, not to them.
+  if (issues.about_them) notes.push(`you're talking to ${shortName(them.name)} — say "you", not "${issues.about_them}"`);
   if (issues.profile_reading) notes.push(`you brought up something about ${them.name} they haven't told you — you only know what you can see and what they've said tonight`);
   if (issues.self_label) notes.push("don't describe yourself with your trait words — show it instead");
   if (issues.self_quote) notes.push("don't recite your private notes; let them shape what you do instead");
@@ -691,6 +696,20 @@ export type ConversationOptions = {
   /** A goodbye already said in the closing stretch (lib/own-date.ts end_by): the date ends at this line count. */
   endBy?: number;
 };
+
+/**
+ * A later date's reminder of where it is (#2556): tonight's place, and that what they remember of each other (last time's
+ * place, its props, its lines) is memory to bring up as memory, never something around them tonight.
+ */
+export function tonightNotLastTime(place: PlaceId, last: PlaceId | null): string {
+  const here = venuePhrase(place);
+  const there = last && last !== place ? venuePhrase(last) : null;
+  return (
+    `Tonight you're at ${here}${there ? `, not ${there}` : ""}. What you remember of them is from before${there ? ` (${there})` : ""}: ` +
+    `last time's place, the things that were there and the lines you said are memories, to bring up as memories ("last time, on those stairs…"), ` +
+    `never things around you tonight. What's here is what "where" says.`
+  );
+}
 
 /** The producer's note to the next speaker when the creator has set the scene. */
 export const suggestionNote = (to: PlaceId): string =>

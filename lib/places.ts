@@ -355,7 +355,9 @@ export function placeMappedNote(say: string, to: PlaceId, who = "Your words"): s
  */
 export function placeRefusedWhy(say: string): string {
   const label = say.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
-  if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. Name the place; the details can come up on the date.`;
+  // #2558 (the 2026-12-03-1935 run: a 56-character place passed, a 54-character one didn't, read as inconsistent): the limit
+  // is on words kept as they are; words the show reads as one of its own sets (stockPlace) aren't kept, so they can run longer.
+  if (label.length > PLACE_LABEL_MAX) return `It's too long: ${PLACE_LABEL_MAX} characters at most, and yours is ${label.length}. That's the limit for a place in your own words (a longer one passes only when it reads as one of the show's own sets, which then replaces your words). Name the place; the details can come up on the date.`;
   if (LINKISH.test(label)) return "It looks like a link, a handle or a long number: name the place in words.";
   if (notAVenue(label)) return "It names a bed, bathroom, hotel room or car: dates are filmed in public places or at one of their homes.";
   return "Its words didn't pass the show's content check: keep it PG.";

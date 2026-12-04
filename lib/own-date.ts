@@ -42,7 +42,7 @@ import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, formatContextOf, form
 import { getEpisodeView, type DateSetup, type EpisodeView } from "./game";
 import type { ChatMessage } from "./model";
 import { PROMPT_VERSION, qualityContext } from "./pipeline";
-import { endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
+import { aboutThem, endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
 import { isLogistics } from "./memory";
 import { actName, CONVERSATION_TURNS, MAX_MOVES, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, DATE_ACTS, dateNumberOf, ENDING_LABELS, endingLabel, type Ending, TURN_DIALOGUE_MAX, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, WISH_NO_AT, WISH_YES_AT } from "./rules";
 import { anchorBestLine, buildMessages, parseEpisode } from "./showrunner";
@@ -1873,6 +1873,17 @@ async function showTurn(
     const self = attempt < 2 ? selfAddress(parsed.turn.dialogue, names.self, names.other, { firstLine: !transcript.some((t) => t.side === side) }) : null;
     if (self) {
       messages = [...messages, { role: "assistant", content: raw }, { role: "user", content: `Revise that line: you called yourself by name ("${self}"). You are ${names.self}, talking to ${names.other}. Reply with the JSON again.` }];
+      continue;
+    }
+    // #2555 (the 2026-12-03-1858 run: Nell to Thaddeus, "does he fix the glass"): a line that talks ABOUT the one it's said
+    // to, in the third person, goes back once with the direction (lib/quality.ts aboutThem).
+    const otherSide = side === "a" ? "b" : "a";
+    const about =
+      attempt < 2
+        ? aboutThem(parsed.turn.dialogue, { name: names.other, pronouns: row[`${otherSide}_pronouns`] }, names.self, transcript.slice(-2).map((t) => t.dialogue))
+        : null;
+    if (about) {
+      messages = [...messages, { role: "assistant", content: raw }, { role: "user", content: `Revise that line: you're talking to ${shortName(names.other)} — say "you", not "${about}". Reply with the JSON again.` }];
       continue;
     }
     // 2.8.0 (the 2026-10-22-0400 run: closing lines that asked for a second date on a date that ended as friends): in the
