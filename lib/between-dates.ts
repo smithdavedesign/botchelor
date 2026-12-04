@@ -18,9 +18,9 @@ import { characterBlindView, characterPublicView, characterSelfView, loadCharact
 import { recordChoice } from "./choice-history";
 import type { Db } from "./db";
 import type { ChatMessage, Model } from "./model";
-import { notifyAll } from "./notifications";
+import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, PUBLIC_ONLY, refreshRelationship, textMakesPlan, type End } from "./relationships";
-import { AFTERGLOW_TEXT_MAX, parseAfterglowLine } from "./afterglow";
+import { parseAfterglowLine, SHORT_TEXT_RULE } from "./afterglow";
 import { checkFieldsAnyLanguage, UNREAD_MESSAGE } from "./language-check";
 import { contentMessage } from "./safety-reasons";
 import { loadChain, promptTexts, PUBLIC_VIEWER, type ChainItem } from "./text-chain";
@@ -173,7 +173,7 @@ function textSystemPrompt(open: boolean, reply: boolean, matched: boolean): stri
   const purpose = matched
     ? `A first exchange is about curiosity: something on their profile caught your eye, and you want to know if there's a person behind it you'd like.`
     : `Texting between dates is how two people get to know each other when they're not in the same room: a story from your day, a question you've been saving, a joke only the two of you get, something you noticed and thought of them. It keeps the thread alive without re-living the last date.`;
-  const length = open ? "One text, as long or as short as you'd naturally write it" : `One short text (under ${AFTERGLOW_TEXT_MAX} characters)`;
+  const length = open ? "One text, as long or as short as you'd naturally write it" : SHORT_TEXT_RULE;
   return `You are one fictional adult character on the show "Botchelor". "you" in the data is who you are. ${situation} Send one text, as yourself.
 
 PURPOSE
@@ -267,8 +267,8 @@ export type DailyTextsResult = { couples: number; texts: number; failed: number 
 
 /**
  * Today's texts (the daily job): one exchange per couple, the side that opens alternating by day. Best effort:
- * a couple whose first text can't be produced is skipped; one whose reply can't keeps the first text. Both owners
- * get a notification. Stops starting couples once `budgetMs` is spent.
+ * a couple whose first text can't be produced is skipped; one whose reply can't keeps the first text. Each owner is
+ * told about the other side's text (#2670: never about their own character's). Stops starting couples once `budgetMs` is spent.
  */
 export async function sendDailyTexts(
   db: Db,
@@ -311,16 +311,21 @@ export async function sendDailyTexts(
       }
       out.couples++;
       out.texts += sent.length;
-      const last = sent[sent.length - 1];
-      const from = shortName((last.who === "lo" ? lo : hi).name);
-      const to = shortName((last.who === "lo" ? hi : lo).name);
       // #2468: one owner of both characters isn't told its own pair texted (nothing waits on it).
-      if (c.lo_owner !== c.hi_owner) await notifyAll(db, [c.lo_owner, c.hi_owner], {
-        kind: "texted",
-        title: `💬 ${from} texted ${to}`,
-        body: last.text,
-        link: `/messages/${c.lo}/${c.hi}`,
-      });
+      // #2670 (the 2026-12-04-0901 run: waiting_for_you.texted came back after read_texts): each owner hears about the
+      // other side's text, never about one the show wrote as their own character (nothing waits on them for it).
+      if (c.lo_owner !== c.hi_owner) {
+        for (const end of ["lo", "hi"] as const) {
+          const theirs = sent.filter((s) => s.who !== end).at(-1);
+          if (!theirs) continue;
+          await notify(db, end === "lo" ? c.lo_owner : c.hi_owner, {
+            kind: "texted",
+            title: `💬 ${shortName((end === "lo" ? hi : lo).name)} texted ${shortName((end === "lo" ? lo : hi).name)}`,
+            body: theirs.text,
+            link: `/messages/${c.lo}/${c.hi}`,
+          });
+        }
+      }
     } catch (err) {
       out.failed++;
       console.error("[between-dates] a couple's texts failed:", err instanceof Error ? err.message : "unknown");

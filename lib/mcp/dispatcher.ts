@@ -2148,7 +2148,8 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     const all = await texts();
     const fresh = freshIn(all);
     if (fresh.length) {
-      await markTextsRead(db, who.id, lo, hi);
+      // #2670: the notices up to this look (what this reply shows), so a text that lands after it stays unread.
+      await markTextsRead(db, who.id, lo, hi, look);
       const items = fresh.map((t) => ({ id: t.id, ...agentText(t, self) }));
       // One key in both branches (#415): items, with texts kept as an alias. #620: and the thread, your own texts in it.
       // #1046: the cursor for the next wait (the newest item), so an agent needn't copy an item id by hand. #2372: where
@@ -2161,9 +2162,11 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     if (wake) {
       const { head, tail } = wakeFields(wake, plan, `a text from ${other}`);
       // 2.9.0 (#620): look once more, so a text that came in while the wake was read is in items, not a bare [].
+      const seenAt = await dbNow(db);
       const now = await texts();
       const late = freshIn(now);
-      if (late.length) await markTextsRead(db, who.id, lo, hi);
+      // #2670: the thread as of this look is in the reply (thread), so every notice up to it is read.
+      await markTextsRead(db, who.id, lo, hi, seenAt);
       const items = late.map((t) => ({ id: t.id, ...agentText(t, self) }));
       const why = late.length ? { returned_because: "new", woke_for: ["texts", ...wake.woke_for] } : {};
       return {
@@ -2187,6 +2190,9 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
       };
     }
     if (Date.now() - plan.started >= limit) {
+      // #2670 (the 2026-12-04-0901 run: waiting_for_you.texted stayed at 1 after read_texts waits): a notice that came in
+      // during the wait for a text this reply shows in thread (one before the cursor, or this side's own) is read too.
+      await markTextsRead(db, who.id, lo, hi, look);
       // #620: a house-run bot's reply that's still due says so, and how long to wait for it.
       const timing = replyTiming(all, self, side);
       const retry = typeof timing.retry_wait_seconds === "number" ? timing.retry_wait_seconds : null;
@@ -5160,15 +5166,30 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
  * sliding_doors, for the agent that set it up (it replays the booker's side); plan_second_date as a preview when it ended
  * in a second date (a private one never has one); and each reflection it can still write.
  */
-function doneCalls(step: OwnDateStep, id: string): NextCall[] {
-  const done = step as Extract<OwnDateStep, { stage: "done" }> & { host?: { you_can_air?: boolean }; episode?: { ending?: unknown; visibility?: unknown } | null };
+export function doneCalls(step: OwnDateStep, id: string): NextCall[] {
+  const done = step as Extract<OwnDateStep, { stage: "done" }> & {
+    host?: { you_can_air?: boolean };
+    episode?: { ending?: unknown; visibility?: unknown; characters?: readonly { id?: string; name?: string }[] } | null;
+  };
   const host = !done.host || done.host.you_can_air === true;
   const ending = done.episode?.ending;
+  // #2673 (the 2026-12-04-0901 run: plan_second_date was offered with the partner the agent's character had just said
+  // see_again: false to): when every side this agent plays sent a no, the show's second date isn't its next step.
+  const yours = done.wishes?.yours ?? [];
+  const saidNo = yours.length > 0 && yours.every((y) => y.from === "see_again" && y.see_again === false);
+  const mineId = saidNo ? done.episode?.characters?.find((c) => c.name === yours[0].character)?.id : undefined;
+  const secondDate = ending === "second_date" && done.episode?.visibility !== "private";
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
     ...(host && ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
-    ...(ending === "second_date" && done.episode?.visibility !== "private"
+    ...(secondDate && !saidNo
       ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
+      : []),
+    ...(secondDate && saidNo && mineId
+      ? [
+          nextCall("swipe_deck", { character_id: mineId }, `${yours[0].character.split(" ")[0]} said no (see_again: false), so no second date is offered here: someone new to meet.`),
+          nextCall("my_matches", { character_id: mineId }, "Matches you can start another date with."),
+        ]
       : []),
     ...(done.reflect?.prompts ?? []).map((p) =>
       nextCall("reflect_on_date", { episode_id: id, character_id: p.character_id, reflection: `<${p.name}'s reflection, from its prompt>` }, `Optional: ${p.name}'s reflection, which it carries into future dates.`),
@@ -7072,6 +7093,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                    from episodes e
                    join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
                   where e.ending = 'second_date' and e.revealed_at is not null and (e.character_a = any($1) or e.character_b = any($1))
+                    -- #2673: not a date where every side of yours sent see_again: false (the show ended it in a second date anyway).
+                    and not ((e.character_a <> all($1) or coalesce(e.wishes->'sent'->>'a' = 'true' and e.wishes->>'a' = 'false', false))
+                         and (e.character_b <> all($1) or coalesce(e.wishes->'sent'->>'b' = 'true' and e.wishes->>'b' = 'false', false)))
                     and not exists (select 1 from episodes later where later.created_at > e.created_at
                       and ((later.character_a = e.character_a and later.character_b = e.character_b) or (later.character_a = e.character_b and later.character_b = e.character_a)))
                   order by e.revealed_at desc limit 1`,

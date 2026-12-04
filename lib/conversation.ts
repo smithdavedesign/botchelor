@@ -167,6 +167,35 @@ export function trimTo(text: string, max: number): string {
   return `${(space > 0 ? head.slice(0, space) : head.slice(0, max - 1)).replace(/[\s,;:—–-]+$/, "")}…`;
 }
 
+/** Little words a cut text never ends on ("…whether I'd notice you hadn't finished the…"). */
+const DANGLING_WORD =
+  /\s+(?:the|a|an|and|or|but|nor|of|to|in|on|at|for|with|from|by|as|into|onto|about|than|that|this|these|those|my|your|his|her|their|our|its|i|i'd|i'm|i'll|you|you'd|we|they|he|she|it|if|so|then|whether|because|when|while|like|just|is|was|were|be|been|am|are|not|no)$/i;
+const SENTENCE_END = /[.!?…]+["'”’)\]]*(?=\s)/g;
+const CLAUSE_BREAK = /[,;:]\s|\s[—–-]\s/g;
+
+/**
+ * #2672 (the 2026-12-04-0901 run: a show-written text ended "…whether I'd notice you hadn't finished the…"): `text` cut
+ * to `max` so it still reads whole. The last sentence end inside the limit (from a quarter of it); else the last clause
+ * break (", ", "; ", ": ", " — ") from 40% of it, with "…"; else any sentence end; else a word end, never on a little word.
+ */
+export function trimText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  // One past the limit, so a sentence that ends right at it (its space just beyond) counts.
+  const head = text.slice(0, max + 1);
+  const ends = [...head.matchAll(SENTENCE_END)].map((m) => m.index! + m[0].length).filter((i) => i <= max);
+  const lastEnd = ends.length ? ends[ends.length - 1] : -1;
+  if (lastEnd >= max * 0.25) return text.slice(0, lastEnd);
+  const breaks = [...head.slice(0, max).matchAll(CLAUSE_BREAK)].map((m) => m.index!).filter((i) => i >= max * 0.4);
+  const tidy = (s: string) => s.replace(/[\s,;:—–-]+$/, "");
+  if (breaks.length) return `${tidy(text.slice(0, breaks[breaks.length - 1]))}…`;
+  if (lastEnd > 0) return text.slice(0, lastEnd);
+  let cut = head.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  cut = space > 0 ? cut.slice(0, space) : cut;
+  for (let i = 0; i < 4 && DANGLING_WORD.test(cut); i++) cut = cut.replace(DANGLING_WORD, "");
+  return `${tidy(cut)}…`;
+}
+
 const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.5);
 

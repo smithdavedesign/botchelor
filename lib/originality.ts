@@ -447,13 +447,65 @@ function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
   return shared >= 2 && shared / Math.max(1, Math.min(x.size, y.size)) >= 0.75;
 }
 
+/**
+ * #2671 (the 2026-12-04-0901 run: Ottoline, "secretly sentimental" in her traits, beside Isadora, whose sheet says it
+ * too): a multi-word trait the two share, in their traits or one's trait in the other's own words. Two words of its own
+ * at least ("secretly sentimental", not "a bit shy"), so a plain trait said in passing isn't one.
+ */
+function sharedTraitPhrase(a: SheetDraft, b: SheetDraft): string | undefined {
+  const same = sharedTraits(a, b).find((t) => t.includes(" "));
+  if (same) return same;
+  const saidIn = (x: SheetDraft, y: SheetDraft): string | undefined => {
+    const text = norm(sheetText(y));
+    return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(norm(t)));
+  };
+  return saidIn(a, b) ?? saidIn(b, a);
+}
+
+/** #2671: the counts a concrete detail opens with ("eleven brass gauges"); "one" and "a" are everyone's. */
+const COUNT_WORDS = new Set(
+  "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred dozen".split(" "),
+);
+/** A sheet's counted details: each count, the words of its own that follow it (up to three, stemmed), and as written. */
+function countedDetails(x: SheetDraft): { count: string; words: string[]; stems: Set<string> }[] {
+  const out: { count: string; words: string[]; stems: Set<string> }[] = [];
+  for (const seg of phraseSegments(x)) {
+    for (let i = 0; i < seg.length; i++) {
+      const w = seg[i];
+      // Not an age or a year (ageOf and yearsIn read those), nor an event "at nineteen" (ageEvents).
+      const isCount = COUNT_WORDS.has(w) || (/^\d{1,3}$/.test(w) && Number(w) >= 2);
+      if (!isCount || /^years?$|^yr/.test(seg[i + 1] ?? "") || seg[i - 1] === "at" || seg[i - 1] === "age") continue;
+      const words = seg.slice(i + 1, i + 4).filter((v) => !TWIN_STOP.has(v) && !FRAME_WORDS.has(v) && !COUNT_WORDS.has(v));
+      if (words.length >= 2) out.push({ count: w, words, stems: new Set(words.map(stem)) });
+    }
+  }
+  return out;
+}
+/**
+ * #2671 (the 2026-12-04-0901 run: "I carry eleven brass gauges" and "eleven brass cable gauges"): the same counted thing,
+ * the same count and two of the words after it, the odd specific detail a model repeats when it makes one character
+ * twice. Named as the first sheet wrote it; null when none.
+ */
+function sharedCountedDetail(a: SheetDraft, b: SheetDraft): string | null {
+  const theirs = countedDetails(b);
+  if (!theirs.length) return null;
+  for (const mine of countedDetails(a)) {
+    for (const other of theirs) {
+      if (other.count !== mine.count) continue;
+      const shared = mine.words.filter((w) => other.stems.has(stem(w)));
+      if (new Set(shared.map(stem)).size >= 2) return [mine.count, ...shared].join(" ");
+    }
+  }
+  return null;
+}
+
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   return twinTells(a, b).tells;
 }
 
 function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boolean } {
   const out: string[] = [];
-  const phrase = sharedTraits(a, b).find((t) => t.includes(" "));
+  const phrase = sharedTraitPhrase(a, b);
   if (phrase) out.push(`"${phrase}"`);
   const opener = voiceOpener(a);
   if (opener && opener === voiceOpener(b)) out.push(`a voice that starts "${opener}"`);
@@ -464,6 +516,9 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
   if (age && age === ageOf(b)) out.push(`age ${age}`);
   const phrase3 = sharedPhrase(a, b);
   if (phrase3) out.push(`"${phrase3.phrase}"`);
+  // #2671: a counted detail the shared phrase doesn't already name.
+  const detail = sharedCountedDetail(a, b);
+  if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.split(" ")[0]} `))) out.push(`"${detail}"`);
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);
