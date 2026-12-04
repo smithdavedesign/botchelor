@@ -4860,8 +4860,8 @@ const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agen
 
 /**
  * #2511 (the 2026-12-02-0840 run: "replies are 2-5 KB even with compact: true"): compact: "min" on my_status, swipe and
- * send_text. The ids and what happened stay; notes go, characters are ids and names, notices lose their bodies, and
- * next_calls are tool and args only. Warnings and errors are never dropped.
+ * send_text. The ids and what happened stay; notes go, characters are ids and names, notices lose their bodies (not
+ * their titles: #2585), and next_calls are tool and args only. Warnings and errors are never dropped.
  */
 function minReply(data: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -4869,7 +4869,9 @@ function minReply(data: Record<string, unknown>): Record<string, unknown> {
     if (MIN_DROP.has(k) || (/(^|_)notes?($|_)/.test(k) && k !== "warning")) continue;
     if (k === "next_calls" && Array.isArray(v)) out[k] = v.map((c: { tool?: unknown; args?: unknown }) => ({ tool: c.tool, args: c.args }));
     else if (k === "characters" && Array.isArray(v)) out[k] = v.map((c: { id?: unknown; name?: unknown }) => ({ id: c.id, name: c.name }));
-    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, title: _t, ...rest }: Record<string, unknown>) => rest);
+    // #2585 (the 2026-12-03-2219 run: a stage_up "came through as None"): only the body goes; the title (one short line)
+    // says which couple or which date, and kind/type stay with it.
+    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, ...rest }: Record<string, unknown>) => rest);
     else out[k] = v;
   }
   return out;
@@ -5059,6 +5061,19 @@ const OWN_DATE_TOOLS = new Set(["get_own_date_step", "wait_for_my_turn", "submit
 /** The names agents give a date's id (2.8.0): read as episode_id wherever a tool takes one. */
 const EPISODE_ALIASES = ["date_id", "episode", "episodeId", "dateId", "date"] as const;
 
+/**
+ * #2588 (the 2026-12-03-2250 run: get_episode { id } got '"episode_id" is required', though go_on_date's reply calls the
+ * date's id episode.id): a bare id is episode_id too, on a tool that takes episode_id and no id of its own, with no alias
+ * of its own for id (vote_feedback's id is item_id), and whose other ids (character_id, confessional_id…) were all given,
+ * so id can't mean one of them. Kept out of EPISODE_ALIASES, whose other readers (writeRisk, reviewTarget) would take any
+ * id for a date's.
+ */
+function bareIdIsEpisode(name: string, known: ReadonlySet<string>, given: Record<string, unknown>): boolean {
+  if (!known.has("episode_id") || known.has("id") || TOOL_ALIASES[name]?.id) return false;
+  const others = [...known].filter((k) => k !== "episode_id" && k !== "agent_id" && (/_ids?$/.test(k) || OTHER_ARGS.includes(k)));
+  return others.every((k) => given[k] !== undefined && given[k] !== "");
+}
+
 /** What tools call "the other character", and the names agents guess for it (#176: to, with, target_id, card_id…). */
 const OTHER_ARGS = ["with", "to", "target_id", "partner_id"];
 // 2.9.0 (the 2026-10-22-0610 run: "read_texts uses with, send_text to, go_on_date partner_id"): partner and target too.
@@ -5149,7 +5164,7 @@ export function normaliseArgs(name: string, given: Record<string, unknown>): { a
   // 2.8.0 (the 2026-10-22-0400 run: "get_own_date_step doesn't take date_id"): a date's id under another name is episode_id,
   // on every tool that takes one.
   if (known.has("episode_id") && (given.episode_id === undefined || given.episode_id === "")) {
-    const alias = EPISODE_ALIASES.find((k) => !known.has(k) && given[k] !== undefined && given[k] !== "");
+    const alias = [...EPISODE_ALIASES, ...(bareIdIsEpisode(name, known, given) ? ["id"] : [])].find((k) => !known.has(k) && given[k] !== undefined && given[k] !== "");
     if (alias) {
       const { [alias]: value, ...rest } = given;
       given = { ...rest, episode_id: value };
@@ -5328,6 +5343,7 @@ function readAsOf(name: string, known: ReadonlySet<string>, key: string): string
     if (other.length === 1) return other[0];
   }
   if ((EPISODE_ALIASES as readonly string[]).includes(key) && known.has("episode_id")) return "episode_id";
+  if (key === "id" && bareIdIsEpisode(name, known, {})) return "episode_id";
   const couple = COUPLE_TOOLS.has(name) ? COUPLE_ALIASES.find(([from]) => from === key)?.[1] : undefined;
   if (couple && known.has(couple)) return couple;
   return GENERIC_ALIASES[key]?.find((k) => known.has(k)) ?? null;
