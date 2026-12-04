@@ -1,5 +1,5 @@
-# The browser suites ci.yml doesn't run: the Companion Plan (a paid subscription: free replies, the plan page, Stripe's
-# signed webhook, a cancel) and After Dark (lib/adult behind its gate). Each builds the app and drives it in a real
+# The browser suite ci.yml doesn't run: After Dark (lib/adult behind its gate). The Companion Plan's suite moved into
+# ci.yml on 2026-12-04, so it runs on every PR. Each builds the app and drives it in a real
 # browser with a local stub for the model, as `npm run e2e` does: no keys, nothing paid, no network beyond the runner.
 # Until 2026-11-28 they ran only by hand, so nobody knew whether they still passed after a week of changes.
 #
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [companion-plan, after-dark]
+        suite: [after-dark]
     name: browser ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

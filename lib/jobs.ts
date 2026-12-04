@@ -17,7 +17,7 @@ import { strayNames } from "./quality";
 import { HOUSE_CHARACTERS } from "./house";
 import { EXAMPLE_CHARACTER } from "./agents";
 import { trackEpisodeCostKept, trackKept } from "./ops-log";
-import { ConversationError } from "./conversation";
+import { ConversationError, hangingEnd, planKept, planTonight } from "./conversation";
 import { generationPaused } from "./compute";
 import { isConversationEnabled } from "./conversation";
 import { isAfterglowEnabled } from "./afterglow";
@@ -403,6 +403,14 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
     {
       const stray = strayNames(gen.transcript, built.characters.map((c) => c.name), [...HOUSE_CHARACTERS.map((h) => h.name), EXAMPLE_CHARACTER.name]);
       if (stray.length) track("date_stray_names", { episode_id: episodeId, where: "job", count: stray.length, names: stray.join(",") });
+    }
+    // #2645: tonight's plan never carried out, or a last line left hanging on a question, even after the line's one
+    // revision: the date stands, and it's counted (the words that decide it only, never the lines).
+    {
+      const plan = planTonight(built.characters[0]);
+      const planMissed = gen.transcript.length > 0 && !planKept(plan, gen.transcript);
+      const hanging = gen.transcript.length > 0 && hangingEnd(gen.transcript) !== null;
+      if (planMissed || hanging) track("date_end_checks", { episode_id: episodeId, where: "job", plan_missed: planMissed, hanging_end: hanging });
     }
     // The morning-after texts are best effort, and why they came out short or not at all was kept nowhere: one line,
     // the reasons only (model error codes, which text, why its reply wasn't a text), never a word of a text.

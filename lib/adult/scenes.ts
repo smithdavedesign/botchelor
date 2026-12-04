@@ -1386,7 +1386,7 @@ function unfence(raw: string): string {
 }
 
 /** A "line" that's only a memory id ("F38", "[M2]"): a note that came loose, never something said. */
-const MEMORY_ID_ONLY = /^\s*[\[(]?\s*[FMS]\d{1,4}\s*[\])]?\.?\s*$/;
+const MEMORY_ID_ONLY = /^\s*[[(]?\s*[FMS]\d{1,4}\s*[\])]?\.?\s*$/;
 
 /** The lines in a model's reply: {"lines": [...]}, an array, a single line, "Name": "text" pairs, or "Name: text". */
 export function parseSceneLines(reply: string, names: { a: string; b: string }): SceneLine[] {

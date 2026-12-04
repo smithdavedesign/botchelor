@@ -72,7 +72,6 @@ afterEach(() => {
 });
 
 const WHO = HOUSE_CHARACTERS[0].id;
-const NAME = HOUSE_CHARACTERS[0].name.split(/\s+/)[0];
 const CAFE = "venue:corner_cafe";
 const HOME = "venue:home";
 

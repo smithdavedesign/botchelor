@@ -50,7 +50,7 @@ import { castSecrets, ownSecretsCard } from "@/lib/cast-secrets";
 import { Secrets } from "./Secrets";
 import PageTabs from "./PageTabs";
 import { describeTemperament } from "@/lib/temperament";
-import { connections, describeDrift, describeForgets, loadCharacterMemory, loadForgets, stageFor } from "@/lib/memory";
+import { describeDrift, describeForgets, loadCharacterMemory, loadForgets, stageFor } from "@/lib/memory";
 import { loadLessons } from "@/lib/character-lessons";
 import { getCharacterRatings } from "@/lib/ratings";
 import { loadOvernightMarks, OvernightMarksList } from "./OvernightMarks";
@@ -585,7 +585,6 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       )}
     </section>
   );
-  const people = connections(memory);
   const relPage = pageSlice(relationships, parsePage(sp.rel), RELATIONSHIPS_PAGE);
   // Paging keeps the other pager's place, never ?send= (it would reopen the date's confirm sheet on every page).
   const here = (key: "rel" | "dates", hash: string) => (n: number) => pageHref(`/characters/${c.id}`, { rel: sp.rel, dates: sp.dates }, key, n, hash);

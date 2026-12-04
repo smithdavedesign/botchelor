@@ -17,6 +17,7 @@
  * model's place doesn't change, and a public place (isPublicPlace) is where nothing goes past kissing.
  */
 import { agrees, saysNo } from "../plans";
+import { grams, saysCatchphrase, speechOf } from "../tics";
 
 /** Moves a chapter can have (a date has lib/rules.ts MAX_MOVES; a chapter of a night is about as long). */
 export const MAX_SCENE_MOVES = 2;
@@ -632,23 +633,9 @@ export const historyPhrase = (stops: readonly PlaceStop[]): string => stops.map(
 // 3. No repeated lines
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** What a line says, without its *action*, case or punctuation: the thing that mustn't be said twice. */
-export function speechOf(text: string): string {
-  return text
-    .replace(/\*[^*]*\*/g, " ")
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+/** speechOf and saysCatchphrase live in lib/tics.ts (#2665: the show's dates read them too). */
+export { saysCatchphrase, speechOf };
 const fullOf = (text: string) => speechOf(text.replace(/\*/g, " "));
-
-const grams = (ws: string[], n: number): Set<string> => {
-  const out = new Set<string>();
-  for (let i = 0; i + n <= ws.length; i++) out.add(ws.slice(i, i + n).join(" "));
-  return out;
-};
 
 /** How much of the shorter line's 3-word runs the other has: 1 is the same words in the same order. */
 export function overlap(x: string, y: string): number {
@@ -676,19 +663,6 @@ export function repeatOf(text: string, earlier: readonly string[]): { kind: "ver
   return null;
 }
 
-/** The catchphrase's words, in order, as they'd appear in a line ("That's a problem for future me." → that's problem…). */
-const phraseWords = (phrase: string) => speechOf(phrase).split(" ").filter(Boolean);
-
-/** Whether a line says the catchphrase: the whole thing, or a four-word run of it. */
-export function saysCatchphrase(text: string, phrase: string | null | undefined): boolean {
-  if (!phrase) return false;
-  const p = phraseWords(phrase);
-  if (p.length < 2) return false;
-  const said = ` ${speechOf(text)} `;
-  if (said.includes(` ${p.join(" ")} `)) return true;
-  if (p.length < 4) return false;
-  return [...grams(p, 4)].some((g) => said.includes(` ${g} `));
-}
 
 /**
  * The line with the sentence carrying `phrase` taken out (its action kept), or null when nothing it says would be

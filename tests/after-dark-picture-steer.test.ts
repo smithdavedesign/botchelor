@@ -9,7 +9,6 @@ import { setReplicateFetchForTests, setReplicatePausesForTests } from "@/lib/adu
 import { claimAdmin } from "@/lib/admins";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { sessionCookies } from "@/lib/http";
-import type { ChatMessage } from "@/lib/model";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { BASE_URL, newUserCookie, startTestDb, userIdOf } from "./helpers";
 

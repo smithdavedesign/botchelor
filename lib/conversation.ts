@@ -47,6 +47,8 @@ import { claimsSoFar, feelingSoFar, FEELINGS, readInner, repeatsThought, trustSt
 import { slipped } from "./cast-secrets";
 import { bringable, broughtUp, storyPrompt } from "./story-state";
 import { escapeRegExp } from "./text";
+import { planCarriedOut } from "./relationships";
+import { saysCatchphrase, TIC_CAP, ticsIn } from "./tics";
 
 /** One line of the date. `side` is "a"/"b"; `act` indexes DATE_ACTS. emotion is flavour; interest, see Turn.interest. */
 export type Turn = {
@@ -167,8 +169,45 @@ export function trimTo(text: string, max: number): string {
   return `${(space > 0 ? head.slice(0, space) : head.slice(0, max - 1)).replace(/[\s,;:—–-]+$/, "")}…`;
 }
 
+/** Little words a cut text never ends on ("…whether I'd notice you hadn't finished the…"). */
+const DANGLING_WORD =
+  /\s+(?:the|a|an|and|or|but|nor|of|to|in|on|at|for|with|from|by|as|into|onto|about|than|that|this|these|those|my|your|his|her|their|our|its|i|i'd|i'm|i'll|you|you'd|we|they|he|she|it|if|so|then|whether|because|when|while|like|just|is|was|were|be|been|am|are|not|no)$/i;
+const SENTENCE_END = /[.!?…]+["'”’)\]]*(?=\s)/g;
+const CLAUSE_BREAK = /[,;:]\s|\s[—–-]\s/g;
+
+/**
+ * #2672 (the 2026-12-04-0901 run: a show-written text ended "…whether I'd notice you hadn't finished the…"): `text` cut
+ * to `max` so it still reads whole. The last sentence end inside the limit (from a quarter of it); else the last clause
+ * break (", ", "; ", ": ", " — ") from 40% of it, with "…"; else any sentence end; else a word end, never on a little word.
+ */
+export function trimText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  // One past the limit, so a sentence that ends right at it (its space just beyond) counts.
+  const head = text.slice(0, max + 1);
+  const ends = [...head.matchAll(SENTENCE_END)].map((m) => m.index! + m[0].length).filter((i) => i <= max);
+  const lastEnd = ends.length ? ends[ends.length - 1] : -1;
+  if (lastEnd >= max * 0.25) return text.slice(0, lastEnd);
+  const breaks = [...head.slice(0, max).matchAll(CLAUSE_BREAK)].map((m) => m.index!).filter((i) => i >= max * 0.4);
+  const tidy = (s: string) => s.replace(/[\s,;:—–-]+$/, "");
+  if (breaks.length) return `${tidy(text.slice(0, breaks[breaks.length - 1]))}…`;
+  if (lastEnd > 0) return text.slice(0, lastEnd);
+  let cut = head.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  cut = space > 0 ? cut.slice(0, space) : cut;
+  for (let i = 0; i < 4 && DANGLING_WORD.test(cut); i++) cut = cut.replace(DANGLING_WORD, "");
+  return `${tidy(cut)}…`;
+}
+
 const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.5);
+
+/**
+ * #2619 (the 2026-12-04-0242 run: a show-model date gave an agent's character a father who died while she queued at a
+ * hospice, which her sheet never had): what the actor grows from a sheet stays light. Heavy history comes only from the
+ * sheet, for either character, as the companion prompt keeps to what's there (lib/companion-prompt.ts LAST_DATE_RULE).
+ */
+export const NO_INVENTED_GRIEF =
+  "Don't invent deaths, illness or family tragedy for yourself or for them beyond what your sheet (or what they've said) gives: new details you add stay light and small (a habit, a place, a small story), never a new grief.";
 
 const SYSTEM_PROMPT_HEAD = `You are one fictional adult on a date with another autonomous character, filmed for the show "Botchelor". "you" in the data is who you are. Speak as yourself, one turn at a time.
 
@@ -177,6 +216,7 @@ You're here to find out whether this person could matter to you — in love, in 
 
 WHO YOU ARE
 "you" is your sheet — your voice, your soul, your memory, your life. It is a sketch of who you are, not a script. Grow from it. Say the truer, odder or funnier thing a real person like you would. Try something nobody else on this show would say.
+${NO_INVENTED_GRIEF}
 
 WHAT YOU HOPE FOR IN THEM
 "what_you_want_in_someone" is your private hope. Let it steer what you notice and what you ask. Never say it out loud.
@@ -407,6 +447,8 @@ export function buildTurnMessages(
     })(),
     ...(together ? { what_you_remember_about_them: together } : {}),
     ...(meChar.tonightsPlan?.length ? { tonight_is_the_plan_you_made: meChar.tonightsPlan } : {}),
+    // #2645: the plan is the date's premise, not flavour, until it's happened.
+    ...(!closing && planTonight(meChar).length && !planKept(planTonight(meChar), transcript) ? { the_plan_is_tonight: PLAN_PREMISE } : {}),
     ...(meChar.overused?.length ? { words_youve_leaned_on_lately: meChar.overused } : {}),
     ...(meChar.texts ? { your_texts_with_them: textsForPrompt(meChar.texts) } : {}),
     ...(() => {
@@ -652,7 +694,10 @@ export function critiqueTurn(
   if (issues.repeated_opener) notes.push(`you started the same way as an earlier line ("${issues.repeated_opener}…") — say it differently`);
   if (issues.repeated_action) notes.push(`"${issues.repeated_action}" has already happened tonight — do something different, or nothing ("action": "")`);
   if (issues.name_tic) notes.push(`you said ${shortName(them.name)}'s name last time too — people don't say it every line`);
-  if (issues.motif_fixation) notes.push(`you keep circling "${issues.motif_fixation}" — drop that image and either say something real about your own life or ask ${shortName(them.name)} a genuine question`);
+  // #2665: the tic guard below names a short interjection without quoting it, so the motif note doesn't quote it either.
+  const tic = dateTic(before, turn, characters[turn.side === "a" ? 0 : 1].extras?.catchphrase);
+  const ticWords = tic ? ticsIn(turn.dialogue).flatMap((t) => t.split(" ")) : [];
+  if (issues.motif_fixation && !ticWords.includes(issues.motif_fixation)) notes.push(`you keep circling "${issues.motif_fixation}" — drop that image and either say something real about your own life or ask ${shortName(them.name)} a genuine question`);
   if (issues.never_said) notes.push(`you'd never say "${issues.never_said}" — put it your own way`);
   if (issues.sample_echo) notes.push("that repeats one of your example lines or something you said on an earlier date, word for word — say something new in that same voice");
   if (issues.near_duplicate) notes.push(`you've already said something like "${issues.near_duplicate}" earlier in this date — move the conversation on with a new specific or question`);
@@ -662,7 +707,25 @@ export function critiqueTurn(
   if (issues.stalled_beat) notes.push(`"${issues.stalled_beat}" has been asked for twice already: either it happens on this line (do it, in the action or the words) or the conversation moves on`);
   if (issues.near_name) notes.push(`"${issues.near_name.said}" isn't anyone's name here — you mean ${issues.near_name.meant}: use the right name`);
   if (issues.stale_catchphrase) notes.push(`"${issues.stale_catchphrase}" is a word you lean on every date — retire it tonight and reach for something fresh`);
+  // #2665: the same short interjection, or the sheet's catchphrase, past TIC_CAP times a date. Never quoted (#1854: a
+  // phrase named in the prompt primes the copy); the line in front of the model shows which one it is.
+  if (tic === "catchphrase") notes.push("that's your catchphrase again, and you've already said it twice tonight — keep the voice, but say what you mean in new words");
+  else if (tic === "interjection") notes.push("the short word or two this line says on its own is one you've already said twice tonight — keep the voice, but put it a different way, or go straight to the point");
   return notes.length ? notes.join("; ") : null;
+}
+
+/**
+ * #2665 (the 2026-12-04-0758 run: "Noted." six times in twelve lines): whether this line says, past TIC_CAP times this
+ * date by its speaker, a short interjection (lib/tics.ts ticsIn, After Dark's tic guard) or the sheet's catchphrase
+ * (saysCatchphrase, After Dark's once-a-chapter rule). The main show's other repetition checks compare runs of two words or more,
+ * so a one-word "Noted." never tripped them.
+ */
+export function dateTic(before: readonly Turn[], turn: Turn, catchphrase?: string | null): "interjection" | "catchphrase" | null {
+  const mine = before.filter((t) => t.side === turn.side).map((t) => t.dialogue);
+  if (catchphrase && saysCatchphrase(turn.dialogue, catchphrase) && mine.filter((l) => saysCatchphrase(l, catchphrase)).length >= TIC_CAP) return "catchphrase";
+  const counts = new Map<string, number>();
+  for (const l of mine) for (const t of new Set(ticsIn(l))) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return ticsIn(turn.dialogue).some((t) => (counts.get(t) ?? 0) >= TIC_CAP) ? "interjection" : null;
 }
 
 /** What the show's loop needs to run a date that can move, and to finish inside one function run. */
@@ -719,6 +782,43 @@ export const suggestionNote = (to: PlaceId): string =>
   `A note from the show's producer: suggest the two of you go to ${venuePhrase(to)} next. Propose it on this line, in your own words and voice, and put the place in "move". They can still say no.`;
 
 /**
+ * #2645 (the 2026-12-04-0551 run: two agents texted "fix the clock together on Sunday", and the second date the show played
+ * never did): the plan the two agreed by text that tonight is, as this side reads it ("You: “…”"): an agreed plan
+ * (lib/plans.ts), else a second date's plan from the pair's texts (lib/relationships.ts pairContext). Empty when none.
+ */
+export function planTonight(c: Pick<Character, "tonightsPlan" | "pair">): string[] {
+  if (c.tonightsPlan?.length) return c.tonightsPlan;
+  const p = (c.pair as { tonight_is_the_plan_you_made?: unknown } | null | undefined)?.tonight_is_the_plan_you_made;
+  return Array.isArray(p) ? p.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Whether a date's lines carried out tonight's plan (#2645): any of its texts' key words said or done. No plan: true. */
+export function planKept(plan: readonly string[], lines: readonly { dialogue: string; action?: string }[]): boolean {
+  if (!plan.length) return true;
+  const said = lines.map((t) => `${t.dialogue} ${t.action ?? ""}`).join(" ");
+  return plan.some((p) => planCarriedOut(p, said));
+}
+
+const PLAN_PREMISE =
+  "Tonight is the plan you two agreed in your texts: it's the premise of this date, not something to mention. What you agreed to do happens on screen in the first half: do it together, in the actions and the words, in your own voice.";
+
+/**
+ * #2645: a line that ends on a question that asks something (its last words, past a closing quote): a bare "Mm?" or
+ * "Really?" is a beat, not a question waiting for an answer.
+ */
+export const endsOnQuestion = (dialogue: string): boolean => {
+  const last = (dialogue.trim().match(/[^.!?…]*\?\s*["”’')\]]*\s*$/) ?? [""])[0];
+  return (last.match(/[\p{L}\p{N}'’-]+/gu) ?? []).length >= 3;
+};
+
+/** #2645: the date's last line ends on a question nobody will answer: the date reads as cut off. Null when it closes. */
+export function hangingEnd(transcript: readonly Turn[]): string | null {
+  const last = transcript.at(-1);
+  if (!last || last.walked_out || last.time_up) return null;
+  return endsOnQuestion(last.dialogue) ? last.dialogue.slice(-80) : null;
+}
+
+/**
  * Runs the whole date as a turn-by-turn two-agent conversation, played from the date's beat sheet. Returns
  * the transcript, or throws ConversationError if a turn can't be produced (the caller keeps the recap).
  */
@@ -760,6 +860,8 @@ export async function simulateConversation(
   const moves = Boolean(opts.moves) && format(formatId).moves !== false;
   let endBy: number | undefined = opts.endBy;
   const startedAt = transcript.length;
+  // #2645: the plan note goes out once a date.
+  let planNudged = false;
   // The show's time limit set endBy (not a goodbye): the last line then says so (time_up).
   let clockEnd = false;
   // Bounded however the date moves: the base length, a fresh stretch per move, and the two-line wrap-up.
@@ -817,6 +919,21 @@ export async function simulateConversation(
       // The critic (on the English, in another language), and whether its move fields fit where the date stands.
       const critiqued = parsed.english ? { ...parsed.turn, dialogue: parsed.english } : parsed.turn;
       const notes = draft ? [] : [critiqueTurn(transcript.map(inEnglish), critiqued, input, characters, venueId), moveProblem(parsed.reply, shape, names, shortName(names.other), parsed.turn.dialogue)].filter(Boolean);
+      if (!draft) {
+        // #2645: tonight is the plan they agreed by text. Past the first half with none of it done yet, the line is sent
+        // back once to carry it out (once a date: a second miss keeps the date, and the job logs it).
+        const plan = planTonight(characters[side === "a" ? 0 : 1]);
+        if (!planNudged && plan.length && i + 1 >= Math.ceil(shape.total / 2) && !shape.closing && !planKept(plan, [...transcript.map(inEnglish), critiqued])) {
+          planNudged = true;
+          notes.push(`tonight is the plan you two agreed in your texts (${plan.join(" ")}), and it hasn't happened yet: carry it out now, on this line (start doing it, in the action or the words), not only talk about it`);
+        }
+        // #2645 (the same run: the date "ended mid-question with no goodbye"): the date's last line closes it, never a
+        // question left hanging for an answer that never comes.
+        const lastLine = (parsed.turn.done === true && shape.closing) || i + 1 >= shape.total;
+        if (lastLine && !parsed.walkOut && endsOnQuestion(critiqued.dialogue)) {
+          notes.push("this is the date's last line, and it ends on a question nobody will answer: close the date instead (a goodbye or a last beat), no open question");
+        }
+      }
       if (notes.length && attempt + 1 < TURN_ATTEMPTS) {
         draft = parsed;
         draftBy = answeredBy;

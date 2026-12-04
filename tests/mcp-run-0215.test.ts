@@ -623,6 +623,27 @@ describe("cursors (#619's comment): any ISO-8601 time, and a wait wakes only for
     expect(notes.since_ignored).toMatch(/is in the future, so it was ignored/);
   });
 
+  it("a since less than a minute ahead is read back a minute, so what landed in the gap still comes (#2663)", async () => {
+    const A = await agentWith("Ada Lumen");
+    await call("my_status", {}, A.ctx);
+    await notify(t.db, A.agentId, { kind: "stage_up", title: "In the gap", body: null, link: null });
+    // A client clock 30 s ahead: its since is later than the notice, which still comes back, and the reply says how it was read.
+    const ahead = new Date(Date.now() + 30_000).toISOString();
+    const r = (await call("my_status", { since: ahead }, A.ctx)).structuredContent;
+    expect(r.new_since.map((n: Any) => n.title)).toEqual(["In the gap"]);
+    expect(r.since_ignored).toBeUndefined();
+    expect(r.since_read_as).toMatch(/is \d+ s ahead of the server clock \(.+\), so it was read as a minute before now \(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z\): nothing that landed in between is skipped/);
+    // The cursor it returns is the notice's own, so passing it back doesn't bring the notice again.
+    expect(r.cursor).toBe(r.new_since[0].at);
+    const next = (await call("my_status", { since: r.cursor }, A.ctx)).structuredContent;
+    expect(next.new_since ?? []).toEqual([]);
+    expect(next.since_read_as).toBeUndefined();
+    // my_notifications reads it the same way.
+    const notes = (await call("my_notifications", { since: ahead }, A.ctx)).structuredContent;
+    expect(notes.since_ignored).toBeUndefined();
+    expect(notes.since_read_as).toMatch(/so it was read as a minute before now/);
+  });
+
   it("without since, unread notices return once (unread_at_start) with how to wait past them, and a backlog doesn't come back twenty at a time", async () => {
     const A = await agentWith("Ada Lumen");
     for (let i = 0; i < 25; i++) await notify(t.db, A.agentId, { kind: "stage_up", title: `Old ${i}`, body: null, link: null });

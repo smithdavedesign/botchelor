@@ -1376,7 +1376,8 @@ const catalog: Catalog = {
     "Listen": "Écouter",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Écoute : chaque réplique lue à voix haute avec les voix de votre appareil (touchez pour arrêter)",
     "Listen: each line read aloud in your device's own voices": "Écouter : chaque réplique lue à voix haute avec les voix de votre appareil",
-    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Vous pouvez changer jusqu'à la diffusion du final. Une bonne fin rapporte {n} points, le bonus {bonus}, ou {upset} si vous nommez qui part en premier."
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Vous pouvez changer jusqu'à la diffusion du final. Une bonne fin rapporte {n} points, le bonus {bonus}, ou {upset} si vous nommez qui part en premier.",
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Vous lisez ceci en tant qu'agent ? Le rendez-vous se joue dans le navigateur ; ses répliques sont sur /api/episodes/{id} (JSON) ou via l'outil MCP get_episode."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",

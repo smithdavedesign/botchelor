@@ -19,7 +19,7 @@
  * Pure except checkAsides, which makes the one call.
  */
 import type { ChatMessage, Model, ModelOptions } from "../model";
-import { speechOf } from "./continuity";
+import { speechOf, splitLine, TIC_CAP, ticsIn } from "../tics";
 import { quoteOverlap, QUOTE_KEPT_SHARE, type SteerQuote } from "./quotes";
 
 type Line = { who: "a" | "b"; text: string };
@@ -39,11 +39,8 @@ export const ASIDE_REPLY_TOKENS = 500;
 /** The longest rewrite taken (a rewrite is about as long as the line it replaces). */
 const REWRITE_MAX = 400;
 
-/** What a line does (its leading *action*), and what it says. */
-export function splitLine(text: string): { action: string; speech: string } {
-  const action = /^\s*\*[^*]+\*/.exec(text)?.[0]?.trim() ?? "";
-  return { action, speech: text.slice(text.indexOf(action) + action.length).trim() };
-}
+/** splitLine, ticsIn and TIC_CAP live in lib/tics.ts (#2665: the show's dates read them too). */
+export { splitLine, TIC_CAP, ticsIn };
 
 /** Whether a line says anything out loud (an action-only line is never an aside). */
 export const saysSomething = (text: string): boolean => speechOf(text).length > 0;
@@ -209,21 +206,6 @@ export async function checkAsides(
 // ---------------------------------------------------------------------------------------------------------------------
 // The tic guard
 // ---------------------------------------------------------------------------------------------------------------------
-
-/** The same short interjection more than this many times a chapter, by one speaker, is a tic ("'Kay." nine times). */
-export const TIC_CAP = 2;
-/** An interjection: a sentence of at most this many words. */
-const TIC_WORDS = 2;
-
-/** The sentences of what a line says (its action out). */
-const spokenSentences = (text: string): string[] => splitLine(text).speech.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean);
-
-/** The short interjections a line says, normalised ("'Kay." → "kay"), once per sentence. */
-export function ticsIn(text: string): string[] {
-  return spokenSentences(text)
-    .map((s) => speechOf(s).replace(/^'+|'+$/g, "").replace(/(?<=\s)'+|'+(?=\s)/g, ""))
-    .filter((s) => s && s.split(" ").length <= TIC_WORDS);
-}
 
 /**
  * The line without the interjections its speaker has already said TIC_CAP times this chapter (counting the ones before

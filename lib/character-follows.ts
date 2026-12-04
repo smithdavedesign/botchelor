@@ -41,7 +41,6 @@ export const characterFollowOn = (env: Env = process.env): boolean => env.CHARAC
 export const CHARACTER_FOLLOW_LIMITS = { perHour: 60, perDay: 300 };
 
 export type CharacterFollowState = { following: boolean; followers: number };
-const NOBODY: CharacterFollowState = { following: false, followers: 0 };
 
 /** Whether this viewer follows the character, and how many do. One read; the page starts it with its first query. */
 export async function characterFollowState(db: Db, characterId: string, userId: string | null): Promise<CharacterFollowState> {

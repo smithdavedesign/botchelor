@@ -60,10 +60,27 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
  * plan), else every plan from it (its morning after, or a self-performed date's closing lines).
  */
 export function plannedFromPlans(plans: readonly Pick<Plan, "text" | "by" | "episode_id" | "from">[], followupOf: string, names: Record<End, string>): PlaceId | null {
+  return plannedPlanOf(plans, followupOf, names)?.place ?? null;
+}
+
+/** #2615: the place plannedFromPlans reads, with the plan that names it (its words, who said it and where). */
+export type PlannedPlan = { place: PlaceId; text: string; by: End; from?: Plan["from"] };
+
+/**
+ * #2615 (the 2026-12-04-0210 run: the preview said "Their texts' plan puts it at A corner café…" when nothing was texted):
+ * plannedFromPlans' place, and the plan it came from: the newest one of the plans read that names that place by itself,
+ * else the newest of them. So a note can say whose words they were and where they were said.
+ */
+export function plannedPlanOf(plans: readonly Pick<Plan, "text" | "by" | "episode_id" | "from">[], followupOf: string, names: Record<End, string>): PlannedPlan | null {
   const of = plans.filter((p) => p.episode_id === followupOf);
-  const read = (xs: typeof of) => planPlace(xs.map((p) => ({ text: p.text, from: names[p.by], to: names[p.by === "lo" ? "hi" : "lo"] })));
+  const one = (p: (typeof of)[number]) => ({ text: p.text, from: names[p.by], to: names[p.by === "lo" ? "hi" : "lo"] });
+  const read = (xs: typeof of) => planPlace(xs.map(one));
   const texts = of.filter((p) => p.from === "texts");
-  return (texts.length ? read(texts) : null) ?? read(of);
+  const used = texts.length && read(texts) ? texts : of;
+  const place = read(used);
+  if (!place || !used.length) return null;
+  const plan = [...used].reverse().find((p) => planPlace([one(p)]) === place) ?? used[used.length - 1];
+  return { place, text: plan.text, by: plan.by, ...(plan.from ? { from: plan.from } : {}) };
 }
 
 /** Where their plans put the next date, and from which plan. */

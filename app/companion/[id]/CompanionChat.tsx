@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar, { sized } from "@/app/Avatar";
-import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait } from "@/lib/portraits";

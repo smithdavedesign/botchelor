@@ -5,8 +5,8 @@
  * finished, not how far they moved. Deterministic, free, and no spoiler beyond the ending it explains (it never says
  * which side wanted more, or whose dealbreaker it was).
  */
-import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, type SideOutcome } from "./engine";
-import { weakSpotLine } from "./heading";
+import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, NEUTRAL_START, type SideOutcome } from "./engine";
+import { weakest, weakSpotLine } from "./heading";
 import { DATE_VARIABLES, endingLabel, STRATEGY_LABELS, type DateVariable, type Ending, type Strategy } from "./rules";
 
 type Box = Partial<Record<DateVariable, { final: number }>>;
@@ -124,17 +124,23 @@ export function endingWhy(
   } else if (ending === "friends") {
     line = `Just friends: warm enough (${say(box, best)}), but ${say(box, worst)} never got there${leanNote(worst)}${dealbreaker ? `, and ${dealbreakerWords}` : ""}.`;
   } else {
-    const lows = goods.filter((v) => at(box, v) < 50).reverse().slice(0, 2);
-    const reasons = [
-      ...(dealbreaker ? [dealbreakerWords] : []),
-      ...(lows.length ? [`${lows.map((v) => say(box, v)).join(" and ")} finished low${leanNote(lows[0])}`] : []),
-      ...(awkward >= 50 ? [`awkwardness finished at ${awkward}`] : []),
-    ];
+    // #2662 (the 2026-12-04-0758 run: "trust 40 finished low … The weak spot was awkwardness"): the weak spot is the number
+    // that cost the date most as its strategy weighs them (lib/heading.ts weakest, which numbers_hint names too), so the
+    // reasons lead with it, and when a lower raw number is beside it, the why says which counted for more.
+    const w = weakest(box, strategy, version);
+    const spot = w && w.pull < 0 ? w.v : null;
+    const under = goods.filter((v) => at(box, v) < 50).reverse();
+    const lowest = under[0] ?? null;
+    const lows = (spot && under.includes(spot) ? [spot, ...under.filter((v) => v !== spot)] : under).slice(0, 2);
+    const lowWords = lows.length ? [`${lows.map((v) => say(box, v)).join(" and ")} finished low${leanNote(lows[0])}`] : [];
+    const awkWords = awkward >= 50 ? [`awkwardness finished at ${awkward}`] : spot === "awkwardness" ? [`awkwardness ran to ${awkward} (an ordinary date starts at ${NEUTRAL_START.awkwardness})`] : [];
+    const reasons = [...(dealbreaker ? [dealbreakerWords] : []), ...(spot === "awkwardness" ? [...awkWords, ...lowWords] : [...lowWords, ...awkWords])];
     const despite = at(box, best) >= 60 ? `, and that outweighed ${say(box, best)}` : "";
     // MCP 2.11.0 (#656, the 2026-10-22-0936 run: "a warm date ended as a disaster although the box score looked fine"): the
     // number that cost it most, in plain words (lib/heading.ts weighs them as the ending does).
     const weak = weakSpotLine(box, strategy, version);
-    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `nothing landed hard enough (best was ${say(box, best)})`}.${weak ? ` ${weak}` : ""}`;
+    const weighs = spot && lowest && lowest !== spot ? ` As this date weighs the four, it cost more than ${say(box, lowest)} did.` : "";
+    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `nothing landed hard enough (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
   }
   const numbers = endingNumbers(box, sides, strategy, version, dateNumber);
   return `${line} Endings read where the numbers finished, not how far they moved.${numbers ? ` ${numbers}` : ""}`;

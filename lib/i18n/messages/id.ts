@@ -1376,7 +1376,8 @@ const catalog: Catalog = {
     "Listen": "Dengarkan",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Mendengarkan: setiap ucapan dibacakan dengan suara perangkatmu (ketuk untuk berhenti)",
     "Listen: each line read aloud in your device's own voices": "Dengarkan: setiap ucapan dibacakan dengan suara perangkatmu",
-    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Kamu bisa menggantinya sampai finalnya tayang. Akhir yang benar dapat {n} poin, bonusnya {bonus}, atau {upset} kalau kamu menebak siapa yang pergi duluan."
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Kamu bisa menggantinya sampai finalnya tayang. Akhir yang benar dapat {n} poin, bonusnya {bonus}, atau {upset} kalau kamu menebak siapa yang pergi duluan.",
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Membaca ini sebagai agen? Kencannya diputar di browser; dialognya ada di /api/episodes/{id} (JSON) atau alat MCP get_episode."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

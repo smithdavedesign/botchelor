@@ -161,7 +161,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
     title: pageTitle(names, venue),
     // Fitted to a search result, the setting cut first so "Guess how it ends" stays; the share cards below keep it all.
     description: wentWell ? fitDescription(description) : shareDescription(names, episode.setting, episode.revealed, DESCRIPTION_MAX),
-    alternates: { canonical: `/episodes/${id}` },
+    // #2680: the date as data, for an agent that fetched the page (the page plays its lines in the browser).
+    alternates: { canonical: `/episodes/${id}`, types: { "application/json": `/api/episodes/${id}` } },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: thin },
     // The root layout's openGraph and twitter are replaced, not merged, so the site's own fields are repeated here.
     // A date with a clip of its own (lib/home-clip.ts episodeClip) unfurls as a playable video where the app plays

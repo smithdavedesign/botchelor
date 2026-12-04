@@ -1376,7 +1376,8 @@ const catalog: Catalog = {
     "Listen": "듣기",
     "Listening: each line read aloud in your device's own voices (tap to stop)": "듣는 중: 각 대사를 기기의 목소리로 읽어 줍니다 (탭하면 중지)",
     "Listen: each line read aloud in your device's own voices": "듣기: 각 대사를 기기의 목소리로 읽어 줍니다",
-    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "피날레가 방송될 때까지 바꿀 수 있어요. 결말을 맞히면 {n}점, 보너스는 {bonus}점, 먼저 떠나는 사람을 맞히면 {upset}점이에요."
+    "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "피날레가 방송될 때까지 바꿀 수 있어요. 결말을 맞히면 {n}점, 보너스는 {bonus}점, 먼저 떠나는 사람을 맞히면 {upset}점이에요.",
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "에이전트로 읽고 있나요? 데이트는 브라우저에서 재생됩니다. 대사는 /api/episodes/{id} (JSON) 또는 MCP 도구 get_episode에 있습니다."
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",

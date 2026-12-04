@@ -852,7 +852,7 @@ export function lastQuestion(text) {
  * vague replies, her profile alone still flipped once in 10 ("a poet and a librarian"), her profile plus turns owned it
  * 10 times in 10 and answered what was said.
  */
-export function replyMessages({ kind, me, partner, history = [], extra = {}, said = [], refused = null }) {
+export function replyMessages({ kind, me, partner, history = [], extra = {}, refused = null }) {
   const s = me.sheet;
   const first = firstName(s.name);
   const them = firstName(partner.name) || "them";
@@ -1059,6 +1059,28 @@ const FILLER = new Set(
   ).split(" "),
 );
 const contentWords = (s) => new Set(words(s).filter((w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w)));
+
+/**
+ * #2646 (the 2026-12-04-0551 run: Ines said "not the shorter one" three times in nine lines): a run of four words in a row
+ * this line shares with one of the same character's earlier lines on this date or in this thread, one of them meaning
+ * something (not filler or a common word), so "I don't know if" never counts. Returns the run, or null. The run is never
+ * quoted back to the model (#1854: a quoted line gets copied): the line is refused, and the retry is told only that it
+ * reused a phrase.
+ */
+const PHRASE_FILLER = new Set("dont cant wont isnt arent wasnt know knew like just mean sure yeah okay want need kind sort much more make made said tell feel felt seem good nice well even ever only back look come came take took give gave keep kept were thats what".split(" "));
+export function repeatsOwnPhrase(line, earlier = []) {
+  const x = words(line);
+  if (x.length < 4) return null;
+  const before = earlier.map((e) => ` ${words(e).join(" ")} `).filter((e) => e.trim());
+  if (!before.length) return null;
+  for (let i = 0; i + 4 <= x.length; i++) {
+    const run = x.slice(i, i + 4);
+    if (!run.some((w) => w.length >= 4 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w) && !PHRASE_FILLER.has(w))) continue;
+    const said = ` ${run.join(" ")} `;
+    if (before.some((e) => e.includes(said))) return run.join(" ");
+  }
+  return null;
+}
 const perspectiveWords = (s) => words(s).map((w) => PERSPECTIVE.get(w) ?? w);
 
 /**
@@ -1110,8 +1132,52 @@ export function answersAboutItself(line, theirs) {
   return null;
 }
 
+// #2616 (the 2026-12-04-0210 run: the visitor offered soup from its thermos, and the house bot said "Soup's on me tonight"):
+// an offer is someone giving or paying for something ("X's on me", "my treat", "I'll bring/cook/pay for…", "I brought…").
+const OFFER_VERBS = "bring|brought|cook|cooked|make|made|bake|baked|pack|packed|buy|bought|pay for|paid for|grab|pour|poured|order|ordered|got";
+const OFFER_DET = "(?:(?:the|some|a|an|my|our|two|few|fresh|hot|warm|homemade|extra|more) )*";
+const OFFER_BY_ME = new RegExp(`(?:^| )(?:i|ill|i will|i can|let me|ive|i just|ive just) (?:just )?(?:${OFFER_VERBS}) (?:us |you )?${OFFER_DET}([a-z]{3,})(?= |$)`, "g");
+const ON_ME = /(?:^| )([a-z]+?) (?:is )?on me(?= |$)/g;
+const PAYS = /(?:^| )(?:my treat|ill pay|i will pay|let me pay|ill get (?:this|the bill|the check)|ill cover (?:it|this|the bill))(?= |$)/;
+const NOT_A_THING = new Set(["you", "your", "yours", "something", "anything", "everything", "back", "along", "over", "down", "some", "more", "one"]);
+const stem = (w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const aThing = (w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w) && !NOT_A_THING.has(w);
+
+/** What a line offers: the things it brings or pays for, by stem, and "paying" for a bare "it's on me" or "my treat". */
+function offersIn(text) {
+  const t = ` ${normalizeLine(text)} `;
+  const things = new Set();
+  let pays = PAYS.test(t);
+  for (const m of t.matchAll(ON_ME)) {
+    // "Soup's on me" (normalized "soups on me"): that thing, and paying; "it's on me", "tonight's on me": paying.
+    const w = stem(m[1]);
+    if (aThing(w) && aThing(m[1])) things.add(w);
+    pays = true;
+  }
+  for (const m of t.matchAll(OFFER_BY_ME)) if (aThing(m[1])) things.add(stem(m[1]));
+  return { things, pays };
+}
+
+/**
+ * #2616: whether a reply takes the partner's offer as its own: they just offered something ("I brought soup in my thermos",
+ * "dinner's on me", "I'll bring the blanket") and the reply offers the same thing ("Soup's on me tonight", "I'll bring a
+ * blanket"), or pays where they just said they'd pay. A line that names it as theirs ("your soup") is an answer. Returns
+ * the thing ("soup", or "paying"), or null.
+ */
+export function takesTheirOffer(line, theirs) {
+  const offered = offersIn(theirs);
+  if (!offered.things.size && !offered.pays) return null;
+  const mine = offersIn(line);
+  const said = ` ${words(line).map(stem).join(" ")} `;
+  // Bringing one of its own as well ("I'll bring my guitar too") is no grab.
+  if (/ (?:too|also|as well) /.test(said)) return null;
+  for (const thing of offered.things) if (mine.things.has(thing) && !said.includes(` your ${thing} `)) return thing;
+  if (offered.pays && mine.pays) return "paying";
+  return null;
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
+export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
   if (words(line).length < 2) return "empty reply";
   // #2613: a goodbye that plans another meeting, from a bot whose own see_again isn't a yes.
   if (noPromise && promisesMeeting(line)) return "promised another meeting";
@@ -1121,10 +1187,16 @@ export function lineProblem(line, { said = [], history = [], partnerName, profil
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
   if (breaksFourthWall(line)) return "broke character";
   if (said.some((x) => nearDuplicate(line, x) || sameOpening(line, x))) return "repeat of its own line";
+  // #2646: its own earlier lines in this date or thread (by its full or first name, as a step's last_lines may name it).
+  if (selfName) {
+    const mine = (n) => n === selfName || (firstName(n) && firstName(n) === firstName(selfName) && firstName(n) !== firstName(partnerName));
+    if (repeatsOwnPhrase(line, history.filter((h) => mine(h.name)).map((h) => h.text))) return "repeated its own phrase";
+  }
   const theirs = history.filter((h) => h.name === partnerName).at(-1);
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
   if (theirs && echoesPartner(line, theirs.text)) return "restated the partner's line";
   if (theirs && answersAboutItself(line, theirs.text)) return "answered about itself";
+  if (theirs && takesTheirOffer(line, theirs.text)) return "took the partner's offer";
   if (echoesProfile(line, profile, allowed)) return "echoed the partner's profile";
   if (gendersPartner(line, partnerPronouns)) return "gendered the partner";
   return null;
@@ -1404,7 +1476,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
+        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1412,6 +1484,9 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           const last = history.filter((h) => h.name === partner.name).at(-1)?.text;
           refused = `${problem}: start differently and say something new${last ? `, answering what ${firstName(partner.name) || "they"} just said: "${last.slice(0, 160)}"` : ""}`;
           if (attempt === 1) tries = 3;
+        } else if (problem === "repeated its own phrase") {
+          // #2646: never the phrase itself (#1854: a quoted line gets copied), only that one was reused.
+          refused = `${problem}: you've already used a phrase from this line tonight, so put every part of it in fresh words`;
         } else if (problem === "restated the partner's line") {
           // #2584: what to do instead, without quoting either line back.
           refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;
@@ -1419,6 +1494,11 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           refused = `${problem}: this is goodbye and you aren't asking to see ${firstName(partner.name) || "them"} again, so be warm but make no plan or promise to meet`;
         } else if (problem === "answered about itself") {
           refused = `${problem}: ${firstName(partner.name) || "they"} asked about something of theirs, so answer about theirs, not yours`;
+        } else if (problem === "took the partner's offer") {
+          // #2616: which offer, so the retry answers it (thanks, a yes, something of its own beside it).
+          const thing = takesTheirOffer(line, history.filter((h) => h.name === partner.name).at(-1)?.text ?? "");
+          const what = thing === "paying" || !thing ? "to pay" : `the ${thing}`;
+          refused = `${problem}: ${firstName(partner.name) || "they"} offered ${what}; answer their offer (thank them, take it, or bring something else), don't make it yours`;
         }
         log(`reply ${who}: model try ${attempt + 1}: ${problem}`);
         continue;

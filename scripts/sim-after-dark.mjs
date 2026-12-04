@@ -365,7 +365,6 @@ const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
 export function scoreNight(report, steps, all = []) {
   const s = report?.summary ?? {};
   const drift = Object.values(s.drift ?? {});
-  const lines = report?.lines ?? all.length;
   const ok = steps.filter((x) => !x.error);
   const perStep = ok.length ? avg(ok.map((x) => x.added ?? 0)) : 0;
   const findings = report?.findings ?? [];

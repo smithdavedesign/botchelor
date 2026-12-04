@@ -301,7 +301,8 @@ const sharedTraits = (a: SheetDraft, b: SheetDraft): string[] => {
  * "Clipped" voices, both a "1974" detail, one restoring pinball machines and one appraising harpsichords): the small tells
  * a model repeats when it makes the same character twice, which the story-term overlap misses when the nouns differ. Any
  * PROFILE_TWIN_SIGNALS of them: the same multi-word trait, the same first word of the voice, the same year, the same age
- * (#2603: a strong shared phrase counts two, profileTwin).
+ * (#2603: a strong shared phrase counts two, profileTwin). #2671: a multi-word trait in the other's own words, and the
+ * same counted detail ("eleven brass gauges"); an age and pronouns given as fields are never a tell.
  */
 const PROFILE_TWIN_SIGNALS = 3;
 const sheetText = (x: SheetDraft): string => {
@@ -440,11 +441,104 @@ const ageEvents = (x: SheetDraft): Set<string> => {
  * one's words, two or more, in the other. Named as a tell without its words: a dealbreaker stays private (guess_dealbreaker).
  */
 function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
-  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) => new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && w.length >= 3).map(hookStem));
+  // #2671's comment: a frame ("people who …") is no one's own, so "people who say …" and "people who shake …" aren't alike.
+  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) =>
+    new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w) && w.length >= 3).map(hookStem));
   const x = words(a);
   const y = words(b);
   const shared = [...x].filter((w) => y.has(w)).length;
   return shared >= 2 && shared / Math.max(1, Math.min(x.size, y.size)) >= 0.75;
+}
+
+/**
+ * #2671 (the 2026-12-04-0901 run: Ottoline, "secretly sentimental" in her traits, beside Isadora, whose sheet says it
+ * too): a multi-word trait the two share, in their traits or one's trait in the other's own words. Two words of its own
+ * at least ("secretly sentimental", not "a bit shy"), so a plain trait said in passing isn't one.
+ */
+function sharedTraitPhrase(a: SheetDraft, b: SheetDraft): string | undefined {
+  const same = sharedTraits(a, b).find((t) => t.includes(" "));
+  if (same) return same;
+  const saidIn = (x: SheetDraft, y: SheetDraft): string | undefined => {
+    const text = norm(sheetText(y));
+    return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(norm(t)));
+  };
+  const said = saidIn(a, b) ?? saidIn(b, a);
+  if (said) return said;
+  // #2671's comment (the 2026-12-04-0946 run: "secretly sentimental" beside "secretly whimsical"): the same "secretly …"
+  // shape, a two-word trait opening with the same -ly word, is one model's habit too.
+  const shape = (x: SheetDraft) => (x.traits ?? []).map((t) => twinWords(t)).filter((w) => w.length === 2 && /^[a-z]{4,}ly$/.test(w[0]) && !TWIN_STOP.has(w[1]));
+  const theirs = shape(b);
+  const mine = shape(a).find((w) => theirs.some((v) => v[0] === w[0]));
+  return mine ? `${mine[0]} …` : undefined;
+}
+
+/**
+ * #2671's comment (the 2026-12-04-0946 run: a snow-globe restorer who restores mechanical clocks on the side, beside a
+ * cuckoo-clock repairer): the same thing mended, restored, tuned or graded, in the bio, job, hobbies or quirk. A mending
+ * word, then the next words of its piece (or the words before "restorer", "repairer"), sharing a thing of their own.
+ */
+const MEND_WORD = /^(?:restor|repair|mend|tune|tuning|tuner|calibrat|regulat|apprais|refurbish|rebuild)/;
+/** Words around a mended thing that aren't the thing ("antique snow globes", "municipal cuckoo clocks"). */
+const NOT_A_THING = new Set(
+  ("old antique vintage small tiny little big large broken mechanical municipal local hand every all any each other thing things item items piece pieces machine machines stuff work job living trade town city council shop shops " +
+    "across through around under over between into onto after before about along behind beside beyond near past since until upon within without toward towards throughout among against " +
+    "county counties country coast city cities village villages region europe world").split(" "),
+);
+function mendedThings(x: SheetDraft): Map<string, string> {
+  const e = (x.extras ?? {}) as Record<string, unknown>;
+  const hobbies = Array.isArray(e.hobbies) ? (e.hobbies as unknown[]) : [];
+  const out = new Map<string, string>();
+  for (const seg of pieces([x.bio, e.occupation, e.quirk, ...hobbies])) {
+    seg.forEach((w, i) => {
+      if (!MEND_WORD.test(w)) return;
+      const near = /(?:er|ers)$/.test(w) ? [...seg.slice(Math.max(0, i - 3), i), ...seg.slice(i + 1, i + 7)] : seg.slice(i + 1, i + 7);
+      for (const v of near) if (v.length >= 4 && !TWIN_STOP.has(v) && !FRAME_WORDS.has(v) && !NOT_A_THING.has(v) && !MEND_WORD.test(v)) out.set(stem(v), v);
+    });
+  }
+  return out;
+}
+function sameCraft(a: SheetDraft, b: SheetDraft): string | null {
+  const theirs = mendedThings(b);
+  if (!theirs.size) return null;
+  for (const [k, v] of mendedThings(a)) if (theirs.has(k)) return v;
+  return null;
+}
+
+/** #2671: the counts a concrete detail opens with ("eleven brass gauges"); "one" and "a" are everyone's. */
+const COUNT_WORDS = new Set(
+  "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred dozen".split(" "),
+);
+/** A sheet's counted details: each count, the words of its own that follow it (up to three, stemmed), and as written. */
+function countedDetails(x: SheetDraft): { count: string; words: string[]; stems: Set<string> }[] {
+  const out: { count: string; words: string[]; stems: Set<string> }[] = [];
+  for (const seg of phraseSegments(x)) {
+    for (let i = 0; i < seg.length; i++) {
+      const w = seg[i];
+      // Not an age or a year (ageOf and yearsIn read those), nor an event "at nineteen" (ageEvents).
+      const isCount = COUNT_WORDS.has(w) || (/^\d{1,3}$/.test(w) && Number(w) >= 2);
+      if (!isCount || /^years?$|^yr/.test(seg[i + 1] ?? "") || seg[i - 1] === "at" || seg[i - 1] === "age") continue;
+      const words = seg.slice(i + 1, i + 4).filter((v) => !TWIN_STOP.has(v) && !FRAME_WORDS.has(v) && !COUNT_WORDS.has(v));
+      if (words.length >= 2) out.push({ count: w, words, stems: new Set(words.map(stem)) });
+    }
+  }
+  return out;
+}
+/**
+ * #2671 (the 2026-12-04-0901 run: "I carry eleven brass gauges" and "eleven brass cable gauges"): the same counted thing,
+ * the same count and two of the words after it, the odd specific detail a model repeats when it makes one character
+ * twice. Named as the first sheet wrote it; null when none.
+ */
+function sharedCountedDetail(a: SheetDraft, b: SheetDraft): { count: string; phrase: string } | null {
+  const theirs = countedDetails(b);
+  if (!theirs.length) return null;
+  for (const mine of countedDetails(a)) {
+    for (const other of theirs) {
+      if (other.count !== mine.count) continue;
+      const shared = mine.words.filter((w) => other.stems.has(stem(w)));
+      if (new Set(shared.map(stem)).size >= 2) return { count: mine.count, phrase: [mine.count, ...shared].join(" ") };
+    }
+  }
+  return null;
 }
 
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
@@ -453,7 +547,7 @@ export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
 
 function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boolean } {
   const out: string[] = [];
-  const phrase = sharedTraits(a, b).find((t) => t.includes(" "));
+  const phrase = sharedTraitPhrase(a, b);
   if (phrase) out.push(`"${phrase}"`);
   const opener = voiceOpener(a);
   if (opener && opener === voiceOpener(b)) out.push(`a voice that starts "${opener}"`);
@@ -464,6 +558,11 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
   if (age && age === ageOf(b)) out.push(`age ${age}`);
   const phrase3 = sharedPhrase(a, b);
   if (phrase3) out.push(`"${phrase3.phrase}"`);
+  // #2671: a counted detail the shared phrase doesn't already name.
+  const detail = sharedCountedDetail(a, b);
+  if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.count} `))) out.push(`"${detail.phrase}"`);
+  const craft = sameCraft(a, b);
+  if (craft && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${craft} `))) out.push(`the same craft (${craft})`);
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);
@@ -1064,6 +1163,28 @@ export async function recentAgentTwins(
 
 const words = (s: string | undefined) => (s ?? "").trim().split(/\s+/).filter(Boolean).length;
 
+/** The voice tips as the web builder words them (its steps by name). */
+const TIP_VOICE = "Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.";
+const TIP_LINES = "Add a couple of lines exactly as they'd say them (Sound like them).";
+const TIP_TELLS = "Give them a tell or two: what they do when they're nervous, or smitten.";
+/**
+ * #2666 (the 2026-12-04-0758 run: "the tips still say 'give them a tell' though my voice field describes two tells"): the
+ * same tips for an agent, naming the field each one counts (scoreSheet reads only extras.lines and extras.tells), since an
+ * agent has no builder steps.
+ */
+const AGENT_TIPS: Record<string, string> = {
+  [TIP_VOICE]: "Write how they talk in voice. It's the biggest lever for a date that sounds like them.",
+  [TIP_LINES]: "Add a couple of lines exactly as they'd say them in extras.lines ({hello, dodge, flirt, upset}). Lines quoted in voice don't count here.",
+  [TIP_TELLS]: "Give them a tell or two in extras.tells ({nervous, smitten, bored, annoyed}): what they do when they're nervous, or smitten. Tells written in voice don't count here.",
+};
+
+/** An originality report as an agent reads it (MCP): its tips name the fields, not the web builder's steps. */
+export function originalityForAgents<T extends object>(report: T): T {
+  const tips = (report as { tips?: unknown }).tips;
+  if (!Array.isArray(tips)) return report;
+  return { ...report, tips: tips.map((t) => (typeof t === "string" ? (AGENT_TIPS[t] ?? t) : t)) };
+}
+
 /** The score and the nudges, from the clichés and lookalikes already found. Pure. */
 export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookalike[]): OriginalityReport {
   const e = sheet.extras ?? {};
@@ -1078,11 +1199,11 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
   if (words(sheet.bio) >= 15) score += 10;
   else tips.push("Give the bio one specific detail — a job, a habit, a story they'd tell. Thin bios make generic dates.");
   if (sheet.voice?.trim()) score += 10;
-  else tips.push("Write how they talk (the Voice step). It's the biggest lever for a date that sounds like them.");
+  else tips.push(TIP_VOICE);
   if (lines >= 2) score += 10;
-  else tips.push("Add a couple of lines exactly as they'd say them (Sound like them).");
+  else tips.push(TIP_LINES);
   if (tells >= 2) score += 5;
-  else tips.push("Give them a tell or two: what they do when they're nervous, or smitten.");
+  else tips.push(TIP_TELLS);
   if (details >= 3) score += 5;
   else if (details === 0) tips.push("A few details (a job, a quirk, a profile prompt) give their dates something real to talk about.");
   else tips.push(`${3 - details === 1 ? "One more detail" : "Two more details"} (a hometown, a hidden talent, a profile prompt) would give their dates more to talk about.`);

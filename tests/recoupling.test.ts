@@ -13,7 +13,6 @@ import {
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
-import { seasonIdOf } from "@/lib/season-window";
 import { episodeJson, jsonRequest, scriptedModel, scriptOutcome, startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
