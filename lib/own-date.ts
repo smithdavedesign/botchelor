@@ -2855,19 +2855,41 @@ function spokenLength(raw: string): number {
   }
 }
 
-/** One word making up most of a long line, or the same three words three times over. */
+/**
+ * Whether a line is a model stuck in a loop: one word that isn't a small common one making up most of a long line, a
+ * word five times running, the same clause three times, or a stretch of three words or more repeating itself back to
+ * back (two and a half times over). #2660 (the 2026-12-04-0728 run: "that one is X, that one is Y" refused): parallel
+ * phrasing, the same opening with something new after it each time, is how people talk, so a shared three words alone
+ * no longer counts ("I came for the tea, I stayed for the view, I left with the map").
+ */
+const COMMON = new Set("the a an and or but so to of in on at for with from by as i you he she it we they me my your that this is was be not no".split(" "));
 export function degenerate(text: string): boolean {
-  const words = text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const lower = text.toLowerCase();
+  const words = lower.match(/[a-z0-9']+/g) ?? [];
   if (words.length < 8) return false;
   const counts = new Map<string, number>();
-  for (const w of words) counts.set(w, (counts.get(w) ?? 0) + 1);
-  if (Math.max(...counts.values()) / words.length > 0.4) return true;
-  const grams = new Map<string, number>();
-  for (let i = 0; i + 3 <= words.length; i++) {
-    const g = words.slice(i, i + 3).join(" ");
-    grams.set(g, (grams.get(g) ?? 0) + 1);
+  for (const w of words) if (!COMMON.has(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
+  if (Math.max(0, ...counts.values()) / words.length > 0.4) return true;
+  for (let i = 1, run = 1; i < words.length; i++) {
+    run = words[i] === words[i - 1] ? run + 1 : 1;
+    if (run >= 5) return true;
   }
-  return Math.max(...grams.values()) >= 3;
+  const clauses = new Map<string, number>();
+  for (const part of lower.split(/[,.;:!?…—–\n]+/)) {
+    const clause = (part.match(/[a-z0-9']+/g) ?? []).join(" ");
+    if (clause.split(" ").length < 3) continue;
+    const n = (clauses.get(clause) ?? 0) + 1;
+    if (n >= 3) return true;
+    clauses.set(clause, n);
+  }
+  // A unit of `p` words repeating back to back: `run` positions in a row each match the word `p` later.
+  for (let p = 3; p * 2.5 <= words.length; p++) {
+    for (let j = 0, run = 0; j + p < words.length; j++) {
+      run = words[j] === words[j + p] ? run + 1 : 0;
+      if (run + p >= 2.5 * p) return true;
+    }
+  }
+  return false;
 }
 
 /**

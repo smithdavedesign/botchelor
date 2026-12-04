@@ -43,6 +43,18 @@ describe("1. the content rules on what a date's performers write", () => {
     expect(degenerate("ten ten ten ten ten ten ten ten ten")).toBe(true);
     expect(degenerate("I keep a ledger, I keep a ledger, I keep a ledger")).toBe(true);
     expect(degenerate("I have never given a ten, but the pencil is getting nervous tonight.")).toBe(false);
+    // #2660: a real loop still refuses, with or without stops between the repeats, or a word over and over.
+    expect(degenerate("I keep a ledger and I keep a ledger and I keep a ledger")).toBe(true);
+    expect(degenerate("We should go. Anyway. We should go. Hm. We should go.")).toBe(true);
+    expect(degenerate("the the the the the the the the")).toBe(true);
+    expect(degenerate("Listen to me, darling, darling, darling, darling, darling, please")).toBe(true);
+    // Parallel phrasing is how people talk: the same opening with something new after it each time.
+    expect(degenerate("That one is the lens, that one is the crank, that one is the frame I smudged.")).toBe(false);
+    expect(degenerate("That one is the lens, that one is the crank, that one is the frame, and that one is mine.")).toBe(false);
+    expect(degenerate("I came for the tea, I stayed for the view, I left with the map.")).toBe(false);
+    expect(degenerate("I came here for the tea, I came here for the view, I came here for you.")).toBe(false);
+    // A short common word over 40% of a line isn't a loop.
+    expect(degenerate("It is what it is, and it is fine, it is.")).toBe(false);
   });
 });
 
