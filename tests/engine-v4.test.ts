@@ -28,7 +28,7 @@ import { ENDINGS, STRATEGIES, WISH_LIFT_NEAR, type Ending } from "@/lib/rules";
 import type { Turn } from "@/lib/conversation";
 import { applyWishes, liftEnding, resolveWishes, sustainedInterest, weighEnding, wishRule } from "@/lib/wishes";
 import { mixOf, sampleDates } from "./engine-sample";
-import { startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 const SAMPLE = sampleDates(6000);
 const mix = (version: 1 | 2 | 3 | 4, sample = SAMPLE) => mixOf(sample, (input, seed) => deterministicEngine.decide(input, seed, version).ending);
@@ -256,7 +256,7 @@ async function connect(): Promise<McpContext> {
   await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-engine-v4-test" } } }, ctx);
   return { sessionId: ctx.issuedSessionId };
 }
-const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
+const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
 
 describe("engine v4 in the live flow: your own two characters", () => {
   beforeAll(async () => {

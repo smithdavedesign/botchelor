@@ -62,23 +62,24 @@ describe("#1190: mutual is the show's call, said where it meets the owner's refl
 });
 
 describe("#1190: a pair's second date keeps the number it was written with", () => {
-  it("booked before their first date aired, it still reads as booked once that one has", async () => {
+  it("booked before their first date aired, it's their second, and keeps that number once the first has", async () => {
     const { session, id } = await agentWithCharacter();
     const first = await book(session, id, "friends");
-    // Their second date, booked while the first is written but not yet aired: their first public date as far as the
-    // audience has seen, so every word at booking (step, narrator, heading) said "A second date".
+    // Their second date, booked while the first is written but not yet aired. #2542 (the 2026-12-03-1724 run: a second
+    // date started before date 1 aired was numbered a first date): the first's stored number counts, so it's date 2, and
+    // every word at booking (step, narrator, heading) says "A third date".
     const second = await book(session, id, "second_date");
     const setup = (await t.db.query<{ setup: Any }>(`select setup from episodes where id = $1`, [second])).rows[0].setup;
-    expect(setup.date_number).toBe(1);
+    expect(setup.date_number).toBe(2);
     const written = endingLabel("second_date", dateNumberOf(setup));
-    expect(written).toBe("A second date");
+    expect(written).toBe("A third date");
 
     // The first airs afterwards: the second keeps the number it was written with (it read as date 2, "A third date", here).
     await air(first);
     await air(second);
     const read = (await call("get_episode", { episode_id: second }, session)).structuredContent;
     expect(read.ending).toBe("second_date");
-    expect(read.date_number).toBeUndefined();
+    expect(read.date_number).toBe(2);
     const status = (await call("my_status", { compact: false }, session)).structuredContent;
     expect(status.second_date_ready.note).toMatch(new RegExp(`^It ended wanting ${written.toLowerCase()}:`));
   });

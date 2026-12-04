@@ -49,7 +49,7 @@ describe("#1187: a move's new total is the one the date then has", () => {
   it("a move that can't be read says its length", () => {
     const shape = dateShape([line(0), line(1), line(2), line(3), line(4)], CAFE, 12, { moves: true });
     const long = "the little place down by the river with the lanterns and the old boats";
-    expect(moveProblem({ move: long }, shape, { self: "Ada Lumen", other: "Bo Quill" }, "Bo", `Let's go to ${long}?`, true)).toMatch(/^"move" can.t be used: It.s too long: 40 characters at most/);
+    expect(moveProblem({ move: long }, shape, { self: "Ada Lumen", other: "Bo Quill" }, "Bo", `Let's go to ${long}?`, true)).toMatch(/^say where in a few words, 40 characters at most/);
   });
 });
 

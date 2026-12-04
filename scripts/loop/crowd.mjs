@@ -795,6 +795,12 @@ export function cleanReply(raw, { name = "", partner = "" } = {}) {
   return out.trim();
 }
 
+/** The last question in a line (a sentence ending in "?"), trimmed and at most 160 characters, or null (#2534). */
+export function lastQuestion(text) {
+  const q = String(text ?? "").match(/[^.!?…]*\?/g)?.at(-1)?.trim();
+  return q && q.length > 3 ? (q.length > 160 ? `${q.slice(0, 157)}…?` : q) : null;
+}
+
 /**
  * The messages for one reply: the character's sheet (its own dating profile too), the partner's name, the rules (answer
  * what was said, don't quote their profile back, don't repeat yourself), then the last REPLY_HISTORY messages of that
@@ -829,11 +835,21 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
         ? `Where the evening is heading: ${extra.ending_label}.`
         : "",
     extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer.` : "",
+    // #2534 (the 2026-12-03-1651 run: a meet-the-parents date's chaperone was only ever in the setting): the format, from
+    // the step (format_note), so the lines can play it.
+    kind === "turn" && extra.format ? `Tonight's format: ${extra.format} Let it show in your lines now and then; the date is still between you and ${them}.` : "",
     "Rules:",
     `- Write only ${first}'s next ${what}: 1 to 3 short sentences, in your own voice. Plain words: no emoji, no hashtags, no quotation marks, no name in front, no actions in asterisks.`,
     // 2026-10-21-0419: a crowd character called its date by the wrong name. The exact first name, said once.
     partner.name ? `- Their name is exactly ${them}. If you use a name for them, spell it ${them}: never your own name (${first}) or anyone else's.` : "",
     lastIsTheirs ? `- Answer what ${them} just said, directly, before anything else.` : "",
+    // #2534 (the 2026-12-03-1609 run: house bots ignored direct questions and asked their own again): their question, said
+    // here too. Only theirs: its own past lines are never quoted into the prompt (they get copied back; see below).
+    lastIsTheirs && lastQuestion(recent.at(-1).text) ? `- ${them} just asked you: "${lastQuestion(recent.at(-1).text)}" Answer that first. Don't ask them a question you've already asked tonight.` : "",
+    // #2534 (Odile was given "the tubes in your drawer", her own drawer; Rosalind gave her date a kayak): whose is whose.
+    partner.name
+      ? `- Keep whose is whose: your job, home, things and stories are yours (above). ${them}'s are only what ${them} has said to you. Never give ${them} anything of yours, and never make up something ${them} has, does or did.`
+      : "",
     // 2026-11-19-1746 (#1844): Ines called a visitor's Pip "a man"; Pip's sheet gave no pronouns.
     partner.name
       ? partner.pronouns
@@ -926,9 +942,24 @@ export function breaksFourthWall(line) {
   return /\b(whoever wrote (these|this|the|my|that)\b|(these|my|the|your|those) instructions\b|(system|my|the) prompt\b|i'?m (just )?(a|an) (bot|character|ai)\b|(my|the) (character )?sheet\b)/i.test(line);
 }
 
+/** Letters of a script other than Latin, the kind the local model slips into (#2539: Qwen switched into Chinese mid-line). */
+const OTHER_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Devanagari}]/u;
+
+/**
+ * Whether a line switches out of the date's language (#2539: "Ready for a天文爱好者，我们把面包带到屋顶吧"): letters of a
+ * non-Latin script on a date in English, when nothing the partner wrote uses that kind of script. A date in another
+ * language (language set, not English) is never checked.
+ */
+export function switchesLanguage(line, { language = "en", heard = [] } = {}) {
+  if (language && !/^en\b/i.test(String(language))) return false;
+  if (!OTHER_SCRIPT.test(line)) return false;
+  return !heard.some((t) => OTHER_SCRIPT.test(String(t ?? "")));
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns }) {
+function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns, language }) {
   if (words(line).length < 2) return "empty reply";
+  if (switchesLanguage(line, { language, heard: history.filter((h) => h.name === partnerName).map((h) => h.text) })) return "switched language";
   if (/\b(as an ai|language model|i cannot help|i can't help)\b/i.test(line)) return "broke character";
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
   if (breaksFourthWall(line)) return "broke character";
@@ -937,16 +968,7 @@ function lineProblem(line, { said, history, partnerName, profile, allowed, partn
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
   if (echoesProfile(line, profile, allowed)) return "echoed the partner's profile";
   if (gendersPartner(line, partnerPronouns)) return "gendered the partner";
-  // #2539 (the 2026-12-03-1651 run: "Ready for a天文爱好者，…"): the local model slipped into another script mid-line.
-  if (switchedLanguage(line, history)) return "switched language";
   return null;
-}
-
-const DENSE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
-/** A line with dense-script letters (Han, kana, Hangul, Thai) on a date whose lines so far have none. */
-export function switchedLanguage(line, history = []) {
-  if (!DENSE.test(line)) return false;
-  return !history.some((h) => DENSE.test(h.text ?? ""));
 }
 
 const failure = (message, reason) => Object.assign(new Error(message), { reason });
@@ -1222,7 +1244,8 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       const named = fixNames(line, { me: me.name, partner: partner.name, known: agent.knownNames ?? crowdNames(), thread: history.map((h) => h.name) });
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
-      const problem = named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns });
+      const problem =
+        named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en" });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1367,7 +1390,9 @@ export async function playStep(agent, step, them) {
     const used = mem.used.get(me.id) ?? [];
     mem.used.set(me.id, used);
     const partnerName = them(step);
-    const partner = await partnerFor(agent, partnerName, mem.partnerId ?? null);
+    const found = await partnerFor(agent, partnerName, mem.partnerId ?? null);
+    // #2540: the step names the partner's pronouns (their_pronouns) when the crowd's own lookup has none.
+    const partner = !found.pronouns && step.their_pronouns ? { ...found, pronouns: step.their_pronouns } : found;
     const fields = scriptedTurn(step, me.entry, { them: partnerName, used, said: agent.said.get(me.id) ?? [] });
     const result = await speak(agent, {
       kind: "turn",
@@ -1380,6 +1405,8 @@ export async function playStep(agent, step, them) {
         ending_label: step.ending_label,
         closing: Number(step.turn) >= Number(step.of) - 2,
         suggestion: Boolean(step.answer_their_suggestion),
+        // #2534: a meet-the-parents or ex-returns date's format (the chaperone or the ex), from the step.
+        ...(step.format_note ? { format: step.format_note } : {}),
       },
       send: async (dialogue) => {
         const answer = step.answer_their_suggestion ? { accept_move: answersMoveYes(dialogue) } : {};

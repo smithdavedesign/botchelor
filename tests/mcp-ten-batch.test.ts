@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, HOUSE_BOT_LABEL, MCP_SERVER_INFO, MCP_TOOLS, type McpContext } from "@/lib/mcp";
 import { agentDatesToday } from "@/lib/dating";
-import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { askOf, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // The 10/10 batch (2026-10-21): what both simulated visitors listed for a 10 in the last two runs. Previews that don't
 // run (#485, #490), cost on every spending tool (#485, #498), house-run bots labelled as such (#489, #486, #457), what
@@ -37,7 +37,7 @@ const PROFILE = {
   ],
   hobbies: ["Hiking", "Old maps"],
 };
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn, honestly?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 const turnJson = (i: number) => JSON.stringify({ dialogue: `Show line ${i}: tell me something true about the sea, and something false.`, action: "", emotion: "warm", interest_signal: 0.6 });
 const episodes = async () => (await t.db.query<{ n: number }>(`select count(*)::int as n from episodes`)).rows[0].n;
 

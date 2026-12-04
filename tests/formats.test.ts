@@ -24,7 +24,7 @@ import {
 import type { Model } from "@/lib/model";
 import { assembleCharacter, type Character } from "@/lib/character";
 import { buildDate, type CharacterForDate, type DateRequest } from "@/lib/simulation";
-import { DEFAULT_FORMAT, FORMATS, format, formatNote, type FormatId } from "@/lib/formats";
+import { DEFAULT_FORMAT, FORMATS, format, formatContextOf, formatNote, type FormatId } from "@/lib/formats";
 import { CONVERSATION_TURNS } from "@/lib/rules";
 
 const sheetA: CharacterSheet = { name: "Mira", age: 27, bio: "a cartographer", traits: ["curious", "warm"], want: "a map reader", dealbreaker: "hates surprises", house: false };
@@ -104,6 +104,18 @@ describe("formats — framing only", () => {
     expect(user("speed_date")).toContain("SPEED DATE");
     expect(user("meet_the_parents")).toContain("CHAPERONE");
     expect(user("classic")).not.toContain("SPEED DATE");
+  });
+
+  it("a first date's recap is told it's their first meeting, a later one's isn't (#2533)", () => {
+    const user = (setup: { date_number?: number | null }, characters: { id: string; name: string; knownBefore?: string }[] = [{ id: "fmt-a", name: "Mira" }, { id: "fmt-b", name: "Rafe" }]) =>
+      buildMessages(INPUT, OUTCOME, CHARS, "a_hard_question", "rooftop_bar", "classic", formatContextOf({ setup, characters })).filter((m) => m.role === "user").map((m) => m.content).join("\n");
+    expect(formatContextOf({ setup: { date_number: 1 }, characters: [] })).toMatchObject({ firstDate: true });
+    expect(user({ date_number: 1 })).toContain("This is their first date");
+    expect(user({ date_number: 2 })).not.toContain("This is their first date");
+    expect(user({ date_number: 2 })).toContain("meeting again");
+    // Unknown (a date stored before date_number), or a pair who knew each other before the show: no first-date line.
+    expect(user({})).not.toContain("This is their first date");
+    expect(formatContextOf({ setup: { date_number: 1 }, characters: [{ id: "x", name: "Mira", knownBefore: "old friends" }] }).firstDate).toBeUndefined();
   });
 
   it("a speed date runs fewer conversation turns than a classic date — and still reaches the decision", async () => {

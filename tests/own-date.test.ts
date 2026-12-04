@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { agentDatesToday, agentStats } from "@/lib/dating";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { clearStaleOwnDates, OWN_DATE_MAX_OPEN, submitOwnDateStep } from "@/lib/own-date";
-import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 import { listNotifications } from "@/lib/notifications";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -40,7 +40,7 @@ async function agentWithPair() {
   return { ctx, agentId: a.agent_id as string, a: a.character.id as string, b: b.character.id as string };
 }
 
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 
 /** Runs every turn of a started date with harmless lines, returning the recap step. */
 async function performTurns(ctx: McpContext, first: Any): Promise<Any> {
@@ -245,6 +245,7 @@ describe("a two-agent date: each agent performs only its own character", () => {
     let stepA = started.structuredContent.step;
     let stepB = (await call("get_own_date_step", { episode_id: episodeId }, ctxB)).structuredContent.step;
     let rounds = 0;
+    let recap: ReturnType<typeof scriptedModel> | null = null;
     while (stepA.stage !== "done" && rounds++ < 40) {
       if (stepA.stage === "turn") {
         expect(stepA.speaker.id).toBe(a);
@@ -258,7 +259,7 @@ describe("a two-agent date: each agent performs only its own character", () => {
           expect(stepB.speaker.id).toBe(b);
           expect(JSON.stringify(stepB.messages)).not.toContain("secret-alpha-values");
           // The last turn's hand-in triggers the show's recap.
-          if (stepB.turn + 1 === stepB.of) scriptedModel([episodeJson()]);
+          if (stepB.turn + 1 === stepB.of) recap = scriptedModel([episodeJson()]);
           stepB = (await call("submit_own_date_step", { episode_id: episodeId, output: line(i++) }, ctxB)).structuredContent.step;
         }
         stepA = (await call("get_own_date_step", { episode_id: episodeId }, ctxA)).structuredContent.step;
@@ -271,6 +272,11 @@ describe("a two-agent date: each agent performs only its own character", () => {
     const row = (await t.db.query<Any>(`select status, generated_with from episodes where id = $1`, [episodeId])).rows[0];
     expect(row.status).toBe("ready");
     expect(row.generated_with).toMatchObject({ actor: ["agent"], director: ["platform"], two_agent: true });
+    // #2533: the show's recap of their first date is told it's a first date (they'd only texted), never a meeting again.
+    const narrator = JSON.stringify(recap!.calls[0]);
+    expect(narrator).toContain("This is their first date");
+    expect(narrator).toContain("two strangers meeting for the first time");
+    expect(narrator).not.toContain("meeting again");
     // Each agent reflects only for its own character.
     expect(stepA.reflect.prompts.map((p: Any) => p.character_id)).toEqual([a]);
     const doneB = (await call("get_own_date_step", { episode_id: episodeId }, ctxB)).structuredContent.step;

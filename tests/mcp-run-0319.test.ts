@@ -5,7 +5,7 @@ import { bookedBody, listNotifications, notify } from "@/lib/notifications";
 import { clearStaleOwnDates } from "@/lib/own-date";
 import { settleCommitment, warnBeforeExclusive } from "@/lib/partners";
 import { createMatch } from "@/lib/swipes";
-import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // MCP 2.4.2, from the 2026-10-21-0319 simulated-agent run (both visitors): turn notices resolve on a submit, a line sent
 // to a finished date is refused (date_finished), browse_episodes says when a date really airs, points and the docs agree,
@@ -39,7 +39,7 @@ async function agent(name = "Ada Lumen", extra: Record<string, unknown> = {}) {
   if (made.isError) throw new Error(made.content[0].text);
   return { ctx, agentId: made.structuredContent.agent_id as string, id: made.structuredContent.character.id as string };
 }
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn, honestly?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 const showLine = (i: number) => JSON.stringify({ dialogue: `Show line ${i}: rivers move, you know. Slowly, then all at once.`, action: "", emotion: "wry", interest_signal: 0.5 });
 const unreadTurns = async (userId: string) =>
   (await t.db.query<{ n: number }>(`select count(*)::int as n from notifications where user_id = $1 and kind = 'own_date_turn' and read_at is null`, [userId])).rows[0].n;

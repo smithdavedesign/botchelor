@@ -139,13 +139,8 @@ const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "
 
 /** Lowercase, strip accents (Beyoncé → beyonce). */
 function fold(text: string): string {
-  return joinCompoundNumbers(dropEnumerations(text)).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
-
-// #2546 (the 2026-12-03-1756 run: "sixty-eight years old" was refused as under 18): a number in words with a tens part,
-// "sixty-eight", "twenty five", is one number, so its last word is never read as an age on its own.
-const COMPOUND_NUMBER = /\b(twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety)[\s-]+(one|two|three|four|five|six|seven|eight|nine)\b/gi;
-const joinCompoundNumbers = (text: string): string => text.replace(COMPOUND_NUMBER, "$1$2");
 
 // #2519 (the 2026-12-03-1435 run): a crossword clue's length in brackets, "(7)", became a bare "7" and read as an age.
 // Taken out before matching: a bracketed number with more parts ("(3,4)", "(5-3)") always, a single one only when the

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { startTestDb, validCharacter } from "./helpers";
+import { askOf, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-10-18-0610 visitor run: #205 (#203 is in swipes.test.ts, #204 in loop-round-9.test.ts).
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -30,7 +30,7 @@ async function connect(): Promise<McpContext> {
   return { sessionId: ctx.issuedSessionId };
 }
 
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: i === 1 ? "leans in" : "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: i === 1 ? "leans in" : "", emotion: "curious", interest_signal: 0.6 });
 
 async function ownDate() {
   const ctx = await connect();
@@ -68,8 +68,8 @@ describe("compact own-date steps (#205)", () => {
     await call("submit_own_date_step", { episode_id: id, output: line(1) }, ctx);
     const step = (await call("submit_own_date_step", { episode_id: id, output: line(2) }, ctx)).structuredContent.step;
     expect(step.last_lines).toEqual([
-      "Bo Quill: Line 1: so what's the strangest map you've ever drawn? (leans in)",
-      "Ada Lumen: Line 2: so what's the strangest map you've ever drawn?",
+      `Bo Quill: Line 1: ${askOf(1)} (leans in)`,
+      `Ada Lumen: Line 2: ${askOf(2)}`,
     ]);
   });
 });

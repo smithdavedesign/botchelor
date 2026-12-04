@@ -74,6 +74,10 @@ export function nearDuplicate(a: string, b: string): boolean;
 export function sameOpening(a: string, b: string): string | null;
 export function breaksFourthWall(line: string): boolean;
 export function gendersPartner(line: string, pronouns?: string | null): string | null;
+/** #2539: a line with letters of a non-Latin script on an English date, when the partner wrote none. */
+export function switchesLanguage(line: string, opts?: { language?: string | null; heard?: readonly string[] }): boolean;
+/** #2534: the last question in a line (a sentence ending in "?"), or null. */
+export function lastQuestion(text: string): string | null;
 export function echoesProfile(line: string, profileTexts?: string[], allowed?: string): string | null;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
 export function crowdNames(): string[];
@@ -86,7 +90,7 @@ export function replyMessages(opts: {
   me: CrowdEntry;
   partner: { name: string; profile?: string[]; pronouns?: string | null };
   history?: { name: string; text: string }[];
-  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean };
+  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null };
   said?: string[];
   refused?: string | null;
 }): ChatMessage[];
@@ -136,7 +140,7 @@ export function speak(
     me: { id: string; name: string; entry: CrowdEntry };
     partner: { name: string; profile?: string[]; pronouns?: string | null };
     history?: { name: string; text: string }[];
-    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean };
+    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null };
     send(line: string): Promise<{ ok: true; result: unknown } | { ok: false; why: string }>;
     fallback(attempt: number, said: string[]): string | null;
     log?: (m: string) => void;
@@ -165,5 +169,3 @@ export function runCrowd(
 export function crowdRound(agents: CrowdAgent[], opts?: { books?: number; log?: (m: string) => void }): Promise<CrowdStats>;
 /** #2529: whether a line answering a suggested move goes along with it. */
 export function answersMoveYes(dialogue: string): boolean;
-/** #2539: a line with dense-script letters on a date whose lines so far have none. */
-export function switchedLanguage(line: string, history?: { text?: string }[]): boolean;

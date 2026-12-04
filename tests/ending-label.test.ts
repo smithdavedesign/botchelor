@@ -12,7 +12,7 @@ import { handleMcpMessage } from "@/lib/mcp";
 import { lastAct } from "@/lib/own-date";
 import { dateNumberOf, ENDING_LABELS, endingLabel } from "@/lib/rules";
 import { endingWhy } from "@/lib/why";
-import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -250,7 +250,7 @@ describe("a later date that isn't a follow-up names the right date too, counted 
       ((await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, session)) as Any).result.structuredContent;
     const a = await call("create_character", validCharacter({ name: "Ada Lumen", partner_style: "open" }));
     const b = await call("create_character", validCharacter({ name: "Bo Quill", partner_style: "open" }));
-    const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn, number ${i}?`, action: "", emotion: "curious", interest_signal: 0.6 });
+    const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
     const perform = async () => {
       scriptOutcome({ ending: "second_date", sides: [side(true), side(true)] });
       let step = (await call("start_own_date", { character_id: a.character.id, partner_id: b.character.id })).step;
