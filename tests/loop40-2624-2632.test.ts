@@ -71,6 +71,9 @@ describe("#2624: a beat asked for and never delivered", () => {
     expect(issues.near_name).toEqual({ said: "Ottoline", meant: "Ottilie" });
     expect(transcriptQuality([line("a", "Is Ottoline coming to watch?")], PAIR).near_names).toBe(1);
     expect(lineIssues([], line("a", "Is Ottilie coming to watch?"), PAIR).near_name).toBeNull();
+    // A sentence's first word in a sheet isn't a name: "Loves old maps." doesn't make "Lovely" a near miss.
+    const MAPS = assembleCharacter({ id: "c-maps", sheet: { ...sheet("Ines Wild", "she/her"), bio: "Loves old maps. Hates rain." }, soul: null, memory: null });
+    expect(lineIssues([], line("a", "Lovely. Hated the rain too."), [THAD, MAPS]).near_name).toBeNull();
     const note = critiqueTurn([], line("a", "Is Ottoline coming to watch?"), INPUT, PAIR, "corner_cafe");
     expect(note).toMatch(/"Ottoline" isn't anyone's name here — you mean Ottilie/);
   });

@@ -207,8 +207,15 @@ export function stalledBeat(before: readonly Turn[], line: Turn, names: readonly
 }
 
 const CAPITALISED = /\b\p{Lu}\p{Ll}{4,}\b/gu;
+/**
+ * A capitalised word inside a sentence (after a word or a comma, not after a full stop, a quote or the start): a name, not
+ * a sentence's first word ("Loves old maps." isn't a name called Loves).
+ */
+const MID_SENTENCE_NAME = /(?<=[\p{L}\p{N},;)]\s+)\p{Lu}\p{Ll}{4,}\b/gu;
+/** The names a text uses: its capitalised words inside sentences, and every word of `names` (the characters' own). */
+const namesOf = (text: string, names: readonly string[] = []): string[] => [...(text.match(MID_SENTENCE_NAME) ?? []), ...names.flatMap((n) => n.match(CAPITALISED) ?? [])];
 const knownNamesCache = new WeakMap<object, Set<string>>();
-/** Every capitalised word a character's sheet and memory carry (its friends, its pets, its exes): the names it knows. */
+/** The names a character's sheet and memory carry (its friends, its pets, its exes), and its own: the names it knows. */
 function namesIn(c: Character): Set<string> {
   const hit = knownNamesCache.get(c);
   if (hit) return hit;
@@ -218,7 +225,7 @@ function namesIn(c: Character): Set<string> {
   } catch {
     text = `${c.name} ${c.bio}`;
   }
-  const out = new Set(text.match(CAPITALISED) ?? []);
+  const out = new Set(namesOf(text, [c.name]));
   knownNamesCache.set(c, out);
   return out;
 }
@@ -517,7 +524,7 @@ export function lineIssues(
     mirrored_other: mirroredOther,
     stale_catchphrase: staleCatchphrase,
     stalled_beat: stalledBeat(before, line, [self.name, other.name]),
-    near_name: nearName(text, new Set([...namesIn(self), ...namesIn(other), ...(`${ctx.shared ?? ""} ${before.map((t) => t.dialogue).join(" ")}`.match(CAPITALISED) ?? [])])),
+    near_name: nearName(text, new Set([...namesIn(self), ...namesIn(other), ...namesOf(`${ctx.shared ?? ""} ${before.map((t) => t.dialogue).join(" ")}`)])),
   };
 }
 
