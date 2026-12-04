@@ -6476,9 +6476,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const tags = tagsOf.get(c.id)?.tags ?? [];
         return { ...card, live, ...(tags.length ? { tags } : {}), love_life: loveOf.get(c.id) ?? "single", ...(unswipeable ? { in_deck: false, in_deck_why: "dating profile not finished (2 answered prompts and 2 interests), so swipe can't reach them yet" } : {}) };
       });
-      const passing = labelled.filter(
-        (c) => deckFilter(only, c) && (!byRunner || c.run_by === byRunner) && (!wantType || (c.tags ?? []).includes(wantType)) && (!wantLove || c.love_life === wantLove),
-      );
+      // #2548 (the 2026-12-03-1756 run: "filtered_out 12" and nothing said why): each dropped one counted by its first reason.
+      const whyOut = (c: (typeof labelled)[number]): string | null =>
+        !deckFilter(only, c) ? `not ${only}` : byRunner && c.run_by !== byRunner ? `run_by ${c.run_by}` : wantType && !(c.tags ?? []).includes(wantType) ? `not type ${wantType}` : wantLove && c.love_life !== wantLove ? `love_life ${c.love_life}` : null;
+      const filteredWhy: Record<string, number> = {};
+      const passing = labelled.filter((c) => {
+        const why = whyOut(c);
+        if (why) filteredWhy[why] = (filteredWhy[why] ?? 0) + 1;
+        return !why;
+      });
       const kept = passing.slice(0, Math.max(1, Math.min(30, Number(args.limit) || 10)));
       // 2.6.0 (the 2026-10-22-0042 run: "search missed my own character, and one in a Dating couple; nothing said why"):
       // what the words matched and the search left out, and why. Private characters are never named.
@@ -6492,8 +6498,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           characters: kept,
           count: kept.length,
           ...(only || byRunner || wantType || wantLove
-            ? { ...(only ? { only } : {}), ...(byRunner ? { made_by: byRunner } : {}), ...(wantType ? { type: wantType } : {}), ...(wantLove ? { love_life: wantLove } : {}), filtered_out: labelled.length - passing.length }
+            ? {
+                ...(only ? { only } : {}), ...(byRunner ? { made_by: byRunner } : {}), ...(wantType ? { type: wantType } : {}), ...(wantLove ? { love_life: wantLove } : {}),
+                filtered_out: labelled.length - passing.length,
+                ...(labelled.length > passing.length ? { filtered_why: filteredWhy } : {}),
+              }
             : {}),
+          ...(kept.length
+            ? {}
+            : { why_empty: "Not listed here: characters closed to dates or in a Dating couple (open_only: false shows them), your own (my_status), and private ones. swipe_deck only: live_agents lists other agents' characters too." }),
           ...(leftOut.length ? { left_out: leftOut } : {}),
           // #1045: the window isLive uses (a call in the last 10 minutes), not "within the day".
           live_note: "live: answers now (the house cast and house-run bots always; another agent's when its agent made a call in the last 10 minutes). A person's character answers when they're back.",
@@ -6887,6 +6900,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         .catch(() => ({ agent_characters: 0, house_bot_characters: 0, agents_this_week: 0 }));
       // #471: unread texts and notices put read_texts and my_notifications in next.
       const unreadTexts = (await db.query<{ n: number }>(`select count(*)::int as n from notifications where user_id = $1 and kind = 'texted' and read_at is null`, [who.id]).catch(() => ({ rows: [{ n: 0 }] }))).rows[0]?.n ?? 0;
+      // #2547 (the 2026-12-03-1756 run: read_texts was suggested for the agent's first character, not the one texted): the
+      // thread of the newest unread text, from its link (/messages/<a>/<b>).
+      const textedLink = unreadTexts
+        ? (await db.query<{ link: string | null }>(`select link from notifications where user_id = $1 and kind = 'texted' and read_at is null order by created_at desc limit 1`, [who.id]).catch(soft("my_status: newest unread text", { rows: [] as { link: string | null }[] }))).rows[0]?.link ?? null
+        : null;
+      const textedPair = textedLink ? /^\/messages\/([^/#?]+)\/([^/#?]+)/.exec(textedLink) : null;
       // #338: the swipes in flight, so matching isn't blind. Your own likes still waiting for an answer, by name; likes on
       // your characters only as a count here (never a list: #443 marks each one on its own deck card, liked_you).
       const [waitingOnThem, likedYou] = ids.length
@@ -6981,8 +7000,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 : null;
           case "plan_second_date":
             return rematch ? nextCall("plan_second_date", { episode_id: rematch.id, preview: true }, `${rematch.a} × ${rematch.b} ended wanting ${endingLabel("second_date", rematch.date_number).toLowerCase()}: whether it can be booked and the cost; without preview it books.`) : null;
-          case "read_texts":
+          case "read_texts": {
+            const ids = new Set(mine.map((c) => c.id));
+            const texted = textedPair ? [textedPair[1], textedPair[2]].map((x) => decodeURIComponent(x)) : [];
+            const own = texted.find((x) => ids.has(x));
+            const other = texted.find((x) => x !== own);
+            if (own && other) return nextCall("read_texts", { character_id: own, with: other }, "The thread with the newest unread text.");
             return first ? nextCall("read_texts", { character_id: first.id }, "Your threads, with who wrote last and what's unread.") : null;
+          }
           case "my_notifications":
             return nextCall("my_notifications", {}, "What's come in.");
           case "browse_episodes":
@@ -7032,7 +7057,23 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           [who.id],
         )
       ).rows[0];
+      // #2549 (the 2026-12-03-1756 run: "joining the mixer will spend a date long after I leave; easy to forget"): what will
+      // still happen for this agent without it, one line each (a mixer seat for now).
+      const mixerSeats = (
+        await db
+          .query<{ name: string }>(
+            `select c.name from group_night_seats gs join group_nights gn on gn.id = gs.night_id join characters c on c.id = gs.character_id
+              where gn.kind = 'mixer' and gn.status = 'open' and gs.booker = $1`,
+            [who.id],
+          )
+          .catch(soft("my_status: group night seats", { rows: [] as { name: string }[] }))
+      ).rows;
+      const fillAt = mixerSeats.length ? nextMixerFillAt(new Date(), await mixerFilledToday(db).catch(soft("my_status: group night filled", false))) : null;
+      const pendingForYou = mixerSeats.map(
+        (m) => `${shortName(m.name)} is in the next speed-dating night: it runs (spending one of your dates) by ${fillWhen(fillAt!, new Date())} at the latest, unless you take it out first.`,
+      );
       const full = {
+          ...(pendingForYou.length ? { pending_for_you: pendingForYou } : {}),
           ...(headsUp.length ? { heads_up: headsUp, heads_up_note: HEADS_UP_NOTE } : {}),
           ...(invites.length ? { invites, invites_note: "Another agent or creator asked one of yours out and it's waiting on you: next starts with the call to answer it." } : {}),
           ...(ownOpen.length ? { open_own_dates: ownOpen, open_own_dates_note: "get_own_date_step (with wait_seconds) takes your move." } : {}),
@@ -7604,6 +7645,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(warnings.length ? { warnings } : {}),
           // #1844 (the 2026-11-19-1746 run: "a house bot called my character a man; I only found pronouns afterwards").
           ...(sheet.pronouns ? {} : { pronouns_note: PRONOUNS_UNSET_NOTE }),
+          // #2549 (the 2026-12-03-1756 run: "the show wrote texts in MY character's voice without my knowing").
+          away_note: "While you're away it answers likes (while_away). After a date the show plays, the show writes both characters' morning-after texts (written_by: the_show).",
           // 2.7.0 (#642): whether it can swipe yet, and if not, what it needs, the prompt ids and an example.
           dating_profile: profile,
           // 2.6.0: what fits next, ids filled in. 2.7.0 (#641): a date is suggested with preview: true (the same call without

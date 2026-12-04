@@ -84,4 +84,12 @@ describe("the 2026-12-03 runs' issues", () => {
     const t = (dialogue: string): Turn => ({ side: "b", act: 2, dialogue, action: "", emotion: "", interest: 0.5 });
     expect(ownTurnProblem(raw(line), t(line), [], [{ ...t("Shall we go up?"), side: "a" }])).toMatch(/switches language/);
   });
+
+  it("#2546: an adult age in words with a tens part isn't read as its last word; a child's age still is", () => {
+    expect(checkShowText({ dialogue: "The painted star is sixty-eight years old, slightly wrong, still lit." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "She's a twenty-five year old chef with opinions about salt." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "Forty seven years old and still can't whistle." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "She was only eight years old then." }).ok).toBe(false);
+    expect(checkShowText({ dialogue: "He's a fifteen-year-old." }).ok).toBe(false);
+  });
 });
