@@ -311,6 +311,48 @@ const sheetText = (x: SheetDraft): string => {
 const voiceOpener = (x: SheetDraft): string => /^\W*([a-z]{4,})/i.exec(x.voice ?? "")?.[1]?.toLowerCase() ?? "";
 const yearsIn = (x: SheetDraft): Set<string> => new Set(sheetText(x).match(/\b(?:1[89]\d\d|20[0-4]\d)\b/g) ?? []);
 const ageOf = (x: SheetDraft): string => /\b([2-9]\d)(?:[- ]year[- ]old\b|,)/.exec(x.bio ?? "")?.[1] ?? "";
+/** Words too plain to make a phrase or a dealbreaker someone's own. */
+const TWIN_STOP = new Set(
+  "a an and or but the of to in on at for with by from as is it its be was are i me my you your he his she her we our they their them this that so if not no do does just very".split(" "),
+);
+const twinWords = (text: string): string[] => text.toLowerCase().match(/[a-z']+/g) ?? [];
+/**
+ * #2554 (the 2026-12-03-1828 run: a lighthouse-lens restorer and a jukebox inspector both "rate things out of ten"): the
+ * three-word phrases a sheet's voice, bio, quirk and profile answers share with the other's, with at least two words
+ * that aren't plain ones ("out of ten", not "a lot of").
+ */
+function sharedPhrase(a: SheetDraft, b: SheetDraft): string | null {
+  const grams = (x: SheetDraft): Set<string> => {
+    const w = twinWords(sheetText(x));
+    const out = new Set<string>();
+    for (let i = 0; i + 2 < w.length; i++) {
+      const g = w.slice(i, i + 3);
+      if (g.filter((x) => !TWIN_STOP.has(x)).length >= 2) out.add(g.join(" "));
+    }
+    return out;
+  };
+  const theirs = grams(b);
+  return [...grams(a)].find((g) => theirs.has(g)) ?? null;
+}
+/** #2554: the same "at nineteen" (or "at 19") event: an age something happened at, in words or digits. */
+const AGE_WORDS = "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty";
+const ageEvents = (x: SheetDraft): Set<string> => {
+  const words: Record<string, string> = Object.fromEntries(AGE_WORDS.split(" ").map((w, i) => [w, String([13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60][i])]));
+  const found = sheetText(x).toLowerCase().match(new RegExp(`\\bat (?:age )?(?:${AGE_WORDS.split(" ").join("|")}|1[3-9]|[2-6]\\d)\\b`, "g")) ?? [];
+  return new Set(found.map((m) => { const n = m.split(" ").pop()!; return words[n] ?? n; }));
+};
+/**
+ * #2554: a near-identical dealbreaker ("skipping a song halfway", "skipping songs halfway through"): most of the shorter
+ * one's words, two or more, in the other. Named as a tell without its words: a dealbreaker stays private (guess_dealbreaker).
+ */
+function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
+  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) => new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && w.length >= 3).map(hookStem));
+  const x = words(a);
+  const y = words(b);
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared >= 2 && shared / Math.max(1, Math.min(x.size, y.size)) >= 0.75;
+}
+
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   const out: string[] = [];
   const phrase = sharedTraits(a, b).find((t) => t.includes(" "));
@@ -322,6 +364,12 @@ export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   if (year) out.push(`the year ${year}`);
   const age = ageOf(a);
   if (age && age === ageOf(b)) out.push(`age ${age}`);
+  const phrase3 = sharedPhrase(a, b);
+  if (phrase3) out.push(`"${phrase3}"`);
+  const theirAges = ageEvents(b);
+  const event = [...ageEvents(a)].find((e) => theirAges.has(e));
+  if (event) out.push(`something that happened at ${event}`);
+  if (sameDealbreaker(a, b)) out.push("a near-identical dealbreaker");
   return out;
 }
 
@@ -774,7 +822,8 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
 }
 
 /** `agent`: made over MCP (not the house cast); `made_at`: when it was made (2.6.0, for the recent-twin warning). */
-type Row = { id: string; name: string; bio: string; traits: string[]; want: string; voice: string | null; extras: CharacterExtras | null; recent: boolean; agent: boolean; made_at: string };
+/** `private_dealbreaker` (#2554): theirs, read only as an unnamed tell (profileTwinSignals), never into the terms a note names. */
+type Row = { id: string; name: string; bio: string; traits: string[]; want: string; voice: string | null; extras: CharacterExtras | null; recent: boolean; agent: boolean; made_at: string; private_dealbreaker?: string | null };
 
 /** Characters already on the show that read almost the same (or share the name). Excludes `excludeId` (the one being edited). */
 export async function findLookalikes(db: Db, sheet: SheetDraft, excludeId: string | null = null, limit = 3): Promise<Lookalike[]> {
@@ -795,7 +844,7 @@ async function lookalikesWithRecent(
     db.query<Row>(
       // Only characters anyone can see (data plan Tier 2): a twin note names the other character and the terms it
       // shares, so a private character or a deleted account's never takes part.
-      `select id, name, bio, traits, want, voice, extras, ${recentSql} and not is_house and visibility = 'public' as recent, ${extra} from characters
+      `select id, name, bio, traits, want, voice, extras, dealbreaker as private_dealbreaker, ${recentSql} and not is_house and visibility = 'public' as recent, ${extra} from characters
         where ($1::text is null or id <> $1) and visibility = 'public' and owner_id is distinct from $2
         order by is_house desc, created_at desc
         limit 500`,
@@ -803,7 +852,7 @@ async function lookalikesWithRecent(
     ),
     // 2.4.3: every public character made in the last RECENT_HOURS, by anyone (characters_created_idx), whatever the cap above left out.
     db.query<Row>(
-      `select id, name, bio, traits, want, voice, extras, true as recent, ${extra} from characters
+      `select id, name, bio, traits, want, voice, extras, dealbreaker as private_dealbreaker, true as recent, ${extra} from characters
         where ${recentSql} and not is_house and visibility = 'public' and owner_id is distinct from $2 and ($1::text is null or id <> $1)
         order by created_at desc
         limit ${RECENT_LIMIT}`,
@@ -814,8 +863,9 @@ async function lookalikesWithRecent(
   const rows = [...main.rows, ...fresh.rows.filter((r) => !seen.has(r.id))];
   const name = sheet.name?.trim().toLowerCase();
   const terms = conceptTerms(sheet);
-  // Other characters' private facts and their dealbreaker never take part: neither is on their card
-  // (guess_dealbreaker is a game), and the twin note names shared terms, so it mustn't reveal them.
+  // Other characters' private facts and their dealbreaker never take part in the terms: neither is on their card
+  // (guess_dealbreaker is a game), and the twin note names shared terms, so it mustn't reveal them. #2554: a dealbreaker
+  // nearly the same as this sheet's counts as one unnamed tell (private_dealbreaker, read by profileTwinSignals alone).
   for (const r of rows) r.extras = publicExtras(r.extras);
   const rowTerms = rows.map((r) => conceptTerms(r));
   const weight = termWeights([terms, ...rowTerms]);

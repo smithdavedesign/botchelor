@@ -2809,13 +2809,20 @@ async function secondDateWhere(db: Db, episodeId: string, opts: { named?: boolea
   const standIn = `there's no set for it yet, so it plays on a stand-in set named ${label}, and the request for a real one is logged`;
   const venue = { id: place, name, ...(stand ? { placeholder: true } : {}) };
   const agreed = row.setup?.agreed_plan ?? null;
-  if (agreed) {
-    return { venue, where_note: `They agreed on ${venuePhrase(place)} in their texts (${quote(agreed.texts.map((t) => t.text))})${stand ? `: ${standIn}` : `, so that's where it is: ${name}`}.` };
-  }
+  // #2551 (the 2026-12-03-1828 run: "They agreed on a museum after dark in their texts" over texts that agreed on a
+  // lighthouse): what they agreed is the agreed plan's own place, said beside where the date is, never the booked venue.
+  const agreedWhere = agreed ? `${agreed.from === "last_date" ? "on their last date" : "in their texts"} (${quote(agreed.texts.map((t) => t.text))})` : "";
   // #2373 (the 2026-11-30-0610 run: "plan_second_date replied both 'No place was agreed... so the show dealt Platform 4' and
   // 'Your place is kept'"): a place named in the call (or with the other side's yes) set the venue, so the show dealt nothing.
   if (opts.named) {
-    return { venue, where_note: `It's at the place named for it (place_note says how)${stand ? `: ${standIn}` : `: ${name}`}.` };
+    const over = agreed && agreed.place !== place ? ` Their plan had agreed on ${venuePhrase(agreed.place)} ${agreedWhere}; the place named wins.` : "";
+    return { venue, where_note: `It's at the place named for it (place_note says how)${stand ? `: ${standIn}` : `: ${name}`}.${over}` };
+  }
+  if (agreed && agreed.place === place) {
+    return { venue, where_note: `They agreed on ${venuePhrase(place)} ${agreedWhere}${stand ? `: ${standIn}` : `, so that's where it is: ${name}`}.` };
+  }
+  if (agreed) {
+    return { venue, where_note: `They agreed on ${venuePhrase(agreed.place)} ${agreedWhere}, but the date is at ${name}.` };
   }
   const plan = row.setup?.plan ?? [];
   if (plan.length) {
