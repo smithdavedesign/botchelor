@@ -214,8 +214,11 @@ export function namedPlace(text: string): string | null {
     // 2026-10-23 ("dusk under the footbridge" was planned and the date landed elsewhere): a compound that ends on a place
     // word is a place too (footbridge, boathouse, clocktower), as long as the place word is 4+ letters.
     const isPlace = (w: string) => PLACE_NOUNS.has(noun(w)) || [...PLACE_NOUNS].some((n) => n.length >= 4 && noun(w).length > n.length + 2 && noun(w).endsWith(n));
-    const end = words.findIndex((w, i) => i > 0 && isPlace(w));
+    let end = words.findIndex((w, i) => i > 0 && isPlace(w));
     if (end < 1 || (end < 2 && PLAIN_NOUNS.has(noun(words[end])))) continue;
+    // #2551 (the 2026-12-03-1828 run: a texted "lighthouse shop" read as the café): a place word right after it is the
+    // place's own head ("the lighthouse shop", "the lighthouse gallery"), not two places.
+    while (end + 1 < words.length && /^[\p{L}'’-]+$/u.test(words[end + 1]) && isPlace(words[end + 1])) end++;
     const label = words.slice(0, end + 1).join(" ").replace(/\s+/g, " ").trim();
     if (label.length > PLACE_LABEL_MAX || LINKISH.test(label) || notAVenue(label)) continue;
     if (!checkShowText({ label }).ok) continue;
@@ -368,7 +371,16 @@ export function placeRefusedWhy(say: string): string {
  * planned, and the date was dealt somewhere random), from the newest text that names one. Null when none does.
  */
 export function planPlace(plans: readonly { text: string; from: string; to: string }[]): PlaceId | null {
-  const library = venueFor(plans.map((p) => p.text).join(" "));
+  const joined = plans.map((p) => p.text).join(" ");
+  const library = venueFor(joined);
+  // #2551 (the 2026-12-03-1828 run: "the lighthouse gallery" read as the museum, a "lighthouse shop" as the café): a place
+  // they named whose words aren't one of the show's sets keeps its words when the set came only from a word inside that
+  // name ("gallery"), or only from a hint ("tea"), which a named place always outranks.
+  const hintOnly = library !== null && ![...SPECIFIC, ...KINDS].some(([re]) => re.test(joined));
+  for (const p of [...plans].reverse()) {
+    const named = library ? namedPlace(p.text) : null;
+    if (named && !stockPlace(named) && (hintOnly || venueFor(named) === library)) return `elsewhere@${named}`;
+  }
   if (library) return library;
   for (const p of [...plans].reverse()) {
     const place = placeFor(p.text, p.from, p.to);
