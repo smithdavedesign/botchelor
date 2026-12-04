@@ -44,6 +44,7 @@ describe("the core tools/list, trimmed (2.40.0, #1845)", () => {
     for (const t of lean.tools) expect(Object.keys(t.args)).not.toContain("agent_id");
     expect(lean.tools.find((t: Any) => t.name === "go_on_date").cost).toMatch(/^Cost: 1 date/);
     expect(lean.more_tools.how).toMatch(/with the notes this list leaves out.*lean: true/);
-    expect(JSON.stringify(lean.tools).length).toBeLessThan(16_000);
+    // #2608, #2667 (David 2026-12-04): show_texts and two direction arguments: 16,000 measured with them.
+    expect(JSON.stringify(lean.tools).length).toBeLessThan(16_100);
   });
 });

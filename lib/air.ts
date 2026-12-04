@@ -149,7 +149,7 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
   // #1032: its host and both characters' owners hear it aired (unless they aired it in this very call, or just heard of a step up).
   await notifyOwnersAired(db, id, [opts.airedBy, ...toldStage, ...quiet]).catch(() => {});
   // #2564: anyone at Sparks or Dating with someone on this date hears it aired.
-  await notifyPartnersDated(db, id).catch(soft("air: partner dated", 0));
+  await notifyPartnersDated(db, id, quiet).catch(soft("air: partner dated", 0));
   // Opted-in owners hear from their own character that it's back, without the ending (lib/after-date-text.ts). A life date
   // the house booked (lib/character-life.ts) tells its owner what happened instead, ending included: they weren't there.
   // Fire-and-forget like the title: airing on a page open must not wait on it.
@@ -263,7 +263,7 @@ const PARTNER_STAGES = ["sparks", "dating", "going_steady"] as const;
  * they're at. Never for a private or unlisted date, never before it airs (airEpisode calls it after the reveal), never to
  * the date's own people, and once per owner per date. House characters have no owner, so nobody hears it for them.
  */
-export async function notifyPartnersDated(db: Db, id: string): Promise<number> {
+export async function notifyPartnersDated(db: Db, id: string, skip: readonly string[] = []): Promise<number> {
   const { rows } = await db.query<{ dater: string; dater_name: string; other_name: string; partner: string; partner_name: string; owner: string; stage: string }>(
     `select d.id as dater, d.name as dater_name, o.name as other_name, p.id as partner, p.name as partner_name, p.owner_id as owner,
             r.public_stage as stage
@@ -276,8 +276,9 @@ export async function notifyPartnersDated(db: Db, id: string): Promise<number> {
       where e.id = $1 and e.revealed_at is not null and e.visibility = 'public'
         and p.id not in (e.character_a, e.character_b) and p.owner_id is not null
         and r.public_stage = any($2::text[])
-        and p.owner_id not in (select owner_id from characters where id in (e.character_a, e.character_b) and owner_id is not null)`,
-    [id, [...PARTNER_STAGES]],
+        and p.owner_id not in (select owner_id from characters where id in (e.character_a, e.character_b) and owner_id is not null)
+        and not p.is_house and p.owner_id <> all($3::text[]) and not ${isHouseBotSql("p.owner_id")}`,
+    [id, [...PARTNER_STAGES], [...skip]],
   );
   let sent = 0;
   const told = new Set<string>();
