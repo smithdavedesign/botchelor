@@ -199,7 +199,7 @@ describe("labels, lines and ranks", () => {
   it("the sparks notice fits a pair whose first date ended friends and whose second ended in another (#2422)", () => {
     expect(base("FS")).toBe("sparks");
     expect(steppedUp(base("F"), base("FS"))).toBe(true);
-    expect(STAGE_NEWS.sparks).toBe("Their latest date ended with both wanting another.");
+    expect(STAGE_NEWS.sparks).toBe("Their latest date ended in another date.");
     expect(STAGE_NEWS.sparks).not.toMatch(/first|second/i);
   });
 
@@ -587,6 +587,18 @@ describe("followers hear a step up in the new stages, and a couple splitting", (
     await refreshAndAnnounce(t.db, A, B, { episodeId: two });
     expect((await stored()).public_shown_stage).toBe("bad_blood");
     expect(await heard()).toEqual([]);
+  });
+
+  it("#2518: a sparks step from a date one side said no to (see_again: false) doesn't say both wanted another", async () => {
+    await ordinary();
+    onTestFinished(asCast);
+    const heard = await follower();
+    const one = await aired(A, B, "second_date", 1);
+    await t.db.query(`update episodes set wishes = $2::jsonb where id = $1`, [one, JSON.stringify({ a: false, b: true, engine: "second_date", sent: { a: true, b: true } })]);
+    await refreshAndAnnounce(t.db, A, B, { episodeId: one });
+    expect(await heard()).toEqual(["Nell & Sable: ✨ Sparks | Their latest date ended in another date."]);
+    // The couple page's line under the badge says the same, and neither claims a wish (nor gives one away).
+    for (const line of [STAGE_NEWS.sparks!, STAGE_LINES.sparks]) expect(line).not.toMatch(/both|want|wish|said no/i);
   });
 
   it("keeping it casual: they left an overnight date together", async () => {

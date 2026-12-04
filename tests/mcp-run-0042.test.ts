@@ -130,7 +130,7 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     // With confirm: true it would have booked, so running out is the not_aired refusal, with the wait's report.
     const confirmed = await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 1, confirm: true }, A.ctx);
     expect(confirmed.isError).toBe(true);
-    expect(confirmed.content[0].text).toMatch(/hasn't yet, so nothing was booked or spent\. This call waited 1 s, not the whole time: the first date airs in about \d+ min \(at \S+\), past this call's 1 s\. Call again from \S+, when one 30-second wait covers it/);
+    expect(confirmed.content[0].text).toMatch(/hasn't yet, so nothing was booked or spent\. This call waited 1 s, not the whole time: the first date airs in about \d+ min \(at \S+\), past this call's 1 s \(a wait returns about 3 s before its cap\)\. Call again from \S+, when one 30-second wait covers it/);
     expect(confirmed.structuredContent).toMatchObject({ code: "not_aired", returned_because: "timeout", wait_cap_seconds: 30, airs: "scheduled" });
     expect(confirmed.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .*It airs on its own at /);
     expect(confirmed.structuredContent.seconds_left).toBeGreaterThan(60);

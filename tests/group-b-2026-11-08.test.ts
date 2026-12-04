@@ -278,6 +278,11 @@ describe("the season pool", () => {
     expect(await poolStanding(t.db, userIdOf(staff))).toMatchObject({ points: 20, place: null, players: 3 });
     // The MCP's get_leaderboard reads the same score.
     expect(await seasonStanding(t.db, userIdOf(ben))).toEqual({ points: 35, place: 1, players: 3 });
+    // #2494: a player who scores after the board was counted is placed against it, not left at place null.
+    const dee = newUserCookie();
+    await t.db.query(`insert into dare_votes (day, user_id, pick, points, settled_at) values ($1, $2, 'pet-name', 10, now())`, [new Date().toISOString().slice(0, 10), userIdOf(dee)]);
+    expect(await poolStanding(t.db, userIdOf(dee))).toMatchObject({ points: 10, place: 3, players: 4 });
+    await t.db.query(`delete from dare_votes where user_id = $1`, [userIdOf(dee)]);
 
     // Running: the board stays hidden.
     expect(await poolBoard(t.db, season, userIdOf(ana))).toBeNull();

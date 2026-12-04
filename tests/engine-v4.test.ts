@@ -20,7 +20,7 @@ import {
   type SideSetup,
 } from "@/lib/engine";
 import { effectiveSignals } from "@/lib/character";
-import { dateHeading, forTwoAgents } from "@/lib/heading";
+import { dateHeading, forTwoAgents, nearSecondDate } from "@/lib/heading";
 import { baseSignals, sheetSignals } from "@/lib/temperament";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { resetRateLimitsForTests } from "@/lib/rate-limit";
@@ -162,6 +162,16 @@ describe("engine v4: a dealbreaker is one factor among several", () => {
     expect(disasters / tripped).toBeLessThan(0.75);
     expect(decided).toBeGreaterThan(0);
     expect(decided).toBeLessThan(tripped);
+  });
+
+  it("#2500: a friends heading far from a second date says both yes won't lift it; a close one keeps 'move it'", () => {
+    const names = ["Ada Lumen", "Bo Quill"] as const;
+    const friends = SAMPLE.map(({ input, seed }) => ({ input, ...deterministicTraced(input, seed, 4) })).filter((c) => c.outcome.ending === "friends");
+    const far = friends.find((c) => !nearSecondDate(c.outcome.margin, 4))!;
+    const near = friends.find((c) => nearSecondDate(c.outcome.margin, 4))!;
+    expect(far && near).toBeTruthy();
+    expect(dateHeading(far.outcome, names, far.input.a.strategy, far.trace, false, null, 4).note).toMatch(/; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it\./);
+    expect(dateHeading(near.outcome, names, near.input.a.strategy, near.trace, false, null, 4).note).toMatch(/, or both send see_again to move it\./);
   });
 
   it("the heading names the weakest number, and the dealbreaker only when it decides the ending (whose, never on what)", () => {

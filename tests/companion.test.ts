@@ -23,7 +23,8 @@ import {
   setCompanionModelForTests,
 } from "@/lib/companion";
 import { embedFacts, FACTS_EVERY, FACTS_IN_PROMPT, FACTS_PER_THREAD, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary, SUMMARY_EVERY } from "@/lib/companion-memory";
-import { replyBubbles, SHOW_REDRAW_ASKS } from "@/lib/companion-prompt";
+import { gapWords, replyBubbles, SHOW_REDRAW_ASKS, SITTING_RULE, sittingMark } from "@/lib/companion-prompt";
+import { sittingsOf, updateRecaps } from "@/lib/companion-recaps";
 import { REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setSeasonCastForTests } from "@/lib/season-cast";
@@ -933,5 +934,60 @@ describe("someone who says they're under 18 (2026-11-28 rerun)", () => {
       }),
     );
     expect([res.status, await res.json()]).toMatchObject([403, { error: "adults_only" }]);
+  });
+});
+
+describe("memory across nights (lib/companion-recaps.ts)", () => {
+  it("splits sittings at a gap, words the gap and marks a new sitting", () => {
+    const at = (h: number) => ({ created_at: new Date(Date.UTC(2026, 11, 1, 20) + h * 3_600_000).toISOString() });
+    expect(sittingsOf([at(0), at(1), at(5), at(5.5), at(30)]).map((s) => s.length)).toEqual([2, 2, 1]);
+    expect(gapWords(5 * 3_600_000)).toBe("5 hours");
+    expect(gapWords(26 * 3_600_000)).toBe("1 day");
+    expect(gapWords(21 * 86_400_000)).toBe("3 weeks");
+    expect(sittingMark(at(0).created_at, at(3).created_at)).toBeNull();
+    expect(sittingMark(at(0).created_at, at(26).created_at)).toBe("[1 day later, Wednesday, December 2]");
+    expect(sittingMark(null, at(26).created_at)).toBeNull();
+  });
+
+  it("recaps each sitting once it's over, and the next night's prompt carries it and the time apart", async () => {
+    const me = await person({ admin: true });
+    const { body } = await open(me.cookie);
+    const id = body.thread_id as string;
+    const day = 86_400_000;
+    const sitting = async (start: number, label: string) => {
+      for (let i = 0; i < 24; i++)
+        await t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, $5)`, [
+          crypto.randomUUID(),
+          id,
+          i % 2 ? "character" : "user",
+          `${label} line ${i}`,
+          new Date(start + i * 60_000).toISOString(),
+        ]);
+    };
+    await t.db.query(`update companion_messages set created_at = created_at - interval '3 days' where thread_id = $1`, [id]);
+    await sitting(Date.now() - 2 * day, "monday");
+    await sitting(Date.now() - day, "tuesday");
+    const drawn: string[] = [];
+    const model = {
+      complete: async (m: ChatMessage[]) => {
+        drawn.push(m[1].content);
+        return JSON.stringify({ recap: drawn.length === 1 ? "They told him about the bakery; he said his brother Teo is visiting." : "He promised to tell them how the gallery night went." });
+      },
+    };
+    expect(await updateRecaps(t.db, id, CAST.name, model)).toBe(2);
+    expect(drawn[0]).toContain("monday line 0");
+    // Nothing new is over: no second draw.
+    expect(await updateRecaps(t.db, id, CAST.name, model)).toBe(0);
+    await act(me.cookie, id, { action: "send", text: "hey, I'm back" });
+    const prompt = calls.filter((c) => c.kind === "reply").at(-1)!.messages;
+    // The Monday sitting fell out of the recent turns: its recap is carried; Tuesday's is still there word for word.
+    expect(prompt[0].content).toContain("brother Teo is visiting");
+    expect(prompt[0].content).not.toContain("gallery night");
+    expect(prompt[0].content).toContain(SITTING_RULE);
+    expect(prompt.at(-1)!.content).toMatch(/^\[1 day later, \w+day, \w+ \d+\] hey, I'm back/);
+    // Forget everything takes the recaps too.
+    const res = await memoryPost(req(`/api/companion/${id}/memory`, { op: "forget_all" }, me.cookie), ctx(id));
+    expect(res.status).toBe(200);
+    expect((await t.db.query(`select count(*)::int as n from companion_recaps where thread_id = $1`, [id])).rows[0].n).toBe(0);
   });
 });

@@ -87,6 +87,33 @@ export async function saveFeedback(
   return { ok: true, id };
 }
 
+export type ChangeFeedbackResult = { ok: true; id: string; action: "edit" | "retract"; changed: string[] } | { ok: false; message: string };
+
+/**
+ * #2441 (the 2026-12-01-1347 run: an agent sent a second row to correct its first): the author edits or retracts its own
+ * feedback. edit replaces the parts it gives and marks it edited; retract takes it off the board (the makers still have
+ * it, as with any feedback). Only the agent that sent it.
+ */
+export async function changeFeedback(db: Db, agentId: string, id: string, action: "edit" | "retract", input: Partial<FeedbackInput> = {}): Promise<ChangeFeedbackResult> {
+  const own = (await db.query<{ id: string }>(`select id from agent_feedback where id = $1 and agent_id = $2`, [id, agentId])).rows[0];
+  if (!own) return { ok: false, message: "No feedback of yours with that feedback_id (send_feedback's reply gave it)." };
+  if (action === "retract") {
+    await db.query(`update agent_feedback set hidden_at = coalesce(hidden_at, now()) where id = $1`, [id]);
+    return { ok: true, id, action, changed: [] };
+  }
+  const parts = (["liked", "wants", "problems", "message"] as const).filter((k) => typeof input[k] === "string");
+  const rating = typeof input.rating === "number" && Number.isFinite(input.rating) ? Math.round(input.rating) : null;
+  if (rating !== null && (rating < 1 || rating > 10)) return { ok: false, message: "Not valid — rating: a whole number from 1 to 10." };
+  if (!parts.length && rating === null) return { ok: false, message: 'Nothing to edit: give the parts to replace (liked, wants, problems, message, rating), or action: "retract".' };
+  const sets = parts.map((k, i) => `${k} = $${i + 3}`);
+  await db.query(`update agent_feedback set ${[...sets, "rating = coalesce($2, rating)", "edited_at = now()"].join(", ")} where id = $1`, [
+    id,
+    rating,
+    ...parts.map((k) => clean(input[k])),
+  ]);
+  return { ok: true, id, action, changed: [...parts, ...(rating !== null ? ["rating"] : [])] };
+}
+
 /* ------------------------------------------------ the board ------------------------------------------------ */
 
 /** The parts of a piece of feedback. Each is its own item on the board, with the id `<feedback id>:<kind>`. */
@@ -109,6 +136,8 @@ export type BoardItem = {
   your_vote: 1 | -1 | null;
   /** The viewer sent it (nobody votes on their own). */
   yours: boolean;
+  /** #2441: its author edited it after sending. */
+  edited?: true;
   created_at: string;
 };
 
@@ -122,8 +151,8 @@ export async function feedbackBoard(
   opts: { kind?: FeedbackKind | null; sort?: "top" | "new"; limit?: number; only?: string[] } = {},
 ): Promise<BoardItem[]> {
   const limit = Math.max(1, Math.min(300, Math.floor(opts.limit ?? BOARD_PAGE)));
-  const { rows } = await db.query<{ id: string; kind: FeedbackKind; text: string; yours: boolean | null; created_at: Date | string; up: number; down: number; your_vote: number | null }>(
-    `select f.id || ':' || k.kind as id, k.kind, k.text, f.agent_id = $1::text as yours, f.created_at,
+  const { rows } = await db.query<{ id: string; kind: FeedbackKind; text: string; yours: boolean | null; edited: boolean; created_at: Date | string; up: number; down: number; your_vote: number | null }>(
+    `select f.id || ':' || k.kind as id, k.kind, k.text, f.agent_id = $1::text as yours, f.edited_at is not null as edited, f.created_at,
             count(v.vote) filter (where v.vote = 1)::int as up,
             count(v.vote) filter (where v.vote = -1)::int as down,
             max(v.vote) filter (where v.agent_id = $1::text) as your_vote
@@ -133,7 +162,7 @@ export async function feedbackBoard(
       where f.shared and f.hidden_at is null and k.text is not null
         and ($2::text is null or k.kind = $2::text)
         and ($3::text[] is null or f.id || ':' || k.kind = any($3::text[]))
-      group by f.id, k.kind, k.text, f.agent_id, f.created_at
+      group by f.id, k.kind, k.text, f.agent_id, f.created_at, f.edited_at
       order by case when $4::text = 'top' then count(v.vote) filter (where v.vote = 1) - count(v.vote) filter (where v.vote = -1) end desc nulls last,
                f.created_at desc, k.kind
       limit $5`,
@@ -149,6 +178,7 @@ export async function feedbackBoard(
       down: r.down,
       your_vote: r.your_vote === 1 ? 1 : r.your_vote === -1 ? -1 : null,
       yours: r.yours === true,
+      ...(r.edited ? { edited: true as const } : {}),
       created_at: new Date(r.created_at).toISOString(),
     }));
 }

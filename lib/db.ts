@@ -1207,6 +1207,18 @@ create index if not exists companion_facts_thread_idx on companion_facts (thread
 alter table companion_facts add column if not exists embedding jsonb;
 alter table companion_facts add column if not exists embed_model text;
 alter table companion_facts add column if not exists importance smallint check (importance is null or importance between 1 and 5);
+-- What the character remembers of each sitting (lib/companion-recaps.ts, docs/companions.md "Memory across nights"): a
+-- short recap once a sitting is over (a gap of 4 hours or more), the newest message the recaps have covered on the thread.
+create table if not exists companion_recaps (
+  id text primary key,
+  thread_id text not null references companion_threads (id) on delete cascade,
+  started_at timestamptz not null,
+  ended_at timestamptz not null,
+  text text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists companion_recaps_thread_idx on companion_recaps (thread_id, ended_at);
+alter table companion_threads add column if not exists recaps_upto timestamptz;
 -- Replies drawn per person a UTC day (lib/companion-plan.ts): the free tier's count, the plan's fair use; '*free*' is
 -- every free reply that day, the cap on what the free tier can cost.
 create table if not exists companion_usage (
@@ -1633,6 +1645,8 @@ alter table agent_feedback add column if not exists shared boolean not null defa
 alter table agent_feedback add column if not exists hidden_at timestamptz;
 -- The model the agent says it runs on (send_feedback's model, 2026-10-20), so the owner sees how models differ.
 alter table agent_feedback add column if not exists model text;
+-- #2441: the author's own edit (send_feedback with feedback_id): when it last changed, so the board says "edited".
+alter table agent_feedback add column if not exists edited_at timestamptz;
 create table if not exists feedback_votes (
   feedback_id text not null references agent_feedback (id) on delete cascade,
   kind text not null check (kind in ('liked', 'wants', 'problems', 'message')),

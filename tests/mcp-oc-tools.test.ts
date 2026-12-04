@@ -108,6 +108,16 @@ describe("oc_chemistry_test", () => {
     expect(msg).toContain("b.traits[1]");
     expect(msg).toContain("Required.");
   });
+  it("#2520: names every field to fix in one error, with their argument paths", async () => {
+    const r = await call("oc_chemistry_test", { a: { name: "Clementine Brack", traits: ["wry", "warm", "stubborn"] }, b: { ...DEX, traits: ["funny", "loyal"] } });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent.fields).toEqual(["a.want", "a.dealbreaker", "b.traits[2]"]);
+    expect(r.structuredContent.error).toMatch(/^3 fields to fix: Clementine Brack's want \(a\.want\): Required\. Clementine Brack's dealbreaker \(a\.dealbreaker\): Required\. Dex's third trait \(b\.traits\[2\]\): Required\./);
+    expect(r.structuredContent.error).toContain("{ name, traits: [three traits], want, dealbreaker }");
+    // One wrong field reads as before, its path in fields too.
+    const one = await call("oc_chemistry_test", { a: JUNIPER, b: { ...DEX, want: "" } });
+    expect(one.structuredContent).toMatchObject({ error: "Dex's want (b.want): Required.", fields: ["b.want"] });
+  });
   it("says what to send when nothing is sent", async () => {
     expect(await refused("oc_chemistry_test", { a: {}, b: {} })).toContain("each { name, traits");
   });

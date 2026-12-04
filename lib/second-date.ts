@@ -19,6 +19,8 @@ import { loadRelationship, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
 import { DELETED_OWNER, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
+import { planPlace } from "./places";
+import { venueName } from "./venues";
 
 type DateRow = {
   id: string;
@@ -127,8 +129,13 @@ export type SecondDateState = {
   plan_source: PlanSource | null;
   /** Which date the next one would be for the couple (2 after a first date, 3 after a second...). */
   next_date_number: number;
-  /** Booking it costs this owner no date: their free second date this season (FREE_WEEKLY_SECOND_DATE, lib/allowance.ts). */
+  /** Booking it would cost this owner no date (once it can be booked): their free second date (FREE_WEEKLY_SECOND_DATE, lib/allowance.ts). */
   free: boolean;
+  /**
+   * #2493: where their texts' plan would put it, said before booking: the set it names, or why the show deals another
+   * (no set matched, or it's where their last date was). Absent with no plan.
+   */
+  plan_place_note?: string;
 };
 
 /** The second-date state of a date, as one of its owners sees it. */
@@ -181,8 +188,11 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
     partner_name: d[`${theirs}_name`],
     plan: plans.map((p) => p.text),
     plan_source: plans[0]?.source ?? null,
+    ...planPlaceNote(rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name),
     next_date_number: d.next_number,
-    free: reason === null && (await secondDateFreeNow(db, userId).catch(() => false)),
+    // #2439: whether booking it would cost no date, said even while something else stops it (the other yes, the airing),
+    // so it agrees with the preview's cost line, which names the free second date by the same check.
+    free: await secondDateFreeNow(db, userId).catch(() => false),
   };
 }
 
@@ -321,4 +331,23 @@ export async function checkSecondDate(
     if (!yes) return no(409, "needs_their_yes", `${d[`${theirs}_name`]}'s creator hasn't said yes to a second date yet.`);
   }
   return { ok: true, followupOf: episodeId, visibility: stricter(requested ?? d.visibility, d.visibility), dateNumber: d.next_number };
+}
+
+/** #2493: where the plan from their texts would put the next date (the same rule as the booking, lib/simulation.ts). */
+function planPlaceNote(
+  rel: { plans?: { episode_id?: string; text: string; by: "lo" | "hi" }[]; history?: { venue?: string | null }[] } | null,
+  episodeId: string,
+  aId: string,
+  aName: string,
+  bId: string,
+  bName: string,
+): { plan_place_note?: string } {
+  const plans = (rel?.plans ?? []).filter((p) => p.episode_id === episodeId);
+  if (!plans.length) return {};
+  const [lo, hi] = aId < bId ? [aName, bName] : [bName, aName];
+  const planned = planPlace(plans.map((p) => ({ text: p.text, from: p.by === "lo" ? lo : hi, to: p.by === "lo" ? hi : lo })));
+  const last = (rel?.history ?? []).slice(-1)[0]?.venue;
+  if (!planned) return { plan_place_note: "No place in their texts' plan matched a set the show has, so the show deals one (never where their last two dates were). Pass place to choose it." };
+  if (planned === last) return { plan_place_note: `Their plan names ${venueName(planned)}, where their last date was, so the show deals somewhere new unless you pass place.` };
+  return { plan_place_note: `Their texts' plan puts it at ${venueName(planned)}.` };
 }

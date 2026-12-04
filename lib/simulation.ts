@@ -391,7 +391,8 @@ export function assembleDate(p: DateParts): BuiltDate {
     game_budget_a: req.gameBudget,
     game_budget_b: DEFAULT_GAME_BUDGET,
     producer: p.producerPick ?? pickProducer(seedFrom(seed, "producer")),
-    venue: p.venueOverride ?? plannedVenue ?? pickVenueFrom(seedFrom(seed, "venue"), p.venuePool, p.avoidVenues ?? []),
+    // #2493: a dealt venue is never their last two dates' either (avoid_venues covers each one's recent dates, not always the pair's).
+    venue: p.venueOverride ?? plannedVenue ?? pickVenueFrom(seedFrom(seed, "venue"), p.venuePool, [...(p.avoidVenues ?? []), ...recentVenues.filter((v): v is PlaceId => Boolean(v))]),
     ...(p.avoidVenues?.length ? { avoid_venues: p.avoidVenues } : {}),
     // They carried an After Dark memory into this date (lib/adult/memory.ts): its page shows 🌙 to whoever After Dark is open to.
     ...(p.afterDark?.a || p.afterDark?.b ? { after_dark: true } : {}),
@@ -625,7 +626,12 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
     said = (row?.transcript ?? []).map((t) => ({ who: ((t.side === "a") === (row!.character_a === lo) ? "lo" : "hi") as End, text: t.dialogue }));
   }
   const conversation = [...said, ...since];
-  return agreedPlan(conversation, names, conversation.length);
+  const plan = agreedPlan(conversation, names, conversation.length);
+  if (!plan) return null;
+  // #2508 (the 2026-12-02-0810 run: "Where the two agreed in their texts: A corner café", but nothing was agreed by text):
+  // whether the lines that set it were their texts, or their last date's own lines.
+  const texts = new Set(since.map((t) => t.text.slice(0, 200)));
+  return { ...plan, from: plan.texts.every((t) => texts.has(t.text)) ? "their_texts" : "last_date" };
 }
 
 /**
@@ -731,6 +737,8 @@ export type SlidingDoorsResult = {
   what_changed: string;
   base: { ending: Ending; box_score: BoxScore; why?: string };
   alternate: { ending: Ending; box_score: BoxScore; why?: string };
+  /** #2497: that the alternate is a what-if and the date's own ending stays. */
+  note: string;
 };
 
 /** What each change does, said plainly (varySetup). */
@@ -848,6 +856,7 @@ async function replayDoors(db: Db, row: DoorRow, change: SlidingDoorChange): Pro
     what_changed: `${shortName(row.a_name)}'s side was ${CHANGE_SAYS[change]}; ${shortName(row.b_name)}'s stayed as it was. ${CHANGE_HOW[change]}`,
     base: { ending: row.ending, box_score: row.box_score, ...(baseWhy ? { why: baseWhy } : {}) },
     alternate: { ending: alt.ending, box_score: alt.variables, ...(altWhy ? { why: altWhy } : {}) },
+    note: `A what-if only: the date's real ending stays ${row.ending.replace("_", " ")} (set at booking, and nothing after changes it). The alternate shows what other numbers would have given; it isn't a lever.`,
   };
   const replay = deterministicEngine.decide(build(setup), seed, version);
   const record: DoorsRecord = {

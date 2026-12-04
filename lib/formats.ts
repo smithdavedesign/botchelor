@@ -113,13 +113,16 @@ export function formatNote(id: FormatId | null | undefined, ctx: FormatContext =
  * prompt that frames a whole date takes it (the plan, the conversation, the recap, the morning after, the reflections).
  */
 export function formatContextOf(built: {
-  setup: { chaperone?: string; ex?: string; roleplay?: RoleplayTerms };
+  setup: { chaperone?: string; ex?: string; roleplay?: RoleplayTerms; date_number?: number | null };
   characters: readonly { id: string; name: string; knownBefore?: string }[];
 }): FormatContext {
   const roleplay = roleplayNote(built.setup.roleplay, built.characters);
   // A pair who knew each other before the show (lib/character-links.ts) isn't two strangers, even on their first date here.
   const knew = built.characters.some((c) => c.knownBefore);
-  return { chaperone: built.setup.chaperone, ex: built.setup.ex, ...(roleplay ? { roleplay } : {}), ...(knew ? { knewBefore: true } : {}) };
+  // #2502 (the 2026-12-02-0740 run: a third own date's recap called them "two strangers"): a couple's second date or later
+  // (setup.date_number, which counts their unaired dates too) is a pair meeting again.
+  const met = typeof built.setup.date_number === "number" && built.setup.date_number > 1;
+  return { chaperone: built.setup.chaperone, ex: built.setup.ex, ...(roleplay ? { roleplay } : {}), ...(knew ? { knewBefore: true } : {}), ...(met ? { metBefore: true } : {}) };
 }
 
 export const DEFAULT_FORMAT: FormatId = "classic";

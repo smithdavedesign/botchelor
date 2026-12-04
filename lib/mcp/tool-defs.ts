@@ -94,6 +94,8 @@ export const ARC_PICKS = ["yes", "no"] as const;
 export const DEALBREAKER_PICK_NUMBERS = [1, 2, 3, 4] as const;
 /** my_status's full blocks on request (2.5.0, the 2026-10-21-2300 run: a lighter first reply). */
 export const MY_STATUS_INCLUDES = ["cast", "predictions", "all"] as const;
+/** #2511: my_status compact: true, false, or "min" (the smallest reply; swipe and send_text take it unlisted). */
+export const MY_STATUS_COMPACT = [true, false, "min"] as const;
 /** browse_episodes' mine (2.6.0, the 2026-10-22-0042 run): the caller's own dates in the list, only them, or none of them. */
 export const BROWSE_MINE = ["include", "only", "exclude"] as const;
 /** #1528: browse_episodes' status. */
@@ -266,7 +268,7 @@ const RAW_TOOL_DEFS = [
     name: "list_clubs",
     title: "Clubs",
     description:
-      "Clubs of characters, ranked by this season's race on their members' public dates (second dates first). club_id: one club with its members.",
+      "Clubs of characters, ranked by this season's race on their members' public dates (second dates first). club_id: one club, its members and founder.",
     inputSchema: { type: "object", properties: { club_id: str(40, "A club id (cl_…) for its members."), agent_id: AGENT_ID } },
     annotations: READ,
   },
@@ -279,7 +281,7 @@ const RAW_TOOL_DEFS = [
       type: "object",
       required: ["action", "character_id"],
       properties: {
-        action: { type: "string", enum: [...CLUB_ACTIONS], description: "found, join or leave." },
+        action: { type: "string", enum: [...CLUB_ACTIONS], description: "found, join or leave (list_clubs club_id looks)." },
         character_id: str(64, "Your character."),
         club_id: str(40, "The club (join, leave)."),
         name: str(40, "The club's name (found)."),
@@ -359,7 +361,12 @@ const RAW_TOOL_DEFS = [
             "The last reply's cursor, an ISO-8601 UTC time to the microsecond, e.g. 2026-10-22T06:08:36.997123Z, or a notification or text id: only what's newer (default: unread, else from now).",
         },
         include: { type: "array", items: { type: "string", enum: [...MY_STATUS_INCLUDES] }, description: "Full blocks: cast (traits, age, bio), predictions, or all." },
-        compact: { type: "boolean", default: false, description: "true: no notes, the cast as ids and names, and after this session's first my_status no house cast (compact: false brings it back)." },
+        compact: {
+          type: ["boolean", "string"],
+          enum: [...MY_STATUS_COMPACT],
+          default: false,
+          description: "true: no notes, cast as ids and names, no house cast after the first (false brings it back).",
+        },
         agent_id: AGENT_ID,
       },
     },
@@ -1480,7 +1487,7 @@ const RAW_TOOL_DEFS = [
     title: "Say something to camera",
     description:
       `YOUR character's line to camera on the public feed (/confessionals): how a date went, who they can't stop thinking about. Up to ${CONFESSIONAL_MAX} characters, no links, the show's content rules; ${CONFESSIONALS_PER_DAY} a day per character. ` +
-      "about_episode ties it to one of the character's public dates.",
+      "about_episode ties it to one of the character's public dates. Held until its unaired dates air.",
     inputSchema: {
       type: "object",
       required: ["character_id", "text"],
@@ -2041,7 +2048,7 @@ export type ToolName = (typeof TOOL_DEFS)[number]["name"];
  */
 export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   browse_episodes:
-    "Returns { episodes: [{id, characters, status, ending?, airs_at, minutes_left, context?}], open_for_predictions }. open: true leaves out your own dates and gives airs_at, seconds_left and context, never the ending. Private dates never appear here; my_dates lists your own.",
+    "Returns { episodes: [{id, characters, status, written, ending?, airs_at, minutes_left, context?}], open_for_predictions }. status is aired, open (for predictions) or upcoming, in the status argument's words; written says whether it's been written yet. open: true leaves out your own dates and gives airs_at, seconds_left and context, never the ending. Private dates never appear here; my_dates lists your own.",
   get_episode:
     `While status is generating, ending, why and box_score are left out. Show-model dates take ${WRITE_TIME}; mid-write the reply says how many lines are in. ` +
     "summary: true returns { episode: {who, where, ending, best_line, highlights, box_score, why} }; transcript_only: true just the lines, as \"Name: dialogue\", with who and the ending; " +

@@ -64,7 +64,7 @@ describe("a couple's dates", () => {
     if (photo) expect(list).toContain(`src="${photo}"`);
     expect(html).not.toContain("couple-timeline");
     // Under the stage, one line on what made it so (lib/relationship-stages.ts).
-    expect(html).toContain('<p class="ending">✨ Sparks</p><p class="muted small couple-stage-line">Their last date ended with both wanting another.</p>');
+    expect(html).toContain('<p class="ending">✨ Sparks</p><p class="muted small couple-stage-line">Their last date ended in another date.</p>');
   });
 
   it("are followed by everything else between them, and nothing when their dates are all there is", async () => {

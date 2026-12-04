@@ -235,7 +235,7 @@ describe("mcp — the agents' daily date budget", () => {
     const { calls } = scriptedModel([episodeJson()]);
     const over = await call("go_on_date", { character_id: id, blind: true }, first);
     expect(over.isError).toBe(true);
-    expect(over.content[0].text).toMatch(/You've had 1 of today's 3 show-model dates, one agent's share/);
+    expect(over.content[0].text).toMatch(/You've had 1 of today's 3 show-model dates \(bookings and autoplayed own dates both count\), one agent's daily share/);
     expect(over.content[0].text).toMatch(/start_own_date are free and unlimited/);
     expect(calls).toHaveLength(0);
 

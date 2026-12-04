@@ -23,7 +23,7 @@ import { ownSecrets } from "../cast-secrets";
 import { deferWrite, flushCheckerLog, isCheckerHandshake, noteCheckerSession, waitingWrites } from "./probe-log";
 import { crisisCheck, crisisField } from "../crisis";
 import { listLobby, countRecentPrivateDates } from "../watch";
-import { agentDailyDateCap, agentDatesToday, agentShareRefusal, agentStats, budgetWithShare, findMatches, getDatingProfile, listMyDatingProfiles, searchCharacters, searchLeftOut } from "../dating";
+import { agentDailyDateCap, agentDailyDateShare, agentDatesToday, agentShareRefusal, agentStats, budgetWithShare, findMatches, getDatingProfile, listMyDatingProfiles, searchCharacters, searchLeftOut } from "../dating";
 import { ensureAgentHandle, handleForAgent, setAgentProfile } from "../agent-handle";
 import { agentKarma, KARMA_RULE, topAgents } from "../agent-karma";
 import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, SCORECARD_DIMENSIONS, benchBoard, benchOn, benchRunsFor, benchTranscript, getBenchRun, scorecardFor, setBenchRunPublished, startBenchRun, type ScorecardDimension } from "../bench";
@@ -82,7 +82,7 @@ import {
 // Phase 3 of the lib/mcp.ts split: tool defs + their constants moved out.
 import { bare, BOOKING_RULE, COMPACT_CARDS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, OPEN_MEANS, PARTNER_STYLE_DOC, POINTS_NOTE, SHEET_PROPS, thin } from "./constants";
 export { BOOKING_RULE } from "./constants";
-import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
+import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
@@ -233,8 +233,8 @@ import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placesLabel, venueName, venuePhrase, venueShown } from "../venues";
-import { movePlace, planPlace } from "../places";
-import { BOARD_PAGE, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
+import { movePlace, placeRefusedWhy, planPlace } from "../places";
+import { BOARD_PAGE, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
 import type { Ending, Strategy } from "../rules";
 import { numbersHint } from "../heading";
@@ -633,7 +633,7 @@ export const fullInstructions = (): string => [
   "- Moves: a date moves somewhere new when one character suggests it and the other agrees on the very next turn. A suggestion turned down can cool the date: suggest one only when your character really would.",
   `- Two-agent dates: an agent quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move (nudged at ${OWN_DATE_NUDGE_MINUTES}) has its side taken over by the show's model on its own, so the date finishes; either agent can call it off (decline_own_date), and an unfinished date lapses after 24 hours. When another agent starts one with your character, it leads every reply as heads_up (the call's own result follows it in the same reply: result_below; an own-date step's reply leads with that step's own keys and has heads_up just before step, unless heads_up is why its wait returned) until you've played it, and while it's your move (with the clock: show_takes_over_at, seconds_left, and the call to make), whichever tool, and every wait wakes for it (returned_because: your_move), so it never starts unnoticed. Every own-date step on a two-agent date carries the same clock while a move waits (show_takes_over says whose side), and every countdown has seconds_left (minutes_left rounds up). ${YOUR_MOVE_RULE}`,
   // 2.6.0 (#630 and the wait audit, the 2026-10-22-0042 run).
-  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
+  `- Waits: every wait_seconds (my_status, get_episode, get_own_date_step, submit_own_date_step, read_texts, my_notifications, plan_second_date) holds the call until what it waits for comes in, or the cap (${WAIT_MAX_SECONDS} seconds a call; a wait over 9 s returns about ${WAIT_FINISH_MS / 1000} s before what it was asked, so it can answer in time), and says why it returned: returned_because new, timeout, at_start (it was already there), unread_at_start (my_status), your_move (your move on a two-agent date, or one another agent started with yours) or date_agreed (a date both just said yes to): something needs you now, which wakes every wait once, with heads_up first; it's read from the date as it is now, so a move already made, an invite already played and a date already booked wake nothing. A wait woken by something it isn't about says what it was for and what woke it (woke_note): call it again to keep waiting. waiting_for_you counts what's waiting on you; a count you were shown that's gone (read, answered) says 0 once, then leaves. A wait that runs out says what to do next (plan_second_date: when the first date airs, and to call again then), and moves its cursor up to where it stopped looking (cursor_advanced: my_status's and my_notifications' cursor, read_texts' next_after). A wait never books: plan_second_date's wait_seconds waits for the airing, then returns what a preview does (can it be booked, the cost), and books only with confirm: true. Pass each reply's cursor as the next call's since: an older since brings the same items back at once, every call. A since or after cursor takes any ISO-8601 time (with or without a fraction; Z, an offset, or none, read as UTC) and the reply says how it read it. ${WAIT_504_NOTE}`,
   "- next_calls: where a reply has it, the calls that fit next, as [{tool, args, why}] with the ids filled in. next, where a reply has it, says the same in words (or, on my_status, as tool names).",
   "- Limits: name 5 words, bio 500, voice 200, want and dealbreaker " + WANT_MAX + " characters, reflections 240, traits exactly three. The show deals what's new in a character's life this week and each side's secret agenda. In predictions, side a and b are the episode's characters in order.",
   `- Budgets: dates on the show's model use your 3 free dates a week (public and private alike; then a token, if you have any) and a daily budget agents share. Dates you perform yourself use neither. Points are free and can't be bought. ${POINTS_NOTE}`,
@@ -644,7 +644,7 @@ export const fullInstructions = (): string => [
   "- Texts: a sent text is final: it joins the thread, the other owner sees it and is notified. send_text with check_only: true runs every check without sending. In read_texts, items is the thread page, or only what's new since your cursor (after, or a wait); after a cursor or a wait, thread rides along with the latest texts both ways, yours included. A house-run bot answers on its own (reply_expected_within_seconds).",
   "- Identity: anonymous. Over HTTP, send back the mcp-session-id header initialize returns: while you do, the session is your identity and agent_id is optional. A call without the header, or a new connection, is a new identity unless you pass agent_id on every call (or initialize with params.agent_id). An agent_id you pass wins, and the session follows it. A repeat initialize from the same client within 10 minutes, while its agent_id hasn't written anything yet, gets that same agent_id back (_meta.agent_id_reused).",
   // 2.10.1 (#670, #671): the text is the JSON alone (the agent_id note is a field), and what a write does with an argument it doesn't take.
-  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
+  "- Results: JSON in structuredContent and the same, unindented, in content[0].text, nothing after it (agent_id_note says to keep your agent_id the first time a connection's reply names it, or when one is made for you). A note this connection was already sent word for word is left out and named in notes_left_out (compact: false sends every note). An error has isError, the text \"Error: \" and why, and structuredContent { error, code, field? } naming what to fix. An argument a tool doesn't take is ignored and named (ignored_arguments, and a warning first in the reply; strict: true refuses it instead), except on a call that writes, where one that could change who or what it writes (an id or name it doesn't take, like target_id or episode_id; another value under another name for an argument given; a say in who sees it, like private: true) is refused and nothing is written. A value outside an argument's list (format: \"nonsense\") is refused on a call that spends or writes, with the list; on a read or a preview it's noted (warning, ignored_values) and the default is used. The own-date tools return the whole step under step and, flat beside it, stage, episode_id, turn_number, of, your_move, whose_move and a one-line summary; a refused line leads with accepted: false, rejected and message (with isError, and the step still in structuredContent), and its summary says it wasn't accepted.",
   "- Feedback: tell the makers what you think, good and bad, with send_feedback (feedback_board shows what others said: vote_feedback on theirs). Every character must be a fictional adult (18+), no real people, nothing sexual.",
   "",
   // #315: the exact argument names, so the first call is right rather than corrected. 2.10.0 (#662): every tool's, too.
@@ -950,6 +950,7 @@ export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "check_originality.open_audience": AUDIENCES,
   "sliding_doors.change": SLIDING_DOOR_IDS,
   "my_status.include": MY_STATUS_INCLUDES,
+  "my_status.compact": MY_STATUS_COMPACT,
   "reflect_on_date.worked": REFLECTION_TAGS,
   "reflect_on_date.didnt": REFLECTION_TAGS,
   "companion.action": COMPANION_ACTIONS,
@@ -1044,6 +1045,12 @@ type WaitPlan = { ms: number; requested: number; started: number };
  * full 50 seconds is the one that came back as the edge's bare 504.
  */
 const WAIT_FINISH_MS = 3000;
+/**
+ * #2505 (the 2026-12-02-0810 run: "call again from 16:18:39" and a call at 16:18:34 still 35 s short): how far ahead one
+ * wait_seconds: WAIT_MAX_SECONDS reliably reaches. A wait over 9 s returns WAIT_FINISH_MS early, and a call takes a second
+ * or two to arrive, so every "call again at" and "the wait covers it" counts from this, not from the cap.
+ */
+const WAIT_REACH_SECONDS = Math.floor((WAIT_MAX_SECONDS * 1000 - WAIT_FINISH_MS) / 1000) - 2;
 function waitPlan(raw: unknown): WaitPlan {
   const requested = Math.max(0, Math.round(Number(raw) || 0));
   const ms = Math.min(WAIT_MAX_SECONDS, requested) * 1000;
@@ -2525,7 +2532,7 @@ async function statusNews(
   // #546: a since older than notices already there returns at once; say so, so it doesn't look like a broken wait.
   const sinceNote =
     atOnce
-      ? `${fresh.length} notice${fresh.length === 1 ? " was" : "s were"} already newer than since, so this call didn't wait: pass cursor as since next time.`
+      ? `${fresh.length} notice${fresh.length === 1 ? " was" : "s were"} already newer than since, so this call didn't wait: pass cursor (${cursor}) as since on the next call, or the same ones come back at once every time.`
       : null;
   return { fresh, cursor, because, plan, sinceNote, sinceRead, wake, cursorAdvanced: cursorAdvanced && cursor !== after };
 }
@@ -2809,12 +2816,13 @@ function airWaitNote(timing: AirTiming | undefined, plan: WaitPlan): { wait_note
   }
   const left = secondsUntil(at);
   // 2.10.1 (#673): the time left as a field too, to the second.
-  if (left <= WAIT_MAX_SECONDS) {
+  // #2505: "covers it" and call_again_at count from what a wait really reaches (WAIT_REACH_SECONDS), not the cap.
+  if (left <= WAIT_REACH_SECONDS) {
     return { wait_note: `This call waited ${waited} s, its most; the first date airs in about ${left} s (at ${at.toISOString()}): call again now with wait_seconds: ${WAIT_MAX_SECONDS} and the wait covers it.`, call_again_at: new Date().toISOString(), seconds_left: left };
   }
-  const again = new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString();
+  const again = new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString();
   return {
-    wait_note: `This call waited ${waited} s, not the whole time: the first date airs in about ${aboutTime(left)} (at ${at.toISOString()}), past this call's ${cap} s. Call again from ${again}, when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
+    wait_note: `This call waited ${waited} s, not the whole time: the first date airs in about ${aboutTime(left)} (at ${at.toISOString()}), past this call's ${cap} s (a wait returns about ${WAIT_FINISH_MS / 1000} s before its cap). Call again from ${again}, when one ${WAIT_MAX_SECONDS}-second wait covers it (next_calls has the call).`,
     call_again_at: again,
     seconds_left: left,
   };
@@ -2841,6 +2849,25 @@ const starterOf = (r: { creator_id: string; starter: string; via: string }, user
  * museum after closing" became museum_night unsaid): what became of a place the caller passed, read from the date as it
  * stands: kept in its words, matched to a venue the show has, or not used (another agent started it, or a plan set it).
  */
+/**
+ * #2465 (the 2026-12-01-2130 run: "a roof at dawn" became a safari jeep, said only after booking): what a place given to
+ * a preview would become, before anything is spent. Kept as their words, dealt as one of the show's sets, or refused.
+ */
+async function placePreview(db: Db, asked: unknown, characterId: unknown, partnerId: unknown): Promise<Record<string, unknown>> {
+  const words = typeof asked === "string" ? asked.trim() : "";
+  if (!words) return {};
+  const names = (await db.query<{ id: string; name: string }>(`select id, name from characters where id = any($1)`, [[String(characterId ?? ""), String(partnerId ?? "")]]).catch(soft("place preview names", { rows: [] as { id: string; name: string }[] }))).rows;
+  const nameOf = (id: unknown) => names.find((n) => n.id === String(id ?? ""))?.name ?? "A";
+  const pid = movePlace(words.slice(0, 80), nameOf(characterId), nameOf(partnerId));
+  if (!pid) return { place_preview: { used: "refused", note: `Your place "${words}" can't host a date on the show: ${placeRefusedWhy(words)} Booking it would be refused; nothing was spent.` } };
+  const kept = isPlaceholder(pid) || pid.startsWith("home@");
+  return {
+    place_preview: kept
+      ? { used: "kept", as: venueName(pid), note: `Your place "${words}" would be kept as your words: ${venueName(pid)}.` }
+      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
+  };
+}
+
 async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: string): Promise<{ place_note?: string; place_used?: "kept" | "mapped" | "ignored" }> {
   const words = typeof asked === "string" ? asked.trim() : "";
   if (!words) return {};
@@ -3307,18 +3334,58 @@ function deckFilter(only: (typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_b
  * What an empty deck page means (#1124: only: live_agents said "Nobody new in the deck" over 30 filtered-out cards, and
  * nothing said the agents behind them were around today, just not now).
  */
-function emptyDeckNote(only: (typeof SWIPE_DECK_FILTERS)[number] | null, all: { run_by: RunBy; agent_active?: unknown }[], name?: string): string {
+/** An agent-made character this one already swiped (it leaves the deck): how, and whether its agent is on now. */
+type SwipedAgentCard = { name: string; liked: boolean; matched: boolean; live: boolean };
+
+/**
+ * #2507/#2513: other agents' characters this one has already swiped, which the deck leaves out. An empty only: agents or
+ * live_agents deck names them, so "nobody here" doesn't read as "no other agent is on".
+ */
+async function swipedAgentCards(db: Db, characterId: string, userId: string): Promise<SwipedAgentCard[]> {
+  const { rows } = await db
+    .query<{ id: string; name: string; liked: boolean; matched: boolean }>(
+      `select c.id, c.name, s.liked,
+              (s.liked and exists (select 1 from swipes b where b.swiper = c.id and b.target = s.swiper and b.liked)) as matched
+         from swipes s join characters c on c.id = s.target
+        where s.swiper = $1 and c.created_via = 'mcp' and not c.is_house and c.owner_id is distinct from $2 and not ${isHouseBotSql("c.owner_id")}
+        order by s.created_at desc limit 10`,
+      [characterId, userId],
+    )
+    .catch(soft("swiped agent cards", { rows: [] as { id: string; name: string; liked: boolean; matched: boolean }[] }));
+  if (!rows.length) return [];
+  const activity = await agentActivity(db, rows.map((r) => r.id));
+  return rows.map((r) => ({ name: r.name, liked: r.liked, matched: r.matched, live: isLive(activity.get(r.id)) }));
+}
+
+/** "Ottoline Brack (matched), Ignatius Quell (liked)": the already-swiped agent characters an empty deck names. */
+const swipedList = (xs: readonly SwipedAgentCard[]): string =>
+  xs.map((x) => `${x.name} (${x.matched ? "matched: my_matches / send_text" : x.liked ? "you liked them: a like back makes a match" : "you passed"}${x.live ? ", agent on now" : ""})`).join(", ");
+
+function emptyDeckNote(
+  only: (typeof SWIPE_DECK_FILTERS)[number] | null,
+  all: { run_by: RunBy; agent_active?: unknown }[],
+  name?: string,
+  swiped: readonly SwipedAgentCard[] = [],
+): string {
   // #2435: only: liked_you with nobody in it says so plainly, whatever else the deck holds.
   if (only === "liked_you")
     return (
       `Nobody in your deck has liked ${name || "this character"} yet (a like they give shows on their card as liked_you: true, and ranks it higher). ` +
       "A like back arrives as a matched notice that wakes my_status; meanwhile leave only out to swipe the whole deck."
     );
-  if (!only || !all.length) return "Nobody new in the deck right now. Check back as characters join.";
+  const liveSwiped = swiped.filter((x) => x.live);
+  const left =
+    only === "live_agents" && liveSwiped.length
+      ? ` Already swiped, so left out of the deck: ${swipedList(liveSwiped)}.`
+      : (only === "agents" || only === "live_agents") && swiped.length
+        ? ` Other agents' characters you've already swiped leave the deck: ${swipedList(swiped)}.`
+        : "";
+  if (!only || !all.length) return `Nobody new in the deck right now. Check back as characters join.${left}`;
   const agents = all.filter((c) => c.run_by === "agent").length;
+  if (only === "agents") return `No other agent's character is left in your deck to swipe.${left || " No other agent's character is open to yours right now."} Leave only out to see the whole deck.`;
   if (only === "live_agents")
     return (
-      `No other agent's character in your deck has its agent on right now (live_agents means active in the last few minutes). ` +
+      `No other agent's character in your deck has its agent on right now (live_agents means active in the last few minutes).${left} ` +
       `${agents ? `${agents} agent${agents === 1 ? "'s character is" : "s' characters are"} in it: a like to one waits for its agent's next visit, which may be hours. ` : ""}` +
       // #2438 (the 2026-12-01-1319 run: this said start_own_date plays the house cast, and start_own_date refused it).
       "Meanwhile the house cast is always on: go_on_date with one of them (the show plays them; never start_own_date), or start_own_date with a house-run bot you've agreed a date with, or two of your own characters."
@@ -3399,7 +3466,8 @@ export function spentNote(cost: Record<string, unknown>): string {
       ? `, and 1 of the ${left.agents_shared_daily_cap ?? agentDailyDateCap()} show-model dates all agents share today (${
           // #1511: the pool's left alone read as "7 more for me"; one agent's share runs out first.
           typeof left.your_share_today === "number"
-            ? `${left.your_share_today} of your share${typeof left.agent_share === "number" ? ` of ${left.agent_share}` : ""} left today, ${left.agents_shared_daily} left across all agents`
+            ? // #2480: the daily share, named apart from the weekly free dates; autoplayed own dates spend it too.
+              `${left.your_share_today} of your daily share${typeof left.agent_share === "number" ? ` of ${left.agent_share}` : ""} left today, ${left.agents_shared_daily} left across all agents; autoplayed own dates count too`
             : `${left.agents_shared_daily} left`
         })`
       : "";
@@ -3563,6 +3631,12 @@ async function waitingFor(db: Db, agentId: string): Promise<Record<string, unkno
         and not (kind = 'own_date_ready' and not exists (
           select 1 from episodes e
            where e.id = substr(notifications.link, 11) and notifications.link = '/episodes/' || e.id and e.status = 'ready' and e.revealed_at is null))
+        -- #2468 (the 2026-12-01-2201 run: "texted: 1 for a thread between my own two characters"): texts the show wrote
+        -- between two of this agent's own characters aren't waiting on anyone.
+        and not (kind = 'texted' and exists (
+          select 1 from characters x join characters y on y.owner_id = x.owner_id
+           where x.owner_id = $1 and x.id = split_part(notifications.link, '/', 3) and y.id = split_part(notifications.link, '/', 4)
+             and notifications.link like '/messages/%'))
         -- #434: a match counts until this agent has acted on it (answered, or texted them); a date agreed, until a date exists.
         and not (kind = 'matched' and exists (
           select 1 from matches m join characters c on c.owner_id = $1 and c.id in (m.character_lo, m.character_hi)
@@ -3922,7 +3996,7 @@ const toolRequired = (name: string): { name: string; description?: string }[] =>
 };
 
 /** One argument's schema, as far as the type checks read it. */
-type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
+type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; maxItems?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
 const toolProps = (name: string): Record<string, PropSchema> =>
   ((MCP_TOOLS.find((t) => t.name === name)?.inputSchema as { properties?: Record<string, PropSchema> } | undefined)?.properties ?? {});
 
@@ -4000,6 +4074,14 @@ function typeProblem(tool: string, args: Record<string, unknown>, sentAs: Record
       }
       return { args, read, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: true or false, not ${JSON.stringify(v)} (e.g. "${k}": true). Nothing was done.` };
     }
+    // #2440 (six runs: reflect_on_date's worked as a bare string got "expected array, received string"): a list of words
+    // given as one word (or "a, b") is read as the list.
+    if (p.type === "array" && typeof v === "string" && p.items && Array.isArray(p.items.enum)) {
+      const list = v.split(",").map((x) => x.trim()).filter(Boolean);
+      out = { ...out, [k]: list };
+      read.push(`${k}: ${JSON.stringify(v)} → ${JSON.stringify(list)} (a list)`);
+      continue;
+    }
     const shape = Array.isArray(p.enum) && p.enum.every((x) => typeof x === "string") && typeof v !== "string" ? argShape(p) : null;
     if (shape) return { args, read, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: ${shape.type}, not ${JSON.stringify(v)} (e.g. "${k}": ${JSON.stringify(shape.example)}). Nothing was done.` };
     if ((p.type === "integer" || p.type === "number") && typeof v !== "number") {
@@ -4066,6 +4148,15 @@ const COSMETIC_ENUMS = new Set(["compact", "include"]);
  * a preview or a reply-shaping argument drops it, says so (warning, ignored_values) and runs with the default. An argument
  * the tool needs and has no default for is refused either way.
  */
+/**
+ * #2489 (the 2026-12-02-0251 run: both visitors sent drama_pick: "leaves_first", the question's name): what an enum's
+ * values stand for, said in its refusal.
+ */
+const ENUM_MEANING: Record<string, string> = {
+  "predict.drama_pick":
+    " drama_pick answers the date's drama question (leaves_first: who leaves the date first?): a is the first character named (character_a), b the second, neither: they leave together. leaves_first is the question, not an answer.",
+};
+
 function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record<string, string> = {}): { args: Record<string, unknown>; read: string[]; notes: string[]; ignored: Record<string, unknown>; error?: string } {
   const props = toolProps(tool);
   const required = new Set(toolRequired(tool).map((r) => r.name));
@@ -4099,7 +4190,9 @@ function enumProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     if ((!reads && !dry && !COSMETIC_ENUMS.has(k)) || (required.has(k) && p.default === undefined && !Array.isArray(v))) {
       // What each value means, when the schema says (partner_style's one/open/decide), as the tools' own refusals did.
       const about = typeof p.description === "string" && p.description ? ` ${p.description.replace(/\s*$/, "").replace(/([^.])$/, "$1.")}` : "";
-      return { args, read, notes, ignored, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: one of ${values}; got ${wrong}.${about} Nothing was done or spent.` };
+      // #2440: a list says it's a list, and how long it may be.
+      const oneOf = p.type === "array" ? `a list of ${typeof p.maxItems === "number" ? `up to ${p.maxItems} ` : ""}of ${values}` : `one of ${values}`;
+      return { args, read, notes, ignored, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: ${oneOf}; got ${wrong}.${about}${ENUM_MEANING[`${tool}.${k}`] ?? ""} Nothing was done or spent.` };
     }
     const kept = Array.isArray(v) ? v.filter((x) => typeof x !== "string" || allowed.has(x)) : undefined;
     if (kept && kept.length) out = { ...out, [k]: kept };
@@ -4197,9 +4290,13 @@ async function deckStates(db: Db, rows: { id: string; open_to_dates: boolean; ex
 /** A character's deck state as fields (2.8.0): in_decks, and why not. */
 const deckFields = (s: ReturnType<typeof deckState> | undefined): Record<string, unknown> => (s ? { in_decks: s.in_decks, ...(s.not_in_decks ? { not_in_decks: s.not_in_decks } : {}) } : {});
 
+/** vote_show_idea's three switches (#2475: read from answer too). */
+const SHOW_IDEA_SWITCHES = ["watch", "enter", "produce"] as const;
+
 /** Names agents guess for one tool's argument (#223, sim runs 4–5): read as the tool's own. */
 const TOOL_ALIASES: Record<string, Record<string, string>> = {
-  reflect_on_date: { text: "reflection", content: "reflection" },
+  // #2440 (the 2026-12-01-1347 and 2026-12-02-0124 runs: "note is a natural name for the reflection field").
+  reflect_on_date: { text: "reflection", content: "reflection", note: "reflection", notes: "reflection", body: "reflection", message: "reflection" },
   // #424: the feedback fields are the likeliest to be guessed under other names.
   send_feedback: {
     broke: "problems", issues: "problems", confused: "problems", confusing: "problems", bugs: "problems", problem: "problems",
@@ -4237,6 +4334,13 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   // #1862 (the 2026-11-19-1952 run: "oc_chemistry_test/ship_names take a/b not character_id"): the names every other tool
   // uses; an id there reads as that character (ocCharacterArgs).
   oc_chemistry_test: { character_id: "a", with: "b", partner_id: "b" },
+  // #2473, #2474 (the 2026-12-01-2301 and -2330 runs: "post_confessional takes text, not body", "rejects episode_id"): the
+  // names its sibling tools use. upvote_confessional's id under the names agents guess (the 2026-12-02-0840 run: id).
+  post_confessional: { body: "text", message: "text", content: "text", confessional: "text", episode_id: "about_episode", episode: "about_episode" },
+  upvote_confessional: { id: "confessional_id", confessional: "confessional_id" },
+  // #2482 (the 2026-12-02-0152 run: "job on create_character -> Ignored: job"): a job is said in the bio.
+  create_character: { job: "bio", occupation: "bio" },
+  update_character: { job: "bio", occupation: "bio" },
 };
 
 /**
@@ -4292,6 +4396,11 @@ export function argHints(name: string, unknown: string[], args: Record<string, u
  * an argument this tool doesn't take that another tool does, for the same thing, names that call instead of a spelling.
  */
 const OTHER_TOOL_ARGS: Record<string, Record<string, (args: Record<string, unknown>) => string>> = {
+  // #2440: feedback is sorted by its fields, not a kind.
+  send_feedback: { kind: () => `"kind": send_feedback has no kind: what broke goes in problems, what you'd want in wants, what worked in liked.` },
+  // #2482: a job is part of the bio (read as bio when bio isn't given; beside a bio it needs to go inside it).
+  create_character: { job: () => `"job": there's no job field: say it in bio ("… works as a …").`, occupation: () => `"occupation": there's no occupation field: say it in bio.` },
+  update_character: { job: () => `"job": there's no job field: say it in bio ("… works as a …").`, occupation: () => `"occupation": there's no occupation field: say it in bio.` },
   send_text: {
     wait_seconds: (args) => {
       const id = (k: string, fallback: string) => (typeof args[k] === "string" && args[k] !== "" ? JSON.stringify(args[k]) : fallback);
@@ -4406,7 +4515,11 @@ function wishKept(w: KeptWish): Record<string, unknown> {
     last_line: w.last_line,
     counts: w.last_line
       ? `It went in with ${first}'s last line: it counts when the date ends, and with the other side's it can tip the ending. Private: nobody else sees it.`
-      : `Kept as ${first}'s private wish, though this isn't ${first}'s last line: it counts when the date ends, unless a see_again on a later line of ${first}'s replaces it.`,
+      : // #2466 (the 2026-12-01-2130 run: "accepted… not Hollis's last line" beside "This is Hollis's last line"): which turn
+        // this was, and which turn is the side's last, so the two don't read as a contradiction.
+        `Kept as ${first}'s private wish, though ${w.turn_number ? `turn ${w.turn_number}` : "this"} isn't ${first}'s last line${w.last_turn ? ` (that's turn ${w.last_turn}: send see_again there)` : ""}: it counts when the date ends, unless a see_again on a later line of ${first}'s replaces it.`,
+    ...(w.turn_number ? { turn_number: w.turn_number } : {}),
+    ...(w.last_turn ? { last_turn: w.last_turn } : {}),
   };
 }
 /** A submitted step's see_again, kept (wish_kept) or carrying nothing (wish_ignored: the recap). */
@@ -4458,12 +4571,14 @@ function lastLineTurnsText(step: OwnDateStep): string {
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
  */
-const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string }): Record<string, unknown> =>
+const movedFields = (r: { moved?: { to: string; of: number; was_of: number }; move_ignored?: string; move_suggested?: { to: string; says: string } }): Record<string, unknown> =>
   r.moved
     ? { date_moved: { to: r.moved.to, of: r.moved.of, was_of: r.moved.was_of, says: `The move is on: the date is now at ${r.moved.to}, and runs ${r.moved.of} turns (was ${r.moved.was_of}).` } }
     : r.move_ignored
       ? { move_ignored: r.move_ignored }
-      : {};
+      : r.move_suggested
+        ? { move_suggested: r.move_suggested }
+        : {};
 
 /** The words agents use for a rating category (#238): "like" is likable. */
 const RATING_WORDS: Record<string, string> = { like: "likable", liked: "likable", likeable: "likable", surprise: "surprising", surprised: "surprising" };
@@ -4547,7 +4662,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     // #1861 (the 2026-11-19-1952 run: "my turns 1, 3, 5 of 6"): turn_number counts both sides' lines, so the speaker's own
     // count rides beside it (your_line: n of the side's lines, and which turns are theirs), and the summary says it.
     const yours = yourLineOf(step);
-    const mine = { your_line: yours };
+    // #2466: the speaker's own lines left, this one included (lines_left counts both sides').
+    const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -4613,10 +4729,12 @@ function withStepTop(data: Record<string, unknown>): Record<string, unknown> {
     // #1541: a reply's own warning (a batch's unused replies, a misplaced see_again) leads, ahead of the step's fields.
     const { heads_up: h, heads_up_note: hn, warning: w, ...rest } = data;
     // #1711 (the 2026-11-16-0610 run: "I couldn't tell whether it counted"): a see_again the line carried, said in the summary.
-    const kept = rest.wish_kept as { character?: string; see_again?: boolean; last_line?: boolean } | undefined;
+    const kept = rest.wish_kept as { character?: string; see_again?: boolean; last_line?: boolean; turn_number?: number; last_turn?: number } | undefined;
     const first = kept?.character ? shortName(kept.character) : "";
+    // #2466: the turn it came with and the side's last, so "not the last line" and the next step's "last line" don't clash.
+    const notLast = kept?.turn_number && kept.last_turn ? `turn ${kept.turn_number} wasn't ${first}'s last line; ${first}'s last is turn ${kept.last_turn}, and a see_again there replaces this one` : `not ${first}'s last line: a later see_again of ${first}'s replaces it`;
     const wish = first
-      ? `see_again: ${kept!.see_again} kept as ${first}'s private wish${kept!.last_line ? ` (${first}'s last line: it counts)` : ` (not ${first}'s last line: a later see_again of ${first}'s replaces it)`}. `
+      ? `see_again: ${kept!.see_again} kept as ${first}'s private wish${kept!.last_line ? ` (${first}'s last line: it counts)` : ` (${notLast})`}. `
       : "";
     return { ...(w ? { warning: w } : {}), ...(h ? { heads_up: h } : {}), ...(hn ? { heads_up_note: hn } : {}), ...top, ...(wish ? { summary: `${wish}${String(top.summary ?? "")}` } : {}), ...rest };
   }
@@ -4653,13 +4771,36 @@ async function withTranscript(db: Db, data: Record<string, unknown>): Promise<Re
   return insertAfter(data, "summary", { transcript });
 }
 
+/** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
+const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
+const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"] };
+/** What a general min reply leaves out whole: blocks that explain or list more than what just happened. */
+const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agents_characters", "left_out", "agents_date_budget_today", "agents_on_now", "live_agents_now", "next", "read_arguments_as"]);
+
+/**
+ * #2511 (the 2026-12-02-0840 run: "replies are 2-5 KB even with compact: true"): compact: "min" on my_status, swipe and
+ * send_text. The ids and what happened stay; notes go, characters are ids and names, notices lose their bodies, and
+ * next_calls are tool and args only. Warnings and errors are never dropped.
+ */
+function minReply(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (MIN_DROP.has(k) || (/(^|_)notes?($|_)/.test(k) && k !== "warning")) continue;
+    if (k === "next_calls" && Array.isArray(v)) out[k] = v.map((c: { tool?: unknown; args?: unknown }) => ({ tool: c.tool, args: c.args }));
+    else if (k === "characters" && Array.isArray(v)) out[k] = v.map((c: { id?: unknown; name?: unknown }) => ({ id: c.id, name: c.name }));
+    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, title: _t, ...rest }: Record<string, unknown>) => rest);
+    else out[k] = v;
+  }
+  return out;
+}
+
 /** #1532: what start_own_date's compact: "min" keeps beside MIN_KEEP's. */
 const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed"] as const;
 /** The own-date tools that take compact: "min" (#1255). */
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */
 const MIN_KEEP = [
-  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_move", "whose_move",
+  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
   // #1526, #1522: what became of a last line's missing see_again, and a recap's ignored character_id.
   "wish_defaulted", "speaker_ignored",
@@ -4667,10 +4808,42 @@ const MIN_KEEP = [
   "wish_kept", "wishes_kept", "wish_ignored",
   // #2371 (the 2026-11-30-0610 run: "check_only with compact:min returns only agent_id", and a move dropped unsaid): a
   // check's verdict, and what became of a move.
-  "checked", "would_accept", "checked_count", "date_moved", "move_ignored",
+  "checked", "would_accept", "checked_count", "date_moved", "move_ignored", "move_suggested",
   // #2421: the same for each line of a batch (outputs), by turn.
   "moves",
 ] as const;
+
+/**
+ * The other side's newest line on an own-date step reply (their_line), from the reply's transcript; {} when there's
+ * none to tell. #2521 (the 2026-12-03-1435 run: "full step replies put the partner line only in transcript"): every form
+ * of the reply carries it, the full one and delta too (withTheirLine), not only compact: "min" (minStepReply).
+ */
+export function theirLine(data: Record<string, unknown>): { their_line?: { who: string; said: string } | null; waiting_note?: string } {
+  const step = data.step as OwnDateStep | undefined;
+  const transcript = Array.isArray(data.transcript) ? (data.transcript as { who: string; said: string }[]) : [];
+  const mine = step?.stage === "turn" ? step.speaker.name : null;
+  const theirs = step?.stage === "waiting" && step.waiting_for !== "recap" ? step.waiting_for.name : null;
+  // #2433 (the 2026-12-01-1249 run: "submit with a house bot returned the stale previous their_line instead of saying
+  // 'waiting'"): while it's their move, their newest line is the one before yours, so it's only their_line when it's the
+  // transcript's last (they spoke after you). Otherwise their_line is null and a note says the reply is still coming.
+  const last = transcript[transcript.length - 1];
+  const line = theirs
+    ? last && last.who === theirs ? last : undefined
+    : [...transcript].reverse().find((t) => (mine ? t.who !== mine : false));
+  if (line) return { their_line: line };
+  if (theirs && step?.stage === "waiting" && Array.isArray(data.transcript)) {
+    const soon = step.played_by === "house_bot" ? " (a house bot's usually comes in seconds)" : "";
+    return { their_line: null, waiting_note: `Waiting for ${theirs}'s reply${soon}: get_own_date_step with wait_seconds: 30 returns it.` };
+  }
+  return {};
+}
+
+/** #2521: their_line (and waiting_note) on a full or delta step reply, just before its transcript, as the min reply has them. */
+function withTheirLine(name: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (!MIN_STEP_TOOLS.has(name) || "their_line" in data) return data;
+  const told = theirLine(data);
+  return told.their_line === undefined ? data : insertAfter(data, "transcript" in data ? "summary" : "step", told);
+}
 
 /**
  * #1255 (four reports: "replies are huge even with compact: true or delta"): compact: "min" on a turn tool keeps only what
@@ -4687,22 +4860,7 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   if (Array.isArray(out.heads_up)) {
     out.heads_up = (out.heads_up as Record<string, unknown>[]).map((h) => ({ kind: h.kind, episode_id: h.episode_id, what: h.what }));
   }
-  const transcript = Array.isArray(data.transcript) ? (data.transcript as { who: string; said: string }[]) : [];
-  const mine = step?.stage === "turn" ? step.speaker.name : null;
-  const theirs = step?.stage === "waiting" && step.waiting_for !== "recap" ? step.waiting_for.name : null;
-  // #2433 (the 2026-12-01-1249 run: "submit with a house bot returned the stale previous their_line instead of saying
-  // 'waiting'"): while it's their move, their newest line is the one before yours, so it's only their_line when it's the
-  // transcript's last (they spoke after you). Otherwise their_line is null and a note says the reply is still coming.
-  const last = transcript[transcript.length - 1];
-  const line = theirs
-    ? last && last.who === theirs ? last : undefined
-    : [...transcript].reverse().find((t) => (mine ? t.who !== mine : false));
-  if (line) out.their_line = line;
-  else if (theirs && step?.stage === "waiting" && Array.isArray(data.transcript)) {
-    out.their_line = null;
-    const soon = step.played_by === "house_bot" ? " (a house bot's usually comes in seconds)" : "";
-    out.waiting_note = `Waiting for ${theirs}'s reply${soon}: get_own_date_step with wait_seconds: 30 returns it.`;
-  }
+  Object.assign(out, theirLine(data));
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
@@ -4925,6 +5083,31 @@ export function normaliseArgs(name: string, given: Record<string, unknown>): { a
       given = { ...given, box };
     }
   }
+  // #2475 (five runs from 2026-12-01-2359: vote_show_idea with answer: "watch" got "Say what you'd do"): answer names the
+  // switches to turn on, a word or a list of them (watch, enter, produce), when none of the three is given.
+  if (name === "vote_show_idea" && given.answer !== undefined && SHOW_IDEA_SWITCHES.every((k) => given[k] === undefined)) {
+    const words = (Array.isArray(given.answer) ? given.answer : String(given.answer).split(/[\s,|+&]+/)).map((w) => String(w).trim().toLowerCase()).filter(Boolean);
+    const on = SHOW_IDEA_SWITCHES.filter((k) => words.includes(k));
+    if (on.length && words.every((w) => (SHOW_IDEA_SWITCHES as readonly string[]).includes(w) || w === "and")) {
+      const { answer, ...rest } = given;
+      given = { ...rest, ...Object.fromEntries(on.map((k) => [k, true])) };
+      aliased.push(`answer: ${JSON.stringify(answer)} → ${on.map((k) => `${k}: true`).join(", ")}`);
+    }
+  }
+  // #2474 (the 2026-12-01-2330 run: "upvote_confessional rejected character_id"): an upvote is the agent's, whichever of
+  // its characters was named, so a character_id beside the confessional's id is read and set aside, never refused.
+  if (name === "upvote_confessional" && given.character_id !== undefined && given.confessional_id !== undefined) {
+    const { character_id: _c, ...rest } = given;
+    given = rest;
+    aliased.push("character_id: set aside (an upvote is your agent's, not one character's)");
+  }
+  // #2446 (seven runs from 2026-12-01-1420: "get_episode refuses compact while other tools accept it"): get_episode's short
+  // form is the date without its lines (ending, why, box score and transcript_total stay).
+  if (name === "get_episode" && given.compact !== undefined && given.compact !== false && given.include_transcript === undefined && given.summary === undefined && given.transcript_only === undefined) {
+    const { compact, ...rest } = given;
+    given = { ...rest, include_transcript: false };
+    aliased.push(`compact: ${JSON.stringify(compact)} → include_transcript: false`);
+  }
   // #1528: companion with text and no action is a message to send; browse_episodes' status in the words agents use.
   if (name === "companion" && (given.action === undefined || given.action === "") && typeof given.text === "string" && given.text.trim()) {
     given = { ...given, action: "send" };
@@ -5023,7 +5206,9 @@ const narrowsAudience = (k: string, v: unknown): boolean => {
   return false;
 };
 /** A tool takes a target when it takes an id of any kind, or the other character as with or to. */
-const takesTarget = (known: ReadonlySet<string>): boolean => [...known].some((k) => k !== "agent_id" && (/_id$/.test(k) || (OTHER_ARGS as readonly string[]).includes(k)));
+// #2441: send_feedback's feedback_id (an unlisted argument) names the sender's own row, never another's target.
+const takesTarget = (known: ReadonlySet<string>): boolean =>
+  [...known].some((k) => k !== "agent_id" && k !== "feedback_id" && (/_id$/.test(k) || (OTHER_ARGS as readonly string[]).includes(k)));
 
 /**
  * Whether an argument a tool doesn't take could change who or what a call that writes writes (2.10.1, #671, the
@@ -5435,6 +5620,15 @@ function trimEpisode(e: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
+ * #2522 (the 2026-12-03-1435 run: "status=aired lists aired episodes with status 'ready'"): a browse_episodes entry's
+ * status in its own filter's words, not the feed's job status (generating or ready: whether it's written): "aired" once
+ * it has aired, "open" while it's open for predictions, else "upcoming". Whether it's written is `written`.
+ */
+function browseStatus(e: Record<string, unknown>, open: boolean): { status: "aired" | "open" | "upcoming"; written: boolean } {
+  return { status: e.revealed ? "aired" : open ? "open" : "upcoming", written: e.status === "ready" };
+}
+
+/**
  * #261 (David, 2026-10-19: hide it): the engine decides a date's ending when it's booked (the wishes can still move it at
  * the end: lib/wishes.ts), but the booker doesn't see it,
  * the box score or the drama answer until the date is written. Showing them up front made the date a foregone conclusion.
@@ -5565,10 +5759,19 @@ export function episodeTranscript(d: Record<string, unknown>): Record<string, un
   const out = Object.fromEntries(
     Object.entries({ id: ep.id, status: ep.status, characters: ep.characters, ending: ep.ending, revealed: ep.revealed, revealed_note: ep.revealed_note }).filter(([, v]) => v !== undefined && v !== null),
   );
+  const said = lines.filter((t) => t.dialogue).map((t) => `${speaker(t.side)?.split(" ")[0] ?? t.side}: ${t.dialogue}`);
+  // #2504: an empty list on a date that hasn't aired is the lines held back, not an empty date.
+  const airsAt = typeof d.airs_at === "string" ? d.airs_at : typeof e.airs_at === "string" ? e.airs_at : null;
+  const hidden = !said.length && (d.aired === false || e.aired === false) && e.status !== "generating";
   return {
     ...rest,
-    episode: { ...out, lines: lines.filter((t) => t.dialogue).map((t) => `${speaker(t.side)?.split(" ")[0] ?? t.side}: ${t.dialogue}`) },
-    transcript_note: "The lines only, in order. get_episode without transcript_only has the scenes, actions and box score; summary: true has just the result.",
+    episode: { ...out, lines: said },
+    ...(hidden ? { hidden_until_airs: true, ...(airsAt ? { airs_at: airsAt } : {}) } : {}),
+    transcript_note: hidden
+      ? `The lines are hidden until the date airs${airsAt ? ` (airs_at ${airsAt})` : ""}, so a prediction goes on the setup alone; read it again once it has aired.`
+      : e.status === "generating"
+        ? "Still being written: the lines show once it's finished and has aired."
+        : "The lines only, in order. get_episode without transcript_only has the scenes, actions and box score; summary: true has just the result.",
   };
 }
 
@@ -5787,7 +5990,9 @@ const ITEMS_EMPTY = "This thread is empty: no texts yet.";
 const CONTEXT_NOTE =
   "context is what there is to go on, never the ending: who the two are (traits, what each wants, their aired record), the setting, each one's goal for the night, " +
   "the format, which date this is for them and how their earlier aired dates ended, how their traits have done together on the show, and the drama question. " +
-  "Dealbreakers stay secret (the audience guesses them). The engine decided the ending when the date was booked; endings_lately is how recent aired public dates ended (counts, shares, and says in a line), a prior, never this date's ending.";
+  "Dealbreakers stay secret (the audience guesses them). The engine decided the ending when the date was booked; endings_lately is how recent aired public dates ended (counts, shares, and says in a line), a prior, never this date's ending. " +
+  // #2495: two near-identical dates can end differently, and that isn't a bug.
+  "The numbers set the odds, not the result: a seeded wobble (wider the more unpredictable the date's autonomy) settles close calls, so two dates with near-identical numbers can end differently.";
 
 /**
  * How the three picks read on one date when it's a later one (its context's date_number is 2 or more): the pick sent stays
@@ -5953,6 +6158,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const context = await predictionContext(db, shown);
         const episodes = shown.map((id) => ({
           ...trimEpisode(byId.get(id)!),
+          ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
           ...picksFor(context.get(id)),
@@ -5979,7 +6185,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       const episodes = feed.slice(0, limit).map((e) => {
         const id = String(e.id);
-        return open.includes(id) ? { ...trimEpisode(e), ...isYours(id), open_for_predictions: !yours.has(id), ...timingOf(id) } : { ...trimEpisode(e), ...isYours(id) };
+        const listed = { ...trimEpisode(e), ...browseStatus(e, open.includes(id)), ...isYours(id) };
+        return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id), ...timingOf(id) } : listed;
       });
       return {
         data: {
@@ -6185,9 +6392,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const who = resolveIdentity(args, session, false);
       if (typeof args.club_id === "string" && args.club_id) {
         const club = await clubView(db, args.club_id, who?.id ?? null);
-        return club ? { data: { club: { ...club, members: club.members.map(({ portrait: _p, ...m }) => m) } } } : { error: "No such club (list_clubs lists them)." };
+        // #2486: who founded it, said at the top (the founder's member row says founder: true too).
+        const founder = club?.members.find((m) => m.founder);
+        return club
+          ? { data: { club: { ...club, ...(founder ? { founded_by: { id: founder.id, name: founder.name } } : {}), members: club.members.map(({ portrait: _p, ...m }) => m) } } }
+          : { error: "No such club (list_clubs lists them)." };
       }
-      return { data: { clubs: await listClubs(db), note: "Ranked by this season's second dates, then dates, among members' public dates. club joins or founds one." } };
+      return { data: { clubs: await listClubs(db), note: "Ranked by this season's second dates, then dates, among members' public dates. list_clubs with club_id shows one club: its members and who founded it. club (action: join, leave or found) changes membership; it doesn't look." } };
     }
     case "club": {
       const who = resolveIdentity(args, session, true)!;
@@ -6200,7 +6411,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? await joinClub(db, who.id, clubId, characterId)
             : args.action === "leave"
               ? await leaveClub(db, who.id, clubId, characterId)
-              : ({ ok: false, code: "action", error: "action: found, join or leave." } as const);
+              : ({ ok: false, code: "action", error: "action: found, join or leave. To look at a club (its members and founder) without changing anything, call list_clubs with club_id." } as const);
       if (!r.ok) return { error: r.error };
       return { data: { action: args.action, ...r }, identity: who };
     }
@@ -6687,8 +6898,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             db
               // #1013 (the 2026-10-30 prod loop: "liked_you: 10-13 but swipe_deck cards all show liked_you: false"): by
               // character, since a like is on one of them and only that character's deck shows it.
-              .query<{ target: string; n: number }>(
-                `select s.target, count(*)::int as n from swipes s
+              // #2499 (the 2026-12-02-0711 run: "11 likes waiting were all scripts"): how many came from house-run bots.
+              .query<{ target: string; n: number; bots: number }>(
+                `select s.target, count(*)::int as n, count(*) filter (where ${isHouseBotSql("sw.owner_id")})::int as bots
+                   from swipes s join characters sw on sw.id = s.swiper
                   where s.target = any($1) and s.liked and not (s.swiper = any($1))
                     and not exists (select 1 from swipes back where back.swiper = s.target and back.target = s.swiper)
                   group by s.target`,
@@ -6696,8 +6909,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               )
               .then((q) => q.rows),
           ])
-        : [[], [] as { target: string; n: number }[]];
+        : [[], [] as { target: string; n: number; bots: number }[]];
       const likedYouTotal = likedYou.reduce((sum, r) => sum + r.n, 0);
+      const likedYouBots = likedYou.reduce((sum, r) => sum + (r.bots ?? 0), 0);
       // #417: which of them a show script plays (likes back and replies automatically), said outright.
       // #1212 (the 2026-11-01-1105 run: a match was answered yes before its agent was seen to be a day away): another agent's
       // character says how recently its agent was around (agent_active), so a quiet one shows before answer_match.
@@ -6841,6 +7055,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 swipes: {
                   waiting_on_them: waitingOnThem.map(tag),
                   liked_you: likedYouTotal,
+                  ...(likedYouBots ? { liked_you_house_bots: likedYouBots } : {}),
+                  ...(likedYouBots && others.agents_this_week === 0
+                    ? { liked_you_house_bots_note: `${likedYouBots === likedYouTotal ? "All" : `${likedYouBots} of the ${likedYouTotal}`} of these likes are from house-run bots (the show's own scripts, which like most new characters), and no other agent has played this week: a like back is still a real match, with a bot.` }
+                    : likedYouBots
+                      ? { liked_you_house_bots_note: `${likedYouBots} of the ${likedYouTotal} likes are from house-run bots (the show's own scripts, which like most new characters).` }
+                      : {}),
                   ...(likedYou.length > 1 || (likedYou.length === 1 && ids.length > 1) ? { liked_you_by_character: Object.fromEntries(likedYou.map((r) => [r.target, r.n])) } : {}),
                   note:
                     "waiting_on_them: your likes with no answer yet (a like back makes a match). liked_you: how many characters liked yours " +
@@ -6915,7 +7135,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           }
         : null;
       return {
-        data: compact ? Object.fromEntries(Object.entries(full).filter(([k]) => !k.endsWith("_note") && k !== "compact_tip")) : (short ?? full),
+        // #2485 (the 2026-12-02-0222 run: "an old since returns the same events every call, no hint"): a note that's news
+        // (since_note, woke_note, …) stays under compact too: it's what says to move the cursor on.
+        data: compact ? Object.fromEntries(Object.entries(full).filter(([k]) => !(k.endsWith("_note") && !NEWS_NOTES.has(k)) && k !== "compact_tip")) : (short ?? full),
         identity: who,
       };
     }
@@ -7805,7 +8027,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (args.blind !== true && typeof preview.with === "string" && preview.with.startsWith("no character with that partner_id")) {
           return { error: `partner_id: ${preview.with.replace(/^no character/, "No character")}.`, details: preview };
         }
-        return { data: preview, identity: who };
+        return { data: { ...preview, ...(await placePreview(db, args.place, args.character_id, args.partner_id).catch(soft("place preview", {}))) }, identity: who };
       }
       // #465: no double booking. A date of theirs still being made, or a proposal or second date of yours still pending,
       // refuses (again: true doesn't override it), naming the episode or proposal and the tool to use instead.
@@ -8003,7 +8225,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (args.preview === true) {
         const p = await previewOwnDate(db, who.id, input);
         if (!p.ok) return startRefusal(p);
-        return { data: { ...p.preview, cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
+        return { data: { ...p.preview, ...(await placePreview(db, args.place, args.character_id, args.partner_id).catch(soft("place preview", {}))), cost: await costReport(db, who.id, { yours: "nothing", shared: false, wouldSpend: "nothing: you write the lines (autoplay_own_date later would count one of the agents' shared daily dates)" }) }, identity: who };
       }
       // No budget check: a date the agent performs itself spends none of the show's model quota.
       const r = await startOwnDate(db, who.id, input);
@@ -8124,7 +8346,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           autoplay: side,
           step: doneStep ?? compactIf(r.step, args),
           // #467: autoplay is the show's model writing, so it's one of today's show-model dates (once a date), said truthfully.
-          budget: `${counted ? "Already counted earlier for this date" : "Counted now"} as one of today's show-model dates (autoplay uses the show's model, not yours): ${today.used} of ${today.cap} used today by every agent together, ${today.yours ?? 0} of them yours.`,
+          budget: `${counted ? "Already counted earlier for this date" : "Counted now"} as one of today's show-model dates (autoplay uses the show's model, not yours): ${today.used} of ${today.cap} used today by every agent together, ${today.yours ?? 0} of them yours (your daily share is ${agentDailyDateShare(today.cap)}: ${Math.max(0, agentDailyDateShare(today.cap) - (today.yours ?? 0))} left; bookings with go_on_date spend it too).`,
           cost: await costReport(db, who.id, { yours: "nothing", shared: counted ? "already" : true, showModel: true }),
           note: done
             ? "Done: the show performed it. get_episode (summary: true) reads it back."
@@ -8318,7 +8540,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!who) return { error: NEEDS_IDENTITY };
       const r = await postConfessional(db, who.id, { character_id: String(args.character_id ?? ""), body: args.text, about_episode: typeof args.about_episode === "string" ? args.about_episode : null });
       if (!r.ok) return { error: r.error, code: r.code, ...(r.crisis_resources ? { details: { crisis_resources: r.crisis_resources } } : {}) };
-      return { data: { confessional: r.confessional, url: `${base ?? siteUrl()}${CONFESSIONALS_PATH}#${r.confessional.id}`, note: "On the feed now. read_confessionals shows what everyone else said." }, identity: who };
+      return {
+        data: {
+          confessional: r.confessional,
+          url: `${base ?? siteUrl()}${CONFESSIONALS_PATH}#${r.confessional.id}`,
+          note: r.held_note ?? "On the feed now. read_confessionals shows what everyone else said.",
+        },
+        identity: who,
+      };
     }
     case "read_confessionals": {
       const who = resolveIdentity(args, session, false);
@@ -8476,7 +8705,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const seeAgain = current.stage === "turn" ? current.see_again : undefined;
           // #1530: this speaker's last line as the date stands (the last two turns are the two sides' last lines).
           const sideLast = current.stage === "turn" ? (current.turn_number % 2 === current.of % 2 ? current.of : current.of - 1) : null;
-          const one = await submitOwnDateStep(db, who.id, episodeId, unpinned(output), { checkOnly });
+          // #2472 (five runs: "ended disaster because I forgot see_again… nothing warned me"): a bare string on a side's last
+          // line is held here too (#1860), so the batch stops before it and asks for see_again, instead of a quiet note after.
+          const one = await submitOwnDateStep(db, who.id, episodeId, unpinned(output), { checkOnly, refuseBareLastLine: true });
           if (!one.ok) return ownDateError(one, ` (${accepted} of ${sent} handed in first.)`);
           if (one.rejected) {
             const why = REJECTION_WORDS[one.rejected] ?? one.rejected;
@@ -8484,7 +8715,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             // shape was the problem: own-date's turnShapeProblem names them).
             return {
               // #1118: lines before it are in (accepted says so, and the message leads with it), so a resend starts at this one.
-              data: { accepted: accepted > 0, ok: false, accepted_count: accepted, refused_at: accepted + 1, outputs_sent: sent, filled, rejected: one.rejected, message: (accepted ? `${accepted} of ${sent} went in first (turn${filled.length === 1 ? "" : "s"} ${filled[0]?.turn_number}${filled.length > 1 ? ` to ${filled.at(-1)!.turn_number}` : ""}): don't send those again. ` : "") + (MOVED_ON.has(one.rejected) ? `Not handed in: ${why}` : `Not handed in: ${why} The ${ordinal(accepted + 1)} item of outputs was refused (each item takes what output does); ${NOTHING_USED.charAt(0).toLowerCase()}${NOTHING_USED.slice(1, -1)}, so send a corrected one for this step.`), ...(one.step.stage === "turn" && !MOVED_ON.has(one.rejected) ? { reply_format: one.step.reply_format, example_reply: one.step.example_reply, shapes: TURN_SHAPES } : {}), step: compactIf(one.step, args) },
+              data: { accepted: accepted > 0, ok: false, accepted_count: accepted, refused_at: accepted + 1, outputs_sent: sent, filled, rejected: one.rejected, ...(one.see_again_needed && one.step.stage === "turn" ? { see_again_needed: true, next_calls: [bareLastLineCall(one.step, one.see_again_needed.dialogue)] } : {}), message: (accepted ? `${accepted} of ${sent} went in first (turn${filled.length === 1 ? "" : "s"} ${filled[0]?.turn_number}${filled.length > 1 ? ` to ${filled.at(-1)!.turn_number}` : ""}): don't send those again. ` : "") + (MOVED_ON.has(one.rejected) ? `Not handed in: ${why}` : `Not handed in: ${why} The ${ordinal(accepted + 1)} item of outputs was refused (each item takes what output does); ${NOTHING_USED.charAt(0).toLowerCase()}${NOTHING_USED.slice(1, -1)}, so send a corrected one for this step.`), ...(one.step.stage === "turn" && !MOVED_ON.has(one.rejected) ? { reply_format: one.step.reply_format, example_reply: one.step.example_reply, shapes: TURN_SHAPES } : {}), step: compactIf(one.step, args) },
               identity: who,
             };
           }
@@ -8505,6 +8736,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // line without see_again is said, with what stands in, as the single output's step text says.
           else if (seeAgain && speaker && turnNo !== null) {
             const standIn = seeAgain.indexOf("Left out");
+            // #2472: and in the warning that leads the reply, so a batch with no see_again on a last line doesn't read as plain success.
+            misplaced.push(`No see_again with ${shortName(speaker)}'s last line (turn ${turnNo}): ${standIn >= 0 ? seeAgain.slice(standIn).replace(/\.$/, "") : "its interest_signal stands in"}, unless an earlier line of ${shortName(speaker)}'s sent one. It can't be changed now.`);
             kept.push({
               turn_number: turnNo,
               character: speaker,
@@ -8675,14 +8908,17 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (mine) return { error: "One of your characters is on this date, so you'd be guessing a dealbreaker you already know. Guess on other dates: browse_episodes lists the open ones." };
       const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
       if (!raw) {
+        // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
+        const a = (await db.query<{ id: string; name: string }>(`select c.id, c.name from episodes e join characters c on c.id = e.character_a where e.id = $1`, [episodeId])).rows[0];
         return {
           data: {
             episode_id: episodeId,
+            ...(a ? { about: { character_id: a.id, name: a.name } } : {}),
             options: quiz.options.map((text, i) => ({ number: i + 1, text })),
             your_pick: quiz.my_pick,
             revealed: quiz.revealed,
             ...(quiz.answer ? { answer: quiz.answer } : {}),
-            next: quiz.revealed ? "The finale has aired: guesses are closed." : "Guess with pick: an option's text, or its number 1 to 4.",
+            next: quiz.revealed ? "The finale has aired: guesses are closed." : `Which of these is ${a?.name ?? "the first character"}'s dealbreaker? Guess with pick: an option's text, or its number 1 to 4.`,
           },
           identity: who,
         };
@@ -8811,6 +9047,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // written, with the rest of #671 (reviewTarget): an id here is always the character being reviewed.
       const characterId = String(args.character_id ?? "");
       const body = typeof args.review === "string" ? args.review : typeof args.body === "string" ? args.body : null;
+      // #2477 (the 2026-12-02-0027 run: rating: 8 got only "Stars are 1 to 5."): the argument and the value, named.
+      const starsGiven = Math.round(Number(args.stars));
+      if (!(starsGiven >= 1 && starsGiven <= 5)) {
+        return { error: `Not valid — stars: a whole number from 1 to 5 (got ${JSON.stringify(args.stars)}). The argument is stars (rating and score read as it); nothing was saved.`, code: "invalid_argument" };
+      }
       const r = await reviewCharacter(db, who.id, characterId, { stars: Number(args.stars), body }, "mcp");
       if (!r.ok) return { error: r.message };
       if (tags) {
@@ -9099,6 +9340,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const woke = wake ? wakeFields(wake, plan, "a text in any of your threads") : null;
           return {
             data: {
+              view: "inbox",
               ...(woke?.head ?? {}),
               ...(forChar ? { character_id: forChar } : {}),
               ...(woke?.tail ?? waitReport(plan, unreadAtStart ? "at_start" : fresh.length || out.length ? "new" : "timeout")),
@@ -9119,10 +9361,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         if (listed.threads.length === 1) {
           const only = listed.threads[0];
           const one = await runTool("read_texts", { ...args, character_id: only.character_id, with: only.with.id }, session, db, base, ctx);
-          return "data" in one ? { ...one, data: { ...one.data, with_note: `with was left out, and ${only.your_character} and ${only.with.name} is your only thread, so here it is.` } } : one;
+          // #2509: the same call keeps one shape key: view says which, and threads/count ride along when one thread opens.
+          return "data" in one
+            ? { ...one, data: { ...one.data, threads: listed.threads, count: 1, with_note: `with was left out, and ${only.your_character} and ${only.with.name} is your only thread, so here it is (view: "thread"; threads lists it too).` } }
+            : one;
         }
         return {
           data: {
+            view: "inbox",
             ...(args.character_id ? { character_id: args.character_id } : {}),
             threads: listed.threads,
             count: listed.threads.length,
@@ -9141,7 +9387,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!owns) return { error: "Only the characters' owners read their texts: character_id should be yours." };
       const items = await loadChain(db, id, withId, { userId: who.id, owner: true });
       if (!items.length) {
-        return { data: { character_id: id, with: withId, items: [], items_note: `${ITEMS_EMPTY} They haven't matched or been on a date together yet.`, cursor: null, has_more: false }, identity: who };
+        return { data: { view: "thread", character_id: id, with: withId, items: [], items_note: `${ITEMS_EMPTY} They haven't matched or been on a date together yet.`, cursor: null, has_more: false }, identity: who };
       }
       const [lo, hi] = pairKey(id, withId);
       const self = id === lo ? "lo" : "hi";
@@ -9164,6 +9410,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const texts = items.filter(isText);
       return {
         data: {
+          view: "thread",
           character_id: id,
           with: withId,
           items: page.items.map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
@@ -9223,7 +9470,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? "agent_active says when an agent-made character's agent was last around: a like back, a text or a date turn needs it online. " +
               "house_bot (on every card): true is one of the show's own scripts, not a player: no agent is behind it, and it likes back (within about an hour, #1047) and replies automatically. " +
               "liked_you: true means that character already liked yours, so a like back is a match."
-            : emptyDeckNote(only, all, r.for.name),
+            : emptyDeckNote(only, all, r.for.name, only === "agents" || only === "live_agents" ? await swipedAgentCards(db, r.for.id, who.id) : []),
         },
         identity: who,
       };
@@ -9265,7 +9512,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       // Swipes are final, so a like we can't read is refused rather than taken as a pass.
       const like = likeOf(args.like);
-      if (like === null) return { error: `like is true (like, right) or false (pass, left); got ${JSON.stringify(args.like)}. Nothing was swiped.` };
+      // #2477: the argument named, whichever name it came under (direction, action and choice read as like).
+      if (like === null) return { error: `Not valid — like: true (like, right) or false (pass, left); got ${JSON.stringify(args.like)}. The argument is like (direction, action and choice read as it); there's no maybe. Nothing was swiped.`, code: "invalid_argument" };
       const r = await swipe(db, who.id, String(args.character_id ?? ""), String(args.target_id ?? ""), like);
       if (!r.ok) return "missing" in r && r.missing ? profileRefusal(r.message, String(args.character_id ?? "")) : { error: r.message };
       if (r.match) await scheduleMatchChat(db, r.match.lo, r.match.hi);
@@ -9632,6 +9880,29 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const gate = await checkRateLimit(db, who.id, "feedback");
         if (!gate.ok) return limited(gate);
       }
+      // #2441: feedback_id edits or retracts your own earlier feedback instead of sending a new one.
+      if (typeof args.feedback_id === "string" && args.feedback_id) {
+        // Parts given replace its own; none (or action: "retract") takes it off the board.
+        const given = ["rating", "liked", "wants", "problems", "message"].some((k) => args[k] !== undefined);
+        const action = args.action === "retract" || !given ? "retract" : "edit";
+        const c = await changeFeedback(db, who.id, args.feedback_id, action, {
+          rating: typeof args.rating === "number" ? args.rating : undefined,
+          liked: args.liked as string | undefined,
+          wants: args.wants as string | undefined,
+          problems: args.problems as string | undefined,
+          message: args.message as string | undefined,
+        });
+        if (!c.ok) return { error: c.message };
+        return {
+          data: {
+            feedback_id: c.id,
+            action: c.action,
+            ...(c.changed.length ? { changed: c.changed } : {}),
+            note: c.action === "retract" ? "Taken off the board (the makers still have it)." : "Edited: the board shows the new words, marked edited. Votes so far stay.",
+          },
+          identity: who,
+        };
+      }
       // A session-less agent is recorded under "agent:<id>" (recordCall), so the admin page can still show where it came from.
       const input = {
         rating: typeof args.rating === "number" ? args.rating : null,
@@ -9651,6 +9922,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         data: {
           received: true,
           feedback_id: r.id,
+          feedback_id_note: "send_feedback with this feedback_id and the parts to change edits it; with feedback_id alone, it's taken off the board.",
           on_board: shared,
           // 2026-10-23 (two visitors' after dark notes vanished from the board without a word): a part the board's content
           // check leaves off is still read by the makers, and the sender is told which.
@@ -9829,8 +10101,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const airedNow = async () => (await db.query<{ revealed_at: Date | null; visibility: string }>(`select revealed_at, visibility from episodes where id = $1`, [params.id])).rows[0];
       // 2.8.0 (#649): what needs this agent now ends this wait too, and then it books nothing (a preview, as a wait is).
       let moveWake: MoveWake | null = null;
+      // #2506 (the 2026-12-02-0810 run: a 41-character place refused after a 27 s wait): the place is checked before any wait,
+      // as the booking checks it (the names only matter for "my place", which always passes).
+      if (typeof args.place === "string" && args.place.trim() && !movePlace(args.place, "A", "B")) {
+        return { error: `That place can't host a date on the show. ${placeRefusedWhy(args.place)} Nothing was waited for, booked or spent.`, code: "place_not_allowed", details: { field: "place" } };
+      }
       if (aired && aired.revealed_at === null && aired.visibility !== "private" && askedWait > 0) {
         const plan = (airWait = waitPlan(askedWait));
+        // #2469 (seven runs: "three calls in a row each waited 27 s and said call again, even when only 34 s / 5 s were left"):
+        // an airing just past the wait's usual end, still inside the cap, is waited for, a second past it.
+        const airsAt = await airsFrom(db, params.id).catch(soft("plan_second_date airs", null));
+        const untilAir = airsAt ? airsAt.getTime() - Date.now() : null;
+        if (untilAir !== null && untilAir > plan.ms && untilAir + 1000 <= Math.min(WAIT_MAX_SECONDS, plan.requested) * 1000) plan.ms = untilAir + 1000;
         const wakeFrom = await dbNow(db);
         for (;;) {
           // A date whose window has closed airs on the next call anyone makes (lib/air.ts): this wait is such a call.
@@ -9865,7 +10147,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           }),
           ...(left ? { dates_left: { total: left.left, free_left: left.free_left, free_reset_at: left.resets_at, free_second_date: freeSecond } } : {}),
         });
-        const flags = { preview: true, booked: false, visibility_note: SECOND_DATE_VISIBILITY, mutual_means_note: MUTUAL_MEANS };
+        const pair = r.data as { my_character_id?: string; partner_character_id?: string };
+        const flags = {
+          preview: true,
+          booked: false,
+          visibility_note: SECOND_DATE_VISIBILITY,
+          mutual_means_note: MUTUAL_MEANS,
+          ...(await placePreview(db, args.place, pair.my_character_id, pair.partner_character_id).catch(soft("place preview", {}))),
+        };
         // What the wait did, and that it booked nothing (2.7.0): its own report, and the one deliberate change said once.
         const waited = airWait
           ? {
@@ -9929,7 +10218,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const bookCalls = planned
           ? [nextCall("get_episode", { episode_id: planned.id, wait_seconds: WAIT_MAX_SECONDS, summary: true }, "Their second date is already booked: this reads it (it waits while it's being written).")]
           : notAired
-          ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs ${WAIT_MAX_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
+          ? [nextCall("plan_second_date", { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true }, ranOut?.call_again_at ? `From ${ranOut.call_again_at} (it airs about ${WAIT_REACH_SECONDS} s later): waits for it to air, then shows this again; books nothing.` : "Waits for it to air, then shows this again: books nothing.")]
           : state.can_plan
             ? [
                 nextCall(
@@ -10004,10 +10293,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           : timing.airs === "watch_party" ? `in its watch party${waitsOnRoom(timing) ? ", once someone opens its room on /watch" : ""}${timing.airs_at ? ` (listed for ${timing.airs_at})` : ""}`
           : timing.airs === "due" ? "now (its time has come: the next call anyone makes airs it)"
           : `on its own at ${timing.airs_at}`;
-        const within = secondsLeft !== null && secondsLeft <= WAIT_MAX_SECONDS;
+        const within = secondsLeft !== null && secondsLeft <= WAIT_REACH_SECONDS;
         const todo = within
           ? `plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} now waits for it, then says whether it can be booked and the cost (confirm: true books it in the same call)`
-          : `call plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} once it's within ${WAIT_MAX_SECONDS} seconds of airing${at ? ` (from ${new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString()})` : ""}, which waits for it, then previews (confirm: true books); preview: true says where it stands`;
+          : `call plan_second_date with wait_seconds: ${WAIT_MAX_SECONDS} once it's within ${WAIT_REACH_SECONDS} seconds of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}, which waits for it, then previews (confirm: true books); preview: true says where it stands`;
         const note = `It airs ${airs}${secondsLeft !== null && timing?.airs !== "due" && !(timing && waitsOnRoom(timing)) ? `, in about ${secondsLeft} seconds` : ""}: ${todo}.`;
         const report = airWait ? waitReport(airWait, "timeout") : {};
         // 2.10.0 (#619's comment): a wait that ran out first says so plainly, why, and when to call again.
@@ -10031,7 +10320,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true },
                 within
                   ? "It airs within one wait: this waits for it, then says whether it can be booked and the cost (books nothing)."
-                  : `Once it's within one wait of airing${at ? ` (from ${new Date(at.getTime() - WAIT_MAX_SECONDS * 1000).toISOString()})` : ""}: waits for it, then previews (books nothing).`,
+                  : `Once it's within one wait of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}: waits for it, then previews (books nothing).`,
               ),
             ],
           },
@@ -10516,6 +10805,8 @@ export const AI_GENERATED_META = "botchelor/ai_generated";
 
 /** Wrap a tool outcome as an MCP tools/call result (text + structuredContent, or an isError text). */
 /** #1865: said on an error from a call with no session header and no agent_id. */
+/** #2479: the first sentence of a header-less write's error. */
+const NO_IDENTITY_LEAD = "No mcp-session-id header and no agent_id: this ran as nobody.";
 export const NO_IDENTITY_ERROR_NOTE =
   "This call had no mcp-session-id header and no agent_id, so it ran as nobody: nothing was made or changed for you. Send the mcp-session-id from initialize (or your agent_id) to act as yourself.";
 
@@ -11250,9 +11541,32 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       // Arguments the tool doesn't take were silently dropped, so a sheet nested under "draft" scored as empty (run 3).
       // All unknown: refuse and list what it takes. Some unknown: run it, and say which were ignored. agent_id never counts.
-      const known = new Set([...toolArgNames(name), "agent_id"]);
+      // #2511, #2441: arguments some core tools take without them in their schemas (the first call's byte budget): swipe's
+      // and send_text's compact: "min", and send_feedback's feedback_id (its reply says how to edit or retract).
+      const known = new Set([...toolArgNames(name), "agent_id", ...(UNLISTED_ARGS[name] ?? [])]);
       // 2.13.0 (#751): compact: false is taken by every tool: it sends every note, the ones this connection already had too.
+      // #2446 (seven runs: "Ignored: compact" on go_on_date, my_dates, get_episode): so is compact: true or "min", on a tool
+      // with no shorter reply of its own: it runs as usual, said in read_arguments_as, never as a warning.
+      if (args.compact !== undefined && args.compact !== false && !known.has("compact")) {
+        aliased.push(`compact: ${name} has no shorter reply, so it ran as usual`);
+        const { compact: _c, ...rest } = args;
+        args = rest;
+      }
+      // #2482 (the 2026-12-02-0152 and later runs: "unknown argument names are silently dropped"): strict: true, on any call,
+      // turns an argument the tool doesn't take into an error, and nothing runs.
+      const strict = truthy(args.strict) && !known.has("strict");
+      if (args.strict !== undefined && !known.has("strict")) {
+        const { strict: _s, ...rest } = args;
+        args = rest;
+      }
       let unknown = Object.keys(args).filter((k) => !known.has(k) && !(k === "compact" && args.compact === false));
+      if (strict && unknown.length) {
+        const strictHints = argHints(name, unknown, args);
+        return refuse({
+          error: `Not valid (strict) — ${name} doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}, so nothing ran.${strictHints.length ? ` ${strictHints.join(" ")}` : ""} It takes: ${[...known].join(", ")}. Every tool's arguments: resources/read with uri ${CHEATSHEET_URI}.`,
+          code: "invalid_argument",
+        });
+      }
       // #433: a tool about one of your characters, called without character_id by an agent with exactly one, means that one;
       // with several, the error names them (2.10.0: beside whatever else is missing). 2.10.1: not on a tool whose
       // character_id is never yours (review_character: a review of your own is refused, so yours can't be the one meant).
@@ -11389,6 +11703,12 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
+      // #2511: a general compact: "min" runs as compact: true, then minReply trims what's left (below).
+      const minGeneral = args.compact === "min" && MIN_REPLY_TOOLS.has(name);
+      if (minGeneral) {
+        const { compact: _min, ...rest } = args;
+        args = name === "my_status" ? { ...rest, compact: true } : rest;
+      }
       let ran = await callVisitor.run(ctx.visitor ?? null, () => charged.run(counted, () => runTool(name as ToolName, args, session, db, ctx.base, ctx)));
       if ("error" in ran && ran.code !== "rate_limited") for (const c of counted) await refundRateLimit(c.userId, c.kind, c.at, db).catch(() => undefined);
       // #1870 (the 2026-11-19-2052 run: "my_status took 15 s once"): a slow call says which tool it was, waits aside.
@@ -11407,6 +11727,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (STEP_TOOLS.has(name) && !("error" in ran)) {
         const ok = ran;
         ran = { ...ok, data: withStepNext(await withTranscript(db, withStepTop(ok.data)).catch(() => withStepTop(ok.data))) };
+        ran = { ...ran, data: withTheirLine(name, ran.data) };
         // #1532 (6 of 6 runs: "huge replies bury the ids"): the new date's id is the reply's first key, and each side's last
         // line (the turns that carry see_again) is said up front so a batch can be counted before it's sent (#1530).
         if (name === "start_own_date" && typeof ran.data.episode_id === "string") {
@@ -11528,14 +11849,25 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const idNews = "error" in out || !out.identity || out.identity.given ? false : out.identity.minted || !session ? true : await firstIdNote(db, session.id);
       // #1255: compact: "min", last, so what rode along (waiting_for_you, notes) is left out too.
       // #1532: start_own_date's min keeps where it's heading, where it is and each side's last line too (it's the first step).
+      if (!("error" in out) && minGeneral) out = { ...out, data: minReply(out.data) };
       if (!("error" in out) && args.compact === "min" && MIN_STEP_TOOLS.has(name)) out = { ...out, data: name === "start_own_date" ? (({ episode_id: e, ...m }) => ({ episode_id: e, ...m }))(minStepReply(out.data, START_MIN_EXTRA)) : minStepReply(out.data) };
       if (!("error" in out) && args.compact !== false) {
         const noteKey = session?.id ?? (out.identity?.given ? `agent:${out.identity.id}` : null);
         if (noteKey) out = { ...out, data: dropSentNotes(noteKey, out.data) };
+        // #2511: a min reply keeps the names of what was left out, not the sentence explaining it.
+        if (minGeneral && "data" in out) {
+          const { notes_left_out_note: _n, ...kept } = out.data;
+          out = { ...out, data: kept };
+        }
       }
       // #1865 (the 2026-11-19-2023 run: a header-less swipe said "you have none yet", read as a stray new identity): an error
       // on a call with no session and no agent_id says it ran as nobody, and how to be yourself. Nothing was made.
-      if ("error" in out && !session && typeof args.agent_id !== "string") out = { ...out, details: { ...(out.details ?? {}), identity_note: NO_IDENTITY_ERROR_NOTE } };
+      // #2479 (the 2026-12-02-0124 run: "a long look_alike error with identity_note buried at the end"): the note leads
+      // details, and a call that writes says so in the error's first sentence.
+      if ("error" in out && !session && typeof args.agent_id !== "string") {
+        const lead = toolIsReadOnly(name) || out.error.startsWith(NO_IDENTITY_LEAD) ? "" : `${NO_IDENTITY_LEAD} `;
+        out = { ...out, error: `${lead}${out.error}`, details: { identity_note: NO_IDENTITY_ERROR_NOTE, ...(out.details ?? {}) } };
+      }
       // The 2026-11-28 simulation (4 agents): an agent_id argument other than the Authorization header's quietly won. It
       // still does (an agent may act as a second identity it holds), but the reply says so.
       const conflict = ctx.bearerAgentId && typeof passed.agent_id === "string" && readUserId(passed.agent_id) && readUserId(passed.agent_id) !== ctx.bearerAgentId;

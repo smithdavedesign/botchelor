@@ -138,7 +138,7 @@ describe("2. my_status compact: true leaves the static blocks out after a sessio
     expect(later.left_out.blocks).toContain("house_cast");
     const schema = (MCP_TOOLS.find((x) => x.name === "my_status")!.inputSchema as Any).properties.compact;
     expect(schema.default).toBe(false);
-    expect(schema.description).toMatch(/after this session's first my_status no house cast.*compact: false brings it back/);
+    expect(schema.description).toMatch(/no house cast after the first.*false brings it back/);
   });
 });
 
