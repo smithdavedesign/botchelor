@@ -742,8 +742,14 @@ export function planKept(plan: readonly string[], lines: readonly { dialogue: st
 const PLAN_PREMISE =
   "Tonight is the plan you two agreed in your texts: it's the premise of this date, not something to mention. What you agreed to do happens on screen in the first half: do it together, in the actions and the words, in your own voice.";
 
-/** #2645: a line that ends on a question (its last words, past a closing quote or a dash). */
-export const endsOnQuestion = (dialogue: string): boolean => /\?\s*["”’')\]]*\s*$/.test(dialogue.trim());
+/**
+ * #2645: a line that ends on a question that asks something (its last words, past a closing quote): a bare "Mm?" or
+ * "Really?" is a beat, not a question waiting for an answer.
+ */
+export const endsOnQuestion = (dialogue: string): boolean => {
+  const last = (dialogue.trim().match(/[^.!?…]*\?\s*["”’')\]]*\s*$/) ?? [""])[0];
+  return (last.match(/[\p{L}\p{N}'’-]+/gu) ?? []).length >= 3;
+};
 
 /** #2645: the date's last line ends on a question nobody will answer: the date reads as cut off. Null when it closes. */
 export function hangingEnd(transcript: readonly Turn[]): string | null {

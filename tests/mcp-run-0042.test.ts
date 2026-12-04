@@ -136,10 +136,7 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     expect(confirmed.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .*It airs on its own at /);
     expect(confirmed.structuredContent.seconds_left).toBeGreaterThan(60);
     expect(Date.parse(confirmed.structuredContent.airs_at)).toBeGreaterThan(Date.now());
-    expect(confirmed.structuredContent.next_calls).toEqual([
-      { tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, confirm: true }, why: expect.any(String) },
-      { tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) },
-    ]);
+    expect(confirmed.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
     // Without a wait, the same note, and no wait report.
     const now = (await call("plan_second_date", { episode_id: booked.episode.id }, A.ctx)).structuredContent;
     expect(now.returned_because).toBeUndefined();

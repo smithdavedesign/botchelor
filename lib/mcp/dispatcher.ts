@@ -10764,15 +10764,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ...(secondsLeft !== null ? { seconds_left: secondsLeft } : {}),
             ...(picked ?? {}),
             ...(resolved.length ? { read_arguments_as: resolved } : {}),
+            // 2.7.0 (#641): a spending call is suggested as a preview; your_yes says confirm: true books once it's aired.
             next_calls: [
-              // #2644: this call meant to book, so the call that books once it's aired comes first, then the preview.
-              nextCall(
-                "plan_second_date",
-                { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, confirm: true },
-                within
-                  ? "It airs within one wait: this waits for it, then books it (and spends) if it can be booked."
-                  : `Once it's within one wait of airing${at ? ` (from ${new Date(at.getTime() - WAIT_REACH_SECONDS * 1000).toISOString()})` : ""}: waits for it, then books it (and spends) if it can be booked.`,
-              ),
               nextCall(
                 "plan_second_date",
                 { episode_id: params.id, wait_seconds: WAIT_MAX_SECONDS, preview: true },
