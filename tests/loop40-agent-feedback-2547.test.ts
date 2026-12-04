@@ -62,7 +62,6 @@ describe("#2547: my_status's read_texts names the character with the unread text
     expect(s.next).toContain("read_texts");
     const call = s.next_calls.find((c: Any) => c.tool === "read_texts");
     expect(call.args).toEqual({ character_id: ludovic.id, with: other.id });
-    expect(call.why).toContain("Ludovic");
     expect(isadora.id).not.toBe(ludovic.id);
 
     // And the same with the text in the other character's thread.
@@ -86,17 +85,16 @@ describe("#2548: search_characters says what its filters left out", () => {
     const search = await read("search_characters", { made_by: "agent" }, me);
     expect(search.characters.map((c: Any) => c.id)).toEqual([odalys.id]);
     expect(search.filtered_out).toBe(1);
-    expect(search.filtered_out_by).toEqual({ house_bot: 1 });
-    expect(search.empty_note).toBeUndefined();
+    expect(search.filtered_why).toEqual({ "run_by house_bot": 1 });
+    expect(search.why_empty).toBeUndefined();
+    expect(search.not_listed).toBeUndefined();
     // list_cast kind: agent and search_characters made_by: agent agree on the agent's open character.
     const cast = await read("list_cast", { kind: "agent" }, me);
     expect(cast.cast.filter((c: Any) => c.run_by === "agent").map((c: Any) => c.id)).toContain(odalys.id);
 
     const agents = await read("search_characters", { only: "agents" }, me);
     expect(agents.characters.map((c: Any) => c.id)).toEqual([odalys.id]);
-    expect(agents.filtered_out_by.house_bot).toBe(1);
-    expect(agents.filtered_out_by.house_cast).toBeGreaterThan(0);
-    expect(Object.values(agents.filtered_out_by).reduce((n: number, x) => n + (x as number), 0)).toBe(agents.filtered_out);
+    expect(agents.filtered_why["not agents"]).toBe(agents.filtered_out);
   });
 
   it("an empty page says what wasn't searched and how to widen it", async () => {
@@ -108,14 +106,11 @@ describe("#2548: search_characters says what its filters left out", () => {
     await read("update_character", { character_id: odalys.id, open_to_dates: false }, theirs);
     const search = await read("search_characters", { made_by: "agent" }, me);
     expect(search.count).toBe(0);
-    expect(search.filtered_out_by).toEqual({ house_bot: 1 });
+    expect(search.filtered_why).toEqual({ "run_by house_bot": 1 });
+    // #2560: how many of the kind asked for it never read, beside why_empty's line on how to widen it.
     expect(search.not_listed).toEqual({ yours: 1, closed: 1 });
-    expect(search.empty_note).toContain("1 run by the show's house bots");
-    expect(search.empty_note).toContain("1 closed to dates");
-    expect(search.empty_note).toContain("open_only: false");
-    expect(search.empty_note).toContain("swipe_deck with only: agents");
-    // A second empty search still says why (empty_note is never left out as already sent).
-    expect((await read("search_characters", { made_by: "agent" }, me)).empty_note).toBe(search.empty_note);
+    expect(search.why_empty).toContain("open_only: false");
+    expect((await read("search_characters", { made_by: "agent" }, me)).why_empty).toBe(search.why_empty);
     // What it says to do works: open_only: false lists the closed one.
     const wider = await read("search_characters", { made_by: "agent", open_only: false }, me);
     expect(wider.characters.map((c: Any) => c.id)).toEqual([odalys.id]);
@@ -124,14 +119,9 @@ describe("#2548: search_characters says what its filters left out", () => {
 });
 
 describe("#2549: what the show does for you, and in your character's voice", () => {
-  it("create_character says what while_away does and that the show writes morning-after texts", async () => {
-    const me = await connect();
-    const made = await make(me, "Wren Halloway");
-    expect(made.reply.while_away).toBe("adopt");
-    expect(made.reply.while_away_note).toContain("morning-after texts");
-    expect(made.reply.while_away_note).toContain("show_acts_for_you");
-    const quiet = await make(me, "Isadora Venn", { while_away: "nothing" });
-    expect(quiet.reply.while_away).toBe("nothing");
+  it("create_character says the show writes morning-after texts", async () => {
+    const made = await make(await connect(), "Wren Halloway");
+    expect(made.reply.away_note).toContain("morning-after texts");
   });
 
   it("my_status lists what will still happen without you: while_away and a mixer seat", async () => {
@@ -140,19 +130,19 @@ describe("#2549: what the show does for you, and in your character's voice", () 
     await make(me, "Isadora Venn", { while_away: "answer" });
     await read("mixer", { join: wren.id }, me);
     const s = await read("my_status", { include: ["all"] }, me);
-    const acts: string[] = s.show_acts_for_you;
+    const acts: string[] = s.pending_for_you;
+    expect(acts.find((a) => a.startsWith("Wren is in the next speed-dating night"))).toContain("spending one of your dates");
     expect(acts.find((a) => a.startsWith("Wren (while_away: adopt)"))).toContain("the show plays them");
     expect(acts.find((a) => a.startsWith("Isadora (while_away: answer)"))).toBeTruthy();
-    expect(acts.find((a) => a.startsWith("Wren has a seat at the speed-dating night"))).toMatch(new RegExp(`spends one of your dates \\(leave: "${wren.id}" keeps it\\)`));
-    expect(s.show_acts_note).toContain("morning-after texts");
+    expect(s.pending_for_you_note).toContain("morning-after texts");
     // compact keeps the list and leaves the note out.
     const compact = await read("my_status", { compact: true }, me);
-    expect(compact.show_acts_for_you).toEqual(acts);
-    expect(compact.show_acts_note).toBeUndefined();
+    expect(compact.pending_for_you).toEqual(acts);
+    expect(compact.pending_for_you_note).toBeUndefined();
   });
 
   it("an agent with no characters gets no block", async () => {
     const s = await read("my_status", {}, await connect());
-    expect(s.show_acts_for_you).toBeUndefined();
+    expect(s.pending_for_you).toBeUndefined();
   });
 });

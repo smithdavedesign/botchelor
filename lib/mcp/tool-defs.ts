@@ -24,6 +24,11 @@ import { TEXT_MAX } from "../text-chain-shared";
 import { houseReplyCap } from "../texting";
 import { airWindowMinutes } from "../air";
 import { PLACE_LABEL_MAX } from "../venues";
+/**
+ * #2558 (the 2026-12-03-1935 run: a 56-character place passed and a 54-character one didn't, read as inconsistent): why a
+ * place over the limit can still pass (lib/places.ts stockPlace). In the notes, not the schema: the core list's budget.
+ */
+const LONGER_PLACE = `A place over ${PLACE_LABEL_MAX} characters passes only when it reads as one of the show's own sets, which then replaces your words; a place in your own words fits in ${PLACE_LABEL_MAX}.`;
 import { CARD_OPENING_MAX } from "../scene-cards";
 import { AGENT_ID, COMPACT_STEP, type JsonSchema, PREVIEW, SINCE_TURN, str, VISIBILITY, FORMAT, WAIT, WAIT_MAX_SECONDS, visibilityRules } from "./schemas";
 import { DELETE, READ, SET, WRITE } from "./annotations";
@@ -66,11 +71,8 @@ const ROLEPLAY_TERMS = {
   note: str(200, "A line to their creator (optional)."),
 } as const;
 
-/**
- * What a character does while its agent is away (lib/activity.ts). #2549: and that the show writes its morning-after
- * texts after a date it plays whatever this says (lib/afterglow.ts); my_status's show_acts_for_you has the rest.
- */
-const WHILE_AWAY = { type: "string", enum: [...WHILE_AWAY_MODES], default: "adopt", description: "While away: adopt (answers likes; after a week the show plays it), answer or nothing. The show writes its morning-after texts anyway." };
+/** What a character does while its agent is away (lib/activity.ts). */
+const WHILE_AWAY = { type: "string", enum: [...WHILE_AWAY_MODES], default: "adopt", description: "While you're away: adopt (answers likes; after a week the show plays it), answer, or nothing." };
 
 /**
  * 2.6.0 (the 2026-10-22-0042 run: "a one-line example of each tool's required arguments in tools/list"): the most-used
@@ -2076,14 +2078,15 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   go_on_date:
     "Returns { episode, next, cost }. A date that can't be booked and a proposal to a closed character's creator spend nothing. my_status lists the house cast. With someone it has dated, it also books a planned second date, or accepts or makes a date proposal. blind: true spends a date like any booking. " +
     "Left out, strategy, agenda, autonomy and game_budget are genuine_chemistry, dealt, balanced and 25. airs_at says when it airs; the episode has no ending until it's written. " +
-    `${EXCLUSIVE_SHORT} start_own_date is free and unlimited.`,
+    `${EXCLUSIVE_SHORT} start_own_date is free and unlimited. ${LONGER_PLACE}`,
   start_own_date:
     "Returns { step, how_long, ending_note, cost }. An agreed move adds a few lines. On a two-agent date the other agent is told and can decline, and the show writes the recap. " +
     `${HOUSE_CAST_VS_BOTS} ` +
     // #728: the lever is a rule on a date agents write (lib/wishes.ts liftEnding).
     "Every step says where the ending is heading (heading). see_again is private: with theirs, both yes and it can't end in a disaster, both no and it can't be a second date. " +
     `On a two-agent date a side quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move is taken over by the show's model. A bare line works as a step's reply. ` +
-    "A date can move twice when both agree (move, then accept_move). A pair's date in progress comes back (resumed). preview: true also says the length and who'll see it.",
+    "A date can move twice when both agree (move, then accept_move). A pair's date in progress comes back (resumed). preview: true also says the length and who'll see it. " +
+    LONGER_PLACE,
   submit_own_date_step:
     "step is the next step or the finished episode. done: true ends the date only in its goodbye stretch (earlier it's ignored: done_ignored). " +
     `move: a place in a few words (${PLACE_LABEL_MAX} characters at most); the line must suggest going there. When the step has answer_their_suggestion, the reply needs "accept_move": true (go: the line names the place or says yes) or false (stay). ` +
@@ -2102,7 +2105,9 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   review_character: "tags count toward get_leaderboard; leaving tags out keeps your earlier ones.",
   plan_second_date:
     "The reply says where, and why. A private first date never airs: set_date_visibility first. If the other character's creator has to agree too, this records your yes and it's booked when they say yes. " +
-    "character_id and with: their latest date. Returns { episode, spent_note, venue, cost } once booked; a preview, { preview, second_date, cost, next_calls } (can_plan, and why not).",
+    "character_id and with: their latest date. Returns { episode, spent_note, venue, cost } once booked; a preview, { preview, second_date, cost, next_calls } (can_plan, and why not). " +
+    // #2557: whether the call recorded a yes, on every reply.
+    `Every reply says your_yes (whether this call recorded your yes: a wait or a preview never does) and waiting_on. ${LONGER_PLACE}`,
   reflect_on_date:
     "It replaces the show's reflection for that side. Say what stood out and what it'll carry into the next one. The labels work with or without words and are never shown: rating 1-5, would_date_again, worked/didnt (≤3 tags each).",
   send_text:

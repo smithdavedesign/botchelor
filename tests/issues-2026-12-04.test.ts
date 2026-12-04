@@ -41,4 +41,12 @@ describe("the 2026-12-03 runs' issues", () => {
     expect(fillWhen(at("2026-12-04T20:20:00Z"), at("2026-12-03T23:50:00Z"))).toBe("20:20 UTC tomorrow (2026-12-04)");
     expect(fillWhen(at("2026-12-03T20:20:00Z"), at("2026-12-03T12:00:00Z"))).toBe("20:20 UTC today (2026-12-03)");
   });
+
+  it("#2546: an adult age in words with a tens part isn't read as its last word; a child's age still is", () => {
+    expect(checkShowText({ dialogue: "The painted star is sixty-eight years old, slightly wrong, still lit." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "She's a twenty-five year old chef with opinions about salt." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "Forty seven years old and still can't whistle." }).ok).toBe(true);
+    expect(checkShowText({ dialogue: "She was only eight years old then." }).ok).toBe(false);
+    expect(checkShowText({ dialogue: "He's a fifteen-year-old." }).ok).toBe(false);
+  });
 });

@@ -145,6 +145,11 @@ export type LineIssues = {
    * written, or null.
    */
   self_address: string | null;
+  /**
+   * The line talks ABOUT the person it's spoken to, in the third person ("does he fix the glass", #2555): the words as
+   * written (their he/she, or their name and a third-person verb), or null. See aboutThem.
+   */
+  about_them: string | null;
 };
 
 /** A name's first word, without trailing punctuation ("Ottoline Brack" → "Ottoline"). */
@@ -163,6 +168,71 @@ export function selfAddress(text: string, self: string, other: string, opts: { f
   const opening = new RegExp(`(?:^|[.!?…]\\s+)${n}\\s*[,!—–]`, "iu");
   const m = closing.exec(text) ?? (opts.firstLine ? null : opening.exec(text));
   return m ? m[0].replace(/^[\s.!?…]+/, "").trim() : null;
+}
+
+/**
+ * Words that put someone else at the table of a sentence (#2555): kin, friends, strangers, pets. With one of them on the line
+ * (or the line before), a "he"/"she" is likely about that someone, so the about_them check stays quiet.
+ */
+const SOMEONE_ELSE =
+  /\b(?:mum|mom|mother|dad|father|parents?|brother|sister|sibling|son|daughter|uncle|aunt|auntie|cousin|nephew|niece|nan|gran|granny|grandma|grandmother|grandad|grandpa|grandfather|friend|mate|pal|boss|neighbou?r|husband|wife|ex|boyfriend|girlfriend|colleague|coworker|roommate|flatmate|housemate|landlord|landlady|teacher|waiter|waitress|bartender|barman|barmaid|man|woman|guy|girl|boy|kid|child|baby|bloke|lad|lass|lady|gentleman|fella|someone|somebody|everyone|everybody|nobody|anyone|anybody|whoever|people|person|stranger|customer|client|dog|cat|parrot|bird|horse|pet|puppy|kitten|host|producer|chef|cook|driver|captain|doctor|nurse|vicar|priest|king|queen|keeper|owner)s?\b/i;
+/** Words that open a sentence without naming anyone: a capital there isn't a third person's name. */
+const SENTENCE_OPENERS = new Set(
+  ("does did do is was has had can could will would should shall may might must isn't wasn't doesn't didn't hasn't can't won't wouldn't " +
+    "so and but or then well oh ah okay ok yes yeah no now look listen wait what who why how when where which honestly really " +
+    "you your i the a an that this these those there here it if because maybe still just").split(" "),
+);
+/** The capitalised words a text uses for people other than these two: a name mid-sentence, or one opening a sentence. */
+function otherNamesIn(text: string, exclude: readonly string[]): boolean {
+  const skip = new Set(exclude.map((x) => x.toLowerCase()));
+  for (const sentence of text.split(/(?<=[.!?…])\s+/)) {
+    const words = sentence.split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+      const raw = words[i].replace(/^[^\p{L}]+/u, "");
+      const word = raw.replace(/(?:['’]s)?[^\p{L}]*$/u, "");
+      if (!/^\p{Lu}\p{Ll}/u.test(word)) continue;
+      const lower = word.toLowerCase();
+      if (skip.has(lower) || /^i(?:['’]|$)/i.test(raw)) continue;
+      // A sentence's first word is a name only when it isn't an everyday opener and runs straight on ("Gerald fixes…").
+      if (i === 0 && (SENTENCE_OPENERS.has(lower) || /,$/.test(raw))) continue;
+      return true;
+    }
+  }
+  return false;
+}
+/** Third-person verbs (and auxiliaries) that, right after a name, say something ABOUT that person rather than TO them. */
+const ABOUT_VERB =
+  "(?:is|was|has|had|does|did|isn't|wasn't|hasn't|doesn't|didn't|can't|won't|will|would|could|should|seems|looks|thinks|says|said|told|likes|loves|wants|knows|(?!(?:yes|this|thus|plus|thanks|lets|perhaps|always|sometimes|[a-z]*(?:ss|us))\\b)[a-z]{2,}(?:es|s)|[a-z]{3,}ed)";
+
+/**
+ * A line that talks ABOUT the person it's spoken TO, in the third person, as if they weren't at the table (#2555, the
+ * 2026-12-03-1858 run: Nell to Thaddeus, "does he fix the glass"). Two shapes: the partner's own he/him or she (never
+ * "they", "her" or "his": too often someone else's), or their first name followed by a third-person verb ("Thaddeus
+ * fixes…"). Conservative on purpose: only the dialogue, never the action; quoted words don't count; and a pronoun line is
+ * left alone when it or the line before it names anyone else (a name, "my brother", "the waiter"). The words as written, or null.
+ */
+export function aboutThem(
+  text: string,
+  them: { name: string; pronouns?: string | null },
+  self: string,
+  before: readonly string[] = [],
+): string | null {
+  const spoken = text.replace(/"[^"]*"|“[^”]*”|‘[^’]*’|\*[^*]*\*|\([^)]*\)/g, " ");
+  const theirs = firstNameOf(them.name);
+  const mine = firstNameOf(self);
+  if (theirs.length >= 2 && theirs.toLowerCase() !== mine.toLowerCase()) {
+    const named = new RegExp(`(?<![,—–]\\s*)\\b${escapeRegExp(theirs)}\\s+(?:(?:always|never|really|just|clearly|obviously|probably|still|also|actually|here)\\s+)?${ABOUT_VERB}\\b`, "u").exec(spoken);
+    if (named) return named[0];
+  }
+  const pron = (them.pronouns ?? "").trim().toLowerCase();
+  const words = pron.startsWith("he") ? ["he", "him"] : pron.startsWith("she") ? ["she"] : [];
+  if (!words.length) return null;
+  const m = new RegExp(`\\b(?:${words.join("|")})(?:['’](?:s|d|ll|ve))?\\b`, "i").exec(spoken);
+  if (!m) return null;
+  const others = [spoken, ...before.slice(-2)];
+  const names = [them.name, self, ...them.name.split(/\s+/), ...self.split(/\s+/)];
+  if (others.some((t) => SOMEONE_ELSE.test(t) || otherNamesIn(t, names))) return null;
+  return m[0];
 }
 
 /** A romantic ask to meet again: out of place on a date that closes as friends (2.8.0). */
@@ -339,6 +409,8 @@ export function lineIssues(
   return {
     profile_reading: leakedWord || leakedGram || labelled,
     self_address: selfAddress(text, self.name, other.name, { firstLine: mine.length === 0 }),
+    // Not at a shared table (a double date): there a line can be said to the other couple, about the one beside you.
+    about_them: self.table ? null : aboutThem(text, { name: other.name, pronouns: ctx.pronouns?.[o] ?? other.pronouns }, self.name, before.slice(-2).map((t) => t.dialogue)),
     self_label: selfLabel,
     self_quote: selfQuote,
     misgendered,

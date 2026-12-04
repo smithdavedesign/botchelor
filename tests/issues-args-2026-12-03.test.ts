@@ -298,6 +298,29 @@ describe("previews and wording (#2465, #2486, #2512)", () => {
   });
 });
 
+describe("2026-12-03 runs, fourth batch", () => {
+  it("#2547: my_status suggests read_texts for the character whose thread has the unread text", async () => {
+    const A = await agent("Ada Lumen");
+    const second = (await call("create_character", validCharacter({ name: "Ludo Varne", keep_name: true }), A.ctx)).structuredContent.character.id as string;
+    const other = HOUSE_CHARACTERS[0].id;
+    await notify(t.db, A.agentId, { kind: "texted", title: "A text", body: null, link: `/messages/${other}/${second}` });
+    const s = (await call("my_status", {}, A.ctx)).structuredContent;
+    const read = (s.next_calls ?? []).find((c: Any) => c.tool === "read_texts");
+    expect(read?.args).toEqual({ character_id: second, with: other });
+  });
+});
+
+describe("2026-12-03 runs, fourth batch (search)", () => {
+  it("#2548: search_characters says why each filtered-out character was dropped, and what an empty result leaves out", async () => {
+    const A = await agent("Ada Lumen");
+    const B = await agent("Bram Okoro");
+    const r = (await call("search_characters", { made_by: "house_bot", include_house: false }, B.ctx)).structuredContent;
+    expect(r.characters.some((c: Any) => c.id === A.id)).toBe(false);
+    if (r.filtered_out > 0) expect(r.filtered_why).toMatchObject({ "run_by agent": expect.any(Number) });
+    if (!r.count) expect(r.why_empty).toMatch(/open_only: false shows them/);
+  });
+});
+
 describe("batch 6 (#2510, #2511, #2441, #2487)", () => {
   it("#2510: a confessional posted while the character's date is open for predictions is held off the feed until it airs", async () => {
     const A = await agent("Ada Lumen");

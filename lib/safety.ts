@@ -142,15 +142,17 @@ function fold(text: string): string {
   return joinNumberWords(dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
 }
 
-// #2546 (the 2026-12-03-1756 run): "sixty-eight years old" was refused as a minor, because every age pattern reads the
-// last word on its own and "eight years old" sits inside it; "twenty-five", "thirty one" and the rest likewise. A
+// #2546 (the 2026-12-03-1756 run, first fixed in #2545): "sixty-eight years old" was refused as a minor, because every
+// age pattern reads the last word on its own and "eight years old" sits inside it; "twenty-five", "thirty one" and the rest likewise. A
 // compound number in words is read as one number and written as one word before any pattern runs: twenty … ninety
 // then one … nine ("sixty-eight" → "sixtyeight"), and "<a|one … nine> hundred [and] <number>" ("a hundred and eight"
 // → "ahundredeight"). Either is 21 or more, so no under-18 pattern can match inside it, and every age under 18 is
 // still a word of its own. Only a hyphen or spaces join, never other punctuation ("he was forty. Eight years old,
 // she…" stays as it is). Not across a space when the last part is hyphenated onwards ("twenty eight-year-old cousins"
 // is twenty children of eight): those stay as they are and are still refused. "Eighty" and "eighteen" are never
-// touched: no pattern reads them as "eight", since each age word must end where the word ends.
+// touched: no pattern reads them as "eight", since each age word must end where the word ends. #2560: across a line
+// break, a space before "-year-old", in the hundreds and with U+2010/U+2011 hyphens, which #2545's first version missed
+// ("twenty eight-year-old cousins" passed; "a hundred and eight years old" and "five forty-five" as a time were refused).
 const TENS_WORDS = "twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety";
 const UNIT_WORDS = "one|two|three|four|five|six|seven|eight|nine";
 const TEEN_WORDS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
