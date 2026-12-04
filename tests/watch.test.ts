@@ -124,9 +124,10 @@ describe("M9: the turn-by-turn conversation in the room", () => {
     setConversationEnabledForTests(true);
     try {
       scriptOutcome({ ending: "second_date" });
-      const turn = JSON.stringify({ dialogue: "a line", action: "answers", emotion: "curious", interest_signal: 0.5 });
+      // Each side says each short line twice at most: a third time is a tic the critic sends back (#2665).
+      const turn = (i: number) => JSON.stringify({ dialogue: ["a line", "a word", "a beat"][Math.floor(i / 2) % 3], action: "answers", emotion: "curious", interest_signal: 0.5 });
       // M15 order: the director's plan, one output per conversation turn, then the recap written from them.
-      scriptedModel([planJson(), ...Array.from({ length: CONVERSATION_TURNS }, () => turn), episodeJson()]);
+      scriptedModel([planJson(), ...Array.from({ length: CONVERSATION_TURNS }, (_, i) => turn(i)), episodeJson()]);
       const result = await createTemplateParty(t.db, A, B);
       if (!result || !result.ok) throw new Error("template setup failed");
       const row = (

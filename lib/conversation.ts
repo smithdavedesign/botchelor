@@ -47,8 +47,7 @@ import { claimsSoFar, feelingSoFar, FEELINGS, readInner, repeatsThought, trustSt
 import { slipped } from "./cast-secrets";
 import { bringable, broughtUp, storyPrompt } from "./story-state";
 import { escapeRegExp } from "./text";
-import { TIC_CAP, ticsIn } from "./adult/asides";
-import { saysCatchphrase } from "./adult/continuity";
+import { saysCatchphrase, TIC_CAP, ticsIn } from "./tics";
 
 /** One line of the date. `side` is "a"/"b"; `act` indexes DATE_ACTS. emotion is flavour; interest, see Turn.interest. */
 export type Turn = {
@@ -676,8 +675,8 @@ export function critiqueTurn(
 
 /**
  * #2665 (the 2026-12-04-0758 run: "Noted." six times in twelve lines): whether this line says, past TIC_CAP times this
- * date by its speaker, a short interjection (lib/adult/asides.ts ticsIn, After Dark's tic guard) or the sheet's catchphrase
- * (lib/adult/continuity.ts saysCatchphrase). The main show's other repetition checks compare runs of two words or more,
+ * date by its speaker, a short interjection (lib/tics.ts ticsIn, After Dark's tic guard) or the sheet's catchphrase
+ * (saysCatchphrase, After Dark's once-a-chapter rule). The main show's other repetition checks compare runs of two words or more,
  * so a one-word "Noted." never tripped them.
  */
 export function dateTic(before: readonly Turn[], turn: Turn, catchphrase?: string | null): "interjection" | "catchphrase" | null {
