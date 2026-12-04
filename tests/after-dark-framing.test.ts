@@ -179,6 +179,7 @@ describe("first-person views of the two of them", () => {
     expect(p.length).toBeLessThanOrEqual(1500);
     expect(p).toMatch(/^Make one first-person photograph of the (wo)?man from Picture 1, in the place from Picture 2, seen through the viewer's eyes\./);
     expect(p).toContain("never a face, never a second person");
+    expect(p).toMatch(/once: one head, one face, one body/);
     expect(p).toContain("Sharp focus, fine detail.");
     expect(p).not.toMatch(/Picture 3/);
     // The video: first person, and a line the viewer says is off camera.

@@ -823,7 +823,7 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
  */
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
-  const [threads, messages, facts] = await Promise.all([
+  const [threads, messages, facts, recaps] = await Promise.all([
     db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null }>(
       `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.paused_at, t.scene, t.roleplay, t.summary
          from companion_threads t join characters c on c.id = t.character_id
@@ -843,6 +843,12 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
         where t.user_id = $1 order by f.created_at, f.id`,
       [userId],
     ),
+    db.query<{ thread_id: string; started_at: Date | string; ended_at: Date | string; text: string }>(
+      `select r.thread_id, r.started_at, r.ended_at, r.text
+         from companion_recaps r join companion_threads t on t.id = r.thread_id
+        where t.user_id = $1 order by r.ended_at, r.id`,
+      [userId],
+    ),
   ]);
   return threads.rows.map((t) => {
     const mine = messages.rows.filter((m) => m.thread_id === t.id);
@@ -860,6 +866,8 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       scene: t.scene,
       roleplay: t.roleplay ?? null,
       notes: t.summary,
+      // What the character kept of each sitting (lib/companion-recaps.ts).
+      sittings: recaps.rows.filter((r) => r.thread_id === t.id).map((r) => ({ from: iso(r.started_at), to: iso(r.ended_at), notes: r.text })),
       messages: mine
         .filter((m) => !marker(m))
         .map((m) => ({

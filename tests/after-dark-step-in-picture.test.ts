@@ -191,6 +191,7 @@ describe("the first-person prompt, for one person alone", () => {
     const alone = povPrompt([person, camera], "b", "The woman leans on the counter, smiling into the camera.", "her kitchen", 1, true, { explicit: true, alone: true, clothes: "a green wrap dress, fully clothed" });
     expect(alone).toMatch(/^Make one first-person photograph of the woman from Picture 1, in the place from Picture 2, seen through the viewer's eyes\./);
     expect(alone).toContain("Only this one person in the picture: nobody else, no second person, and no part of anyone else's body anywhere in the frame, not even a hand.");
+    expect(alone).toMatch(/Draw .+ once: one head, one face, one body, never a second copy/);
     expect(alone).toContain("a green wrap dress, fully clothed, the woman's face clearly visible.");
     expect(alone).toMatch(/Photorealistic\. An adult\.$/);
     expect(alone).not.toContain("Both are adults");

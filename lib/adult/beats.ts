@@ -138,10 +138,39 @@ const wearingAt = (stage: number): string =>
  * a lap before on top). Plain words only, the way lib/adult/stage-floor.ts reads a stage.
  */
 const POSITIONS: readonly (readonly [string, RegExp])[] = [
+  // Kneeling in front of them before going down in general.
+  ["kneeling", /\b(kneel(?:s|ing)? (?:down )?(?:in front of|before) (?:him|her)|(?:drops?|sinks?|gets?) (?:down )?(?:to|on) (?:her|his) knees (?:in front of|before) (?:him|her)|on (?:her|his) knees (?:in front of|before) (?:him|her))/],
   ["oral", /\b(go(?:es|ing)? down on|eat(?:s|ing)? (?:her|him) out|(?:his|her) (?:mouth|tongue) (?:on|between|finds?)|takes? (?:him|her) in (?:his|her) mouth|lick(?:s|ing)? (?:her|him)\b|suck(?:s|ing)? (?:him|his)\b)/],
+  // The wider set (lib/adult/acts.ts, 2026-12-02), each before the plainer position its words would otherwise read as:
+  // lying flat and standing before from behind, facing each other before spooning, facing away before a lap and on top,
+  // the edge of the bed, lifted and legs on shoulders before face to face.
+  ["prone", /\b((?:lies|lying|lay) flat on (?:her|his|their) (?:stomach|front|belly)|(?:pins?|presses) (?:her|him) (?:flat )?(?:to|into|against) the (?:mattress|bed|sheets) from behind|prone)\b/],
+  [
+    "standing_behind",
+    /\b((?:bends?|bent) (?:(?:her|him) )?(?:forward )?over (?:the|a) (?:edge of (?:the|a) )?(?:kitchen |dining |coffee )?(?:desk|table|counter|sink|dresser|island|back of the (?:sofa|couch))|(?:stands?|standing) bent forward|from behind[^.!?]{0,40}(?:standing|against the (?:wall|door|window|counter))|(?:standing|against the (?:wall|door|window|counter))[^.!?]{0,40}from behind)/,
+  ],
   ["behind", /\b(from behind|bends? (?:her|him) over|bent over|on (?:her|his|their) (?:hands and )?knees|doggy)/],
+  ["side_by_side", /\b(on (?:their|our) sides,? facing each other|facing each other on (?:their|our) sides|(?:hooks?|drapes?|throws?) (?:her|his) leg over (?:his|her) hip|leg (?:is )?hooked over)/],
   ["spooning", /\b(spoon(?:s|ing|ed)?|on (?:their|her|his) sides?)\b/],
+  ["reverse_lap", /\b(lap,? facing away|back (?:pressed )?against (?:his|her) chest[^.!?]{0,40}\blap\b|\blap\b[^.!?]{0,40}back (?:pressed )?against (?:his|her) chest)/],
   ["lap", /\b(in(?:to)? (?:his|her) lap|on (?:his|her) lap)\b/],
+  [
+    "edge_of_bed",
+    /\b((?:pulls?|drags?|draws?) (?:her|him) to the edge of the bed|(?:lies|lying|lays? (?:her|him)) (?:back )?(?:across|on) the edge of the bed|edge of the bed[^.!?]{0,40}(?:stands?|standing) between|(?:stands?|standing) between (?:her|his) (?:legs|thighs)[^.!?]{0,40}edge of the bed|at the edge of a bed)/,
+  ],
+  [
+    "lifted",
+    /\b(lifts? (?:her|him) (?:up )?(?:against|onto) (?:the|a) (?:wall|door)|holds? (?:her|him|the [^.!?]{1,40}?) up against (?:the|a) (?:wall|door)|legs (?:wrapped )?around (?:his|her) waist[^.!?]{0,40}(?:wall|door|holds? (?:her|him) up)|(?:wall|door)[^.!?]{0,40}legs (?:wrapped )?around (?:his|her) waist|suspended congress)/,
+  ],
+  [
+    "legs_up",
+    /\b((?:her|his) (?:legs|ankles|calves) (?:up |raised )?(?:on|over) (?:his|her) shoulders|(?:hooks?|throws?|puts?|lifts?|rests?|drapes?) (?:her|his) (?:legs|ankles|calves) (?:up )?(?:on|over) (?:his|her) shoulders?|legs raised and resting on|mating press|folds? (?:her|him) in half)/,
+  ],
+  [
+    "reverse_on_top",
+    /\b(reverse cowgirl|rid(?:es|ing) (?:him|her) facing away|(?:astride|straddl\w*)[^.!?]{0,40}facing away|facing away[^.!?]{0,40}(?:rides|riding|astride|straddl\w*)|turns? (?:her|his) back to (?:him|her)[^.!?]{0,40}(?:rides|sinks|straddl\w*|astride))/,
+  ],
+  ["squatting", /\b(squat(?:s|ting)? (?:over|on|astride) (?:him|her|the )|squatting (?:on top|over)|(?:feet|soles) flat on the bed)/],
   // 2026-10-26, Chud × Sweet: "slides her leg over his hips, settling against him" and "rises up slightly, then sinks
   // down, taking him inside her" were both drawn with him on top.
   [

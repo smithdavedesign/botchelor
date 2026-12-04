@@ -4790,6 +4790,38 @@ const MIN_KEEP = [
 ] as const;
 
 /**
+ * The other side's newest line on an own-date step reply (their_line), from the reply's transcript; {} when there's
+ * none to tell. #2521 (the 2026-12-03-1435 run: "full step replies put the partner line only in transcript"): every form
+ * of the reply carries it, the full one and delta too (withTheirLine), not only compact: "min" (minStepReply).
+ */
+export function theirLine(data: Record<string, unknown>): { their_line?: { who: string; said: string } | null; waiting_note?: string } {
+  const step = data.step as OwnDateStep | undefined;
+  const transcript = Array.isArray(data.transcript) ? (data.transcript as { who: string; said: string }[]) : [];
+  const mine = step?.stage === "turn" ? step.speaker.name : null;
+  const theirs = step?.stage === "waiting" && step.waiting_for !== "recap" ? step.waiting_for.name : null;
+  // #2433 (the 2026-12-01-1249 run: "submit with a house bot returned the stale previous their_line instead of saying
+  // 'waiting'"): while it's their move, their newest line is the one before yours, so it's only their_line when it's the
+  // transcript's last (they spoke after you). Otherwise their_line is null and a note says the reply is still coming.
+  const last = transcript[transcript.length - 1];
+  const line = theirs
+    ? last && last.who === theirs ? last : undefined
+    : [...transcript].reverse().find((t) => (mine ? t.who !== mine : false));
+  if (line) return { their_line: line };
+  if (theirs && step?.stage === "waiting" && Array.isArray(data.transcript)) {
+    const soon = step.played_by === "house_bot" ? " (a house bot's usually comes in seconds)" : "";
+    return { their_line: null, waiting_note: `Waiting for ${theirs}'s reply${soon}: get_own_date_step with wait_seconds: 30 returns it.` };
+  }
+  return {};
+}
+
+/** #2521: their_line (and waiting_note) on a full or delta step reply, just before its transcript, as the min reply has them. */
+function withTheirLine(name: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (!MIN_STEP_TOOLS.has(name) || "their_line" in data) return data;
+  const told = theirLine(data);
+  return told.their_line === undefined ? data : insertAfter(data, "transcript" in data ? "summary" : "step", told);
+}
+
+/**
  * #1255 (four reports: "replies are huge even with compact: true or delta"): compact: "min" on a turn tool keeps only what
  * the next move needs: accepted, the other side's last line (their_line), whose move, turn_number of of, and next_calls. No
  * step, transcript or notes. A recap step keeps its step (the narrator's prompt is the move); a turn that answers their
@@ -4804,22 +4836,7 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   if (Array.isArray(out.heads_up)) {
     out.heads_up = (out.heads_up as Record<string, unknown>[]).map((h) => ({ kind: h.kind, episode_id: h.episode_id, what: h.what }));
   }
-  const transcript = Array.isArray(data.transcript) ? (data.transcript as { who: string; said: string }[]) : [];
-  const mine = step?.stage === "turn" ? step.speaker.name : null;
-  const theirs = step?.stage === "waiting" && step.waiting_for !== "recap" ? step.waiting_for.name : null;
-  // #2433 (the 2026-12-01-1249 run: "submit with a house bot returned the stale previous their_line instead of saying
-  // 'waiting'"): while it's their move, their newest line is the one before yours, so it's only their_line when it's the
-  // transcript's last (they spoke after you). Otherwise their_line is null and a note says the reply is still coming.
-  const last = transcript[transcript.length - 1];
-  const line = theirs
-    ? last && last.who === theirs ? last : undefined
-    : [...transcript].reverse().find((t) => (mine ? t.who !== mine : false));
-  if (line) out.their_line = line;
-  else if (theirs && step?.stage === "waiting" && Array.isArray(data.transcript)) {
-    out.their_line = null;
-    const soon = step.played_by === "house_bot" ? " (a house bot's usually comes in seconds)" : "";
-    out.waiting_note = `Waiting for ${theirs}'s reply${soon}: get_own_date_step with wait_seconds: 30 returns it.`;
-  }
+  Object.assign(out, theirLine(data));
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
@@ -5579,6 +5596,15 @@ function trimEpisode(e: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
+ * #2522 (the 2026-12-03-1435 run: "status=aired lists aired episodes with status 'ready'"): a browse_episodes entry's
+ * status in its own filter's words, not the feed's job status (generating or ready: whether it's written): "aired" once
+ * it has aired, "open" while it's open for predictions, else "upcoming". Whether it's written is `written`.
+ */
+function browseStatus(e: Record<string, unknown>, open: boolean): { status: "aired" | "open" | "upcoming"; written: boolean } {
+  return { status: e.revealed ? "aired" : open ? "open" : "upcoming", written: e.status === "ready" };
+}
+
+/**
  * #261 (David, 2026-10-19: hide it): the engine decides a date's ending when it's booked (the wishes can still move it at
  * the end: lib/wishes.ts), but the booker doesn't see it,
  * the box score or the drama answer until the date is written. Showing them up front made the date a foregone conclusion.
@@ -6108,6 +6134,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const context = await predictionContext(db, shown);
         const episodes = shown.map((id) => ({
           ...trimEpisode(byId.get(id)!),
+          ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
           ...picksFor(context.get(id)),
@@ -6134,7 +6161,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       }
       const episodes = feed.slice(0, limit).map((e) => {
         const id = String(e.id);
-        return open.includes(id) ? { ...trimEpisode(e), ...isYours(id), open_for_predictions: !yours.has(id), ...timingOf(id) } : { ...trimEpisode(e), ...isYours(id) };
+        const listed = { ...trimEpisode(e), ...browseStatus(e, open.includes(id)), ...isYours(id) };
+        return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id), ...timingOf(id) } : listed;
       });
       return {
         data: {
@@ -11652,6 +11680,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       if (STEP_TOOLS.has(name) && !("error" in ran)) {
         const ok = ran;
         ran = { ...ok, data: withStepNext(await withTranscript(db, withStepTop(ok.data)).catch(() => withStepTop(ok.data))) };
+        ran = { ...ran, data: withTheirLine(name, ran.data) };
         // #1532 (6 of 6 runs: "huge replies bury the ids"): the new date's id is the reply's first key, and each side's last
         // line (the turns that carry see_again) is said up front so a batch can be counted before it's sent (#1530).
         if (name === "start_own_date" && typeof ran.data.episode_id === "string") {

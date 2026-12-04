@@ -36,8 +36,12 @@ export const FACTS_PER_THREAD = 60;
 export const FACTS_IN_PROMPT = 20;
 /** How much each kind of fact counts toward a place in the prompt: who they are and their life before passing jokes. */
 const KIND_WEIGHT: Record<string, number> = { name: 2, people: 1, work: 1, plans: 1, events: 1, boundaries: 1.5, likes: 0.5, dislikes: 0.5 };
-/** The summary is redrawn once this many messages have fallen out of the recent turns since it last was. */
-export const SUMMARY_EVERY = 40;
+/**
+ * The summary is redrawn once this many messages have fallen out of the recent turns since it last was. 40 until
+ * 2026-12-03: nothing older than the recent turns reached a prompt until a thread passed ~60 messages, so messages
+ * 21 to 60 back were simply gone (David: "memory seems shallow across sessions, nights").
+ */
+export const SUMMARY_EVERY = 12;
 export const FACT_MAX = 160;
 export const FACT_KINDS = ["name", "likes", "dislikes", "people", "events", "plans", "work", "boundaries", "jokes", "other"] as const;
 
@@ -275,7 +279,7 @@ async function capFacts(db: Db, threadId: string): Promise<void> {
 }
 
 const SUMMARY_PROMPT = (name: string) =>
-  `You keep the running notes of a long conversation between a person and ${name}, an AI character they talk with. Given the notes so far and the next stretch of the conversation, write the new notes: what they talked about, what happened, how things stand between them, anything promised or left open. Under 150 words, plain prose, in the third person ("They told ${name} about…"). Lines marked [roleplay: …] are a roleplay they played together: note it as a game they played ("They played rival spies at the café"), never as their real life. Answer only JSON: {"notes":"..."}.`;
+  `You keep the running notes of a long conversation between a person and ${name}, an AI character they talk with. Given the notes so far and the next stretch of the conversation, write the new notes: what they talked about, what happened, what ${name} told them about ${name}'s own life (stories, opinions, plans, so it stays consistent), how things stand between them, anything promised or left open. Keep what still matters from the notes so far: fold older things in shorter, don't drop names, people or promises. Under 220 words, plain prose, in the third person ("They told ${name} about…"). Lines marked [roleplay: …] are a roleplay they played together: note it as a game they played ("They played rival spies at the café"), never as their real life. Answer only JSON: {"notes":"..."}.`;
 
 /**
  * Redraws the rolling summary when SUMMARY_EVERY messages have fallen out of the prompt's recent turns since the last
@@ -305,7 +309,7 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
     return false;
   }
   const notes = (jsonOf(next) as { notes?: unknown } | null)?.notes;
-  next = (typeof notes === "string" ? notes : next.trim().startsWith("{") ? "" : next).replace(/\s+/g, " ").trim().slice(0, 1200);
+  next = (typeof notes === "string" ? notes : next.trim().startsWith("{") ? "" : next).replace(/\s+/g, " ").trim().slice(0, 1800);
   if (!next || crisisIntent(next)) return false;
   await db.query(`update companion_threads set summary = $2, summary_upto = $3 where id = $1`, [threadId, next, older[older.length - 1].created_at]);
   return true;
@@ -330,6 +334,8 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
     await db.query(`update companion_threads set summary = null, summary_upto = null, facts_upto = (select max(created_at) from companion_messages where thread_id = $1) where id = $1`, [threadId]);
     // What the thread taught its character goes too (lib/character-memories.ts companion_talk).
     await (await import("./character-memories")).forgetThreadTalk(db, threadId);
+    // And what it kept of each sitting (lib/companion-recaps.ts).
+    await (await import("./companion-recaps")).forgetRecaps(db, threadId);
     return null;
   }
   if (e.op === "edit" || e.op === "add") {

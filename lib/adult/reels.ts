@@ -52,7 +52,7 @@ import { keepBytes } from "../object-store";
 import { checkAdultText } from "../safety";
 import { getSet } from "../sets";
 import { normalizeScene, setPath } from "../venues";
-import { ACTS, crossesTaboo } from "./acts";
+import { ACTS, crossesTaboo, viewerLine } from "./acts";
 import { directorHint, framingScores, scoresFrom } from "./framing";
 import type { CheckResult } from "./check";
 import { checkMedia } from "./moderation";
@@ -970,12 +970,17 @@ export function povPrompt(
     // shown, not even a hand of whoever's eyes these are.
     (opts.alone
       ? ` Only this one person in the picture: nobody else, no second person, and no part of anyone else's body anywhere in the frame, not even a hand.`
-      : ` Only this one person in full: of the viewer, whose eyes these are, at most their own body seen from their eyes (hands, arms, hips, thighs, and what the moment is about) at the edge of the frame, never a face, never a second person.`);
+      : ` Only this one person in full: of the viewer, whose eyes these are, at most their own body seen from their eyes (hands, arms, hips, thighs, and what the moment is about) at the edge of the frame, never a face, never a second person.${viewerLine(viewer.noun, shown.noun) ? ` ${viewerLine(viewer.noun, shown.noun)}` : ""}`) +
+    // The model sometimes drew the one shown twice, two heads side by side on one body (Step in, 2026-11-30).
+    ` ${ONE_OF_THEM(shown.tag)}`;
   const steer = opts.steer?.trim() ? `${cap(opts.steer.trim().replace(/[.\s]*$/, ""))}.` : "";
   // One person in it: "An adult.", not "Both are adults."
   const tail = opts.alone ? tailAt(stage, opts.explicit ?? true).replace("Both are adults.", "An adult.") : tailAt(stage, opts.explicit ?? true);
   return styledPrompt(fitPrompt([head, opts.older ?? ""], `${custom}${asViewer(still)}${extra}${dialog}`, [where, light, keep, steer, tail]), cast);
 }
+
+/** Said in every first-person picture: the one shown is drawn once, one head on one body. */
+const ONE_OF_THEM = (tag: string) => `Draw ${tag} once: one head, one face, one body, never a second copy of ${tag}, no twin, no reflection of them.`;
 
 /**
  * What the one shown in a first-person picture wears, from words for the two of them: their own part only ("the woman in
