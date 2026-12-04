@@ -34,18 +34,18 @@ import type { CharacterExtras } from "./extras";
 import { thisWeek, type StoredThisWeek } from "./life";
 import { leanedOnWords, loadCharacterMemory, pairMemory, pendingReflections, withPairMemory, withPendingReflections, type CharacterMemory } from "./memory";
 import { activeNudge, alsoSeeing } from "./between-dates";
-import { agreedPlan, planLines, type AgreedPlan, type PlanText } from "./plans";
+import { planLines, type AgreedPlan } from "./plans";
 import { afterDarkNote, withAfterDark } from "./adult/memory";
 import { nightTogetherFact } from "./overnight";
 import { linkBetween, linkContext, linkLine, type CharacterLink } from "./character-links";
 import { engineHistory, loadRelationship, pairContext, pairKey, pairSharedWords, PUBLIC_ONLY, refreshRelationship, type End, type Relationship } from "./relationships";
 import { peopleForDate, type DatePeople } from "./social/people-lines";
-import { planPlace } from "./places";
 import { warnWhenSparksOut } from "./partners";
 import { loadSoul, type StoredSoul } from "./souls";
 import { isText, loadChain, promptTexts, type ChainItem, type PromptTexts } from "./text-chain";
 import type { Turn } from "./conversation";
 import { nextDateNumber } from "./date-number";
+import { nextDatePlace, planFromChain, plannedFromPlans } from "./next-date-place";
 import {
   AGENDA_IDS,
   dateNumberOf,
@@ -368,14 +368,13 @@ export function assembleDate(p: DateParts): BuiltDate {
   // 2.7.0 (#643): a plan that names a place the library has no set for ("the foundry") goes there, on the placeholder, as
   // an agreed plan or a move does; one of their homes too. A library venue the texts name still wins.
   const nameAt = (end: End) => (end === endOf(a.id) ? a.sheet.name : b.sheet.name);
-  const planned = planPlace(plans.map((x) => ({ text: x.text, from: nameAt(x.by), to: nameAt(x.by === "lo" ? "hi" : "lo") })));
+  const planned = p.followupOf && !agreed ? plannedFromPlans(plans, p.followupOf, { lo: nameAt("lo"), hi: nameAt("hi") }) : null;
   const recentVenues = (p.relationship?.history ?? []).slice(-2).map((h) => h.venue);
   // David, 2026-10-23: everyone chooses where their date happens (a place named at booking, else one agreed by text),
-  // except a date between two house characters, which the show still deals.
+  // except a date between two house characters, which the show still deals. #2538: the same rule as plan_second_date's
+  // preview (lib/next-date-place.ts nextDatePlace).
   const houseShow = Boolean(a.sheet.house && b.sheet.house);
-  const plannedVenue: PlaceId | null = houseShow
-    ? null
-    : (p.chosenPlace ?? agreed?.place ?? (planned && recentVenues[recentVenues.length - 1] !== planned ? planned : null));
+  const plannedVenue: PlaceId | null = houseShow ? null : (p.chosenPlace ?? nextDatePlace({ agreed, planned, lastVenue: recentVenues[recentVenues.length - 1] }).place);
   // The effective engine signals this date runs on: the base soul/image signals nudged by the learned
   // memory's bounded drift (lib/character.ts), so a bot genuinely evolves across its dates. A worker
   // rebuilding a stored date passes the snapshot so it re-decides EXACTLY what POST stored.
@@ -581,7 +580,18 @@ export async function buildDate(
   const [lo] = pairKey(a.id, b.id);
   const texts = chain.some(isText) ? { a: promptTexts(chain, a.id === lo ? "lo" : "hi"), b: promptTexts(chain, b.id === lo ? "lo" : "hi") } : undefined;
   const names: Record<End, string> = a.id === lo ? { lo: a.sheet.name, hi: b.sheet.name } : { lo: b.sheet.name, hi: a.sheet.name };
-  const agreed = opts.agreedPlan !== undefined ? opts.agreedPlan : await planFromChain(db, chain, lo, names).catch(() => null);
+  const fromChain = opts.agreedPlan !== undefined ? opts.agreedPlan : await planFromChain(db, chain, lo, names).catch(() => null);
+  // #2538 (the 2026-12-03-1651 run: date 1's own lines about the balloon booked date 2 there, while the plans after it
+  // named a café): on a fresh booking of a second date, a plan read off date 1's lines gives way to the plans since,
+  // by the rule plan_second_date's preview reads (lib/next-date-place.ts).
+  const agreed =
+    opts.agreedPlan === undefined && opts.followupOf && fromChain?.from === "last_date"
+      ? nextDatePlace({
+          agreed: fromChain,
+          planned: relationship ? plannedFromPlans(relationship.plans, opts.followupOf, names) : null,
+          lastVenue: relationship?.history.slice(-1)[0]?.venue,
+        }).agreed
+      : fromChain;
   const rowOf = (id: string) => extras.rows.find((r) => r.id === id);
   // A worker re-deciding a stored date passes its snapshot; a date stored before snapshots ran on dates + last ending.
   const current = engineHistory(relationship);
@@ -609,30 +619,8 @@ export async function buildDate(
   });
 }
 
-/**
- * The plan they agreed to since their last date (lib/plans.ts, David 2026-10-18: "their plan could be an agreement
- * earlier in the conversation… if one agrees to do something, make it the plan"): the whole of the last date's own
- * conversation, then its morning after, then the texts after it. With no date yet, their whole chat (a match's first
- * texts plan the first date). Read newest first, so a later agreement wins, but an agreement made ON the date counts —
- * two characters who agree in act one to go back to someone's place no longer land somewhere random next time.
- */
-export async function planFromChain(db: Db, chain: ChainItem[], lo: string, names: Record<End, string>): Promise<AgreedPlan | null> {
-  const last = chain.reduce((at, item, i) => (item.kind === "date" ? i : at), -1);
-  const since = (last < 0 ? chain : chain.slice(last + 1)).filter(isText).map((t) => ({ who: t.who, text: t.text }));
-  const date = last < 0 ? null : chain[last];
-  let said: PlanText[] = [];
-  if (date?.kind === "date") {
-    const row = (await db.query<{ transcript: Turn[] | null; character_a: string }>(`select transcript, character_a from episodes where id = $1`, [date.episode_id])).rows[0];
-    said = (row?.transcript ?? []).map((t) => ({ who: ((t.side === "a") === (row!.character_a === lo) ? "lo" : "hi") as End, text: t.dialogue }));
-  }
-  const conversation = [...said, ...since];
-  const plan = agreedPlan(conversation, names, conversation.length);
-  if (!plan) return null;
-  // #2508 (the 2026-12-02-0810 run: "Where the two agreed in their texts: A corner café", but nothing was agreed by text):
-  // whether the lines that set it were their texts, or their last date's own lines.
-  const texts = new Set(since.map((t) => t.text.slice(0, 200)));
-  return { ...plan, from: plan.texts.every((t) => texts.has(t.text)) ? "their_texts" : "last_date" };
-}
+/** The plan they agreed to since their last date: lib/next-date-place.ts (#2538), where the preview reads it too. */
+export { planFromChain };
 
 /**
  * What `selfId` noted `otherId` claiming about themselves on their last few dates (episodes.inner_life, living dates), the

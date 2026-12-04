@@ -11,10 +11,10 @@
  * steps and every rebuild agree on where a date is, and a date with no moves maps its acts exactly as before.
  */
 import type { Turn } from "./conversation";
-import { movePlace, placeFor } from "./places";
+import { isPlaceWord, keptPlace, movePlace, placeCore, placeFor, placeRefusedWhy } from "./places";
 import { agrees, saysNo } from "./plans";
 import { actForTurn, DATE_ACTS, MAX_MOVES, MOVE_SEGMENT_LINES } from "./rules";
-import { PLACE_LABEL_MAX, placeParts, venue, venuePhrase, type PlaceId } from "./venues";
+import { PLACE_LABEL_MAX, isPlaceholder, placeLabel, placeParts, venue, venueIdFor, venueName, venuePhrase, type PlaceId } from "./venues";
 import { escapeRegExp } from "./text";
 
 const FINAL_ACT = DATE_ACTS.length - 1;
@@ -92,9 +92,25 @@ export function dateShape(transcript: readonly Turn[], start: PlaceId, base: num
 /** What an actor's reply says about moving, before it's settled (lib/conversation.ts parseTurnResult). */
 export type MoveReply = { move?: string; accept?: boolean };
 
-/** The place a reply proposes, as this speaker means it ("my place" is theirs), or null. */
-const proposed = (reply: MoveReply, names: { self: string; other: string }): PlaceId | null =>
-  reply.move ? movePlace(reply.move, names.self, names.other) : null;
+/** The word a place's words end on, its head ("the funicular, last car up" → "funicular"). */
+const headWord = (say: string): string => (placeCore(say).toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) ?? []).pop() ?? "";
+
+/**
+ * The place a reply proposes, as this speaker means it ("my place" is theirs), or null. #2532 (the 2026-12-03-1609 run:
+ * "the mobile library van" and "the breakwater" refused as "already at" the bookshop and the pier): where the date is,
+ * `here`, settles words for the same place, and words for a different place that read as this same set keep their own.
+ */
+function proposed(reply: MoveReply, names: { self: string; other: string }, here?: PlaceId): PlaceId | null {
+  if (!reply.move) return null;
+  const to = movePlace(reply.move, names.self, names.other);
+  if (!to || !here) return to;
+  const head = headWord(reply.move);
+  // At a place of their own already: the same words (its head) are where they are, whatever set they'd read as.
+  const label = placeLabel(here);
+  if (isPlaceholder(here) && label && head && headWord(label) === head) return here;
+  if (to !== here || isHome(to) || isPlaceholder(to) || !isPlaceWord(head) || venueName(to).toLowerCase().includes(head)) return to;
+  return keptPlace(reply.move) ?? to;
+}
 
 const isHome = (place: PlaceId | null): boolean => placeParts(place).id === "home";
 
@@ -112,8 +128,8 @@ export function voiced(dialogue: string, say: string, to: PlaceId, names: { self
   if (isHome(to)) return HOME_CUE.test(dialogue);
   if (placeFor(dialogue, names.self, names.other) === to) return true;
   const words = (say.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => !FILLER.has(w));
-  const head = words[words.length - 1];
-  return Boolean(head) && new RegExp(`(^|[^\\p{L}])${escapeRegExp(head)}`, "iu").test(dialogue);
+  // #2532: the last word, or the place's own head word ("dawn" or "breakwater" for "the breakwater at dawn").
+  return [words[words.length - 1], headWord(say)].some((head) => Boolean(head) && new RegExp(`(^|[^\\p{L}])${escapeRegExp(head)}`, "iu").test(dialogue));
 }
 
 /**
@@ -146,16 +162,29 @@ export function moveProblem(
   }
   if (!reply.move || (shape.pending && reply.accept === true)) return null;
   if (shape.movesLeft === 0) return agent ? 'no more moving tonight: the rest of the date happens here, so leave "move" empty' : null;
-  const to = proposed(reply, names);
-  if (!to) return `say where in a few words, ${PLACE_LABEL_MAX} characters at most ("move": a place, like "the night market" or "my place")`;
-  if (to === shape.place) return agent ? `you're already at ${venuePhrase(to)}: leave "move" empty` : null;
+  const to = proposed(reply, names, shape.place);
+  if (!to) {
+    // #2537 (the 2026-12-03-1651 run: "the funicular, last car up", 26 characters, was refused as over 40): the real reason.
+    const said = reply.move.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/^(?:to|at|into|over to)\s+/i, "");
+    if (!said || said.length > PLACE_LABEL_MAX) {
+      return `say where in a few words, ${PLACE_LABEL_MAX} characters at most${said ? ` (yours is ${said.length})` : ""} ("move": a place, like "the night market" or "my place")`;
+    }
+    return `"move" can't take "${said.slice(0, 80)}": ${placeRefusedWhy(said)}`;
+  }
+  if (to === shape.place) {
+    if (!agent) return null;
+    // #2532: words dealt as this same set say so, so an agent knows why its own place reads as here.
+    const said = reply.move.trim().replace(/\s+/g, " ").slice(0, 80);
+    const read = venueIdFor(said) === to || isPlaceholder(to) || isHome(to) ? "" : ` (the show reads "${said}" as that set)`;
+    return `you're already at ${venuePhrase(to)}${read}: leave "move" empty`;
+  }
   if (!voiced(dialogue, reply.move, to, names)) {
     if (!agent) return null;
     // #2490 (the 2026-12-02-0320 run: "A quiet pier at dawn" answered with "the pier at night"): the agent's own words first,
     // then the place the show read them as, when that's worded differently.
     const said = reply.move.trim().replace(/\s+/g, " ").slice(0, 80);
     const as = venuePhrase(to);
-    const same = as.toLowerCase().replace(/^the /, "") === said.toLowerCase().replace(/^(the|a|an) /, "");
+    const same = as.toLowerCase().replace(/^(the|a|an) /, "") === said.toLowerCase().replace(/^(the|a|an) /, "");
     return same
       ? `your line doesn't suggest going to ${as}: say it in the line, or leave "move" empty`
       : `your line doesn't suggest going to "${said}" (your words in "move", which the show reads as ${as}): say it in the line (your own words for it are fine), or leave "move" empty`;
@@ -177,7 +206,7 @@ export function settleLine(turn: Turn, reply: MoveReply, shape: DateShape, names
   if (shape.pending && reply.accept === true && shape.pending.by !== turn.side && saidYes(turn.dialogue, shape.pending, names)) {
     out.moved_to = shape.pending.to;
   } else if (reply.move && shape.movesLeft > 0) {
-    const to = proposed(reply, names);
+    const to = proposed(reply, names, shape.place);
     if (to && to !== shape.place && (shape.homeOk || !isHome(to)) && voiced(turn.dialogue, reply.move, to, names)) out.move = { say: reply.move.trim().slice(0, 80), to };
   }
   if (out.move || out.moved_to) delete out.done;
