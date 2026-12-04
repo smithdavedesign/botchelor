@@ -441,7 +441,9 @@ const ageEvents = (x: SheetDraft): Set<string> => {
  * one's words, two or more, in the other. Named as a tell without its words: a dealbreaker stays private (guess_dealbreaker).
  */
 function sameDealbreaker(a: SheetDraft, b: SheetDraft): boolean {
-  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) => new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && w.length >= 3).map(hookStem));
+  // #2671's comment: a frame ("people who …") is no one's own, so "people who say …" and "people who shake …" aren't alike.
+  const words = (x: SheetDraft & { private_dealbreaker?: string | null }) =>
+    new Set(twinWords(x.dealbreaker ?? x.private_dealbreaker ?? "").filter((w) => !TWIN_STOP.has(w) && !FRAME_WORDS.has(w) && w.length >= 3).map(hookStem));
   const x = words(a);
   const y = words(b);
   const shared = [...x].filter((w) => y.has(w)).length;
@@ -460,7 +462,46 @@ function sharedTraitPhrase(a: SheetDraft, b: SheetDraft): string | undefined {
     const text = norm(sheetText(y));
     return (x.traits ?? []).map((t) => t.trim().toLowerCase()).find((t) => t.includes(" ") && ownWords(twinWords(t)) >= 2 && text.includes(norm(t)));
   };
-  return saidIn(a, b) ?? saidIn(b, a);
+  const said = saidIn(a, b) ?? saidIn(b, a);
+  if (said) return said;
+  // #2671's comment (the 2026-12-04-0946 run: "secretly sentimental" beside "secretly whimsical"): the same "secretly …"
+  // shape, a two-word trait opening with the same -ly word, is one model's habit too.
+  const shape = (x: SheetDraft) => (x.traits ?? []).map((t) => twinWords(t)).filter((w) => w.length === 2 && /^[a-z]{4,}ly$/.test(w[0]) && !TWIN_STOP.has(w[1]));
+  const theirs = shape(b);
+  const mine = shape(a).find((w) => theirs.some((v) => v[0] === w[0]));
+  return mine ? `${mine[0]} …` : undefined;
+}
+
+/**
+ * #2671's comment (the 2026-12-04-0946 run: a snow-globe restorer who restores mechanical clocks on the side, beside a
+ * cuckoo-clock repairer): the same thing mended, restored, tuned or graded, in the bio, job, hobbies or quirk. A mending
+ * word, then the next words of its piece (or the words before "restorer", "repairer"), sharing a thing of their own.
+ */
+const MEND_WORD = /^(?:restor|repair|mend|tune|tuning|tuner|calibrat|regulat|apprais|refurbish|rebuild)/;
+/** Words around a mended thing that aren't the thing ("antique snow globes", "municipal cuckoo clocks"). */
+const NOT_A_THING = new Set(
+  ("old antique vintage small tiny little big large broken mechanical municipal local hand every all any each other thing things item items piece pieces machine machines stuff work job living trade town city council shop shops " +
+    "across through around under over between into onto after before about along behind beside beyond near past since until upon within without toward towards throughout among against " +
+    "county counties country coast city cities village villages region europe world").split(" "),
+);
+function mendedThings(x: SheetDraft): Map<string, string> {
+  const e = (x.extras ?? {}) as Record<string, unknown>;
+  const hobbies = Array.isArray(e.hobbies) ? (e.hobbies as unknown[]) : [];
+  const out = new Map<string, string>();
+  for (const seg of pieces([x.bio, e.occupation, e.quirk, ...hobbies])) {
+    seg.forEach((w, i) => {
+      if (!MEND_WORD.test(w)) return;
+      const near = /(?:er|ers)$/.test(w) ? [...seg.slice(Math.max(0, i - 3), i), ...seg.slice(i + 1, i + 7)] : seg.slice(i + 1, i + 7);
+      for (const v of near) if (v.length >= 4 && !TWIN_STOP.has(v) && !FRAME_WORDS.has(v) && !NOT_A_THING.has(v) && !MEND_WORD.test(v)) out.set(stem(v), v);
+    });
+  }
+  return out;
+}
+function sameCraft(a: SheetDraft, b: SheetDraft): string | null {
+  const theirs = mendedThings(b);
+  if (!theirs.size) return null;
+  for (const [k, v] of mendedThings(a)) if (theirs.has(k)) return v;
+  return null;
 }
 
 /** #2671: the counts a concrete detail opens with ("eleven brass gauges"); "one" and "a" are everyone's. */
@@ -520,6 +561,8 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
   // #2671: a counted detail the shared phrase doesn't already name.
   const detail = sharedCountedDetail(a, b);
   if (detail && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${detail.count} `))) out.push(`"${detail.phrase}"`);
+  const craft = sameCraft(a, b);
+  if (craft && !(phrase3 && ` ${phrase3.phrase} `.includes(` ${craft} `))) out.push(`the same craft (${craft})`);
   const theirAges = ageEvents(b);
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);

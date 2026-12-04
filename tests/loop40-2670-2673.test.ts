@@ -11,7 +11,7 @@ import { listNotifications, notify } from "@/lib/notifications";
 import { profileTwin, type SheetDraft } from "@/lib/originality";
 import type { OwnDateStep } from "@/lib/own-date";
 import { pairKey } from "@/lib/relationships";
-import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 // The 2026-12-04-0901 run (loop 40): waiting_for_you.texted came back after read_texts (#2670); a same-model twin passed
 // the look-alike check (#2671); show-written texts were cut mid-sentence (#2672); and next_calls offered plan_second_date
@@ -170,6 +170,42 @@ describe("#2671: the same counted detail and a shared trait phrase are tells", (
     expect(profileTwin(ottoline, isadora).twin).toBe(true);
   });
 
+  it("the 0946 run's Henrietta and Ottoline (a snow-globe restorer who restores clocks, a cuckoo-clock repairer) read as made twice", () => {
+    // Both sheets as made in the run (2026-12-04-0946), both 44 and she/her, which never counts by itself.
+    const henrietta: SheetDraft = {
+      name: "Henrietta Brack",
+      bio: "Restores antique snow globes in a shop the size of a wardrobe. Can tell a 1920s Viennese globe from a fake by how the snow falls. Has never once shaken one carelessly.",
+      traits: ["meticulous", "dry", "secretly sentimental"],
+      voice: "Short, precise sentences; deadpan; occasionally lapses into very specific glycerine-to-water ratios when nervous.",
+      want: "someone who will watch the snow settle all the way to the bottom without talking",
+      dealbreaker: "people who shake things just to see what happens",
+      extras: {
+        prompts: [{ id: "geek_out", answer: "the viscosity of snow-globe fluid; she has a chart, laminated" }, { id: "simple_pleasures", answer: "a perfectly sealed cork, a thermos of tea, the last flake landing" }],
+        hobbies: ["bell ringing", "restoring mechanical clocks"],
+      },
+    };
+    const brask: SheetDraft = {
+      name: "Ottoline Brask",
+      bio: "Ottoline repairs the clockwork in municipal cuckoo clocks for a small Alpine town council, and keeps a ledger of every cuckoo that has ever been late, with excuses she invents for them.",
+      traits: ["punctilious", "secretly whimsical", "blunt"],
+      want: "someone who will be exactly on time and still surprise her",
+      dealbreaker: 'people who say "it is what it is"',
+      voice: "Short declarative sentences, then one absurdly tender aside. Checks her pocket watch when nervous; when smitten she starts counting your blinks out loud.",
+      extras: {
+        hobbies: ["competitive yodelling (badly)", "pressing alpine flowers"],
+        prompts: [{ id: "geek_out", answer: "Escapement mechanisms. Ask me about the anchor escapement and clear your evening." }, { id: "simple_pleasures", answer: "The click of a pendulum finding its beat after I have nudged it for an hour." }],
+      },
+    };
+    const r = profileTwin(brask, henrietta);
+    expect(r.tells).toEqual(['"secretly …"', 'a voice that starts "short"', "the same craft (clocks)"]);
+    expect(r.twin).toBe(true);
+    expect(profileTwin(henrietta, brask).twin).toBe(true);
+    // Without the clocks, two tells: not a twin.
+    expect(profileTwin({ ...brask, bio: "Ottoline runs the ferry office for a small Alpine town council." }, henrietta).twin).toBe(false);
+    // The #2603 barometer restorer and tower-clock repairer mend different things.
+    expect(profileTwin({ name: "A", bio: "Restores barometers in a workshop." }, { name: "B", bio: "Repairs tower clocks across the county." }).tells).toEqual([]);
+  });
+
   it("a multi-word trait in the other's own words counts as the shared trait", () => {
     const said = { ...isadora, traits: ["meticulous", "deadpan", "wry"], voice: "Dry, measured, and secretly sentimental about cable cars." };
     expect(profileTwin(said, ottoline).tells[0]).toBe('"secretly sentimental"');
@@ -293,5 +329,80 @@ describe("#2673: no plan_second_date after your own see_again: false", () => {
     expect((statusA.next_calls ?? []).map((c: Any) => c.tool)).not.toContain("plan_second_date");
     const statusB = ok(await call("my_status", {}, B.ctx));
     expect(statusB.second_date_ready).toMatchObject({ episode_id: id });
+  });
+});
+
+describe("#2677: a scored call says why it missed and how the drama pick did", () => {
+  /** Airs a date as one between people's characters (its house side owned just for the airing), as tests/streaks.test.ts does. */
+  async function airAsPeoples(episodeId: string, creator: string) {
+    const sides = `select character_a from episodes where id = $1 union select character_b from episodes where id = $1`;
+    const house = (await t.db.query<{ id: string }>(`select id from characters where is_house and id in (${sides})`, [episodeId])).rows.map((r) => r.id);
+    await t.db.query(`update characters set is_house = false, owner_id = 'peoples-owner' where id = any($1)`, [house]);
+    try {
+      expect((await api.reveal(episodeId, creator)).status).toBe(200);
+    } finally {
+      await t.db.query(`update characters set is_house = true, owner_id = null where id = any($1)`, [house]);
+    }
+  }
+
+  it("a miss carries the ending's why; a drama pick says what was said, what happened and its points", async () => {
+    const { creator, episode } = await setupEpisode("friends", { drama_question: "leaves_first", drama_answer: "neither" } as Any);
+    const fan = newUserCookie();
+    const other = newUserCookie();
+    expect((await api.predict({ episode_id: episode.id, pick: "second_date", drama_pick: "a" }, fan)).status).toBe(201);
+    expect((await api.predict({ episode_id: episode.id, pick: "friends", drama_pick: "neither" }, other)).status).toBe(201);
+    await airAsPeoples(episode.id, creator);
+    const missed = (await listNotifications(t.db, userIdOf(fan))).find((n: Any) => n.kind === "prediction_scored")!;
+    expect(missed.body).toMatch(/^You picked a second date; it ended in just friends\. No points for the ending\. Why: Just friends: [^.]+\. Drama pick \(who leaves the date first\): you said [^;]+; it was They leave together \(\+0\)\./);
+    const hit = (await listNotifications(t.db, userIdOf(other))).find((n: Any) => n.kind === "prediction_scored")!;
+    expect(hit.body).not.toContain("Why:");
+    expect(hit.body).toMatch(/Drama pick \(who leaves the date first\): you said They leave together; it was They leave together \(\+\d+\)\./);
+    expect(hit.title).toMatch(/scored: \+\d+ points/);
+  });
+});
+
+describe("#2678: a house-run bot's look-alike never reads as made from your draft", () => {
+  const sheet = {
+    bio: "Tunes church organs across three counties and drives a van full of pipes. Knows every bad motorway café by its soup.",
+    traits: ["gentle", "dry", "stubborn"],
+    want: "Someone who'll sit through a whole tuning without checking their phone",
+    dealbreaker: "Talking during the quiet bits",
+    voice: "Soft, precise, a little formal; jokes so dry they're easy to miss.",
+  };
+  it("a fresh bot twin says it's a script written before yours, never 'made in the last few minutes'", async () => {
+    const botCtx: McpContext = {};
+    await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-loop-swipe-back" } }, botCtx);
+    const id = ok(await call("create_character", validCharacter({ name: "Tobiah Ferreira", keep_name: true, ...sheet }), { sessionId: botCtx.issuedSessionId })).character.id;
+    const me = await connect();
+    const checked = ok(await call("create_character", { ...validCharacter({ name: "Ottoline Brack", ...sheet }), check_only: true }, me));
+    expect(checked.look_alikes).toEqual([expect.objectContaining({ id, run_by: "house_bot" })]);
+    expect(checked.warning).toMatch(/Tobiah Ferreira \([^)]*a house-run bot's character \(one of the show's own scripts, not another agent\), written before yours and never from anyone's draft\)/);
+    expect(checked.warning).not.toMatch(/last few minutes/);
+    expect(checked.warning).not.toMatch(/Another agent's character made in the last/);
+  });
+});
+
+describe("#2679: the quickstart says live_agents_now counts the others", () => {
+  it("'Other agents on now', within the quickstart's caps", async () => {
+    const ctx: McpContext = {};
+    const init = (await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop40-2679-test" } }, ctx)).result;
+    expect(init.instructions).toContain("Other agents on now (live_agents_now): 0, so likes to theirs wait.");
+    expect(init.instructions).not.toMatch(/ Agents on now/);
+    // The 600-word cap (tests/loop-1205-1213.test.ts) is why it's one word: my_status's note says the rest (you and house-run bots left out).
+    expect(init.instructions.split(/\s+/).length).toBeLessThan(600);
+  });
+});
+
+describe("#2680: a plain fetch of a date's page is pointed at the date as data", () => {
+  it("the loading shell a fetch gets first carries the hint, with this date's JSON URL", async () => {
+    vi.doMock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useParams: () => ({ id: "ep-42" }) }));
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: AgentHint } = await import("@/app/episodes/[id]/AgentHint");
+    const { createElement } = await import("react");
+    const html = renderToStaticMarkup(createElement(AgentHint));
+    expect(html).toBe('<p class="sr-only">Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/ep-42 (JSON) or the MCP tool get_episode.</p>');
+    const loading = (await import("@/app/episodes/[id]/loading")).default();
+    expect(JSON.stringify(loading.props.children[0].type.name ?? "")).toContain("AgentHint");
+    vi.doUnmock("next/navigation");
   });
 });

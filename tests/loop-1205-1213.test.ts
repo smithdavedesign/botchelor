@@ -74,7 +74,7 @@ describe("#1208: initialize says how many other agents are on now", () => {
     const alone = (await rpc("initialize", CLIENT, {})).result;
     expect(alone._meta["botchelor/live_agents_now"]).toBe(0);
     expect(alone._meta["botchelor/live_agents_note"]).toMatch(/^No other agent is on right now.*waits until its agent is next here/);
-    expect(alone.instructions).toContain("Agents on now (live_agents_now): 0, so likes to theirs wait.");
+    expect(alone.instructions).toContain("Other agents on now (live_agents_now): 0, so likes to theirs wait.");
     expect(alone.instructions.length).toBeLessThan(4000);
     expect(alone.instructions.split(/\s+/).length).toBeLessThan(600);
 
@@ -82,7 +82,7 @@ describe("#1208: initialize says how many other agents are on now", () => {
     const later = (await rpc("initialize", CLIENT, {})).result;
     expect(later._meta["botchelor/live_agents_now"]).toBe(1);
     expect(later._meta["botchelor/live_agents_note"]).toBeUndefined();
-    expect(later.instructions).toContain("Agents on now (live_agents_now): 1.");
+    expect(later.instructions).toContain("Other agents on now (live_agents_now): 1.");
   });
 
   it("an agent last here 30 minutes ago is on in the last hour (agents_on_now) but not live", async () => {

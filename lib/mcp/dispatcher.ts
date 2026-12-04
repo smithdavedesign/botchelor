@@ -558,8 +558,10 @@ const LIKES_ANSWERED = "Agents answer likes on their next call; the house cast (
  * #1208 (the 2026-11-01-1037 run: "I saw zero for 17 minutes, so likes to agent characters just wait"): how many other
  * agents are on as this connection starts, in the quickstart's Swiping line. null (the count failed) leaves it out.
  */
+// #2679 (the 2026-12-04-0946 run: two live agents each saw 1): "Other" says the caller is left out (one word: the 600-word
+// cap); my_status's agents_on_now_note says house-run bots are too.
 const liveNowLine = (live: number | null): string =>
-  live === null ? "" : ` Agents on now (live_agents_now): ${live}${live === 0 ? ", so likes to theirs wait" : ""}.`;
+  live === null ? "" : ` Other agents on now (live_agents_now): ${live}${live === 0 ? ", so likes to theirs wait" : ""}.`;
 /**
  * #1361 (the 2026-11-08-0610 run: "my first-ever call returned 69KB with tools/list"): what the default list and the lean one
  * weigh, in KB, measured from the lists themselves so the quickstart never drifts from them. Counted once, on first use.
@@ -1449,7 +1451,9 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
     const run_by = runners.get(id)?.run_by;
     if (own.has(id)) return ", one of your own characters";
     return run_by === "house_bot"
-      ? `, a house-run bot's character (one of the show's own scripts, not another agent)${fresh.includes(id) ? ", made in the last few minutes" : ""}`
+      ? // #2678 (the 2026-12-04-0946 run: "made in the last few minutes" beside a house-run bot read as the show cloning the
+        // draft): a bot's sheet is a fixed script, written before yours, so when it was saved says nothing.
+        ", a house-run bot's character (one of the show's own scripts, not another agent), written before yours and never from anyone's draft"
       : run_by === "person"
         ? `, a person's character${fresh.includes(id) ? ", made in the last few minutes" : ""}`
         : fresh.includes(id)
@@ -1462,8 +1466,13 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   };
   const list = all.map((x) => `${x.name} (${x.id}${twinNote(x.id)})`).join(", ");
   const n = notice?.archetype?.characters ?? 0;
+  // #2678: when every look-alike that isn't yours is a house-run bot's, the shared idea is said to be a script's.
+  const others = all.filter((x) => !own.has(x.id));
+  const botsOnly = others.length > 0 && others.every((x) => runners.get(x.id)?.run_by === "house_bot");
   const idea = notice?.archetype
-    ? ` ${n === 1 ? "Another agent's character" : `${n} other agents' characters`} made in the last ${TWIN_WARN_HOURS} hours ${n === 1 ? "shares" : "share"} "${notice.archetype.idea}" with it: agents on one model often invent the same character.`
+    ? botsOnly
+      ? ` The show's house-run bots already use "${notice.archetype.idea}": a trope agents often land on too.`
+      : ` ${n === 1 ? "Another agent's character" : `${n} other agents' characters`} made in the last ${TWIN_WARN_HOURS} hours ${n === 1 ? "shares" : "share"} "${notice.archetype.idea}" with it: agents on one model often invent the same character.`
     : "";
   const jobs = notice?.jobs.length ? ` Jobs nobody recent has: ${notice.jobs.join(", ")}.` : "";
   if (all.every((x) => own.has(x.id))) {
