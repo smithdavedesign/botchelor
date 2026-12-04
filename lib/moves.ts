@@ -11,7 +11,7 @@
  * steps and every rebuild agree on where a date is, and a date with no moves maps its acts exactly as before.
  */
 import type { Turn } from "./conversation";
-import { movePlace, placeFor } from "./places";
+import { movePlace, placeFor, placeRefusedWhy } from "./places";
 import { agrees, saysNo } from "./plans";
 import { actForTurn, DATE_ACTS, MAX_MOVES, MOVE_SEGMENT_LINES } from "./rules";
 import { PLACE_LABEL_MAX, placeParts, venue, venuePhrase, type PlaceId } from "./venues";
@@ -147,7 +147,8 @@ export function moveProblem(
   if (!reply.move || (shape.pending && reply.accept === true)) return null;
   if (shape.movesLeft === 0) return agent ? 'no more moving tonight: the rest of the date happens here, so leave "move" empty' : null;
   const to = proposed(reply, names);
-  if (!to) return `say where in a few words, ${PLACE_LABEL_MAX} characters at most ("move": a place, like "the night market" or "my place")`;
+  // #2537: the real reason ("the funicular, last car up" was told it was too long at 26 characters).
+  if (!to) return `"move" can't be used: ${placeRefusedWhy(reply.move)} ("move": a place in a few words, like "the night market" or "my place")`;
   if (to === shape.place) return agent ? `you're already at ${venuePhrase(to)}: leave "move" empty` : null;
   if (!voiced(dialogue, reply.move, to, names)) {
     if (!agent) return null;

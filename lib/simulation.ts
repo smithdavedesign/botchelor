@@ -621,9 +621,11 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
   const since = (last < 0 ? chain : chain.slice(last + 1)).filter(isText).map((t) => ({ who: t.who, text: t.text }));
   const date = last < 0 ? null : chain[last];
   let said: PlanText[] = [];
+  let lastVenue: string | null = null;
   if (date?.kind === "date") {
-    const row = (await db.query<{ transcript: Turn[] | null; character_a: string }>(`select transcript, character_a from episodes where id = $1`, [date.episode_id])).rows[0];
+    const row = (await db.query<{ transcript: Turn[] | null; character_a: string; venue: string | null }>(`select transcript, character_a, setup->>'venue' as venue from episodes where id = $1`, [date.episode_id])).rows[0];
     said = (row?.transcript ?? []).map((t) => ({ who: ((t.side === "a") === (row!.character_a === lo) ? "lo" : "hi") as End, text: t.dialogue }));
+    lastVenue = row?.venue ?? null;
   }
   const conversation = [...said, ...since];
   const plan = agreedPlan(conversation, names, conversation.length);
@@ -631,7 +633,11 @@ export async function planFromChain(db: Db, chain: ChainItem[], lo: string, name
   // #2508 (the 2026-12-02-0810 run: "Where the two agreed in their texts: A corner café", but nothing was agreed by text):
   // whether the lines that set it were their texts, or their last date's own lines.
   const texts = new Set(since.map((t) => t.text.slice(0, 200)));
-  return { ...plan, from: plan.texts.every((t) => texts.has(t.text)) ? "their_texts" : "last_date" };
+  const from = plan.texts.every((t) => texts.has(t.text)) ? "their_texts" : "last_date";
+  // #2538 (the 2026-12-03-1651 run: a second date booked back in date 1's hot air balloon while the texts planned a café):
+  // talking about where you are on a date isn't a plan to go back there.
+  if (from === "last_date" && lastVenue && plan.place === lastVenue) return null;
+  return { ...plan, from };
 }
 
 /**

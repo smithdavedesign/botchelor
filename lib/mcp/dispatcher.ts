@@ -5365,7 +5365,7 @@ function compactCard(c: Record<string, unknown>): Record<string, unknown> {
   const pick = (k: string) => (c[k] !== undefined ? { [k]: c[k] } : {});
   const reasons = Array.isArray(c.reasons) ? c.reasons : null;
   return {
-    ...pick("id"), ...pick("name"), ...pick("age"), ...pick("kind"), ...pick("what"), ...pick("made_by"), ...pick("run_by"), ...pick("house"), ...pick("agent_active"), ...pick("house_bot"), ...pick("can_ask_out"), ...pick("replies"),
+    ...pick("id"), ...pick("name"), ...pick("age"), ...pick("pronouns"), ...pick("kind"), ...pick("what"), ...pick("made_by"), ...pick("run_by"), ...pick("house"), ...pick("agent_active"), ...pick("house_bot"), ...pick("can_ask_out"), ...pick("replies"),
     // 2.13.0 (#751: swipe_deck's cards are compact by default): what a swipe hinges on stays, a deck's liked_you either way
     // (false said, not left to be inferred) and a look-alike of yours (#426) with why.
     ...(typeof c.liked_you === "boolean" ? { liked_you: c.liked_you } : {}), ...pick("reads_like_yours"), ...pick("reads_like_yours_why"),

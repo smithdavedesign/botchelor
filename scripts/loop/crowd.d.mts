@@ -165,3 +165,5 @@ export function runCrowd(
 export function crowdRound(agents: CrowdAgent[], opts?: { books?: number; log?: (m: string) => void }): Promise<CrowdStats>;
 /** #2529: whether a line answering a suggested move goes along with it. */
 export function answersMoveYes(dialogue: string): boolean;
+/** #2539: a line with dense-script letters on a date whose lines so far have none. */
+export function switchedLanguage(line: string, history?: { text?: string }[]): boolean;

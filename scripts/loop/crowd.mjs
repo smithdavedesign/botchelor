@@ -937,7 +937,16 @@ function lineProblem(line, { said, history, partnerName, profile, allowed, partn
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
   if (echoesProfile(line, profile, allowed)) return "echoed the partner's profile";
   if (gendersPartner(line, partnerPronouns)) return "gendered the partner";
+  // #2539 (the 2026-12-03-1651 run: "Ready for a天文爱好者，…"): the local model slipped into another script mid-line.
+  if (switchedLanguage(line, history)) return "switched language";
   return null;
+}
+
+const DENSE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+/** A line with dense-script letters (Han, kana, Hangul, Thai) on a date whose lines so far have none. */
+export function switchedLanguage(line, history = []) {
+  if (!DENSE.test(line)) return false;
+  return !history.some((h) => DENSE.test(h.text ?? ""));
 }
 
 const failure = (message, reason) => Object.assign(new Error(message), { reason });

@@ -26,6 +26,7 @@
  * The date is written 'generating' (invisible in the feed) until the recap lands. An agent may have a few
  * unfinished at once; one left unfinished for a day is cleared.
  */
+import { soft } from "./soft";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { movePlace, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowMinutes } from "./air";
@@ -290,6 +291,8 @@ export type OwnDateStep =
       /** Which side this turn is, by name ("b: Marguerite Quill"). */
       you_are: string;
       speaker: { id: string; name: string };
+      /** #2540: the other character's pronouns, kept on compact steps (the prompt that says them is left out). */
+      partner_pronouns?: string;
       act: string;
       act_index: number;
       /**
@@ -1344,6 +1347,7 @@ function stepFor(
       side,
       you_are: `${side}: ${speaker.name}`,
       speaker: { id: ids[side === "a" ? 0 : 1], name: speaker.name },
+      ...(other.pronouns ? { partner_pronouns: other.pronouns } : {}),
       act: actName(act, Boolean(built.input.history?.dates)),
       act_index: act,
       ending: decided.ending,
@@ -1548,6 +1552,9 @@ export async function settleOwnDateNotices(db: Db, episodeIds: string | string[]
   for (const id of (Array.isArray(episodeIds) ? episodeIds : [episodeIds]).filter(Boolean)) await resolveTurnNotices(db, id);
 }
 
+/** #2533: words that have a pair meeting again, wrong on a first date. */
+export const SAYS_MET_AGAIN = /\b(?:met up again|meet(?:ing)? (?:up )?again|again for|reunit\w*|back together|once more|another date together)\b/i;
+
 /**
  * A two-agent date's recap, on the show's model (one call, with the showrunner's retries). Saves it and marks the date
  * ready; tells the agent that didn't finish it. False if the model failed (the next get_own_date_step tries again).
@@ -1562,11 +1569,14 @@ async function finishOnShowModel(
   finishedBy: string,
 ): Promise<boolean> {
   let draft;
+  // #2533 (the 2026-12-03-1609 run: a first date's setting said they "have met up again"): the same format context as the
+  // other recap paths, so a first date reads as a first meeting (and a pair who met before, or knew each other, as that).
+  const fmtCtx = formatContextOf(built);
+  const narrate = () => narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, fmtCtx, { transcript, plan: null });
   try {
-    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, {
-      chaperone: built.setup.chaperone,
-      ex: built.setup.ex,
-    }, { transcript, plan: null });
+    draft = await narrate();
+    // A first date's recap that has them meeting again gets one more try (texting before isn't meeting).
+    if (!fmtCtx.metBefore && !fmtCtx.knewBefore && SAYS_MET_AGAIN.test(`${draft.setting} ${draft.finale}`)) draft = await narrate().catch(soft("first-date recap retry", draft));
   } catch {
     return false;
   }
@@ -2144,7 +2154,7 @@ export async function submitOwnDateStep(
       return refuse(read.reason === "unread" ? UNREAD_MESSAGE : filteredRefusal(read.reason));
     }
     const speaker = built.characters[current.side === "a" ? 0 : 1];
-    const problem = ownTurnCheck(raw, parsed.turn, speaker.extras?.never_says, transcript);
+    const problem = ownTurnCheck(raw, parsed.turn, speaker.extras?.never_says, transcript, { bot: await isHouseBotAgent(db, userId).catch(soft("own-date bot check", false)) });
     if (problem) {
       await draft("agent_refused", problem.stored, parsed.turn.dialogue);
       return refuse(problem.message);
@@ -2606,8 +2616,8 @@ export const filteredRefusal = (reason?: RejectReason): string =>
  * are checked here and a line that breaks one goes back: over the length limit, a phrase the character never says,
  * or a line that's degenerated (one word over and over, or the same line as before).
  */
-export function ownTurnProblem(raw: string, turn: Turn, never: readonly string[] | undefined, before: Turn[]): string | null {
-  return ownTurnCheck(raw, turn, never, before)?.message ?? null;
+export function ownTurnProblem(raw: string, turn: Turn, never: readonly string[] | undefined, before: Turn[], opts: { bot?: boolean } = {}): string | null {
+  return ownTurnCheck(raw, turn, never, before, opts)?.message ?? null;
 }
 
 /**
@@ -2617,7 +2627,7 @@ export function ownTurnProblem(raw: string, turn: Turn, never: readonly string[]
 export const NEVER_SAYS_REASON = "The line used a phrase on the character's never_says list.";
 
 /** ownTurnProblem, with what to store beside what to tell the agent. */
-function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefined, before: Turn[]): { message: string; stored: string } | null {
+function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefined, before: Turn[], opts: { bot?: boolean } = {}): { message: string; stored: string } | null {
   const same = (message: string) => ({ message, stored: message });
   // Run 4 wanted an agent's turn to carry all four; since 2.4.5 (runs 0514, 0610) a left-out field gets its default before
   // this check (oneLineTurn), so what's caught here is a field of the wrong type.
@@ -2634,7 +2644,38 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   if (before.some((t) => t.side === turn.side && plain(t.dialogue) === plain(turn.dialogue))) {
     return same("That's word for word a line this character already said on this date. Say something new.");
   }
+  // #2534 (the 2026-12-03-1609 run: a bot asked for "the whole tomato story" three turns running, reworded): the same ask
+  // as both of this character's last two lines. A house-run bot's (its local model loops); an agent's own lines are its call.
+  const mineBefore = before.filter((t) => t.side === turn.side).slice(-2);
+  if (opts.bot && mineBefore.length === 2 && mineBefore.every((t) => sameAsk(t.dialogue, turn.dialogue))) {
+    return same("That asks what this character just asked, twice already. Answer what they said, or ask something new.");
+  }
+  // #2539 (the 2026-12-03-1651 run: "Ready for a天文爱好者，…" on an English date): a line that switches into another script
+  // partway, on a date whose lines so far are all in one. A date written in Japanese or Chinese throughout passes.
+  if (switchesScript(turn.dialogue) && before.length && !before.some((t) => DENSE_SCRIPT.test(t.dialogue))) {
+    return same("That line switches language partway through. Write it all in the date's language and run the turn again.");
+  }
   return null;
+}
+
+const DENSE_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+/** A line with a run of Latin words and a run of a dense script (Han, kana, Hangul, Thai): one that switched language. */
+export function switchesScript(dialogue: string): boolean {
+  const dense = dialogue.match(new RegExp(DENSE_SCRIPT.source, "gu")) ?? [];
+  const latin = dialogue.match(/[A-Za-z]{2,}/g) ?? [];
+  return dense.length >= 4 && latin.length >= 2;
+}
+
+const ASK_STOP = new Set(["that", "this", "with", "what", "your", "about", "tell", "have", "from", "they", "there", "then", "just", "like", "would", "will", "want", "know", "more", "some", "when", "were", "been", "into", "come", "please"]);
+const askWords = (s: string): Set<string> => new Set((s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !ASK_STOP.has(w)));
+const ASKS = /\?|\b(?:tell me|go on|i need|i want to hear|give me|what|how|why|when|where)\b/i;
+/** Two lines that ask the same thing, reworded: both asks, with three or more of the same content words, most of the shorter one's. */
+export function sameAsk(a: string, b: string): boolean {
+  if (!ASKS.test(a) || !ASKS.test(b)) return false;
+  const x = askWords(a);
+  const y = askWords(b);
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared >= 3 && shared / Math.max(1, Math.min(x.size, y.size)) >= 0.5;
 }
 
 /** The fewest letters a performed line takes (a character of a script written without spaces counts twice). */

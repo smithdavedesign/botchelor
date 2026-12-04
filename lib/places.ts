@@ -30,7 +30,8 @@ const SPECIFIC: [RegExp, VenueId][] = [
   [/\b(laundromat|laundrette|laundry)\b/i, "laundromat"],
   [/\b(ice ?skat\w*|skating|ice rink)\b/i, "ice_rink"],
   [/\b(cooking class|cook(?:ing)? together)\b/i, "cooking_class"],
-  [/\b(haunted|ghost tour|ghosts?)\b/i, "haunted_house"],
+  // #2532: a ghost sign (an old painted advert), a ghost town, kitchen or writer isn't a haunting.
+  [/\b(haunted|ghost tour|ghosts?(?![\s-](?:signs?|towns?|kitchens?|writers?|ships?|nets?|bikes?)\b))\b/i, "haunted_house"],
   // Chud × Nell (2026-10-18) agreed "the east wing" ten times over: it's the museum.
   [/\b(museum|dinosaurs?|fossils?|east wing|west wing|sculpture (?:hall|garden)s?|exhibits?|exhibition|galler(?:y|ies))\b/i, "museum_night"],
   [/\b(camping|campsite|tent|campfire)\b/i, "rainy_campsite"],
@@ -57,7 +58,8 @@ const SPECIFIC: [RegExp, VenueId][] = [
   [/\b(cinema|movies?|films?|picture house|matinee)\b/i, "old_cinema"],
   // Just the activity: a named "the observatory" or "the planetarium" is its own building, and stays a named place.
   [/\b(stargaz\w*|telescopes?)\b/i, "stargazing_hill"],
-  [/\b(book ?shops?|bookstores?|librar(?:y|ies))\b/i, "late_bookshop"],
+  // #2532: a library van, bus or card isn't a bookshop.
+  [/\b(book ?shops?|bookstores?|librar(?:y|ies)(?![\s-](?:vans?|bus(?:es)?|cards?|trucks?|carts?)\b))\b/i, "late_bookshop"],
   [/\b(piers?|boardwalk|promenade|esplanade|seafront|sea ?wall|harbou?r wall|breakwater|jetty|quay(?:side)?)\b/i, "pier_at_night"],
   [/\b(jazz|blues|saxophone|live music)\b/i, "jazz_bar"],
   [/\b(city walk|night walk|evening stroll|long walk home)\b/i, "city_walk"],
@@ -162,16 +164,17 @@ const PLAIN_NOUNS = new Set("place spot joint corner stand stall shop store stre
  */
 const NAMED = /\b(?:at|to|by|in|inside|outside|near|on|under|up|from|over|along|across|down|around|through|into|past|behind|how about|what about|fancy|try|visit|see|show you|tour|explore)\s+((?:the|a|an|that|this|some|our)\s+[^.,!?;:()"“”\n]{2,80})/gi;
 /** The show stays PG: none of these is a date venue, whatever the texts say. */
-// Not date venues on this PG show: a bedroom etc., and a car/van (a 2026-10-18 move put two of them in a car, where one
+// Not date venues on this PG show: a bedroom etc., and a car/van (a public one, a library or ice-cream van, is a place: #2532) (a 2026-10-18 move put two of them in a car, where one
 // said "come sit on my lap" over a revving engine). A move or plan naming one of these is dropped.
-const NOT_A_VENUE = /\b(bed|beds|bedroom|bathroom|bath|shower|hotel room|motel|my room|your room|cars?(?![\s-]?parks?\b)|van|vehicle|back ?seat|backseat)\b/i;
+const NOT_A_VENUE = /\b(bed|beds|bedroom|bathroom|bath|shower|hotel room|motel|my room|your room|cars?(?![\s-]?parks?\b)|(?<!\b(?:library|ice[\s-]cream|food|coffee|burger|taco|book)\s)van|vehicle|back ?seat|backseat)\b/i;
 // #2307 (an agent's own date was refused "the tram depot after the last car": a tram car). A car on rails or on a cable
 // is public transport, not the car above, so the rule reads past it: one named as such ("the dining car", "a cable
 // car", but "my street car" is somebody's car), and "the last car" or "the first car" where the place also names a
 // tram, a train or the like (a "rear car seat" is a back seat still). Only that car is read past: "my car by the tram
 // stop" and "the hotel room above the tram depot" are refused as before.
 const RAIL_CAR = /(?<!\b(?:my|your|his|her|our|their)\s(?:\S+\s)?)\b(?:tram|tramway|street|cable|trolley|train|rail|railway|railroad|subway|metro|funicular|monorail|dining|buffet|bar|lounge|observation)[\s-]cars?\b/gi;
-const LAST_CAR = /\bthe (?:very )?(?:last|first|final|front|rear|end|middle) cars?\b(?![\s-]seats?\b)/gi;
+// #2537: "the funicular, last car up": after a comma the "the" belongs to the funicular (read only where ON_RAILS matched).
+const LAST_CAR = /(?:\bthe |,\s*)(?:very )?(?:last|first|final|front|rear|end|middle) cars?\b(?![\s-]seats?\b)/gi;
 const ON_RAILS = /\b(?:trams?|tramways?|trains?|trolleys?|street[\s-]?cars?|cable[\s-]cars?|rail(?:way|road|yard)?s?|subways?|metros?|funiculars?|monorails?)\b/i;
 // Never past a bedroom on rails (a sleeper, a couchette, a compartment) or a private car: a place that names one of
 // these keeps its car, and is refused for it.
