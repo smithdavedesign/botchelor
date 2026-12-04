@@ -33,7 +33,7 @@ import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
 import { stampDateModels } from "./model-league";
 import { logTurnDraft } from "./turn-drafts";
-import { buildTurnMessages, parseTurnResult, TURN_TEMPERATURE, type Turn } from "./conversation";
+import { buildTurnMessages, isSilentBeat, parseTurnResult, SILENT_LINE, TURN_TEMPERATURE, type Turn } from "./conversation";
 import { checkFieldsAnyLanguage, needsTranslation, UNREAD_MESSAGE } from "./language-check";
 import { speaksOtherThanEnglish } from "./character";
 import type { Db } from "./db";
@@ -271,6 +271,22 @@ export function oneLineTurn(output: unknown): unknown {
   }
   return output;
 }
+/**
+ * #2526 (the 2026-12-03-1507 run: dialogue "..." with an action was refused like an empty turn): a turn that says nothing
+ * (no dialogue, or only dots and dashes) but does something (an action with words) is a silent beat: its line becomes
+ * SILENT_LINE. A turn with neither words nor an action is passed through and refused as before.
+ */
+export function silentBeat(turn: unknown): unknown {
+  if (!turn || typeof turn !== "object" || Array.isArray(turn)) return turn;
+  const o = turn as Record<string, unknown>;
+  if (o.dialogue !== undefined && (typeof o.dialogue !== "string" || !/^[\s\p{P}\p{S}]*$/u.test(o.dialogue))) return turn;
+  if (typeof o.action !== "string" || !isSilentBeat({ dialogue: SILENT_LINE, action: o.action.trim() })) return turn;
+  return { ...ONE_LINE_DEFAULTS, ...o, dialogue: SILENT_LINE };
+}
+
+/** How to write a silent beat, said wherever a line without words is refused (#2526). */
+const SILENT_BEAT_HOW = 'For a silent beat, send {"dialogue": "…", "action": "what they do"}: the action needs words ("taps a rhythm on the table").';
+
 const REFLECTION_REPLY = '{"reflection":"the character\'s private reflection, in its own voice (under 240 characters)"}';
 export const RECAP_REPLY =
   '{"setting":"…","goals":["…","…"],"scenes":["act 1","act 2","act 3"],"twist":"…","finale":"…","best_line":"…","confessionals":["…","…"]}';
@@ -2121,7 +2137,7 @@ export async function submitOwnDateStep(
       return { ok: true, step: forViewer(current, userId, performersOf(row), twoAgent, lastMove(row), botSide(row, userId)), rejected: WRONG_SPEAKER, pinned: { asked: opts.speaker, name } };
     }
   }
-  const raw = asText(current.stage === "turn" ? oneLineTurn(output) : output);
+  const raw = asText(current.stage === "turn" ? silentBeat(oneLineTurn(output)) : output);
   // A rejected reply hands back the same step: as this agent sees it, so a two-agent date's ending stays hidden (#432;
   // a 2026-10-20 visitor saw "ending: friends" on the retry step).
   if (raw.length > 20_000) return refuse("too_long");
@@ -2130,7 +2146,7 @@ export async function submitOwnDateStep(
     // Lines that didn't go in are data too (lib/turn-drafts.ts): the refused text (never one a safety filter caught) and why.
     const draft = (source: "agent_refused" | "agent_check", reason: string, rejected: string | null) =>
       logTurnDraft(db, { episodeId, turnIndex: transcript.length, side: current.side, source, reason, rejected });
-    const parsed = parseTurnResult(raw, current.side, current.act_index);
+    const parsed = parseTurnResult(raw, current.side, current.act_index, { silentBeats: true });
     if (!("turn" in parsed)) {
       const why = parsed.rejected === "schema" ? turnShapeProblem(raw) : parsed.rejected === "filtered" ? filteredRefusal(parsed.reason) : TURN_REJECTIONS[parsed.rejected];
       await draft("agent_refused", parsed.rejected, null);
@@ -2554,14 +2570,9 @@ export function turnShapeProblem(raw: string): string {
   }
   if (!o || typeof o !== "object" || Array.isArray(o)) return `${TURN_REJECTIONS.json} A turn takes ${TURN_SHAPES}.`;
   const bad: string[] = [];
-  // #2526 (the 2026-12-03-1507 run: a character who wants to "sit in silence" handed in dialogue "..."): how to play a
-  // silent beat, when the turn's action already has words.
-  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue))
-    bad.push(
-      typeof o.action === "string" && /\p{L}/u.test(o.action)
-        ? '"dialogue" (what they say, in words; for a silent beat keep the silence in "action" and give dialogue a word or two, like "Hm." or "Mm-hm.")'
-        : '"dialogue" (what they say, in words)',
-    );
+  // #2526 (the 2026-12-03-1507 run: a character who wants to "sit in silence" handed in dialogue "..."): a silent beat goes
+  // in as one (silentBeat) when its action has words; refused here, the turn had neither, so say how to write one.
+  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue)) bad.push('"dialogue" (what they say, in words; or "…" for a silent beat, with what they do in "action", a few words)');
   if ("action" in o && typeof o.action !== "string") bad.push('"action" (1-5 words, or "")');
   if ("emotion" in o && typeof o.emotion !== "string") bad.push('"emotion" (one word)');
   if ("interest_signal" in o && !Number.isFinite(Number(o.interest_signal))) bad.push(`"interest_signal" (a number from 0 to 1, not ${JSON.stringify(o.interest_signal)})`);
@@ -2626,7 +2637,15 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   const said = spokenLength(raw);
   if (said > TURN_DIALOGUE_MAX) return same(`That line is ${said} characters; a spoken line is at most ${TURN_DIALOGUE_MAX}. Say it shorter.`);
   // The 2026-11-28 run: a line of "x" went in as a turn of the date. A line says something: a few words.
-  if (tooShortLine(turn.dialogue)) return { message: `"${turn.dialogue.trim().slice(0, 20)}" is too short to be a line of the date: say a few words (at least ${MIN_LINE_LETTERS} letters). Nothing was written.`, stored: "too_short" };
+  // #2526: a silent beat says nothing on purpose; what it does is its line, and a side doesn't do the same thing twice.
+  if (isSilentBeat(turn)) {
+    const did = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (before.some((t) => t.side === turn.side && isSilentBeat(t) && did(t.action) === did(turn.action))) {
+      return same("That's word for word a silent beat this character already had on this date. Do something new, or say something.");
+    }
+    return null;
+  }
+  if (tooShortLine(turn.dialogue)) return { message: `"${turn.dialogue.trim().slice(0, 20)}" is too short to be a line of the date: say a few words (at least ${MIN_LINE_LETTERS} letters). ${SILENT_BEAT_HOW} Nothing was written.`, stored: "too_short" };
   const phrase = neverSaid(turn.dialogue, never);
   if (phrase) return { message: `This character never says "${phrase}" (their sheet's never_says). Run the turn again without it.`, stored: NEVER_SAYS_REASON };
   if (degenerate(turn.dialogue)) return same("That line repeats itself. Run the turn again: one natural spoken line.");
