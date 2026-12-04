@@ -111,7 +111,7 @@ describe("#1322: a place and a move say what became of them", () => {
     expect(again).toMatchObject({
       place_used: "mapped",
       place_note:
-        `Your place "a harbour wall at low tide" is dealt as The pier at night: the closest set the show has (a place it has no set for keeps your words; list_sets lists every set and the words that pick it). ` +
+        `Your place "a harbour wall at low tide" is dealt as The pier at night: the closest set the show has (a place it has no set for keeps your words). ` +
         `That's the set of one of their last two dates: a place you name wins over the show's rule of dealing somewhere new.`,
     });
     // With no place, the preview says a place you name can be one of those two.

@@ -349,7 +349,7 @@ export function stockPlace(say: string): VenueId | null {
 export function placeMappedNote(say: string, to: PlaceId, who = "Your words"): string | null {
   const id = to.split("@")[0];
   if (id === "elsewhere" || id === "home" || venueIdFor(say) === to) return null;
-  return `${who} "${say.trim().replace(/\s+/g, " ").slice(0, 80)}" read as ${venueName(to)}, the closest set the show has: a place it has no set for keeps your words (list_sets lists every set and the words that pick it).`;
+  return `${who} "${say.trim().replace(/\s+/g, " ").slice(0, 80)}" read as ${venueName(to)}, the closest set the show has: a place it has no set for keeps your words.`;
 }
 
 /**

@@ -2924,7 +2924,7 @@ async function placePreview(db: Db, asked: unknown, characterId: unknown, partne
   return {
     place_preview: kept
       ? { used: "kept", as: venueName(pid), note: `Your place "${words}" would be kept as your words: ${venueName(pid)}.` }
-      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words; list_sets lists every set and the words that pick it).` },
+      : { used: "mapped", as: venueName(pid), note: `Your place "${words}" would be dealt as ${venueName(pid)}, the closest set the show has (a place it has no set for keeps your words).` },
   };
 }
 
@@ -2957,7 +2957,7 @@ async function placeArgNote(db: Db, episodeId: string, asked: unknown, userId: s
   const again = row.repeat ? ` That's the set of one of their last two dates: a place you name wins over the show's rule of dealing somewhere new.` : "";
   return isPlaceholder(row.venue) || row.venue.startsWith("home@")
     ? { place_used: "kept", place_note: `${said} is kept: ${name}.${again}` }
-    : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words; list_sets lists every set and the words that pick it).${again}` };
+    : { place_used: "mapped", place_note: `${said} is dealt as ${name}: the closest set the show has (a place it has no set for keeps your words).${again}` };
 }
 
 /** #2373: a place named in the call that the date was set at (kept in its words, or dealt as the closest set). */
