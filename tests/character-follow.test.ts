@@ -49,7 +49,6 @@ import type { CircleData, StoryPerson, StoryTie, TieKind } from "@/lib/story-map
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf, validCharacter } from "./helpers";
 import { SHOW_DATE_TEASE } from "@/lib/show-spoilers";
 
-type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const CAST = HOUSE_CHARACTERS.slice(0, 5);
 const [RAFE, JUNIPER, DEX, MARISOL, TEO] = CAST.map((c) => c.id);

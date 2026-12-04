@@ -71,7 +71,7 @@ async function seed() {
     let n = 0;
     for (const [owner] of creators) {
       for (const character of CAST) {
-        for (const [i, look] of Object.keys(shapes).entries()) {
+        for (const look of Object.keys(shapes)) {
           n++;
           const pic = `pg-${n}`;
           const place = places[n % places.length];

@@ -163,7 +163,7 @@ const FINE = [
   story('"Tell me the worst part of your week," she said, and reached over to take her hand back from the cold glass.', "Somewhere behind the bar a radio found a song from ten summers ago and kept it low."),
   story('She laughed, short and surprised. "That is not how that story ends and we both know it."', "The candle between the plates had burned down to a stub, and nobody had come to change it."),
   story('"Walk with me," she said, already reaching for her coat. "The rain has stopped pretending."', "The street outside was all reflections, and the bus shelter across the road hummed under its one light."),
-  story('She held the door with her shoulder. "After you. I want to see which way you turn."', "The night air smelled of wet pavement and somebody else\'s dinner."),
+  story('She held the door with her shoulder. "After you. I want to see which way you turn."', "The night air smelled of wet pavement and somebody else's dinner."),
 ];
 /**
  * The scripted model: each reply's prompt is kept, the notes call answers with a recap and a line, and the self-harm

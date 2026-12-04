@@ -10,7 +10,7 @@ import { POST as logoutRoute } from "@/app/api/auth/logout/route";
 import { POST as registerRoute } from "@/app/api/auth/register/route";
 import { POST as claimRoute } from "@/app/api/me/claim/route";
 import { deleteAccount, exportAccount } from "@/lib/account";
-import { CLAIM_COOKIE, claimIdentity, claimStatements, offerForPage, offerFromRequest } from "@/lib/account-claim";
+import { CLAIM_COOKIE, claimIdentity, claimStatements, offerForPage } from "@/lib/account-claim";
 import { claimAdmin } from "@/lib/admins";
 import { CLAIM_TTL_SECONDS, registerAccount, signClaim, signOAuthState, signSession, verifyClaim } from "@/lib/auth";
 import { getPoints } from "@/lib/game";

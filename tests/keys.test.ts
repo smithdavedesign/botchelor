@@ -4,7 +4,7 @@ import { registerAccount, signSession } from "@/lib/auth";
 import { setDbForTests } from "@/lib/db";
 import { assembleCharacter, type Character } from "@/lib/character";
 import { fixedEngine, type CharacterSheet, type DateInput } from "@/lib/engine";
-import { simulateConversation, type Turn } from "@/lib/conversation";
+import { simulateConversation } from "@/lib/conversation";
 import type { ChatMessage, Model } from "@/lib/model";
 import { buildKeyForSide, listUserKeys, saveUserKey, userTextModel } from "@/lib/keys";
 import type { StoredSoul } from "@/lib/souls";

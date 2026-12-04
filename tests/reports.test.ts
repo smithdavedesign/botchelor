@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getEpisodeView, listMyEpisodes } from "@/lib/game";
-import { setModelForTests } from "@/lib/model";
 import { listBlocks } from "@/lib/people";
 import { REPORT_HIDE_THRESHOLD, REPORT_REASONS } from "@/lib/rules";
 import {

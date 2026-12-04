@@ -80,7 +80,7 @@ export function normalizeModel(raw: unknown): NormalizedModel | null {
   const model = cleanModel(raw);
   if (!model) return null;
   const text = model.toLowerCase();
-  const bare = text.replace(/^[<\[({"'`\s]+|[>\])}"'`\s.!]+$/g, "").trim();
+  const bare = text.replace(/^[<[({"'`\s]+|[>\])}"'`\s.!]+$/g, "").trim();
   if (!/[a-z0-9]/.test(bare) || NOT_A_MODEL.test(bare)) return null;
   const searched = text.replace(RUNNERS, " ");
   let best: { family: ModelFamily; at: number } | null = null;

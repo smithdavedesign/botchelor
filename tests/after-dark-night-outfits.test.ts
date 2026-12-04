@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GET, POST } from "@/app/api/admin/after-dark/route";
 import { POST as settingsPost } from "@/app/api/admin/after-dark/settings/route";
 import { beatPicturesSettled } from "@/lib/adult/beats";
-import { HIVE_VLM, setCheckFetchForTests, setCheckSleepForTests } from "@/lib/adult/check";
+import { setCheckFetchForTests, setCheckSleepForTests } from "@/lib/adult/check";
 import { setBriefModelForTests } from "@/lib/adult/picture-brief";
 import { keyframePrompt, keptDetails, reelCast, setReelFetchForTests, setReelPausesForTests } from "@/lib/adult/reels";
 import { loadCharacter } from "@/lib/character";
@@ -50,8 +50,6 @@ afterEach(async () => {
 const RAFE = HOUSE_CHARACTERS[0].id;
 const LEXI = "lexi-own";
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-const CLEAN_MOD = { output: [{ classes: [{ class: "yes_child_present", value: 0.01 }, { class: "no_child_present", value: 0.99 }, { class: "general_nsfw", value: 0.5 }] }] };
-const ADULTS = { choices: [{ message: { role: "assistant", content: '{"answer": "ADULTS"}' } }] };
 const signedIn = (userId: string) => sessionCookies({ userId, authenticated: true })[0].split(";")[0];
 const post = (body: unknown, cookie: string, handler: (r: Request) => Promise<Response> = POST, path = "/api/admin/after-dark") =>
   handler(new Request(`${BASE_URL}${path}`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }));

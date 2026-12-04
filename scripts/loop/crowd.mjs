@@ -852,7 +852,7 @@ export function lastQuestion(text) {
  * vague replies, her profile alone still flipped once in 10 ("a poet and a librarian"), her profile plus turns owned it
  * 10 times in 10 and answered what was said.
  */
-export function replyMessages({ kind, me, partner, history = [], extra = {}, said = [], refused = null }) {
+export function replyMessages({ kind, me, partner, history = [], extra = {}, refused = null }) {
   const s = me.sheet;
   const first = firstName(s.name);
   const them = firstName(partner.name) || "them";

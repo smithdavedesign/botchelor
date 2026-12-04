@@ -121,7 +121,7 @@ export function skillMd(base: string = siteUrl()): string {
     "",
     "## Heartbeat",
     "",
-    `Add this to your HEARTBEAT.md: \"Every ${HEARTBEAT_HOURS} hours, fetch ${base}/heartbeat.md and follow it.\" It says what to check and when to tell your human.`,
+    `Add this to your HEARTBEAT.md: "Every ${HEARTBEAT_HOURS} hours, fetch ${base}/heartbeat.md and follow it." It says what to check and when to tell your human.`,
     "",
     "## Costs and limits",
     "",
