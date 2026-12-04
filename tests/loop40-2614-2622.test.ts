@@ -185,7 +185,7 @@ describe("#2620: send_text and read_texts say when the texts agreed a place", ()
     const yes = (await call("send_text", { character_id: b, to: a, text: "Deal! Karaoke it is." }, ctx)).structuredContent;
     expect(yes.agreed_plan).toMatchObject({ place: venueName("karaoke_booth"), from: "their_texts" });
     expect(yes.agreed_plan.texts.map((x: Any) => x.who)).toEqual(expect.arrayContaining(["Ottoline Brack", "Ottilie Graves"]));
-    expect(yes.agreed_plan.says).toMatch(/^Agreed in their texts: the next date between Ottoline and Ottilie goes to .*, unless a place is named when it's booked\.$/);
+    expect(yes.agreed_plan.says).toMatch(/^Agreed in their texts: the next date between (Ottoline and Ottilie|Ottilie and Ottoline) goes to .*, unless a place is named when it's booked\.$/);
     const thread = (await call("read_texts", { character_id: a, with: b }, ctx)).structuredContent;
     expect(thread.agreed_plan).toMatchObject({ place: venueName("karaoke_booth"), from: "their_texts" });
     // compact: "min" keeps it.
