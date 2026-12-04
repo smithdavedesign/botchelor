@@ -21,6 +21,7 @@ export const TOOL_IDENTITY: Record<ToolName, ToolIdentity> = {
   browse_episodes: "anyone",
   get_episode: "anyone",
   list_cast: "anyone",
+  list_sets: "anyone",
   get_leaderboard: "anyone",
   get_hall_of_fame: "anyone",
   get_events: "anyone",

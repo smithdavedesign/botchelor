@@ -395,9 +395,30 @@ const STAY = [
 ];
 // #2529 (the 2026-12-03-1538 run: the brain said "Let's check it out" while accept_move stayed false): the answer to a
 // suggested move follows the line that's sent, the brain's or a STAY line. A loose read, like lib/plans.ts agrees/saysNo.
-const GOES_ALONG = /\b(yes|yeah|yep|sure|okay|ok|alright|deal|absolutely|i'm in|im in|i'm game|i'm down|why not|let's go|lets go|let's do it|lead the way|after you|show me|take me|check it out|let's (?:have|take) a look|count me in|you're on)\b/i;
-const STAYS_PUT = /\b(stay|staying|not yet|maybe later|rather not|no thanks|another time|not tonight|not now|nah|nope|i'll pass|rain ?check)\b|^\s*no\b/i;
-export const answersMoveYes = (dialogue) => GOES_ALONG.test(dialogue) && !STAYS_PUT.test(dialogue);
+// #2597 (the 2026-12-03-2358 run: "The lighthouse sounds perfect. Let's see what's missing" went out with accept_move
+// false): the common ways of agreeing too, "<place> sounds perfect", "let's see/try/head", "I'd love that", "lead on".
+// A refusal (STAYS_PUT) always wins, so "Sounds lovely, but let's stay a bit" is still a no.
+const GOES_ALONG = new RegExp(
+  "\\b(?:" +
+    [
+      "yes|yeah|yep|yup|sure|okay|ok|alright|all right|deal|absolutely|definitely|of course|gladly|happily|with pleasure",
+      "i'm in|im in|i'm game|im game|i'm down|count me in|you're on|youre on|why not|say no more|you had me at|twist my arm",
+      "perfect|great idea|good idea|lovely idea|brilliant idea|works for me|i'd (?:love|like) (?:that|to)|i would love|love to|that'd be (?:lovely|great|nice|fun|perfect)",
+      "sounds? (?:perfect|great|good|lovely|fun|nice|amazing|wonderful|ideal|right|fine|promising|magical|like a plan|like fun|like an adventure)",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+// "let's" alone isn't a yes ("let's stay", "let's talk"): only with a verb that goes somewhere.
+const LETS_GO = /\b(?:let'?s|let us) (?:go|see|try|head|move|walk|wander|explore|check|find out|get going|get out of here|make a move|swap|do (?:it|that|this)|(?:have|take) a look|give it a (?:go|try|shot|whirl))\b/i;
+const GOES_TOO = /\b(?:lead (?:the way|on)|after you|show me|take me|check it out|i'm coming|coming with you|right behind you|grab my coat|get my coat)\b/i;
+const STAYS_PUT =
+  /\b(?:(?:let'?s|let us|rather|we should|i want to|i'd like to|prefer to|happy to|better) stay|stay (?:here|put|a (?:bit|little|while)|longer|for now|where we are)|staying|not yet|maybe later|maybe another|rather not|no thanks|another time|some other time|not tonight|not now|not this time|nah|nope|i'll pass|rain ?check|let'?s not|not (?:so |too |quite )?sure|not really|don't think so|not for me|(?:in )?no (?:hurry|rush)|not leaving|(?:don't|do not) want to (?:go|leave)|(?:fine|ok|okay|happy|good|comfortable|cosy|cozy) (?:right )?here)\b|^\s*no\b(?! way)/i;
+export const answersMoveYes = (dialogue) => {
+  const t = String(dialogue ?? "").replace(/[\u2018\u2019`]/g, "'");
+  if (STAYS_PUT.test(t)) return false;
+  return LETS_GO.test(t) || GOES_TOO.test(t) || GOES_ALONG.test(t);
+};
 const EMOTIONS = [["nervous", "curious", "amused"], ["intrigued", "warm", "playful"], ["fond", "wistful", "hopeful"]];
 const ACTIONS = ["leans in", "laughs", "turns the glass", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
 const INTEREST = { second_date: 0.78, friends: 0.52, disaster: 0.24 };
@@ -852,6 +873,14 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
     // #2534 (the 2026-12-03-1609 run: house bots ignored direct questions and asked their own again): their question, said
     // here too. Only theirs: its own past lines are never quoted into the prompt (they get copied back; see below).
     lastIsTheirs && lastQuestion(recent.at(-1).text) ? `- ${them} just asked you: "${lastQuestion(recent.at(-1).text)}" Answer that first. Don't ask them a question you've already asked tonight.` : "",
+    // #2584 (the 2026-12-03-2219 run: Rosalind, asked to guess the visitor's book, talked about her own; Odile said the
+    // visitor's plan back to them as hers): answer about theirs when asked about theirs, and respond to a plan, not repeat it.
+    lastIsTheirs
+      ? `- If ${them} asks about something of theirs ("guess my…", "what do you think of my…"), answer about theirs, not yours. Only answer questions ${them} asked you.`
+      : "",
+    lastIsTheirs
+      ? `- If ${them} suggests a plan, respond to it in your own words: say yes, change it, or ask about it. Never say their plan or their words back to them.`
+      : "",
     // #2534 (Odile was given "the tubes in your drawer", her own drawer; Rosalind gave her date a kayak): whose is whose.
     partner.name
       ? `- Keep whose is whose: your job, home, things and stories are yours (above). ${them}'s are only what ${them} has said to you. Never give ${them} anything of yours, and never make up something ${them} has, does or did.`
@@ -968,8 +997,75 @@ export function switchesLanguage(line, { language = "en", heard = [] } = {}) {
 const SHARED_PAST = /\b(?:the first time we met|last time we (?:met|saw each other|talked|were here|were together)|since we last (?:met|saw|talked)|(?:meet|meeting|met) (?:up )?again|like old times|good to see you again)\b/i;
 export const inventsSharedPast = (line) => SHARED_PAST.test(String(line ?? ""));
 
+// #2584: "I" and "you", "my" and "your"… read as one word when comparing a reply with the line it answers, so "Saturday at
+// your arch" restates "Saturday at my arch".
+const PERSPECTIVE = new Map(
+  [["i", "me", "you"], ["my", "your"], ["mine", "yours"], ["im", "youre"], ["ill", "youll"], ["ive", "youve"], ["id", "youd"], ["myself", "yourself"]].flatMap((g) =>
+    g.map((w) => [w, g[0]]),
+  ),
+);
+// Little words that say nothing about what a line is about.
+const FILLER = new Set(
+  (
+    "a an the and or but so to of in on at for with from by as is are was were be been am it its this that there here we us our they them " +
+    "their he she his her what when how who why do does did will would can could shall should just not no yes oh ah well then than too very " +
+    "have has had get got let lets all some any one out up off over into onto also bit lot"
+  ).split(" "),
+);
+const contentWords = (s) => new Set(words(s).filter((w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w)));
+const perspectiveWords = (s) => words(s).map((w) => PERSPECTIVE.get(w) ?? w);
+
+/**
+ * #2584 (the 2026-12-03-2219 run: Odile answered "Saturday at your arch, I will have the schematics and a thermos" to a
+ * plan the visitor had just made): whether a line mostly restates the partner's last line inside a longer one, which
+ * nearDuplicate (the whole line) lets by. Either most of their line's content words come back and make up most of this
+ * one (three or more, three in four of theirs and half of these), or five words in a row of theirs come back
+ * ("my"/"your" read alike) with an I/you/my/your and a content word among them ("I'll bring the schematics and…").
+ * Returns what was restated, or null.
+ */
+export function echoesPartner(line, theirs) {
+  const T = contentWords(theirs);
+  const L = contentWords(line);
+  if (T.size >= 3 && L.size) {
+    const shared = [...T].filter((w) => L.has(w));
+    if (shared.length >= 3 && shared.length / T.size >= 0.75 && shared.length / L.size >= 0.5) return shared.join(" ");
+  }
+  const x = perspectiveWords(theirs);
+  const y = ` ${perspectiveWords(line).join(" ")} `;
+  for (let i = 0; i + 5 <= x.length; i++) {
+    const run = x.slice(i, i + 5);
+    // Someone's own part in it ("I'll bring the schematics…", "…at my arch"), not a thing named back ("a fossil shaped like a
+    // teapot?" is an answer).
+    if (!run.some((w) => PERSPECTIVE.has(w)) || !run.some((w) => w.length >= 3 && !FILLER.has(w) && !COMMON.has(w) && !PERSPECTIVE.has(w))) continue;
+    if (y.includes(` ${run.join(" ")} `)) return run.join(" ");
+  }
+  return null;
+}
+
+/**
+ * #2584 (Rosalind, asked to guess the visitor's book, answered about her own): whether a reply to a question about the
+ * partner's thing ("guess what my book is about?") talks about "my book" as its own, never "your book". Only the
+ * partner's last question is read. Returns the thing ("book"), or null.
+ */
+export function answersAboutItself(line, theirs) {
+  const q = lastQuestion(theirs);
+  if (!q) return null;
+  const qw = words(q);
+  const said = ` ${words(line).join(" ")} `;
+  for (let i = 0; i < qw.length; i++) {
+    if (qw[i] !== "my") continue;
+    // "my book", or "my new book": the words within two after "my".
+    for (const thing of qw.slice(i + 1, i + 3).filter((w) => w.length >= 3 && !FILLER.has(w) && !PERSPECTIVE.has(w))) {
+      const mine = new RegExp(` my (?:[a-z0-9]+ )?${thing} `).test(said);
+      const yours = new RegExp(` your (?:[a-z0-9]+ )?${thing} `).test(said);
+      if (mine && !yours) return thing;
+    }
+  }
+  return null;
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns, language, firstDate = false }) {
+export function lineProblem(line, { said = [], history = [], partnerName, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false }) {
   if (words(line).length < 2) return "empty reply";
   if (firstDate && inventsSharedPast(line)) return "a shared past on a first date";
   if (switchesLanguage(line, { language, heard: history.filter((h) => h.name === partnerName).map((h) => h.text) })) return "switched language";
@@ -979,6 +1075,8 @@ function lineProblem(line, { said, history, partnerName, profile, allowed, partn
   if (said.some((x) => nearDuplicate(line, x) || sameOpening(line, x))) return "repeat of its own line";
   const theirs = history.filter((h) => h.name === partnerName).at(-1);
   if (theirs && nearDuplicate(line, theirs.text)) return "parroted the partner";
+  if (theirs && echoesPartner(line, theirs.text)) return "restated the partner's line";
+  if (theirs && answersAboutItself(line, theirs.text)) return "answered about itself";
   if (echoesProfile(line, profile, allowed)) return "echoed the partner's profile";
   if (gendersPartner(line, partnerPronouns)) return "gendered the partner";
   return null;
@@ -1266,6 +1364,11 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           const last = history.filter((h) => h.name === partner.name).at(-1)?.text;
           refused = `${problem}: start differently and say something new${last ? `, answering what ${firstName(partner.name) || "they"} just said: "${last.slice(0, 160)}"` : ""}`;
           if (attempt === 1) tries = 3;
+        } else if (problem === "restated the partner's line") {
+          // #2584: what to do instead, without quoting either line back.
+          refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;
+        } else if (problem === "answered about itself") {
+          refused = `${problem}: ${firstName(partner.name) || "they"} asked about something of theirs, so answer about theirs, not yours`;
         }
         log(`reply ${who}: model try ${attempt + 1}: ${problem}`);
         continue;

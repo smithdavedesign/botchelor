@@ -9,6 +9,7 @@
  * The texts read are what they sent since their last date (its morning after, and its closing lines when it had none),
  * or their whole chat when they've never been on one (a match's first texts). Deterministic and free.
  */
+import { withoutOoc } from "./ooc";
 import { placeProposal } from "./places";
 import type { End } from "./relationships";
 import type { PlaceId } from "./venues";
@@ -61,7 +62,8 @@ export const agrees = (text: string): boolean => (YES.test(text) || GOES.test(te
  * proposal when it names somewhere ("karaoke?"), so "how was your day?" / "good!" isn't a plan.
  */
 export function agreedPlan(texts: readonly PlanText[], names: Record<End, string>, lookback = PLAN_LOOKBACK): AgreedPlan | null {
-  const recent = texts.slice(-lookback);
+  // #2570: what the characters said to each other, without the agents' out-of-character notes.
+  const recent = texts.slice(-lookback).map((t) => ({ who: t.who, text: withoutOoc(t.text) })).filter((t) => t.text);
   const other = (who: End): End => (who === "lo" ? "hi" : "lo");
   const where = (t: PlanText) => placeProposal(t.text, names[t.who], names[other(t.who)]);
   const clip = (t: PlanText): PlanText => ({ who: t.who, text: t.text.slice(0, PLAN_TEXT_MAX) });

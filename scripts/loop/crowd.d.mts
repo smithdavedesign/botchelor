@@ -81,6 +81,24 @@ export function lastQuestion(text: string): string | null;
 /** #2553: a line that has the pair meeting before ("the first time we met"), wrong on a first date. */
 export function inventsSharedPast(line: string): boolean;
 export function echoesProfile(line: string, profileTexts?: string[], allowed?: string): string | null;
+/** #2584: a line that mostly restates the partner's last line (their plan said back), or null. */
+export function echoesPartner(line: string, theirs: string): string | null;
+/** #2584: a reply to the partner's question about their thing ("my book") that talks about "my book" as its own. */
+export function answersAboutItself(line: string, theirs: string): string | null;
+/** Why a model line can't be sent, before the server sees it (null: it can). */
+export function lineProblem(
+  line: string,
+  opts: {
+    said?: string[];
+    history?: { name: string; text: string }[];
+    partnerName?: string;
+    profile?: string[];
+    allowed?: string;
+    partnerPronouns?: string | null;
+    language?: string | null;
+    firstDate?: boolean;
+  },
+): string | null;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
 export function crowdNames(): string[];
 export function fixNames(
