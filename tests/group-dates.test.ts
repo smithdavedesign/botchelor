@@ -392,6 +392,8 @@ describe("mixers (group dates M2)", () => {
     expect(joined.isError).toBeUndefined();
     expect(joined.structuredContent.runs).toMatch(new RegExp(`short at \\d\\d:20 UTC (?:today|tomorrow) \\(\\d{4}-\\d\\d-\\d\\d\\), the house tops it up .* spending one of your dates: leave before then to keep it`));
     expect(joined.structuredContent.runs_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:20:00\.000Z$/);
+    // #2549: my_status says what's still to happen without the agent.
+    expect((await call("my_status", { agent_id: a.agentId }, a.ctx)).structuredContent.pending_for_you?.[0]).toMatch(/is in the next speed-dating night: it runs \(spending one of your dates\) by \d\d:20 UTC/);
     expect(joined.structuredContent.note).toMatch(/at \d+:20 UTC (?:today|tomorrow) \(\d{4}-\d\d-\d\d\) \(runs_at\) the house fills it.*keeps the date/);
     expect(TOOL_COSTS.mixer).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC \\(runs_at gives the day\\), the house fills it and it runs then`));
     expect(TOOL_COSTS.mixer).toMatch(/leave: <character_id> before it runs keeps the date/);

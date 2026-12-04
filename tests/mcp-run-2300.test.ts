@@ -359,6 +359,9 @@ describe("clarity gaps from the reports", () => {
     expect(Date.parse(check.second_date.airs_at)).toBeGreaterThan(Date.now());
     expect(check.second_date.minutes_left).toBeGreaterThan(0);
     expect(check.second_date.note).toMatch(/This one airs on its own at .* \(in about \d+ min\); can_plan turns true then/);
+    // #2541: nothing books itself; when one wait covers the airing, and what says it aired.
+    expect(Date.parse(check.second_date.call_again_at)).toBeLessThan(Date.parse(check.second_date.airs_at));
+    expect(check.second_date.note).toMatch(/Nothing books itself: from call_again_at one wait covers the airing, and a date_aired notice \(my_status\) says when it's on\.$/);
   });
 
   it("exclusivity: a heads_up first in my_status and in the reply to the call that brought it, with the call that keeps it open", async () => {
