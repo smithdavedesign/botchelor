@@ -313,7 +313,7 @@ describe("#642: the first-time path and errors teach the shape", () => {
     const r = await call("answer_match", { character_id: A.id, with: B.id }, A.ctx);
     expect(r.isError).toBe(true);
     // 2.20.1 (#1348): the missing-argument error also carries the argument's own doc line (lib/mcp/arg-docs.ts).
-    expect(r.content[0].text).toBe('Error: "yes" is required: true or false (e.g. "yes": true). true to say yes, false to pass. (answer_match takes: character_id, with, yes, preview, agent_id.)');
+    expect(r.content[0].text).toBe('Error: "yes" is required: true or false (e.g. "yes": true). true to say yes, false to pass. (answer_match takes: character_id, with, yes, preview, direction, agent_id.)');
     expect(r.structuredContent).toMatchObject({ code: "missing_argument", field: "yes" });
     const p = await call("predict_arc", { character_id: A.id, with: B.id }, A.ctx);
     expect(p.content[0].text).toMatch(/^Error: "pick" is required: one of yes, no \(e\.g\. "pick": "yes"\)\. Your pick\. \(predict_arc takes: /);

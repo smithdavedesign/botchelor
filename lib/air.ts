@@ -66,8 +66,15 @@ export type Aired = { ending: Ending; predictions: { total: number; correct: num
 export const QUIET_AIR_WINDOW_MINUTES = 15;
 export const QUIET_AGENTS = 3;
 
+let quietWindowOn = true;
+/** The suites written before #2577 time their airings by the usual window; they turn this off (tests/helpers.ts). */
+export function setQuietWindowForTests(on: boolean): void {
+  quietWindowOn = on;
+}
+
 /** Stretches a just-booked public date's window when it's quiet (above). True when it did. */
 export async function stretchWhenQuiet(db: Db, id: string, env: Record<string, string | undefined> = process.env): Promise<boolean> {
+  if (!quietWindowOn) return false;
   const minutes = airWindowMinutes(env);
   if (minutes <= 0 || minutes >= QUIET_AIR_WINDOW_MINUTES) return false;
   const { rows } = await db.query<{ n: number }>(

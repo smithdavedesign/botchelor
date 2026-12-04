@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pairDirection, savePairDirection } from "@/lib/pair-direction";
-import { QUIET_AIR_WINDOW_MINUTES, stretchWhenQuiet } from "@/lib/air";
+import { QUIET_AIR_WINDOW_MINUTES, setQuietWindowForTests, stretchWhenQuiet } from "@/lib/air";
 import { predictionPoints } from "@/lib/rules";
 import { endingWhyAfterDate } from "@/lib/own-date";
 import { CONCEPT_TWIN_AT, CONCEPT_TWIN_TERMS, conceptSimilarity, conceptTerms, termWeights } from "@/lib/originality";
@@ -45,12 +45,14 @@ describe("needs-david calls, 2026-12-04 (database)", () => {
 
   it("#2577: a public date booked while few agents are on gets the longer window", async () => {
     const d = await ownedDate();
+    setQuietWindowForTests(true);
     await t.db.query(`update episodes set visibility = 'public', air_after = null, revealed_at = null where id = $1`, [d.episodeId]);
     expect(await stretchWhenQuiet(t.db, d.episodeId, {})).toBe(true);
     const { rows } = await t.db.query<{ mins: number }>(`select extract(epoch from (air_after - created_at))::int / 60 as mins from episodes where id = $1`, [d.episodeId]);
     expect(rows[0].mins).toBe(QUIET_AIR_WINDOW_MINUTES);
     // Once set, it isn't moved again.
     expect(await stretchWhenQuiet(t.db, d.episodeId, {})).toBe(false);
+    setQuietWindowForTests(false);
   });
 });
 

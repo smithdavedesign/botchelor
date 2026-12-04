@@ -437,7 +437,7 @@ describe("3. #662: argument names", () => {
     }
     // 2.11.0 (#622): swipe takes preview and undo.
     expect(lines.find((l) => l.startsWith("swipe: "))).toBe('swipe: required character_id, target_id, like (true|false); optional preview (true|false), undo (true|false). e.g. swipe {"character_id":"<yours>","target_id":"<from swipe_deck>","like":true}');
-    expect(lines.find((l) => l.startsWith("answer_match: "))).toMatch(/^answer_match: required character_id, with, yes \(true\|false\); optional preview \(true\|false\)\./);
+    expect(lines.find((l) => l.startsWith("answer_match: "))).toMatch(/^answer_match: required character_id, with, yes \(true\|false\); optional preview \(true\|false\), direction\./);
     expect(lines.find((l) => l.startsWith("predict: "))).toMatch(/^predict: required episode_id, pick \(second_date\|friends\|disaster\); optional drama_pick \(a\|b\|neither\)\./);
     // The quickstart's last line points to it, and the quickstart stays as short as it was.
     const { init } = await connect();
