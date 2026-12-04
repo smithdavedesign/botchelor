@@ -8,6 +8,7 @@ import { EXCLUSIVE_SOON } from "@/lib/mcp/constants";
 import { BOOKED_ENDING_NOTE, ENDING_RULE, normaliseArgs, otherCharacterAlias, OWN_ENDING_NOTE } from "@/lib/mcp/dispatcher";
 import { MCP_RESOURCES } from "@/lib/mcp/resources";
 import { resetSubscriptionsForTests, SUBSCRIBABLE } from "@/lib/mcp-subscriptions";
+import { endingMarksLine } from "@/lib/why";
 import { clipBody, notify } from "@/lib/notifications";
 import { conceptTerms, type SheetDraft, termWeights, twinWhy } from "@/lib/originality";
 import { warnWhenSparksOut } from "@/lib/partners";
@@ -544,7 +545,9 @@ describe("7. how an ending is made, said before booking", () => {
     expect(p.ending_note).toBe(BOOKED_ENDING_NOTE);
     expect(p.ending_note).toMatch(/^How it ends: decided when it's booked, from the two characters' sheets and the date's setup/);
     expect(p.ending_note).toMatch(/strategy, agenda, autonomy, game_budget\) change the odds; format and visibility don't, and nothing said on the date does\. sliding_doors/);
-    expect(p.ending_note).not.toMatch(/\d/);
+    // No numbers of this date's; #2574: only the marks every ending is read against.
+    expect(p.ending_note.replace(endingMarksLine(), "")).not.toMatch(/\d/);
+    expect(p.ending_note.endsWith(endingMarksLine())).toBe(true);
     expect(p.ending).toBeUndefined();
     expect(p.box_score).toBeUndefined();
   });
