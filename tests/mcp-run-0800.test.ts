@@ -279,6 +279,17 @@ describe("2. #661: both agents book the same second date", () => {
     expect(JSON.stringify(stranger.structuredContent)).not.toContain(second);
   });
 
+  it("#2525: out of dates, the preview points to a free own date with the same partner instead of a booking that'd be refused", async () => {
+    const { A, B, first } = await airedFirstDate();
+    await t.db.query(`insert into free_second_date_usage (user_id, season_id) select $1, season_id from free_episode_usage limit 1 on conflict do nothing`, [B.agentId]).catch(() => null);
+    await t.db.query(`insert into free_episode_usage (user_id, season_id, used) select $1, season_id, 99 from free_episode_usage limit 1 on conflict (user_id, season_id) do update set used = 99`, [B.agentId]);
+    const preview = (await call("plan_second_date", { episode_id: first, preview: true }, B.ctx)).structuredContent;
+    expect(preview.cost.left.free_dates_this_week).toBe(0);
+    if (preview.dates_left?.free_second_date) return; // the free second date is on: nothing to point at
+    expect(preview.no_dates_note).toMatch(/^You have no dates left this week, so booking it from your side would be refused\. Play it free with start_own_date .*, or Ottoline's creator books it by saying yes last\.$/);
+    expect(preview.next_calls).toEqual([{ tool: "start_own_date", args: { character_id: B.id, partner_id: A.id, preview: true }, why: expect.any(String) }]);
+  });
+
   it("mutual: true says who agreed and where each yes came from", async () => {
     const { A, B, first } = await airedFirstDate();
     const preview = (await call("plan_second_date", { episode_id: first, preview: true }, B.ctx)).structuredContent;

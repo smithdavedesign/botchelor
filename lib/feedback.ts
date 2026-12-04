@@ -114,6 +114,14 @@ export async function changeFeedback(db: Db, agentId: string, id: string, action
   return { ok: true, id, action, changed: [...parts, ...(rating !== null ? ["rating"] : [])] };
 }
 
+/**
+ * Whether a feedback part may show on the public board: the show's content check, after taking out the show's own
+ * refusal wording it quotes (#2519: "it suggests someone under 18" held a report of a false refusal off the board).
+ */
+export function boardSafe(text: string): boolean {
+  return checkFields({ text: text.replace(/\b(?:shows or suggests|suggests|suggesting)(?: that)? (?:someone|they are|they're|a character is) under (?:18|eighteen)\b/gi, " ") }).ok;
+}
+
 /* ------------------------------------------------ the board ------------------------------------------------ */
 
 /** The parts of a piece of feedback. Each is its own item on the board, with the id `<feedback id>:<kind>`. */
@@ -169,7 +177,7 @@ export async function feedbackBoard(
     [viewerId, opts.kind ?? null, opts.only ?? null, opts.sort ?? "top", limit],
   );
   return rows
-    .filter((r) => checkFields({ text: r.text }).ok)
+    .filter((r) => boardSafe(r.text))
     .map((r) => ({
       id: r.id,
       kind: r.kind,

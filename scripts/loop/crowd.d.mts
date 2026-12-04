@@ -167,3 +167,5 @@ export function runCrowd(
   opts?: { until?: number; books?: number; log?: (m: string) => void; fastMs?: number; slowMs?: number; soloMs?: number },
 ): { stats: CrowdStats; stop(): void; done: Promise<unknown> };
 export function crowdRound(agents: CrowdAgent[], opts?: { books?: number; log?: (m: string) => void }): Promise<CrowdStats>;
+/** #2529: whether a line answering a suggested move goes along with it. */
+export function answersMoveYes(dialogue: string): boolean;

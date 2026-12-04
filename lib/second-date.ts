@@ -15,7 +15,7 @@
 import type { Db } from "./db";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
-import { loadRelationship } from "./relationships";
+import { loadRelationship, type PlanSource } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
 import { DELETED_OWNER, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
@@ -125,6 +125,8 @@ export type SecondDateState = {
   partner_name: string;
   /** The plan from their morning-after texts (both sides' last plan-like text). */
   plan: string[];
+  /** #2527: where plan[0] was said (texts after the date, the morning after, or the date's closing lines). */
+  plan_from?: PlanSource;
   /** Which date the next one would be for the couple (2 after a first date, 3 after a second...). */
   next_date_number: number;
   /** Booking it would cost this owner no date (once it can be booked): their free second date (FREE_WEEKLY_SECOND_DATE, lib/allowance.ts). */
@@ -184,6 +186,10 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
     partner_character_id: d[`${theirs}_id`],
     partner_name: d[`${theirs}_name`],
     plan: (rel?.plans ?? []).filter((p) => p.episode_id === episodeId).map((p) => p.text),
+    ...(() => {
+      const from = (rel?.plans ?? []).find((p) => p.episode_id === episodeId)?.from;
+      return from ? { plan_from: from } : {};
+    })(),
     ...planPlaceNote(rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name),
     next_date_number: d.next_number,
     // #2439: whether booking it would cost no date, said even while something else stops it (the other yes, the airing),

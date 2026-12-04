@@ -139,7 +139,17 @@ const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "
 
 /** Lowercase, strip accents (Beyoncé → beyonce). */
 function fold(text: string): string {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return dropEnumerations(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+// #2519 (the 2026-12-03-1435 run): a crossword clue's length in brackets, "(7)", became a bare "7" and read as an age.
+// Taken out before matching: a bracketed number with more parts ("(3,4)", "(5-3)") always, a single one only when the
+// line is plainly about a puzzle, so "she's (16)" is still read as an age.
+const PUZZLE_TALK = /\b(?:clue|clues|crossword|cryptic|anagram|across|down|letters|enumeration)\b/i;
+function dropEnumerations(text: string): string {
+  if (!text.includes("(")) return text;
+  const puzzle = PUZZLE_TALK.test(text);
+  return text.replace(/\(\s*\d{1,2}(?:\s*[,-]\s*\d{1,2})*\s*\)/g, (m) => (puzzle || /[,-]/.test(m) ? " " : m));
 }
 
 /** " word word " with every non-alphanumeric run turned into one space, padded for whole-phrase matching. */
