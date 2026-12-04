@@ -115,7 +115,7 @@ import { DECLARED_ROLES } from "../social/relations";
 import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
-import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
+import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
@@ -4789,6 +4789,19 @@ function yourLineOf(step: Extract<OwnDateStep, { stage: "turn" }>): YourLine {
 const yourLineWords = (step: Extract<OwnDateStep, { stage: "turn" }>, y: YourLine): string =>
   `${shortName(step.speaker.name)}'s line ${y.n} of ${y.of}: turns alternate between the two characters, ${shortName(step.speaker.name)}'s are ${y.turns.length > 4 ? `${y.turns.slice(0, 3).join(", ")}, … ${y.turns.at(-1)}` : y.turns.join(", ")}`;
 
+/**
+ * #2601 (the 2026-12-04-0031 run: an agreed belfry roleplay played at a swan pedalo, unsaid on any step): the agreed
+ * roleplay in a line, at the top of every turn and wait reply, so compact: "min" keeps it. `who`: the speaker's name on a
+ * turn (between your own two you play both); a wait is from your own seat.
+ */
+export const roleplayLine = (rp: StepRoleplay, who?: string): string =>
+  `"${rp.title}": ${rp.premise}` +
+  (rp.you_play ? ` ${who ? `${shortName(who)} plays` : "You play"} ${rp.you_play}${rp.they_play ? `, ${who ? "the other" : "they"} ${rp.they_play}` : ""}.` : "") +
+  ` It plays at ${rp.plays_at}: the roleplay sets the story, not the place.`;
+
+/** #2601: where an agreed roleplay plays, said when it's proposed and agreed (the booking's venue stands, #1205). */
+const ROLEPLAY_PLACE_LINE = "It plays wherever the date is booked: the roleplay sets the story, not the place, so to play it somewhere of its own (a belfry, a night train), book with place.";
+
 /** The own-date tools whose reply carries a step (#559): its key fields are mirrored at the top level too. */
 const STEP_TOOLS = new Set(["start_own_date", "get_own_date_step", "submit_own_date_step", "wait_for_my_turn", "autoplay_own_date", "hand_over_own_date"]);
 /** A reply that carries a step (a preview, a check or a decline has none). */
@@ -4820,8 +4833,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const yours = yourLineOf(step);
     // #2466: the speaker's own lines left, this one included (lines_left counts both sides').
     const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
-    // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string).
-    const them = step.their_pronouns ? { their_pronouns: step.their_pronouns } : {};
+    // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string). #2601: the agreed roleplay too.
+    const them = { ...(step.their_pronouns ? { their_pronouns: step.their_pronouns } : {}), ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay, step.speaker.name) } : {}) };
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -4849,6 +4862,7 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const who = step.waiting_for === "recap" ? "the show (writing the recap)" : step.waiting_for.name;
     return {
       ...base, ...(step.turn_number !== undefined ? { turn_number: step.turn_number } : {}), ...(step.of !== undefined ? { of: step.of } : {}), your_move: false, whose_move: who, ...clock,
+      ...(step.roleplay ? { roleplay: roleplayLine(step.roleplay) } : {}),
       summary: `Their move: waiting for ${who}. get_own_date_step with wait_seconds waits for yours.`,
     };
   }
@@ -4968,6 +4982,8 @@ const MIN_KEEP = [
   // the one line stepTop puts at the top (step.heading.says; a two-agent side's own lever), on every turn step, not only
   // start_own_date's. The factors block stays in the full step.
   "heading",
+  // #2601: the agreed roleplay in a line (stepTop's roleplayLine), on every turn and wait of a date that plays one.
+  "roleplay",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
   // #1526, #1522: what became of a last line's missing see_again, and a recap's ignored character_id.
   "wish_defaulted", "speaker_ignored",
@@ -10697,8 +10713,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           note: !rp
             ? "No roleplay now: their next date plays without one, unless one of you proposes another (propose_roleplay)."
             : rp.status === "agreed"
-              ? `Agreed${rp.auto ? " at once (no one else has a say)" : ""}: ${shortName(rp.proposed_by.name)} and the other character's next date plays "${rp.terms.title}", however it's booked (go_on_date or start_own_date with them). The engine still decides the ending. withdraw (answer_roleplay) calls it off.`
-              : `Sent: their creator agrees, declines or counters (round ${rp.round} of ${rp.round + rp.rounds_left}). You'll hear (my_notifications); unanswered it lapses ${rp.lapses_at}.`,
+              ? `Agreed${rp.auto ? " at once (no one else has a say)" : ""}: ${shortName(rp.proposed_by.name)} and the other character's next date plays "${rp.terms.title}", however it's booked (go_on_date or start_own_date with them), and every turn step of both sides carries it (roleplay). ${ROLEPLAY_PLACE_LINE} The engine still decides the ending. withdraw (answer_roleplay) calls it off.`
+              : `Sent: their creator agrees, declines or counters (round ${rp.round} of ${rp.round + rp.rounds_left}). You'll hear (my_notifications); unanswered it lapses ${rp.lapses_at}. ${ROLEPLAY_PLACE_LINE}`,
           cost: await costReport(db, who.id, { yours: "nothing", shared: false }),
         },
         identity: who,
