@@ -17,7 +17,7 @@ import { fallbackModel, ModelError, modelId, openAICompatibleModel, setModelForT
 import { PROMPT_VERSION } from "@/lib/pipeline";
 import { CONVERSATION_TURNS, type Ending } from "@/lib/rules";
 import { format } from "@/lib/formats";
-import { api, episodeJson, HOUSE_PARTNER_ID, jsonRequest, newUserCookie, planJson, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, api, episodeJson, HOUSE_PARTNER_ID, jsonRequest, newUserCookie, planJson, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
 const { default: LearnedPanel } = await import("@/app/characters/[id]/LearnedPanel");
@@ -249,7 +249,7 @@ describe("3. which models wrote each date", () => {
     const b = (await call("create_character", validCharacter({ name: "Bo Quill" }))).character.id;
     let step = (await call("start_own_date", { character_id: a, partner_id: b })).step;
     let i = 0;
-    while (step.stage === "turn") step = (await call("submit_own_date_step", { episode_id: step.episode_id, output: { dialogue: `Line ${i++}: hello?`, action: "", emotion: "curious", interest_signal: 0.5 } })).step;
+    while (step.stage === "turn") step = (await call("submit_own_date_step", { episode_id: step.episode_id, output: { dialogue: `Line ${i}: ${askOf(i++)}`, action: "", emotion: "curious", interest_signal: 0.5 } })).step;
     await call("submit_own_date_step", { episode_id: step.episode_id, output: validEpisodeDraft() });
     const own = (await t.db.query<Any>(`select generated_with from episodes where id = $1`, [step.episode_id])).rows[0];
     expect(own.generated_with).toEqual({ actor: ["agent"], director: ["agent"], byok: [], prompts: PROMPT_VERSION });

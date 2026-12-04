@@ -3,7 +3,7 @@ import { fixedEngine, setEngineForTests, type DateInput, type Outcome, type Side
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { resetRateLimitsForTests } from "@/lib/rate-limit";
 import { applyWishes, wishRule } from "@/lib/wishes";
-import { startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // #2418 (run 2026-12-01-0610): a performer sent see_again: true, the wishes didn't move the ending, and the recap, the
 // debrief and a Heartbreaker milestone said that character turned the other down and didn't want another date.
@@ -63,7 +63,7 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 let t: Awaited<ReturnType<typeof startTestDb>>;
 const call = async (name: string, args: Record<string, unknown>, ctx: McpContext): Promise<Any> =>
   (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx))!.result;
-const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
+const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
 
 describe("an own date settles each sent see_again into its side (#2418)", () => {
   beforeAll(async () => {

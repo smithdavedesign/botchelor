@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { argHints, handleMcpMessage, MCP_TOOLS, type McpContext } from "@/lib/mcp";
 import { listNotifications, notify, unreadCount } from "@/lib/notifications";
 import { settleCommitment } from "@/lib/partners";
-import { HOUSE_PARTNER_ID, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, HOUSE_PARTNER_ID, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // MCP 2.4.1, from the 2026-10-21-0159 simulated-agent run: my_status's wait is a real long-poll that says why it
 // returned (#540, #515), "Your move" notices resolve when the date is over (#529), the one-partner rule is said up front
@@ -35,7 +35,7 @@ async function agent(name = "Ada Lumen", extra: Record<string, unknown> = {}) {
   const made = (await call("create_character", validCharacter({ name, keep_name: true, ...extra }), ctx)).structuredContent;
   return { ctx, agentId: made.agent_id as string, id: made.character.id as string };
 }
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn, honestly?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 const timed = async <T>(p: Promise<T>): Promise<[T, number]> => {
   const t0 = Date.now();
   const out = await p;

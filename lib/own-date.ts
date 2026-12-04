@@ -38,7 +38,7 @@ import { checkFieldsAnyLanguage, needsTranslation, UNREAD_MESSAGE } from "./lang
 import { speaksOtherThanEnglish } from "./character";
 import type { Db } from "./db";
 import { decideTraced, getEngine, type CharacterSheet, type Outcome } from "./engine";
-import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, formatContextOf, type FormatId } from "./formats";
+import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, formatContextOf, formatNote, type FormatId } from "./formats";
 import { getEpisodeView, type DateSetup, type EpisodeView } from "./game";
 import type { ChatMessage } from "./model";
 import { PROMPT_VERSION, qualityContext } from "./pipeline";
@@ -337,6 +337,16 @@ export type OwnDateStep =
        * means for the lines (lib/heading.ts). Only performers read steps (load()).
        */
       heading?: Heading;
+      /**
+       * #2540 (the 2026-12-03-1651 run: a compact step left them out, and a they/them partner was called "a woman"): the
+       * other character's pronouns, on every turn (the prompt has them too, but a compact step leaves the prompt out).
+       */
+      their_pronouns?: string;
+      /**
+       * #2534: a meet-the-parents or ex-returns date's format, in a sentence (the chaperone or the ex by name), on every
+       * turn, so a performer that only reads compact steps can play it. Classic and speed dates leave it out.
+       */
+      format_note?: string;
       /** A filled example of reply_format (#422). */
       example_reply: string;
       answer_their_suggestion?: string;
@@ -1360,6 +1370,8 @@ function stepFor(
       side,
       you_are: `${side}: ${speaker.name}`,
       speaker: { id: ids[side === "a" ? 0 : 1], name: speaker.name },
+      ...(other.pronouns ? { their_pronouns: other.pronouns } : {}),
+      ...(formatId === "meet_the_parents" || formatId === "ex_returns" ? { format_note: formatNote(formatId, { ...fmtCtx, roleplay: undefined }) } : {}),
       act: actName(act, Boolean(built.input.history?.dates)),
       act_index: act,
       ending: decided.ending,
@@ -1579,10 +1591,11 @@ async function finishOnShowModel(
 ): Promise<boolean> {
   let draft;
   try {
-    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, {
-      chaperone: built.setup.chaperone,
-      ex: built.setup.ex,
-    }, { transcript, plan: null });
+    // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
+    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
+      transcript,
+      plan: null,
+    });
   } catch {
     return false;
   }
@@ -2653,7 +2666,45 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   if (before.some((t) => t.side === turn.side && plain(t.dialogue) === plain(turn.dialogue))) {
     return same("That's word for word a line this character already said on this date. Say something new.");
   }
+  // #2534 (run 2026-12-03-1609: a house bot asked for "the whole tomato story" three turns running, reworded each time).
+  if (repeatsOwnQuestion(turn.dialogue, before.filter((t) => t.side === turn.side).slice(-OWN_QUESTION_WINDOW).map((t) => t.dialogue))) {
+    return { message: "That asks what this character just asked, in other words. Answer what they said, or ask something new.", stored: "repeated_question" };
+  }
   return null;
+}
+
+/** How many of a character's own latest lines a question may not ask again (#2534). */
+export const OWN_QUESTION_WINDOW = 2;
+/** Words that say nothing about what a question asks: "so what's the tomato story?" asks about {tomato, story}. */
+const ASK_FILLER = new Set(
+  ("the and you your yours what whats how why who where when which that this those these there then them they are was were did does " +
+    "doing have has had ever just really tell about with for from into out but not can could would will should any some one yet still " +
+    "now again okay well said say like get got know think mean kind sort thing things mine its i'm you're you've you'd you'll we our " +
+    "she her him his too very much more most all also come want wanted let let's lets bit little whole okay right go going then so").split(" "),
+);
+/** The words each question of a line asks about (a question is a sentence ending in "?"). */
+function questionWords(text: string): Set<string>[] {
+  return (text.match(/[^.!?…\n]*\?/g) ?? []).map(
+    (q) => new Set((q.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z][a-z']+/g) ?? []).map((w) => w.replace(/'s$|'$/, "")).filter((w) => w.length >= 3 && !ASK_FILLER.has(w))),
+  );
+}
+/**
+ * Whether a line asks again what one of `earlier` (the same character's latest lines) asked, reworded (#2534). Kept
+ * narrow, since a date is full of questions: only questions ("?"), each about at least two words that mean something,
+ * nearly all of the shorter one's words in the other ("what's the tomato story?" / "tell me the whole tomato story?"),
+ * and at least half of the longer one's. "The strangest map you've drawn?" and "the strangest boat you've sailed?" differ.
+ */
+export function repeatsOwnQuestion(dialogue: string, earlier: readonly string[]): boolean {
+  const asked = earlier.flatMap(questionWords).filter((q) => q.size >= 2);
+  if (!asked.length) return false;
+  return questionWords(dialogue).some((q) => {
+    if (q.size < 2) return false;
+    return asked.some((p) => {
+      let shared = 0;
+      for (const w of q) if (p.has(w)) shared++;
+      return shared >= 2 && shared / Math.min(q.size, p.size) >= 0.8 && shared / Math.max(q.size, p.size) >= 0.5;
+    });
+  });
 }
 
 /** The fewest letters a performed line takes (a character of a script written without spaces counts twice). */

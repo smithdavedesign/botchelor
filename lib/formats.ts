@@ -90,7 +90,8 @@ export const FORMATS: readonly ShowFormat[] = [
  * dated before (a rematch isn't "two strangers"), and the roleplay the date plays, as one sentence (lib/roleplays.ts
  * roleplayNote), so the director, the narrator, the morning after and the reflections all know it.
  */
-export type FormatContext = { chaperone?: string; ex?: string; metBefore?: boolean; knewBefore?: boolean; roleplay?: string };
+/** `firstDate`: the pair's first date (setup.date_number 1) and they didn't know each other before the show (#2533). */
+export type FormatContext = { chaperone?: string; ex?: string; metBefore?: boolean; knewBefore?: boolean; firstDate?: boolean; roleplay?: string };
 
 /**
  * A format's note with any real names filled in — a named house regular as the meet-the-parents chaperone,
@@ -122,7 +123,17 @@ export function formatContextOf(built: {
   // #2502 (the 2026-12-02-0740 run: a third own date's recap called them "two strangers"): a couple's second date or later
   // (setup.date_number, which counts their unaired dates too) is a pair meeting again.
   const met = typeof built.setup.date_number === "number" && built.setup.date_number > 1;
-  return { chaperone: built.setup.chaperone, ex: built.setup.ex, ...(roleplay ? { roleplay } : {}), ...(knew ? { knewBefore: true } : {}), ...(met ? { metBefore: true } : {}) };
+  // #2533 (run 2026-12-03-1609: a first two-agent date's recap said the pair "have met up again"): a date booked as their
+  // first. A date stored before setup.date_number existed says nothing either way.
+  const first = built.setup.date_number === 1 && !knew;
+  return {
+    chaperone: built.setup.chaperone,
+    ex: built.setup.ex,
+    ...(roleplay ? { roleplay } : {}),
+    ...(knew ? { knewBefore: true } : {}),
+    ...(met ? { metBefore: true } : {}),
+    ...(first ? { firstDate: true } : {}),
+  };
 }
 
 export const DEFAULT_FORMAT: FormatId = "classic";

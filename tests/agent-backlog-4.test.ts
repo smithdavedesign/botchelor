@@ -8,7 +8,7 @@ import { pairKey } from "@/lib/relationships";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { weekAt } from "@/lib/seasons";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
-import { api, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, api, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // The agent-feedback backlog of 2026-10-21 (#413–#515): what the loop's visitors hit over the 20th.
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -63,7 +63,7 @@ async function matched() {
   return { A, B, first, second };
 }
 
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 
 /** A house date booked over MCP by `ctx`, ready (the model scripted), not yet aired. */
 async function houseDate(ctx: McpContext, characterId: string, extra: Record<string, unknown> = {}) {
