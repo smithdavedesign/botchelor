@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { askOf, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-10-18-0105 visitor run: #193, #198, #199, #200 (in agents.test.ts) and #201.
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -30,7 +30,7 @@ async function connect(): Promise<McpContext> {
   return { sessionId: ctx.issuedSessionId };
 }
 
-const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.6 });
+const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 
 async function twoAgents() {
   const ctxA = await connect();

@@ -793,6 +793,19 @@ export async function named(cookie: string, name: string): Promise<string> {
   return cookie;
 }
 
+/**
+ * #2534: a different question for line i of an own date, five in turn. The own-date line check refuses a character asking
+ * again (in other words too) what their last two lines asked, so a test's lines can't all ask the same thing.
+ */
+export const OWN_DATE_ASKS = [
+  "so what's the strangest map you've ever drawn?",
+  "which harbour light do you trust most on a foggy night?",
+  "what song gets stuck in your head on the ferry?",
+  "where would you hide a spare key in a lighthouse?",
+  "which bakery on the quay opens earliest?",
+] as const;
+export const askOf = (i: number): string => OWN_DATE_ASKS[((i % OWN_DATE_ASKS.length) + OWN_DATE_ASKS.length) % OWN_DATE_ASKS.length];
+
 export function validCharacter(overrides: Record<string, unknown> = {}) {
   return {
     name: "Mira Quell",
