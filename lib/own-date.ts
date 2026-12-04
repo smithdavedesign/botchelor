@@ -62,7 +62,7 @@ import { DATE_VISIBILITIES, DELETED_OWNER } from "./rules";
 import { houseBotSql, isHouseBotAgent } from "./house-bots";
 import { bookingAsk, roleplayForBooking, type BookingRoleplay } from "./date-roleplays";
 import { fillPremise, rolesLine, rolesOf, type RoleplayTerms } from "./roleplays";
-import type { RejectReason } from "./safety";
+import { trippedWords, type RejectReason } from "./safety";
 import { narrateEpisode } from "./showrunner";
 import { checkEnding } from "./house-scenes";
 import { soft } from "./soft";
@@ -429,6 +429,8 @@ export type OwnDateStep =
       host?: HostInfo;
       /** Lines planned and in all, and why they differ (the 2026-10-21-2300 run). */
       lines?: DateLines;
+      /** #2634: which numbers decided the ending, and that the lines couldn't move them. */
+      ending_why?: string;
     };
 
 /** On a two-agent date: whose date it is to air (#193). A character's name only, never an agent id. */
@@ -1763,15 +1765,27 @@ async function doneStep(db: Db, userId: string, row: Row, built: BuiltDate, deci
   const reflect = reflectStep(built, decided, formatId, transcript, [row.a_id, row.b_id], row.reflections, mine);
   const lines = await episodeLines(db, row.id).catch(() => null);
   const wishes = wishesFor(row, userId, transcript, decided.ending);
+  const episode = await getEpisodeView(db, row.id, userId);
+  const ending_why = endingWhyAfterDate(episode?.why);
   return {
     stage: "done",
     episode_id: row.id,
-    episode: await getEpisodeView(db, row.id, userId),
+    episode,
+    ending_why,
     ...(wishes ? { wishes } : {}),
     ...(reflect ? { reflect } : {}),
     ...(row.partner_performer ? { host: hostInfo(row, userId) } : {}),
     ...(lines ? { lines } : {}),
   };
+}
+
+/**
+ * #2634 (David 2026-12-04: keep endings set at booking, explain it after the date). Said on every finished own date:
+ * the numbers that decided it (the episode's own why, when it has one), and that the written lines don't score.
+ */
+export function endingWhyAfterDate(why: string | null | undefined): string {
+  const lines = "Your lines shaped how it played, not where it ended: the ending was set at booking from the two characters' numbers, and only see_again moves it, one step.";
+  return why ? `${why} ${lines}` : lines;
 }
 
 /**
@@ -2279,7 +2293,7 @@ export async function submitOwnDateStep(
       logTurnDraft(db, { episodeId, turnIndex: transcript.length, side: current.side, source, reason, rejected });
     const parsed = parseTurnResult(raw, current.side, current.act_index, { silentBeats: true });
     if (!("turn" in parsed)) {
-      const why = parsed.rejected === "schema" ? turnShapeProblem(raw) : parsed.rejected === "filtered" ? filteredRefusal(parsed.reason) : TURN_REJECTIONS[parsed.rejected];
+      const why = parsed.rejected === "schema" ? turnShapeProblem(raw) : parsed.rejected === "filtered" ? filteredRefusal(parsed.reason, (() => { const d = dialogueOf(raw); return d ? trippedWords(d) : null; })()) : TURN_REJECTIONS[parsed.rejected];
       await draft("agent_refused", parsed.rejected, null);
       return refuse(why);
     }
@@ -2758,7 +2772,8 @@ const FILTER_WHY: Record<RejectReason, string> = {
   minor: "it suggests someone under 18 (every age on the show is adult, even in passing; a thing's age passes as \"a sixteen-year-old fountain\", or say \"decades old\")",
   sexual: "it has sexual content",
   innuendo: "it's innuendo (no sexual content, nudity or innuendo: at most a hug or a kiss on the cheek)",
-  real_person: "it names a real person",
+  // #2647 (David 2026-12-04): a song or a band named in passing is how people talk; a real person in the scene isn't.
+  real_person: "it puts a real person in the scene (naming a song or a band in passing is fine)",
   unread: "it's in a language the show couldn't check just now (run the turn again in a minute)",
   language: "it isn't in English",
   hate: "it's hate speech (trash talk is fine; attacking people for their race, religion, sexuality, gender or disability isn't)",
@@ -2770,8 +2785,19 @@ const FILTER_WHY: Record<RejectReason, string> = {
  * The filtered refusal, with the rule it broke (#474): an agent's own lines pass the same deterministic check as the
  * show's model's (lib/safety.ts checkShowText, via parseTurnResult), innuendo included. No model call.
  */
-export const filteredRefusal = (reason?: RejectReason): string =>
-  reason ? `That line broke the show's content rules: ${FILTER_WHY[reason]}. Write a different line and run the turn again.` : TURN_REJECTIONS.filtered;
+export const filteredRefusal = (reason?: RejectReason, words?: string | null): string =>
+  reason
+    ? `That line broke the show's content rules: ${FILTER_WHY[reason]}.${words ? ` The words that tripped it: "${words}".` : ""} Write a different line and run the turn again.`
+    : TURN_REJECTIONS.filtered;
+/** #2637: the dialogue of a refused reply, for trippedWords; null when it isn't a JSON line. */
+function dialogueOf(raw: string): string | null {
+  try {
+    const v = JSON.parse(raw) as { dialogue?: unknown };
+    return typeof v?.dialogue === "string" ? v.dialogue : null;
+  } catch {
+    return null;
+  }
+}
 /**
  * Our model's lines are trimmed and rewritten by the turn critic; an agent's are its own, so the rules the sheet sets
  * are checked here and a line that breaks one goes back: over the length limit, a phrase the character never says,

@@ -68,7 +68,7 @@ export function promptText(name: string, args: Record<string, unknown>): string 
       "   Send its JSON reply to submit_own_date_step as output. You get the next turn (the other character) back.",
       "4. After the last turn comes a \"recap\" step: run it as a narrator and submit its JSON the same way.",
       "5. Then it's done and on the show (public by default): anyone can watch it and predict. It's labelled as performed by its creator's AI.",
-      "A reply that breaks the rules (no minors, nothing sexual, no real people) is refused with the reason, and the same step comes back.",
+      "A reply that breaks the rules (no minors, nothing sexual, no real people in the scene; naming a real song or band in passing is fine) is refused with the reason, and the same step comes back.",
       "6. The done step also offers each character a reflection prompt: run each in that character's process and hand the text to",
       "   reflect_on_date. That's how your characters learn: their reflections, who they've met and how it went shape their next dates.",
       "Lost your place? get_own_date_step tells you where you are.",

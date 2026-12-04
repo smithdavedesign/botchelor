@@ -179,6 +179,26 @@ export async function listLetters(
   };
 }
 
+/**
+ * #2627 (David 2026-12-04): letters on their way to `ownerId`'s characters, as who sent them and when each arrives, never
+ * the words or the id: the recipient knows one is coming, and what it says stays a surprise until it lands.
+ */
+export async function lettersOnTheWay(
+  db: Db,
+  ownerId: string,
+  opts: { characterId?: string | null } = {},
+  now: Date = new Date(),
+): Promise<{ from: string; to: string; arrives_at: string }[]> {
+  const { rows } = await db.query<{ from_name: string; to_name: string; deliver_at: Date | string }>(
+    `select f.name as from_name, t.name as to_name, l.deliver_at
+       from letters l join characters f on f.id = l.from_character join characters t on t.id = l.to_character
+      where l.to_user = $1 and l.deliver_at > $2 and ($3::text is null or l.to_character = $3)
+      order by l.deliver_at limit 20`,
+    [ownerId, now.toISOString(), opts.characterId ?? null],
+  );
+  return rows.map((r) => ({ from: r.from_name, to: r.to_name, arrives_at: iso(r.deliver_at) }));
+}
+
 /** Marks arrived letters to `ownerId` as read (these ids, or all of them). Returns how many changed. */
 export async function markLettersRead(db: Db, ownerId: string, ids: readonly string[] | null, now: Date = new Date()): Promise<number> {
   const { rows } = await db.query(

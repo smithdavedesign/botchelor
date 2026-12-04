@@ -47,6 +47,7 @@ const TYPE_OF: Record<NotificationKind, NotificationType> = {
   stage_up: "dates",
   couple_date: "dates",
   date_aired: "dates",
+  partner_dated: "dates",
   date_went_well: "dates",
   date_filmed: "dates",
   welcome: "show",

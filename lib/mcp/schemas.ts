@@ -38,7 +38,9 @@ export const str = (max: number, description?: string): JsonSchema => ({
 });
 
 /** Repeated across ~46 tools; the welcome text says what it's for (lib/mcp.ts initialize). */
-export const AGENT_ID: JsonSchema = { type: "string", description: "Optional within a session." };
+export const AGENT_ID: JsonSchema = { type: "string", description: "Optional in session." };
+/** #2667: an owner's one line for how the show plays their character with this partner (lib/pair-direction.ts). */
+export const DIRECTION: JsonSchema = { type: "string", description: "One line on how the show plays yours with them." };
 
 export const COMPACT_STEP_VALUES = ["min", true, false, "delta"] as const;
 /**

@@ -58,6 +58,7 @@ import { setCharacterLessonsForTests } from "@/lib/character-lessons";
 import { setMatchChatEnabledForTests } from "@/lib/swipes";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
 import { setLookAlikeGateForTests } from "@/lib/originality";
+import { setCompactDefaultForTests } from "@/lib/mcp/compact-default";
 import { setReflectionEnabledForTests } from "@/lib/reflection";
 import { setChoicesAskedForTests } from "@/lib/choices";
 import { setHotTakesDerivingForTests } from "@/lib/hot-takes";
@@ -165,6 +166,9 @@ export async function startTestDb() {
   // create_character's look-alike gate (#1154) is off in tests by default too: suites make several characters from one
   // sheet (validCharacter). tests/loop-1154.test.ts and tests/originality-twins.test.ts turn it on.
   setLookAlikeGateForTests(false);
+  // #2568: MCP replies are compact: "min" by default; the suites written before it assert the full replies, so it's off
+  // here. tests/needs-david-2026-12-04-db.test.ts turns it on.
+  setCompactDefaultForTests(false);
   // The post-date reflection path is off in tests by default too (same reason). The reflection module is
   // tested directly in tests/reflection.test.ts.
   setReflectionEnabledForTests(false);

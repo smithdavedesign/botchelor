@@ -37,6 +37,7 @@ import { activeNudge, alsoSeeing } from "./between-dates";
 import { planLines, type AgreedPlan } from "./plans";
 import { afterDarkNote, withAfterDark } from "./adult/memory";
 import { lastStance } from "./stance";
+import { pairDirection } from "./pair-direction";
 import { nightTogetherFact } from "./overnight";
 import { linkBetween, linkContext, linkLine, type CharacterLink } from "./character-links";
 import { engineHistory, loadRelationship, pairContext, pairKey, pairSharedWords, PUBLIC_ONLY, refreshRelationship, type End, type Relationship } from "./relationships";
@@ -243,6 +244,9 @@ export type DateParts = {
   /** #2667: where the last date between them left each side (lib/stance.ts lastStance): its own prompt only. */
   stanceA?: Record<string, unknown> | null;
   stanceB?: Record<string, unknown> | null;
+  /** #2667: each owner's one line of direction for this pair (lib/pair-direction.ts): its own prompt only. */
+  directionA?: string | null;
+  directionB?: string | null;
   /** Each side's life record (lib/life-record.ts lifeRecordForPrompt): all of it in its own view, public entries in the other's. */
   recordA?: LifePrompt;
   recordB?: LifePrompt;
@@ -313,6 +317,8 @@ export function assembleDate(p: DateParts): BuiltDate {
   // #2667: where their last date left each side, to continue from (never the other's see_again).
   if (p.stanceA) charA.pair = { ...(charA.pair ?? {}), where_you_left_it: p.stanceA };
   if (p.stanceB) charB.pair = { ...(charB.pair ?? {}), where_you_left_it: p.stanceB };
+  if (p.directionA) charA.pair = { ...(charA.pair ?? {}), your_creator_asks: p.directionA };
+  if (p.directionB) charB.pair = { ...(charB.pair ?? {}), your_creator_asks: p.directionB };
   // A side with no note still knows the one fixed fact of an overnight date that carried on (lib/overnight.ts): the
   // same slot, a template sentence, so their next date isn't written as if nothing happened. Never the engine.
   if (p.nightTogether && !p.afterDark?.a) charA.pair = withAfterDark(charA.pair ?? null, p.nightTogether);
@@ -578,6 +584,7 @@ export async function buildDate(
     opts.creatorId !== undefined
       ? await Promise.all([lastStance(db, a.id, b.id, opts.creatorId, episodeId), lastStance(db, b.id, a.id, opts.creatorId, episodeId)])
       : [null, null];
+  const [directionA, directionB] = await Promise.all([pairDirection(db, a.id, b.id), pairDirection(db, b.id, a.id)]);
   // Each one's life record (lib/life-record.ts; empty with LIFE_RECORD=0): jobs, places, family and the rest.
   const [recordA, recordB] = await Promise.all([lifeRecordForPrompt(db, a.id), lifeRecordForPrompt(db, b.id)]);
   // What each thinks of the other, has heard about them and wants this week (lib/story-state.ts; null with STORY_STATE=0).
@@ -626,7 +633,7 @@ export async function buildDate(
     venuePool: opts.venuePool ?? null, producerPick: opts.producerPick ?? null, introduction: opts.introduction ?? null, people,
     extrasA: rowOf(a.id)?.extras ?? null, extrasB: rowOf(b.id)?.extras ?? null,
     hotTakesA: rowOf(a.id)?.hot_takes ?? null, hotTakesB: rowOf(b.id)?.hot_takes ?? null,
-    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, lifeA, lifeB, stanceA, stanceB, recordA, recordB, storyA, storyB,
+    claimsA, claimsB, secretsA, secretsB, lessonsA, lessonsB, lifeA, lifeB, stanceA, stanceB, directionA, directionB, recordA, recordB, storyA, storyB,
     overusedA, overusedB,
     thisWeekA: thisWeek(a.id, rowOf(a.id)?.this_week), thisWeekB: thisWeek(b.id, rowOf(b.id)?.this_week),
   });

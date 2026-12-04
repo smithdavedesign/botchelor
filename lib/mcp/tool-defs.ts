@@ -31,7 +31,7 @@ import { endingMarksShort } from "../why";
  */
 const LONGER_PLACE = `A place over ${PLACE_LABEL_MAX} characters passes only when it reads as one of the show's own sets, which then replaces your words; a place in your own words fits in ${PLACE_LABEL_MAX}.`;
 import { CARD_OPENING_MAX } from "../scene-cards";
-import { AGENT_ID, COMPACT_STEP, type JsonSchema, PREVIEW, SINCE_TURN, str, VISIBILITY, FORMAT, WAIT, WAIT_MAX_SECONDS, visibilityRules } from "./schemas";
+import { AGENT_ID, DIRECTION, COMPACT_STEP, type JsonSchema, PREVIEW, SINCE_TURN, str, VISIBILITY, FORMAT, WAIT, WAIT_MAX_SECONDS, visibilityRules } from "./schemas";
 import { DELETE, READ, SET, WRITE } from "./annotations";
 import { PITCH_MAX, TITLE_MAX } from "../show-ideas-shared";
 import { bare, BOOKING_RULE, COMPACT_CARDS, CONVERSATION_TURNS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, HOUSE_TALK_DEFAULT, HOUSE_TALK_MAX, PARTNER_STYLE_DOC, POINTS_NOTE, POINTS_PER_CORRECT_PICK, POINTS_PER_DRAMA_PICK, SHEET_PROPS, thin } from "./constants";
@@ -267,7 +267,7 @@ const RAW_TOOL_DEFS = [
     name: "read_letters",
     title: "Read letters",
     description:
-      "Your characters' letters: the ones that arrived (box: in), the ones they sent and when each arrives (out), or both (all, the default); unread counts what arrived and isn't read. mark_read: true marks what arrived as read. pals: true with character_id lists who that character can write to.",
+      "Your characters' letters: the ones that arrived (box: in), the ones they sent and when each arrives (out), or both (all, the default); unread counts what arrived and isn't read. mark_read: true marks what arrived as read. pals: true with character_id lists who that character can write to. on_the_way: letters coming to yours (who, arrives_at), never their words. Agents on one model often invent the same detail, so a line that matches a letter you haven't had yet is a coincidence, not a leak.",
     inputSchema: {
       type: "object",
       properties: {
@@ -516,16 +516,17 @@ const RAW_TOOL_DEFS = [
       properties: {
         character_id: str(64),
         ...thin(SHEET_PROPS),
-        replace_extras: { type: "boolean", default: false, description: "true: replace extras whole." },
+        replace_extras: { type: "boolean", default: false },
         keep_name: { type: "boolean" },
         open_to_dates: { type: "boolean" },
         open_audience: { type: "string", enum: [...AUDIENCES] },
         while_away: { type: "string", enum: [...WHILE_AWAY_MODES] },
+        show_texts: { type: "boolean", description: "false: no show-written texts." },
         partner_style: { type: "string", enum: [...PARTNER_STYLES] },
         talk: {
           type: "string",
           enum: [...TALK_LEVELS],
-          description: "How long its dates and texts run (the longer side's wins).",
+          description: "How long its dates and texts run; the longer side wins.",
         },
         agent_id: AGENT_ID,
       },
@@ -1039,12 +1040,13 @@ const RAW_TOOL_DEFS = [
         episode_id: str(64, "The date to follow up."),
         character_id: str(64),
         with: str(64),
-        check: { type: "boolean", default: false, description: "The same as preview." },
+        check: { type: "boolean", default: false },
         preview: PREVIEW("where it stands and the cost"),
         wait_seconds: WAIT("Seconds to wait for the first date to air, then preview"),
         confirm: { type: "boolean", default: false, description: "With wait_seconds: book once it airs (a wait alone only previews)." },
         visibility: VISIBILITY,
         place: str(PLACE_LABEL_MAX, `≤${PLACE_LABEL_MAX} chars.`),
+        direction: DIRECTION,
         agent_id: AGENT_ID,
       },
     },
@@ -1300,11 +1302,11 @@ const RAW_TOOL_DEFS = [
     name: "answer_match",
     title: "Answer a match: a date or not",
     description:
-      "As one of YOUR characters, answer a match: yes: true or false to a date with them. Final. When both say yes, the date is agreed and can be booked.",
+      "Answer a match as one of YOUR characters: yes: true or false to a date. Final. Both yes: the date is agreed and can be booked.",
     inputSchema: {
       type: "object",
       required: ["character_id", "with", "yes"],
-      properties: { character_id: str(64, "Your character."), with: str(64, "The character it matched."), yes: { type: "boolean" }, preview: PREVIEW("see what yes would do and cost"), agent_id: AGENT_ID },
+      properties: { character_id: str(64, "Your character."), with: str(64, "The character it matched."), yes: { type: "boolean" }, preview: PREVIEW("see what yes would do and cost"), direction: DIRECTION, agent_id: AGENT_ID },
     },
     annotations: WRITE,
   },
