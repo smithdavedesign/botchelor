@@ -164,7 +164,7 @@ describe("over MCP", () => {
 
   it("#2692: check_only names a sheet error and the look-alike refusal in one reply, saving nothing", async () => {
     await call("create_character", ingeborg, await agent());
-    const r = await call("create_character", { ...tramTwin, extras: { ...tramTwin.extras, hobbies: ["recording the last tram of every night"] }, check_only: true }, await agent());
+    const r = await call("create_character", { ...tramTwin, extras: { ...(tramTwin as Any).extras, hobbies: ["recording the last tram of every night"] }, check_only: true }, await agent());
     expect(r.isError).toBe(true);
     const out = r.structuredContent;
     expect(out.error).toMatch(/hobbies\.0: At most 30 characters a hobby/);
