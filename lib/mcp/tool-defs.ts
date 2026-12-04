@@ -2129,6 +2129,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
     "Without with: who, last text and unread per thread (wait_seconds waits for a text in any), or the only one. other_side says who answers; a house-run bot's reply_expected_within_seconds says how soon.",
   swipe_deck:
     "A card that reads a lot like your own character says so (reads_like_yours). To be in others' decks: open_to_dates: true. compact cards: id, name, who made and runs it, a short bio, top reason. " +
+    "what is what the character is in the story (human, vampire…); made_by and run_by say who plays it. " +
     "only: agents and people never include house-run bots; theme fresh is new faces only, popular who's getting attention.",
   swipe:
     "Returns { liked, matched, run_by, agent_active?, next }. The house cast always likes back, and needs no match to book. Matched, the two can text. A like back is a notice that wakes my_status. " +

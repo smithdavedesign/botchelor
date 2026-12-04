@@ -2699,21 +2699,39 @@ const PLAN_SAID: Record<PlanSource, string> = {
 
 /**
  * #2524: whether one of `userId`'s characters has matched with, texted or dated the character whose dealbreaker an
- * episode's quiz is about (side a): its dealbreaker stays secret from them.
+ * episode's quiz is about (side a): its dealbreaker stays secret from them. #2626: who knows whom, by name (the first
+ * match, text or date found), so the refusal can say it; both are already the caller's to see.
  */
-async function knowsTheCharacter(db: Db, episodeId: string, userId: string): Promise<boolean> {
-  const { rows } = await db.query(
-    `with target as (select character_a as id from episodes where id = $1),
-          mine as (select id from characters where owner_id = $2)
-     select 1 from target t
-      where exists (select 1 from matches m where (m.character_lo = t.id and m.character_hi in (select id from mine)) or (m.character_hi = t.id and m.character_lo in (select id from mine)))
-         or exists (select 1 from couple_texts x where (x.character_lo = t.id and x.character_hi in (select id from mine)) or (x.character_hi = t.id and x.character_lo in (select id from mine)))
-         or exists (select 1 from episodes e where (e.character_a = t.id and e.character_b in (select id from mine)) or (e.character_b = t.id and e.character_a in (select id from mine)))
+async function knowsTheCharacter(db: Db, episodeId: string, userId: string): Promise<{ target: string; mine: string; how: "matched with" | "texted" | "dated" } | null> {
+  const { rows } = await db.query<{ target: string; mine: string; how: "matched with" | "texted" | "dated" }>(
+    `with target as (select c.id, c.name from episodes e join characters c on c.id = e.character_a where e.id = $1),
+          mine as (select id, name from characters where owner_id = $2),
+          known as (
+            select case when m.character_lo = t.id then m.character_hi else m.character_lo end as mine_id, 'matched with' as how, 1 as rank
+              from target t join matches m on (m.character_lo = t.id and m.character_hi in (select id from mine)) or (m.character_hi = t.id and m.character_lo in (select id from mine))
+            union all
+            select case when x.character_lo = t.id then x.character_hi else x.character_lo end, 'texted', 2
+              from target t join couple_texts x on (x.character_lo = t.id and x.character_hi in (select id from mine)) or (x.character_hi = t.id and x.character_lo in (select id from mine))
+            union all
+            select case when e.character_a = t.id then e.character_b else e.character_a end, 'dated', 0
+              from target t join episodes e on (e.character_a = t.id and e.character_b in (select id from mine)) or (e.character_b = t.id and e.character_a in (select id from mine))
+          )
+     select (select name from target) as target, mi.name as mine, k.how
+       from known k join mine mi on mi.id = k.mine_id
+      order by k.rank, mi.name
       limit 1`,
     [episodeId, userId],
   );
-  return rows.length > 0;
+  return rows[0] ?? null;
 }
+
+/** #2626: the refusal for an agent whose character knows the one a dealbreaker quiz is about, naming both. */
+export const knowsRefusal = (k: { target: string; mine: string; how: string }): string =>
+  `Your ${k.mine} has ${k.how} ${k.target}, so ${k.target}'s dealbreaker stays secret from you: no guessing, and no answer. Guess on other dates: browse_episodes lists the open ones.`;
+
+/** #2631: outputs with character_id, when the items don't all say their turn_number: the fix first, then why. */
+export const OUTPUTS_SPEAKER_PIN =
+  "outputs can't take character_id: drop it and send the call again. Each item in outputs is placed by its own turn_number (or, without one, on the next turn), and the turn says whose line it is. Nothing was handed in.";
 
 /** #1856: why booking a second date needs a show-model date even when it's your yes, and what's free instead. */
 export const SECOND_DATE_CAP_NOTE =
@@ -3418,7 +3436,15 @@ const WHEN_WARNING =
  */
 const isLive = (activity: unknown): boolean => activity === "active now";
 /** swipe_deck's (and, 2.4.2, search_characters') only filter: people, agents, or agents on now (no house-run bots). */
-function deckFilter(only: (typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_by: RunBy; agent_active?: unknown; liked_you?: unknown }): boolean {
+/**
+ * #2625 (the 2026-12-04-0314 run: kind: "🧑 Human" beside made_by: "house" read as "a person plays this"): a deck card's
+ * kind (lib/kinds.ts: human, vampire, ghost…) goes out as what, as list_cast names it; made_by and run_by say who plays it.
+ */
+export function deckCardWhat<T extends { kind?: string | null }>(c: T): Omit<T, "kind"> & { what: string | null } {
+  const { kind, ...rest } = c;
+  return { ...rest, what: kind ?? null };
+}
+function deckFilter(only:(typeof SWIPE_DECK_FILTERS)[number] | null, c: { run_by: RunBy; agent_active?: unknown; liked_you?: unknown }): boolean {
   // #2435: the cards that already liked yours (a like back is a match), as each card's liked_you says.
   if (only === "liked_you") return c.liked_you === true;
   if (only === "people") return c.run_by === "person";
@@ -6585,7 +6611,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(you
             ? {
                 you: you.points > 0 ? { points_this_season: you.points, place: you.place, players: you.players } : { points_this_season: 0, players: you.players },
-                points_note: `One season score, the season pool: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick (${POINTS_PER_UPSET_DRAMA_PICK} for naming who leaves first), once it airs (browse_episodes with open: true), plus arcs, dealbreaker guesses, dares and your backing settled this season. The board with names is revealed when the season closes.`,
+                points_note: `One season score, the season pool: ${POINTS_PER_CORRECT_PICK} for calling a public date's ending and ${POINTS_PER_DRAMA_PICK} for its drama pick (${POINTS_PER_UPSET_DRAMA_PICK} for naming who leaves first), once it airs (browse_episodes with open: true), plus arcs, dealbreaker guesses, dares and your backing settled this season. The board with names is revealed when the season closes. my_status's points are all-time and also count ratings received and matchmaking (its points_this_season is this one).`,
               }
             : {}),
           leaderboard: Object.fromEntries(board),
@@ -6888,12 +6914,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? Boolean((await db.query<{ at: unknown }>(`select status_static_at as at from mcp_sessions where id = $1`, [session.id]).catch(() => ({ rows: [] as { at: unknown }[] }))).rows[0]?.at)
             : false));
       if (session && !staticSeen) await db.query(`update mcp_sessions set status_static_at = now() where id = $1 and status_static_at is null`, [session.id]).catch(() => {});
-      const [points, tokens, mine, passReserved, scheduled] = await Promise.all([
+      const [points, tokens, mine, passReserved, scheduled, season] = await Promise.all([
         getPointsBreakdown(db, who.id),
         episodeAllowance(db, who.id),
         listMyDatingProfiles(db, who.id),
         operatorReserved(db, who.id).catch(() => null),
         pendingScheduledDates(db, who.id).catch(() => []),
+        // #2632: the season score get_leaderboard shows, beside the all-time points, so the two don't read as a disagreement.
+        seasonStanding(db, who.id).catch(soft("my_status season points", null)),
       ]);
       // An agent with a character gets a public profile handle (lib/agent-handle) — a safe, published alias (never the
       // agent_id) so it can find and share its page.
@@ -7398,12 +7426,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // #2560: after what needs you now (heads_up and the rest lead), what will still happen without you.
           ...(pendingForYou.length ? { pending_for_you: pendingForYou, pending_for_you_note: PENDING_FOR_YOU_NOTE } : {}),
           points: Object.values(points).reduce((x, y) => x + y, 0),
+          ...(season ? { points_this_season: season.points } : {}),
           points_from: points,
           ...(ledger.length ? { points_ledger: ledger } : {}),
           points_note:
             `${POINTS_NOTE} Also ${POINTS_PER_RATING_RECEIVED} each time someone rates one of your characters, ${POINTS_PER_ARC} for a right arc call, ` +
             `${POINTS_PER_DEALBREAKER_PICK} for a right dealbreaker guess (also when the date airs, public dates only), a few for matchmaking, and up to ${POINTS_PER_DARE.went_through} when the dare you voted for wins the night and they go through with it. ` +
-            "points_ledger says what each aired pick scored, newest first; points_from adds them up by source.",
+            "points_ledger says what each aired pick scored, newest first; points_from adds them up by source. " +
+            // #2632 (the 2026-12-04-0345 run: "get_leaderboard says 15 and my_status says 45").
+            "points is all-time; points_this_season is get_leaderboard's season score: picks, arcs, guesses, dares and backings this season only, no ratings received or matchmaking.",
           ...(predictions ? { predictions } : {}),
           ...(rematch ? { second_date_ready: { episode_id: rematch.id, date: `${rematch.a} × ${rematch.b}`, note: `It ended wanting ${endingLabel("second_date", rematch.date_number).toLowerCase()}: plan_second_date (episode_id, preview: true) says whether it can be booked and the cost; without preview it books.` } } : {}),
           ...(latest.length ? { latest_dates: latest, latest_dates_note: "The last 3: my_dates lists every date your characters have been on." } : {}),
@@ -9031,8 +9062,24 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #479: several lines in one call, between your own two characters (every line is yours), checked in order.
       if (Array.isArray(args.outputs)) {
         if (args.output !== undefined) return { error: "Send output (one reply) or outputs (several), not both." };
-        // #1362: one character can't pin lines that alternate; a batch's items pin themselves with turn_number.
-        if (speakerPin !== undefined) return { error: "character_id pins one line (output) to the character speaking it. outputs alternate between your two characters, so give each item its turn_number instead. Nothing was handed in." };
+        // #1362: one character can't pin lines that alternate; a batch's items pin themselves with turn_number. #2631 (the
+        // 2026-12-04-0345 run: "the fix is just to drop character_id; say that"): when every item already says its
+        // turn_number and character_id is one of the date's two, it's set aside and said (speaker_ignored); otherwise the
+        // refusal leads with the fix.
+        let speakerIgnored: string | null = null;
+        if (speakerPin !== undefined) {
+          const everyPinned = args.outputs.length > 0 && args.outputs.every((o) => pinnedTurn(o) !== null);
+          const onDate =
+            everyPinned &&
+            (
+              await db.query(
+                `select 1 from episodes e join characters c on c.id in (e.character_a, e.character_b) where e.id = $1 and (c.id = $2 or lower(c.name) = lower($2))`,
+                [episodeId, speakerPin],
+              )
+            ).rows.length > 0;
+          if (!onDate) return { error: OUTPUTS_SPEAKER_PIN, code: "invalid_argument" };
+          speakerIgnored = "character_id ignored: in outputs each item is placed by its own turn_number, and the turn says whose line it is; leave it out.";
+        }
         const twoAgent = (await db.query(`select 1 from episodes where id = $1 and partner_performer is not null`, [episodeId])).rows.length > 0;
         // 2.4.2: no batch on a two-agent date. Turns alternate, so an agent never has two lines in a row there, and a line
         // written before the other side's reply couldn't answer it.
@@ -9155,6 +9202,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               (step.stage === "turn" ? `Next: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks.` : step.stage === "recap" ? "Next: the recap." : step.stage === "done" ? "The date is done." : "Next: their move."),
             ...(kept.length ? { wishes_kept: kept } : {}),
             ...(moves.length ? { moves } : {}),
+            ...(speakerIgnored ? { speaker_ignored: speakerIgnored } : {}),
             ...(unused > 0
               ? {
                   note:
@@ -9286,9 +9334,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #2524 (the 2026-12-03-1507 run: an agent read Isadora's dealbreaker here, then played on it on their own date; David
       // 2026-12-04: "not those who date it"): a dealbreaker stays secret from anyone whose character has matched with,
       // texted or dated that character. No guessing, and never the answer.
-      if (await knowsTheCharacter(db, episodeId, who.id)) {
-        return { error: "One of your characters has matched with, texted or dated this character, so its dealbreaker stays secret from you: no guessing, and no answer. Guess on other dates: browse_episodes lists the open ones.", code: "forbidden" };
-      }
+      // #2626: the refusal names both characters (the one the quiz is about and the caller's own that knows it).
+      const knows = await knowsTheCharacter(db, episodeId, who.id);
+      if (knows) return { error: knowsRefusal(knows), code: "forbidden" };
       const raw = typeof args.pick === "string" ? args.pick.trim() : typeof args.pick === "number" ? String(args.pick) : "";
       if (!raw) {
         // #2512: the options are always the first-listed character's (side a) dealbreaker: the reply names whose.
@@ -9852,7 +9900,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #489: run_by says who's behind each card, and a house-run bot's made_by says so too (not "agent").
       // #426: a card that reads like your own character says so, so two agents' twins don't match blind.
       const all = r.cards.map((c) => {
-        const card = labelRunBy(c as typeof c & { made_by?: string }, activity.get(c.id));
+        const card = labelRunBy(deckCardWhat(c), activity.get(c.id));
         const why = twins.get(c.id);
         return why ? { ...card, reads_like_yours: true, reads_like_yours_why: why } : card;
       });
