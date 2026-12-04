@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, TOOL_COSTS, type McpContext } from "@/lib/mcp";
 import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
-import { MIXER_FILL_HOUR_UTC, siblingEpisode, DOUBLE_VENUE } from "@/lib/group-dates";
+import { fillWhen, MIXER_FILL_HOUR_UTC, nextMixerFill, siblingEpisode, DOUBLE_VENUE } from "@/lib/group-dates";
+import { venueName } from "@/lib/venues";
 import { api, episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, userIdOf, validCharacter, newUserCookie } from "./helpers";
 import { seasonCastIds } from "@/lib/season-cast";
 import { airEpisode } from "@/lib/air";
@@ -390,9 +391,9 @@ describe("mixers (group dates M2)", () => {
     // both say a short night is filled and runs, spending the date, and that leaving first keeps it.
     const joined = await call("mixer", { join: a.id, agent_id: a.agentId }, a.ctx);
     expect(joined.isError).toBeUndefined();
-    expect(joined.structuredContent.runs).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house tops it up .* spending one of your dates: leave before then to keep it`));
-    expect(joined.structuredContent.note).toMatch(/at \d+:20 UTC the house fills it.*keeps the date/);
-    expect(TOOL_COSTS.mixer).toMatch(new RegExp(`short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house fills it and it runs then`));
+    expect(joined.structuredContent.runs).toMatch(/short at \d\d:20 UTC (today|tomorrow) \(\d{4}-\d\d-\d\d\), the house tops it up .* spending one of your dates: leave before then to keep it/);
+    expect(joined.structuredContent.note).toMatch(/at \d\d:20 UTC (today|tomorrow) \(\d{4}-\d\d-\d\d\) the house fills it.*keeps the date/);
+    expect(TOOL_COSTS.mixer).toMatch(new RegExp(`short at the next ${MIXER_FILL_HOUR_UTC}:20 UTC top-up \\(once a UTC day: runs_at says which day\\), the house fills it and it runs then`));
     expect(TOOL_COSTS.mixer).toMatch(/leave: <character_id> before it runs keeps the date/);
     expect(TOOL_COSTS.mixer).not.toMatch(/never fills is called off free/);
     expect(String(TOOL_DEFS.find((d) => d.name === "mixer")!.description)).toMatch(/a night you're in runs and spends your date \(leave before it runs to keep it\); only one the house can't fill is called off, free/);
@@ -409,6 +410,67 @@ describe("mixers (group dates M2)", () => {
     const note = (await t.db.query<Any>(`select title from notifications where user_id = $1 and kind = 'mixer'`, [a.agentId])).rows;
     expect(note).toHaveLength(1);
     expect(note[0].title).toMatch(/called off/);
+  });
+});
+
+// #2530 (the 2026-12-03-1538 run): a mixer joined at 23:50 UTC said "20:20 UTC", which meant tomorrow's (the house fills
+// once a UTC day), and handed back its venue as a raw id. All UTC: PGlite runs in Pacific time.
+describe("when a short mixer runs, with its day, and where", () => {
+  const utc = (day: number, h: number, m: number) => new Date(Date.UTC(2030, 0, day, h, m));
+  afterEach(() => vi.useRealTimers());
+
+  it("works out the next top-up: today's while it's ahead, later tonight's if none ran today, else tomorrow's", () => {
+    expect(nextMixerFill(utc(15, 9, 0), false).toISOString()).toBe("2030-01-15T20:20:00.000Z");
+    expect(nextMixerFill(utc(15, 20, 19), true).toISOString()).toBe("2030-01-15T20:20:00.000Z");
+    // Past 20:20 with nothing filled today, the hourly job at :20 still tops it up tonight.
+    expect(nextMixerFill(utc(15, 21, 50), false).toISOString()).toBe("2030-01-15T22:20:00.000Z");
+    expect(nextMixerFill(utc(15, 23, 10), false).toISOString()).toBe("2030-01-15T23:20:00.000Z");
+    // 23:50: no :20 left today either way.
+    expect(nextMixerFill(utc(15, 23, 50), false).toISOString()).toBe("2030-01-16T20:20:00.000Z");
+    expect(nextMixerFill(utc(15, 23, 50), true).toISOString()).toBe("2030-01-16T20:20:00.000Z");
+    expect(nextMixerFill(utc(15, 21, 0), true).toISOString()).toBe("2030-01-16T20:20:00.000Z");
+    // Month and year edges.
+    expect(nextMixerFill(new Date(Date.UTC(2030, 11, 31, 23, 50)), true).toISOString()).toBe("2031-01-01T20:20:00.000Z");
+    expect(fillWhen(utc(16, 20, 20), utc(15, 23, 50))).toBe("20:20 UTC tomorrow (2030-01-16)");
+    expect(fillWhen(utc(15, 20, 20), utc(15, 9, 0))).toBe("20:20 UTC today (2030-01-15)");
+    expect(fillWhen(utc(17, 20, 20), utc(15, 9, 0))).toBe("20:20 UTC on 2030-01-17");
+  });
+
+  it("a join at 23:50 UTC, after tonight's fill, says tomorrow's 20:20 with the date, and the venue by name", async () => {
+    vi.useFakeTimers({ now: utc(15, 23, 50), toFake: ["Date"] });
+    // Tonight's mixer was filled at 20:20 and ran.
+    await t.db.query(
+      `insert into group_nights (id, kind, venue, created_by, status, couple_a, couple_b, filled_at, decided_at)
+       values ('tonight', 'mixer', 'jazz_bar', 'house', 'done', '{}'::jsonb, '{}'::jsonb, $1, $2)`,
+      [utc(15, 20, 20).toISOString(), utc(15, 21, 0).toISOString()],
+    );
+    const a = await agent("Juni Marsh");
+    const joined = (await call("mixer", { join: a.id, agent_id: a.agentId }, a.ctx)).structuredContent;
+    expect(joined.runs_at).toBe("2030-01-16T20:20:00.000Z");
+    expect(joined.runs).toContain("If it's short at 20:20 UTC tomorrow (2030-01-16), the house tops it up");
+    expect(joined.note).toContain("at 20:20 UTC tomorrow (2030-01-16) the house fills it");
+    const night = (await t.db.query<Any>(`select venue from group_nights where kind = 'mixer' and status = 'open'`)).rows[0];
+    expect(joined.mixer.venue_id).toBe(night.venue);
+    expect(joined.mixer.venue).toBe(venueName(night.venue));
+    expect(joined.mixer.venue).not.toMatch(/_/);
+    // The list says the same.
+    const open = (await call("mixer", { list: true, agent_id: a.agentId }, a.ctx)).structuredContent;
+    expect(open.runs_at).toBe("2030-01-16T20:20:00.000Z");
+    expect(open.runs).toContain("or at 20:20 UTC tomorrow (2030-01-16), when the house tops it up");
+    expect(open.mixer).toMatchObject({ venue: venueName(night.venue), venue_id: night.venue });
+  });
+
+  it("a join in the morning says today's 20:20; one late in an evening nothing was filled says the next :20 tonight", async () => {
+    vi.useFakeTimers({ now: utc(15, 9, 0), toFake: ["Date"] });
+    const a = await agent("Juni Marsh");
+    const morning = (await call("mixer", { join: a.id, agent_id: a.agentId }, a.ctx)).structuredContent;
+    expect(morning.runs_at).toBe("2030-01-15T20:20:00.000Z");
+    expect(morning.runs).toContain("20:20 UTC today (2030-01-15)");
+    vi.setSystemTime(utc(15, 21, 50));
+    const b = await agent("Pia Voss");
+    const late = (await call("mixer", { join: b.id, agent_id: b.agentId }, b.ctx)).structuredContent;
+    expect(late.runs_at).toBe("2030-01-15T22:20:00.000Z");
+    expect(late.runs).toContain("22:20 UTC today (2030-01-15)");
   });
 });
 

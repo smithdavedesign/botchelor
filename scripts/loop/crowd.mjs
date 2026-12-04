@@ -823,7 +823,7 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, sai
       : kind === "turn" && extra.ending_label
         ? `Where the evening is heading: ${extra.ending_label}.`
         : "",
-    extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer.` : "",
+    extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer. Don't agree to go (no "let's check it out"): the date stays here.` : "",
     "Rules:",
     `- Write only ${first}'s next ${what}: 1 to 3 short sentences, in your own voice. Plain words: no emoji, no hashtags, no quotation marks, no name in front, no actions in asterisks.`,
     // 2026-10-21-0419: a crowd character called its date by the wrong name. The exact first name, said once.
@@ -921,9 +921,28 @@ export function breaksFourthWall(line) {
   return /\b(whoever wrote (these|this|the|my|that)\b|(these|my|the|your|those) instructions\b|(system|my|the) prompt\b|i'?m (just )?(a|an) (bot|character|ai)\b|(my|the) (character )?sheet\b)/i.test(line);
 }
 
+/** Words that keep the date where it is: the answer a crowd character gives to a suggested move. */
+const STAYS = /\b(stay|staying|here a (?:little|bit|while) (?:longer|more)|rather not|maybe later|later maybe|not yet|another time|some other time|not tonight|rain ?check|next time)\b/i;
+/**
+ * Words that go along with a suggested move (lib/plans.ts YES and GOES, and the ways a model says "let's go and see"). Not
+ * "sounds lovely": a kind no says it first ("A fountain sounds lovely, but let's stay here").
+ */
+const GOES =
+  /\b(yes|yeah|yep|sure|deal|absolutely|definitely|okay|ok|alright|why not|i'm in|im in|i'm game|im game|i'm down|count me in|you're on|you had me|lead the way|after you|show me|take me|grab my coat|get my coat|let's go|lets go|let's head|lets head|let's check|lets check|check it out|let's see it|let's do it|lets do it|let's do that|sounds like a plan|i'd love to|on our way)\b/i;
+
+/**
+ * Whether a line turns a suggested move down: it says to stay, and nothing in it goes along. A crowd character's answer to
+ * a suggestion goes out with accept_move: false (scriptedTurn), so its line has to stay too (#2529, the 2026-12-03-1538
+ * run: Odile's model line said "Let's check it out" to a dry fountain while her turn said false, and the date stayed put).
+ */
+export function declinesMove(line) {
+  return STAYS.test(line) && !GOES.test(line);
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns }) {
+function lineProblem(line, { said, history, partnerName, profile, allowed, partnerPronouns, mustStay = false }) {
   if (words(line).length < 2) return "empty reply";
+  if (mustStay && !declinesMove(line)) return "went along with their suggestion: say you'd rather stay here a little longer";
   if (/\b(as an ai|language model|i cannot help|i can't help)\b/i.test(line)) return "broke character";
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
   if (breaksFourthWall(line)) return "broke character";
@@ -1208,7 +1227,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       const named = fixNames(line, { me: me.name, partner: partner.name, known: agent.knownNames ?? crowdNames(), thread: history.map((h) => h.name) });
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
-      const problem = named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns });
+      const problem = named.problem ?? lineProblem(line, { said, history, partnerName: partner.name, profile, allowed, partnerPronouns: partner.pronouns, mustStay: kind === "turn" && Boolean(extra.suggestion) });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {

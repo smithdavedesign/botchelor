@@ -66,5 +66,5 @@ export const POST = handle(async (req) => {
   }
   const joined = await joinMixer(db, sess.userId, input.character_id);
   if (!joined.ok) return json({ error: "join_refused", message: joined.error }, 422, sess);
-  return json({ mixer: { id: joined.night.id, venue: venueName(joined.night.venue), singles: joined.seats.length }, runs: joined.runs }, 201, sess);
+  return json({ mixer: { id: joined.night.id, venue: venueName(joined.night.venue), singles: joined.seats.length }, runs: joined.runs, runs_at: joined.runs_at }, 201, sess);
 });

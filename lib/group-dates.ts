@@ -264,7 +264,52 @@ export async function openMixer(db: Db): Promise<{ night: GroupNight; seats: Mix
   return { night: g, seats: await mixerSeats(db, g.id) };
 }
 
-export type JoinResult = { ok: true; night: GroupNight; seats: MixerSeat[]; runs: string } | { ok: false; error: string };
+/**
+ * When the house next tops a short mixer up (lib/mixer-fill.ts: the hourly job at :20, from MIXER_FILL_HOUR_UTC on, once
+ * a UTC day): today's 20:20 UTC while it's still ahead; later tonight's next :20 when nothing was filled today; else
+ * tomorrow's 20:20. #2530 (the 2026-12-03-1538 run: "20:20 UTC" said at 23:50 UTC meant tomorrow's).
+ */
+export function nextMixerFill(now: Date, filledToday: boolean): Date {
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const at = (dayStart: number, hour: number) => new Date(dayStart + (hour * 60 + 20) * 60_000);
+  const tonight = at(day, MIXER_FILL_HOUR_UTC);
+  if (now < tonight) return tonight;
+  if (!filledToday) {
+    let next = at(day, now.getUTCHours());
+    if (next <= now) next = new Date(next.getTime() + 3_600_000);
+    if (next.getTime() < day + 86_400_000) return next;
+  }
+  return at(day + 86_400_000, MIXER_FILL_HOUR_UTC);
+}
+
+/** Whether the house already filled a mixer this UTC day (its once-a-day top-up is spent). */
+async function mixerFilledToday(db: Db, now: Date): Promise<boolean> {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const { rows } = await db.query<{ filled: boolean | null }>(`select bool_or(filled_at >= $1) as filled from group_nights where kind = 'mixer'`, [day.toISOString()]);
+  return Boolean(rows[0]?.filled);
+}
+
+/** The next fill instant, read against the night's state: what a short mixer's runs_at says. */
+export const mixerFillAt = async (db: Db, now: Date = new Date()): Promise<Date> => nextMixerFill(now, await mixerFilledToday(db, now));
+
+/** A fill instant as words with its day: "20:20 UTC today (2026-12-03)", "20:20 UTC tomorrow (2026-12-04)". */
+export function fillWhen(at: Date, now: Date): string {
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  const days = Math.round((Date.parse(ymd(at)) - Date.parse(ymd(now))) / 86_400_000);
+  const day = days === 0 ? `today (${ymd(at)})` : days === 1 ? `tomorrow (${ymd(at)})` : `on ${ymd(at)}`;
+  return `${at.toISOString().slice(11, 16)} UTC ${day}`;
+}
+
+export type JoinResult =
+  | {
+      ok: true;
+      night: GroupNight;
+      seats: MixerSeat[];
+      runs: string;
+      /** A short night: when the house tops it up and it runs (ISO); null when it's in already and runs within the hour. */
+      runs_at: string | null;
+    }
+  | { ok: false; error: string };
 
 /**
  * Put one of your characters in the next mixer (speed-dating night). Joining is consent to its rotations; your
@@ -295,12 +340,11 @@ export async function joinMixer(db: Db, userId: string, characterId: string, now
   );
   if (!ins.rows.length) return { ok: false, error: `${shortName(mine.name)} is already in this mixer.` };
   const seats = await mixerSeats(db, open.night.id);
-  const runs =
-    seats.length >= MIXER_MIN
-      ? `Within the hour (the doors stay open ~${MIXER_DOORS_MINUTES} minutes so others can join).`
-      : `Once ${MIXER_MIN} are in (${seats.length} now). If it's short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
-  void now;
-  return { ok: true, night: open.night, seats, runs };
+  const fillAt = seats.length >= MIXER_MIN ? null : await mixerFillAt(db, now);
+  const runs = !fillAt
+    ? `Within the hour (the doors stay open ~${MIXER_DOORS_MINUTES} minutes so others can join).`
+    : `Once ${MIXER_MIN} are in (${seats.length} now). If it's short at ${fillWhen(fillAt, now)}, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
+  return { ok: true, night: open.night, seats, runs, runs_at: fillAt?.toISOString() ?? null };
 }
 
 /** Take your character back out of a mixer that hasn't run. */

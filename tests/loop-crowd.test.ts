@@ -26,6 +26,7 @@ import {
   nearDuplicate,
   sameOpening,
   breaksFourthWall,
+  declinesMove,
   scriptedText,
   scriptedTurn,
   seedCrowd,
@@ -501,6 +502,47 @@ describe("the crowd's brain", () => {
     });
     expect(out).toBe("Honestly? The pink E, every winter.");
     expect(brain.summary()).toMatchObject({ model_replies: 1, fallback_replies: 0 });
+  });
+
+  // #2529 (the 2026-12-03-1538 run): Odile's model line said "Let's check it out" to a suggested move while her turn sent
+  // accept_move: false, so the date stayed put. An answer to a suggestion goes out with false, so the line has to stay.
+  it("answers a suggested move with a line that stays, matching its accept_move: false", async () => {
+    const yes = "Dry fountain, huh? I love those. Let's check it out, but I have a feeling I can fix what's missing.";
+    expect(declinesMove(yes)).toBe(false);
+    expect(declinesMove("Lead the way, I'll stay close.")).toBe(false);
+    expect(declinesMove("A fountain sounds lovely, but let's stay here a little longer. This arcade owes me a rematch.")).toBe(true);
+    expect(declinesMove("Maybe later. I'm not done with this table yet.")).toBe(true);
+    // The scripted answers stay, every one of them, with accept_move: false.
+    const me = { id: "c1", name: "Odile Brannock", entry: CROWD[0].characters[0] };
+    for (let turn = 2; turn < 12; turn++) {
+      const out = scriptedTurn({ episode_id: "e1", turn, of: 12, act_index: 1, answer_their_suggestion: { say: "the fountain", to: "fountain" } } as never, me.entry, { them: "Clementine Brack" });
+      expect(out.accept_move).toBe(false);
+      expect(declinesMove(out.dialogue)).toBe(true);
+    }
+    // Through speak: the model's yes is refused before the server sees it, the retry is told why, and a stay goes out.
+    let n = 0;
+    reply = () => ({ content: [yes, "Tempting, Clementine, but I'd rather stay here a little longer. The claw machine and I have history."][n++] });
+    const brain = await brainOn();
+    const agent = { brain, said: new Map(), def: CROWD[0] } as unknown as CrowdAgent;
+    const sent: string[] = [];
+    const history = [{ name: "Clementine Brack", text: "There's a dry fountain in the old covered market across the road. Come and look with me." }];
+    const send = async (line: string) => (sent.push(line), { ok: true as const, result: line });
+    const out = await speak(agent, { kind: "turn", me, partner: { name: "Clementine Brack" }, history, extra: { suggestion: true }, send, fallback: () => "Maybe later. I'm not done with this table yet." });
+    expect(sent).toEqual(["Tempting, Clementine, but I'd rather stay here a little longer. The claw machine and I have history."]);
+    expect(out).toBe(sent[0]);
+    expect(requests[0].messages[0].content).toContain("Don't agree to go");
+    expect(requests[1].messages[0].content).toContain("Your last try was refused (went along with their suggestion");
+    // A model that keeps saying yes ends on the scripted stay.
+    reply = () => ({ content: yes });
+    sent.length = 0;
+    expect(await speak(agent, { kind: "turn", me, partner: { name: "Clementine Brack" }, history, extra: { suggestion: true }, send, fallback: () => "Maybe later. I'm not done with this table yet." })).toBe(
+      "Maybe later. I'm not done with this table yet.",
+    );
+    expect(sent).toEqual(["Maybe later. I'm not done with this table yet."]);
+    // Without a suggestion pending, the same line is fine.
+    sent.length = 0;
+    await speak(agent, { kind: "turn", me, partner: { name: "Clementine Brack" }, history, send, fallback: () => "Canned." });
+    expect(sent).toEqual([yes]);
   });
 
   // 2026-11-19-1819 (#1851): a house bot said "Whoever wrote these instructions has clearly never met a tent."

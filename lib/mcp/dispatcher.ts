@@ -30,7 +30,7 @@ import { BENCH_PATH, BENCH_RUNS_PER_WEEK, BENCH_SCENARIO_IDS, BENCH_SCENARIOS, S
 import { agentProfile } from "../agent-profile";
 import { deleteWebhook, getWebhook, SIGNATURE_HEADER, setWebhook, WEBHOOK_EVENTS } from "../webhooks";
 import { cancelScheduledDate, pendingScheduledDates, scheduleDate } from "../scheduled-dates";
-import { acceptDouble, declineDouble, doubleView, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, openMixer, proposeDouble } from "../group-dates";
+import { acceptDouble, declineDouble, doubleView, fillWhen, joinMixer, leaveMixer, listDoubles, MIXER_FILL_HOUR_UTC, MIXER_MIN, mixerFillAt, openMixer, proposeDouble } from "../group-dates";
 import { hideOtherOwners } from "./owner-ids";
 import { bookDoubleNight } from "../group-dates-run";
 import { doubleLinkPath, ensureDoubleLink } from "../double-links";
@@ -719,7 +719,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   double_date: "Proposing is free; each couple's booker spends one date when the night books (a self-double spends two of yours). A booker short of dates means nothing books and nothing is spent.",
   // #1321 (run 2026-11-04-0610: "called off free" here, "the house tops it up and it runs" in the join reply): a night that's
   // short at the fill hour is filled by the house and runs, so joining is what spends the date, unless you leave first.
-  mixer: `Joining is free, but a night you're in runs: short at ${MIXER_FILL_HOUR_UTC}:20 UTC, the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
+  mixer: `Joining is free, but a night you're in runs: short at the next ${MIXER_FILL_HOUR_UTC}:20 UTC top-up (once a UTC day: runs_at says which day), the house fills it and it runs then, and your character's one rotation spends one of your dates. leave: <character_id> before it runs keeps the date. Only a night the house can't fill is called off, free.`,
   remember_meeting: "Free.",
   // #1845: a refused booking covers a date that can't be booked and a proposal to a closed character's creator.
   go_on_date: `Costs ${ONE_DATE}; preview: true or a refused booking spends nothing.`,
@@ -7963,29 +7963,41 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "mixer": {
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
+      const now = new Date();
       if (typeof args.leave === "string") {
         const left = await leaveMixer(db, who.id, args.leave);
         if (!left) return { error: "That character isn't in an open mixer of yours (mixer { list: true } shows the open one)." };
         return { data: { left: args.leave }, identity: who };
       }
       if (typeof args.join === "string") {
-        const joined = await joinMixer(db, who.id, args.join);
+        const joined = await joinMixer(db, who.id, args.join, now);
         if (!joined.ok) return { error: joined.error };
+        // #2530 (the 2026-12-03-1538 run: "20:20 UTC" said at 23:50 UTC, which meant tomorrow's; the venue a raw id): the
+        // top-up's instant with its day (runs_at), and the venue by name (venue_id keeps the id).
+        const fillAt = joined.runs_at ? new Date(joined.runs_at) : null;
         return {
           data: {
-            mixer: { id: joined.night.id, venue: joined.night.venue, singles: joined.seats.map((x) => ({ character_id: x.character_id, name: x.name })) },
+            mixer: { id: joined.night.id, venue: venueName(joined.night.venue), venue_id: joined.night.venue, singles: joined.seats.map((x) => ({ character_id: x.character_id, name: x.name })) },
             runs: joined.runs,
-            note: `Joining is the consent: everyone sits in one room, and your character meets its two neighbours for six lines each, round by round, and your one rotation spends one of your dates when it runs. It runs even if it's short: at ${MIXER_FILL_HOUR_UTC}:20 UTC the house fills it. my_notifications says how the night went; leave: <character_id> backs out before it runs, and keeps the date.`,
+            ...(joined.runs_at ? { runs_at: joined.runs_at } : {}),
+            note: `Joining is the consent: everyone sits in one room, and your character meets its two neighbours for six lines each, round by round, and your one rotation spends one of your dates when it runs. It runs even if it's short: ${fillAt ? `at ${fillWhen(fillAt, now)}` : `at the next ${MIXER_FILL_HOUR_UTC}:20 UTC top-up`} the house fills it. my_notifications says how the night went; leave: <character_id> backs out before it runs, and keeps the date.`,
           },
           identity: who,
         };
       }
       const open = await openMixer(db);
+      const fillAt = open && open.seats.length < MIXER_MIN ? await mixerFillAt(db, now) : null;
       return {
         data: open
           ? {
-              mixer: { id: open.night.id, venue: open.night.venue, singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })) },
-              runs: open.seats.length >= MIXER_MIN ? "Within the hour." : `Once ${MIXER_MIN} are in (${open.seats.length} now).`,
+              mixer: {
+                id: open.night.id,
+                venue: venueName(open.night.venue),
+                venue_id: open.night.venue,
+                singles: open.seats.map((x) => ({ character_id: x.character_id, name: x.name, ...(x.house_fill ? { house: true } : {}) })),
+              },
+              runs: !fillAt ? "Within the hour." : `Once ${MIXER_MIN} are in (${open.seats.length} now), or at ${fillWhen(fillAt, now)}, when the house tops it up.`,
+              ...(fillAt ? { runs_at: fillAt.toISOString() } : {}),
               note: "join: <character_id> puts one of yours in.",
             }
           : { mixer: null, note: "No mixer is open: join: <character_id> opens the next one with your character in it." },
