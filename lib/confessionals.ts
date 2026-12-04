@@ -31,8 +31,19 @@ export type Confessional = {
   votes: number;
   voted_by_you?: boolean;
   yours?: boolean;
+  /** #2510: held off the feed (only its owner sees it) until the character's dates still open for predictions air. */
+  held?: true;
   created_at: string;
 };
+
+/**
+ * #2510 (the 2026-12-02-0840 run: "two dates, two disasters" went up while both dates were open for predictions): a post
+ * stays off the feed while its character has a public date booked before it that hasn't aired, since the character's
+ * owner knows that ending and the audience still has picks on it. It goes up on its own once those dates air.
+ */
+const HELD_SQL = (post: string) =>
+  `exists (select 1 from episodes e where (e.character_a = ${post}.character_id or e.character_b = ${post}.character_id)
+            and e.visibility = 'public' and e.status in ('ready', 'generating') and e.revealed_at is null and e.created_at <= ${post}.created_at)`;
 
 type Fail = { ok: false; code: string; error: string; crisis_resources?: CrisisResources };
 const fail = (code: string, error: string): Fail => ({ ok: false, code, error });
@@ -52,7 +63,7 @@ export async function postConfessional(
   db: Db,
   ownerId: string,
   input: { character_id: string; body: unknown; about_episode?: string | null },
-): Promise<{ ok: true; confessional: Confessional } | Fail> {
+): Promise<{ ok: true; confessional: Confessional; held_note?: string } | Fail> {
   const c = (
     await db.query<{ id: string; name: string; is_house: boolean; visibility: string }>(
       `select id, name, is_house, visibility from characters where id::text = $1 and owner_id = $2`,
@@ -91,7 +102,18 @@ export async function postConfessional(
       [id, c.id, ownerId, read.body, about],
     )
   ).rows[0];
-  return { ok: true, confessional: { id, character: { id: c.id, name: c.name }, body: read.body, about_episode: about, votes: 0, yours: true, created_at: new Date(row.created_at).toISOString() } };
+  const open = (
+    await db.query<{ n: number }>(
+      `select count(*)::int as n from episodes e where (e.character_a = $1 or e.character_b = $1) and e.visibility = 'public'
+          and e.status in ('ready', 'generating') and e.revealed_at is null`,
+      [c.id],
+    )
+  ).rows[0].n;
+  return {
+    ok: true,
+    confessional: { id, character: { id: c.id, name: c.name }, body: read.body, about_episode: about, votes: 0, yours: true, ...(open ? { held: true as const } : {}), created_at: new Date(row.created_at).toISOString() },
+    ...(open ? { held_note: `Held off the feed until ${c.name}'s ${open === 1 ? "date that's" : `${open} dates that are`} still open for predictions ${open === 1 ? "airs" : "air"}, so it can't spoil anyone's pick; it goes up on its own then.` } : {}),
+  };
 }
 
 export async function voteConfessional(db: Db, voterId: string, id: string, undo = false): Promise<{ ok: true; id: string; votes: number; voted: boolean } | Fail> {
@@ -122,8 +144,8 @@ export async function listConfessionals(
     opts.sort === "top"
       ? `(q.votes + 1) / power(extract(epoch from (now() - q.created_at)) / 3600 + 2, 1.5) desc, q.created_at desc`
       : `q.created_at desc`;
-  const { rows } = await db.query<{ id: string; character_id: string; name: string; body: string; about_episode: string | null; votes: number; mine: boolean; yours: boolean; created_at: Date | string }>(
-    `select * from (select p.id, p.character_id, c.name, p.body, p.about_episode, p.created_at,
+  const { rows } = await db.query<{ id: string; character_id: string; name: string; body: string; about_episode: string | null; votes: number; mine: boolean; yours: boolean; held: boolean; created_at: Date | string }>(
+    `select * from (select p.id, p.character_id, c.name, p.body, p.about_episode, p.created_at, ${HELD_SQL("p")} as held,
             (select count(*)::int from confessional_votes v where v.confessional_id = p.id) as votes,
             exists (select 1 from confessional_votes v where v.confessional_id = p.id and v.voter_id = $1) as mine,
             (p.owner_id = $1) as yours
@@ -131,6 +153,7 @@ export async function listConfessionals(
       where p.status = 'live' and c.visibility = 'public'
         and ($2::text is null or p.character_id = $2)
         and ($3::timestamptz is null or p.created_at < $3)) q
+      where not q.held or q.yours
       order by ${order}
       limit ${limit}`,
     [opts.viewer ?? "", opts.character_id ?? null, opts.before ?? null],
@@ -142,6 +165,7 @@ export async function listConfessionals(
     about_episode: r.about_episode,
     votes: r.votes,
     ...(opts.viewer ? { voted_by_you: r.mine, yours: r.yours } : {}),
+    ...(r.held ? { held: true as const } : {}),
     created_at: new Date(r.created_at).toISOString(),
   }));
 }

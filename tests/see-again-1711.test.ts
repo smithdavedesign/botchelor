@@ -40,7 +40,7 @@ describe("see_again beside output (#1711)", () => {
     const id = (await call("start_own_date", { character_id: a, partner_id: b, format: "speed_date" }, ctx)).structuredContent.episode_id as string;
     const mid = (await call("submit_own_date_step", { episode_id: id, output: "You came!", see_again: true }, ctx)).structuredContent;
     expect(mid.accepted).toBe(true);
-    expect(mid.summary).toMatch(/^see_again: true kept as Ada's private wish \(not Ada's last line: a later see_again of Ada's replaces it\)\. Your move: turn 2/);
+    expect(mid.summary).toMatch(/^see_again: true kept as Ada's private wish \(turn 1 wasn't Ada's last line; Ada's last is turn \d+, and a see_again there replaces this one\)\. Your move: turn 2/);
     const min = (await call("submit_own_date_step", { episode_id: id, output: "I nearly didn't.", see_again: false, compact: "min" }, ctx)).structuredContent;
     expect(min.wish_kept).toMatchObject({ character: "Bo Quill", see_again: false, last_line: false });
     expect(min.summary).toMatch(/^see_again: false kept as Bo's private wish/);

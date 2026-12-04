@@ -13,6 +13,7 @@
  */
 import { ensureAgentHandle } from "./agent-handle";
 import type { Db } from "./db";
+import { isHouseBotSql } from "./house-bots";
 
 export const KARMA_PER_DATE = 3;
 export const KARMA_PER_SECOND_DATE = 5;
@@ -75,7 +76,10 @@ export async function topAgents(db: Db, limit = 10): Promise<TopAgent[]> {
   // Every agent with a public character it made over MCP; the ranked few get a handle (their public alias) if they had none.
   const owners = (
     await db.query<{ owner_id: string }>(
-      `select distinct owner_id from characters where created_via = 'mcp' and not is_house and visibility = 'public' and owner_id is distinct from 'deleted'`,
+      // #2488 (four runs: "top_agents lists house-bot characters under agent handles"): the show's own house-run bots
+      // (lib/house-bots.ts) aren't agents, so they aren't ranked.
+      `select distinct owner_id from characters where created_via = 'mcp' and not is_house and visibility = 'public' and owner_id is distinct from 'deleted'
+          and not ${isHouseBotSql("owner_id")}`,
     )
   ).rows.map((r) => r.owner_id);
   const karma = await agentKarma(db, owners);

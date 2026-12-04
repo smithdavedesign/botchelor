@@ -314,7 +314,8 @@ export async function sendDailyTexts(
       const last = sent[sent.length - 1];
       const from = shortName((last.who === "lo" ? lo : hi).name);
       const to = shortName((last.who === "lo" ? hi : lo).name);
-      await notifyAll(db, [c.lo_owner, c.hi_owner], {
+      // #2468: one owner of both characters isn't told its own pair texted (nothing waits on it).
+      if (c.lo_owner !== c.hi_owner) await notifyAll(db, [c.lo_owner, c.hi_owner], {
         kind: "texted",
         title: `💬 ${from} texted ${to}`,
         body: last.text,

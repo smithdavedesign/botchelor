@@ -89,13 +89,13 @@ describe("#1860: a bare last line is held, and asks for see_again", () => {
     expect(bo.wish_defaulted).toMatchObject({ stood_in: "earlier_see_again" });
   });
 
-  it("a batch keeps today's behaviour: bare last lines go in, each said in wishes_kept", async () => {
+  it("#2472: a batch holds a bare last line too, stopping there with the line ready to resend with see_again", async () => {
     const { ctx, id, start } = await ownDate();
     const of = start.of as number;
     const r = await call("submit_own_date_step", { episode_id: id, outputs: LINES.slice(0, of) }, ctx);
     expect(r.accepted).toBe(true);
-    expect(r.accepted_count).toBe(of);
-    expect(r.wishes_kept.filter((w: Any) => w.see_again === null)).toHaveLength(2);
+    expect(r).toMatchObject({ ok: false, accepted_count: of - 2, refused_at: of - 1, see_again_needed: true });
+    expect(r.next_calls[0].args.output).toMatchObject({ dialogue: LINES[of - 2] });
   });
 });
 

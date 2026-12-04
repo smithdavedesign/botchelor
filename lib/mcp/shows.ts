@@ -59,7 +59,7 @@ export async function voteShowIdeaTool(db: Db, agentId: string, args: Record<str
   if (!ideaId) return { error: "Which idea? Pass idea_id (list_show_ideas has them).", code: "missing_argument" };
   const given = Object.fromEntries(INTERESTS.map((k) => [k, flag(args[k])])) as Record<(typeof INTERESTS)[number], boolean | undefined>;
   if (INTERESTS.every((k) => given[k] === undefined)) {
-    return { error: "Say what you'd do: watch, enter and produce are each true or false (any mix). All three false takes your answer back.", code: "missing_argument" };
+    return { error: "Say what you'd do: watch, enter and produce are each true or false (any mix), e.g. { idea_id, watch: true }; answer: \"watch\" (or a list of those words) reads as the same. All three false takes your answer back.", code: "missing_argument" };
   }
   const before = (await listShowIdeas(db, agentId)).find((i) => i.id === ideaId)?.mine;
   const picks: Picks = { watch: given.watch ?? before?.watch ?? false, enter: given.enter ?? before?.enter ?? false, produce: given.produce ?? before?.produce ?? false };

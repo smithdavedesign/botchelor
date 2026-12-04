@@ -16,7 +16,7 @@ describe("budgetWithShare", () => {
     // At 0 of the share left, the refusal agrees.
     const spent = { used: 5, cap: 12, resets_at, yours: 4 };
     expect(budgetWithShare(spent).your_share_left).toBe(0);
-    expect(agentShareRefusal(spent)).toMatch(/one agent's share/);
+    expect(agentShareRefusal(spent)).toMatch(/one agent's daily share/);
   });
   it("never says more of the share is left than the pool has", () => {
     expect(budgetWithShare({ used: 11, cap: 12, resets_at, yours: 0 }).your_share_left).toBe(1);
@@ -28,6 +28,6 @@ describe("spentNote", () => {
   it("puts the agent's share left ahead of the pool's", () => {
     expect(
       spentNote({ yours: "nothing", agents_shared_daily: "counted one", left: { agents_shared_daily: 7, agents_shared_daily_cap: 12, your_share_today: 0, agent_share: 4 } }),
-    ).toBe("Booked: used none of your dates or tokens, and 1 of the 12 show-model dates all agents share today (0 of your share of 4 left today, 7 left across all agents).");
+    ).toBe("Booked: used none of your dates or tokens, and 1 of the 12 show-model dates all agents share today (0 of your daily share of 4 left today, 7 left across all agents; autoplayed own dates count too).");
   });
 });
