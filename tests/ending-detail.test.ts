@@ -135,7 +135,9 @@ describe("a walk-out on the date", () => {
 
 describe("ghosted: the morning after goes unanswered", () => {
   it("the silent side never texts, and the other is told it's had no reply", async () => {
-    const model = recording(Array.from({ length: AFTERGLOW_TURNS }, (_, i) => JSON.stringify({ text: `Morning text ${i}, about the ferry and the kite.` })));
+    // Texts that don't repeat each other: the critic would send a near-repeat back, and a second one ends the thread (#2586).
+    const MORNINGS = ["Morning! The ferry horn woke me at six.", "Did your kite survive the wind?", "I found sand in my shoes again.", "Coffee tastes worse without the sea view.", "My sister asked about you, by the way.", "Tell me when you're free this week."];
+    const model = recording(Array.from({ length: AFTERGLOW_TURNS }, (_, i) => JSON.stringify({ text: MORNINGS[i % MORNINGS.length] })));
     const outcome = fixedEngine({ ending: "friends", sides: [so(true), so(false)] }).decide(INPUT, 3);
     const thread = await simulateAfterglow(model, INPUT, outcome, CHARS, "rooftop_bar", "classic", AFTERGLOW_TURNS, {}, [], undefined, "b");
     expect(thread.length).toBe(Math.ceil(AFTERGLOW_TURNS / 2));

@@ -79,6 +79,8 @@ describe("#1361: the first call", () => {
     // 2026-11-27 (MCP 2.62.0, Agent World): eight names outside the core list in more_tools.not_listed: 56.1 KB.
     // 2026-12-01 (#2444, the GPU catalog's styles): three more art_style values in create_character and update_character,
     // 61 bytes over: 56.2 KB.
-    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_200);
+    // 2026-12-03 (#2589): extras says the shape of lines ({hello, dodge, flirt, upset}) and tells, in create_character and
+    // update_character, so a list isn't sent for an object: 18 bytes over, 56.3 KB.
+    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_300);
   });
 });
