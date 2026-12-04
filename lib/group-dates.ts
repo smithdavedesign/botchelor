@@ -320,11 +320,53 @@ export async function joinMixer(db: Db, userId: string, characterId: string, now
   if (!ins.rows.length) return { ok: false, error: `${shortName(mine.name)} is already in this mixer.` };
   const seats = await mixerSeats(db, open.night.id);
   const fillAt = nextMixerFillAt(now, await mixerFilledToday(db, now));
-  const runs =
-    seats.length >= MIXER_MIN
-      ? `Within the hour (the doors stay open ~${MIXER_DOORS_MINUTES} minutes so others can join).`
-      : `Once ${MIXER_MIN} are in (${seats.length} now). If it's short at ${fillWhen(fillAt, now)}, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
-  return { ok: true, night: open.night, seats, runs, runs_at: fillAt.toISOString() };
+  return { ok: true, night: open.night, seats, runs: mixerRuns(seats.length, fillAt, now), runs_at: fillAt.toISOString() };
+}
+
+/** When a mixer with `count` singles in runs, said as the join reply says it. */
+function mixerRuns(count: number, fillAt: Date, now: Date): string {
+  return count >= MIXER_MIN
+    ? `Within the hour (the doors stay open ~${MIXER_DOORS_MINUTES} minutes so others can join).`
+    : `Once ${MIXER_MIN} are in (${count} now). If it's short at ${fillWhen(fillAt, now)}, the house tops it up with its own cast and (labelled) crowd and it runs then, spending one of your dates: leave before then to keep it.`;
+}
+
+export type JoinPreview = {
+  can_join: boolean;
+  /** Why joining would be refused, as joinMixer says it. */
+  problem: string | null;
+  character: { id: string; name: string } | null;
+  /** The open mixer, or null: joining would open the next one. */
+  open: { night: GroupNight; seats: MixerSeat[] } | null;
+  runs: string;
+  runs_at: string;
+};
+
+/**
+ * #2607: mixer join with preview: what joining would do, writing nothing. The same checks as joinMixer (your own
+ * character, not already in, not full), and when the night would run with yours in it.
+ */
+export async function previewMixerJoin(db: Db, userId: string, characterId: string, now: Date = new Date()): Promise<JoinPreview> {
+  const mine = (
+    await db.query<{ id: string; name: string }>(`select id, name from characters where id = $1 and owner_id = $2 and not is_house`, [characterId, userId])
+  ).rows[0];
+  const open = await openMixer(db);
+  const seats = open?.seats ?? [];
+  const problem = !mine
+    ? "join: one of your own characters (my_status lists them; create_character makes one)."
+    : seats.some((x) => x.character_id === characterId)
+      ? `${shortName(mine.name)} is already in this mixer.`
+      : seats.length >= MIXER_MAX
+        ? `This mixer is full (${MIXER_MAX}); it runs within the hour, and the next opens as soon as someone joins it.`
+        : null;
+  const fillAt = nextMixerFillAt(now, await mixerFilledToday(db, now));
+  return {
+    can_join: problem === null,
+    problem,
+    character: mine ? { id: mine.id, name: mine.name } : null,
+    open,
+    runs: mixerRuns(seats.length + (problem ? 0 : 1), fillAt, now),
+    runs_at: fillAt.toISOString(),
+  };
 }
 
 /** Whether the house already topped up a mixer this UTC day (group_nights.filled_at, lib/mixer-fill.ts). */
