@@ -46,10 +46,13 @@ export function dramaLatelyFrom(asked: number, together: number): DramaLately {
     together,
     together_share,
     says: asked
-      ? `who leaves first: they left together on ${together_share}% of the last ${asked} aired public dates that asked it, so ${pays}`
+      ? `who leaves first: they left together on ${together_share}% of ${lastAired(asked)} that asked it, so ${pays}`
       : `who leaves first: no public date that asked it has aired yet; ${pays}`,
   };
 }
+
+/** #2600: "the last aired public date" for one, "the last 8 aired public dates" for more. */
+const lastAired = (n: number): string => (n === 1 ? "the last aired public date" : `the last ${n} aired public dates`);
 
 const WORDS: Record<Ending, string> = { second_date: "second date", friends: "friends", disaster: "disaster" };
 
@@ -57,7 +60,7 @@ const WORDS: Record<Ending, string> = { second_date: "second date", friends: "fr
 export function latelyFrom(counts: Record<Ending, number>): EndingsLately {
   const of = ENDINGS.reduce((n, e) => n + counts[e], 0);
   const shares = Object.fromEntries(ENDINGS.map((e) => [e, of ? Math.round((counts[e] / of) * 100) : 0])) as Record<Ending, number>;
-  const over = `the last ${of} aired public dates`;
+  const over = lastAired(of);
   return {
     ...counts,
     of,
@@ -96,7 +99,13 @@ export async function endingsLately(db: Db, now: number = Date.now()): Promise<E
   return value;
 }
 
-/** Tests: forget the cached mix. */
-export function clearEndingsLatelyForTests(): void {
+/**
+ * Forget the cached mix (#2600, the 2026-12-03-2358 run: "the last 1 aired public dates" beside a list of 8 aired): a
+ * date airing (lib/air.ts, lib/watch.ts) or going public or private calls this, so the next read counts it.
+ */
+export function forgetEndingsLately(): void {
   cache = new WeakMap();
 }
+
+/** Tests: forget the cached mix. */
+export const clearEndingsLatelyForTests = forgetEndingsLately;

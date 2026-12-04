@@ -78,6 +78,7 @@ import {
   type WatchPoll,
 } from "./rules";
 import { PUBLIC_ONLY } from "./relationships";
+import { forgetEndingsLately } from "./endings-lately";
 import { overnightClose, overnightDatesOn } from "./overnight-shared";
 import { refreshAndAnnounce } from "./relationship-events";
 import { buildDate, chaosReplay, DEFAULT_DATE_REQUEST, rememberDate, type CharacterForDate, type DateRequest } from "./simulation";
@@ -641,6 +642,8 @@ export async function syncRoom(
     ).rows[0];
     // M14: the date just aired — recompute both characters' learned memory from their aired dates ($0).
     if (aired) {
+      // #2600: the endings mix (lib/endings-lately.ts) counts it from the next read.
+      forgetEndingsLately();
       // Its episode title (docs/show-style.md), best-effort and fire-and-forget (lib/episode-title.ts).
       void titleEpisodeOnAir(db, exists.episode_id).catch(() => {});
       await updateCharacterMemory(db, aired.character_a).catch(() => {});
