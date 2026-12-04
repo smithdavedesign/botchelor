@@ -42,7 +42,10 @@ describe("transcriptQuality — the audit's tells, on the real lines that showed
 
   it("misgendered: words that contradict the other's pronouns", () => {
     expect(q([turn("a", "Alright, tough guy, let's see if you survive my power ballad.")]).misgendered).toBe(1);
-    expect(q([turn("a", "Alright, tough guy, let's see if you survive my power ballad.")], ["he/him", "they/them"]).misgendered).toBe(0);
+    expect(q([turn("a", "Alright, tough guy, let's see if you survive my power ballad.")], ["she/her", "he/him"]).misgendered).toBe(0);
+    // #2691: a they/them partner is checked too, on the words aimed at them.
+    expect(q([turn("a", "Alright, tough guy, let's see if you survive my power ballad.")], ["he/him", "they/them"]).misgendered).toBe(1);
+    expect(q([turn("a", "My brother says he can't sing either, so you're in good company.")], ["he/him", "they/them"]).misgendered).toBe(0);
   });
 
   it("abrupt_flips: interest swinging half the scale between one side's lines", () => {

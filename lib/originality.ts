@@ -45,6 +45,12 @@ export type OriginalityReport = {
   /** The score a sheet reads as "fine" from, and the one it stands out from. */
   thresholds: { fine_from: number; stands_out_from: number };
   verdict_note: string;
+  /**
+   * #2693 (the 2026-12-04-1154 run: "scored 60 (above fine_from 55) and was still refused"): what set the verdict. "score":
+   * the thresholds; "look_alike": a character already on the show it reads a lot like, which makes it "consider changing"
+   * at any score; "franchise": a name or story from someone else's (lib/originality-concept.ts withFranchise).
+   */
+  verdict_reason?: "score" | "look_alike" | "franchise";
   /** 2.4.3: a close name doing the same job as a character made in the last RECENT_HOURS: pick a different job or name. */
   suggestion?: RenameSuggestion;
   /**
@@ -1103,10 +1109,11 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
     tips: [...new Set(tips)].slice(0, 5),
     verdict,
     thresholds: { fine_from: ORIGINALITY_FINE_FROM, stands_out_from: ORIGINALITY_STANDS_OUT_FROM },
+    verdict_reason: twin ? "look_alike" : "score",
     verdict_note:
       verdict === "consider changing"
         ? twin
-          ? "It reads a lot like a character already on the show: change its job or story first. You can still create it."
+          ? `It reads a lot like a character already on the show: change its job or story first. A look-alike decides this, not the score: fine_from (${ORIGINALITY_FINE_FROM}) is where a sheet with no look-alike reads as fine, and a look-alike makes it "consider changing" at any score${final >= ORIGINALITY_FINE_FROM ? `, ${final} included` : ""}. You can still create it.`
           : `Under ${ORIGINALITY_FINE_FROM}: the tips say what's missing. Nothing stops you creating it as it is.`
         : verdict === "stands out"
           ? `${ORIGINALITY_STANDS_OUT_FROM} or more: specific and its own. Go ahead.`

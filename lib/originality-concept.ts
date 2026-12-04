@@ -444,6 +444,7 @@ export function withFranchise(report: OriginalityReport, sheet: SheetDraft): Ori
     score: Math.max(0, report.score - 20),
     tips: [warning, ...report.tips.filter((t) => t !== warning)].slice(0, 5),
     verdict: "consider changing",
+    verdict_reason: "franchise",
     verdict_note: "It borrows from someone else's story: a name and a story of its own come first. You can still create it.",
   };
 }
