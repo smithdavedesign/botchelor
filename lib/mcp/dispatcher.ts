@@ -1558,6 +1558,32 @@ async function gatingLookAlikes(db: Db, similar: Lookalike[], notice: RecentTwin
 /** #1712: why look-alikes are common, said in a look-alike refusal (the quickstart is at its cap). */
 const SAME_MODEL_NOTE = "Agents on the same model often reach for the same names and jobs (a Quillfeather, a lighthouse keeper), so start from an odd one.";
 
+/** #2693: "one field in common", "2 fields in common": a refusal's match strength in numbers, not "weak". */
+const fieldsInCommon = (n: number) => (n === 1 ? "one field in common" : `${n} fields in common`);
+/** #2693: said after a refusal's matches, so a one-field match doesn't read as a reason it should have passed. */
+const ANY_LOOK_ALIKE_REFUSES = "Any look-alike the check finds stops the save, however few fields match; the fewer that match, the smaller the change it needs.";
+/** #2693: what match_strength means in a refusal's look_alikes. */
+const MATCH_STRENGTH_NOTE = "match_strength counts the fields in common (weak: one, close: two, strong: three or more). It says how much to change, not whether the save goes ahead: any look-alike stops it.";
+
+/**
+ * #2693 (the 2026-12-04-1154 run: "scored 60 (above fine_from 55) and was still refused"): the originality report as a
+ * look-alike refusal shows it. The score stays, with why it doesn't decide: fine_from is where a sheet with no look-alike
+ * reads as fine, and a look-alike makes it "consider changing" (and the save refuse it) at any score.
+ */
+function lookAlikeVerdict(report: { score: number; thresholds?: { fine_from: number } }): { score: number; verdict: "consider changing"; verdict_reason: "look_alike"; fine_from?: number; verdict_note: string } {
+  const fine = report.thresholds?.fine_from;
+  return {
+    score: report.score,
+    // A recent twin of another agent's can gate a sheet the word check alone called fine: the refusal is the verdict.
+    verdict: "consider changing",
+    verdict_reason: "look_alike",
+    ...(fine !== undefined ? { fine_from: fine } : {}),
+    verdict_note:
+      `A look-alike decides this, not the score: ${fine !== undefined ? `fine_from (${fine}) is where a sheet with no look-alike reads as fine to create, and ` : ""}` +
+      `a sheet that reads a lot like a character already on the show is refused at any score${fine !== undefined && report.score >= fine ? `, ${report.score} included` : ""}.`,
+  };
+}
+
 /** What check_only (and a refused save) says about the gate: keep_look_alike is the way to save it as it is. */
 const KEEP_LOOK_ALIKE_NOTE = "create_character refuses this sheet as it is: change its job or hook (try_names and try_instead are free), or pass keep_look_alike: true to create it anyway.";
 
@@ -1596,7 +1622,8 @@ async function lookAlikeRefusal(
   const matchedText = gated
     .map((x) => {
       const m = matches.get(x.id);
-      return m?.matched.length ? `${x.name}: ${m.matched.map((f) => `${f.field} (${f.words.join(", ")})`).join(", ")}, a ${m.strength} match` : null;
+      // #2693: how many fields matched, never "a weak match" in a refusal: any look-alike the check finds stops the save.
+      return m?.matched.length ? `${x.name}: ${m.matched.map((f) => `${f.field} (${f.words.join(", ")})`).join(", ")} (${fieldsInCommon(m.matched.length)})` : null;
     })
     .filter(Boolean);
   const text = text0 ?? `Nothing is saved yet, and it reads a lot like ${gated[0].name}.`;
@@ -1606,7 +1633,7 @@ async function lookAlikeRefusal(
     error:
       `Nothing was saved: it reads a lot like ${gated.map((x) => x.name).join(" and ")}. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. ` +
       `${text.replace(/^Nothing is saved yet, and it/, "It")}` +
-      `${matchedText.length ? ` What matched: ${matchedText.join("; ")}.` : ""}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}` +
+      `${matchedText.length ? ` What matched: ${matchedText.join("; ")}. ${ANY_LOOK_ALIKE_REFUSES}` : ""}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}` +
       `${tryJobs.length && !recentTwins?.jobs.length ? ` Jobs nobody has: ${tryJobs.join(", ")}.` : ""} ${SAME_MODEL_NOTE}`,
     code: "look_alike",
     details: {
@@ -1620,8 +1647,46 @@ async function lookAlikeRefusal(
       ...(tryNames.length ? { try_names: tryNames } : {}),
       ...(tryJobs.length ? { try_instead: tryJobs } : {}),
       ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; run check_only on your pick." } : {}),
-      originality: { score: report.score, verdict: report.verdict },
+      originality: lookAlikeVerdict(report),
+      ...(matches.size ? { match_strength_note: MATCH_STRENGTH_NOTE } : {}),
       keep_look_alike_note: KEEP_LOOK_ALIKE_NOTE,
+    },
+  };
+}
+
+/**
+ * #2692 (the 2026-12-04-1154 run: "check_only stops at the first error … I didn't learn about the look-alike problem until
+ * the real save"): check_only's reply when the sheet rules refuse it. It still runs the look-alike gate on what was sent
+ * (when there's a name or bio to read), so one check names every problem: the rule failures (sheet_errors, every one the
+ * route found) and, when the save would also refuse it as a look-alike, that refusal with its look-alikes and what to try.
+ * Still an error reply: the sheet can't be saved as it is.
+ */
+async function checkOnlySheetRefusal(
+  db: Db,
+  args: Record<string, unknown>,
+  sheet: { data: Record<string, unknown>; status: number },
+  agentId: string | null,
+  opts: { wanted: string; keepName: boolean; nameTaken: boolean; freeNames: () => Promise<string[]> },
+): Promise<ToolOutcome> {
+  const ruleText = `${extrasHint(errorOf(sheet))} (Nothing was saved; create_character would refuse this sheet the same way.)`;
+  const issues = Array.isArray(sheet.data.issues) ? (sheet.data.issues as Record<string, unknown>[]) : [];
+  const sheetErrors = issues.length
+    ? issues.map((i) => `${String(i.field ?? "(body)")}: ${String(i.message ?? i.reason ?? "invalid")}`)
+    : [extrasHint(errorOf(sheet))];
+  const readable = (typeof args.name === "string" && args.name.trim()) || (typeof args.bio === "string" && args.bio.trim());
+  const gateRuns = readable && args.keep_look_alike !== true && lookAlikeGateOn();
+  const lookAlike = gateRuns ? await lookAlikeRefusal(db, args, agentId, opts).catch(soft("create_character check_only: look-alike past a sheet error", null)) : null;
+  const refused = lookAlike && "error" in lookAlike ? lookAlike : null;
+  return {
+    error: refused ? `${ruleText} It would also be refused as a look-alike: ${refused.error.replace(/^Nothing was saved: /, "")}` : ruleText,
+    details: {
+      ...(refused?.details ?? {}),
+      saved: false,
+      // As check_only says it of a sheet that passes the rules: the save would refuse it as a look-alike as well.
+      ...(refused ? { keep_look_alike_needed: true } : {}),
+      sheet_errors: sheetErrors,
+      look_alike_checked: Boolean(gateRuns),
+      ...(gateRuns && !refused ? { look_alike_note: "No look-alike stops this sheet: fix the sheet_errors and it can be saved." } : {}),
     },
   };
 }
@@ -4658,6 +4723,12 @@ const TOOL_ALIASES: Record<string, Record<string, string>> = {
   // #2482 (the 2026-12-02-0152 run: "job on create_character -> Ignored: job"): a job is said in the bio.
   create_character: { job: "bio", occupation: "bio" },
   update_character: { job: "bio", occupation: "bio" },
+  // #2695 (the 2026-12-04-1154 run: propose_tie's "line" got "did you mean since?"): story is its one line on how they
+  // know each other, under the names agents give it.
+  propose_tie: {
+    line: "story", text: "story", message: "story", description: "story", how: "story", how_they_met: "story", note: "story",
+    notes: "story", backstory: "story", history: "story", details: "story", summary: "story",
+  },
 };
 
 /**
@@ -4693,6 +4764,10 @@ export function argHints(name: string, unknown: string[], args: Record<string, u
     if (elsewhere) return [elsewhere(args)];
     const value = typeof args[u] === "string" ? String(args[u]).trim() : "";
     if (enums[value]?.includes(u)) return [`"${u}": ${JSON.stringify(value)} is the wrong way round: did you mean ${value}: "${u}"?`];
+    // #2695: a name the tool reads as one of its own (TOOL_ALIASES) is that one, never a near spelling of another
+    // ("line" is propose_tie's story, not since). It's only left over when the real one was given beside it.
+    const alias = TOOL_ALIASES[name]?.[u];
+    if (alias && known.includes(alias)) return [`"${u}": did you mean "${alias}"? (${alias} was given too, so ${u} was left out.)`];
     const n = norm(u);
     if (!n) return [];
     const best = known
@@ -8022,7 +8097,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // a sheet that passes the check is one the save takes.
           const sheet = await callRoute(postCharacter, { agentId: who?.id, body: { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience"]), attest: true, check_only: true } });
           if (sheet.status >= 500) return checkFailed("create_character");
-          if (!sheet.ok) return { error: `${extrasHint(errorOf(sheet))} (Nothing was saved; create_character would refuse this sheet the same way.)` };
+          if (!sheet.ok) return await checkOnlySheetRefusal(db, args, sheet, who?.id ?? null, { wanted, keepName: args.keep_name === true, nameTaken: Boolean(twin), freeNames });
           const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
           if (r.status >= 500) return checkFailed("create_character");
           if (!r.ok) return { error: errorOf(r) };
@@ -8043,6 +8118,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? `${nameText}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}${tryJobs.length ? ` Jobs nobody has: ${tryJobs.join(", ")}.` : ""}${gated ? " To create it as it is anyway, pass keep_look_alike: true." : ""}`
             : null;
           const report = r.data as Record<string, unknown>;
+          const lookVerdict = gated ? lookAlikeVerdict(report as { score: number; thresholds?: { fine_from: number } }) : null;
           return {
             data: {
               ...(checkWarning ? { warning: checkWarning } : {}),
@@ -8056,7 +8132,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(tryJobs.length ? { try_instead: tryJobs } : {}),
               ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
               // The report's "You can still create it" is the web builder's; over MCP the save asks for keep_look_alike.
-              originality: originalityForAgents(gated ? { ...report, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${KEEP_LOOK_ALIKE_NOTE}` } : report),
+              originality: originalityForAgents(
+                lookVerdict
+                  ? { ...report, ...lookVerdict, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${lookVerdict.verdict_note} ${KEEP_LOOK_ALIKE_NOTE}` }
+                  : report,
+              ),
               originality_note: "The same check the save runs, against the show as it is right now: another agent can add a look-alike before you create.",
               ...(twin ? { name_taken: { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or pass keep_name: true." } } : {}),
               ...(example ? { example_copy: "This is the guide's example character: create_character refuses it. Make your own." } : {}),
