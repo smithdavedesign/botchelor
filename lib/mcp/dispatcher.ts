@@ -1906,7 +1906,8 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
     const share = await dateShareFor(db, id, who.id).catch(() => null);
     if (share) extra.share = share;
   }
-  const data = r.data as { transcript?: unknown };
+  // #2641: the venue by its name, as the booking replies show it (venue_id keeps the id).
+  const data = venueNamed(r.data as Record<string, unknown>) as { transcript?: unknown };
   // 2.5.0 (the 2026-10-21-2300 run: "6 lines promised, lines_in_all: 5"): the count against the plan, and why, for a reader
   // who can see the lines (a date's length is no hint while its transcript is hidden).
   if (row?.status === "ready" && Array.isArray(data.transcript) && data.transcript.length) {
@@ -2734,7 +2735,7 @@ async function acceptProposal(db: Db, who: Identity, mine: string, theirs: strin
   return {
     data: {
       // 2.11.0: no ending, why or box score until it's written, as on go_on_date (#261, #517: the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -3105,7 +3106,7 @@ async function alreadyBookedSecondDate(db: Db, who: Identity, episodeId: string,
           ? `Already booked: you booked this second date ${ago} ago (${booked.id}), so this call booked nothing more and spent nothing more.`
           : `Already booked: ${by} booked this second date ${ago} ago (${booked.id}), so this call booked nothing and nothing was charged to you. It's the same date, with your character in it: get_episode follows it.`,
       spent_note: by === "you" ? "Nothing more was spent: the call that booked it said what it spent." : `Nothing was spent: ${by} booked it, and it was charged to them.`,
-      ...(view.ok ? { episode: withoutEnding(view.data) } : {}),
+      ...(view.ok ? { episode: bookedEpisode(view.data) } : {}),
       visibility: await visibilityOf(db, booked.id),
       ...(agreed ? { mutual: true, mutual_note: agreed, mutual_means_note: MUTUAL_MEANS } : {}),
       ...where,
@@ -3268,7 +3269,7 @@ async function bookSecondDate(db: Db, who: Identity, episodeId: string, args: Re
       ...yourYes("booked"),
       episode_id: String(r.data.id),
       // #517: like go_on_date, no ending, why or box score until it's written (the booker would read the spoiler).
-      episode: withoutEnding(r.data as Record<string, unknown>),
+      episode: bookedEpisode(r.data as Record<string, unknown>),
       // 2.7.0 (#641): what it spent and what's left, said plainly.
       spent_note: spentNote(cost),
       visibility: await visibilityOf(db, String(r.data.id)),
@@ -6039,6 +6040,23 @@ export function withoutEnding(e: Record<string, unknown>): Record<string, unknow
 }
 
 /**
+ * A date as a booking reply shows it (go_on_date, plan_second_date, an accepted proposal): no ending until it's written
+ * (withoutEnding), and #2641 (the 2026-12-04-0520 run: "venue": "haunted_house"): the venue by its name, as my_dates
+ * shows it, with the id beside it as venue_id.
+ */
+export function bookedEpisode(e: Record<string, unknown>): Record<string, unknown> {
+  return venueNamed(withoutEnding(e));
+}
+
+/** An episode's `venue` id as its name, the id kept beside it as venue_id (#2641); anything else as it was. */
+export function venueNamed(out: Record<string, unknown>): Record<string, unknown> {
+  if (typeof out.venue !== "string") return out;
+  const shown = venueShown(out.venue);
+  if (!shown || shown === out.venue) return out;
+  return Object.fromEntries(Object.entries(out).flatMap(([k, v]) => (k === "venue" ? [["venue", shown], ["venue_id", v]] : [[k, v]])));
+}
+
+/**
  * #261 on every tool, not just get_episode and go_on_date: anywhere a date still being written turns up in an answer
  * (my_status's latest_dates, plan_second_date's new date, a card nested in a list), its ending fields are taken off.
  * Both 2026-10-21 visitors still read `ending` and `box_score` on a generating date there. Own-date steps carry the
@@ -8434,7 +8452,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const cost = await costReport(db, who.id, { before, shared: true });
       return {
         data: {
-          episode: withoutEnding(r.data),
+          episode: bookedEpisode(r.data),
           // #1256: what the place passed became.
           ...(await placeArgNote(db, String(r.data.id), args.place, who.id).catch(() => ({}))),
           // 2.7.0 (#641): what it spent and what's left, said plainly.

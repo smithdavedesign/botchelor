@@ -8,9 +8,11 @@ import { namedThings } from "@/lib/named-things";
 import { listNotifications } from "@/lib/notifications";
 import { checkAdultText, checkFields, checkShowText } from "@/lib/safety";
 import { createMatch, settleAgreement } from "@/lib/swipes";
-import { episodeJson, scriptedModel, startTestDb, validCharacter } from "./helpers";
+import { DATE_VENUES } from "@/lib/venues";
+import { gendersPartner, linesBy, ownDateLines, replyMessages } from "../scripts/loop/crowd.mjs";
+import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
-// The 2026-12-04-0417 and -0448 visitor runs: #2635 #2636 #2637 (clock times) #2638 #2639.
+// The 2026-12-04-0417, -0448 and -0520 visitor runs: #2635 #2636 #2637 (clock times) #2638 #2639 #2640 #2641.
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -192,5 +194,83 @@ describe("#2639: a date agreed with a house-run bot's character", () => {
     const started = await call("start_own_date", { character_id: A.id, partner_id: bot.id }, A.ctx);
     expect(started.isError).toBeFalsy();
     expect((await agentDatesToday(t.db)).used).toBe(before);
+  });
+});
+
+describe("#2640: house-run bot texts", () => {
+  it("catch a gendered word used to address a they/them character", () => {
+    for (const line of ["Tough guy, the T always burns out first.", "Not bad at all, big guy.", "Thanks, lad!", "Girl, you have no idea.", "Hey lady, how was the ferry?", "Lucky boy, you got the last seat."]) {
+      expect(gendersPartner(line, "they/them"), line).toBeTruthy();
+    }
+    expect(gendersPartner("Tough guy, the T always burns out first.", "he/him")).toBeNull();
+    expect(gendersPartner("Girl, you have no idea.", "she/her")).toBeNull();
+  });
+
+  it("leave a guy who isn't them, and interjections, alone", () => {
+    for (const line of [
+      "I met the guy at the bar who fixes neon signs.",
+      "You guys at the ferry office are hilarious.",
+      "Oh man, that's the funniest thing I've heard all week.",
+      "Boy, that was a long queue.",
+      "There was a guy, honestly, who sold me a lamp.",
+      "My brother is a tough guy, but he cried at the film.",
+    ]) {
+      expect(gendersPartner(line, "they/them"), line).toBeNull();
+    }
+  });
+
+  it("carry the bot's own lines from their last date into the text prompt, as what it told them", async () => {
+    expect(linesBy(["Odile: The O burns out first, always.", "Wren: Not the T?", "Odile: Never the T."], "Odile Brannock")).toEqual(["The O burns out first, always.", "Never the T."]);
+    const calls: Any[] = [];
+    const agent = { tool: async (name: string, args: Any) => (calls.push([name, args]), { episode: { lines: ["Odile: The O burns out first, always.", "Wren: Not the T?"] } }) };
+    const items = [{ kind: "date", from: "show", episode_id: "ep-1", text: "📅 Date 1" }, { from: "them", text: "Which letter goes first?" }];
+    const lines = await ownDateLines(agent, items, "Odile Brannock");
+    expect(calls).toEqual([["get_episode", { episode_id: "ep-1", transcript_only: true }]]);
+    expect(lines).toEqual(["The O burns out first, always."]);
+    expect(await ownDateLines(agent, [{ from: "them", text: "hi" }], "Odile Brannock")).toEqual([]);
+
+    const me = { sheet: { name: "Odile Brannock", age: 34, bio: "Fixes neon signs.", traits: ["dry"], want: "someone curious", voice: "dry" } };
+    const system = replyMessages({ kind: "text", me, partner: { name: "Wren Halloway", pronouns: "they/them" }, history: [{ name: "Wren Halloway", text: "Which letter goes first?" }], extra: { dateLines: lines } })[0].content;
+    expect(system).toContain("On your last date with Wren, you told them: The O burns out first, always. Those are facts about you now: what you text agrees with them.");
+    // Context, never a list of lines to dodge (#1854).
+    expect(system).not.toMatch(/avoid|don't say|never say these/i);
+  });
+});
+
+describe("#2641: a booking reply names the venue", () => {
+  it("go_on_date's episode.venue is the venue's name, with venue_id beside it", async () => {
+    const A = await agent("Ada Lumen");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel([episodeJson()]);
+    const r = await call("go_on_date", { character_id: A.id, partner_id: HOUSE_PARTNER_ID }, A.ctx);
+    expect(r.isError).toBeFalsy();
+    const ep = r.structuredContent.episode;
+    const venue = DATE_VENUES.find((v) => v.id === ep.venue_id);
+    expect(venue).toBeDefined();
+    expect(ep.venue).toBe(venue!.name);
+    // No value anywhere in the reply is a bare venue id, except the id fields.
+    const ids = new Set(DATE_VENUES.map((v) => v.id as string));
+    const raw: string[] = [];
+    let where = "go_on_date";
+    const walk = (v: unknown, key = ""): void => {
+      if (typeof v === "string") {
+        if (ids.has(v) && !key.endsWith("_id") && key !== "args") raw.push(`${where}:${key}=${v}`);
+      } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+      else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k !== "args") walk(x, k);
+    };
+    walk(r.structuredContent);
+    // The other replies that show this date, the same way.
+    for (const [tool, args] of [
+      ["get_episode", { episode_id: ep.id }],
+      ["get_episode", { episode_id: ep.id, summary: true }],
+      ["my_dates", {}],
+      ["my_status", {}],
+    ] as const) {
+      const got = await call(tool, args, A.ctx);
+      expect(got.isError, tool).toBeFalsy();
+      where = `${tool}${"summary" in args ? " summary" : ""}`;
+      walk(got.structuredContent, tool);
+    }
+    expect(raw).toEqual([]);
   });
 });
