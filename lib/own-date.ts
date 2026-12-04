@@ -33,12 +33,12 @@ import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
 import { stampDateModels } from "./model-league";
 import { logTurnDraft } from "./turn-drafts";
-import { buildTurnMessages, parseTurnResult, TURN_TEMPERATURE, type Turn } from "./conversation";
+import { buildTurnMessages, isSilentBeat, parseTurnResult, SILENT_LINE, TURN_TEMPERATURE, type Turn } from "./conversation";
 import { checkFieldsAnyLanguage, needsTranslation, UNREAD_MESSAGE } from "./language-check";
 import { speaksOtherThanEnglish } from "./character";
 import type { Db } from "./db";
 import { decideTraced, getEngine, type CharacterSheet, type Outcome } from "./engine";
-import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, formatContextOf, type FormatId } from "./formats";
+import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, formatContextOf, formatNote, type FormatId } from "./formats";
 import { getEpisodeView, type DateSetup, type EpisodeView } from "./game";
 import type { ChatMessage } from "./model";
 import { PROMPT_VERSION, qualityContext } from "./pipeline";
@@ -271,6 +271,22 @@ export function oneLineTurn(output: unknown): unknown {
   }
   return output;
 }
+/**
+ * #2526 (the 2026-12-03-1507 run: dialogue "..." with an action was refused like an empty turn): a turn that says nothing
+ * (no dialogue, or only dots and dashes) but does something (an action with words) is a silent beat: its line becomes
+ * SILENT_LINE. A turn with neither words nor an action is passed through and refused as before.
+ */
+export function silentBeat(turn: unknown): unknown {
+  if (!turn || typeof turn !== "object" || Array.isArray(turn)) return turn;
+  const o = turn as Record<string, unknown>;
+  if (o.dialogue !== undefined && (typeof o.dialogue !== "string" || !/^[\s\p{P}\p{S}]*$/u.test(o.dialogue))) return turn;
+  if (typeof o.action !== "string" || !isSilentBeat({ dialogue: SILENT_LINE, action: o.action.trim() })) return turn;
+  return { ...ONE_LINE_DEFAULTS, ...o, dialogue: SILENT_LINE };
+}
+
+/** How to write a silent beat, said wherever a line without words is refused (#2526). */
+const SILENT_BEAT_HOW = 'For a silent beat, send {"dialogue": "…", "action": "what they do"}: the action needs words ("taps a rhythm on the table").';
+
 const REFLECTION_REPLY = '{"reflection":"the character\'s private reflection, in its own voice (under 240 characters)"}';
 export const RECAP_REPLY =
   '{"setting":"…","goals":["…","…"],"scenes":["act 1","act 2","act 3"],"twist":"…","finale":"…","best_line":"…","confessionals":["…","…"]}';
@@ -321,6 +337,16 @@ export type OwnDateStep =
        * means for the lines (lib/heading.ts). Only performers read steps (load()).
        */
       heading?: Heading;
+      /**
+       * #2540 (the 2026-12-03-1651 run: a compact step left them out, and a they/them partner was called "a woman"): the
+       * other character's pronouns, on every turn (the prompt has them too, but a compact step leaves the prompt out).
+       */
+      their_pronouns?: string;
+      /**
+       * #2534: a meet-the-parents or ex-returns date's format, in a sentence (the chaperone or the ex by name), on every
+       * turn, so a performer that only reads compact steps can play it. Classic and speed dates leave it out.
+       */
+      format_note?: string;
       /** A filled example of reply_format (#422). */
       example_reply: string;
       answer_their_suggestion?: string;
@@ -1344,6 +1370,8 @@ function stepFor(
       side,
       you_are: `${side}: ${speaker.name}`,
       speaker: { id: ids[side === "a" ? 0 : 1], name: speaker.name },
+      ...(other.pronouns ? { their_pronouns: other.pronouns } : {}),
+      ...(formatId === "meet_the_parents" || formatId === "ex_returns" ? { format_note: formatNote(formatId, { ...fmtCtx, roleplay: undefined }) } : {}),
       act: actName(act, Boolean(built.input.history?.dates)),
       act_index: act,
       ending: decided.ending,
@@ -1563,10 +1591,11 @@ async function finishOnShowModel(
 ): Promise<boolean> {
   let draft;
   try {
-    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, {
-      chaperone: built.setup.chaperone,
-      ex: built.setup.ex,
-    }, { transcript, plan: null });
+    // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
+    draft = await narrateEpisode(getDirectorModel(), built.input, decided, built.characters, built.setup.producer, built.setup.venue, formatId, formatContextOf(built), {
+      transcript,
+      plan: null,
+    });
   } catch {
     return false;
   }
@@ -2121,7 +2150,7 @@ export async function submitOwnDateStep(
       return { ok: true, step: forViewer(current, userId, performersOf(row), twoAgent, lastMove(row), botSide(row, userId)), rejected: WRONG_SPEAKER, pinned: { asked: opts.speaker, name } };
     }
   }
-  const raw = asText(current.stage === "turn" ? oneLineTurn(output) : output);
+  const raw = asText(current.stage === "turn" ? silentBeat(oneLineTurn(output)) : output);
   // A rejected reply hands back the same step: as this agent sees it, so a two-agent date's ending stays hidden (#432;
   // a 2026-10-20 visitor saw "ending: friends" on the retry step).
   if (raw.length > 20_000) return refuse("too_long");
@@ -2130,7 +2159,7 @@ export async function submitOwnDateStep(
     // Lines that didn't go in are data too (lib/turn-drafts.ts): the refused text (never one a safety filter caught) and why.
     const draft = (source: "agent_refused" | "agent_check", reason: string, rejected: string | null) =>
       logTurnDraft(db, { episodeId, turnIndex: transcript.length, side: current.side, source, reason, rejected });
-    const parsed = parseTurnResult(raw, current.side, current.act_index);
+    const parsed = parseTurnResult(raw, current.side, current.act_index, { silentBeats: true });
     if (!("turn" in parsed)) {
       const why = parsed.rejected === "schema" ? turnShapeProblem(raw) : parsed.rejected === "filtered" ? filteredRefusal(parsed.reason) : TURN_REJECTIONS[parsed.rejected];
       await draft("agent_refused", parsed.rejected, null);
@@ -2564,14 +2593,9 @@ export function turnShapeProblem(raw: string): string {
   }
   if (!o || typeof o !== "object" || Array.isArray(o)) return `${TURN_REJECTIONS.json} A turn takes ${TURN_SHAPES}.`;
   const bad: string[] = [];
-  // #2526 (the 2026-12-03-1507 run: a character who wants to "sit in silence" handed in dialogue "..."): how to play a
-  // silent beat, when the turn's action already has words.
-  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue))
-    bad.push(
-      typeof o.action === "string" && /\p{L}/u.test(o.action)
-        ? '"dialogue" (what they say, in words; for a silent beat keep the silence in "action" and give dialogue a word or two, like "Hm." or "Mm-hm.")'
-        : '"dialogue" (what they say, in words)',
-    );
+  // #2526 (the 2026-12-03-1507 run: a character who wants to "sit in silence" handed in dialogue "..."): a silent beat goes
+  // in as one (silentBeat) when its action has words; refused here, the turn had neither, so say how to write one.
+  if (typeof o.dialogue !== "string" || !/\p{L}/u.test(o.dialogue)) bad.push('"dialogue" (what they say, in words; or "…" for a silent beat, with what they do in "action", a few words)');
   if ("action" in o && typeof o.action !== "string") bad.push('"action" (1-5 words, or "")');
   if ("emotion" in o && typeof o.emotion !== "string") bad.push('"emotion" (one word)');
   if ("interest_signal" in o && !Number.isFinite(Number(o.interest_signal))) bad.push(`"interest_signal" (a number from 0 to 1, not ${JSON.stringify(o.interest_signal)})`);
@@ -2636,7 +2660,15 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   const said = spokenLength(raw);
   if (said > TURN_DIALOGUE_MAX) return same(`That line is ${said} characters; a spoken line is at most ${TURN_DIALOGUE_MAX}. Say it shorter.`);
   // The 2026-11-28 run: a line of "x" went in as a turn of the date. A line says something: a few words.
-  if (tooShortLine(turn.dialogue)) return { message: `"${turn.dialogue.trim().slice(0, 20)}" is too short to be a line of the date: say a few words (at least ${MIN_LINE_LETTERS} letters). Nothing was written.`, stored: "too_short" };
+  // #2526: a silent beat says nothing on purpose; what it does is its line, and a side doesn't do the same thing twice.
+  if (isSilentBeat(turn)) {
+    const did = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (before.some((t) => t.side === turn.side && isSilentBeat(t) && did(t.action) === did(turn.action))) {
+      return same("That's word for word a silent beat this character already had on this date. Do something new, or say something.");
+    }
+    return null;
+  }
+  if (tooShortLine(turn.dialogue)) return { message: `"${turn.dialogue.trim().slice(0, 20)}" is too short to be a line of the date: say a few words (at least ${MIN_LINE_LETTERS} letters). ${SILENT_BEAT_HOW} Nothing was written.`, stored: "too_short" };
   const phrase = neverSaid(turn.dialogue, never);
   if (phrase) return { message: `This character never says "${phrase}" (their sheet's never_says). Run the turn again without it.`, stored: NEVER_SAYS_REASON };
   if (degenerate(turn.dialogue)) return same("That line repeats itself. Run the turn again: one natural spoken line.");
@@ -2644,7 +2676,45 @@ function ownTurnCheck(raw: string, turn: Turn, never: readonly string[] | undefi
   if (before.some((t) => t.side === turn.side && plain(t.dialogue) === plain(turn.dialogue))) {
     return same("That's word for word a line this character already said on this date. Say something new.");
   }
+  // #2534 (run 2026-12-03-1609: a house bot asked for "the whole tomato story" three turns running, reworded each time).
+  if (repeatsOwnQuestion(turn.dialogue, before.filter((t) => t.side === turn.side).slice(-OWN_QUESTION_WINDOW).map((t) => t.dialogue))) {
+    return { message: "That asks what this character just asked, in other words. Answer what they said, or ask something new.", stored: "repeated_question" };
+  }
   return null;
+}
+
+/** How many of a character's own latest lines a question may not ask again (#2534). */
+export const OWN_QUESTION_WINDOW = 2;
+/** Words that say nothing about what a question asks: "so what's the tomato story?" asks about {tomato, story}. */
+const ASK_FILLER = new Set(
+  ("the and you your yours what whats how why who where when which that this those these there then them they are was were did does " +
+    "doing have has had ever just really tell about with for from into out but not can could would will should any some one yet still " +
+    "now again okay well said say like get got know think mean kind sort thing things mine its i'm you're you've you'd you'll we our " +
+    "she her him his too very much more most all also come want wanted let let's lets bit little whole okay right go going then so").split(" "),
+);
+/** The words each question of a line asks about (a question is a sentence ending in "?"). */
+function questionWords(text: string): Set<string>[] {
+  return (text.match(/[^.!?…\n]*\?/g) ?? []).map(
+    (q) => new Set((q.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z][a-z']+/g) ?? []).map((w) => w.replace(/'s$|'$/, "")).filter((w) => w.length >= 3 && !ASK_FILLER.has(w))),
+  );
+}
+/**
+ * Whether a line asks again what one of `earlier` (the same character's latest lines) asked, reworded (#2534). Kept
+ * narrow, since a date is full of questions: only questions ("?"), each about at least two words that mean something,
+ * nearly all of the shorter one's words in the other ("what's the tomato story?" / "tell me the whole tomato story?"),
+ * and at least half of the longer one's. "The strangest map you've drawn?" and "the strangest boat you've sailed?" differ.
+ */
+export function repeatsOwnQuestion(dialogue: string, earlier: readonly string[]): boolean {
+  const asked = earlier.flatMap(questionWords).filter((q) => q.size >= 2);
+  if (!asked.length) return false;
+  return questionWords(dialogue).some((q) => {
+    if (q.size < 2) return false;
+    return asked.some((p) => {
+      let shared = 0;
+      for (const w of q) if (p.has(w)) shared++;
+      return shared >= 2 && shared / Math.min(q.size, p.size) >= 0.8 && shared / Math.max(q.size, p.size) >= 0.5;
+    });
+  });
 }
 
 /** The fewest letters a performed line takes (a character of a script written without spaces counts twice). */

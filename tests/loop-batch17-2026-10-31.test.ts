@@ -5,7 +5,7 @@ import ChatThread from "@/app/ChatThread";
 import { ExtrasInput } from "@/lib/extras";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { pairKey } from "@/lib/relationships";
-import { HOUSE_PARTNER_ID, startTestDb, validCharacter } from "./helpers";
+import { askOf, HOUSE_PARTNER_ID, startTestDb, validCharacter } from "./helpers";
 
 // From the loop20 prod run 2026-10-31-1958: #1169 read their opening text before you send one, #1170 a batch says a last
 // line went in without see_again, #1171 After Dark's Story names every change of speaker, #1172 two error messages.
@@ -78,8 +78,8 @@ describe("#1170: a batched last line without see_again is said", () => {
     const b = (await call("create_character", validCharacter({ name: "Dewey Lamarque", keep_name: true }), A.ctx)).structuredContent.character.id;
     const step = (await call("start_own_date", { character_id: A.id, partner_id: b, format: "speed_date" }, A.ctx)).structuredContent.step;
     const of: number = step.of;
-    const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: so what's the strangest map you've ever drawn, honestly?`);
-    lines[of - 1] = { dialogue: `Line ${of - 1}: so what's the strangest map you've ever drawn, honestly?`, see_again: true };
+    const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: ${askOf(i)}`);
+    lines[of - 1] = { dialogue: `Line ${of - 1}: ${askOf(of - 1)}`, see_again: true };
     const r = (await call("submit_own_date_step", { episode_id: step.episode_id, outputs: lines }, A.ctx)).structuredContent;
     expect(r).toMatchObject({ accepted: true, ok: false, accepted_count: of - 2, refused_at: of - 1, see_again_needed: true });
     expect(r.next_calls[0]).toMatchObject({ tool: "submit_own_date_step", args: { output: { dialogue: lines[of - 2], see_again: expect.stringMatching(/^<true or false/) } } });
@@ -90,9 +90,9 @@ describe("#1170: a batched last line without see_again is said", () => {
     const b = (await call("create_character", validCharacter({ name: "Dewey Lamarque", keep_name: true }), A.ctx)).structuredContent.character.id;
     const step = (await call("start_own_date", { character_id: A.id, partner_id: b, format: "speed_date" }, A.ctx)).structuredContent.step;
     const of: number = step.of;
-    const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: so what's the strangest map you've ever drawn, honestly?`);
-    lines[of - 2] = { dialogue: `Line ${of - 2}: so what's the strangest map you've ever drawn, honestly?` };
-    lines[of - 1] = { dialogue: `Line ${of - 1}: so what's the strangest map you've ever drawn, honestly?`, see_again: true };
+    const lines: unknown[] = Array.from({ length: of }, (_, i) => `Line ${i}: ${askOf(i)}`);
+    lines[of - 2] = { dialogue: `Line ${of - 2}: ${askOf(of - 2)}` };
+    lines[of - 1] = { dialogue: `Line ${of - 1}: ${askOf(of - 1)}`, see_again: true };
     const r = (await call("submit_own_date_step", { episode_id: step.episode_id, outputs: lines }, A.ctx)).structuredContent;
     expect(r.accepted_count).toBe(of);
     const kept = r.wishes_kept as Any[];

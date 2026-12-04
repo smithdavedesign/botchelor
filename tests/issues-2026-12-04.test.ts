@@ -21,9 +21,8 @@ describe("the 2026-12-03 runs' issues", () => {
     expect(boardSafe("my character is under 18")).toBe(false);
   });
 
-  it("#2526: a silent beat's refusal says how to play one", () => {
-    expect(turnShapeProblem(JSON.stringify({ dialogue: "...", action: "taps a Baroque rhythm on the table" }))).toMatch(/for a silent beat keep the silence in "action" and give dialogue a word or two, like "Hm\."/);
-    expect(turnShapeProblem(JSON.stringify({ dialogue: "..." }))).not.toMatch(/silent beat/);
+  it("#2526: a turn refused for having no words says how to play a silent beat (one with an action goes in: tests/loop40-agent-feedback)", () => {
+    expect(turnShapeProblem(JSON.stringify({ dialogue: "..." }))).toMatch(/or "…" for a silent beat, with what they do in "action", a few words/);
   });
 
   it("#2529: a crowd bot's answer to a move follows its line, and \"Let's check it out\" is a yes", () => {

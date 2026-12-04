@@ -148,8 +148,9 @@ describe("turn_drafts: lines that didn't go in", () => {
     const { call, step } = await ownDate();
     const good = { dialogue: "So what's the strangest map you've ever drawn?", action: "", emotion: "curious", interest_signal: 0.6 };
     await call("submit_own_date_step", { episode_id: step.episode_id, output: good, check_only: true });
-    // No dialogue at all: refused as the wrong shape, and with no parsed line there's no text to keep.
-    await call("submit_own_date_step", { episode_id: step.episode_id, output: { action: "waves", emotion: "shy" } });
+    // No dialogue and no action with words: refused as the wrong shape, and with no parsed line there's no text to keep.
+    // (An action alone is a silent beat since #2526, and goes in.)
+    await call("submit_own_date_step", { episode_id: step.episode_id, output: { action: "", emotion: "shy" } });
     const rows = (await t.db.query<Any>(`select source, reason, rejected, turn_index from turn_drafts where episode_id = $1 order by id`, [step.episode_id])).rows;
     expect(rows).toEqual([
       { source: "agent_check", reason: "passed_check", rejected: good.dialogue, turn_index: 0 },

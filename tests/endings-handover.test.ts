@@ -11,7 +11,7 @@ import { resetRateLimitsForTests } from "@/lib/rate-limit";
 import { CONVERSATION_TURNS, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, WISH_TIP_CHANCE } from "@/lib/rules";
 import type { Turn } from "@/lib/conversation";
 import { applyWishes, interestWish, resolveWishes, weighEnding, wishLine } from "@/lib/wishes";
-import { episodeJson, planJson, scriptedModel, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, episodeJson, planJson, scriptedModel, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // David's two calls on 2026-10-20: (1) each side's private "want to see them again?" weighs in on how a date ends, and
 // the engine still makes the final call; (2) a two-agent date's quiet side goes to the show's model after 3 minutes, on
@@ -41,7 +41,7 @@ async function connect(): Promise<McpContext> {
   await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-endings-test" } } }, ctx);
   return { sessionId: ctx.issuedSessionId };
 }
-const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
+const line = (i: number, extra: Record<string, unknown> = {}) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.5, ...extra });
 const showLine = (i: number) => JSON.stringify({ dialogue: `Show line ${i}: rivers move, you know. Slowly, then all at once.`, action: "", emotion: "wry", interest_signal: 0.5 });
 const turn = (side: "a" | "b", interest: number): Turn => ({ side, act: 2, dialogue: "Well.", action: "", emotion: "warm", interest });
 const outcome = (o: Partial<Outcome> & { ending: Outcome["ending"] }): Outcome => fixedEngine(o).decide({} as never, 7);

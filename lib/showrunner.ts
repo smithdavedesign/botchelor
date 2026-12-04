@@ -185,6 +185,10 @@ export function buildMessages(
     show_format: formatNote(formatId, formatCtx),
     // Who they were to each other before the show (lib/character-links.ts), so the recap doesn't write two strangers.
     ...(characters[0].knownBefore ? { before_the_show: characters[0].knownBefore } : {}),
+    // #2533: two who only matched and texted read their texts as a past meeting ("have met up again").
+    ...(formatCtx.firstDate && !characters[0].knownBefore
+      ? { first_date: "This is their first date. They may have matched and texted before, but they have never met in person until now: never write that they meet again, meet up again, reunite or are back together." }
+      : {}),
     ...(story?.plan ? { what_this_date_is_about: story.plan.spine } : {}),
     ...(story && story.transcript.length
       ? {

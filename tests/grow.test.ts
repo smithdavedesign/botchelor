@@ -5,7 +5,7 @@ import { USER_COOKIE } from "@/lib/http";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { loadCharacterMemory } from "@/lib/memory";
 import { findCliches, likeness, LOOKALIKE_AT, scoreSheet } from "@/lib/originality";
-import { api, jsonRequest, newUserCookie, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { askOf, api, jsonRequest, newUserCookie, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -128,7 +128,7 @@ describe("a character's own reflection", () => {
 });
 
 describe("agents learn and grow", () => {
-  const line = (i: number) => ({ dialogue: `Line ${i}: so what's the strangest map you've ever drawn?`, action: "", emotion: "curious", interest_signal: 0.6 });
+  const line = (i: number) => ({ dialogue: `Line ${i}: ${askOf(i)}`, action: "", emotion: "curious", interest_signal: 0.6 });
 
   it("a self-performed date offers each character its reflection; the agent hands them in, and reads what its character learned", async () => {
     const ctx = await connect();

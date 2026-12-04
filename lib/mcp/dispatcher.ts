@@ -4677,6 +4677,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const yours = yourLineOf(step);
     // #2466: the speaker's own lines left, this one included (lines_left counts both sides').
     const mine = { your_line: yours, your_lines_left: yours.of - yours.n + 1 };
+    // #2540: the partner's pronouns ride at the top, so compact: "min" keeps them (just the string).
+    const them = step.their_pronouns ? { their_pronouns: step.their_pronouns } : {};
     const turnWords = `turn ${step.turn_number} of ${step.of} (${yourLineWords(step, yours)})`;
     // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
     // #2370 (the 2026-11-30-0610 run: "when the other side suggests a move, the summary and next_calls leave out accept_move;
@@ -4685,13 +4687,13 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     const suggested = answering ? " They suggested a move (answer_their_suggestion): the reply needs \"accept_move\": true to go or false to stay, so hand an object." : "";
     if (step.see_again) {
       return {
-        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
+        ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
         summary: `${seeAgainLead(step.see_again)} Your move: ${turnWords}, ${step.speaker.name} speaks: hand submit_own_date_step {"dialogue": "…", ${answering ? '"accept_move": true or false, ' : ""}"see_again": true or false} (a bare string can't carry see_again).${suggested}`,
         last_line: true,
       };
     }
     return {
-      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...clock,
+      ...base, turn_number: step.turn_number, of: step.of, ...left, ...mine, your_move: true, whose_move: step.speaker.name, ...them, ...clock,
       summary: answering
         ? `Your move: ${turnWords}, ${step.speaker.name} speaks. Hand submit_own_date_step {"dialogue": "…", "accept_move": true or false}.${suggested}`
         : `Your move: ${turnWords}, ${step.speaker.name} speaks. Write ${step.speaker.name}'s line (a bare line of dialogue works) or run step.messages in ${step.speaker.name}'s own process, and hand it to submit_own_date_step.`,
@@ -4815,7 +4817,7 @@ const START_MIN_EXTRA = ["heading", "where", "last_line_turns", "resumed", "plac
 const MIN_STEP_TOOLS = new Set(["submit_own_date_step", "get_own_date_step", "wait_for_my_turn", "start_own_date"]);
 /** What a compact: "min" reply keeps, in this order (stepTop's fields, a refusal's, a wait's, and what leads a reply). */
 const MIN_KEEP = [
-  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move",
+  "warning", "heads_up", "accepted", "ok", "rejected", "message", "stage", "episode_id", "turn_number", "of", "lines_left", "your_lines_left", "your_move", "whose_move", "their_pronouns",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
   // #1526, #1522: what became of a last line's missing see_again, and a recap's ignored character_id.
   "wish_defaulted", "speaker_ignored",
@@ -5374,7 +5376,8 @@ function compactCard(c: Record<string, unknown>): Record<string, unknown> {
   const pick = (k: string) => (c[k] !== undefined ? { [k]: c[k] } : {});
   const reasons = Array.isArray(c.reasons) ? c.reasons : null;
   return {
-    ...pick("id"), ...pick("name"), ...pick("age"), ...pick("kind"), ...pick("what"), ...pick("made_by"), ...pick("run_by"), ...pick("house"), ...pick("agent_active"), ...pick("house_bot"), ...pick("can_ask_out"), ...pick("replies"),
+    // #2540 (the 2026-12-03-1651 run: an agent called a they/them house bot "a woman" from a compact card): pronouns stay.
+    ...pick("id"), ...pick("name"), ...pick("age"), ...pick("pronouns"), ...pick("kind"), ...pick("what"), ...pick("made_by"), ...pick("run_by"), ...pick("house"), ...pick("agent_active"), ...pick("house_bot"), ...pick("can_ask_out"), ...pick("replies"),
     // 2.13.0 (#751: swipe_deck's cards are compact by default): what a swipe hinges on stays, a deck's liked_you either way
     // (false said, not left to be inferred) and a look-alike of yours (#426) with why.
     ...(typeof c.liked_you === "boolean" ? { liked_you: c.liked_you } : {}), ...pick("reads_like_yours"), ...pick("reads_like_yours_why"),
