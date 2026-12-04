@@ -3571,6 +3571,9 @@ export function spentNote(cost: Record<string, unknown>): string {
   return `Booked: ${mine}${shared}.`;
 }
 
+/** #2611: how close to airing a date may be and still be the one browse_episodes suggests calling (a round trip and a think). */
+export const PREDICT_MARGIN_SECONDS = 60;
+
 /** #2607: what a mixer seat spends when the night runs (the rotation books as you, under the usual booking rules). */
 const MIXER_COST_WORDS = "a free weekly date, else a token";
 const mixerDateCost = (left: Allowance | null): string =>
@@ -6318,7 +6321,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const stillOpen = new Set(
         unaired.length ? (await db.query<{ id: string }>(`select id from episodes where id = any($1) and revealed_at is null`, [unaired])).rows.map((x) => x.id) : [],
       );
-      const open = unaired.filter((id) => timings.has(id) && stillOpen.has(id)).sort((x, y) => left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
+      // #2611 (the 2026-12-04-0135 run: listed with a second left, then predict said "already aired"): a date closer to
+      // airing than PREDICT_MARGIN_SECONDS goes last, marked closing, and next_calls never points at it.
+      const closing = (id: string) => left(id) < PREDICT_MARGIN_SECONDS * 1000;
+      const open = unaired
+        .filter((id) => timings.has(id) && stillOpen.has(id))
+        .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
       const predictable = open.filter((id) => !yours.has(id));
       // 2.10.1 (#673): seconds_left comes with every airing time now (lib/air.ts), rounded up like minutes_left.
       const timingOf = (id: string) => timings.get(id)!;
@@ -6334,10 +6342,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
+          ...(closing(id) ? { closing: true } : {}),
           ...picksFor(context.get(id)),
           ...(context.has(id) ? { context: context.get(id) } : {}),
         }));
-        const first = shown.find((id) => !yours.has(id));
+        const first = shown.find((id) => !yours.has(id) && !closing(id));
+        const closingSoon = shown.filter(closing).length;
         return {
           data: episodes.length
             ? {
@@ -6350,6 +6360,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 })()),
                 next: "predict with an episode_id (pick: second_date, friends or disaster).",
                 ...(first ? { next_calls: [nextCall("predict", { episode_id: first, pick: "<second_date, friends or disaster>" }, "The soonest to air that you can call.")] } : {}),
+                ...(closingSoon
+                  ? { closing_soon: closingSoon, closing_note: `closing: true airs within ${PREDICT_MARGIN_SECONDS} seconds, likely before a pick lands: listed last, and never the one next_calls suggests.` }
+                  : {}),
                 ...(yours.size && mineMode !== "exclude" ? { yours_note: "yours: true is a date of one of your characters: others can predict it, you can't (you know how it ends)." } : {}),
               }
             : // #1654: empty_note, not note, so it isn't left out as already sent: it's the only thing that says why the list is empty.
@@ -8709,9 +8722,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const [likes, airing] = mine.size
         ? await Promise.all([
             db
-              .query<{ character_id: string; name: string; likes: number }>(
-                `select c.id::text as character_id, c.name, count(*)::int as likes
-                   from swipes sw join characters c on c.id = sw.target
+              // #2612 (the 2026-12-04-0135 run: "9 likes waiting", nearly all bots): house-run bots' likes counted apart, as my_status does (#2499).
+              .query<{ character_id: string; name: string; likes: number; bots: number }>(
+                `select c.id::text as character_id, c.name, count(*)::int as likes, count(*) filter (where ${isHouseBotSql("sc.owner_id")})::int as bots
+                   from swipes sw join characters c on c.id = sw.target join characters sc on sc.id = sw.swiper
                   where sw.liked and c.owner_id = $1
                     and not exists (select 1 from swipes b where b.swiper = sw.target and b.target = sw.swiper)
                   group by c.id, c.name order by likes desc limit 5`,
