@@ -138,7 +138,9 @@ export function endingWhy(
     const despite = at(box, best) >= 60 ? `, and that outweighed ${say(box, best)}` : "";
     // MCP 2.11.0 (#656, the 2026-10-22-0936 run: "a warm date ended as a disaster although the box score looked fine"): the
     // number that cost it most, in plain words (lib/heading.ts weighs them as the ending does).
-    const weak = weakSpotLine(box, strategy, version);
+    // #2704: with no number below where an ordinary date starts, none was a weak spot: the date just didn't rise far enough,
+    // and the lowest of the three good numbers is the one that never got there.
+    const weak = weakSpotLine(box, strategy, version) ?? `No number finished worse than an ordinary date starts; ${say(box, lowest ?? worst)} just never got high enough.`;
     const weighs = spot && lowest && lowest !== spot ? ` As this date weighs the four, it cost more than ${say(box, lowest)} did.` : "";
     line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `nothing landed hard enough (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
   }
