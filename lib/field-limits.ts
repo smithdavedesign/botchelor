@@ -15,3 +15,5 @@ export const WANT_MAX = 180;
 export const DEALBREAKER_MAX = 180;
 export const APPEARANCE_MAX = 180;
 export const PROMPT_ANSWER_MAX = 200;
+/** A hobby on a dating profile (extras.hobbies): a few words each. */
+export const HOBBY_MAX = 30;

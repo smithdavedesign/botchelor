@@ -82,6 +82,26 @@ export function kindLabel(extras: { kind?: string | null; kind_label?: string | 
   return `${k.emoji} ${name}`;
 }
 /**
+ * #2682 (the 2026-12-04-1017 run: a house-cast card's what: "🧑 Human" still read as "a person plays this"): what a
+ * character is, as an MCP reply says it: the in-story kind as a character ("🧑 human character", "🧛 vampire
+ * character"), never a bare "Human". Who plays it is made_by and run_by. Null when unsaid.
+ */
+export function kindWhat(extras: { kind?: string | null; kind_label?: string | null } | null | undefined): string | null {
+  const k = extras?.kind ? KIND_BY_ID.get(extras.kind) : undefined;
+  if (!k) return null;
+  const name = k.id === "other" ? extras?.kind_label?.trim() || "another kind of" : k.label.toLowerCase();
+  return `${k.emoji} ${name} character`;
+}
+/** kindWhat from a kindLabel ("🧑 Human" → "🧑 human character"), for a card that carries only the label. */
+export function kindWhatOfLabel(label: string | null | undefined): string | null {
+  if (!label) return null;
+  const k = KINDS.find((x) => label === `${x.emoji} ${x.label}`);
+  if (k) return kindWhat({ kind: k.id });
+  const other = KIND_BY_ID.get("other")!;
+  if (label.startsWith(`${other.emoji} `)) return kindWhat({ kind: "other", kind_label: label.slice(other.emoji.length + 1) });
+  return label;
+}
+/**
  * What they are in words, for a sentence ("is a vampire", what the date's writer hears): the kind's name, or an other's
  * own label. Null when unsaid, or for an "other" with no label of its own: "is a something else" says nothing.
  */

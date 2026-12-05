@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeF
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { brainFromEnv, httpTransport, ownDateLines, partnerFor, playStep, speak } from "../loop/crowd.mjs";
+import { brainFromEnv, dateExtra, httpTransport, partnerFor, playStep, speak } from "../loop/crowd.mjs";
 import * as P from "./policy.mjs";
 
 export const DEFAULT_HOME = join(homedir(), ".botchelor-crowd");
@@ -170,8 +170,9 @@ async function socialise(agent, bot, ctx) {
       me,
       partner: await partnerFor(agent, m.with.name, other),
       history: thread.map((t) => ({ name: t.from === "them" ? m.with.name : bot.name, text: t.text })),
-      // #2640: its own lines on their latest date, so a text doesn't contradict what it said there.
-      extra: { ...(variant ? { style: variant.style } : {}), dateLines: await ownDateLines(agent, items, bot.name, { log: agent.log }) },
+      // #2640: its own lines on their latest date, so a text doesn't contradict what it said there; #2681: what happened
+      // on it (both sides, the place, the ending), so a text doesn't ask what was answered there.
+      extra: { ...(variant ? { style: variant.style } : {}), ...(await dateExtra(agent, items, bot.name, m.with.name, agent.log)) },
       send: async (text) => {
         // They may have texted again while this was written: then the next pass answers the newest instead.
         const now = (await agent.tool("read_texts", { character_id: bot.id, with: other }).catch(() => ({ items: [] }))).items ?? [];

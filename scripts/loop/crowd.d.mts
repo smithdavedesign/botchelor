@@ -122,7 +122,7 @@ export function replyMessages(opts: {
   me: CrowdEntry;
   partner: { name: string; profile?: string[]; pronouns?: string | null };
   history?: { name: string; text: string }[];
-  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[] };
+  extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[]; lastDate?: LastDate | null };
   said?: string[];
   refused?: string | null;
 }): ChatMessage[];
@@ -172,6 +172,27 @@ export function ownDateLines(
   myName: string,
   opts?: { max?: number; log?: (m: string) => void },
 ): Promise<string[]>;
+/** #2681: what happened on a pair's latest date, for a text prompt: its number, place and ending, the key lines, its own last lines. */
+export type LastDate = { number: number | null; where: string | null; ending: string | null; said: { mine: boolean; text: string }[]; mine: string[] };
+export function lastDateFacts(
+  agent: { tool(name: string, args?: Record<string, unknown>): Promise<unknown> },
+  items: Record<string, unknown>[] | undefined,
+  myName: string,
+  partnerName: string,
+  opts?: { mine?: number; max?: number; log?: (m: string) => void },
+): Promise<LastDate | null>;
+/** #2681: a transcript's questions with the answers that followed (latest two) and its last two lines, in order. */
+export function keyDateLines(lines: unknown[] | undefined, myName: string, partnerName?: string, opts?: { max?: number }): { mine: boolean; text: string }[];
+/** #2681: the text prompt's account of the latest date. */
+export function lastDatePrompt(date: LastDate, first: string, them: string): string;
+/** A text's `extra` about the pair's latest date: {} when they haven't dated. */
+export function dateExtra(
+  agent: { tool(name: string, args?: Record<string, unknown>): Promise<unknown> },
+  items: Record<string, unknown>[] | undefined,
+  myName: string,
+  partnerName: string,
+  log?: (m: string) => void,
+): Promise<{ dateLines?: string[]; lastDate?: LastDate }>;
 /** The lines of a "Name: line" transcript said by `name`, without the name. */
 export function linesBy(lines: unknown[], name: string): string[];
 export function speak(
@@ -181,7 +202,7 @@ export function speak(
     me: { id: string; name: string; entry: CrowdEntry };
     partner: { name: string; profile?: string[]; pronouns?: string | null };
     history?: { name: string; text: string }[];
-    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[] };
+    extra?: { where?: string | null; act?: string; ending_label?: string; closing?: boolean; suggestion?: boolean; format?: string; language?: string | null; dateNumber?: number; seeAgain?: boolean | null; dateLines?: string[]; lastDate?: LastDate | null };
     send(line: string): Promise<{ ok: true; result: unknown } | { ok: false; why: string }>;
     fallback(attempt: number, said: string[]): string | null;
     log?: (m: string) => void;

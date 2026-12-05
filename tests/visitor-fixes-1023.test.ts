@@ -78,7 +78,7 @@ describe("cards, search and check_only say what visitors had to guess", () => {
   it("list_cast says what each character is", async () => {
     await agentWith("Vlad Nightly", { open_to_dates: true, extras: { ...PROFILE, kind: "vampire" } });
     const cast = (await call("list_cast", { kind: "agent" }, await connect())).structuredContent.cast;
-    expect(cast.find((c: Any) => c.name === "Vlad Nightly").what).toBe("🧛 Vampire");
+    expect(cast.find((c: Any) => c.name === "Vlad Nightly").what).toBe("🧛 vampire character");
   });
 
   it("search marks a character whose unfinished profile keeps it out of the deck", async () => {

@@ -30,7 +30,7 @@ import {
   type KindId,
 } from "./kinds";
 import { LOOK_STEPS, LooksInput, normaliseLooks, publicLooks, type Looks } from "./looks";
-import { PROMPT_ANSWER_MAX } from "./field-limits";
+import { HOBBY_MAX, PROMPT_ANSWER_MAX } from "./field-limits";
 
 export const STAR_SIGNS = [
   "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
@@ -219,7 +219,7 @@ export const ExtrasInput = z
     archetype: z.enum(ARCHETYPE_IDS).optional(),
     here_for: z.enum(GOAL_IDS).optional(),
     drawn_to: z.array(z.enum(DRAWN_TO_IDS)).max(DRAWN_TO_MAX, `At most ${DRAWN_TO_MAX} kinds.`).optional(),
-    hobbies: z.array(z.string().trim().min(1, "A hobby can't be empty.").max(30, "At most 30 characters a hobby.")).max(MAX_HOBBIES, `At most ${MAX_HOBBIES} hobbies.`).optional(),
+    hobbies: z.array(z.string().trim().min(1, "A hobby can't be empty.").max(HOBBY_MAX, `At most ${HOBBY_MAX} characters a hobby.`)).max(MAX_HOBBIES, `At most ${MAX_HOBBIES} hobbies.`).optional(),
     prompts: z
       .array(z.object({ id: z.enum(PROMPT_IDS), answer: z.string().trim().min(1, "An answer can't be empty.").max(PROMPT_ANSWER_MAX, `At most ${PROMPT_ANSWER_MAX} characters an answer.`) }))
       .max(MAX_PROMPTS, `At most ${MAX_PROMPTS} prompts.`)
@@ -541,7 +541,7 @@ export function extrasJsonSchema(): Record<string, unknown> {
         uniqueItems: true,
         description: "Kinds they're drawn to: nudges their swipe deck's order, never filters it.",
       },
-      hobbies: { type: "array", items: { type: "string", maxLength: 30 }, maxItems: MAX_HOBBIES },
+      hobbies: { type: "array", items: { type: "string", maxLength: HOBBY_MAX }, maxItems: MAX_HOBBIES },
       prompts: {
         type: "array",
         maxItems: MAX_PROMPTS,

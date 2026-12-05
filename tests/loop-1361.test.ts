@@ -83,6 +83,8 @@ describe("#1361: the first call", () => {
     // update_character, so a list isn't sent for an object: 18 bytes over, 56.3 KB.
     // 2026-12-04 (#2574, #2575): the ending marks in go_on_date's and start_own_date's descriptions and the cost pointer in
     // initialize, trimmed to a few words to stay under the same 56.3 KB.
-    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_300);
+    // 2026-12-04 (#2685, #2686): create_character names the hobby and prompt-answer lengths, and my_status's include takes
+    // latest_dates: 36 bytes over, 56.34 KB.
+    expect(JSON.stringify(init).length + JSON.stringify(list).length).toBeLessThan(56_340);
   });
 });

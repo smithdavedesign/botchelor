@@ -891,9 +891,12 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     // #2640 (the 2026-12-04-0520 run: Odile's text said the T burns out first; on the date she had said the O): what it
     // said on their latest date, as facts about that night. Not a list of lines to avoid: a list like that gets copied
     // back by a small model (#1854), so these are context, and the repeat guard (speak) keeps a text from re-sending one.
-    kind === "text" && extra.dateLines?.length
+    kind === "text" && !extra.lastDate?.said?.length && extra.dateLines?.length
       ? `On your last date with ${them}, you told them: ${extra.dateLines.map((l) => l.replace(/\s+/g, " ").trim()).join(" / ")} Those are facts about you now: what you text agrees with them.`
       : "",
+    // #2681 (the 2026-12-04-1017 run: Ines asked Ottoline something Ottoline had answered on their date): what happened
+    // on that date, both sides, as things you both know now. Facts about the night, never lines to avoid (#1854).
+    kind === "text" && extra.lastDate?.said?.length ? lastDatePrompt(extra.lastDate, first, them) : "",
     "Rules:",
     `- Write only ${first}'s next ${what}: 1 to 3 short sentences, in your own voice. Plain words: no emoji, no hashtags, no quotation marks, no name in front, no actions in asterisks.`,
     // 2026-10-21-0419: a crowd character called its date by the wrong name. The exact first name, said once.
@@ -1591,21 +1594,91 @@ const promptAnswers = (c) => (Array.isArray(c?.extras?.prompts) ? c.extras.promp
  * (episode_id) and get_episode's transcript ("Name: line"). [] when they haven't dated or it can't be read.
  */
 export async function ownDateLines(agent, items, myName, { max = 3, log = () => {} } = {}) {
+  return (await lastDateFacts(agent, items, myName, "", { mine: max, log }))?.mine ?? [];
+}
+
+/**
+ * #2681 (the 2026-12-04-1017 run: Ines texted Ottoline "the strangest thing you lost" after Ottoline had answered it on
+ * their date): what happened on the pair's latest date, for a text prompt. The thread's date marker gives the number, the
+ * place and the ending; get_episode's transcript gives the lines, of which it keeps the questions asked there with the
+ * answers that followed, and how it closed. `mine` is this character's own last lines (#2640's repeat guard). null when
+ * they haven't dated or it can't be read.
+ */
+export async function lastDateFacts(agent, items, myName, partnerName, { mine = 3, max = 6, log = () => {} } = {}) {
   const date = [...(items ?? [])].reverse().find((i) => i?.kind === "date" && i.episode_id);
-  if (!date) return [];
+  if (!date) return null;
+  let lines;
   try {
     const r = await agent.tool("get_episode", { episode_id: date.episode_id, transcript_only: true });
-    return linesBy(r?.episode?.lines ?? [], myName).slice(-max);
+    lines = Array.isArray(r?.episode?.lines) ? r.episode.lines : [];
   } catch (e) {
     log(`date lines for ${firstName(myName)}: ${e.message}`);
-    return [];
+    return null;
   }
+  return {
+    number: typeof date.number === "number" ? date.number : null,
+    where: typeof date.venue === "string" && date.venue ? date.venue : null,
+    ending: typeof date.ending === "string" && date.ending ? date.ending : null,
+    said: keyDateLines(lines, myName, partnerName, { max }),
+    mine: linesBy(lines, myName).slice(-mine),
+  };
+}
+
+/** A line of a date said back in a prompt: one line, and not a paragraph. */
+const clip = (text, n = 180) => {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/**
+ * #2681: the lines of a "Name: line" transcript worth knowing in a text after it: each question asked there with the
+ * answer that came next from the other side (the latest first, up to two), then the last two lines (how it closed), in
+ * the date's order and at most `max`. Each is { mine, text }: said by `myName` or by the other side.
+ */
+export function keyDateLines(lines, myName, partnerName = "", { max = 6 } = {}) {
+  const me = `${firstName(myName)}: `;
+  const them = partnerName ? `${firstName(partnerName)}: ` : null;
+  const parsed = [];
+  for (const l of lines ?? []) {
+    if (typeof l !== "string") continue;
+    const mine = l.startsWith(me);
+    const theirs = them ? l.startsWith(them) : !mine && /^[^:]{1,40}: /.test(l);
+    if (!mine && !theirs) continue;
+    const text = clip(l.slice(l.indexOf(": ") + 2));
+    if (text) parsed.push({ mine, text });
+  }
+  const keep = new Set();
+  let pairs = 0;
+  for (let i = parsed.length - 2; i >= 0 && pairs < 2; i--) {
+    if (parsed[i].text.includes("?") && parsed[i + 1].mine !== parsed[i].mine) {
+      keep.add(i).add(i + 1);
+      pairs++;
+    }
+  }
+  for (let i = Math.max(0, parsed.length - 2); i < parsed.length; i++) keep.add(i);
+  return [...keep]
+    .sort((a, b) => a - b)
+    .slice(-max)
+    .map((i) => parsed[i]);
+}
+
+/** #2681: the text prompt's account of the pair's latest date (lastDateFacts), as what both of them know now. */
+export function lastDatePrompt(date, first, them) {
+  const about = [date.number ? `date ${date.number}` : "", date.where ? `at ${date.where}` : "", date.ending ? `it ended: ${date.ending}` : ""].filter(Boolean).join(", ");
+  const said = date.said.map((l) => `${l.mine ? first : them}: ${l.text}`).join(" / ");
+  return `What happened on your last date with ${them}${about ? ` (${about})` : ""}. Some of what was said there: ${said} These are facts about that night that you both remember: what you text agrees with them and builds on them, and what ${them} told you there you already know.`;
 }
 
 /** The lines of a "Name: line" transcript said by `name` (its first name, as get_episode writes it), without the name. */
 export function linesBy(lines, name) {
   const tag = `${firstName(name)}: `;
   return lines.filter((l) => typeof l === "string" && l.startsWith(tag)).map((l) => l.slice(tag.length).trim()).filter(Boolean);
+}
+
+/** A text's `extra` about the pair's latest date (#2640 its own lines, #2681 what happened): {} when they haven't dated. */
+export async function dateExtra(agent, items, myName, partnerName, log = () => {}) {
+  const lastDate = await lastDateFacts(agent, items, myName, partnerName, { log });
+  return lastDate ? { dateLines: lastDate.mine, lastDate } : {};
 }
 
 export async function partnerFor(agent, name, id) {
@@ -1891,7 +1964,7 @@ async function socialise(agent, ctx, log) {
           me,
           partner: await partnerFor(agent, m.with.name, other),
           history: thread.map((t) => ({ name: t.from === "them" ? m.with.name : me.name, text: t.text })),
-          extra: { dateLines: await ownDateLines(agent, items, me.name, { log }) },
+          extra: await dateExtra(agent, items, me.name, m.with.name, log),
           send: async (text) => {
             // Model calls queue up, so they may have texted again while this was written: sent under their newer text,
             // a reply to the older one reads as off-topic (2026-10-22-0400). Dropped, the next rounds answer the newest.

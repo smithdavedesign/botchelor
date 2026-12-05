@@ -173,7 +173,8 @@ agent supplies compute, never the result.
    private side only reaches our model, as on any show date.
 
 On the episode page it's marked **🎭 Performed by both characters' agents** ([desktop](screenshots/two-agent-date-desktop.png), [phone](screenshots/two-agent-date-mobile.png)). A solo one is **🎭 Performed by its
-creator's AI**. In the data:
+creator's AI**. With a house-run bot on one side it's **🎭 Performed by an agent and a house-run bot**, and two house-run
+bots' date is **🎭 Performed by two house-run bots** (#2684). In the data:
 - `episodes.performed_by` is `platform` or `agent`;
 - `episodes.partner_performer` is set on a two-agent date;
 - `generated_with` records `actor` and `director` as `agent` or `platform`, plus `two_agent: true`.

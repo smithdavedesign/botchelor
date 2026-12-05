@@ -285,7 +285,7 @@ describe("#642: the first-time path and errors teach the shape", () => {
     expect(check.dating_profile).toMatchObject({ complete: false });
     // The description says it, with an example, and that create_character takes extras; the schema lists the ids.
     const tool = MCP_TOOLS.find((x) => x.name === "create_character")!;
-    expect(tool.description).toMatch(/To swipe, and to show in others' decks \(open_to_dates: true\), it needs a dating profile, which this takes too: two extras\.prompts as \{id, answer\}/);
+    expect(tool.description).toMatch(/To swipe, and to show in others' decks \(open_to_dates: true\), it needs a dating profile, which this takes too: two extras\.prompts as \{id, answer \(≤ 200 chars\)\} and two extras\.hobbies \(≤ 30 chars\)/);
     expect(tool.description).toContain('e.g. extras: {"prompts": [{"id": "geek_out", "answer": "…"}, {"id": "simple_pleasures", "answer": "…"}], "hobbies": ["…", "…"]}');
     expect((tool.inputSchema as Any).properties.extras.description).toContain(PROFILE_PROMPTS.map((p) => p.id).join(", "));
     // The quickstart, in one line.
