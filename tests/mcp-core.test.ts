@@ -113,7 +113,8 @@ describe("the tool list: the core by default, everything on request", () => {
     // trimming its own text: ~100 bytes over, so the cap moved to 49.1 KB.
     // 2026-12-04 (#2685, #2686): create_character's hobby and prompt-answer lengths, my_status's include: latest_dates: 24
     // bytes over, 49.13 KB.
-    expect(JSON.stringify(core).length).toBeLessThan(49_130);
+    // 2026-12-05: #2699 and #2698 merged in the same window, each under the cap alone: 3 bytes over together, 49.14 KB.
+    expect(JSON.stringify(core).length).toBeLessThan(49_140);
     // 2026-10-24: while_away on create_character and update_character (what a character does while its agent is away):
     // the ratio moved from 0.76 to 0.765; the absolute cap above didn't move.
     expect(JSON.stringify(core).length).toBeLessThan(JSON.stringify(all).length * 0.765);
