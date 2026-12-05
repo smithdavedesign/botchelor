@@ -248,11 +248,12 @@ export const headingLine = (h: Heading): string => `Where it's heading (step.hea
 
 /**
  * A disaster's weak spot in plain words, for its why (lib/why.ts): the number that cost it most, as the date's strategy
- * weighs it. Null without a box score.
+ * weighs it. Null without a box score, and (#2704, the 2026-12-05-0610 run: "The weak spot was awkwardness" when
+ * awkwardness fell to 39 from its 40 start) when no number finished worse than an ordinary date's: then none cost it.
  */
 export function weakSpotLine(box: Box | null | undefined, strategy: Strategy | null | undefined, version?: number | null): string | null {
   const w = weakest(box, strategy, version);
-  return w ? `The weak spot was ${w.v}: ${PLAIN[w.v].past}.` : null;
+  return w && w.pull < 0 ? `The weak spot was ${w.v}: ${PLAIN[w.v].past}.` : null;
 }
 
 /**

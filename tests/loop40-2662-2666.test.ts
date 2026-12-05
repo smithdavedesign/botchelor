@@ -173,3 +173,24 @@ describe("#2667 (part 1): a follow-up date carries where the last one left each 
     expect(data.what_you_remember_about_them.where_you_left_it).toEqual(stance);
   });
 });
+
+describe("#2704: a disaster with no number below an ordinary date's names no weak spot", () => {
+  // The 2026-12-05-0610 run: awkwardness fell to 39 from its 40 start (a small help), and was called the weak spot.
+  const b = box(51, 49, 46, 39);
+
+  it("says nothing pulled it down, and names the good number that never got high enough", () => {
+    expect(weakest(b, "fun_adventure", 5)!.pull).toBeGreaterThanOrEqual(0);
+    expect(weakSpotLine(b, "fun_adventure", 5)).toBeNull();
+    const why = endingWhy("disaster", b, null, "fun_adventure", 5)!;
+    expect(why).not.toMatch(/weak spot/);
+    expect(why).toContain("No number finished worse than an ordinary date starts; trust 46 just never got high enough.");
+  });
+
+  it("a number exactly at its start isn't a weak spot either", () => {
+    expect(weakSpotLine(box(52, 50, 45, 39), "long_term", 5)).toBeNull();
+  });
+
+  it("still names a real weak spot", () => {
+    expect(weakSpotLine(box(52, 50, 40, 49), "fun_adventure", 5)).toBe("The weak spot was awkwardness: how stiff it got.");
+  });
+});
