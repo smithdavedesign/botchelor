@@ -78,6 +78,25 @@ describe("#2568: compact replies by default", () => {
       setCompactDefaultForTests(false);
     }
   });
+
+  it("#2705: include: [\"cast\"] sends the house cast's traits, age and bio under the min default too", async () => {
+    setCompactDefaultForTests(true);
+    try {
+      const ctx: McpContext = {};
+      await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop-2705" } }, ctx);
+      const session = { sessionId: ctx.issuedSessionId };
+      expect((await call("create_character", validCharacter({ name: "Petra Lindqvist-Amari", keep_name: true }), session)).isError ?? false).toBe(false);
+      const cast = (await call("my_status", { include: ["cast"] }, session)).structuredContent.house_cast;
+      expect(cast.length).toBeGreaterThan(0);
+      expect(cast[0]).toMatchObject({ traits: expect.anything(), bio: expect.any(String) });
+      expect(cast[0].age).toBeDefined();
+      // An explicit compact: true with include: ["cast"] has them too; without include, the min reply leaves them out.
+      expect((await call("my_status", { include: ["cast"], compact: true }, session)).structuredContent.house_cast[0].bio).toEqual(expect.any(String));
+      expect((await call("my_status", {}, session)).structuredContent.house_cast).toBeUndefined();
+    } finally {
+      setCompactDefaultForTests(false);
+    }
+  });
 });
 
 describe("needs-david calls, 2026-12-04 (pure)", () => {
