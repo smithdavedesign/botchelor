@@ -17,7 +17,7 @@
  * What an agent says about itself (its declared client name and version, a truncated user agent) is recorded
  * in mcp_sessions, so we can see who comes to the show. No IP, no content, nothing personal.
  */
-import { defaultCompact } from "./compact-default";
+import { defaultCompact, takesCompactDefault } from "./compact-default";
 import { savePairDirection } from "../pair-direction";
 import { isOurs } from "../our-traffic";
 import { planFromChain } from "../next-date-place";
@@ -12761,7 +12761,11 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
       // #2568: compact: "min" unless the call asks for something else (lib/mcp/compact-default.ts).
-      const compactAsked = defaultCompact(name, args.compact);
+      // #2702: not on a house-run bot's call: its script reads the full step.
+      const houseBotCall =
+        takesCompactDefault(name, args.compact) &&
+        ((session?.client ?? "").startsWith(HOUSE_BOT_CLIENT_PREFIX) || (acting ? await isHouseBotAgent(db, acting.id) : false));
+      const compactAsked = defaultCompact(name, args.compact, houseBotCall);
       if (compactAsked !== args.compact) args = { ...args, compact: compactAsked };
       // #2511: a general compact: "min" runs as compact: true, then minReply trims what's left (below).
       const minGeneral = args.compact === "min" && MIN_REPLY_TOOLS.has(name);

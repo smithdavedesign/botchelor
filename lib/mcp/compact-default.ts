@@ -13,7 +13,16 @@ export function setCompactDefaultForTests(on: boolean): void {
   compactByDefault = on;
 }
 
-/** The compact a call runs with: its own, or "min" by default on the tools above. */
-export function defaultCompact(tool: string, compact: unknown): unknown {
-  return compact === undefined && compactByDefault && COMPACT_DEFAULT_TOOLS.has(tool) ? "min" : compact;
+/** Whether a call with this compact takes the default (so whether it's worth asking who's calling). */
+export function takesCompactDefault(tool: string, compact: unknown): boolean {
+  return compact === undefined && compactByDefault && COMPACT_DEFAULT_TOOLS.has(tool);
+}
+
+/**
+ * The compact a call runs with: its own, or "min" by default on the tools above. #2702 (the 2026-12-05-0610 run: the crowd
+ * played 0 turns, and every house bot's first own-date line waited out the 3-minute hand-over): a house-run bot's
+ * script reads the full replies (get_own_date_step's step), so its calls keep them unless they ask for min.
+ */
+export function defaultCompact(tool: string, compact: unknown, houseBot = false): unknown {
+  return takesCompactDefault(tool, compact) && !houseBot ? "min" : compact;
 }

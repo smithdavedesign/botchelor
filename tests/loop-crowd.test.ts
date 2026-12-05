@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PROFILE_PROMPTS } from "@/lib/extras";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
+import { setCompactDefaultForTests } from "@/lib/mcp/compact-default";
 import { setModelForTests } from "@/lib/model";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
 import { setMatchChatEnabledForTests } from "@/lib/swipes";
@@ -167,7 +168,16 @@ describe("the loop arena's crowd", () => {
     const started = (await call("start_own_date", { character_id: mine, partner_id: odile.id }, v)).structuredContent.step;
     const line = { dialogue: "Hello. I nearly brought a map, which tells you everything.", action: "smiles", emotion: "nervous", interest_signal: 0.6 };
     await call("submit_own_date_step", { episode_id: started.episode_id, output: line }, v);
-    await crowdRound(agents);
+    // #2702: with compact: "min" the default, as it is live (#2568), the crowd still gets the step it plays from: a visitor's
+    // get_own_date_step is the min reply, a house bot's the full one.
+    setCompactDefaultForTests(true);
+    try {
+      expect((await call("get_own_date_step", { episode_id: started.episode_id }, v)).structuredContent.step).toBeUndefined();
+      const round = await crowdRound(agents);
+      expect(round.turns).toBe(1);
+    } finally {
+      setCompactDefaultForTests(false);
+    }
     const lines = (await t.db.query<{ n: number }>(`select jsonb_array_length(transcript)::int as n from episodes where id = $1`, [started.episode_id])).rows[0].n;
     expect(lines).toBe(2);
     expect(modelCalls).toBe(0);
