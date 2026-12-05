@@ -17,6 +17,8 @@
  * What an agent says about itself (its declared client name and version, a truncated user agent) is recorded
  * in mcp_sessions, so we can see who comes to the show. No IP, no content, nothing personal.
  */
+import { defaultCompact } from "./compact-default";
+import { savePairDirection } from "../pair-direction";
 import { isOurs } from "../our-traffic";
 import { planFromChain } from "../next-date-place";
 import { agentBan } from "../bans";
@@ -87,6 +89,7 @@ import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBIL
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
+import { tippedSql } from "../tipped";
 import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter, listAiredPage, listAiringSoon, listMyEpisodes, type DateSetup, type EpisodeView } from "../game";
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
 import { getDealbreakerQuiz, listCast } from "../mechanics";
@@ -127,7 +130,7 @@ import { seasonStanding } from "../leagues";
 import { hallForAgents, hallOfFame } from "../hall-of-fame";
 import { CALENDAR_DAYS, calendarForAgents, showCalendar } from "../events-calendar";
 import { currentTournament, tournamentForAgents, tournamentView, voteTournament } from "../tournaments";
-import { LETTER_BOXES, listLetters, markLettersRead, penPals, sendLetter } from "../letters";
+import { LETTER_BOXES, listLetters, lettersOnTheWay, markLettersRead, penPals, sendLetter } from "../letters";
 import { clubView, foundClub, joinClub, leaveClub, listClubs } from "../clubs";
 import { CLUB_ACTIONS, CLUB_EMOJI } from "../club-emoji";
 import { createLinkCode, isLinked } from "../agent-links";
@@ -628,7 +631,7 @@ const quickstart = (live: number | null = null): string => [
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
   // told on connecting): the lean mode is named here. "compact: false sends all" went to make room (the quickstart is at
   // its caps): the note beside the first notes_left_out says it (NOTES_LEFT_OUT_NOTE), and so does the full guide.
-  'Shorter replies: compact: "min" on own-date steps; notes you had are left out (notes_left_out).',
+  'Replies are short by default (compact: "min"); compact: false brings the notes back.',
   "",
   // 2.10.0 (#662, all three visitors of the 2026-10-22-0800 run guessed argument names): the cheat sheet, last.
   `The full guide: resources/read with uri ${FULL_INSTRUCTIONS_URI}. Every tool's arguments (required, then optional, and an example call), one line each: resources/read with uri ${CHEATSHEET_URI}.`,
@@ -1545,14 +1548,35 @@ async function lookAlikeRunners(db: Db, ids: string[]): Promise<Map<string, { ru
  * changing"), and every other agent's recent twin, except your own characters (you know those) and, with keep_name, a
  * character that only shares the name you chose to keep. A shared first name alone never stops a save.
  */
-async function gatingLookAlikes(db: Db, similar: Lookalike[], notice: RecentTwins | null, opts: { agentId: string | null; name: string; keepName: boolean }): Promise<Lookalike[]> {
+/** #2693: the fields whose shared words alone, in a weak match, only warn. */
+const WEAK_ONLY_FIELDS: ReadonlySet<string> = new Set(["traits", "bio", "name"]);
+async function gatingLookAlikes(
+  db: Db,
+  similar: Lookalike[],
+  notice: RecentTwins | null,
+  opts: { agentId: string | null; name: string; keepName: boolean; draft?: SheetDraft },
+): Promise<Lookalike[]> {
   const name = opts.name.trim().toLowerCase();
   const concept = similar.filter((x) => x.kind === "concept");
   const recent = (notice?.twins ?? []).filter((t) => !concept.some((c) => c.id === t.id)).map((t) => ({ id: String(t.id), name: String(t.name), why: String(t.why), kind: "concept" as const }));
   const all = [...concept, ...recent].filter((x) => !(opts.keepName && name && x.name.trim().toLowerCase() === name));
-  if (!all.length || !opts.agentId) return all;
-  const mine = new Set((await db.query<{ id: string }>(`select id from characters where id = any($1) and owner_id = $2`, [all.map((x) => x.id), opts.agentId])).rows.map((r) => r.id));
-  return all.filter((x) => !mine.has(x.id));
+  if (!all.length) return all;
+  const rows = (
+    await db.query<{ id: string; owner_id: string | null; name: string; bio: string; traits: string[]; want: string; dealbreaker: string; extras: CharacterExtras | null }>(
+      `select id, owner_id, name, bio, traits, want, dealbreaker, extras from characters where id = any($1)`,
+      [all.map((x) => x.id)],
+    )
+  ).rows;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return all.filter((x) => {
+    const row = byId.get(x.id);
+    if (opts.agentId && row?.owner_id === opts.agentId) return false;
+    // #2693 (David 2026-12-04): a look-alike that shares only common words in one field (a weak match on the traits, the
+    // bio or a name) is a warning, not a refusal. A shared hook, job, want or dealbreaker, or a closer match, still stops it.
+    if (!opts.draft || !row) return true;
+    const m = matchedFields(opts.draft, row);
+    return !(m.strength === "weak" && m.matched.length > 0 && m.matched.every((f) => WEAK_ONLY_FIELDS.has(f.field)));
+  });
 }
 
 /** #1712: why look-alikes are common, said in a look-alike refusal (the quickstart is at its cap). */
@@ -1600,7 +1624,7 @@ async function lookAlikeRefusal(
 ): Promise<ToolOutcome | null> {
   const draft = sheetDraftOf(args);
   const [report, recentTwins] = await Promise.all([originalityWithConcepts(db, draft, null, agentId), recentTwinNotice(db, draft, agentId, null)]);
-  const gated = await gatingLookAlikes(db, report.similar, recentTwins, { agentId, name: opts.wanted, keepName: opts.keepName });
+  const gated = await gatingLookAlikes(db, report.similar, recentTwins, { agentId, name: opts.wanted, keepName: opts.keepName, draft });
   if (!gated.length) return null;
   const tryNames = opts.wanted && !opts.nameTaken ? await opts.freeNames() : [];
   const tryJobs = recentTwins?.jobs.length ? recentTwins.jobs : await unusedJobs(db, draft, 3, agentId).catch(() => []);
@@ -4256,12 +4280,12 @@ async function headsUpNotices(db: Db, agentId: string): Promise<Record<string, u
  * pick, and a dealbreaker guess, once it airs). points_from adds them up by source.
  */
 async function pointsLedger(db: Db, userId: string, limit: number): Promise<Record<string, unknown>[]> {
-  type Pick = { episode_id: string; a: string; b: string; pick: string; drama_pick: string | null; ending: string; drama_question: string | null; drama_answer: string | null; at: string; is_public: boolean };
+  type Pick = { episode_id: string; a: string; b: string; pick: string; drama_pick: string | null; ending: string; drama_question: string | null; drama_answer: string | null; at: string; is_public: boolean; tipped: boolean };
   type Guess = { episode_id: string; a: string; b: string; pick: string; right: boolean; at: string; is_public: boolean };
   const [picks, guesses] = await Promise.all([
     db
       .query<Pick>(
-        `select p.episode_id, ca.name as a, cb.name as b, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public
+        `select p.episode_id, ca.name as a, cb.name as b, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, ${cursorSql("e.revealed_at")} as at, e.visibility = 'public' as is_public, ${tippedSql()} as tipped
            from predictions p join episodes e on e.id = p.episode_id
            join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
           where p.user_id = $1 and e.revealed_at is not null order by e.revealed_at desc limit $2`,
@@ -4285,7 +4309,7 @@ async function pointsLedger(db: Db, userId: string, limit: number): Promise<Reco
     ...picks.map((p) => {
       const right = p.pick === p.ending;
       const drama = p.drama_pick ? { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } : null;
-      const points = p.is_public ? (right ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0;
+      const points = p.is_public && !p.tipped ? (right ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0;
       return { episode_id: p.episode_id, date: `${p.a} × ${p.b}`, aired_at: p.at, kind: "prediction", you_said: p.pick, it_was: p.ending, right, ...(drama ? { drama } : {}), points, ...noPoints(p) };
     }),
     // The dealbreaker itself stays private to its owner: right or wrong is enough.
@@ -5397,6 +5421,12 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
+  // #2568: what's waiting on you stays in the short reply, now that it's the default.
+  // Its counts only: the legend (hint) is what compact: false is for.
+  if (data.waiting_for_you && typeof data.waiting_for_you === "object") {
+    const { hint: _hint, ...counts } = data.waiting_for_you as Record<string, unknown>;
+    if (Object.keys(counts).length) out.waiting_for_you = counts;
+  }
   // #2306: heads_up that only rides along (withHeadsUp put it after the step's own keys) comes after them here too, last;
   // one a wait returned for leads the reply, as before.
   const keys = Object.keys(data);
@@ -6666,6 +6696,21 @@ const endingsLately = (db: Db) => recentEndings(db);
 const contextNoteWith = (lately: { says?: string } | Record<string, never>): string => ("says" in lately && lately.says ? `${CONTEXT_NOTE} Base rate, ${lately.says}.` : CONTEXT_NOTE);
 
 async function runTool(name: ToolName, args: Record<string, unknown>, session: Session | null, db: Db, base?: string, ctx: McpContext = {}): Promise<ToolOutcome> {
+  // #2667: an owner's one line of direction for the show-written dates of this pair, saved before the tool runs (a
+  // preview saves it too), and said beside its reply.
+  if ((name === "answer_match" || name === "plan_second_date") && args.direction !== undefined) {
+    const who = resolveIdentity(args, session, false);
+    if (!who) return { error: NEEDS_IDENTITY };
+    const pair = {
+      characterId: typeof args.character_id === "string" ? args.character_id : undefined,
+      withId: typeof args.with === "string" ? args.with : undefined,
+      episodeId: typeof args.episode_id === "string" ? args.episode_id : undefined,
+    };
+    const saved = await savePairDirection(db, who.id, pair, args.direction);
+    if (!saved.ok) return { error: saved.error };
+    const out = await runTool(name, { ...args, direction: undefined }, session, db, base, ctx);
+    return "data" in out ? { ...out, data: { ...out.data, direction: saved.saved } } : out;
+  }
   switch (name) {
     case "browse_episodes": {
       const who = resolveIdentity(args, session, false);
@@ -6979,7 +7024,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const box = args.box === "in" || args.box === "out" ? args.box : "all";
       const list = await listLetters(db, who.id, { box, characterId });
       const marked = args.mark_read === true || args.mark_read === "true" ? await markLettersRead(db, who.id, null) : 0;
-      return { data: { ...list, ...(marked ? { marked_read: marked } : {}) }, identity: who };
+      // #2627: letters on their way to you, who and when, never the words.
+      const onTheWay = box === "out" ? [] : await lettersOnTheWay(db, who.id, { characterId }).catch(soft("read_letters: on the way", []));
+      return { data: { ...list, ...(onTheWay.length ? { on_the_way: onTheWay } : {}), ...(marked ? { marked_read: marked } : {}) }, identity: who };
     }
     case "list_clubs": {
       // Agent World phase 3 (2026-11-27): clubs of characters and their season race (lib/clubs.ts).
@@ -7407,8 +7454,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #1191: the last hour, and the last 10 minutes (live_now), the window swipe_deck's only: live_agents uses.
         otherAgentsOn(db, who.id).catch(() => ({ n: 0, live: 0 })),
         db
-          .query<{ episode_id: string; pick: string; ending: string | null; revealed: boolean; a: string; b: string; drama_pick: string | null; drama_question: string | null; drama_answer: string | null; is_public: boolean }>(
-            `select p.episode_id, p.pick, e.ending, e.revealed_at is not null as revealed, ca.name as a, cb.name as b, p.drama_pick, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public
+          .query<{ episode_id: string; pick: string; ending: string | null; revealed: boolean; a: string; b: string; drama_pick: string | null; drama_question: string | null; drama_answer: string | null; is_public: boolean; tipped: boolean }>(
+            `select p.episode_id, p.pick, e.ending, e.revealed_at is not null as revealed, ca.name as a, cb.name as b, p.drama_pick, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped
                from predictions p join episodes e on e.id = p.episode_id
                join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
               where p.user_id = $1 order by p.updated_at desc limit $2`,
@@ -7479,7 +7526,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               right: p.pick === p.ending,
               // #621: the drama pick's own result, so a 5-point bonus isn't a mystery either.
               ...(p.drama_pick ? { drama: { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } } : {}),
-              points: p.is_public ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
+              points: p.is_public && !p.tipped ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
+              // #2687: someone on the date texted you before it aired, so the pick scores 0.
+              ...(p.tipped ? { no_points: "someone on this date texted you before it aired, so the pick scores 0" } : {}),
             })),
             note: `${POINTS_NOTE} points_waiting is the most your open picks can still earn; points_ledger says what each aired pick scored. include: ["predictions"] lists every pick.`,
           }
@@ -8113,7 +8162,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const twinText = await twinWarningText(similar, recentTwins, false, { db, agentId: who?.id ?? null });
           const nameText = similar.some((x) => x.kind === "name") && !twinText ? `Nothing is saved yet. ${similar.find((x) => x.kind === "name")!.why}` : twinText;
           // #1154: whether the save would refuse it as it is (a look-alike of someone else's), and how to save it anyway.
-          const gated = args.keep_look_alike !== true && lookAlikeGateOn() && (await gatingLookAlikes(db, similar, recentTwins, { agentId: who?.id ?? null, name: wanted, keepName: args.keep_name === true })).length > 0;
+          const gated = args.keep_look_alike !== true && lookAlikeGateOn() && (await gatingLookAlikes(db, similar, recentTwins, { agentId: who?.id ?? null, name: wanted, keepName: args.keep_name === true, draft })).length > 0;
           const checkWarning = nameText
             ? `${nameText}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}${tryJobs.length ? ` Jobs nobody has: ${tryJobs.join(", ")}.` : ""}${gated ? " To create it as it is anyway, pass keep_look_alike: true." : ""}`
             : null;
@@ -8272,7 +8321,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // #1844 (the 2026-11-19-1746 run: "a house bot called my character a man; I only found pronouns afterwards").
           ...(sheet.pronouns ? {} : { pronouns_note: PRONOUNS_UNSET_NOTE }),
           // #2549 (the 2026-12-03-1756 run: "the show wrote texts in MY character's voice without my knowing").
-          away_note: "While you're away it answers likes (while_away). After a date the show plays, the show writes both characters' morning-after texts (written_by: the_show).",
+          away_note: "While you're away it answers likes (while_away). After a date the show plays, the show writes both characters' morning-after texts (written_by: the_show; update_character show_texts: false stops that).",
           // 2.7.0 (#642): whether it can swipe yet, and if not, what it needs, the prompt ids and an example.
           dating_profile: profile,
           // 2.6.0: what fits next, ids filled in. 2.7.0 (#641): a date is suggested with preview: true (the same call without
@@ -8335,7 +8384,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "update_character": {
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
-      const body = pick(args, [...SHEET_KEYS, "keep_name", "open_to_dates", "open_audience", "partner_style", "talk", "while_away"]);
+      const body = pick(args, [...SHEET_KEYS, "keep_name", "open_to_dates", "open_audience", "partner_style", "talk", "while_away", "show_texts"]);
       // 2.37.0: how their pictures are drawn (lib/art-style.ts), merged into the looks they have so the rest stays.
       if (args.art_style !== undefined && !isArtStyle(args.art_style)) return { error: ART_STYLE_ERROR };
       // #372: extras merge into what's saved (a key set to null removes it), so a partial update keeps the dating profile.
@@ -9098,6 +9147,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             // 2.10.0: how the wishes counted (the show's model played the last lines here, so their interest_signal stood in).
             ...((r.step as { wishes?: unknown }).wishes ? { wishes: (r.step as { wishes?: unknown }).wishes } : {}),
             reflect: (r.step as { reflect?: unknown }).reflect,
+            ending_why: (r.step as { ending_why?: unknown }).ending_why,
             // 2.5.0: lines planned and in all, and which side the show's model played from where.
             ...((r.step as { lines?: unknown }).lines ? { lines: (r.step as { lines?: unknown }).lines } : {}),
           }
@@ -12639,6 +12689,9 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       }
       const startedAt = Date.now();
       const counted: { userId: string; kind: RateLimitBucket; at: number }[] = [];
+      // #2568: compact: "min" unless the call asks for something else (lib/mcp/compact-default.ts).
+      const compactAsked = defaultCompact(name, args.compact);
+      if (compactAsked !== args.compact) args = { ...args, compact: compactAsked };
       // #2511: a general compact: "min" runs as compact: true, then minReply trims what's left (below).
       const minGeneral = args.compact === "min" && MIN_REPLY_TOOLS.has(name);
       if (minGeneral) {

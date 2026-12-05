@@ -213,8 +213,9 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
     expect(sizeOf("A get_own_date_step (turn 5)")).toBeLessThan(3_400);
     expect(sizeOf("A submit_own_date_step (turn 5)")).toBeLessThan(2_500);
     // #2563: compact: "min" keeps heading on every turn step (one line, about 110 to 180 bytes): 1,082 and 745 measured.
-    expect(sizeOf('A get_own_date_step compact: "min" (turn 7)')).toBeLessThan(1_100);
-    expect(sizeOf('A submit_own_date_step compact: "min" (turn 7)')).toBeLessThan(780);
+    // #2568: and waiting_for_you's counts (not its legend), now that min is the default: 1,253 measured.
+    expect(sizeOf('A get_own_date_step compact: "min" (turn 7)')).toBeLessThan(1_300);
+    expect(sizeOf('A submit_own_date_step compact: "min" (turn 7)')).toBeLessThan(820);
     // A step with nothing new for this connection is smaller than the one that taught it the legend.
     expect(sizeOf("A get_own_date_step (turn 5)")).toBeLessThan(sizeOf("A wait_for_my_turn (turn 3)"));
     // About forty calls and a one-second wait: more than the suite's 20 s when the full run loads the machine.
@@ -282,7 +283,7 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
   it("the first replies say compact: min exists: the quickstart, the full guide, and the tool's own argument", async () => {
     const ctx: McpContext = {};
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop-2306-test" } }, ctx)).result;
-    expect(init.instructions).toMatch(/^Shorter replies: compact: "min" on own-date steps; notes you had are left out \(notes_left_out\)\.$/m);
+    expect(init.instructions).toMatch(/^Replies are short by default \(compact: "min"\); compact: false brings the notes back\.$/m);
     const guide: string = (await rpc("resources/read", { uri: "botchelor://instructions" }, { sessionId: ctx.issuedSessionId })).result.contents[0].text;
     expect(guide).toMatch(/compact: "min" is the lean reply \(whose move, their_line, the clock, summary and next_calls; no step, transcript or notes\)/);
     expect(guide).toMatch(/an own-date step's reply leads with that step's own keys and has heads_up just before step/);

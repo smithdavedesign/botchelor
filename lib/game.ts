@@ -1,3 +1,4 @@
+import { tippedSql } from "./tipped";
 import type { WritingStyle } from "./narration";
 import { pgFlags, pgPublic, type PgField } from "./pg-public";
 import { endingWhy } from "./why";
@@ -621,6 +622,7 @@ type EpisodeRow = {
   b_creator_name: string | null;
   my_pick: Ending | null;
   my_drama_pick: DramaAnswer | null;
+  my_tipped: boolean;
   my_consent: boolean;
   blocked: boolean;
   /** Which date it is for the couple (lib/date-number.ts dateNumberSql), or null for a first date. */
@@ -655,7 +657,7 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        rep.n >= $2::int as hidden,
        cons.n as consents, need.n as needed,
        pa.name as a_creator_name, pb.name as b_creator_name,
-       p.pick as my_pick, p.drama_pick as my_drama_pick,
+       p.pick as my_pick, p.drama_pick as my_drama_pick, coalesce(${tippedSql()}, false) as my_tipped,
        exists (select 1 from identity_consents mc where mc.episode_id = e.id and mc.user_id = $1::text) as my_consent,
        exists (select 1 from blocks bl where bl.blocker_id = $1::text and bl.via_episode_id = e.id) as blocked,
        ${dateNumberSql("e")} as date_number,
@@ -769,7 +771,7 @@ function toView(row: EpisodeRow): EpisodeView {
     my_drama_pick: row.my_drama_pick,
     my_points:
       row.revealed && row.my_pick
-        ? predictionPoints({ pick: row.my_pick, drama_pick: row.my_drama_pick }, row)
+        ? predictionPoints({ pick: row.my_pick, drama_pick: row.my_drama_pick, tipped: row.my_tipped }, row)
         : null,
     confessionals_shared: row.confessionals_shared,
   };
@@ -1148,7 +1150,7 @@ export function predictionPointsSql(pickPoints: `$${number}`, dramaPoints: `$${n
   // #2543: a right upset (naming who leaves first) pays UPSET_DRAMA_MULTIPLIER times the drama pick (dramaPickPoints).
   // The multiplier is a code constant, checked to be a whole number, not a value from a caller.
   const times = Number.isInteger(UPSET_DRAMA_MULTIPLIER) ? UPSET_DRAMA_MULTIPLIER : 1;
-  return `(case when p.pick = e.ending then ${pickPoints}::int else 0 end
+  return `(case when ${tippedSql()} then 0 else 1 end) * (case when p.pick = e.ending then ${pickPoints}::int else 0 end
          + case when p.drama_pick = e.drama_answer
                 then ${dramaPoints}::int * (case when e.drama_question = 'leaves_first' and e.drama_answer in ('a', 'b') then ${times} else 1 end)
                 else 0 end)`;

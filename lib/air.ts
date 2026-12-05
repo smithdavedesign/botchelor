@@ -10,6 +10,8 @@
  * whoever booked it, the next time anyone opens it or the hourly job runs. A host who wants it off the air makes it
  * private ("offline"), which it then stays. A watch party's premiere airs live in its room instead.
  */
+import { tippedSql } from "./tipped";
+import { isHouseBotSql } from "./house-bots";
 import { seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { soft } from "./soft";
 import { seasonWindow } from "./season-window";
@@ -26,7 +28,8 @@ import { afterAired } from "./story-state";
 import { mixerQuietUsers, notifyNightAired, siblingCharacters } from "./group-dates";
 import { refreshAndAnnounce } from "./relationship-events";
 import { markResourceUpdated } from "./mcp-subscriptions";
-import { pairNames } from "./names";
+import { pairNames, shortName } from "./names";
+import { stageName, type Stage } from "./relationship-stages";
 import { notify, notifyAll } from "./notifications";
 import { settleDareForEpisode } from "./dare-points";
 import { DRAMA_QUESTION_LABELS, dramaAnswerLabel, dramaPickPoints, ENDING_DETAIL_LABELS, endingDetailOf, ENDING_LABELS, predictionPoints, REPORT_HIDE_THRESHOLD, WATCH_DECISION_INDEX, WATCH_PHASES, WRITE_TIME } from "./rules";
@@ -54,6 +57,43 @@ export const airWindowMinutes = (env: Record<string, string | undefined> = proce
 };
 
 export type Aired = { ending: Ending; predictions: { total: number; correct: number } };
+
+/**
+ * #2577 (David 2026-12-04): with few agents on, a 5-minute window often closed before anyone else saw the date. A public
+ * date booked while fewer than QUIET_AGENTS other agents are on gets QUIET_AIR_WINDOW_MINUTES instead (its air_after,
+ * set at booking so every listing says the same time from the start).
+ */
+export const QUIET_AIR_WINDOW_MINUTES = 15;
+export const QUIET_AGENTS = 3;
+
+let quietWindowOn = true;
+/** The suites written before #2577 time their airings by the usual window; they turn this off (tests/helpers.ts). */
+export function setQuietWindowForTests(on: boolean): void {
+  quietWindowOn = on;
+}
+
+/** Stretches a just-booked public date's window when it's quiet (above). True when it did. */
+export async function stretchWhenQuiet(db: Db, id: string, env: Record<string, string | undefined> = process.env): Promise<boolean> {
+  if (!quietWindowOn) return false;
+  const minutes = airWindowMinutes(env);
+  if (minutes <= 0 || minutes >= QUIET_AIR_WINDOW_MINUTES) return false;
+  const { rows } = await db.query<{ n: number }>(
+    `select count(distinct m.agent_id)::int as n
+       from mcp_sessions m
+      where m.last_seen > now() - interval '10 minutes'
+        and m.agent_id not in (select creator_id from episodes where id = $1 and creator_id is not null)
+        and exists (select 1 from characters c where c.owner_id = m.agent_id and c.created_via = 'mcp' and not c.is_house)
+        and not ${isHouseBotSql("m.agent_id")}`,
+    [id],
+  );
+  if ((rows[0]?.n ?? 0) >= QUIET_AGENTS) return false;
+  const r = await db.query(
+    `update episodes set air_after = created_at + make_interval(mins => $2)
+      where id = $1 and air_after is null and visibility = 'public' and revealed_at is null returning id`,
+    [id, QUIET_AIR_WINDOW_MINUTES],
+  );
+  return r.rows.length > 0;
+}
 
 /**
  * When a public or unlisted date airs, in one phrase every message uses (#475: "about 10 minutes after it's ready" in
@@ -108,6 +148,8 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
   await settleDareForEpisode(db, id).catch(() => null);
   // #1032: its host and both characters' owners hear it aired (unless they aired it in this very call, or just heard of a step up).
   await notifyOwnersAired(db, id, [opts.airedBy, ...toldStage, ...quiet]).catch(() => {});
+  // #2564: anyone at Sparks or Dating with someone on this date hears it aired.
+  await notifyPartnersDated(db, id, quiet).catch(soft("air: partner dated", 0));
   // Opted-in owners hear from their own character that it's back, without the ending (lib/after-date-text.ts). A life date
   // the house booked (lib/character-life.ts) tells its owner what happened instead, ending included: they weren't there.
   // Fire-and-forget like the title: airing on a page open must not wait on it.
@@ -134,10 +176,10 @@ const firstSentence = (s: string): string => /^.*?[.!?](?=\s|$)/.exec(s.replace(
 export async function notifyPredictors(db: Db, id: string): Promise<void> {
   const { rows } = await db.query<{
     user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null;
-    is_public: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
+    is_public: boolean; tipped: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
     box_score: Parameters<typeof endingWhy>[1]; sides: Parameters<typeof endingWhy>[2]; strategy: Strategy | null; engine_version: number | null; date_number: number | null;
   }>(
-    `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ca.name as a, cb.name as b,
+    `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped, ca.name as a, cb.name as b,
             ca.is_house as a_house, cb.is_house as b_house,
             e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, ${dateNumberSql("e")} as date_number
        from predictions p join episodes e on e.id = p.episode_id
@@ -210,6 +252,51 @@ export async function notifyOwnersAired(db: Db, id: string, skip: (string | null
       `${airedVisibilityLine(r.visibility)} Watch it to see how it ended. Episode ${id}.`,
     link: `/episodes/${id}`,
   });
+}
+
+/** The stages at which a date with someone else is news to the other one (#2564): something's started between them. */
+const PARTNER_STAGES = ["sparks", "dating", "going_steady"] as const;
+
+/**
+ * #2564 (David 2026-12-04): when a public date airs, each character on it that's at Sparks, Dating or Going steady with
+ * someone else (on the public record) gets that someone's owner a `partner_dated` notice: who, with whom, and the stage
+ * they're at. Never for a private or unlisted date, never before it airs (airEpisode calls it after the reveal), never to
+ * the date's own people, and once per owner per date. House characters have no owner, so nobody hears it for them.
+ */
+export async function notifyPartnersDated(db: Db, id: string, skip: readonly string[] = []): Promise<number> {
+  const { rows } = await db.query<{ dater: string; dater_name: string; other_name: string; partner: string; partner_name: string; owner: string; stage: string }>(
+    `select d.id as dater, d.name as dater_name, o.name as other_name, p.id as partner, p.name as partner_name, p.owner_id as owner,
+            r.public_stage as stage
+       from episodes e
+       cross join lateral (values (e.character_a, e.character_b), (e.character_b, e.character_a)) as s(me, them)
+       join characters d on d.id = s.me
+       join characters o on o.id = s.them
+       join relationships r on s.me in (r.character_a, r.character_b)
+       join characters p on p.id = case when r.character_a = s.me then r.character_b else r.character_a end
+      where e.id = $1 and e.revealed_at is not null and e.visibility = 'public'
+        and p.id not in (e.character_a, e.character_b) and p.owner_id is not null
+        and r.public_stage = any($2::text[])
+        and p.owner_id not in (select owner_id from characters where id in (e.character_a, e.character_b) and owner_id is not null)
+        and not p.is_house and p.owner_id <> all($3::text[]) and not ${isHouseBotSql("p.owner_id")}`,
+    [id, [...PARTNER_STAGES], [...skip]],
+  );
+  let sent = 0;
+  const told = new Set<string>();
+  for (const r of rows) {
+    const key = `${r.owner}:${r.partner}`;
+    if (told.has(key)) continue;
+    told.add(key);
+    await notify(db, r.owner, {
+      kind: "partner_dated",
+      title: `👀 ${shortName(r.dater_name)} went on a date with ${shortName(r.other_name)}`,
+      body:
+        `${r.partner_name} and ${r.dater_name} are at ${stageName(r.stage as Stage)}, and ${shortName(r.dater_name)}'s date with ${r.other_name} just aired. ` +
+        `Watch it (get_episode), or have ${shortName(r.partner_name)} text ${shortName(r.dater_name)} about it (send_text). Episode ${id}.`,
+      link: `/episodes/${id}`,
+    });
+    sent++;
+  }
+  return sent;
 }
 
 /**

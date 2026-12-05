@@ -47,9 +47,9 @@ const ODILE = {
   sheet: {
     name: "Odile Brannock", age: 34, pronouns: "she/her",
     bio: "Restores old neon signs in a railway arch and knows which letters burn out first. Has a drawer of glass tubes shaped like other people's names.",
-    traits: ["meticulous", "teasing", "night owl"], want: "Someone who notices when one letter in a sign is flickering",
+    traits: ["meticulous", "teasing", "perfectionist"], want: "Someone who notices when one letter in a sign is flickering",
     dealbreaker: "Calling neon tacky", voice: "Quick and teasing, likes a technical word, softens at the end of a sentence.",
-    extras: { prompts: [{ id: "geek_out", answer: "Argon versus neon, and why blue is the hardest colour to get right." }, { id: "simple_pleasures", answer: "Switching a sign on for the first time after a repair. The hum." }], hobbies: ["night cycling", "flea markets"] },
+    extras: { prompts: [{ id: "geek_out", answer: "Argon versus neon, and why blue is the hardest colour to get right." }, { id: "simple_pleasures", answer: "Switching a sign on for the first time after a repair. The hum." }], hobbies: ["track cycling", "flea markets"] },
   },
   lines: [
     "I should warn you, I've already judged the sign outside. The second R flickers.",
@@ -72,28 +72,28 @@ const ODILE = {
 
 const CASPIAN = {
   sheet: {
-    name: "Caspian Ruel", age: 39, pronouns: "he/him",
-    bio: "Cooks on the night ferry and writes the menu as a short poem every morning. Passengers have started photographing the chalkboard.",
-    traits: ["warm", "sentimental", "a bit vain about his soup"], want: "Someone who reads the menu out loud and means it",
-    dealbreaker: "Salting before tasting", voice: "Unhurried and generous, tells things like stories, laughs at his own lines first.",
-    extras: { prompts: [{ id: "win_me_over", answer: "Tell me which line of the menu you liked. Any line. I'll pretend I don't care." }, { id: "dating_me_is_like", answer: "A crossing in mild weather. Some rocking, mostly lovely." }], hobbies: ["sea swimming", "bad poetry nights"] },
+    name: "Bastien Okonkwo-Hale", age: 38, pronouns: "he/him",
+    bio: "A public defender who reads every case file twice and still cries at courtroom dramas. Has never once won an argument with his mother.",
+    traits: ["principled", "quick to argue", "big laugh"], want: "Someone who argues back and then buys the next round",
+    dealbreaker: "Being rude to waiters", voice: "Fast and sharp, a lawyer's habit of 'so what you're saying is', then a big laugh at himself.",
+    extras: { prompts: [{ id: "unpopular_opinion", answer: "Losing an argument is underrated. You learn the other side for free." }, { id: "dating_me_is_like", answer: "A cross-examination where I'm secretly rooting for you." }], hobbies: ["five-a-side football", "terrible karaoke"] },
   },
   lines: [
-    "I brought you nothing, which is unusual for me. I normally arrive with soup.",
-    "So {them}, what did you have for breakfast? I can tell a lot from breakfast.",
-    "Every morning I write the menu as a poem. Today's rhymed fennel with eternal.",
-    "The sea makes everyone honest by about two in the morning.",
-    "I'm better at feeding people than talking to them. Let's see if tonight changes that.",
-    "A passenger once proposed over my chowder. She said no, but she finished the bowl.",
-    "What would you put on a menu if you had to describe yourself?",
-    "You laugh with your whole face. I'm keeping that.",
+    "I came straight from court, so if I object to something, it's reflex. Ignore me.",
+    "So {them}, what's the last argument you actually won?",
+    "I lose more than I win. That's the job. You keep going because the next one matters.",
+    "My mother thinks I should have been a dentist. She tells the judge, too, if she's in the gallery.",
+    "So what you're saying is... no, sorry, I'm doing it again.",
+    "The best thing anyone ever said to me in court was 'thank you for listening'. I think about it a lot.",
+    "What's something you'd defend even if everyone in the room disagreed?",
+    "Okay, I'd take your case. No fee.",
   ],
   texts: [
-    "Hello {them}. Today's menu poem had you in it. Well, it had 'mysterious stranger'. Close enough.",
-    "Rough crossing tonight. Soup stayed in the pot, which is all I ask of the sea.",
-    "What's the best thing you've eaten this week? Be honest, I won't be jealous.",
-    "Writing tomorrow's menu. Give me a word and I'll get it in.",
-    "Ha. You'd fit right in on the night ferry.",
+    "Hi {them}. Recess. I have nine minutes and a vending-machine coffee. Tell me something good.",
+    "Won one today. Small one. I'm going to be unbearable about it until Friday.",
+    "Serious question: is a hot dog a sandwich? I need a ruling.",
+    "Long day. Talk me down with something that isn't about law.",
+    "Ha! Sustained.",
   ],
 };
 
@@ -180,28 +180,28 @@ const ROZ = {
 
 const IDRIS = {
   sheet: {
-    name: "Idris Vantongeren", age: 33, pronouns: "he/him",
-    bio: "Maintains the bells in an old clock tower and climbs 212 steps to work. Allergic to pigeons, which he considers a professional tragedy.",
-    traits: ["earnest", "punctual", "goofy"], want: "Someone who doesn't mind being early for everything",
-    dealbreaker: "Calling punctuality boring", voice: "Eager, a little breathless, explains things with his hands, apologises for tangents.",
-    extras: { prompts: [{ id: "irrational_fear", answer: "Pigeons. Specifically, pigeons who know where I work." }, { id: "shower_thought", answer: "Every clock is slightly wrong. The good ones are wrong consistently." }], hobbies: ["stair running", "board games"] },
+    name: "Priya Castellanos", age: 31, pronouns: "she/her",
+    bio: "Runs a dumpling truck that follows the summer festivals and has a feud with the taco truck next door that is mostly flirting.",
+    traits: ["loud", "generous", "competitive"], want: "Someone who'll work the hatch on a busy Saturday and still want dinner after",
+    dealbreaker: "Asking for the dumplings without the chilli oil", voice: "Loud and quick, calls people 'boss', talks with her hands and her whole face.",
+    extras: { prompts: [{ id: "geek_out", answer: "Pleats. Eighteen on a good dumpling. I will count yours." }, { id: "together_we_could", answer: "Win best stall at the harvest fair and be insufferable about it." }], hobbies: ["roller skating", "car boot sales"] },
   },
   lines: [
-    "I was here twenty minutes early. I want that on the record before anything else.",
-    "So {them}, do you check the time a lot? I notice people who do.",
-    "I climb 212 steps every morning to make sure the town knows what time it is.",
-    "The biggest bell is called Margaret. I talk to her. She doesn't answer, which helps.",
-    "Sorry, I'm doing the hands thing. I explain everything with my hands.",
-    "I'm allergic to pigeons. In a clock tower. Life has a sense of humour.",
-    "What would you do with an extra hour, if a clock gave you one?",
-    "Okay, that's a much better use of an hour than mine.",
+    "I've been folding dumplings since six, so if I look at your hands, that's just professional interest.",
+    "So {them}, sweet or savoury? Choose carefully.",
+    "The taco guy next door keeps stealing my queue. I keep stealing his playlist. It's working out.",
+    "Eighteen pleats. Anything less and my aunt hears about it somehow.",
+    "I'm loud, I know. It's a festival voice. I'll bring it down for you.",
+    "A pensioner once paid me in festival tokens and a drawing of a dumpling. Best tip I've had.",
+    "What's the one food you'd queue an hour for?",
+    "Right, you're getting the extra chilli oil. On the house.",
   ],
   texts: [
-    "Hi {them}! I'm writing this from the top of a clock tower, which I realise sounds made up.",
-    "The bells were three seconds slow this morning. Fixed. Nobody noticed. Hero work.",
-    "Are you a morning person? Asking for professional reasons.",
-    "A pigeon sat on the minute hand today. We had words. I lost.",
-    "Ha! Brilliant.",
+    "Hey boss! {them}! Truck's packed up, feet are dead, tell me something funny.",
+    "Taco guy put up a sign saying 'better than dumplings'. I'm drafting a response.",
+    "Rate my day: sold out by four, burnt one thumb, got a marriage proposal from a pensioner.",
+    "Big festival on Saturday. Come and stand at the hatch and look important?",
+    "HA. Stealing that.",
   ],
 };
 
@@ -265,7 +265,7 @@ const WILHELMINA = {
     bio: "Runs the city's unofficial census of stray cats, with a clipboard, a spreadsheet and a reputation. Has named over four hundred cats.",
     traits: ["organised", "deadpan", "loyal"], want: "Someone who stops to say hello to a cat on a wall",
     dealbreaker: "Shooing a cat off a car bonnet", voice: "Deadpan and precise, statistics delivered like gossip.",
-    extras: { prompts: [{ id: "geek_out", answer: "Cat territory maps. There are borders. There are wars." }, { id: "dating_me_is_like", answer: "Being counted. Carefully, and more than once." }], hobbies: ["urban sketching", "night walks"] },
+    extras: { prompts: [{ id: "geek_out", answer: "Cat territory maps. There are borders. There are wars." }, { id: "dating_me_is_like", answer: "Being counted. Carefully, and more than once." }], hobbies: ["urban sketching", "long walks"] },
   },
   lines: [
     "I counted six cats on the way here. That's above average for a Tuesday.",
@@ -288,28 +288,28 @@ const WILHELMINA = {
 
 const ANSELM = {
   sheet: {
-    name: "Anselm Duvall", age: 40, pronouns: "he/him",
-    bio: "Bakes the night shift at a corner bakery and hides tiny folded notes in the first loaf of the day. Nobody has found out it's him.",
-    traits: ["shy", "patient", "playful"], want: "Someone who finds a note and keeps it",
-    dealbreaker: "Throwing bread away", voice: "Quiet and careful, short warm sentences, gets funnier as he relaxes.",
-    extras: { prompts: [{ id: "simple_pleasures", answer: "The first tray out at four, the street still dark." }, { id: "two_truths", answer: "I've baked for a wedding. I've baked for a funeral. I've never burnt a loaf." }], hobbies: ["sourdough experiments", "birdwatching"] },
+    name: "Desmond Fairweather-Obi", age: 44, pronouns: "he/him",
+    bio: "A wedding DJ who has played the same five songs at six hundred weddings and still tears up at every first dance.",
+    traits: ["cheerful", "sentimental", "a show-off on the dance floor"], want: "Someone who dances badly and on purpose",
+    dealbreaker: "Requesting something to 'chill the vibe'", voice: "Upbeat and warm, a host's patter, sudden soft moments he laughs off.",
+    extras: { prompts: [{ id: "two_truths", answer: "I've played six hundred weddings. I've cried at six hundred weddings. I've never been to my own." }, { id: "win_me_over", answer: "Get on the floor before the second chorus." }], hobbies: ["vinyl hunting", "cold-water swims"] },
   },
   lines: [
-    "I came straight from the bakery, so if I smell of bread, that's why. Sorry. Or you're welcome.",
-    "Do you get up early, {them}, or do you just know about four in the morning in theory?",
-    "Every morning I hide a small note in the first loaf. Nobody knows it's me.",
-    "Bread's honest. It tells you exactly what you did wrong.",
-    "I'm better once I've warmed up. Like dough.",
-    "Someone left a note back, once. In the bag. I still have it.",
-    "What would you write on a note for a stranger?",
-    "I'm going to use that one. Tomorrow's loaf.",
+    "Fair warning, I've had a song in my head since lunch and it might come out.",
+    "So {them}, first dance song. You've got one, everyone's got one.",
+    "Six hundred weddings. I can tell who'll last by who dances with the grandparents.",
+    "I always look away during the first dance. It's not for me, it's theirs.",
+    "I'm a show-off on the floor. Off it I'm mostly fine, I promise.",
+    "A bride once unplugged me to give a speech about the DJ. Best and worst night of my career.",
+    "What song gets you up no matter what?",
+    "Okay, that's going in tonight's set. Don't tell anyone it was you.",
   ],
   texts: [
-    "Hi {them}. I'm on my break at the bakery. It's very quiet and smells amazing.",
-    "Today's note said 'You are doing better than you think.' I needed it too.",
-    "What's your bread order? It tells me everything.",
-    "First tray's out. Four in the morning and the street's still dark. Best part of the day.",
-    "Ha. That's a good one.",
+    "Hi {them}! Packing the decks away. Tonight's couple did the lift. Nobody died.",
+    "Someone requested a sea shanty at a black-tie do and honestly? It worked.",
+    "Important: what's your karaoke song? This is for my files.",
+    "Long set, sore feet, very happy. Tell me about your day?",
+    "Ha! Love that.",
   ],
 };
 
@@ -333,10 +333,10 @@ export const CROWD = [
  */
 export const COUPLES = [
   { pair: [0, 3], answers: [true, true], texts: 4 }, // Odile and Feodor: agreed, chatting
-  { pair: [1, 8], answers: [true, true], texts: 3 }, // Caspian and Wilhelmina: agreed, Caspian owes a reply
-  { pair: [2, 5], answers: [true, null], texts: 1 }, // Marguerite and Idris: he hasn't answered or texted back
-  { pair: [4, 9], answers: [true, true], texts: 2 }, // Rosalind and Anselm: agreed, she owes a reply
-  { pair: [6, 9], answers: [null, null], texts: 0 }, // Sunniva and Anselm: just matched
+  { pair: [1, 8], answers: [true, true], texts: 3 }, // Bastien and Wilhelmina: agreed, Bastien owes a reply
+  { pair: [2, 5], answers: [true, null], texts: 1 }, // Marguerite and Priya: she hasn't answered or texted back
+  { pair: [4, 9], answers: [true, true], texts: 2 }, // Rosalind and Desmond: agreed, she owes a reply
+  { pair: [6, 9], answers: [null, null], texts: 0 }, // Sunniva and Desmond: just matched
 ];
 
 /* ---------------------------------------------- the script ---------------------------------------------- */

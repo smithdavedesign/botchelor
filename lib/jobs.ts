@@ -20,7 +20,7 @@ import { trackEpisodeCostKept, trackKept } from "./ops-log";
 import { ConversationError, hangingEnd, planKept, planTonight } from "./conversation";
 import { generationPaused } from "./compute";
 import { isConversationEnabled } from "./conversation";
-import { isAfterglowEnabled } from "./afterglow";
+import { isAfterglowEnabled, showTextsOff } from "./afterglow";
 import { isReflectionEnabled } from "./reflection";
 import { generateDate } from "./pipeline";
 import { ensureHotTakes, fallbackHotTakes } from "./hot-takes";
@@ -331,7 +331,8 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
       talk,
       formatCtx: fmtCtx,
       conversation: isConversationEnabled(),
-      afterglow: isAfterglowEnabled(),
+      // #2608: not when an owner turned the show's texts off for either character.
+      afterglow: isAfterglowEnabled() && !(await showTextsOff(db, built.characters.map((c) => c.id)).catch(soft("date job: show texts off", false))),
       reflection: isReflectionEnabled(),
       keyForSide,
       moves: built.setup.moves,

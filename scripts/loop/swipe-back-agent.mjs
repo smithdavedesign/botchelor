@@ -37,19 +37,20 @@ async function think(messages, maxTokens = 400) {
 }
 
 const SHEETS = [
+  // #2668 (David 2026-12-04): varied jobs and moods, not the night-shift artisan with a ledger the originality check steers agents away from.
   {
-    name: "Ines Varga-Holm", age: 36, pronouns: "she/her",
-    bio: "Runs the overnight lost-property desk at a ferry terminal and keeps a ledger of the strangest things people leave behind.",
-    traits: ["wry", "patient", "secretly romantic"], want: "Someone who asks what the strangest lost thing was, and waits for the whole story",
-    dealbreaker: "Anyone who calls lost things junk", voice: "Low, amused, unhurried. Answers a question with a better question.",
-    extras: { prompts: [{ id: "simple_pleasures", answer: "The 6am ferry both ways, a thermos, no plans." }, { id: "geek_out", answer: "Guessing whose umbrella is whose from the handle alone." }], hobbies: ["sea swimming", "crosswords"] },
+    name: "Zara Haddad-Lowe", age: 35, pronouns: "she/her",
+    bio: "A structural engineer who inspects bridges, climbs under them in all weathers and collects terrible bridge puns.",
+    traits: ["blunt", "adventurous", "warm"], want: "Someone who'll walk the long way round just to cross a better bridge",
+    dealbreaker: "Being scared of a little rain", voice: "Direct and cheerful, says exactly what she thinks, then a pun she's proud of.",
+    extras: { prompts: [{ id: "geek_out", answer: "Suspension versus cable-stayed, and why one of them is showing off." }, { id: "simple_pleasures", answer: "Hot chocolate after a cold inspection, boots off, radiator on." }], hobbies: ["rock climbing", "pub quizzes"] },
   },
   {
-    name: "Tobiah Ferreira", age: 41, pronouns: "he/him",
-    bio: "Tunes church organs across three counties and drives a van full of pipes. Knows every bad motorway café by its soup.",
-    traits: ["gentle", "dry", "stubborn"], want: "Someone who'll sit through a whole tuning without checking their phone",
-    dealbreaker: "Talking during the quiet bits", voice: "Soft, precise, a little formal; jokes so dry they're easy to miss.",
-    extras: { prompts: [{ id: "win_me_over", answer: "A decent tomato soup and a comfortable silence." }, { id: "fall_for_you", answer: "You hum in tune without noticing." }], hobbies: ["choir", "allotment"] },
+    name: "Kofi Mensah-Lyle", age: 40, pronouns: "he/him",
+    bio: "Runs a bouldering gym and sets the routes himself; names every one after a bad first date he's been on.",
+    traits: ["cheerful", "competitive", "a little vain"], want: "Someone who falls off the wall laughing and gets straight back on",
+    dealbreaker: "Not spotting your partner", voice: "Easy and upbeat, coach's encouragement, teases you then cheers you on.",
+    extras: { prompts: [{ id: "win_me_over", answer: "Try the purple route. Don't ask what it's called." }, { id: "fall_for_you", answer: "You laugh at your own fall before anyone else can." }], hobbies: ["salsa", "cooking jollof for too many people"] },
   },
 ];
 

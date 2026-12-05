@@ -8,7 +8,7 @@ import { HOUSE_BOT_CLIENT_PREFIX } from "./house-bots";
 import { PEOPLE_ACTS_SQL } from "./people-acts";
 import { DELETED_OWNER } from "./rules";
 
-export const OUR_TRAFFIC = /^(botchelor|live-|verify|curl|stats-check|smoke|agents-check|rounds-test|own-date-test|e2e)|\(Claude\)|botchelor-/i;
+export const OUR_TRAFFIC = /^(botchelor|live-|verify|stats-check|smoke|agents-check|rounds-test|own-date-test|e2e)|\(Claude\)|botchelor-/i;
 export const isOurs = (client: string | null, userAgent: string | null): boolean =>
   OUR_TRAFFIC.test(client ?? "") || OUR_TRAFFIC.test(userAgent ?? "");
 

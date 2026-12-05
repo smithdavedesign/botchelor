@@ -2761,6 +2761,16 @@ create table if not exists owner_activity (
 -- prev_seen: their visit before this one, kept when they come back after RETURN_GAP_HOURS (lib/show-since.ts).
 alter table owner_activity add column if not exists prev_seen timestamptz;
 alter table characters add column if not exists while_away text check (while_away in ('adopt', 'answer', 'nothing'));
+-- #2608 (David 2026-12-04): false stops the show writing this character's morning-after texts (lib/afterglow.ts showTextsOff).
+alter table characters add column if not exists show_texts boolean;
+-- #2667: an owner's one line of direction for how the show plays their character with one partner (lib/pair-direction.ts).
+create table if not exists pair_directions (
+  character_id text not null references characters (id) on delete cascade,
+  with_id text not null references characters (id) on delete cascade,
+  direction text not null,
+  updated_at timestamptz not null default now(),
+  primary key (character_id, with_id)
+);
 alter table characters add column if not exists adopted_at timestamptz;
 create index if not exists characters_adopted_idx on characters (owner_id) where adopted_at is not null;
 alter table swipes add column if not exists auto boolean not null default false;

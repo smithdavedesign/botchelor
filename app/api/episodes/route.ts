@@ -1,3 +1,5 @@
+import { stretchWhenQuiet } from "@/lib/air";
+import { soft } from "@/lib/soft";
 import { pairNames, shortName } from "@/lib/names";
 import { ownDateInProgress, ownDateInProgressMessage } from "@/lib/own-date";
 import { after } from "next/server";
@@ -683,6 +685,8 @@ async function writeAndSave(
     );
   }
   saveState.saved = true;
+  // #2577: with few other agents on, a public date's window stretches so someone can predict it.
+  await stretchWhenQuiet(db, episodeId).catch(soft("booking: stretch when quiet", false));
   // A double date's table is booked: the night carries each side's episode (lib/group-dates.ts).
   if (group) await markNightBooked(db, group, episodeId).catch(() => {});
   // North-star: a web-made × MCP-made pair's date, once per pair (best effort; never breaks a booking).

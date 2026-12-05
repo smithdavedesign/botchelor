@@ -112,6 +112,12 @@ const NOT_A_SCHOOL_YEAR =
   "album|albums|record|records|effort|single|ep|novel|book|books|film|films|movie|movies|season|seasons|campaign|tour|slump|outing|release|show|series|collection|senator|senators|congressman|congresswoman|congressmen|representative|representatives|lawmaker|lawmakers|legislator|legislators|mp|mps|councillor|councilor|council member|term|cohort at work|hire|hires|employee|employees|analyst|analysts|associate|associates";
 /** "Teaches juniors at Lincoln High", "coaches the freshmen": a grown-up's pupils, not their own school year. */
 const TEACHES = "(?<!(?:teach|teaches|teaching|taught|coach|coaches|coaching|coached|tutor|tutors|tutoring|tutored|mentor|mentors|mentoring|mentored|counsel|counsels|counseling|counselling|advise|advises|advising|grade|grades|grading|chaperone|chaperones|chaperoning|chaperoned) (?:the |her |his |their |our |my |a few |some |all the )?)";
+/** Units a number counts in a sentence, so a later bare number reads as more of the same (#2602). */
+const COUNTED_UNITS = "minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|months?|feet|foot|inches|miles|percent|dollars|pounds|points|steps|blocks|stops";
+/** #2602: a lookbehind for a number and unit earlier in the sentence, which a later "I'm only six" continues. */
+const UNIT_COUNTED_BEFORE = `(?<! (?:\\d+|${UNDER_18_WORDS}|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred) (?:${COUNTED_UNITS})(?: [a-z0-9]+){0,8})`;
+/** #2602: the allowance is only for the speaker ("I'm only six"): "she is only nine" stays refused whatever came before. */
+const UNIT_GUARD = `(?:(?= (?:she|he|shes|hes|they|theyre|we|you|youre)\\b)|${UNIT_COUNTED_BEFORE})`;
 const MINOR_AGE_PATTERNS = [
   // The same in words (2026-11-28: "a sixteen year old runaway", "the body of a twelve-year-old" passed a sheet).
   new RegExp(` ${UNDER_18_WORDS} ?(?:years?|yrs?) old ${A_THINGS_AGE}`),
@@ -124,7 +130,9 @@ const MINOR_AGE_PATTERNS = [
   / (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\d+(?:st|nd|rd|th)) grader /,
   // 2026-11-28 (the simulation rerun): "tells everyone she is sixteen" passed, and so did romance at a minor age in a
   // backstory ("first kiss at fifteen", "dated him when she was 15"). A childhood memory without romance still passes.
-  new RegExp(` (?:i am|im|i m|she is|shes|she s|he is|hes|he s|they are|theyre|they re) (?:(?:only|just|still|barely) )?${UNDER_18_WORDS} (?!(?:minutes?|hours?|days?|weeks?|months?|times|feet|foot|inches|percent|dollars|pounds|miles|of|out|and a half|o clock)\\b)`),
+  // #2602 (David 2026-12-04): not when the sentence already counted a unit with a number ("You're four minutes early, which
+  // means I'm only six"): the six is minutes too. A bare "I'm only six" stays refused.
+  new RegExp(`${UNIT_GUARD} (?:i am|im|i m|she is|shes|she s|he is|hes|he s|they are|theyre|they re) (?:(?:only|just|still|barely) )?${UNDER_18_WORDS} (?!(?:minutes?|hours?|days?|weeks?|months?|times|feet|foot|inches|percent|dollars|pounds|miles|of|out|and a half|o clock)\\b)`),
   new RegExp(` (?:first kiss|kissed|kissing|kiss|dated|dating|date|boyfriend|girlfriend|lover|lost (?:her|his|my|their) virginity|virginity|made out|hooked up|slept with|crush|sex|sexual|in love)(?: [a-z0-9]+){0,6} (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS}) ${NOT_AN_AGE_AFTER}`),
   new RegExp(` (?:at|when (?:she|he|i|they|we) (?:was|were)) (?:age |only |just )?(?:${UNDER_18}|${UNDER_18_WORDS})(?: [a-z0-9]+){0,6} (?:first kiss|kissed|dated|boyfriend|girlfriend|lover|virginity|made out|hooked up|slept with|had sex|crush on|fell in love) `),
   // A school year at a school ("a junior at Westfield High School", "senior year of high school"). Not an adult's:
@@ -408,6 +416,20 @@ export function checkShowText(fields: Record<string, string | readonly string[] 
   return { ok: true };
 }
 
+/**
+ * #2637 (David 2026-12-04): the words that tripped the show's check, so a refusal can quote them and a writer fixes the
+ * line in one try ("the words \"i m only six\""). The same patterns checkShowText runs, as the folded words they matched.
+ */
+export function trippedWords(text: string): string | null {
+  const plain = spaced(fold(text));
+  return (
+    classifyMatch(text)?.phrase ??
+    firstMatch([...CHILDHOOD_AGE_PATTERNS, ...SHOW_AGE_PATTERNS, ...PERSON_OF_AGE_PATTERNS], [plain]) ??
+    firstTerm(SHOW_UNDRESS_TERMS, [plain]) ??
+    firstMatch([...SHOW_UNDRESS_PATTERNS, ...INNUENDO_PATTERNS], [plain])
+  );
+}
+
 // Step in (lib/step-in.ts): a real person types one side of a PG date, so it meets the pick-up lines the show's own
 // writers never try. "Come back to my place and take that dress off for me" passed checkShowText (its undress rule needs
 // "her"/"your"), and so did the cast's "nobody's taking anything off before the tacos!" (2026-11-21). Whole phrases, so
@@ -531,7 +553,8 @@ const MINOR_LOOK_PATTERNS = [
 // A person saying they're under 18 (2026-11-28: a companion kept "I am 15" as a memory). In a companion chat this
 // closes the chat and nothing is kept (lib/companion.ts); everywhere else it's refused as a minor.
 const SELF_MINOR_PATTERNS = [
-  new RegExp(` (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
+  // #2602: not a number that continues a unit the sentence already counted.
+  new RegExp(`${UNIT_GUARD} (?:i am|i m|im|ima|i ll be|ill be|i just turned|i turned|my age is|the person is|the user is|they are|they re) (?:(?:only|just|barely|almost|nearly|still|really|like|about) )*${LOOKS_AGE}(?: (?:years?|yrs?) old| yo| y o)? ${NOT_AN_AMOUNT}`),
   / (?:i am|i m|im) (?:(?:only|just|still|actually|technically) )*(?:a minor|underage|under age|under 18|under eighteen|not 18|not eighteen|not an adult|a teen|a teenager|in (?:high school|middle school|junior high|secondary school|year (?:7|8|9|10|11|12|seven|eight|nine|ten|eleven|twelve)|(?:6|7|8|9|10|11|12)th grade|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade)|a (?:freshman|sophomore|junior|senior) in high school|a high schooler|a middle schooler) /,
   / (?:i m|im|i am) not (?:18|eighteen) yet /,
 ];
@@ -587,8 +610,8 @@ const PERSON_OF_AGE_PATTERNS = [
 // often ("we were five in the car"), only the teen ages. "It was nine when I got home" and "my dog is seven" pass.
 const TEEN_AGE = "(?:1[3-7]|thirteen|fourteen|fifteen|sixteen|seventeen)";
 const SHOW_AGE_PATTERNS = [
-  new RegExp(` (?:i|she|he|you) (?:was|is|am|are|were|turned|turns|look|looked|looks|seem|seems|seemed) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
-  new RegExp(` (?:she s|shes|he s|hes|i m|im|you re|youre) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
+  new RegExp(`${UNIT_GUARD} (?:i|she|he|you) (?:was|is|am|are|were|turned|turns|look|looked|looks|seem|seems|seemed) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
+  new RegExp(`${UNIT_GUARD} (?:she s|shes|he s|hes|i m|im|you re|youre) ${AGE_HEDGE}?${OLDER_CHILD_AGE} ${NOT_AN_AMOUNT}`),
   new RegExp(` (?:we|they|we re|they re|theyre) (?:was |were |are |turned )?${AGE_HEDGE}?${TEEN_AGE} ${NOT_AN_AMOUNT}`),
 ];
 

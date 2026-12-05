@@ -98,7 +98,8 @@ describe("report alerts past the daily email cap", () => {
       expect(sent[0].subject.startsWith("[48 hours] ")).toBe(true);
       sent = [];
       await saveContentReport(t.db, { category: "other", target: "/episodes/y", details: "a check", email: null }, { userId: randomUUID(), account: false, userAgent });
-      expect(sent, userAgent).toHaveLength(0);
+      // #2609 (David 2026-12-04): curl isn't one of our checks any more, so its everyday report is a person's.
+      expect(sent, userAgent).toHaveLength(userAgent.startsWith("curl/") ? 1 : 0);
     }
   });
 

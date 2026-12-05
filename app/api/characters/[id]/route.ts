@@ -68,6 +68,8 @@ const CharacterPatch = z
     partner_style: z.enum(PARTNER_STYLES).optional(),
     // What it does while its owner is away (lib/activity.ts): adopt, answer or nothing.
     while_away: z.enum(WHILE_AWAY_MODES).optional(),
+    // #2608: false: the show doesn't write this character's morning-after texts (lib/afterglow.ts showTextsOff).
+    show_texts: z.boolean().optional(),
     // Private: in the /characters directory by name only, not linked, and the card shows only the name to others.
     visibility: z.enum(["public", "private"]).optional(),
     // Optional details (lib/extras.ts), replaced wholesale; null or {} clears them.
@@ -132,6 +134,7 @@ const COLUMN: Record<string, (v: Record<string, unknown>) => unknown> = {
   talk: (v) => (v.talk === "standard" ? null : (v.talk ?? null)),
   partner_style: (v) => v.partner_style,
   while_away: (v) => v.while_away,
+  show_texts: (v) => (v.show_texts === false ? false : null),
   visibility: (v) => v.visibility,
   extras: (v) => JSON.stringify(normaliseExtras(v.extras as ExtrasInputType | null)),
   this_week: (v) => (v.this_week === null ? null : JSON.stringify(stampThisWeek(v.this_week as string))),

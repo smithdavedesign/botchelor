@@ -107,10 +107,15 @@ export function dramaPickPoints(
   return isUpsetAnswer(episode.drama_question, episode.drama_answer) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK;
 }
 
+/**
+ * #2687 (David 2026-12-04): a pick scores 0 when someone on that date texted the picker's character between booking and
+ * airing (lib/game.ts tippedSql): they may have been told how it ends. `tipped` comes from that SQL.
+ */
 export function predictionPoints(
-  prediction: { pick: Ending; drama_pick: DramaAnswer | null },
+  prediction: { pick: Ending; drama_pick: DramaAnswer | null; tipped?: boolean | null },
   episode: { ending: Ending; drama_question?: DramaQuestion | null; drama_answer: DramaAnswer | null },
 ): number {
+  if (prediction.tipped) return 0;
   return pointsFor(prediction.pick, episode.ending) + dramaPickPoints(prediction.drama_pick, episode);
 }
 

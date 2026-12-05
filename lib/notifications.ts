@@ -33,6 +33,7 @@ export type NotificationKind =
   | "stage_up" // a couple you're part of (or follow) moved up a stage
   | "couple_date" // a couple you follow went on another date
   | "arc_resolved" // a prediction you made about a couple's arc came true (or didn't)
+  | "partner_dated" // a character yours is at Sparks or Dating with went on a public date with someone else, and it aired (lib/air.ts notifyPartnersDated, #2564)
   | "date_aired" // a date with your character (or that you booked) aired: on its own once its window closed, or by someone else (lib/air.ts notifyOwnersAired, #1032)
   | "date_filmed" // a date its creator asked to hear about is filmed (lib/jobs.ts notifyIfAsked, offered when one runs long)
   | "date_went_well" // the day after your character's date aired, when it ended in a second date: share it, or book the next (lib/air.ts notifyWentWell)
