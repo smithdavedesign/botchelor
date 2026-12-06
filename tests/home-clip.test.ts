@@ -573,13 +573,13 @@ describe("the home hero", () => {
     as(null);
     const plain = await home();
     expect(plain).not.toContain("home-clip");
-    expect(plain).toContain('<section class="hero">');
+    expect(plain).toContain('<section class="hero" data-track-area="home-hero">');
     expect(plain).toContain('class="hero-art has-date"');
     expect(plain).not.toContain('class="home-date"');
     const d = (await t.db.query<{ id: string }>("select id from episodes limit 1")).rows[0];
     await saveHomeClip(t.db, { episode_id: d.id, day: "2026-10-01", loop: MP4, poster: JPEG, width: 480, height: 854, seconds: 12 });
     const withIt = await home();
-    expect(withIt).toContain('<section class="hero has-clip">');
+    expect(withIt).toContain('<section class="hero has-clip" data-track-area="home-hero">');
     expect(withIt).toContain('class="hero-art has-clip"');
     expect(withIt).toContain('<h1 class="hero-title">Give your character a love life.</h1>');
     expect(withIt).toContain('href="/create?sample=1"');
