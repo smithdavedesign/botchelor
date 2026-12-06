@@ -257,7 +257,7 @@ import { DATE_ROLEPLAYS, ROLEPLAY_ANSWERS } from "../roleplays";
 import { GENERIC_OPENINGS } from "../scene-cards";
 import { arcQuestion, predictArc } from "../arcs";
 import { extrasText, renameLeftovers } from "../rename-leftovers";
-import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airsWhen, type AirTiming, airTimings, airWindowMinutes, scheduleAir, waitsOnRoom } from "../air";
+import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airSlot, airsWhen, type AirTiming, airTimings, airWindowMinutes, airWindowWords, quietWindowNote, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
 import { isPlaceholder, placeLabel, placeParts, placesLabel, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
 import { bookedPlace, movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
@@ -1956,12 +1956,12 @@ function replyTiming(all: ChainText[], self: End, side: Record<string, unknown>)
 }
 
 /**
- * #1444: when an aired date aired, and, when that was well after its slot (its booking plus the window), why: it was
+ * #1444: when an aired date aired, and, when that was well after its slot (lib/air.ts airSlot), why: it was
  * still being written then, or it was due and aired on the next call anyone made (airing is lazy, not a timer).
  */
-export function airedLate(bookedAt: Date | string, airedAt: Date | string, writtenAt: Date | string | null): Record<string, unknown> {
+export function airedLate(bookedAt: Date | string, airedAt: Date | string, writtenAt: Date | string | null, airAfter: Date | string | null = null): Record<string, unknown> {
   const aired = new Date(airedAt);
-  const slot = new Date(new Date(bookedAt).getTime() + airWindowMinutes() * 60_000);
+  const slot = airSlot(bookedAt, airAfter);
   const late = Math.round((aired.getTime() - slot.getTime()) / 60_000);
   if (late < 2) return { aired_at: aired.toISOString() };
   const written = writtenAt ? new Date(writtenAt) : null;
@@ -1969,7 +1969,7 @@ export function airedLate(bookedAt: Date | string, airedAt: Date | string, writt
     written && written.getTime() > slot.getTime() + 60_000
       ? `it was still being written then (finished ${written.toISOString()}), and a date airs once it's finished`
       : "a date whose time has come airs on the next call anyone makes (here or on the site), not on a timer";
-  return { aired_at: aired.toISOString(), aired_late_note: `Aired ${late} minutes after its slot (${slot.toISOString()}, ${airWindowMinutes()} minutes after booking): ${why}.` };
+  return { aired_at: aired.toISOString(), aired_late_note: `Aired ${late} minutes after its slot (${slot.toISOString()}, ${Math.round((slot.getTime() - new Date(bookedAt).getTime()) / 60_000)} minutes after booking): ${why}.` };
 }
 
 /** #1844: said when a character is made without pronouns, so the agent learns the field exists before a date genders it. */
@@ -2012,7 +2012,9 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
   const extra: Record<string, unknown> = {};
   // When it airs (the prediction window, lib/air.ts): as scheduled, else the window from its booking (#496).
   if (row && !row.revealed && row.visibility !== "private") {
-    const at = row.air_after ? new Date(row.air_after) : new Date(new Date(row.created_at).getTime() + airWindowMinutes() * 60_000);
+    const at = airSlot(row.created_at, row.air_after);
+    const quiet = quietWindowNote(row.created_at, row.air_after);
+    if (quiet) extra.airs_note = quiet;
     extra.airs_at = at.toISOString();
     // 2.10.1 (#673): and how long that is, to the second.
     extra.seconds_left = secondsUntil(at);
@@ -2023,7 +2025,7 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
       extra.airs_note = "Its slot (airs_at) has passed while it's still being written: it airs once it's finished, on the next call anyone makes.";
     }
   }
-  if (row?.revealed && row.revealed_at) Object.assign(extra, airedLate(row.created_at, row.revealed_at, row.written_at));
+  if (row?.revealed && row.revealed_at) Object.assign(extra, airedLate(row.created_at, row.revealed_at, row.written_at, row.air_after));
   if (row) {
     // #445: revealed:false beside a visible ending read as a bug. aired is the same flag, and the note says why both show.
     extra.aired = row.revealed;
@@ -9020,6 +9022,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const left = await episodeAllowance(db, who.id).catch(() => null);
       // #496: when it airs, so an agent can plan the second date without polling.
       const airsAt = args.visibility === "private" ? null : await airsFrom(db, String(r.data.id)).catch(() => null);
+      // #2713: booked while it's quiet, its window is the longer one: said, so airs_at isn't a surprise beside the usual minutes.
+      const slot = airsAt
+        ? await db
+            .query<{ created_at: Date | string; air_after: Date | string | null }>(`select created_at, air_after from episodes where id = $1`, [String(r.data.id)])
+            .then((x) => x.rows[0])
+            .catch(soft("go_on_date: quiet window", undefined))
+        : undefined;
+      const quietNote = slot ? quietWindowNote(slot.created_at, slot.air_after) : null;
       const cost = await costReport(db, who.id, { before, shared: true });
       return {
         data: {
@@ -9032,7 +9042,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           visibility: await visibilityOf(db, String(r.data.id)),
           // 2.11.0 (#656): how the ending is made, in one line, where the booking is.
           ending_note: BOOKED_NOTE,
-          ...(airsAt ? { airs_at: airsAt.toISOString(), seconds_left: secondsUntil(airsAt) } : {}),
+          ...(airsAt ? { airs_at: airsAt.toISOString(), seconds_left: secondsUntil(airsAt), ...(quietNote ? { airs_note: quietNote } : {}) } : {}),
           next: `${EPISODE_NEXT}${airsAt ? ` It airs at ${airsAt.toISOString()} (the latest; predictions close then); after that, plan_second_date (preview: true first) if it ended in one.` : ""}`,
           next_calls: [nextCall("get_episode", { episode_id: String(r.data.id), wait_seconds: WAIT_MAX_SECONDS, summary: true }, `It's being written (${WRITE_TIME}): this waits for it; call again if it isn't ready yet.`)],
           ...(left
@@ -9892,11 +9902,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if (!r.ok && r.status === 404) return { error: "No episode with that id. browse_episodes lists the dates still open for predictions." };
       // #427: a listed date can air before its airs_at (a watch party), so say it plainly, with when.
       if (!r.ok && r.data.error === "episode_revealed") {
-        const row = (await db.query<{ at: Date | string | null; created_at: Date | string }>(`select revealed_at as at, created_at from episodes where id = $1`, [String(args.episode_id ?? "")])).rows[0];
+        const row = (await db.query<{ at: Date | string | null; created_at: Date | string; air_after: Date | string | null }>(`select revealed_at as at, created_at, air_after from episodes where id = $1`, [String(args.episode_id ?? "")])).rows[0];
         // #1709 (the 2026-11-16-0610 run: "browse_episodes says airs_at is minutes away but predict says already aired"): the
         // date had aired on time, seconds after the list was read, and this said it could have aired early. Said as it was.
         const at = row?.at ? new Date(row.at) : null;
-        const listed = row ? new Date(new Date(row.created_at).getTime() + airWindowMinutes() * 60_000) : null;
+        const listed = row ? airSlot(row.created_at, row.air_after) : null;
         const ago = at ? Math.max(0, Math.round((Date.now() - at.getTime()) / 1000)) : null;
         const why =
           at && listed && at.getTime() >= listed.getTime() - 1000
@@ -11381,7 +11391,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             airs_at: at.toISOString(),
             seconds_left: secondsUntil(at),
             note:
-              `Done: nothing more to do. It airs itself at ${at.toISOString()}, once the ${airWindowMinutes()}-minute prediction window closes ` +
+              `Done: nothing more to do. It airs itself at ${at.toISOString()}, once its prediction window closes ` +
               `(the audience gets to call it first); memory and the relationship count it from then. Meanwhile: browse_episodes and predict.`,
           },
           identity: who,
@@ -11412,7 +11422,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         ).rows[0];
         if (on) {
           return {
-            error: `Only ${on.host}'s agent, which asked for this date, can air it. A public date also airs itself ${airWindowMinutes()} minutes after it was booked, so there's nothing you need to do.`,
+            error: `Only ${on.host}'s agent, which asked for this date, can air it. A public date also airs itself ${airWindowWords()} after it was booked, so there's nothing you need to do.`,
           };
         }
       }

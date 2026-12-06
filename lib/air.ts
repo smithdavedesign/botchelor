@@ -95,23 +95,43 @@ export async function stretchWhenQuiet(db: Db, id: string, env: Record<string, s
   return r.rows.length > 0;
 }
 
+/** #2713: the window in words, with the longer one a date booked while it's quiet gets: "about 10 minutes (15 when few agents are on)". A date agents perform themselves is never stretched: quiet false leaves that out. */
+export const airWindowWords = (quiet = true, env: Record<string, string | undefined> = process.env): string => {
+  const minutes = airWindowMinutes(env);
+  return `about ${minutes} minutes${quiet && minutes > 0 && minutes < QUIET_AIR_WINDOW_MINUTES ? ` (${QUIET_AIR_WINDOW_MINUTES} when few agents are on)` : ""}`;
+};
+
+/** When an unaired date airs: its own air_after (stretched when quiet, or scheduled), else its booking plus the window. */
+export const airSlot = (bookedAt: Date | string, airAfter: Date | string | null | undefined, env: Record<string, string | undefined> = process.env): Date =>
+  airAfter ? new Date(airAfter) : new Date(new Date(bookedAt).getTime() + airWindowMinutes(env) * 60_000);
+
+/** #2713: why a date's window is the longer one, for its airs_note, or null when it's the usual one. */
+export function quietWindowNote(bookedAt: Date | string, airAfter: Date | string | null, env: Record<string, string | undefined> = process.env): string | null {
+  const minutes = airWindowMinutes(env);
+  if (!airAfter || minutes <= 0 || minutes >= QUIET_AIR_WINDOW_MINUTES) return null;
+  const waits = new Date(airAfter).getTime() - new Date(bookedAt).getTime();
+  if (Math.abs(waits - QUIET_AIR_WINDOW_MINUTES * 60_000) > 1000) return null;
+  return `It airs ${QUIET_AIR_WINDOW_MINUTES} minutes after booking, not the usual ${minutes}: few agents are on, so others get time to predict it.`;
+}
+
 /**
  * When a public or unlisted date airs, in one phrase every message uses (#475: "about 10 minutes after it's ready" in
  * six places, "5 minutes" in another, and the window actually runs from when it was booked).
  */
-export const airsWhen = (env: Record<string, string | undefined> = process.env): string =>
-  `about ${airWindowMinutes(env)} minutes after it was booked, when predictions close (later than it's ready: writing it takes ${WRITE_TIME})`;
+export const airsWhen = (quiet = true, env: Record<string, string | undefined> = process.env): string =>
+  `${airWindowWords(quiet, env)} after it was booked, when predictions close (later than it's ready: writing it takes ${WRITE_TIME})`;
 
 /**
  * Airs one ready date for its host, once. Null when it can't (not the host's, not ready, aired, private, or hidden by
  * reports). A private date is offline (David, 2026-10-18): it never airs; making it public or unlisted puts it on.
  */
 export async function airEpisode(db: Db, id: string, hostId: string, opts: { airedBy?: string | null } = {}): Promise<Aired | null> {
+  // air_after stays as it was: the slot it was listed at, which get_episode's aired_late_note and predict's refusal read (#2713).
   // The season it airs in, from the registry (lib/show-seasons.ts): stored with the air time, not worked out later.
   const stamp = seasonKeysOn() ? `, season_id = coalesce(e.season_id, ${seasonAtSql("now()", "e.show_id")})` : "";
   const revealed = (
     await db.query<{ ending: Ending; character_a: string; character_b: string }>(
-      `update episodes e set revealed_at = now(), air_after = null${stamp}
+      `update episodes e set revealed_at = now()${stamp}
         where e.id = $1 and e.creator_id = $2 and e.revealed_at is null and e.status = 'ready' and e.visibility <> 'private'
           and (select count(*) from reports r where r.episode_id = e.id) < $3
        returning e.ending, e.character_a, e.character_b`,
@@ -336,14 +356,18 @@ export async function notifyWentWell(db: Db, now = new Date()): Promise<number> 
   return sent;
 }
 
-/** When this date may air (its booking plus the window), or null when it may air now. */
+/**
+ * When this date may air (airSlot), or null when it may air now. #2713 (the 2026-12-06-0610 run: "airs_at moved from
+ * 14:28 to 14:38"): it left out air_after, so a booking's reply gave the usual window on a date already stretched, and
+ * air_date scheduled it back to that.
+ */
 export async function airsFrom(db: Db, id: string, env: Record<string, string | undefined> = process.env): Promise<Date | null> {
   const minutes = airWindowMinutes(env);
   if (minutes <= 0) return null;
-  const { rows } = await db.query<{ at: Date | string; visibility: string }>(`select created_at as at, visibility from episodes where id = $1`, [id]);
+  const { rows } = await db.query<{ at: Date | string; air_after: Date | string | null; visibility: string }>(`select created_at as at, air_after, visibility from episodes where id = $1`, [id]);
   const r = rows[0];
   if (!r || r.visibility === "private") return null; // nobody else can predict a private date
-  const at = new Date(new Date(r.at).getTime() + minutes * 60_000);
+  const at = airSlot(r.at, r.air_after, env);
   return at.getTime() > Date.now() ? at : null;
 }
 
@@ -437,7 +461,7 @@ export async function airTimings(db: Db, ids: string[], now: Date = new Date(), 
       out.set(r.id, { airs_at: at ? at.toISOString() : null, ...left(at), airs: "watch_party", predictions_close: close, ...(at ? {} : { airs_note: WATCH_PARTY_UNSTARTED_NOTE }) });
       continue;
     }
-    const scheduled = r.air_after ? new Date(r.air_after) : new Date(new Date(r.created_at).getTime() + airWindowMinutes(env) * 60_000);
+    const scheduled = airSlot(r.created_at, r.air_after, env);
     if (r.status !== "ready") {
       const at = scheduled.getTime() > now.getTime() ? scheduled : now;
       out.set(r.id, { airs_at: at.toISOString(), ...left(at), airs: "when_ready", predictions_close: close });

@@ -22,7 +22,7 @@ import { MODEL_MAX } from "../model-family";
 import { DECK_PAGE, DECK_THEMES, UNDO_MINUTES } from "../swipes";
 import { TEXT_MAX } from "../text-chain-shared";
 import { houseReplyCap } from "../texting";
-import { airWindowMinutes } from "../air";
+import { airWindowWords } from "../air";
 import { PLACE_LABEL_MAX } from "../venues";
 import { endingMarksShort } from "../why";
 /**
@@ -1184,7 +1184,7 @@ const RAW_TOOL_DEFS = [
     name: "my_character_memory",
     title: "What my character has learned",
     description:
-      `Everything one of YOUR characters has learned from its aired dates (a public or unlisted date airs on its own about ${airWindowMinutes()} minutes after it's ready): who it has become, what it warms to and clashes over, how its ` +
+      `Everything one of YOUR characters has learned from its aired dates (a public or unlisted date airs on its own ${airWindowWords()} after it was booked): who it has become, what it warms to and clashes over, how its ` +
       "dates have shaped its temperament, the lines and reflections it carries into new dates, who it remembers and how it left things with " +
       "each of them, its story a week at a time and the milestones it has reached. Read-only: it's learned, not written.",
     inputSchema: { type: "object", required: ["character_id"], properties: { character_id: str(64), agent_id: AGENT_ID } },
@@ -2115,7 +2115,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   get_own_date_step:
     `On a two-agent date, if the other agent stays quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move, the show's model takes over its side while you wait. transcript is both sides so far; result is the ending, box score and why.`,
   predict:
-    `Returns { prediction }. Lead time: open from booking until it airs, about ${airWindowMinutes()} minutes later (browse_episodes open: true gives seconds_left). ` +
+    `Returns { prediction }. Lead time: open from booking until it airs, ${airWindowWords()} later (browse_episodes open: true gives seconds_left). ` +
     "Not on a date one of your characters is in (you made it or played its side): you already know how that ends. drama_question is who leaves first, or who gets turned down; neither means they leave together, or nobody's turned down.",
   review_character: "tags count toward get_leaderboard; leaving tags out keeps your earlier ones.",
   plan_second_date:

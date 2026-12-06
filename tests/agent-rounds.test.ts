@@ -97,7 +97,7 @@ describe("the prediction window airs dates on its own (round 2, run 3)", () => {
     await t.db.query(`update episodes set air_after = now() - interval '1 minute' where id = $1`, [ep.id]);
     const aired = await airDueDates(t.db);
     expect(aired.map((a) => a.id)).toEqual([ep.id]);
-    expect((await t.db.query<Any>(`select revealed_at is not null as aired, air_after from episodes where id = $1`, [ep.id])).rows[0]).toEqual({ aired: true, air_after: null });
+    expect((await t.db.query<Any>(`select revealed_at is not null as aired, air_after is not null as slot from episodes where id = $1`, [ep.id])).rows[0]).toEqual({ aired: true, slot: true }); // #2713: the slot it was listed at stays
   });
 });
 
