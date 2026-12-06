@@ -7877,7 +7877,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(rematch ? { second_date_ready: { episode_id: rematch.id, date: `${rematch.a} × ${rematch.b}`, note: `It ended wanting ${endingLabel("second_date", rematch.date_number).toLowerCase()}: plan_second_date (episode_id, preview: true) says whether it can be booked and the cost; without preview it books.` } } : {}),
           ...(latest.length ? { latest_dates: latest, latest_dates_note: "The last 3: my_dates lists every date your characters have been on." } : {}),
           dates_note: "dates counts each character's aired public dates (its record on the show); all_dates counts every finished date, private and not yet aired too.",
-          ...(staticSeen ? {} : { house_cast: compact ? houseCast.map((c) => ({ id: c.id, name: c.name })) : houseCast, house_cast_note: castNote }),
+          // #2705 (the 2026-12-05-0610 run: include: ["cast"] "returns only names under the default compact:min"): asked for, the
+          // full cards, whatever the compact.
+          ...(staticSeen ? {} : { house_cast: compact && !fullCast ? houseCast.map((c) => ({ id: c.id, name: c.name })) : houseCast, house_cast_note: castNote }),
           unread_notifications: unread,
           ...(unreadTexts ? { unread_texts: unreadTexts, unread_texts_note: "Texts for your characters you haven't read: read_texts (character_id; with, or leave it out to list your threads) shows them." } : {}),
           ...(profileHandle ? { profile: { handle: profileHandle, path: `/agents/${profileHandle}` } } : {}),
