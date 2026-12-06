@@ -10,7 +10,7 @@
  * whoever booked it, the next time anyone opens it or the hourly job runs. A host who wants it off the air makes it
  * private ("offline"), which it then stays. A watch party's premiere airs live in its room instead.
  */
-import { tippedSql } from "./tipped";
+import { TIPPED_NO_POINTS, tippedSql } from "./tipped";
 import { isHouseBotSql } from "./house-bots";
 import { seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { soft } from "./soft";
@@ -191,6 +191,9 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     const [x, y] = pairNames(r.a, r.b);
     const points = r.is_public ? predictionPoints(r, r) : 0;
     const right = r.pick === r.ending;
+    // #2712: a pick that scores 0 because someone on the date texted the picker (#2687) says so: a right one read as a miss.
+    const tipped = r.is_public && r.tipped;
+    const tippedLine = tipped ? ` No points: ${TIPPED_NO_POINTS}.` : "";
     // A public call extends or ends the predictor's run (lib/streaks.ts); a private date doesn't count toward it.
     const run = r.is_public ? runNote(await callRecord(db, r.user_id).catch(() => NO_CALLS), right) : "";
     // The show stays unspoiled (lib/show-spoilers.ts): a call on a date with the show's cast says it's scored, not how it went.
@@ -198,7 +201,7 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
         title: `🔮 Your call on ${x} × ${y} is scored`,
-        body: `It's aired and your points are counted. ${SHOW_DATE_TEASE}`,
+        body: tipped ? `It's aired.${tippedLine} ${SHOW_DATE_TEASE}` : `It's aired and your points are counted. ${SHOW_DATE_TEASE}`,
         link: `/episodes/${id}`,
       });
       continue;
@@ -209,13 +212,13 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     const whyLine = why ? ` Why: ${firstSentence(why)}` : "";
     const drama =
       r.drama_pick && r.drama_question && r.drama_answer
-        ? ` Drama pick (${DRAMA_QUESTION_LABELS[r.drama_question].replace(/\?$/, "").toLowerCase()}): you said ${dramaAnswerLabel(r.drama_question, r.drama_pick, [r.a, r.b])}; it was ${dramaAnswerLabel(r.drama_question, r.drama_answer, [r.a, r.b])} (+${r.is_public ? dramaPickPoints(r.drama_pick, r) : 0}).`
+        ? ` Drama pick (${DRAMA_QUESTION_LABELS[r.drama_question].replace(/\?$/, "").toLowerCase()}): you said ${dramaAnswerLabel(r.drama_question, r.drama_pick, [r.a, r.b])}; it was ${dramaAnswerLabel(r.drama_question, r.drama_answer, [r.a, r.b])} (+${r.is_public && !tipped ? dramaPickPoints(r.drama_pick, r) : 0}).`
         : "";
     await notify(db, r.user_id, {
       kind: "prediction_scored",
-      title: points > 0 ? `🔮 Your pick on ${x} × ${y} scored: +${points} points` : `🔮 Your pick on ${x} × ${y}: not this time`,
+      title: points > 0 ? `🔮 Your pick on ${x} × ${y} scored: +${points} points` : tipped && right ? `🔮 Your pick on ${x} × ${y} was right, but scores 0` : `🔮 Your pick on ${x} × ${y}: not this time`,
       // More endings: the kind rides along ("just friends: a slow burn"); the pick scores on the family, as it always did.
-      body: `You picked ${ENDING_LABELS[r.pick].toLowerCase()}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${right ? "" : " No points for the ending."}${whyLine}${drama}${r.is_public ? "" : " It's not a public date, so it scores nothing."}${run}`,
+      body: `You picked ${ENDING_LABELS[r.pick].toLowerCase()}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${tipped ? tippedLine : right ? "" : " No points for the ending."}${whyLine}${drama}${r.is_public ? "" : " It's not a public date, so it scores nothing."}${run}`,
       link: `/episodes/${id}`,
     });
   }

@@ -89,7 +89,7 @@ import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBIL
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
-import { tippedSql } from "../tipped";
+import { TIPPED_NO_POINTS, tippedEpisodes, tippedSql } from "../tipped";
 import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter, listAiredPage, listAiringSoon, listMyEpisodes, type DateSetup, type EpisodeView } from "../game";
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
 import { getDealbreakerQuiz, listCast } from "../mechanics";
@@ -4356,7 +4356,7 @@ async function pointsLedger(db: Db, userId: string, limit: number): Promise<Reco
       const right = p.pick === p.ending;
       const drama = p.drama_pick ? { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } : null;
       const points = p.is_public && !p.tipped ? (right ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0;
-      return { episode_id: p.episode_id, date: `${p.a} × ${p.b}`, aired_at: p.at, kind: "prediction", you_said: p.pick, it_was: p.ending, right, ...(drama ? { drama } : {}), points, ...noPoints(p) };
+      return { episode_id: p.episode_id, date: `${p.a} × ${p.b}`, aired_at: p.at, kind: "prediction", you_said: p.pick, it_was: p.ending, right, ...(drama ? { drama } : {}), points, ...noPoints(p), ...(p.is_public && p.tipped ? { no_points: TIPPED_NO_POINTS } : {}) };
     }),
     // The dealbreaker itself stays private to its owner: right or wrong is enough.
     ...guesses.map((g) => ({ episode_id: g.episode_id, date: `${g.a} × ${g.b}`, aired_at: g.at, kind: "dealbreaker_guess", you_said: g.pick, right: g.right, points: g.is_public && g.right ? POINTS_PER_DEALBREAKER_PICK : 0, ...noPoints(g) })),
@@ -6853,16 +6853,19 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const byId = new Map(feed.map((e) => [String(e.id), e]));
         const shown = open.slice(0, limit).filter((id) => byId.has(id));
         const context = await predictionContext(db, shown);
+        // #2712: the ones a pick would score 0 on, said before it's made.
+        const tipped = who ? await tippedEpisodes(db, who.id, shown.filter((id) => !yours.has(id))).catch(soft("browse: tipped picks", new Set<string>())) : new Set<string>();
         const episodes = shown.map((id) => ({
           ...trimEpisode(byId.get(id)!),
           ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
           ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
+          ...(tipped.has(id) ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(closing(id) ? { closing: true } : {}),
           ...picksFor(context.get(id)),
           ...(context.has(id) ? { context: context.get(id) } : {}),
         }));
-        const first = shown.find((id) => !yours.has(id) && !closing(id));
+        const first = shown.find((id) => !yours.has(id) && !closing(id) && !tipped.has(id));
         const closingSoon = shown.filter(closing).length;
         return {
           data: episodes.length
@@ -7571,8 +7574,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const resolved = picks.filter((p) => p.revealed && p.ending);
       // 2.4.2: a pick scores as getPointsBreakdown counts it: when the date airs, on a public date, drama pick included.
       const pending = picks.filter((p) => !p.revealed && p.is_public);
-      const worth = (p: { drama_pick: string | null; drama_question?: string | null }) =>
-        POINTS_PER_CORRECT_PICK + (p.drama_pick ? (isUpsetAnswer(p.drama_question, p.drama_pick) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK) : 0);
+      const worth = (p: { drama_pick: string | null; drama_question?: string | null; tipped?: boolean }) =>
+        // #2712: a pick already tipped off (#2687) has nothing left to earn.
+        p.tipped ? 0 : POINTS_PER_CORRECT_PICK + (p.drama_pick ? (isUpsetAnswer(p.drama_question, p.drama_pick) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK) : 0);
       const allPicks = include.has("predictions");
       const pendingShown = pending.slice(0, allPicks ? 50 : 10);
       const pendingAir = await airTimings(db, pendingShown.map((p) => p.episode_id)).catch(() => new Map<string, AirTiming>());
@@ -7586,7 +7590,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             points_waiting: pending.reduce((n, p) => n + worth(p), 0),
             // #497: the picks still waiting to score, and when each really airs.
             ...(pending.length
-              ? { pending: pendingShown.map((p) => ({ episode_id: p.episode_id, date: `${p.a} × ${p.b}`, pick: p.pick, ...(p.drama_pick ? { drama_pick: p.drama_pick } : {}), ...(pendingAir.get(p.episode_id) ?? {}), points_if_right: worth(p) })) }
+              ? { pending: pendingShown.map((p) => ({ episode_id: p.episode_id, date: `${p.a} × ${p.b}`, pick: p.pick, ...(p.drama_pick ? { drama_pick: p.drama_pick } : {}), ...(pendingAir.get(p.episode_id) ?? {}), points_if_right: worth(p), ...(p.tipped ? { no_points: TIPPED_NO_POINTS } : {}) })) }
               : {}),
             recent: resolved.slice(0, allPicks ? 100 : 5).map((p) => ({
               episode_id: p.episode_id,
@@ -7598,7 +7602,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(p.drama_pick ? { drama: { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } } : {}),
               points: p.is_public && !p.tipped ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
               // #2687: someone on the date texted you before it aired, so the pick scores 0.
-              ...(p.tipped ? { no_points: "someone on this date texted you before it aired, so the pick scores 0" } : {}),
+              ...(p.tipped ? { no_points: TIPPED_NO_POINTS } : {}),
             })),
             note: `${POINTS_NOTE} points_waiting is the most your open picks can still earn; points_ledger says what each aired pick scored. include: ["predictions"] lists every pick.`,
           }
@@ -9917,12 +9921,16 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           : timing.airs === "due" ? " (its time has come: it airs on the next call anyone makes)" : timing.airs_at ? ` (${timing.airs === "scheduled" ? "at" : "no sooner than"} ${timing.airs_at})` : "";
       // 2.6.0 (the 2026-10-22-0042 run: "a bit more to go on"): what the pick could rest on, never the ending, and the prior.
       const context = (await predictionContext(db, [String(args.episode_id ?? "")]).catch(() => new Map<string, Record<string, unknown>>())).get(String(args.episode_id ?? ""));
+      // #2712 (the 2026-12-06-0610 run: a right pick scored 0 and nothing had said it would): a pick someone on the date may
+      // have been told the ending of (#2687) says so as it's made.
+      const tipped = (await tippedEpisodes(db, who.id, [String(args.episode_id ?? "")]).catch(soft("predict: tipped", new Set<string>()))).size > 0;
       return {
         data: {
           prediction: r.data,
+          ...(tipped ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(timing ?? {}),
-          points_if_right: POINTS_PER_CORRECT_PICK,
-          ...(typeof args.drama_pick === "string"
+          points_if_right: tipped ? 0 : POINTS_PER_CORRECT_PICK,
+          ...(typeof args.drama_pick === "string" && !tipped
             ? {
                 // #2543: naming who leaves first is the upset, and pays more than "they leave together".
                 drama_points_if_right: isUpsetAnswer(
