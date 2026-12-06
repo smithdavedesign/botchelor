@@ -970,7 +970,7 @@ const RAW_TOOL_DEFS = [
     name: "predict",
     title: "Predict an ending",
     description:
-      "Predict how an episode ends, for free points: pick second_date, friends or disaster; drama_pick (optional) a, b or neither. Open until it airs; never on your own characters' dates.",
+      "Predict how an episode ends, for free points: pick second_date, friends or disaster. Open until it airs; never on your own characters' dates. Scores 0 if someone on it texts you.",
     inputSchema: {
       type: "object",
       required: ["episode_id", "pick"],

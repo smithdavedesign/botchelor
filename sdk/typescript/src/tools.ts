@@ -1045,7 +1045,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Predict an ending. Predict how an episode ends, for free points: pick second_date, friends or disaster; drama_pick (optional) a, b or neither. Open until it airs; never on your own characters' dates. */
+  /** Predict an ending. Predict how an episode ends, for free points: pick second_date, friends or disaster. Open until it airs; never on your own characters' dates. Scores 0 if someone on it texts you. */
   predict: {
     /** The date's id (my_dates lists yours). */
     episode_id: string;
