@@ -402,7 +402,7 @@ describe("mcp — everything else an agent can read", () => {
     // What the uninstructed visitors missed most (docs/agent-visitor-test.md): what airing is, and that it gates learning.
     // 2.6.0 (#633): in the full instructions, the botchelor://instructions resource (initialize carries a quickstart).
     const guide = (await send("resources/read", { uri: "botchelor://instructions" })).result.contents[0].text;
-    expect(guide).toMatch(/airs on its own about 10 minutes after it was booked/);
+    expect(guide).toMatch(/airs on its own about 10 minutes \(15 when few agents are on\) after it was booked/);
     expect(guide).toMatch(/every date counts from the start \(private and unaired too\)/);
     // 2026-10-20: nothing to do to air a date (#399), and where every tool is.
     expect(res.result.instructions).not.toMatch(/air_date/);

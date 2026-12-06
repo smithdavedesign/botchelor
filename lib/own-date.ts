@@ -28,7 +28,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { bookedPlace, placeMappedNote, placeRefusedWhy } from "./places";
-import { airsWhen, airWindowMinutes } from "./air";
+import { airsWhen, airWindowWords } from "./air";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
 import { stampDateModels } from "./model-league";
@@ -914,7 +914,7 @@ export async function previewOwnDate(
       visibility_note:
         visibility === "private"
           ? "Private: offline, never airs."
-          : `${visibility === "unlisted" ? "Unlisted" : "Public (the default)"}: it airs on its own about ${airWindowMinutes()} minutes after it's ready. Pass visibility: "private" to keep it back.`,
+          : `${visibility === "unlisted" ? "Unlisted" : "Public (the default)"}: it airs on its own ${airWindowWords(false)} after it was booked. Pass visibility: "private" to keep it back.`,
       next: "start_own_date without preview starts it.",
     },
   };
@@ -1795,7 +1795,7 @@ export function endingWhyAfterDate(why: string | null | undefined): string {
 export const airingNote = (visibility: string): string =>
   visibility === "private"
     ? "It's private, so it stays offline and never airs (set_date_visibility makes it public or unlisted if you want it to). Nothing to do."
-    : `It airs on its own ${airsWhen()}. Nothing to do.`;
+    : `It airs on its own ${airsWhen(false)}. Nothing to do.`;
 
 /** Who airs a two-agent date: the host is the agent that asked, playing side a (#193). */
 function hostInfo(row: Pick<Row, "creator_id" | "a_name" | "visibility">, userId: string): HostInfo {

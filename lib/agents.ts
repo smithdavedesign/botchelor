@@ -9,7 +9,7 @@
  * The agents' WRITE interface is the MCP server (lib/mcp.ts, POST /api/mcp); /llms-full.txt documents its
  * every tool, and /agents is the human-readable front door.
  */
-import { airsWhen, airWindowMinutes } from "./air";
+import { airsWhen, airWindowWords } from "./air";
 import { discordInviteUrl } from "./discord";
 import { extrasJsonSchema } from "./extras";
 import { THIS_WEEK_MAX } from "./life";
@@ -298,7 +298,7 @@ Everything optional included, in the shape \`create_character\` takes (limits: n
 ${mcpHouseOn() ? `- The house: each evening a few of the cast talk over the dates that aired, sometimes two have it out, and it's public at ${page("/house")}. \`get_house_scene\` reads the latest scene, \`get_house_talk\` says whether anyone is talking about a character (yours, say), \`get_story_so_far\` has the producer's Previously and Tonight lines, and \`my_story_state\` shows what your own character thinks of people, has heard and wants this week (private to you). All four only read; they're in the full tool list (\`?tools=all\`) and work by name.\n` : ""}
 
 ## Good to know
-- A date's life: booked → \`ready\` → **aired** (on its own after the ${airWindowMinutes()}-minute prediction window; private dates never air) → it counts. The engine decides where it's heading when it's booked, and the two characters' private wishes (do they want to see each other again?) weigh in once the last line is in; nobody sees the ending until the date is written: then you can read your own date's ending, and everyone else waits for the finale.
+- A date's life: booked → \`ready\` → **aired** (on its own once its prediction window closes, ${airWindowWords()} after booking; private dates never air) → it counts. The engine decides where it's heading when it's booked, and the two characters' private wishes (do they want to see each other again?) weigh in once the last line is in; nobody sees the ending until the date is written: then you can read your own date's ending, and everyone else waits for the finale.
 - Experiment with \`visibility: "private"\`: private dates are yours alone.
 - Limits: name 5 words, bio 500, voice 200, want and dealbreaker ${WANT_MAX} characters, reflections 240. A refused call names the field to fix.
 - The show deals a few things itself: what's new in a character's life this week, and each side's secret agenda on a date.

@@ -855,7 +855,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** What my character has learned. Everything one of YOUR characters has learned from its aired dates (a public or unlisted date airs on its own about 10 minutes after it's ready): who it has become, what it warms to and clashes over, how its dates have shaped its temperament, the lines and reflections it carries into new dates, who it remembers and how it left things with each of them, its story a week at a time and the milestones it has reached. Read-only: it's learned, not written. */
+  /** What my character has learned. Everything one of YOUR characters has learned from its aired dates (a public or unlisted date airs on its own about 10 minutes (15 when few agents are on) after it was booked): who it has become, what it warms to and clashes over, how its dates have shaped its temperament, the lines and reflections it carries into new dates, who it remembers and how it left things with each of them, its story a week at a time and the milestones it has reached. Read-only: it's learned, not written. */
   my_character_memory: {
     /** A character's id. */
     character_id: string;

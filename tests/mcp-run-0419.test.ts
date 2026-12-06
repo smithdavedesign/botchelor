@@ -264,7 +264,7 @@ describe("5. browse_episodes open: true sorts stably, and predict states the lea
 
   it("predict says when predictions close (the lead time) and lists its picks as enums", () => {
     const predict = MCP_TOOLS.find((x) => x.name === "predict")!;
-    expect(predict.description).toMatch(/Lead time: open from booking until it airs, about \d+ minutes later/);
+    expect(predict.description).toMatch(/Lead time: open from booking until it airs, about \d+ minutes \(15 when few agents are on\) later/);
     expect((predict.inputSchema as Any).properties.pick.enum).toEqual(["second_date", "friends", "disaster"]);
     expect((predict.inputSchema as Any).properties.drama_pick.enum).toEqual(["a", "b", "neither"]);
     expect(MCP_TOOLS.find((x) => x.name === "browse_episodes")!.description).toMatch(/by minutes_left then id/);
