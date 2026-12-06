@@ -1219,6 +1219,32 @@ create table if not exists companion_recaps (
 );
 create index if not exists companion_recaps_thread_idx on companion_recaps (thread_id, ended_at);
 alter table companion_threads add column if not exists recaps_upto timestamptz;
+-- Older recaps recalled by meaning when a message brings one up (lib/companion-recaps.ts recapsForPrompt).
+alter table companion_recaps add column if not exists embedding jsonb;
+alter table companion_recaps add column if not exists embed_model text;
+-- What the character told this person about itself, and what it's following up on with them (lib/companion-ledger.ts),
+-- both drawn with a sitting's recap; from_at / to_at is that sitting, so deleting a message in it removes them.
+create table if not exists companion_self_facts (
+  id text primary key,
+  thread_id text not null references companion_threads (id) on delete cascade,
+  text text not null,
+  from_at timestamptz,
+  to_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists companion_self_facts_thread_idx on companion_self_facts (thread_id, created_at);
+create table if not exists companion_loops (
+  id text primary key,
+  thread_id text not null references companion_threads (id) on delete cascade,
+  text text not null,
+  due_on date,
+  status text not null default 'open' check (status in ('open', 'done', 'dropped')),
+  from_at timestamptz,
+  to_at timestamptz,
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create index if not exists companion_loops_thread_idx on companion_loops (thread_id, status);
 -- Replies drawn per person a UTC day (lib/companion-plan.ts): the free tier's count, the plan's fair use; '*free*' is
 -- every free reply that day, the cap on what the free tier can cost.
 create table if not exists companion_usage (

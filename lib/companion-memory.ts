@@ -171,7 +171,7 @@ export async function embedFacts(
 }
 
 const FACTS_PROMPT = (name: string) =>
-  `You read part of a conversation between a person and ${name}, an AI character they talk with. List what ${name} should remember about THE PERSON (never about ${name}): their name, what they like and dislike, the people in their life, what happened to them, plans coming up, their work, topics they don't want to talk about (boundaries), and a running joke between them only when they keep coming back to it. Facts that will still be true next week: never a quip, a tease or a bit of banter from this conversation ("They joke that their dog is a pasta bandit" is not a fact). Only what they actually said or clearly meant; skip small talk and anything already known. Lines marked [roleplay: …] are make-believe from a roleplay the two played: never take a fact from them. The same goes for who they are in scenes (a name, a look and a line about themselves they wrote for scenes, which ${name} may use in one): make-believe too, never a fact unless they say it about their real life in their own ordinary messages. Each fact is short, in the third person ("Their sister is called Maya."), under 140 characters. When someone in their life has died or left, the fact says so ("Their wife June died; they were married forty years."). Give each fact an importance from 1 to 5: how much it matters to who they are and their life (5: their name, a death, a boundary, someone they love; 3: their work, a plan; 1: a small like). Answer only JSON: {"facts":[{"kind":"name|likes|dislikes|people|events|plans|work|boundaries|jokes|other","text":"...","importance":3}]}, at most 8, or {"facts":[]}.`;
+  `You read part of a conversation between a person and ${name}, an AI character they talk with. List what ${name} should remember about THE PERSON (never about ${name}): their name, what they like and dislike, the people in their life, what happened to them, plans coming up, their work, topics they don't want to talk about (boundaries), and a running joke between them only when they keep coming back to it. Facts that will still be true next week: never a quip, a tease or a bit of banter from this conversation ("They joke that their dog is a pasta bandit" is not a fact). Only what they actually said or clearly meant; skip small talk and anything already known. Lines marked [roleplay: …] are make-believe from a roleplay the two played: never take a fact from them. The same goes for who they are in scenes (a name, a look and a line about themselves they wrote for scenes, which ${name} may use in one): make-believe too, never a fact unless they say it about their real life in their own ordinary messages. Each fact is short, in the third person ("Their sister is called Maya."), under 140 characters. When someone in their life has died or left, the fact says so ("Their wife June died; they were married forty years."). Give each fact an importance from 1 to 5: how much it matters to who they are and their life (5: their name, a death, a boundary, someone they love; 3: their work, a plan; 1: a small like). When something they said changes a fact already known (they moved, changed jobs, broke up, a plan was cancelled or happened), write the fact as it stands now and put the old one's number in "replaces". Answer only JSON: {"facts":[{"kind":"name|likes|dislikes|people|events|plans|work|boundaries|jokes|other","text":"...","importance":3,"replaces":null}]}, at most 8, or {"facts":[]}.`;
 
 /**
  * Draws new facts from the person's recent messages when FACTS_EVERY have come in since the last draw. One model call;
@@ -190,7 +190,13 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   // and the prompt says never to take a fact from them.
   const fromThem = msgs.filter((m) => m.role === "user");
   if (fromThem.length < every) return 0;
-  const known = (await db.query<{ text: string }>(`select text from companion_facts where thread_id = $1 order by created_at desc limit $2`, [threadId, FACTS_PER_THREAD])).rows.map((r) => r.text);
+  const knownRows = (
+    await db.query<{ id: string; text: string; pinned: boolean; edited_by_user: boolean }>(
+      `select id, text, pinned, edited_by_user from companion_facts where thread_id = $1 order by created_at desc limit $2`,
+      [threadId, FACTS_PER_THREAD],
+    )
+  ).rows;
+  const known = knownRows.map((r) => r.text);
   const convo = msgs
     .reverse()
     .map((m) => `${m.roleplay ? `[roleplay: ${m.roleplay}] ` : ""}${m.role === "user" ? "Them" : name}: ${m.text}`)
@@ -206,7 +212,7 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
     raw = await model.complete(
       [
         { role: "system", content: FACTS_PROMPT(name) },
-        { role: "user", content: `Already known:\n${known.map((k) => `- ${k}`).join("\n") || "(nothing yet)"}\n\nThe conversation:\n${convo}` },
+        { role: "user", content: `Already known:\n${known.map((k, i) => `[${i + 1}] ${k}`).join("\n") || "(nothing yet)"}\n\nThe conversation:\n${convo}` },
       ],
       { temperature: 0.2, maxTokens: 600 },
     );
@@ -218,6 +224,9 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   const parsed = (jsonOf(raw) as { facts?: unknown } | null)?.facts;
   if (!Array.isArray(parsed)) return 0;
   const knownWords = known.map(words);
+  // A fact that changes one already known ("They moved to Denver" over "They live in Austin") replaces it, unless the
+  // person pinned or edited that one: theirs is never written over (both stay, and they can forget one).
+  const replaced = new Set<number>();
   // Who they are in scenes (lib/persona.ts) is make-believe, like a roleplay: a fact that only says it again is dropped,
   // unless their own ordinary messages here said it too.
   const persona = await getPersona(db, t.user_id).catch(() => null);
@@ -231,7 +240,15 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
     // anything the show wouldn't say.
     if (crisisIntent(text) || maybeCrisis(text) || !checkFamilyTalk(text).ok) continue;
     const w = words(text);
-    if (knownWords.some((k) => overlap(k, w) >= 0.8)) continue;
+    const old = replacesOf(f?.replaces, knownRows.length);
+    if (knownWords.some((k, i) => i !== old && overlap(k, w) >= 0.8)) continue;
+    if (old !== null && !replaced.has(old)) {
+      const prior = knownRows[old];
+      if (!prior.pinned && !prior.edited_by_user) {
+        await db.query(`delete from companion_facts where id = $1 and thread_id = $2`, [prior.id, threadId]);
+        replaced.add(old);
+      }
+    }
     const kind = (FACT_KINDS as readonly string[]).includes(f?.kind) ? (f.kind as string) : "other";
     await db.query(`insert into companion_facts (id, thread_id, kind, text, importance, created_at) values ($1, $2, $3, $4, $5, $6)`, [
       randomUUID(),
@@ -246,6 +263,12 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   }
   await capFacts(db, threadId);
   return added;
+}
+
+/** Which known fact (0-based) a drawn one replaces, from the draw's 1-based number; else null. Pure. */
+export function replacesOf(raw: unknown, known: number): number | null {
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= known ? n - 1 : null;
 }
 
 /** A drawn fact's importance: a whole number 1 to 5, else null (the ranking then leaves it out). */
@@ -336,6 +359,7 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
     await (await import("./character-memories")).forgetThreadTalk(db, threadId);
     // And what it kept of each sitting (lib/companion-recaps.ts).
     await (await import("./companion-recaps")).forgetRecaps(db, threadId);
+    await (await import("./companion-ledger")).forgetLedger(db, threadId);
     return null;
   }
   if (e.op === "edit" || e.op === "add") {
