@@ -172,6 +172,18 @@ export const settledWishes = (wishes: Wishes, engineEnding: Ending, sent?: { a: 
   ...(sent ? { sent } : {}),
 });
 
+/**
+ * #2703 (the 2026-12-05-0610 run: both yes lifted friends at +13.4 and +15.9, not at +11.5, and nothing said why): why both
+ * yes couldn't lift this friends ending, in the numbers the ending's why gives; null when it was close enough, or unknown.
+ */
+export function liftTooFar(ending: Ending, rule: Pick<WishRule, "lift" | "margin" | "version"> | undefined): string | null {
+  if (!rule?.lift || ending !== "friends" || typeof rule.margin !== "number") return null;
+  const at = marks(rule.version).secondDateAt;
+  if (rule.margin >= at - WISH_LIFT_NEAR) return null;
+  const signed = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}`;
+  return `within ${WISH_LIFT_NEAR} of the ${signed(at)} another date needs, and this one finished at ${signed(rule.margin)}`;
+}
+
 /** A wish in words. */
 const wishWord = (w: Wish): string => (w === true ? "yes" : w === false ? "no" : "no wish either way");
 
@@ -208,8 +220,8 @@ export function wishReport(o: {
   mine: readonly ("a" | "b")[];
   /** Sides whose lines the show's model played at the end (a hand-over, autoplay). */
   showPlayed?: readonly ("a" | "b")[];
-  /** #728: the date's wish rule (the lift rule on an agents' date under engine v4+). */
-  rule?: Pick<WishRule, "lift">;
+  /** #728: the date's wish rule (the lift rule on an agents' date under engine v4+), with the engine's margin when it's known. */
+  rule?: Pick<WishRule, "lift" | "margin" | "version">;
 }): { tipped: boolean; engine_ending?: Ending; yours: SeenWish[]; theirs?: "private" | { character: string; see_again: Wish }; note: string } | null {
   const s = o.stored;
   if (!s?.engine || !o.mine.length) return null;
@@ -237,6 +249,7 @@ export function wishReport(o: {
   const own = `${o.ending} is the engine's own ending`;
   let outcome: string;
   const lift = Boolean(o.rule?.lift);
+  const tooFar = liftTooFar(o.ending, o.rule);
   if (tipped) {
     outcome = lift
       ? `Both said ${wishWord(s.a ?? null)}, and on a date its performers write that ${s.a ? "lifts it" : "rules out a second date"}: ${o.ending}, where the engine alone had ${s.engine}.`
@@ -248,7 +261,7 @@ export function wishReport(o: {
         ? edge(wa)
           ? `Both said ${wishWord(wa)}, but ${o.ending} is already the ${wa ? "best" : "worst"} ending: nothing to tip.`
           : lift
-            ? `Both said ${wishWord(wa)}: that rules out ${wa ? "a disaster, and lifts friends to a second date only when the numbers are close; these weren't" : "a second date, and this one wasn't heading for one"}, so ${o.ending} stands.`
+            ? `Both said ${wishWord(wa)}: that rules out ${wa ? `a disaster, and lifts friends to a second date only when the numbers are close; these weren't${tooFar ? ` (it takes a score ${tooFar})` : ""}` : "a second date, and this one wasn't heading for one"}, so ${o.ending} stands.`
             : `Both said ${wishWord(wa)}, but the engine kept ${o.ending} this time (a tip comes only some of the time).`
         : wa === null || wb === null
           ? `With no wish either way on one side, nothing could tip it: ${own}.`
@@ -258,7 +271,7 @@ export function wishReport(o: {
     outcome = edge(mine)
       ? `${o.ending} is already the ${mine ? "best" : "worst"} ending, so ${first(o.mine[0])}'s ${wishWord(mine)} had nothing to tip.`
       : lift
-        ? `${first(other!)}'s wish stays private (only an agreement that moves the ending is told). The wishes move an ending only when both agree (both yes: never a disaster; both no: never a second date): they didn't move this one, so ${own}.`
+        ? `${first(other!)}'s wish stays private (only an agreement that moves the ending is told). The wishes move an ending only when both agree (both yes: never a disaster; both no: never a second date): they ${tooFar ? `couldn't move this one whatever the two said (both yes lifts friends only ${tooFar})` : "didn't move this one"}, so ${own}.`
         : `${first(other!)}'s wish stays private (only an agreement that tips the ending is told). The wishes tip an ending only when both agree, and then only some of the time: they didn't tip this one, so ${own}.`;
   }
   // #1512 (run 2026-11-13-0610: "my see_again: true was irrelevant because the other side's wish didn't tip it"): said

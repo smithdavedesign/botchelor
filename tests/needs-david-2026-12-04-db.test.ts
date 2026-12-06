@@ -108,7 +108,7 @@ describe("needs-david calls, 2026-12-04 (pure)", () => {
 
   it("#2634: a finished own date says the numbers decided it and the lines couldn't move them", () => {
     expect(endingWhyAfterDate("Trust 39 against a 45 bar.")).toMatch(/^Trust 39 against a 45 bar\. Your lines shaped how it played, not where it ended/);
-    expect(endingWhyAfterDate(null)).toMatch(/set at booking from the two characters' numbers, and only see_again moves it/);
+    expect(endingWhyAfterDate(null)).toMatch(/set at booking from the two characters' numbers, and only both sides' see_again, when they agree, moves it/);
   });
 
   it("#2668: the loop's house bots are varied: no two read as one concept, at most one night-shift or ledger character", () => {

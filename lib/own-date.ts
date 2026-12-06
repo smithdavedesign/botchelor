@@ -1743,18 +1743,18 @@ async function finishOnShowModel(
  * How the wishes counted, for this agent (2.10.0, lib/wishes.ts wishReport): the sides its characters are on (both, on a
  * date between its own two), and which of them the show's model played at the end.
  */
-function wishesFor(row: Row, userId: string, transcript: readonly Turn[], ending: Ending): ReturnType<typeof wishReport> {
+function wishesFor(row: Row, userId: string, transcript: readonly Turn[], decided: Pick<Outcome, "ending" | "margin">): ReturnType<typeof wishReport> {
   const mine: ("a" | "b")[] =
     row.partner_performer === null ? (row.creator_id === userId ? ["a", "b"] : []) : row.creator_id === userId ? ["a"] : row.partner_performer === userId ? ["b"] : [];
   const performers = performersOf(row);
   return wishReport({
     stored: row.wishes,
     transcript,
-    ending,
+    ending: decided.ending,
     names: [row.a_name, row.b_name],
     mine,
     showPlayed: (["a", "b"] as const).filter((s) => performers[s] === SHOW),
-    rule: wishRule(true, row.setup?.engine_version),
+    rule: wishRule(true, row.setup?.engine_version, decided.margin),
   });
 }
 
@@ -1764,9 +1764,9 @@ async function doneStep(db: Db, userId: string, row: Row, built: BuiltDate, deci
   const mine = (["a", "b"] as const).filter((side) => performers[side] === userId);
   const reflect = reflectStep(built, decided, formatId, transcript, [row.a_id, row.b_id], row.reflections, mine);
   const lines = await episodeLines(db, row.id).catch(() => null);
-  const wishes = wishesFor(row, userId, transcript, decided.ending);
+  const wishes = wishesFor(row, userId, transcript, decided);
   const episode = await getEpisodeView(db, row.id, userId);
-  const ending_why = endingWhyAfterDate(episode?.why);
+  const ending_why = endingWhyAfterDate(episode?.why, row.visibility === "private" ? null : decided.ending);
   return {
     stage: "done",
     episode_id: row.id,
@@ -1781,10 +1781,14 @@ async function doneStep(db: Db, userId: string, row: Row, built: BuiltDate, deci
 
 /**
  * #2634 (David 2026-12-04: keep endings set at booking, explain it after the date). Said on every finished own date:
- * the numbers that decided it (the episode's own why, when it has one), and that the written lines don't score.
+ * the numbers that decided it (the episode's own why, when it has one), and that the written lines don't score. #2703: and
+ * that see_again takes both sides, and lifts friends only when it's close; a friends `ending` (left out on a private date,
+ * which has no second date) also says it doesn't rule out another (a visitor: "a friends ending still allows plan_second_date").
  */
-export function endingWhyAfterDate(why: string | null | undefined): string {
-  const lines = "Your lines shaped how it played, not where it ended: the ending was set at booking from the two characters' numbers, and only see_again moves it, one step.";
+export function endingWhyAfterDate(why: string | null | undefined, ending: Ending | null = null): string {
+  const lines =
+    "Your lines shaped how it played, not where it ended: the ending was set at booking from the two characters' numbers, and only both sides' see_again, when they agree, moves it, one step (friends moves up only when it was close)." +
+    (ending === "friends" ? " Friends doesn't rule out another date: plan_second_date with preview: true says whether they both want one, and what it costs." : "");
   return why ? `${why} ${lines}` : lines;
 }
 
@@ -2460,7 +2464,7 @@ export async function submitOwnDateStep(
     }
     const reflect = reflectStep(built, decided, formatId, transcript, [row.a_id, row.b_id], row.reflections);
     const lines = await episodeLines(db, episodeId).catch(() => null);
-    const wishes = wishesFor(row, userId, transcript, decided.ending);
+    const wishes = wishesFor(row, userId, transcript, decided);
     // 2.10.1 (#672): a see_again sent with the recap counts for nothing (the wishes came with the characters' lines), and
     // the reply says so rather than drop it unsaid.
     const sentWish = carriesSeeAgain(output);
