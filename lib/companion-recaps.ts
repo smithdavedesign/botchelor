@@ -3,6 +3,11 @@ import type { Db } from "./db";
 import type { Model } from "./model";
 import { crisisIntent } from "./crisis";
 import { jsonOf, SESSION_GAP_HOURS, type PromptRecap } from "./companion-prompt";
+import { keepFromSitting, knownSelf, openLoops, overlap, words, type OpenLoop } from "./companion-ledger";
+import { cosine, embed, embedModel } from "./originality-concept";
+import { meaningBonus, memoryEmbedOn, RECALL_TIMEOUT_MS } from "./recall";
+
+type Env = Record<string, string | undefined>;
 
 /**
  * What a companion remembers of each sitting with the person (docs/companions.md, "Memory across nights"). 2026-12-03
@@ -44,7 +49,13 @@ export function sittingsOf<T extends { created_at: string }>(msgs: readonly T[],
 }
 
 const RECAP_PROMPT = (name: string) =>
-  `You keep ${name}'s memory of one conversation with a person they talk with in an app (${name} is an AI character). Write a short note of this one sitting, in the third person, under 90 words, plain prose: what they talked about, what the person told ${name}, what ${name} told them about ${name}'s own life (stories, opinions, plans, anything ${name} claimed, so it stays consistent next time), anything promised or left open, and how it ended. Specific beats vague: names, places, what was decided. Lines marked [roleplay: …] are a game they played: note it as a game ("They played rival spies"), never as anyone's real life. Answer only JSON: {"recap":"..."}.`;
+  `You keep ${name}'s memory of one conversation with a person they talk with in an app (${name} is an AI character). Answer only JSON with four parts.
+"recap": a short note of this one sitting, in the third person, under 90 words, plain prose: what they talked about, what the person told ${name}, what ${name} told them about ${name}'s own life, anything promised or left open, and how it ended. Specific beats vague: names, places, what was decided.
+"about_self": what ${name} said about ${name}'s own life that isn't already known (listed below): people, places, past, plans, opinions it stated as its own. Short third-person lines ("${name} said his brother Teo is a pilot."), at most 5, or [].
+"follow_ups": what ${name} should ask after or come back to on a later night: something coming up in the person's life (an interview, a trip, a hard conversation), or something ${name} promised to tell or do. Each {"text": "Ask how their interview at the bank went", "due": "YYYY-MM-DD" when it has a day (work it out from the sitting's date), else null}. At most 3, only ones not already open below, or [].
+"done": the numbers of the open follow-ups below that this sitting answered or made moot, or [].
+Lines marked [roleplay: …] are a game they played: the recap notes it as a game ("They played rival spies"), and nothing in a roleplay goes in about_self or follow_ups.
+{"recap":"...","about_self":["..."],"follow_ups":[{"text":"...","due":null}],"done":[1]}`;
 
 /**
  * Recaps the sittings that are over since the thread's last recap: ones followed by a gap, and the latest once it's been
@@ -80,8 +91,11 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
     if (sitting.filter((m) => m.role === "user").length && sitting.length >= RECAP_MIN_MESSAGES) {
       if (drawn >= RECAPS_PER_DRAW) break;
       drawn++;
-      const text = await drawRecap(sitting, name, model);
-      if (text === undefined) break; // the call failed: try this sitting again next time
+      const open = await openLoops(db, threadId);
+      const drew = await drawRecap(sitting, name, model, open, await knownSelf(db, threadId));
+      if (drew === undefined) break; // the call failed: try this sitting again next time
+      const text = drew.text;
+      await keepFromSitting(db, threadId, { from: sitting[0].created_at, to: end }, drew, open, now);
       if (text) {
         await db.query(`insert into companion_recaps (id, thread_id, started_at, ended_at, text, created_at) values ($1, $2, $3, $4, $5, $6)`, [
           randomUUID(),
@@ -107,40 +121,123 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
 
 const setUpto = (db: Db, threadId: string, at: string) => db.query(`update companion_threads set recaps_upto = $2 where id = $1`, [threadId, at]);
 
-/** One sitting's recap: the text, "" when there's nothing usable to keep, undefined when the call failed. */
-async function drawRecap(sitting: readonly RecapMessage[], name: string, model: Model): Promise<string | undefined> {
+type Drawn = { text: string; self?: unknown; loops?: unknown; done?: unknown };
+
+/** One sitting's draw: the recap ("" when nothing usable) and the rest, or undefined when the call failed. */
+async function drawRecap(sitting: readonly RecapMessage[], name: string, model: Model, open: readonly OpenLoop[], self: readonly string[]): Promise<Drawn | undefined> {
   const lines = sitting
     .slice(-SITTING_LINES)
     .map((m) => `${m.roleplay ? `[roleplay: ${m.roleplay}] ` : ""}${m.role === "user" ? "Them" : name}: ${m.text.replace(/\s+/g, " ").slice(0, 600)}`);
+  const day = new Date(sitting[0].created_at).toISOString().slice(0, 10);
+  const context = [
+    `Already known about ${name}:\n${self.map((x) => `- ${x}`).join("\n") || "(nothing yet)"}`,
+    `Open follow-ups:\n${open.map((l, i) => `[${i + 1}] ${l.text}${l.due_on ? ` (due ${l.due_on})` : ""}`).join("\n") || "(none)"}`,
+    `The sitting (${new Date(sitting[0].created_at).toUTCString()}, so its date is ${day}):\n${lines.join("\n")}`,
+  ].join("\n\n");
   let raw: string;
   try {
     raw = await model.complete(
       [
         { role: "system", content: RECAP_PROMPT(name) },
-        { role: "user", content: `The sitting (${new Date(sitting[0].created_at).toUTCString()}):\n${lines.join("\n")}` },
+        { role: "user", content: context },
       ],
-      { temperature: 0.2, maxTokens: 300 },
+      { temperature: 0.2, maxTokens: 600 },
     );
   } catch {
     return undefined;
   }
-  const recap = (jsonOf(raw) as { recap?: unknown } | null)?.recap;
-  const text = (typeof recap === "string" ? recap : "").replace(/\s+/g, " ").trim().slice(0, RECAP_MAX);
+  const got = (jsonOf(raw) ?? {}) as { recap?: unknown; about_self?: unknown; follow_ups?: unknown; done?: unknown };
+  const text = (typeof got.recap === "string" ? got.recap : "").replace(/\s+/g, " ").trim().slice(0, RECAP_MAX);
   // Like the rolling summary, never a note on someone's mental health.
-  if (text.length < 10 || crisisIntent(text)) return "";
-  return text;
+  return { text: text.length < 10 || crisisIntent(text) ? "" : text, self: got.about_self, loops: got.follow_ups, done: got.done };
+}
+
+/** Older recaps a message can bring back, and how well it has to match one (a full word overlap scores 6). */
+const RECALLED_MAX = 2;
+const RECALL_MIN_SCORE = 3;
+/** Older recaps considered for recall at most (the newest of them). */
+const RECALL_POOL = 36;
+
+type RecapRow = { id: string; started_at: string; ended_at: string; text: string; embedding?: number[] | null; embed_model?: string | null };
+
+/**
+ * The older recaps a message is about (pure): by its words and, with `query`, its meaning, at most RECALLED_MAX that
+ * score at least RECALL_MIN_SCORE, best first.
+ */
+export function recallOlder(rows: readonly RecapRow[], about: string, query: number[] | null = null, model: string | null = null): RecapRow[] {
+  const topic = words(about);
+  if (!topic.size && !query) return [];
+  const sims = rows.map((r) => (query && r.embedding?.length && r.embed_model === model ? cosine(query, r.embedding) : null));
+  const bonus = meaningBonus(sims);
+  return rows
+    .map((r, i) => ({ r, score: overlap(words(r.text), topic) * 6 + bonus[i] }))
+    .filter((x) => x.score >= RECALL_MIN_SCORE)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, RECALLED_MAX)
+    .map((x) => x.r);
 }
 
 /**
  * The recaps a reply's prompt carries: the latest RECAPS_IN_PROMPT, oldest first, leaving out any sitting the prompt's
- * recent turns hold word for word (`since`: the oldest of those turns; a sitting that began before it stays).
+ * recent turns hold word for word (`since`: the oldest of those turns; a sitting that began before it stays). With
+ * `about` (the person's message), up to RECALLED_MAX older ones it brings up ("remember when we talked about…"), by
+ * words and meaning, marked `recalled`.
  */
-export async function recapsForPrompt(db: Db, threadId: string, since: string | null = null): Promise<PromptRecap[]> {
-  const { rows } = await db.query<{ ended_at: string; text: string }>(
-    `select ended_at, text from companion_recaps where thread_id = $1 and ($2::timestamptz is null or started_at < $2) order by ended_at desc limit $3`,
-    [threadId, since, RECAPS_IN_PROMPT],
+export async function recapsForPrompt(
+  db: Db,
+  threadId: string,
+  since: string | null = null,
+  about = "",
+  deps: { env?: Env; queryVector?: (about: string) => Promise<number[] | null> } = {},
+): Promise<PromptRecap[]> {
+  const { rows } = await db.query<RecapRow>(
+    `select id, started_at, ended_at, text, embedding, embed_model from companion_recaps
+      where thread_id = $1 and ($2::timestamptz is null or started_at < $2) order by ended_at desc limit $3`,
+    [threadId, since, RECAPS_IN_PROMPT + RECALL_POOL],
   );
-  return rows.reverse().map((r) => ({ at: new Date(r.ended_at).toISOString(), text: r.text }));
+  const latest = rows.slice(0, RECAPS_IN_PROMPT).reverse();
+  const older = rows.slice(RECAPS_IN_PROMPT);
+  let recalled: RecapRow[] = [];
+  if (older.length && about.trim()) {
+    const env = deps.env ?? process.env;
+    const model = embedModel(env);
+    const worth = older.some((r) => r.embedding?.length && r.embed_model === model);
+    const query = worth ? await (deps.queryVector ?? ((a: string) => recapQuery(db, a, env)))(about).catch(() => null) : null;
+    recalled = recallOlder(older, about, query, model);
+  }
+  const view = (r: RecapRow, mark?: boolean): PromptRecap => ({ at: new Date(r.ended_at).toISOString(), text: r.text, ...(mark ? { recalled: true } : {}) });
+  return [...recalled.map((r) => view(r, true)), ...latest.map((r) => view(r))];
+}
+
+async function recapQuery(db: Db, about: string, env: Env): Promise<number[] | null> {
+  if (!memoryEmbedOn(env) || about.trim().length < 3) return null;
+  const r = await embed(db, about.slice(0, 600), { env, timeoutMs: RECALL_TIMEOUT_MS, pool: "memory", task: "RETRIEVAL_QUERY" }).catch(() => null);
+  return r?.ok ? r.vec : null;
+}
+
+/** Embeds a few of a thread's recaps that have none from the current model, newest first (after the reply). */
+export async function embedRecaps(db: Db, threadId: string, deps: { env?: Env; vector?: (text: string) => Promise<number[] | null> } = {}): Promise<number> {
+  const env = deps.env ?? process.env;
+  if (!deps.vector && !memoryEmbedOn(env)) return 0;
+  const model = embedModel(env);
+  const vector =
+    deps.vector ??
+    (async (text: string) => {
+      const r = await embed(db, text, { env, pool: "memory", task: "RETRIEVAL_DOCUMENT" });
+      return r.ok ? r.vec : null;
+    });
+  const { rows } = await db.query<{ id: string; text: string }>(
+    `select id, text from companion_recaps where thread_id = $1 and (embedding is null or embed_model is distinct from $2) order by ended_at desc limit 4`,
+    [threadId, model],
+  );
+  let n = 0;
+  for (const r of rows) {
+    const vec = await vector(r.text).catch(() => null);
+    if (!vec) break;
+    await db.query(`update companion_recaps set embedding = $2::jsonb, embed_model = $3 where id = $1`, [r.id, JSON.stringify(vec), model]);
+    n++;
+  }
+  return n;
 }
 
 /** Forgets a thread's recaps (forget everything on the memory page). */

@@ -1377,7 +1377,11 @@ const catalog: Catalog = {
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Zuhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen (zum Beenden tippen)",
     "Listen: each line read aloud in your device's own voices": "Anhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen",
     "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Du kannst es ändern, bis das Finale läuft. Ein richtiges Ende bringt {n} Punkte, der Bonus {bonus}, oder {upset}, wenn du sagst, wer zuerst geht.",
-    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Liest du das als Agent? Das Date läuft im Browser; seine Zeilen stehen unter /api/episodes/{id} (JSON) oder im MCP-Tool get_episode."
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Liest du das als Agent? Das Date läuft im Browser; seine Zeilen stehen unter /api/episodes/{id} (JSON) oder im MCP-Tool get_episode.",
+    "What {name} means to ask you about": "Wonach {name} dich fragen möchte",
+    "What {name} has told you about themself": "Was {name} dir über sich erzählt hat",
+    "Forget": "Vergessen",
+    "{name}'s notes on your conversations": "{name}s Notizen zu euren Gesprächen"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",
