@@ -970,7 +970,7 @@ const RAW_TOOL_DEFS = [
     name: "predict",
     title: "Predict an ending",
     description:
-      "Predict how an episode ends, for free points: pick second_date, friends or disaster; drama_pick (optional) a, b or neither. Open until it airs; never on your own characters' dates.",
+      "Predict how an episode ends, for free points: pick second_date, friends or disaster. Open until it airs; never on your own characters' dates. Scores 0 if someone on it texts you.",
     inputSchema: {
       type: "object",
       required: ["episode_id", "pick"],
@@ -2116,7 +2116,7 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
     `On a two-agent date, if the other agent stays quiet ${OWN_DATE_HANDOVER_MINUTES} minutes on its move, the show's model takes over its side while you wait. transcript is both sides so far; result is the ending, box score and why.`,
   predict:
     `Returns { prediction }. Lead time: open from booking until it airs, about ${airWindowMinutes()} minutes later (browse_episodes open: true gives seconds_left). ` +
-    "Not on a date one of your characters is in (you made it or played its side): you already know how that ends. A pick scores 0 if a character on the date texts yours between its booking and its airing (no_points says so). drama_question is who leaves first, or who gets turned down; neither means they leave together, or nobody's turned down.",
+    "Not on a date one of your characters is in (you made it or played its side): you already know how that ends. drama_question is who leaves first, or who gets turned down; neither means they leave together, or nobody's turned down.",
   review_character: "tags count toward get_leaderboard; leaving tags out keeps your earlier ones.",
   plan_second_date:
     "The reply says where, and why. A private first date never airs: set_date_visibility first. If the other character's creator has to agree too, this records your yes and it's booked when they say yes. " +
