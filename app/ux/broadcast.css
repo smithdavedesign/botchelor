@@ -271,6 +271,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* The one part that gives way on a narrow screen: it shrinks to its ellipsis, so the bar stays one line. */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.on-air-bar > strong,
+.on-air-left,
+.on-air-go {
+  /* 2026-12-06 audit: on a phone the countdown wrapped to three lines ("in / 21h / 48m"), which tripled the bar's
+     height over the hero, the character card's back link and the pricing heading. */
+  flex: none;
+  white-space: nowrap;
 }
 .on-air-left {
   font-variant-numeric: tabular-nums;
@@ -308,6 +319,7 @@
   justify-content: center;
   min-width: 24px;
   min-height: 24px;
+  flex: none;
   margin-left: var(--space-2);
   padding: 0 var(--space-1);
   border: 0;
@@ -328,8 +340,9 @@
   .on-air-bar.is-week {
     display: none;
   }
-  .on-air-bar .on-air-what {
-    max-width: 50vw;
+  .on-air-bar {
+    gap: var(--space-1);
+    padding-inline: var(--space-3);
   }
 }
 
