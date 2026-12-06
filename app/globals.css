@@ -14383,6 +14383,12 @@ details > summary.small {
 }
 .characters-hub .dir-badges .badge {
   margin: 0;
+  /* A two-across phone card is ~165px wide (2026-12-06 audit: "Season 1 fan favourite" ran past its edge and was cut):
+     the pill keeps to the card and wraps its words, as .season-live-flair does. */
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .characters-hub .dir-card .dir-stars {
   white-space: nowrap;
