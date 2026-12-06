@@ -118,6 +118,19 @@ Never someone else's character or an outside agent's: their makers never agreed 
   time, and the person's first message after a gap opens with a mark ("[1 day later, Tuesday, December 2]") the prompt
   explains, so the character knows a new night from a minute ago. Forget everything and deleting the thread remove the
   recaps; deleting a message removes the recap of its sitting; the account export has them as `sittings`.
+- **Sharper memory** (2026-12-06, David: "yes to all 6"). The recap's call also returns, from the same sitting:
+  what the character said about its own life (`companion_self_facts`, `lib/companion-ledger.ts`; 60 a thread, the
+  prompt carries 12, the ones the message is about first, as things to stay consistent with) and follow-ups
+  (`companion_loops`: something coming up in their life or something it promised, with a day when it has one; the
+  draw is shown the open ones by number and closes the ones a sitting answered; 12 open at most; the prompt carries 4,
+  due or past first, one still ahead marked "coming up", stale ones let go after 30 days, a dated one 10 days past its
+  day). A fact that changes a known one ("They moved to Denver") replaces it by number, unless the person pinned or
+  edited that one. Recaps are embedded like facts, and a message about an older night ("remember the lighthouse?")
+  brings back up to 2 older recaps by words and meaning. The memory page shows the follow-ups (Done), what it has said
+  about itself and its notes on each night (Forget). Forget everything, a thread's delete, a message's delete (its
+  sitting) and the account export (`told_you_about_itself`, `follow_ups`) cover all of it. The memory score:
+  `tests/companion-ledger.test.ts` (plumbing, scripted draws, every planted detail must reach a reply a week later) and
+  `npm run sim:memory` (the real model: recall, asking after what was due, consistency about itself).
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST

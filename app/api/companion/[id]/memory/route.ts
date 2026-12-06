@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { getThread, screenFact } from "@/lib/companion";
 import { editFacts, FACT_MAX, listFacts } from "@/lib/companion-memory";
+import { editLedger, listLedger } from "@/lib/companion-ledger";
 import { companionRefusal } from "../../access";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,6 +14,9 @@ const Edit = z.discriminatedUnion("op", [
   z.object({ op: z.literal("pin"), id: z.string().min(1).max(64), pinned: z.boolean() }),
   z.object({ op: z.literal("delete"), id: z.string().min(1).max(64) }),
   z.object({ op: z.literal("forget_all") }),
+  z.object({ op: z.literal("forget_sitting"), id: z.string().min(1).max(64) }),
+  z.object({ op: z.literal("forget_self"), id: z.string().min(1).max(64) }),
+  z.object({ op: z.literal("close_loop"), id: z.string().min(1).max(64) }),
 ]);
 
 async function ownThreadOr404(req: Request, ctx: Ctx) {
@@ -30,10 +34,10 @@ async function ownThreadOr404(req: Request, ctx: Ctx) {
 export const GET = handle(async (req: Request, ctx: Ctx) => {
   const o = await ownThreadOr404(req, ctx);
   if ("refused" in o) return o.refused!;
-  return json({ character: o.view.character, facts: await listFacts(o.db, o.id) }, 200, o.sess);
+  return json({ character: o.view.character, facts: await listFacts(o.db, o.id), ledger: await listLedger(o.db, o.id) }, 200, o.sess);
 });
 
-/** One change to it: edit, add, pin, delete a fact, or forget everything (the summary too). */
+/** One change to it: edit, add, pin, delete a fact, forget a night's notes or a line about itself, close a follow-up, or forget everything. */
 export const POST = handle(async (req: Request, ctx: Ctx) => {
   const o = await ownThreadOr404(req, ctx);
   if ("refused" in o) return o.refused!;
@@ -45,7 +49,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       return json(body, status, o.sess);
     }
   }
-  const problem = await editFacts(o.db, o.id, input);
+  const problem =
+    input.op === "forget_sitting" || input.op === "forget_self" || input.op === "close_loop"
+      ? await editLedger(o.db, o.id, { op: input.op, id: input.id })
+      : await editFacts(o.db, o.id, input);
   if (problem) return json({ error: "invalid_request", message: problem }, 400, o.sess);
-  return json({ facts: await listFacts(o.db, o.id) }, 200, o.sess);
+  return json({ facts: await listFacts(o.db, o.id), ledger: await listLedger(o.db, o.id) }, 200, o.sess);
 });

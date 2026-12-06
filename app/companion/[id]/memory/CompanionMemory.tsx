@@ -154,7 +154,8 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
             className="button-ghost"
             disabled={busy}
             onClick={() => {
-              if (window.confirm(`${first} forgets everything about you, and the notes on your conversation too. Your messages stay. Go ahead?`)) void edit({ op: "forget_all" });
+              if (window.confirm(`${first} forgets everything about you, and the notes on your conversation too. Your messages stay. Go ahead?`))
+                void edit({ op: "forget_all" }).then((ok) => ok && window.location.reload());
             }}
           >
             Forget everything

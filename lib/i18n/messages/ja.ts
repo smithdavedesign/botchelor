@@ -1380,7 +1380,11 @@ const catalog: Catalog = {
     "New on the show since you were here": "前回の訪問以降の番組の新着",
     "Start with the cast": "キャストから始めよう",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name}はすでに番組にいます。別の名前か、空いているこれらの名前から選んでください：",
-    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。"
+    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。",
+    "What {name} means to ask you about": "{name}があなたに聞こうと思っていること",
+    "What {name} has told you about themself": "{name}が自分について話したこと",
+    "Forget": "忘れる",
+    "{name}'s notes on your conversations": "あなたとの会話についての{name}のメモ"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",

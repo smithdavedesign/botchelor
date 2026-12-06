@@ -17,11 +17,12 @@ import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
-import { recapsForPrompt, updateRecaps } from "./companion-recaps";
+import { embedRecaps, recapsForPrompt, updateRecaps } from "./companion-recaps";
+import { ledgerForPrompt } from "./companion-ledger";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
 import { companionPictures } from "./companion-picture";
 import {
@@ -990,7 +991,10 @@ async function speak(
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
   const facts = await factsForPrompt(db, t.id, lastUser, now);
   // Its earlier sittings with them, the ones the turns don't already hold (lib/companion-recaps.ts).
-  const recaps = await recapsForPrompt(db, t.id, turns[0]?.at ?? null).catch(() => []);
+  const [recaps, ledger] = await Promise.all([
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
+    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
+  ]);
   const model = await modelFor(db);
   const usage: Usage[] = [];
   let served = null as string | null;
@@ -1055,7 +1059,7 @@ async function speak(
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
@@ -1358,10 +1362,11 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   if (!model.stream) return v1(null);
   const { turns, avoid, photos } = await recentTurns(db, t.id);
   const lastUser = [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
-  const [facts, earlier, recaps] = await Promise.all([
+  const [facts, earlier, recaps, ledger] = await Promise.all([
     factsForPrompt(db, t.id, lastUser, now),
     earlierLines(db, t.id),
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null).catch(() => []),
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
+    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
   ]);
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
   const lastDate = await lastDateFor(db, character.id, yours);
@@ -1412,7 +1417,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, aired, story, house, lockedPicture, persona, bond }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
@@ -1825,6 +1830,7 @@ export async function companionFollowUp(db: Db, threadId: string, opts: { guest?
     // and the character's shared memory the same way.
     const embedded = await embedFacts(db, threadId).catch(() => 0);
     await embedEpisodes(db, t.character_id).catch(() => 0);
+    await embedRecaps(db, threadId).catch(() => 0);
     if (process.env.COMPANION_DEBUG === "1") console.error(`[companion] follow-up ${threadId}: ${facts} facts, ${embedded} embedded, summary ${summary}, ${recapped} recaps`);
   } catch (err) {
     // Memory is best-effort (the next message tries again), but a failure is recorded, never swallowed.

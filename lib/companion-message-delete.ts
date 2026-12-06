@@ -120,6 +120,8 @@ export async function deleteMessage(
   if (summaryReset) await db.query(`update companion_threads set summary = null, summary_upto = null where id = $1`, [threadId]);
   // A sitting's recap that may hold it goes too (lib/companion-recaps.ts); it isn't drawn again, the summary covers it.
   await db.query(`delete from companion_recaps where thread_id = $1 and $2::timestamptz between started_at and ended_at`, [threadId, target.created_at]);
+  // And what was drawn with it: what the character said about itself then, and the follow-ups from it.
+  await (await import("./companion-ledger")).forgetLedgerAt(db, threadId, target.created_at);
   // The notification that quoted a text's first line (lib/companion.ts postFromCharacter: body = the line, clipped).
   const said = [...new Set(gone.filter((m) => m.role === "character" && m.text).map((m) => clipBody(m.text)))];
   if (said.length) {

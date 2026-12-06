@@ -76,7 +76,9 @@ export type PromptRoleplay = {
 /** `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). */
 export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null };
 /** A past sitting's recap (lib/companion-recaps.ts): when it ended (ISO) and what was kept of it. */
-export type PromptRecap = { at: string; text: string };
+export type PromptRecap = { at: string; text: string; recalled?: boolean };
+/** A follow-up it's keeping with them (lib/companion-ledger.ts): what, its day if it has one, and whether that's still ahead. */
+export type PromptFollowUp = { text: string; due: string | null; upcoming: boolean };
 
 /** A gap this long between two messages starts a new sitting (lib/companion-recaps.ts). */
 export const SESSION_GAP_HOURS = 4;
@@ -635,6 +637,10 @@ export function companionMessages(args: {
    * said on earlier nights, what it told them about itself, what was left open. Drawn from this thread only.
    */
   recaps?: readonly PromptRecap[];
+  /** What it has told this person about itself on earlier nights (lib/companion-ledger.ts): to keep its story straight. */
+  selfSaid?: readonly string[];
+  /** What it's following up on with them (lib/companion-ledger.ts): ask at the right time, one at a time. */
+  followUps?: readonly PromptFollowUp[];
   /**
    * How well the two know each other (companionBondLine, lib/companion-bond.ts): one line, which says itself that it's
    * never a reason to be more forward. Left out for strangers: a first conversation is unchanged.
@@ -652,7 +658,12 @@ export function companionMessages(args: {
   const lessons = yours && args.lessons?.lines.length ? args.lessons : null;
   const remembered = yours ? (args.remembered ?? []).filter(Boolean).slice(0, 6) : [];
   const nights = (args.nights ?? []).filter((n) => n.with && n.note).slice(0, 2);
-  const recaps = (args.recaps ?? []).filter((r) => r.text && !Number.isNaN(Date.parse(r.at))).slice(-4);
+  const usable = (args.recaps ?? []).filter((r) => r.text && !Number.isNaN(Date.parse(r.at)));
+  const recaps = usable.filter((r) => !r.recalled).slice(-4);
+  const recalled = usable.filter((r) => r.recalled).slice(0, 2);
+  const selfSaid = (args.selfSaid ?? []).filter(Boolean).slice(0, 12);
+  const followUps = (args.followUps ?? []).filter((f) => f.text).slice(0, 4);
+  const longDay = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   // A turn after time apart opens with a mark (only the person's: a mark on its own lines would be copied into replies).
   const shown = args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS));
   const marks = shown.map((t, i) => (i > 0 && t.role === "user" ? sittingMark(shown[i - 1].at, t.at) : null));
@@ -824,7 +835,28 @@ export function companionMessages(args: {
       ? [
           "",
           "Your last few conversations with them, each a separate sitting, oldest first (your own memory: keep what you told them about yourself consistent, follow up on what was left open when it fits, never recite these):",
-          ...recaps.map((r) => `- ${new Date(r.at).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}: ${r.text}`),
+          ...recaps.map((r) => `- ${longDay(r.at)}: ${r.text}`),
+        ]
+      : []),
+    ...(recalled.length
+      ? [
+          "",
+          "An older conversation of yours that what they just said brings back (your own memory of it: use it if they're asking about it, don't recite it):",
+          ...recalled.map((r) => `- ${longDay(r.at)}: ${r.text}`),
+        ]
+      : []),
+    ...(selfSaid.length
+      ? [
+          "",
+          "What you've told them about yourself before (it's true for you now: stay consistent with it, never contradict it, and don't tell it again as news):",
+          ...selfSaid.map((l) => `- ${l}`),
+        ]
+      : []),
+    ...(followUps.length
+      ? [
+          "",
+          "Things to follow up on with them (ask after one when it fits, in your own words, one at a time and not in every reply; for one that's still coming up, don't ask how it went yet):",
+          ...followUps.map((f) => `- ${f.text}${f.due ? (f.upcoming ? ` (coming up ${longDay(f.due)})` : ` (that was ${longDay(f.due)})`) : ""}`),
         ]
       : []),
     ...(marks.some(Boolean) ? ["", SITTING_RULE] : []),
