@@ -146,13 +146,6 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
       </div>
       <div className="dir-card-body">
         <CharacterName character={e} avatar={false} strong className="stretch dir-name" />
-        {(origin || badge || flair?.length) && (
-          <p className="dir-badges">
-            {origin && <OriginBadge origin={e.origin} />}
-            {badge && <span className="badge">{badge}</span>}
-            <CastFlair flair={flair} t={t} />
-          </p>
-        )}
         {/* The basics: age and pronouns, the audience's stars, then what they do and where they're from (only what's filled in). */}
         {(basics || e.reviews > 0) && (
           <p className="muted small dir-basics">
@@ -199,6 +192,15 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
               </li>
             ))}
           </ul>
+        )}
+        {/* Badges and flair under the tags (2026-12-06 audit, Dave "do all"): above the basics, a card with flair beside
+            one without set their basics and tags at different heights, and the one without read as having a gap. */}
+        {(origin || badge || flair?.length) && (
+          <p className="dir-badges">
+            {origin && <OriginBadge origin={e.origin} />}
+            {badge && <span className="badge">{badge}</span>}
+            <CastFlair flair={flair} t={t} />
+          </p>
         )}
         {/* What to do with them (lib/character-verb.ts): one primary action chosen by who's looking (send yours on a
             date, step into one yourself, or make a character to date them), and Text as the quieter second for anyone
@@ -263,6 +265,12 @@ function SearchForm({ q, find: { type, status, style }, demand, t = english }: {
         autoComplete="off"
         enterKeyHint="search"
       />
+      {/* On a phone the menus fold behind one Filters toggle (2026-12-06 audit, Dave "do all": the first screen was all
+          filters and the first face sat at ~700px). A checkbox, so it works without a script; open while one is set. */}
+      <input id="characters-filters-open" className="sr-only characters-filters-toggle" type="checkbox" defaultChecked={Boolean(type || status || style)} />
+      <label className="button secondary characters-filters-label" htmlFor="characters-filters-open">
+        {t("Filters")}
+      </label>
       <label className="sr-only" htmlFor="characters-type">
         {t("Type")}
       </label>

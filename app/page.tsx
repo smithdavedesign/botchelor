@@ -504,6 +504,16 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           heckling from the back row, rather than three plain cards. */}
       {!creator && (
       <section className="home-how home-night" style={{ backgroundImage: showSetBackground("stage", 0.7) }}>
+        {/* The three ways in first (2026-12-06 audit, Dave "do all"): Text a character, the paid Companion, sat about four
+            phone screens down under How it works; now it opens the stage, right after Just aired. */}
+        <ThreeWays
+          door={door}
+          t={t}
+          companion={{ open: companionOpen(), price: planLink("companion") ? planPrice("companion") : null }}
+          texter={incoming}
+          cast={onSeason}
+          pictures={pictures}
+        />
         <h2>{t("How it works")}</h2>
         <ol className="features home-features">
           {STEPS.map((f, i) => (
@@ -535,14 +545,6 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             {t("I called “disaster” on the last one. I'm calling it again. I'm always calling it.")}
           </span>
         </p>
-        <ThreeWays
-          door={door}
-          t={t}
-          companion={{ open: companionOpen(), price: planLink("companion") ? planPrice("companion") : null }}
-          texter={incoming}
-          cast={onSeason}
-          pictures={pictures}
-        />
         {pictures.length >= 4 && <StudioStrip pictures={pictures} t={t} />}
         {/* The questions and the way in again, on the same stage (2026-11-28 gateway review, item 4): the page ends in the
             show's night, not on plain white. */}

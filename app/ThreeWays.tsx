@@ -77,7 +77,7 @@ export default function ThreeWays({
                 <span className="home-way-price">{companion.price ? t("Free to try · Plan {price}", { price: companion.price }) : t("Free to try")}</span>
                 <strong className="home-way-title">{t("Text a character")}</strong>
                 <span className="home-way-body">{t("One to one with the cast. They remember you, and text you first if you let them.")}</span>
-                <span className="home-way-go">{t("Meet the cast")} →</span>
+                <span className="home-way-go">{t("Text someone now")} →</span>
               </span>
             </Link>
           </li>

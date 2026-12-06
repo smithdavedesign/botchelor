@@ -562,13 +562,16 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // Stepping in leads when it's their verb (no character of their own, or theirs can't go); otherwise it's the quieter
   // second under the date.
   const stepInLeads = verb?.kind === "step_in";
+  // Text leads for anyone who may text them but doesn't own them (2026-12-06 audit, Dave "do all"): the Companion is the
+  // paid product, so its button is the page's one filled button and stepping in becomes the outlined second.
+  const textLeads = Boolean(text) && !ratings.is_owner;
   const stepInEntry = stepIn && (
     <section className="card stepin-entry" aria-labelledby="stepin-entry-title">
       <div>
         <h2 id="stepin-entry-title"><Icon name="clapper" /> {t("Step into the date")}</h2>
         <p className="muted small">{t("Go on a date with {name} yourself, live, line by line. {name} is an AI character on a show.", { name: shortName(c.name) })}</p>
       </div>
-      <Link className={stepInLeads ? "button" : "button secondary"} href={`/step-in?with=${c.id}`} data-track="step-in" data-track-from="character">
+      <Link className={stepInLeads && !textLeads ? "button" : "button secondary"} href={`/step-in?with=${c.id}`} data-track="step-in" data-track-from="character">
         {stepInLeads ? t("Step into a date with {name}", { name: shortName(c.name) }) : t("Step in with {name}", { name: shortName(c.name) })}
       </Link>
       {stepInLeads && cta.kind === "make" && (
@@ -930,11 +933,11 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             <div className="contestant-actions">
               {text &&
                 (text.signIn ? (
-                  <Link className="button secondary small" href={text.signIn} data-track={text.track} data-track-from="character">
+                  <Link className={textLeads ? "button small" : "button secondary small"} href={text.signIn} data-track={text.track} data-track-from="character">
                     {text.label}
                   </Link>
                 ) : (
-                  <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className="button secondary small" track={text.track} />
+                  <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className={textLeads ? "button small" : "button secondary small"} track={text.track} />
                 ))}
               {canFollow && follow && <FollowToggle characterId={c.id} name={shortName(c.name)} following={follow.following} texts={companion === "talk" && auth?.authenticated === true} />}
               {!c.private && <HeaderMore path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} followers={follow?.followers ?? 0} />}

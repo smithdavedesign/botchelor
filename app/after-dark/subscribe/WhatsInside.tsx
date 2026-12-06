@@ -15,13 +15,14 @@ const PLAYS = ["vampire", "bodyguard", "hotel-mixup", "rivals", "strangers-bar",
  * anyone: the season's cast as the show draws them, the places' empty backdrops, the roleplays' titles, what you get and
  * the privacy it keeps. Never a line of anyone's scene, and never an After Dark picture.
  */
-export default function WhatsInside({ shorts, price, betaDays }: { shorts: number; price: string | null; betaDays: number | null }) {
+export default function WhatsInside({ shorts, price, betaDays, cast = true }: { shorts: number; price: string | null; betaDays: number | null; cast?: boolean }) {
   const places = PLACES.map((id) => DATE_VENUES.find((v) => v.id === id)).filter((v) => v !== undefined);
   const plays = PLAYS.map((id) => ROLEPLAYS.find((r) => r.id === id)).filter((r) => r !== undefined);
   return (
     <section className="ad-inside" aria-label="What's inside">
       <h2>What&apos;s inside</h2>
-      <CastPreview line="This season's cast, and any of your own characters you bring." />
+      {/* The subscribe page shows the cast in its first screen instead (cast={false}). */}
+      {cast && <CastPreview line="This season's cast, and any of your own characters you bring." />}
       <h3 className="ad-hub-sub">Set it anywhere, play it any way</h3>
       <ul className="ad-inside-places">
         {places.map((v) => {

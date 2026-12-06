@@ -12,7 +12,7 @@ import { useTypedIn } from "./CompanionPhone";
  * could answer: home's first screen beside the clip, the end of a date, a character's own hello.
  *
  * Complete at rest (the server sends every line, so a crawler and someone who asked for less motion read them all);
- * otherwise each line types in once, as half of it comes on screen (app/companion/CompanionPhone.tsx useTypedIn). Each
+ * otherwise each line types in once, as it comes on screen (app/companion/CompanionPhone.tsx useTypedIn). Each
  * row keeps its bubble's height while it waits, so nothing below moves.
  */
 export default function IncomingText({
