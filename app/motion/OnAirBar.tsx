@@ -47,7 +47,8 @@ export function chipFit(gap: number, full: number, short: number): "full" | "sho
  * bar counting down; the rest of the week, a small countdown chip. Reads /api/on-air once (kept a minute at the edge),
  * so it costs a page nothing on the server; nothing shows until it answers, and nothing at all with no premiere ahead.
  * Not inside the live room itself, where it would only point at the page it's on. The live and tonight bars hang under
- * the sticky header (absolutely placed), below the season strip while that's in view. The week chip sits in the
+ * the sticky header (absolutely placed), below the season strip while that's in view, and the page's main column leaves
+ * them a band of their own height at its top (2026-12-06 audit: they covered the back link, kickers and hero tops). The week chip sits in the
  * header's empty middle, absolutely placed so it never moves the nav, and is left out where the row has no room for it
  * (chipFit): it never sits on the strip or the page. Nothing pushes the page when it arrives, and it stays in view as
  * the page scrolls; ✕ puts it away for that premiere, in this tab. Styles: app/ux/broadcast.css.
@@ -60,6 +61,30 @@ export default function OnAirBar() {
   // How far below the header the bar hangs: past the season strip while it's on screen (David 2026-11-28: the chip sat
   // on the strip, and in the header's row it shifted the nav), then up under the header as the strip scrolls away.
   const [drop, setDrop] = useState(0);
+  // Tucked away while the page scrolls down, back on the way up (2026-12-06 audit, Dave "do all"): on a phone the header,
+  // this bar and the bottom nav took about a quarter of the screen. Styles: app/ux/broadcast.css [data-tucked].
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const y = window.scrollY;
+      if (y < 120) setTucked(false);
+      else if (y > last + 8) setTucked(true);
+      else if (y < last - 8) setTucked(false);
+      else return;
+      last = y;
+    };
+    const queue = () => {
+      if (!raf) raf = window.requestAnimationFrame(read);
+    };
+    window.addEventListener("scroll", queue, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", queue);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
   // The week chip's place in the header's row (chipFit); null until measured, while it stays invisible.
   const chip = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<{ x: number; mode: "full" | "short" | "none" } | null>(null);
@@ -168,7 +193,7 @@ export default function OnAirBar() {
   const what = p.kind === "pilot" ? `${p.lead}'s first night` : p.suitor ? `${p.lead}'s last-chance date with ${p.suitor}` : `${p.lead}'s last-chance date`;
   if (live) {
     return (
-      <div className="on-air-bar is-live" data-on-air="live" style={style}>
+      <div className="on-air-bar is-live" data-on-air="live" data-tucked={tucked || undefined} style={style}>
         <span className="on-air-dot" aria-hidden="true" />
         <strong>Live now</strong>
         <span className="on-air-what">
@@ -185,7 +210,7 @@ export default function OnAirBar() {
   }
   if (mode === "soon") {
     return (
-      <div className="on-air-bar is-soon" data-on-air="soon" style={style}>
+      <div className="on-air-bar is-soon" data-on-air="soon" data-tucked={tucked || undefined} style={style}>
         <strong>Tonight</strong>
         <span className="on-air-what">
           {name}: {what}, {when(p.at)}

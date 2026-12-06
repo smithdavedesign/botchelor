@@ -528,3 +528,20 @@ a.about-chip:focus-visible {
   object-position: center;
   background: var(--media-bg);
 }
+
+/* The Companion Plan's card (app/pricing/page.tsx, 2026-12-06 audit): its button under the price on a phone, at the
+   card's foot beside the other cards' on a wider screen; the points past the first four folded under "And N more". */
+@media (min-width: 641px) {
+  .pricing-card > .pricing-plan-cta {
+    order: 1;
+  }
+}
+.pricing-more > summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.pricing-more > ul {
+  margin-top: var(--space-2);
+}

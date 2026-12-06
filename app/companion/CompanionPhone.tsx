@@ -31,6 +31,9 @@ export function rowStates(count: number, shown: number, typing: boolean): RowSta
  * rest, and once its root is half on screen, the lines land one by one after their dots, once. Less motion, or no way
  * to tell when it's on screen: the lines stay as they are.
  */
+/** How much of a thread is on screen before it starts typing. */
+const START_AT = 0.15;
+
 export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElement | null) => void; states: RowState[]; done: boolean } {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [shown, setShown] = useState(lines.length);
@@ -55,9 +58,11 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
         at += BEAT_MS;
       });
     };
+    // Starts once a sliver is on screen (2026-12-06 audit, Dave "do all": at half, a tall card on a phone, its top under the
+    // header, sat as an empty box of dots well after it was in view).
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e && e.intersectionRatio >= 0.5) {
+        if (e && e.intersectionRatio >= START_AT) {
           io.disconnect();
           play();
         } else {
@@ -65,7 +70,7 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
           setTyping(true);
         }
       },
-      { threshold: [0, 0.5] },
+      { threshold: [0, START_AT] },
     );
     io.observe(root);
     return () => {
@@ -81,7 +86,7 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
  * visual pop audit's leftovers), with the thread's own pieces: the typing dots, the bubble's land (chat-in), the grouped
  * corners. Complete at rest: the server sends every bubble, and someone who asked for less motion, or whose browser
  * can't tell when it's on screen, keeps them. Otherwise it waits off screen with the dots and types each bubble in
- * once, as half of it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
+ * once, as it comes into view. Every row keeps its bubble's height while it waits, so nothing under the
  * phone moves as the lines land.
  */
 export default function CompanionPhone({ preview }: { preview: CompanionPreview }) {
@@ -93,8 +98,9 @@ export default function CompanionPhone({ preview }: { preview: CompanionPreview 
     <figure className="companion-phone" ref={setRoot}>
       <div className="companion-phone-screen">
         <div className="companion-phone-who">
+          {/* Eager: the page's first face, a blank purple tile for ~2 s when lazy (2026-12-06 audit). */}
           <FaceLoop id={id} radius={PHONE_FACE * 0.28}>
-            <Avatar seed={id} name={name} hue={hue ?? 0} house portraitSrc={portrait} size={PHONE_FACE} decorative />
+            <Avatar seed={id} name={name} hue={hue ?? 0} house portraitSrc={portrait} size={PHONE_FACE} decorative eager />
           </FaceLoop>
           <strong>{first}</strong>
           <span className="muted small">{t("AI character · on the show")}</span>

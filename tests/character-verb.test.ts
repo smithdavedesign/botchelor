@@ -292,15 +292,15 @@ describe("each card on /characters", () => {
 });
 
 describe("the head of a character's page", () => {
-  it("a stranger's one filled button is Step into a date; making a character is said quietly under it", async () => {
+  it("a stranger's one filled button is Text (the paid Companion); Step into a date is the outlined second", async () => {
     const html = top(await profile(CAST.id, guestCookie()));
-    expect(html).toContain(`<a class="button" data-track="step-in" data-track-from="character" href="/step-in?with=${CAST.id}">Step into a date with ${first(CAST.name)}</a>`);
+    expect(html).toContain(`<a class="button secondary" data-track="step-in" data-track-from="character" href="/step-in?with=${CAST.id}">Step into a date with ${first(CAST.name)}</a>`);
     expect(html).toContain(`href="/create?meet=${CAST.id}&amp;next=${encodeURIComponent(`/characters/${CAST.id}`)}">make a character to date ${first(CAST.name)}</a>`);
-    // One filled button: the builder's own filled "Make a character" isn't there too.
+    // Text is the one filled button (2026-12-06 audit): the builder's own filled "Make a character" isn't there too.
     expect(html).not.toContain("💌 Make a character to date");
     // Text, one small button in the header, and the page's only way into the thread: the "Talk with" card that said it
     // again further down is gone (2026-11-22 audit).
-    expect(html).toContain(`<div class="contestant-actions"><button type="button" class="button secondary small" data-track="verb-text">Text ${first(CAST.name)}</button>`);
+    expect(html).toContain(`<div class="contestant-actions"><button type="button" class="button small" data-track="verb-text">Text ${first(CAST.name)}</button>`);
     expect(html).not.toContain("companion-entry");
     expect(html).not.toContain(`Talk to ${first(CAST.name)}`);
     // The heading is the name alone; the badges sit beside it in the same row (2026-11-22 audit).

@@ -519,6 +519,11 @@ body:has(.feedback-fab) .site-footer {
   padding-inline: var(--space-4);
   font-size: var(--text-sm);
 }
+/* In the header row a little narrower (2026-12-06 audit, Dave "do all"): in the card's narrow column on a desktop, Text,
+   Follow and ⋯ wrapped and left ⋯ alone on a line of its own. */
+.contestant-actions > :is(a.button, button.small) {
+  padding-inline: var(--space-3);
+}
 /* With texting open the whole face on Chat is the Text action (app/chat/page.tsx, design review 2026-11-16, D-12): the
    face and name, then "Text Nell" drawn as the outline button it used to be, all one button and one tap. */
 .chat-cast-face button.chat-cast-talk {

@@ -276,8 +276,9 @@ describe("the company pages", () => {
     ]);
     expect([...grid().matchAll(/data-pricing-pack="([a-z0-9_]+)"/g)].map((m) => m[1])).toEqual(["pack_5", "pack_15"]);
     expect(grid()).toContain('<h2>More dates</h2><p class="pricing-price">from $4 <span class="muted small">paid once</span></p>');
-    expect(html.match(/class="button"/g)).toHaveLength(1);
-    expect(html).toMatch(/<a class="button"[^>]*href="\/companion\/plan"[^>]*>See the Companion Plan<\/a>/);
+    // The plan's button carries pricing-plan-cta (under the price on a phone, 2026-12-06 audit).
+    expect(html.match(/class="button(?: pricing-plan-cta)?"/g)).toHaveLength(1);
+    expect(html).toMatch(/<a class="button pricing-plan-cta"[^>]*href="\/companion\/plan"[^>]*>See the Companion Plan<\/a>/);
     expect(html).toMatch(/<a class="button secondary"[^>]*href="\/shop"[^>]*>Get more dates<\/a>/);
     // Everything else: a line each, a plain link, no card.
     const also = html.slice(html.indexOf('aria-labelledby="also"'), html.indexOf('aria-labelledby="never"'));

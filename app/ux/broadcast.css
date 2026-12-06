@@ -233,6 +233,26 @@
 .on-air-bar.is-live {
   background: linear-gradient(90deg, var(--on-air-red), var(--on-air-bg) 70%);
 }
+/* The live and tonight bars are one line of a set height, and the page's main column starts below them (2026-12-06
+   audit, Dave "do all": hanging over the page they covered the character card's back link, the kickers and the hero's
+   top). The band goes when the bar is put away (✕). Scrolling down tucks the bar away; scrolling up brings it back. */
+.on-air-bar.is-live,
+.on-air-bar.is-soon {
+  height: var(--on-air-h);
+  padding-block: 0;
+  overflow: hidden;
+}
+:root {
+  --on-air-h: 2.5rem;
+}
+body:has(.site-header > .on-air-bar.is-live, .site-header > .on-air-bar.is-soon) #main {
+  margin-top: var(--on-air-h);
+}
+.on-air-bar[data-tucked] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .on-air-bar.is-week {
   /* The rest of the week it's a chip on wide screens only, in the header's empty middle between the logo and the nav.
      Absolutely placed (left: --on-air-x, set by OnAirBar.tsx), so it never shifts the nav items the way a flex item in
@@ -320,6 +340,7 @@
   min-width: 24px;
   min-height: 24px;
   flex: none;
+  margin-top: 0;
   margin-left: var(--space-2);
   padding: 0 var(--space-1);
   border: 0;
@@ -470,6 +491,9 @@
   }
   .on-air-bar {
     animation: on-air-in 0.5s var(--ease-out, ease-out) backwards;
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
   }
   /* The booth's REC light blinks; a new caption fades up. */
   .booth-rec-dot {

@@ -14440,9 +14440,45 @@ details > summary.small {
   flex: 0 0 auto;
   margin: 0;
 }
+.characters-filters-label {
+  display: none;
+}
 @media (max-width: 40rem) {
-  .characters-search input {
-    flex-basis: 100%;
+  /* The box, Filters and Find on one row; the three menus below them only once Filters is on (2026-12-06 audit). */
+  .characters-search input[type="search"] {
+    flex: 1 1 8rem;
+  }
+  .characters-filters-label {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    order: 1;
+    margin: 0;
+    /* Drawn as the outline button beside it (a label, so globals' button.secondary doesn't reach it). */
+    padding: 0 var(--space-4);
+    border: 1.5px solid var(--accent);
+    border-radius: var(--radius-pill);
+    color: var(--accent-text);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .characters-search button {
+    order: 2;
+  }
+  .characters-search select {
+    order: 3;
+    flex-basis: calc(50% - var(--space-1));
+    display: none;
+  }
+  .characters-search:has(.characters-filters-toggle:checked) select {
+    display: block;
+  }
+  .characters-search:has(.characters-filters-toggle:checked) .characters-filters-label {
+    background: var(--soft);
+  }
+  .characters-search:has(.characters-filters-toggle:focus-visible) .characters-filters-label {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 .dir-tags {

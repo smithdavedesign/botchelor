@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import PackVenues from "@/app/PackVenues";
@@ -57,28 +58,41 @@ export default async function PricingPage() {
   const market = moneyOn("marketplace");
   const prices = (items: readonly { price_cents: number }[]) =>
     items.map((i) => formatPrice(i.price_cents)).join(", ").replace(/, ([^,]+)$/, ` ${t("or")} $1`);
-  // The Companion Plan's points, for its card.
+  // The Companion Plan's points, for its card: the first four in view, the rest folded (2026-12-06 audit, Dave "do all":
+  // ten points put the plan's button a screen and a half below its price on a phone).
+  const planList: ReactNode[] = [
+    <li key="replies">{t("No daily limit on companion replies (fair use: {n} a month)", { n: COMPANION_FAIR_USE_PER_MONTH.toLocaleString(HTML_LANG[locale]) })}</li>,
+    // Depth comes with the plan, never by the line (lib/writing-style.ts): Narrated, stories, the longer memory.
+    ...(depth
+      ? [
+          <li key="narrated">{t("Narrated writing: your dates and scenes told as prose, like a novel")}</li>,
+          <li key="memory">{t("A longer memory: your companions keep twice as much of your conversation in mind")}</li>,
+          <li key="stories">{t("Stories of your dates included")}</li>,
+        ]
+      : []),
+    <li key="voice">{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>,
+    <li key="pictures">{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>,
+    ...(live
+      ? [
+          <li key="live">
+            {facePlan
+              ? t("{n} live call minutes a month, with their face moving as they talk", { n: extraTerms("minute").included })
+              : t("{n} live call minutes a month", { n: extraTerms("minute").included })}
+          </li>,
+        ]
+      : []),
+    <li key="cancel">{t("Cancel any time: it runs to the end of the month you paid for")}</li>,
+  ];
+  const PLAN_SHOWN = 4;
   const planPoints = (
     <>
-      <li>{t("No daily limit on companion replies (fair use: {n} a month)", { n: COMPANION_FAIR_USE_PER_MONTH.toLocaleString(HTML_LANG[locale]) })}</li>
-      {/* Depth comes with the plan, never by the line (lib/writing-style.ts): Narrated, stories, the longer memory. */}
-      {depth && (
-        <>
-          <li>{t("Narrated writing: your dates and scenes told as prose, like a novel")}</li>
-          <li>{t("A longer memory: your companions keep twice as much of your conversation in mind")}</li>
-          <li>{t("Stories of your dates included")}</li>
-        </>
+      <ul>{planList.slice(0, PLAN_SHOWN)}</ul>
+      {planList.length > PLAN_SHOWN && (
+        <details className="pricing-more">
+          <summary>{t("And {n} more", { n: planList.length - PLAN_SHOWN })}</summary>
+          <ul>{planList.slice(PLAN_SHOWN)}</ul>
+        </details>
       )}
-      <li>{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>
-      <li>{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>
-      {live && (
-        <li>
-          {facePlan
-            ? t("{n} live call minutes a month, with their face moving as they talk", { n: extraTerms("minute").included })
-            : t("{n} live call minutes a month", { n: extraTerms("minute").included })}
-        </li>
-      )}
-      <li>{t("Cancel any time: it runs to the end of the month you paid for")}</li>
     </>
   );
   // One obvious upgrade (2026-11-21; the product review counted seven ways to pay, and nobody had clicked Buy in a
@@ -141,14 +155,16 @@ export default async function PricingPage() {
             <PlanFace />
             <h2>{PLANS.companion.name}</h2>
             <p className="pricing-price">{planPrice("companion")}</p>
-            <ul>{planPoints}</ul>
+            {/* The button right under the price on a phone; at the card's foot, level with the others, on a wider screen
+                (app/ux/company.css .pricing-plan-cta). */}
             {planOnSale ? (
-              <Link className={cta("companion-plan")} href="/companion/plan" data-track="pricing-companion-plan">
+              <Link className={`${cta("companion-plan")} pricing-plan-cta`} href="/companion/plan" data-track="pricing-companion-plan">
                 {t("See the Companion Plan")}
               </Link>
             ) : (
-              <p className="muted small">{t("Not on sale yet.")}</p>
+              <p className="muted small pricing-plan-cta">{t("Not on sale yet.")}</p>
             )}
+            {planPoints}
           </li>
         )}
 

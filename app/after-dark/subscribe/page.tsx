@@ -21,6 +21,7 @@ import InviteForm from "./InviteForm";
 import TasteForm from "./TasteForm";
 import SubscribeForm from "./SubscribeForm";
 import WhatsInside from "./WhatsInside";
+import CastPreview from "@/app/CastPreview";
 import { currentHere } from "../view";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,9 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
             After Dark is where this season&apos;s cast (and your own characters, if you choose) carry on after the cameras stop: private, adults
             only, and never shown in the show.
           </p>
+          {/* Their faces in the first screen (2026-12-06 audit, Dave "do all": on a phone it had no picture until the second
+              screen), every one in the same frame. What's inside below no longer repeats them. */}
+          <CastPreview line="This season's cast, and any of your own characters you bring." frameAll />
           {auth?.authenticated && ended ? (
             <>
               <EndedNotice ended={ended} billingOpen={false} />
@@ -111,7 +115,7 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
             </>
           )}
           {/* No processor, nothing for sale: the beta's terms, never a price (the 2026-11-22 audit). */}
-          <WhatsInside shorts={shorts} price={null} betaDays={BETA_DAYS} />
+          <WhatsInside shorts={shorts} price={null} betaDays={BETA_DAYS} cast={false} />
         </article>
       </div>
     );
@@ -149,6 +153,7 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
           After Dark is where this season&apos;s cast (and your own characters, if you choose) carry on after the cameras stop: private, adults
           only, and never shown in the show.
         </p>
+        <CastPreview line="This season's cast, and any of your own characters you bring." frameAll />
         <section className="card">
           <h2>
             {price} a month <span className="muted small">renews monthly until you cancel</span>
@@ -193,7 +198,7 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
             <li>Cancel any time online. What you&apos;ve paid for stays open to the end of the month.</li>
           </ul>
         </section>
-        <WhatsInside shorts={shorts} price={null} betaDays={null} />
+        <WhatsInside shorts={shorts} price={null} betaDays={null} cast={false} />
         {taste && auth?.authenticated && <TasteStep db={db} userId={auth.userId} />}
         {auth?.authenticated ? (
           <SubscribeForm
