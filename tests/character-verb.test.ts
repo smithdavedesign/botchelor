@@ -237,7 +237,7 @@ describe("each card on /characters", () => {
     expect(card).toContain(`<a class="button secondary dir-verb" aria-label="Step into a date with ${first(CAST.name)}" title="Step into a date with ${first(CAST.name)}" data-track="step-in" data-track-from="card" data-track-verb="step_in" href="/step-in?with=${CAST.id}">Date</a>`);
     // The card is still one tap through to the profile, and Text is the quieter second (a button: it opens the thread).
     expect(card).toContain(`href="/characters/${CAST.id}"`);
-    expect(card).toContain(`<button type="button" class="button secondary" data-track="verb-text">Text ${first(CAST.name)}</button>`);
+    expect(card).toContain(`<button type="button" class="button secondary button-lead" data-track="verb-text">Text ${first(CAST.name)}</button>`);
     expect(card.indexOf("dir-verb")).toBeLessThan(card.indexOf("verb-text"));
     expect(card).not.toContain("Talk to");
     // The strip of faces under the cast is for someone whose cards say something else.

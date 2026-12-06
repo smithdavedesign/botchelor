@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/app/Icon";
 import { afterDarkHref } from "@/lib/after-dark-host";
 import { showSetPath } from "@/lib/show-sets";
 import { shortName } from "@/lib/names";
@@ -588,14 +589,20 @@ export default function CreateWizard({
   // The input to bring into view once its step has rendered (goToIssue).
   const [focusKey, setFocusKey] = useState<string | null>(null);
 
-  const setField = (k: keyof Sheet, v: string) => setSheet((p) => ({ ...p, [k]: v }));
+  // The name is checked once it's been typed or filled in here, never on a draft brought back from an earlier visit: a
+  // returning visitor met a red "taken" line before touching anything (2026-12-06 designer's-eye audit, item 9).
+  const [nameTouched, setNameTouched] = useState(false);
+  const setField = (k: keyof Sheet, v: string) => {
+    if (k === "name") setNameTouched(true);
+    setSheet((p) => ({ ...p, [k]: v }));
+  };
 
   // Names are unique on the show (#249, as create_character keeps them): a name someone already has is flagged as
   // you type, with free ones like it to pick (lib/name-check.ts). Editing, the character's own name is theirs.
   const [nameTaken, setNameTaken] = useState<{ name: string; free: string[] } | null>(null);
   useEffect(() => {
     const name = sheet.name.trim();
-    if (!name || (edit && name.toLowerCase() === (init?.name ?? "").trim().toLowerCase())) {
+    if (!name || !nameTouched || (edit && name.toLowerCase() === (init?.name ?? "").trim().toLowerCase())) {
       setNameTaken(null);
       return;
     }
@@ -609,7 +616,7 @@ export default function CreateWizard({
       live = false;
       clearTimeout(t);
     };
-  }, [sheet.name, edit, init?.name]);
+  }, [sheet.name, edit, init?.name, nameTouched]);
   const nameClash = nameTaken !== null && nameTaken.name.toLowerCase() === sheet.name.trim().toLowerCase();
   const setSoulField = (k: keyof Soul, v: string | boolean) => setSoul((p) => ({ ...p, [k]: v }));
 
@@ -676,6 +683,7 @@ export default function CreateWizard({
   async function applySample() {
     // The builder's samples and the sparks (lib/sparks.ts), skipping any someone has already saved (pickSample).
     const { sample: t, name } = await pickSample([...SAMPLES, ...SPARKS], checkName);
+    setNameTouched(true);
     setSheet({ name, age: t.age, bio: t.bio, want: t.want, dealbreaker: t.dealbreaker });
     setTraits([...t.traits]);
     setAppearance(t.appearance);
@@ -698,6 +706,7 @@ export default function CreateWizard({
   function openForm(note: ExpressNote | null = null) {
     const text = expressText.trim();
     const name = expressName.trim();
+    setNameTouched(true);
     if (text || name) setSheet((p) => ({ ...p, bio: p.bio.trim() ? p.bio : text.slice(0, 500), name: p.name.trim() ? p.name : name }));
     setExpressNote(note);
     setExpressOpen(false);
@@ -737,6 +746,7 @@ export default function CreateWizard({
         return;
       }
       const str = (v: unknown) => (typeof v === "string" ? v : "");
+      setNameTouched(true);
       setSheet({ name: str(d.sheet.name), age: str(d.sheet.age), bio: str(d.sheet.bio) || text, want: str(d.sheet.want), dealbreaker: str(d.sheet.dealbreaker) });
       setTraits([str(d.traits?.[0]), str(d.traits?.[1]), str(d.traits?.[2])]);
       setPronouns(str(d.pronouns));
@@ -810,6 +820,7 @@ export default function CreateWizard({
       const check = await checkName(t.name);
       name = check?.taken && check.free[0] ? check.free[0] : t.name;
     }
+    setNameTouched(true);
     setSheet((p) => ({
       name: p.name.trim() ? p.name : name,
       age: p.age.trim() ? p.age : t.age,
@@ -1465,7 +1476,8 @@ export default function CreateWizard({
               <p className="muted sample-row">
                 {tr("In a hurry?")}{" "}
                 <button type="button" className="secondary small" data-track="surprise_identity" onClick={() => void surpriseIdentity()}>
-                  {tr("🎲 Surprise me — fill the blanks")}
+                  {/* A line icon in place of the catalog's 🎲 (2026-12-06 designer's-eye audit, item 7). */}
+                  <Icon name="wand" /> {tr("🎲 Surprise me — fill the blanks").replace(/^[^\p{L}]+/u, "")}
                 </button>{" "}
                 <button type="button" className="secondary small" onClick={() => void applySample()}>
                   {tr("Use a sample character")}
@@ -1512,8 +1524,8 @@ export default function CreateWizard({
               <div id="name-taken" className="name-taken" role="status">
                 <p className="error">
                   {nameTaken.free.length
-                    ? tr("There's already a {name} on the show. Pick another name, or one of these free ones:", { name: nameTaken.name })
-                    : tr("There's already a {name} on the show. Pick another name.", { name: nameTaken.name })}
+                    ? tr("{name} is already on the show. Pick another name, or one of these free ones:", { name: nameTaken.name })
+                    : tr("{name} is already on the show. Pick another name.", { name: nameTaken.name })}
                 </p>
                 {nameTaken.free.length > 0 && (
                   <div className="voice-picks" role="group" aria-label={tr("Free names")}>

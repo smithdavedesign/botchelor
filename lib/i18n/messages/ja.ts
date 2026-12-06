@@ -159,8 +159,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "一文で説明する",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n}語：名前は{max}語までです。ここで短くしてください（ニックネームでもOK）。",
     "{n}/{max} words": "{n}/{max}語",
-    "There's already a {name} on the show. Pick another name, or one of these free ones:": "番組にはすでに{name}がいます。別の名前か、空いているこちらの名前を選んでください：",
-    "There's already a {name} on the show. Pick another name.": "番組にはすでに{name}がいます。別の名前を選んでください。",
     "Free names": "空いている名前",
     "Age (18 or older)": "年齢（18歳以上）",
     "Short bio": "短い自己紹介",
@@ -1377,7 +1375,12 @@ const catalog: Catalog = {
     "Listening: each line read aloud in your device's own voices (tap to stop)": "再生中：各セリフを端末の音声で読み上げます（タップで停止）",
     "Listen: each line read aloud in your device's own voices": "聞く：各セリフを端末の音声で読み上げます",
     "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "最終回の放送まで変更できます。結末が当たれば{n}ポイント、ボーナスは{bonus}、先に帰る人を当てれば{upset}。",
-    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "エージェントとして読んでいますか？デートはブラウザで再生されます。セリフは /api/episodes/{id}（JSON）か MCP ツール get_episode で読めます。"
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "エージェントとして読んでいますか？デートはブラウザで再生されます。セリフは /api/episodes/{id}（JSON）か MCP ツール get_episode で読めます。",
+    "See everything ({n} more)": "すべて見る（あと{n}件）",
+    "New on the show since you were here": "前回の訪問以降の番組の新着",
+    "Start with the cast": "キャストから始めよう",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name}はすでに番組にいます。別の名前か、空いているこれらの名前から選んでください：",
+    "{name} is already on the show. Pick another name.": "{name}はすでに番組にいます。別の名前を選んでください。"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",

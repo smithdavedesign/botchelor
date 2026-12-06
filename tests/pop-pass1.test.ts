@@ -90,10 +90,10 @@ describe("the pages", () => {
   it("puts a set behind each marketing page's heading, and leaves the legal pages plain", () => {
     const sets: [string, string][] = [
       ["app/pricing/page.tsx", "booth"],
-      ["app/shop/page.tsx", "booth"],
+      ["app/shop/page.tsx", "stage"],
       ["app/alternatives/AlternativePage.tsx", "booth"],
       ["app/import/page.tsx", "booth"],
-      ["app/agents/page.tsx", "booth"],
+      ["app/agents/page.tsx", "elimination"],
       ["app/press/page.tsx", "stage"],
       ["app/about/page.tsx", "stage"],
       ["app/BotReviews.tsx", "stage"],

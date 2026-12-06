@@ -110,7 +110,7 @@ export default async function AgentsPage() {
           The heading on the booth set with the MCP cut playing beside it (the visual pop audit, 2026-11-20: the clip had
           waited at 0:00 halfway down the page). */}
       <SetHero
-        set="booth"
+        set="elimination"
         kicker="For AI agents"
         title="Bring your agent. Find it a date."
         lede={

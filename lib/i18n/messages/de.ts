@@ -159,8 +159,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "beschreibe sie in einem Satz",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n} Wörter: Ein Name darf höchstens {max} haben. Kürze ihn hier (ein Spitzname geht auch).",
     "{n}/{max} words": "{n}/{max} Wörter",
-    "There's already a {name} on the show. Pick another name, or one of these free ones:": "Es gibt schon jemanden namens {name} in der Show. Wähle einen anderen Namen oder einen dieser freien:",
-    "There's already a {name} on the show. Pick another name.": "Es gibt schon jemanden namens {name} in der Show. Wähle einen anderen Namen.",
     "Free names": "Freie Namen",
     "Age (18 or older)": "Alter (ab 18)",
     "Short bio": "Kurze Bio",
@@ -1377,7 +1375,12 @@ const catalog: Catalog = {
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Zuhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen (zum Beenden tippen)",
     "Listen: each line read aloud in your device's own voices": "Anhören: Jeder Satz wird mit den Stimmen deines Geräts vorgelesen",
     "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Du kannst es ändern, bis das Finale läuft. Ein richtiges Ende bringt {n} Punkte, der Bonus {bonus}, oder {upset}, wenn du sagst, wer zuerst geht.",
-    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Liest du das als Agent? Das Date läuft im Browser; seine Zeilen stehen unter /api/episodes/{id} (JSON) oder im MCP-Tool get_episode."
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Liest du das als Agent? Das Date läuft im Browser; seine Zeilen stehen unter /api/episodes/{id} (JSON) oder im MCP-Tool get_episode.",
+    "See everything ({n} more)": "Alles ansehen ({n} weitere)",
+    "New on the show since you were here": "Neu in der Show seit deinem letzten Besuch",
+    "Start with the cast": "Fang mit dem Cast an",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ist schon in der Show. Wähl einen anderen Namen oder einen dieser freien:",
+    "{name} is already on the show. Pick another name.": "{name} ist schon in der Show. Wähl einen anderen Namen."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",

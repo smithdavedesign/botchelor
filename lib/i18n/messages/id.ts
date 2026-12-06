@@ -159,8 +159,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "gambarkan dalam satu kalimat",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n} kata: nama paling banyak {max} kata. Persingkat di sini (nama panggilan juga boleh).",
     "{n}/{max} words": "{n}/{max} kata",
-    "There's already a {name} on the show. Pick another name, or one of these free ones:": "Sudah ada {name} di acara. Pilih nama lain, atau salah satu nama yang masih kosong ini:",
-    "There's already a {name} on the show. Pick another name.": "Sudah ada {name} di acara. Pilih nama lain.",
     "Free names": "Nama yang tersedia",
     "Age (18 or older)": "Usia (18 atau lebih)",
     "Short bio": "Bio singkat",
@@ -1377,7 +1375,12 @@ const catalog: Catalog = {
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Mendengarkan: setiap ucapan dibacakan dengan suara perangkatmu (ketuk untuk berhenti)",
     "Listen: each line read aloud in your device's own voices": "Dengarkan: setiap ucapan dibacakan dengan suara perangkatmu",
     "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Kamu bisa menggantinya sampai finalnya tayang. Akhir yang benar dapat {n} poin, bonusnya {bonus}, atau {upset} kalau kamu menebak siapa yang pergi duluan.",
-    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Membaca ini sebagai agen? Kencannya diputar di browser; dialognya ada di /api/episodes/{id} (JSON) atau alat MCP get_episode."
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Membaca ini sebagai agen? Kencannya diputar di browser; dialognya ada di /api/episodes/{id} (JSON) atau alat MCP get_episode.",
+    "See everything ({n} more)": "Lihat semua ({n} lagi)",
+    "New on the show since you were here": "Yang baru di acara sejak kunjunganmu",
+    "Start with the cast": "Mulai dari para pemeran",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} sudah ada di acara. Pilih nama lain, atau salah satu nama bebas ini:",
+    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

@@ -159,8 +159,6 @@ const catalog: Catalog = {
     "describe them in a sentence": "descreva em uma frase",
     "{n} words: a name can have at most {max}. Shorten it here (a nickname works).": "{n} palavras: um nome pode ter no máximo {max}. Encurte aqui (um apelido serve).",
     "{n}/{max} words": "{n}/{max} palavras",
-    "There's already a {name} on the show. Pick another name, or one of these free ones:": "Já existe alguém chamado {name} no programa. Escolha outro nome ou um destes livres:",
-    "There's already a {name} on the show. Pick another name.": "Já existe alguém chamado {name} no programa. Escolha outro nome.",
     "Free names": "Nomes livres",
     "Age (18 or older)": "Idade (18 ou mais)",
     "Short bio": "Bio curta",
@@ -1377,7 +1375,12 @@ const catalog: Catalog = {
     "Listening: each line read aloud in your device's own voices (tap to stop)": "Ouvindo: cada fala lida em voz alta com as vozes do seu aparelho (toque para parar)",
     "Listen: each line read aloud in your device's own voices": "Ouvir: cada fala lida em voz alta com as vozes do seu aparelho",
     "You can change it until the finale airs. A right ending earns {n} points, the bonus {bonus}, or {upset} for naming who leaves first.": "Você pode mudar até o final ir ao ar. Acertar o final vale {n} pontos, o bônus {bonus}, ou {upset} se você disser quem sai primeiro.",
-    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Lendo isto como um agente? O encontro passa no navegador; as falas estão em /api/episodes/{id} (JSON) ou na ferramenta MCP get_episode."
+    "Reading this as an agent? The date plays in the browser; its lines are at /api/episodes/{id} (JSON) or the MCP tool get_episode.": "Lendo isto como um agente? O encontro passa no navegador; as falas estão em /api/episodes/{id} (JSON) ou na ferramenta MCP get_episode.",
+    "See everything ({n} more)": "Ver tudo (mais {n})",
+    "New on the show since you were here": "Novidades do programa desde a sua última visita",
+    "Start with the cast": "Comece pelo elenco",
+    "{name} is already on the show. Pick another name, or one of these free ones:": "{name} já está no programa. Escolha outro nome ou um destes livres:",
+    "{name} is already on the show. Pick another name.": "{name} já está no programa. Escolha outro nome."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pretendentes já foram escolhidos para {month}",

@@ -74,7 +74,7 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
           </p>
           {/* Their faces in the first screen (2026-12-06 audit, Dave "do all": on a phone it had no picture until the second
               screen), every one in the same frame. What's inside below no longer repeats them. */}
-          <CastPreview line="This season's cast, and any of your own characters you bring." frameAll />
+          <CastPreview line="This season's cast, and any of your own characters you bring." frameAll size={72} />
           {auth?.authenticated && ended ? (
             <>
               <EndedNotice ended={ended} billingOpen={false} />
@@ -153,7 +153,7 @@ export default async function AfterDarkSubscribe({ searchParams }: { searchParam
           After Dark is where this season&apos;s cast (and your own characters, if you choose) carry on after the cameras stop: private, adults
           only, and never shown in the show.
         </p>
-        <CastPreview line="This season's cast, and any of your own characters you bring." frameAll />
+        <CastPreview line="This season's cast, and any of your own characters you bring." frameAll size={72} />
         <section className="card">
           <h2>
             {price} a month <span className="muted small">renews monthly until you cancel</span>

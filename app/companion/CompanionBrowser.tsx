@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/app/Avatar";
+import { characterPortrait } from "@/lib/portraits";
 import FaceLoop from "@/app/FaceLoop";
 import Tilt from "@/app/motion/Tilt";
 import Icon from "@/app/Icon";
@@ -186,6 +187,25 @@ function Tile({ c, signIn, badges }: { c: CompanionListItem; signIn: boolean; ba
   );
 }
 
+/** How many faces lead the page, big, before the search and the grid (2026-12-06 designer's-eye audit, item 1). */
+export const FEATURED_FACES = 6;
+
+/** A big face to start with: the picture, the first name, and the one button. */
+function Featured({ c, signIn }: { c: CompanionListItem; signIn: boolean }) {
+  return (
+    <li className="companion-featured-face">
+      <FaceLoop id={c.id} radius={18}>
+        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={144} />
+      </FaceLoop>
+      <strong>{first(c.name)}</strong>
+      <Action c={c} signIn={signIn} />
+    </li>
+  );
+}
+
+/** Only people with a face are offered: an initials tile reads as broken in a storefront (yours always stay). */
+export const pictured = (list: CompanionListItem[]) => list.filter((c) => Boolean(c.portrait || characterPortrait(c.id)) || c.source === "yours");
+
 /**
  * The companions list (app/companion/(list)/page.tsx), filterable on the page: a search, who they are (on the show now, house
  * cast, agent-made, a creator's, yours), pronouns, how they're drawn (realistic or anime), what kind of person and their
@@ -198,7 +218,7 @@ const oneOf = <T extends string>(list: readonly { id: T }[], v: string | undefin
 
 export default function CompanionBrowser({
   threads,
-  others,
+  others: offered,
   signIn = false,
   initial = {},
 }: {
@@ -209,6 +229,7 @@ export default function CompanionBrowser({
   initial?: CompanionFilters;
 }) {
   const t = useT();
+  const others = useMemo(() => pictured(offered), [offered]);
   const [q, setQ] = useState(initial.q ?? "");
   const [who, setWho] = useState<Who>(oneOf(WHO, initial.who, "all"));
   const [pronouns, setPronouns] = useState<Pronouns>(oneOf(PRONOUNS, initial.pronouns, "any"));
@@ -270,6 +291,20 @@ export default function CompanionBrowser({
             {threads.map((c) => (
               <ThreadRow key={c.id} c={c} />
             ))}
+          </ul>
+        </section>
+      )}
+
+      {threads.length === 0 && others.length > FEATURED_FACES && (
+        <section className="companion-featured" aria-labelledby="companion-featured">
+          <h2 id="companion-featured">{t("Start with the cast")}</h2>
+          <ul>
+            {others
+              .filter((c) => c.house || c.on_show)
+              .slice(0, FEATURED_FACES)
+              .map((c) => (
+                <Featured key={c.id} c={c} signIn={signIn} />
+              ))}
           </ul>
         </section>
       )}

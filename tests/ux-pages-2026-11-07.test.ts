@@ -15,7 +15,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import CompanionBrowser, { matchesQuery, matchesWho, sorted } from "@/app/companion/CompanionBrowser";
+import CompanionBrowser, { matchesQuery, matchesWho, sorted, pictured } from "@/app/companion/CompanionBrowser";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import type { CompanionListItem } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -92,7 +92,7 @@ const item = (over: Partial<CompanionListItem>): CompanionListItem => ({
   id: over.id ?? crypto.randomUUID(),
   name: "Nell Hart",
   bio: "Restores old radios.",
-  portrait: null,
+  portrait: "/p/face.webp", // the list only offers people with a face (2026-12-06 designer's-eye audit)
   hue: null,
   house: false,
   yours: false,
@@ -147,6 +147,12 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(html).not.toMatch(/class="[^"]*\bcompanion-thread\b(?!-)[^"]*"/);
   });
 
+  it("offers only people with a face; yours always stay (2026-12-06)", () => {
+    const faceless = item({ id: "f1", portrait: null });
+    const mine = item({ id: "m1", portrait: null, source: "yours" });
+    expect(pictured([faceless, mine, item({ id: "p1" })]).map((c) => c.id)).toEqual(["m1", "p1"]);
+  });
+
   it("signed out, every tile asks to sign in; a filter nobody matches offers to clear it", () => {
     const out = renderToStaticMarkup(createElement(CompanionBrowser, { threads: [], others: [dex], signIn: true }));
     expect(out).toContain("Sign in to talk");
@@ -176,9 +182,9 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(html).toContain('href="/account?next=%2Fcompanion"');
     expect(html).toContain(HOUSE_CHARACTERS[0].name);
     expect(html).not.toContain("Sign in to talk");
-    // 2026-11-22: "Try it now" has the button that does it right under it, and the same one in thumb reach on a phone.
-    const head = html.slice(html.indexOf("Try it now"));
-    expect(head).toMatch(/^[^]*?<div id="companion-cta"><button type="button" class="button" data-track="companion-hero">Talk to [^<]+<\/button><\/div>/);
+    // 2026-11-22: "Try it now" sits with the button that does it, and the same one in thumb reach on a phone.
+    // 2026-12-06: the button comes first and the free-reply line is its fine print under it.
+    expect(html).toMatch(/<div id="companion-cta"><button type="button" class="button" data-track="companion-hero">Talk to [^<]+<\/button><\/div><p class="companion-plan-line small">Try it now/);
     expect(html.indexOf("companion-tile")).toBeGreaterThan(html.indexOf('id="companion-cta"'));
     expect(html).toMatch(/class="phone-action-bar"[^>]*><button type="button" class="button" data-track="companion-hero">Talk to /);
     // A bare bz_uid (anyone could type one) never reads as a guest: that's the sign-in page.

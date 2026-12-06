@@ -253,7 +253,7 @@ const companion = (i: number): CompanionListItem => ({
   id: `c${i}`,
   name: `Person ${String(i).padStart(2, "0")}`,
   bio: "Restores old radios.",
-  portrait: null,
+  portrait: "/p/face.webp", // only people with a face are offered (2026-12-06)
   hue: null,
   house: false,
   yours: false,
@@ -453,6 +453,7 @@ describe("smaller things", () => {
   it("loads the audit's stylesheet last, so it settles what the others left", () => {
     const layout = source("app/layout.tsx");
     const imports = [...layout.matchAll(/^import "\.\/(?:ux\/)?[\w-]+\.css";$/gm)].map((m) => m[0]);
-    expect(imports.at(-1)).toBe('import "./ux/catalog.css";');
+    // The 2026-12-06 designer's-eye pass settles after it, so it loads right after.
+    expect(imports.slice(-2)).toEqual(['import "./ux/catalog.css";', 'import "./ux/eye-pass.css";']);
   });
 });

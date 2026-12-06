@@ -138,7 +138,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           host keeps its own plain header. */}
       {unit === "date" ? (
         <SetHero
-          set="booth"
+          set="stage"
           kicker={t("The shop")}
           title={t("More dates")}
           lede={

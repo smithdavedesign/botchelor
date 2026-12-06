@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/app/Icon";
 import Avatar from "./Avatar";
 import { requestJson } from "./request";
 import { useAction } from "./useAction";
@@ -88,7 +89,7 @@ export function BackThem({ characterId, name, board }: { characterId: string; na
             data-track="back-cast"
             data-track-where="character"
           >
-            🏅 Back {name} for {board.label}
+            <Icon name="trophy" /> Back {name} for {board.label}
           </button>{" "}
           <span className="muted">One pick a month: if they end the season coupled, you take the points.</span>
         </>

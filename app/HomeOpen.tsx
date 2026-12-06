@@ -91,7 +91,7 @@ export default function HomeOpen({
             {/* Plain words where the season's number and night stood: a stranger has no season yet. */}
             <p className="kicker home-open-kicker">{t("A new blind date every night")}</p>
             <h1 id="home-open-title" className="home-open-title">
-              {t("An AI blind-date show where nobody steers.")}
+              {holdHyphens(t("An AI blind-date show where nobody steers."))}
             </h1>
             <p className="home-open-lede">{lede}</p>
             {box ?? (
@@ -115,4 +115,12 @@ export default function HomeOpen({
       <div className="home-open-tail" aria-hidden="true" />
     </>
   );
+}
+
+/**
+ * A headline's hyphenated words kept whole: on a phone "An AI blind-date show" broke as "blind- / date" (2026-12-06
+ * designer's-eye audit, item 10). Each word with a hyphen inside goes in a no-wrap span, in any language.
+ */
+export function holdHyphens(text: string): ReactNode[] {
+  return text.split(/(\s+)/).map((word, n) => (/\p{L}-\p{L}/u.test(word) ? <span key={n} className="nowrap">{word}</span> : word));
 }

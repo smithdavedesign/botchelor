@@ -470,7 +470,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       )}
       {/* The old page showed a visitor the band too; the one screen leaves tonight's workings to /watch. */}
       {!creator && !open && tonight}
-      {!creator && showNews && <ShowSince card={showNews} />}
+      {!creator && showNews && <ShowSince card={showNews} teaser />}
 
       {/* Tonight's two votes are one card for an owner (app/TonightVotes.tsx). A visitor sees the situation only on the
           old page; on the one screen the board isn't read. */}

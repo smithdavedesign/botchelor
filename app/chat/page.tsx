@@ -249,18 +249,20 @@ export default async function ChatPage({ searchParams }: Props = {}) {
             </ul>
           )}
           <p className="cta-row chat-empty-actions">
+            {/* Texting is what this page is for and what the plan sells: it's the filled button whenever it's open
+                (2026-12-06 designer's-eye audit, item 3); making or matching a character is the second. */}
+            {textDoor && (
+              <Link className="button" href="/companion" data-track="chat-text-someone">
+                Text someone
+              </Link>
+            )}
             {hasCharacter && findMatch ? (
-              <Link className="button" href={findMatch} data-track="chat-find-match">
+              <Link className={textDoor ? "button secondary" : "button"} href={findMatch} data-track="chat-find-match">
                 Find {first} a match
               </Link>
             ) : (
-              <Link className="button" href="/create?next=%2Fchat" data-track="chat-make">
+              <Link className={textDoor ? "button secondary" : "button"} href="/create?next=%2Fchat" data-track="chat-make">
                 Make your character
-              </Link>
-            )}
-            {textDoor && (
-              <Link className="button secondary" href="/companion" data-track="chat-text-someone">
-                Text someone
               </Link>
             )}
           </p>
