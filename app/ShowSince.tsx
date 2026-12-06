@@ -269,7 +269,7 @@ export default function ShowSince({ card, inside = false, teaser = false }: { ca
     }
   };
   return (
-    <section className="card show-since" aria-labelledby="show-since-head">
+    <section className="card show-since" aria-labelledby="show-since-head" data-track-area="show-since">
       <div className="show-since-top">
         <h2 id="show-since-head">
           {t("Since you were here")} <span className="muted show-since-when">(<When iso={card.since} />)</span>

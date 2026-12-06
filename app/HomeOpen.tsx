@@ -62,7 +62,7 @@ export default function HomeOpen({
     ));
   return (
     <>
-      <section className={`home-open home-open--one${arc ? " home-open--arc" : ""}${sides ? " home-open--on-stage" : ""}`} aria-labelledby="home-open-title">
+      <section className={`home-open home-open--one${arc ? " home-open--arc" : ""}${sides ? " home-open--on-stage" : ""}`} aria-labelledby="home-open-title" data-track-area="home-hero">
         {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset, the one picture on the screen */}
         <img className="home-open-art" src={showSetPath("stage")} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />
         <div className="home-open-scrim" aria-hidden="true" />

@@ -111,13 +111,14 @@ export default async function PricingPage() {
     <article className="legal-page company-page pricing-page">
       <SetHero
         set="booth"
+        area="pricing-hero"
         kicker={t("Plans and packs")}
         title={t("Pricing")}
         lede={companions ? t("The show is free. Pay only if you want more dates than the free ones, or more time with the companions.") : t("The show is free. Pay only if you want more dates than the free ones.")}
       />
 
       <ul className="pricing-grid">
-        <li className={card("free")} id="free">
+        <li className={card("free")} id="free" data-track-area="plan-free">
           {/* Who the free dates are with (2026-11-28 gateway review, item 1): the house cast, in the row the pack's
               places take on its card, so the two cards stand level. */}
           <div className="pack-venues is-row pricing-free-cast" aria-hidden="true">
@@ -151,7 +152,7 @@ export default async function PricingPage() {
         </li>
 
         {companions && (
-          <li className={`${card("companion-plan")} has-plan-face`} id="companion-plan">
+          <li className={`${card("companion-plan")} has-plan-face`} id="companion-plan" data-track-area="plan-companion">
             <PlanFace />
             <h2>{PLANS.companion.name}</h2>
             <p className="pricing-price">{planPrice("companion")}</p>
@@ -171,7 +172,7 @@ export default async function PricingPage() {
         {
           // More dates, as one card: every pack on sale (lib/catalog.ts onSale: the 5-pack always, the 15-pack once its
           // link is set) is a line in it, and the one button goes to the shop, where they're bought.
-          <li className={`${card("pack")} ticket`} id="pack">
+          <li className={`${card("pack")} ticket`} id="pack" data-track-area="plan-pack">
             {/* The show's seal on the paid pack (app/RoseSeal.tsx), and the card cut like a ticket (app/ux/finish.css). */}
             <RoseSeal className="pricing-seal" />
             {/* One place for each date the first pack buys (app/PackVenues.tsx). */}
@@ -206,7 +207,7 @@ export default async function PricingPage() {
       </ul>
 
       {/* Everything else with a price, said once each and quietly: none of it is the page's button. */}
-      <section aria-labelledby="also">
+      <section aria-labelledby="also" data-track-area="pricing-also">
         <h2 id="also">{t("Other options")}</h2>
         <ul className="pricing-also">
           {(tips || market) && (
@@ -235,14 +236,14 @@ export default async function PricingPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="never" className="pricing-never">
+      <section aria-labelledby="never" className="pricing-never" data-track-area="pricing-never">
         <h2 id="never">{t("Never for sale")}</h2>
         <p>
           {t("Points, badges and rank. They're earned by calling how dates end, and nothing you buy changes them.")}
         </p>
       </section>
 
-      <section aria-labelledby="small-print" className="pricing-small-print">
+      <section aria-labelledby="small-print" className="pricing-small-print" data-track-area="pricing-small-print">
         <h2 id="small-print">{t("The small print")}</h2>
         <ul>
           <li>{t("Prices are in US dollars. You pay on Stripe's own page; we never see your card.")}</li>

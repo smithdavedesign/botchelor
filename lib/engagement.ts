@@ -361,6 +361,8 @@ export type CountRow = { key: string; count: number; visitors: number };
 export type LandingRow = { source: string; path: string; landings: number };
 export type PageRow = { path: string; views: number; visitors: number; avg_seconds: number | null; avg_scroll: number | null };
 /** One source's visitors and how far they got: `started` a date, `watched` one end (the two steps that matter most). */
+/** A part of the page (its data-track-area): visitors who had it on screen, and how many of those clicked inside it. */
+export type SectionRow = { area: string; seen: number; clicked: number; rate: number | null };
 export type SourceRow = { source: string; sessions: number; visitors: number; engaged: number; signups: number; created: number; started: number; watched: number };
 export type Engagement = {
   query: EngagementQuery;
@@ -390,6 +392,8 @@ export type Engagement = {
   landing: CountRow[];
   events: CountRow[];
   clicks: CountRow[];
+  /** Seen → clicked per section (`section_seen`, from 2026-12-06): the click rate the raw click counts can't give. */
+  sections: SectionRow[];
   outbound: CountRow[];
   sources: SourceRow[];
   campaigns: CountRow[];
@@ -415,6 +419,13 @@ const OURS_FILTER = `not (coalesce(user_id, '') = any($3::text[]) or visitor in 
  * was a third of November's "visitors", all counted as bounces (2026-11-11 bounce review). They're left out; the
  * client also no longer records a prerendered page until it's shown (app/engagement.ts).
  */
+/**
+ * Rows that say a page or a part of it was on screen, not that anyone did anything: they never make a visit engaged,
+ * end a bounce or break a glance. `section_seen` joined them 2026-12-06 (app/engagement.ts, sections seen).
+ */
+export const PASSIVE_EVENTS = ["page_view", "page_leave", "section_seen"] as const;
+const PASSIVE_SQL = `(${PASSIVE_EVENTS.map((e) => `'${e}'`).join(", ")})`;
+
 const UNSEEN_SQL = `select visitor from web_events group by visitor having bool_and(event = 'page_view')`;
 /**
  * And glances (2026-11-28): a visitor who only ever loaded pages, did nothing, spent under 2 seconds on them in all and
@@ -423,7 +434,7 @@ const UNSEEN_SQL = `select visitor from web_events group by visitor having bool_
  * channel choices were being made on them. Never-shown loads are glances too; `glance_visitors` counts the rest.
  */
 const GLANCE_SQL = `select visitor from web_events group by visitor
-  having bool_and(event in ('page_view', 'page_leave'))
+  having bool_and(event in ${PASSIVE_SQL})
      and coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) < 2
      and coalesce(max((props->>'scroll')::float) filter (where event = 'page_leave'), 0) = 0`;
 const SEEN_FILTER = `visitor not in (${GLANCE_SQL})`;
@@ -452,7 +463,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
      from web_events where at >= $1 and at < $2 and ${OURS_FILTER}${hostFilter} and not (${SEEN_FILTER})`,
   );
   const [engagedRow] = await rows<{ n: number }>(
-    `select count(distinct visitor)::int as n from web_events where ${scope} and event not in ('page_view', 'page_leave')`,
+    `select count(distinct visitor)::int as n from web_events where ${scope} and event not in ${PASSIVE_SQL}`,
   );
   const [prev] = (
     await db.query<{ visitors: number; sessions: number; page_views: number }>(
@@ -480,7 +491,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
        select session,
               count(*) filter (where event = 'page_view') as pages,
               coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) as seconds,
-              count(*) filter (where event not in ('page_view', 'page_leave')) as clicks
+              count(*) filter (where event not in ${PASSIVE_SQL}) as clicks
        from web_events where ${scope} group by session
      ) s where pages > 0`,
   );
@@ -506,7 +517,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
   );
   const events = await rows<CountRow>(
     `select event as key, count(*)::int as count, count(distinct visitor)::int as visitors
-     from web_events where ${scope} and event not in ('page_view', 'page_leave') group by event order by count desc limit 60`,
+     from web_events where ${scope} and event not in ${PASSIVE_SQL} group by event order by count desc limit 60`,
   );
   // What was clicked: a named control's own name, else the link's page or the button's label, with where it sat.
   const clicks = await rows<CountRow>(
@@ -514,6 +525,19 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
             count(distinct visitor)::int as visitors
      from web_events where ${scope} and event in ('link_click', 'button_click') group by 1 order by count desc limit 60`,
   );
+  // Of the visitors who had a section on screen, how many clicked anything inside it (same `area` on the click).
+  const sectionRows = await rows<{ area: string; seen: number; clicked: number }>(
+    `with s as (select distinct props->>'area' as area, visitor from web_events where ${scope} and event = 'section_seen' and props ? 'area'),
+          c as (select distinct props->>'area' as area, visitor from web_events where ${scope} and event not in ${PASSIVE_SQL} and props ? 'area')
+     select s.area, count(*)::int as seen, count(c.visitor)::int as clicked
+     from s left join c on c.area = s.area and c.visitor = s.visitor group by s.area order by seen desc, s.area limit 40`,
+  );
+  const sections: SectionRow[] = sectionRows.map((r) => ({
+    area: r.area,
+    seen: n(r.seen),
+    clicked: n(r.clicked),
+    rate: n(r.seen) ? Math.round((n(r.clicked) / n(r.seen)) * 1000) / 10 : null,
+  }));
   const outbound = await rows<CountRow>(
     `select coalesce(props->>'host', '?') as key, count(*)::int as count, count(distinct visitor)::int as visitors
      from web_events where ${scope} and event = 'outbound_click' group by 1 order by count desc limit 25`,
@@ -593,6 +617,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
     landing,
     events,
     clicks,
+    sections,
     outbound,
     sources,
     campaigns,

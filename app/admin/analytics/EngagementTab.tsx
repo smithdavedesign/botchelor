@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { bucket, shortDay, type Interval } from "@/lib/chart";
-import type { CountRow, Engagement, LandingRow, PageRow, SourceRow } from "@/lib/engagement";
+import type { CountRow, Engagement, LandingRow, PageRow, SectionRow, SourceRow } from "@/lib/engagement";
 import { TimeChart } from "./charts";
 import type { AdminFetch } from "./ProductTab";
 import SortableTable, { type Column } from "./SortableTable";
@@ -29,6 +29,12 @@ const pageColumns: Column<PageRow>[] = [
   { key: "visitors", label: "Visitors", value: (r) => r.visitors, numeric: true },
   { key: "avg_seconds", label: "Time per view", value: (r) => r.avg_seconds, render: (r) => secs(r.avg_seconds), numeric: true, title: "Visible time only, added up across a view's beats" },
   { key: "avg_scroll", label: "Scrolled", value: (r) => r.avg_scroll, render: (r) => (r.avg_scroll == null ? "—" : `${r.avg_scroll}%`), numeric: true, title: "How far down the page, on average" },
+];
+const sectionColumns: Column<SectionRow>[] = [
+  { key: "area", label: "Section", value: (r) => r.area },
+  { key: "seen", label: "Saw it", value: (r) => r.seen, numeric: true, title: "Visitors who had it on screen for a second" },
+  { key: "clicked", label: "Clicked in it", value: (r) => r.clicked, numeric: true, title: "Of those, visitors who clicked anything inside it" },
+  { key: "rate", label: "Click rate", value: (r) => r.rate, render: (r) => (r.rate == null ? "—" : `${r.rate}%`), numeric: true },
 ];
 const landingColumns: Column<LandingRow>[] = [
   { key: "source", label: "Source", value: (r) => r.source },
@@ -184,6 +190,12 @@ export default function EngagementTab({ from, to, includeOurs, interval, adminFe
       <h2>What they did</h2>
       <SortableTable caption="Events" csvName="engagement-events" rows={data.events} rowKey={(r) => r.key} columns={countColumns("Event")} limit={20} />
       <SortableTable caption="Clicks (what · where on the page)" csvName="engagement-clicks" rows={data.clicks} rowKey={(r) => r.key} columns={countColumns("Clicked")} limit={20} />
+      {data.sections?.length > 0 && (
+        <>
+          <SortableTable caption="Sections (seen → clicked)" csvName="engagement-sections" rows={data.sections} rowKey={(r) => r.area} columns={sectionColumns} initialSort={{ key: "seen", dir: "desc" }} limit={20} />
+          <p className="muted small">A section counts as seen once it has been on screen for a second (from 2026-12-06). Under about 20 who saw it, a rate is a hint, not a result.</p>
+        </>
+      )}
       {data.outbound.length > 0 && <SortableTable caption="Links out" csvName="engagement-outbound" rows={data.outbound} rowKey={(r) => r.key} columns={countColumns("Site")} />}
 
       <h2>Who</h2>

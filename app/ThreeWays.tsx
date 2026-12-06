@@ -36,7 +36,7 @@ export default function ThreeWays({
 }) {
   const fan = pictures.slice(0, 3);
   return (
-    <section className="home-ways" aria-labelledby="home-ways-title">
+    <section className="home-ways" aria-labelledby="home-ways-title" data-track-area="home-ways">
       <h2 id="home-ways-title">{t("Three ways in")}</h2>
       <ul className="home-ways-list">
         <li className="home-way is-watch">

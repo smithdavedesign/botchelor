@@ -18,6 +18,8 @@ type Props = {
   flush?: boolean;
   /** Extra classes on the band, for a page's own layout of it. */
   className?: string;
+  /** The header's name in the engagement log (data-track-area): seen and clicked, per section. */
+  area?: string;
 };
 
 /**
@@ -30,10 +32,10 @@ type Props = {
  * the only one the band loads; the push-in only adds, and reduced motion keeps the still frame. Pure (no hooks), so it
  * renders on the server. Legal pages stay plain on purpose.
  */
-export default function SetHero({ set, kicker, title, lede, media, children, flush = true, className }: Props) {
+export default function SetHero({ set, kicker, title, lede, media, children, flush = true, className, area }: Props) {
   const cls = ["set-hero", `set-hero--${set}`, media ? "has-media" : "", flush ? "is-flush" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <header className={cls} data-set={set}>
+    <header className={cls} data-set={set} data-track-area={area}>
       <div className="set-hero-stage" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset, the band's one picture */}
         <img className="set-hero-art" src={showSetPath(set)} alt="" width={1024} height={576} decoding="async" fetchPriority="high" />

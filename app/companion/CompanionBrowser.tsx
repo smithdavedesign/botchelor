@@ -285,7 +285,7 @@ export default function CompanionBrowser({
   return (
     <>
       {threads.length > 0 && (
-        <section aria-labelledby="companion-threads">
+        <section aria-labelledby="companion-threads" data-track-area="companion-threads">
           <h2 id="companion-threads">{t("Your conversations")}</h2>
           <ul className="companion-list">
             {threads.map((c) => (
@@ -296,7 +296,7 @@ export default function CompanionBrowser({
       )}
 
       {threads.length === 0 && others.length > FEATURED_FACES && (
-        <section className="companion-featured" aria-labelledby="companion-featured">
+        <section className="companion-featured" aria-labelledby="companion-featured" data-track-area="companion-featured">
           <h2 id="companion-featured">{t("Start with the cast")}</h2>
           <ul>
             {others
@@ -404,7 +404,7 @@ export default function CompanionBrowser({
         </div>
       </div>
 
-      <section aria-labelledby="companion-cast">
+      <section aria-labelledby="companion-cast" data-track-area="companion-cast">
         <h2 id="companion-cast">{threads.length ? t("Someone new") : t("Who you could talk with")}</h2>
         <p className="muted small" aria-live="polite">
           {filtered ? t("{n} of {total}", { n: shown.length, total: others.length }) : t("{n} to choose from", { n: others.length })}
