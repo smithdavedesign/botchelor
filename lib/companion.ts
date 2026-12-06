@@ -17,7 +17,7 @@ import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
@@ -992,8 +992,8 @@ async function speak(
   const facts = await factsForPrompt(db, t.id, lastUser, now);
   // Its earlier sittings with them, the ones the turns don't already hold (lib/companion-recaps.ts).
   const [recaps, ledger] = await Promise.all([
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(() => []),
-    ledgerForPrompt(db, t.id, lastUser, now).catch(() => ({ self: [], loops: [] })),
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
+    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
   ]);
   const model = await modelFor(db);
   const usage: Usage[] = [];
@@ -1365,8 +1365,8 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const [facts, earlier, recaps, ledger] = await Promise.all([
     factsForPrompt(db, t.id, lastUser, now),
     earlierLines(db, t.id),
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(() => []),
-    ledgerForPrompt(db, t.id, lastUser, now).catch(() => ({ self: [], loops: [] })),
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null, lastUser).catch(soft("companion: recaps", [] as PromptRecap[])),
+    ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
   ]);
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
   const lastDate = await lastDateFor(db, character.id, yours);

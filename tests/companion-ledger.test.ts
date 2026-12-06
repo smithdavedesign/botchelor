@@ -95,17 +95,17 @@ const isoDay = (daysAhead: number) => new Date(Date.now() + daysAhead * DAY).toI
 
 describe("the pure rules", () => {
   it("reads a follow-up's day, picks follow-ups and lines about itself, and a fact's replacement", () => {
-    const at = "2026-12-01T20:00:00Z";
-    expect(dueOf("2026-12-04", at)).toBe("2026-12-04");
+    const at = "2025-12-01T20:00:00Z";
+    expect(dueOf("2025-12-04", at)).toBe("2025-12-04");
     expect(dueOf("2025-01-01", at)).toBeNull();
     expect(dueOf("next friday", at)).toBeNull();
-    const now = new Date("2026-12-05T12:00:00Z");
+    const now = new Date("2025-12-05T12:00:00Z");
     const loops = [
-      { id: "a", text: "Ask how the trip was", due_on: "2026-12-03", created_at: "2026-12-01T00:00:00Z" },
-      { id: "b", text: "Tell them the gallery story", due_on: null, created_at: "2026-12-02T00:00:00Z" },
-      { id: "c", text: "Wish them luck at the interview", due_on: "2026-12-09", created_at: "2026-12-02T00:00:00Z" },
-      { id: "d", text: "Long gone", due_on: "2026-11-01", created_at: "2026-10-20T00:00:00Z" },
-      { id: "e", text: "Stale undated", due_on: null, created_at: "2026-10-01T00:00:00Z" },
+      { id: "a", text: "Ask how the trip was", due_on: "2025-12-03", created_at: "2025-12-01T00:00:00Z" },
+      { id: "b", text: "Tell them the gallery story", due_on: null, created_at: "2025-12-02T00:00:00Z" },
+      { id: "c", text: "Wish them luck at the interview", due_on: "2025-12-09", created_at: "2025-12-02T00:00:00Z" },
+      { id: "d", text: "Long gone", due_on: "2025-11-01", created_at: "2025-10-20T00:00:00Z" },
+      { id: "e", text: "Stale undated", due_on: null, created_at: "2025-10-01T00:00:00Z" },
     ];
     expect(pickLoops(loops, now).map((l) => [l.text, l.upcoming])).toEqual([
       ["Ask how the trip was", false],
