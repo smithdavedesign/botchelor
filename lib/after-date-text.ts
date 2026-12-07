@@ -7,6 +7,7 @@ import type { SideOutcome } from "./engine";
 import { loadOurIds } from "./our-traffic";
 import { overnightOnOffer } from "./overnight";
 import { overnightOfferLine } from "./overnight-shared";
+import { tellingCue } from "./quality";
 import type { Reflections } from "./reflection";
 import type { Ending } from "./rules";
 import { venuePhrase } from "./venues";
@@ -47,6 +48,8 @@ export type AfterDateEpisode = {
 };
 
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+/** The date's cue worth quoting in a text (#2724: never a bare "sit"), or null. */
+const cueOf = (cue: string | null | undefined) => (cue && tellingCue(cue) ? cue.trim() : null);
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 80)}"`;
 
 /** Whether this ending leaves a second date on the table (lib/second-date.ts books one when both want it). */
@@ -63,8 +66,8 @@ export function afterDateLines(ep: AfterDateEpisode, side: "a" | "b"): string[] 
   const again = (ep.date_number ?? 1) >= 2;
   const reflection = ep.reflections?.[side]?.trim() || null;
   const mine = ep.sides?.[me] ?? null;
-  const liked = mine?.want_met?.trim() || null;
-  const uncomfortable = mine?.dealbreaker_hit?.trim() || null;
+  const liked = cueOf(mine?.want_met);
+  const uncomfortable = cueOf(mine?.dealbreaker_hit);
 
   const lines: string[] = [];
   switch (ep.ending) {

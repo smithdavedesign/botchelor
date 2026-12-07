@@ -84,6 +84,19 @@ export function contentWords(text: string, min = 4): string[] {
   return tokens(text).filter((w) => w.length >= min && !STOPWORDS.has(w));
 }
 
+/** Filler the engine's word match can land on ("thing"): not something a character warms to. */
+const FILLER = new Set(["day", "days", "ask", "asks", "way", "time", "thing", "things", "stuff", "something", "anything", "everything", "someone", "anyone", "people", "person", "really", "always", "never"]);
+/**
+ * Whether a date's matched cue (a SideOutcome's want_met or dealbreaker_hit, the engine's word match) says something on its
+ * own, so it's worth a memory (lib/memory.ts), a debrief's `liked` (lib/game.ts) or a quote in a text home.
+ * Run 4: "warms to “ask”, keeps clashing over “day”": a one-word cue needs some substance. Run 5: "warms to “check”": nor an
+ * everyday word. #2724: a debrief's `liked` was the bare word "sit".
+ */
+export const tellingCue = (cue: string): boolean => {
+  const words = contentWords(cue, 3).filter((w) => !FILLER.has(w) && !EVERYDAY_WORDS.has(w));
+  return words.length >= 2 || words.some((w) => w.length >= 5);
+};
+
 const ngrams = (ws: string[], n: number): Set<string> => {
   const out = new Set<string>();
   for (let i = 0; i + n <= ws.length; i++) out.add(ws.slice(i, i + n).join(" "));

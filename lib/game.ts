@@ -13,6 +13,7 @@ import { isHouseBotSql } from "./house-bots";
 import { matchmakerHitSql } from "./mechanics";
 import { dateNumberSql } from "./date-number";
 import { sentenceCase } from "./sentence-case";
+import { tellingCue } from "./quality";
 import {
   agendaLabel,
   dateNumberOf,
@@ -390,7 +391,7 @@ export type Debrief = {
   satisfied: boolean;
   /** What made it uncomfortable: the other character's cue that tripped the dealbreaker, or null. */
   uncomfortable: string | null;
-  /** What it liked: the other character's cue that met the want, or null. */
+  /** What it liked: the other character's cue that met the want, or null (none, or one too slight to say: lib/quality.ts tellingCue). */
   liked: string | null;
   note_followed: boolean | null;
   agenda: string;
@@ -690,7 +691,8 @@ function debriefFrom(side: SideOutcome, setup: DateSetup | null, mySide: 0 | 1):
     agenda_met: side.agenda_met,
     satisfied: side.satisfied,
     uncomfortable: side.dealbreaker_hit,
-    liked: side.want_met,
+    // #2724: the engine's cue can be a bare word that says nothing ("sit").
+    liked: side.want_met && tellingCue(side.want_met) ? side.want_met : null,
     note_followed: side.note_followed,
     agenda: setup ? agendaLabel(mySide === 0 ? setup.agenda_a : setup.agenda_b) : "",
   };

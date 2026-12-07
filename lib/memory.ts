@@ -26,7 +26,7 @@ import { endingLabel, type DramaAnswer, type DramaQuestion, type Ending } from "
 import type { Turn } from "./conversation";
 import { baseOf, MORE_STAGES, shownStageOf, STAGE_LABELS, stagesV2On, stageWords, STANDING_LINES } from "./relationship-stages";
 import type { Stage } from "./relationships";
-import { contentWords, EVERYDAY_WORDS } from "./quality";
+import { contentWords, EVERYDAY_WORDS, tellingCue } from "./quality";
 import { checkFields, contentMessage } from "./safety";
 import { weekIdOf as seasonIdAt } from "./season-window";
 import { venuePhrase, type PlaceId } from "./venues";
@@ -375,15 +375,6 @@ export function wantCue(phrase: string): string {
   return trimmed.length >= 3 ? trimmed : phrase.trim().toLowerCase();
 }
 
-/** Filler the engine's word match can land on ("thing"): not something a character warms to. */
-const FILLER = new Set(["day", "days", "ask", "asks", "way", "time", "thing", "things", "stuff", "something", "anything", "everything", "someone", "anyone", "people", "person", "really", "always", "never"]);
-// Run 4: "warms to “ask”, keeps clashing over “day”": a one-word cue needs some substance to be worth learning.
-// Run 5: "warms to “check”": nor an everyday word (EVERYDAY_WORDS, lib/quality.ts).
-const meaningful = (cue: string) => {
-  const words = contentWords(cue, 3).filter((w) => !FILLER.has(w) && !EVERYDAY_WORDS.has(w));
-  return words.length >= 2 || words.some((w) => w.length >= 5);
-};
-
 /** The smallest swing in a character's interest that counts as a moment. */
 const MOMENT_SWING = 0.15;
 const MOMENT_MAX = 70;
@@ -524,12 +515,12 @@ export function computeMemory(
     const went = r.ending === "second_date" || r.ending === "friends";
     // Run 3: the sheet's own want / dealbreaker as a fallback read as an echo ("warms to" = its own want) and pinned a
     // clash on a date where nobody did it, so a date with no real moment teaches nothing rather than something false.
-    if (mine?.want_met && meaningful(mine.want_met)) likeCues.push({ cue: mine.want_met, from });
+    if (mine?.want_met && tellingCue(mine.want_met)) likeCues.push({ cue: mine.want_met, from });
     else if (went && mine?.wants_another && !r.roleplay) {
       const moment = momentCue(r.transcript, meSide0, 1);
       if (moment) likeCues.push({ cue: `when they said “${moment}”`, from });
     }
-    if (mine?.dealbreaker_hit && meaningful(mine.dealbreaker_hit)) turnoffCues.push({ cue: mine.dealbreaker_hit, from });
+    if (mine?.dealbreaker_hit && tellingCue(mine.dealbreaker_hit)) turnoffCues.push({ cue: mine.dealbreaker_hit, from });
     else if (r.ending === "disaster" && !r.roleplay) {
       // #1344: when it walked out, its walk-out line says what made it leave. The biggest drop in its interest can be
       // an earlier line of theirs (“bristled at the dog line” when it left over a stranger shaking a globe).
