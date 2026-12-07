@@ -40,7 +40,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       m.source === "pg"
         ? `select mime, data, object_key, null as source_image from studio_pg_pictures where id = $1`
         : m.source === "art"
-          ? `select mime, data, object_key, null as source_image from showcase_art where id = $1`
+          ? `select mime, data, object_key, null as source_image from original_art where id = $1`
           : `select mime, data, object_key, source_image from adult_images where id = $1 and status = 'ready'`,
       [m.media_id],
     )

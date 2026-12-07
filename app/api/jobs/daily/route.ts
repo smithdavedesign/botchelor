@@ -305,7 +305,7 @@ async function growth({ db, step, soft, fail, t0 }: Ctx): Promise<PartResult> {
   // copy and an insert each, no model call.
   const originals = await step("showcase_originals", () => postOriginalPortraits(db).catch(soft("showcase_originals", { posted: 0, skipped: 0, failed: 0 })));
   // The day's few pictures of original art (lib/showcase-art.ts), oldest kept first.
-  const art = await step("showcase_art", () => postArt(db).catch(soft("showcase_art", { posted: 0, left: 0 })));
+  const art = await step("original_art", () => postArt(db).catch(soft("original_art", { posted: 0, left: 0 })));
   // Concept embeddings (lib/originality-concept.ts): characters that have none from the current model yet. Off unless enabled.
   // It runs late, so it gets a deadline from the request's start: it stops in time to leave the report below (track, the
   // relationship metrics, the response) inside maxDuration, and on the first 429 or timeout. 270 s: maxDuration less 30 s.
@@ -339,7 +339,7 @@ async function growth({ db, step, soft, fail, t0 }: Ctx): Promise<PartResult> {
     });
   }
   return {
-    body: { indexnow, embeddings, showcase_originals: originals, showcase_art: art, character_lessons: lessons, memory_chapters: memories, life_fields: lifeFields, feature_requests: featureAsks, life_days: days, social_dynamics: dynamics, social_metrics: social, social_suggestions: suggestions },
+    body: { indexnow, embeddings, showcase_originals: originals, original_art: art, character_lessons: lessons, memory_chapters: memories, life_fields: lifeFields, feature_requests: featureAsks, life_days: days, social_dynamics: dynamics, social_metrics: social, social_suggestions: suggestions },
     counts: {
       social_dynamics_ties: dynamics.ties,
       social_dynamics_contacts: dynamics.contacts,

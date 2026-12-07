@@ -527,7 +527,7 @@ export async function listShowcase(
             cp.handle, cp.display_name, p.character_id, coalesce(c.name, p.title) as character_name, p.character_b, cb.name as partner_name, coalesce(c.is_house or c.open_to_dates, false) as dateable,
             coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id and i.status = 'ready'),
                      (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id),
-                     (select a.mime from showcase_art a where p.source = 'art' and a.id = p.media_id)) as mime,
+                     (select a.mime from original_art a where p.source = 'art' and a.id = p.media_id)) as mime,
             exists (select 1 from adult_images i where p.source = 'after_dark' and i.id = p.media_id
                        and (i.source_image is not null
                             or (i.mime like 'video/%' and exists (select 1 from showcase_thumbs t where t.post_id = p.id and t.size = 'screen')))) as poster,

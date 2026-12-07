@@ -3599,7 +3599,7 @@ alter table showcase_posts add column if not exists has_audio boolean;
 -- Original art on the showcase (lib/showcase-art.ts; David, 2026-12-07): the GPU catalog's pictures that never became a
 -- character, posted by the show as pictures of nobody in the cast. A post of one has no character (source 'art', its
 -- title in place of a name). Each picture waits here until its day: checked PG and adult on upload, a few go up a day.
-create table if not exists showcase_art (
+create table if not exists original_art (
   id text primary key,
   source text not null unique,
   title text not null,
@@ -3614,7 +3614,7 @@ create table if not exists showcase_art (
   post_id text,
   created_at timestamptz not null default now()
 );
-create index if not exists showcase_art_waiting_idx on showcase_art (created_at) where status = 'waiting';
+create index if not exists original_art_waiting_idx on original_art (created_at) where status = 'waiting';
 alter table showcase_posts alter column character_id drop not null;
 alter table showcase_posts add column if not exists title text;
 alter table showcase_posts drop constraint if exists showcase_posts_source_check;
@@ -5509,6 +5509,7 @@ create or replace trigger adult_images_object_key_gone after delete or update of
 create or replace trigger adult_talks_object_key_gone after delete or update of object_key on adult_talks for each row execute function media_file_gone('object_key');
 create or replace trigger adult_presence_object_key_gone after delete or update of object_key on adult_presence for each row execute function media_file_gone('object_key');
 create or replace trigger studio_pg_pictures_object_key_gone after delete or update of object_key on studio_pg_pictures for each row execute function media_file_gone('object_key');
+create or replace trigger original_art_object_key_gone after delete or update of object_key on original_art for each row execute function media_file_gone('object_key');
 create or replace trigger look_tiles_object_key_gone after delete or update of object_key on look_tiles for each row execute function media_file_gone('object_key');
 create or replace trigger media_exports_object_key_gone after delete or update of object_key on media_exports for each row execute function media_file_gone('object_key');
 create or replace trigger companion_voice_object_key_gone after delete or update of object_key on companion_voice for each row execute function media_file_gone('object_key');

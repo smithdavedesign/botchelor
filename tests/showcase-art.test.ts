@@ -77,7 +77,7 @@ describe("original art on the showcase", () => {
     expect(hive.asked).toBe(1);
     hive.verdicts.push({ ok: false, reason: "Hive is down", unavailable: "down" });
     expect((await add("T003-001.webp")).status).toBe(503);
-    expect((await t.db.query(`select 1 from showcase_art where source = 'T003-001.webp'`)).rows).toHaveLength(0);
+    expect((await t.db.query(`select 1 from original_art where source = 'T003-001.webp'`)).rows).toHaveLength(0);
     expect(await postArt(t.db)).toEqual({ posted: 0, left: 0 });
   });
 
@@ -89,7 +89,7 @@ describe("original art on the showcase", () => {
   it("puts up ART_PER_DAY a day, oldest first, each once", async () => {
     for (let i = 0; i < ART_PER_DAY + 2; i++) {
       await add(`T1${String(i).padStart(2, "0")}-001.webp`, `Picture ${i}`);
-      await t.db.query(`update showcase_art set created_at = now() - make_interval(mins => $2) where source = $1`, [`T1${String(i).padStart(2, "0")}-001.webp`, 100 - i]);
+      await t.db.query(`update original_art set created_at = now() - make_interval(mins => $2) where source = $1`, [`T1${String(i).padStart(2, "0")}-001.webp`, 100 - i]);
     }
     expect(await postArt(t.db)).toEqual({ posted: ART_PER_DAY, left: 2 });
     expect(await postArt(t.db)).toEqual({ posted: 2, left: 0 });

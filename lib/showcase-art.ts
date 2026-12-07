@@ -60,7 +60,7 @@ export async function addArt(
   if (copy) return no(422, "franchise", copy);
   if (input.image.length > PORTRAIT_MAX_BYTES) return no(413, "too_big", `The picture is over ${PORTRAIT_MAX_BYTES / 1024 / 1024} MB.`);
   if (!looksLikeImage(input.image)) return no(415, "not_an_image", "Send a WebP, PNG or JPEG.");
-  const had = (await db.query<{ id: string; status: string }>(`select id, status from showcase_art where source = $1`, [input.source])).rows[0];
+  const had = (await db.query<{ id: string; status: string }>(`select id, status from original_art where source = $1`, [input.source])).rows[0];
   if (had) return no(409, "already", `That picture is here already (${had.status}).`);
   let jpeg: Buffer;
   let aspect: string;
@@ -78,14 +78,14 @@ export async function addArt(
   const id = crypto.randomUUID();
   if (!v.ok) {
     // Kept as refused, without its bytes: the same file isn't sent to the check again.
-    await db.query(`insert into showcase_art (id, source, title, tags, mime, aspect, status, reason) values ($1, $2, $3, $4::jsonb, 'image/jpeg', $5, 'refused', $6) on conflict (source) do nothing`, [
+    await db.query(`insert into original_art (id, source, title, tags, mime, aspect, status, reason) values ($1, $2, $3, $4::jsonb, 'image/jpeg', $5, 'refused', $6) on conflict (source) do nothing`, [
       id, input.source, title, JSON.stringify(tags), aspect, v.reason.slice(0, 300),
     ]);
     return { ok: true, id, status: "refused", reason: v.reason };
   }
   const store = await keepBytes("studio-pg", id, jpeg, "image/jpeg");
   await db.query(
-    `insert into showcase_art (id, source, title, tags, mime, data, object_key, aspect, content_rating, status)
+    `insert into original_art (id, source, title, tags, mime, data, object_key, aspect, content_rating, status)
      values ($1, $2, $3, $4::jsonb, 'image/jpeg', $5, $6, $7, 'pg', 'waiting') on conflict (source) do nothing`,
     [id, input.source, title, JSON.stringify(tags), store.data, store.object_key, aspect],
   );
@@ -99,8 +99,8 @@ export async function addArt(
 export async function postArt(db: Db, opts: { limit?: number } = {}): Promise<{ posted: number; left: number }> {
   await ensureShowCreator(db);
   const { rows } = await db.query<{ id: string; title: string; tags: ArtTag[]; aspect: string | null; content_rating: string }>(
-    `update showcase_art a set status = 'posted'
-      where a.id in (select id from showcase_art where status = 'waiting' order by created_at, id limit $1 for update skip locked)
+    `update original_art a set status = 'posted'
+      where a.id in (select id from original_art where status = 'waiting' order by created_at, id limit $1 for update skip locked)
       returning a.id, a.title, a.tags, a.aspect, a.content_rating`,
     [opts.limit ?? ART_PER_DAY],
   );
@@ -113,16 +113,16 @@ export async function postArt(db: Db, opts: { limit?: number } = {}): Promise<{ 
        on conflict (source, media_id) do nothing returning id`,
       [postId, SHOW_CREATOR.user_id, r.id, r.content_rating, r.aspect, r.title, JSON.stringify(tags)],
     );
-    if (took.rows.length) await db.query(`update showcase_art set post_id = $2 where id = $1`, [r.id, postId]);
+    if (took.rows.length) await db.query(`update original_art set post_id = $2 where id = $1`, [r.id, postId]);
   }
   if (rows.length) clearSharedCache();
-  const left = (await db.query<{ n: number }>(`select count(*)::int as n from showcase_art where status = 'waiting'`)).rows[0].n;
+  const left = (await db.query<{ n: number }>(`select count(*)::int as n from original_art where status = 'waiting'`)).rows[0].n;
   return { posted: rows.length, left };
 }
 
 /** Takes one out: a waiting one never goes up; a posted one comes off the showcase for good. */
 export async function strikeArt(db: Db, id: string): Promise<boolean> {
-  const r = (await db.query<{ post_id: string | null }>(`update showcase_art set status = 'struck' where id = $1 and status in ('waiting', 'posted') returning post_id`, [id])).rows[0];
+  const r = (await db.query<{ post_id: string | null }>(`update original_art set status = 'struck' where id = $1 and status in ('waiting', 'posted') returning post_id`, [id])).rows[0];
   if (!r) return false;
   if (r.post_id) {
     await db.query(`update showcase_posts set status = 'removed' where id = $1`, [r.post_id]);
@@ -136,17 +136,17 @@ export type ArtRow = { id: string; source: string; title: string; status: string
 /** What's here, for the admin page: the waiting first (in the order they'll go up), then the rest, newest first. */
 export async function listArt(db: Db, limit = 600): Promise<{ rows: ArtRow[]; counts: Record<string, number> }> {
   const { rows } = await db.query<ArtRow & { created_at: Date }>(
-    `select id, source, title, status, reason, post_id, created_at from showcase_art
+    `select id, source, title, status, reason, post_id, created_at from original_art
       order by (status = 'waiting') desc, case when status = 'waiting' then created_at end asc, created_at desc, id limit $1`,
     [limit],
   );
   const counts = Object.fromEntries(
-    (await db.query<{ status: string; n: number }>(`select status, count(*)::int as n from showcase_art group by 1`)).rows.map((r) => [r.status, r.n]),
+    (await db.query<{ status: string; n: number }>(`select status, count(*)::int as n from original_art group by 1`)).rows.map((r) => [r.status, r.n]),
   );
   return { rows: rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })), counts };
 }
 
 /** A waiting or refused picture's bytes, for the admin page only (a posted one is served by the showcase's own route). */
 export async function artBytes(db: Db, id: string): Promise<{ mime: string; data: Buffer | Uint8Array | null; object_key: string | null } | null> {
-  return (await db.query<{ mime: string; data: Buffer | Uint8Array | null; object_key: string | null }>(`select mime, data, object_key from showcase_art where id = $1`, [id])).rows[0] ?? null;
+  return (await db.query<{ mime: string; data: Buffer | Uint8Array | null; object_key: string | null }>(`select mime, data, object_key from original_art where id = $1`, [id])).rows[0] ?? null;
 }
