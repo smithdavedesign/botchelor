@@ -193,6 +193,7 @@ export function pageView(): void {
   leavePage();
   const keys = afterDarkHost ? {} : addressKeys(path, location.search);
   page = { path, keys, started: Date.now(), visibleMs: 0, visibleSince: document.visibilityState === "visible" ? Date.now() : null, scroll: scrollPercent() };
+  resetSections();
   if (path === "/create") queueEvent("create_opened", {}, path);
   // The Character.AI rescue door (2026-11-14): how many open the import, against how many go on to create.
   if (path === "/import") queueEvent("import_opened", {}, path);
@@ -325,6 +326,87 @@ function onSubmit(e: SubmitEvent): void {
   }
 }
 
+/* ---------------------------------------------------- sections seen ---------------------------------------------------- */
+
+/** How much of a section must be on screen (of itself, or of the screen for a section taller than it), and for how long. */
+export const SECTION_SHARE = 0.4;
+export const SECTION_DWELL_MS = 1_000;
+
+/**
+ * Whether a section counts as on screen: 40% of it is showing, or it fills 40% of the screen (a section taller than the
+ * screen can never show 40% of itself). Pure: tested on its own.
+ */
+export function sectionShowing(ratio: number, shownHeight: number, viewportHeight: number): boolean {
+  return ratio >= SECTION_SHARE || (viewportHeight > 0 && shownHeight / viewportHeight >= SECTION_SHARE);
+}
+
+/**
+ * `section_seen` (2026-12-06, Dave: "Do we track content and component engagement?"): once per page view for each part
+ * of the page marked data-track-area, after it has been on screen for a second. Clicks already carry the same `area`,
+ * so the admin page reads seen → clicked as a rate per section (lib/engagement.ts `sections`), not raw clicks alone.
+ * Passive like page_view: it never makes a visit "engaged" or keeps it from being a bounce.
+ */
+let sectionObserver: IntersectionObserver | null = null;
+let seenAreas = new Set<string>();
+const sectionTimers = new Map<Element, ReturnType<typeof setTimeout>>();
+const watched = new WeakSet<Element>();
+
+function resetSections(): void {
+  seenAreas = new Set();
+  for (const t of sectionTimers.values()) clearTimeout(t);
+  sectionTimers.clear();
+  // A move inside the app keeps the same elements on screen sometimes: look again at what's there now.
+  if (sectionObserver) {
+    sectionObserver.disconnect();
+    for (const el of Array.from(document.querySelectorAll("[data-track-area]"))) {
+      watched.add(el);
+      sectionObserver.observe(el);
+    }
+  }
+}
+
+function onSections(entries: IntersectionObserverEntry[]): void {
+  for (const entry of entries) {
+    const el = entry.target;
+    const area = el.getAttribute("data-track-area")?.slice(0, 30);
+    if (!area || seenAreas.has(area) || el.closest("[data-private]")) continue;
+    const showing = entry.isIntersecting && sectionShowing(entry.intersectionRatio, entry.intersectionRect.height, window.innerHeight);
+    const pending = sectionTimers.get(el);
+    if (showing && !pending) {
+      sectionTimers.set(
+        el,
+        setTimeout(() => {
+          sectionTimers.delete(el);
+          if (seenAreas.has(area) || document.visibilityState !== "visible") return;
+          seenAreas.add(area);
+          queueEvent("section_seen", { area });
+        }, SECTION_DWELL_MS),
+      );
+    } else if (!showing && pending) {
+      clearTimeout(pending);
+      sectionTimers.delete(el);
+    }
+  }
+}
+
+function watchSections(): void {
+  if (typeof IntersectionObserver === "undefined" || typeof MutationObserver === "undefined") return;
+  sectionObserver = new IntersectionObserver(onSections, { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+  const look = () => {
+    for (const el of Array.from(document.querySelectorAll("[data-track-area]"))) {
+      if (watched.has(el)) continue;
+      watched.add(el);
+      sectionObserver?.observe(el);
+    }
+  };
+  look();
+  // Sections that arrive later (client components, a move inside the app): looked for at most every half second.
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  new MutationObserver(() => {
+    if (!pending) pending = setTimeout(() => ((pending = null), look()), 500);
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 let started = false;
 
 /** Start listening (once per page load). <Engagement> calls it after the funnel is configured. */
@@ -336,6 +418,7 @@ export function startEngagement(opts: { afterDarkHost: boolean }): void {
   document.addEventListener("submit", onSubmit, { capture: true });
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("scroll", onScroll, { passive: true });
+  watchSections();
   window.addEventListener("pagehide", () => {
     leavePage();
     flush();

@@ -77,6 +77,7 @@ function Hero({ preview, t, lede, children }: { preview: CompanionPreview | null
       set="confessional"
       flush={false}
       className="companion-set"
+      area="companion-hero"
       kicker={t("Companions")}
       title={t("Talk with a character, one to one")}
       lede={lede}

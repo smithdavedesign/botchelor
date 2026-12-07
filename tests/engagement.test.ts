@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getEngagement } from "@/app/api/admin/engagement/route";
 import { POST as beacon } from "@/app/api/e/route";
-import { sourceFrom } from "@/app/engagement";
+import { sectionShowing, sourceFrom } from "@/app/engagement";
 import { cleanBeacon, cleanProps, deviceOf, loadEngagement, MAX_BATCH, MAX_PER_WINDOW, MAX_VISITORS_PER_ADDRESS, normalizePath, resetBudgetsForTests, sourceOf } from "@/lib/engagement";
 import { setPlaceForTests } from "@/lib/place";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
@@ -295,6 +295,43 @@ describe("the Engagement tab", () => {
     const e = await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" });
     // V1 glanced (1.1 s, no scroll, no click); V2 scrolled; V3 clicked: both stay, one of them did something.
     expect(e.totals).toMatchObject({ visitors: 2, glance_visitors: 1, unseen_visitors: 0, engaged_visitors: 1 });
+  });
+
+  it("reads each section as seen → clicked, and a section seen is never engagement on its own (2026-12-06)", async () => {
+    // V1 saw the hero and the ways in, and clicked in the ways in; V2 saw the hero, scrolled and clicked nothing.
+    await visit(V1, S1, {}, [
+      { e: "page_view", path: "/" },
+      { e: "section_seen", path: "/", props: { area: "home-hero" } },
+      { e: "section_seen", path: "/", props: { area: "home-ways" } },
+      { e: "ways_watch", path: "/", props: { area: "home-ways" } },
+      { e: "page_leave", path: "/", props: { seconds: 9, scroll: 60 } },
+    ]);
+    await visit(V2, S2, {}, [
+      { e: "page_view", path: "/" },
+      { e: "section_seen", path: "/", props: { area: "home-hero" } },
+      { e: "page_leave", path: "/", props: { seconds: 6, scroll: 30 } },
+    ]);
+    // A third only glanced (1.2 s, no scroll): left out like every glance, though its hero counted as seen.
+    await visit(V3, S3, {}, [
+      { e: "page_view", path: "/" },
+      { e: "section_seen", path: "/", props: { area: "home-hero" } },
+      { e: "page_leave", path: "/", props: { seconds: 1.2, scroll: 0 } },
+    ]);
+    const e = await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" });
+    expect(e.sections).toEqual([
+      { area: "home-hero", seen: 2, clicked: 0, rate: 0 },
+      { area: "home-ways", seen: 1, clicked: 1, rate: 100 },
+    ]);
+    // Seeing a section doesn't make V2 engaged, nor V3 more than a glance.
+    expect(e.totals).toMatchObject({ visitors: 2, glance_visitors: 1, engaged_visitors: 1 });
+    expect(e.events.map((r) => r.key)).not.toContain("section_seen");
+  });
+
+  it("counts a section as on screen at 40% of itself, or 40% of the screen for a tall one", () => {
+    expect(sectionShowing(0.4, 100, 800)).toBe(true);
+    expect(sectionShowing(0.39, 100, 800)).toBe(false);
+    expect(sectionShowing(0.2, 400, 800)).toBe(true); // a tall section filling half the screen
+    expect(sectionShowing(0.1, 0, 0)).toBe(false);
   });
 
   it("counts a new visitor as back once any later day has a row of theirs (2026-11-07 review, the fourth number)", async () => {

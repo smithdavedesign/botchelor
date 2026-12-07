@@ -180,6 +180,7 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `button_click` | Any button, summary, tab or menu item without a name of its own | `label` (its own words, numbers as #, 40 characters; not on After Dark), `area` |
 | *a `data-track` name* | A control marked `data-track="name"`; its `data-track-*` attributes become props | as marked, `area` |
 | `form_submit` | A form is sent | `form` (its data-track, name or id), `area` |
+| `section_seen` | A part of the page marked `data-track-area` has been on screen for a second (40% of it, or 40% of the screen for a tall one), once per page view (2026-12-06). Passive like `page_view`: never "engaged", never ends a bounce or a glance | `area` |
 | `create_opened` | /create opens | — |
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (`cai` through the rescue door; absent otherwise) |
@@ -257,6 +258,20 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   median `ms_since_start` of speed dates (target under 90 s) and the share with `skipped` are read off these props.
 - **"Turned on texts"** (`push_opted`): visitors with a `push_subscribed` event, after "Heard from their character".
 - Kept 400 days (`lib/retention.ts`); deleting an account deletes its rows and its browsers' rows.
+
+## Sections: seen → clicked (2026-12-06)
+
+Dave asked "Do we track content and component engagement?". Clicks always carried their `area`, but nothing said how many
+had that part of the page in front of them, so 4 clicks could be 4 of 10 or 4 of 400. Now each `data-track-area`
+sends `section_seen` (above), and the Engagement tab's **Sections (seen → clicked)** table gives, per area, the visitors
+who saw it, how many of those clicked anything inside it, and the rate (`lib/engagement.ts` `sections`). Marked areas:
+home (`home-hero`, `home-date`, `home-aired`, `home-since`, `show-since`, `home-night`, `home-ways`, `home-how`,
+`home-faq`, `home-more`), /companion (`companion-hero`, `companion-featured`, `companion-threads`, `companion-cast`,
+`companion-plan-band`), /pricing (`pricing-hero`, `plan-free`, `plan-companion`, `plan-pack`, `pricing-also`,
+`pricing-never`, `pricing-small-print`) and the character page (`character-card`, `character-date`, and one per tab:
+`character-profile`, `-people`, `-secrets`, `-talk`, `-audience`, `-story`, `-dates`; a tab's panel is only on screen once
+it's opened, so these also say which tabs get opened). Adding `data-track-area` to any other section counts it too.
+Read it raw: `select props->>'area', count(distinct visitor) from web_events where event = 'section_seen' group by 1`.
 
 ## The morning numbers (2026-11-27)
 

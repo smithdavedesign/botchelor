@@ -810,7 +810,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           they have one (it had sat under "Right now"), else the portrait with a slow push-in; the counts as chips; the
           place of their last date blurred behind, or the stage when they haven't had one. Everything the header held is
           still in it, in the same order. */}
-      <div className={intro ? "contestant contestant-card has-intro" : "contestant contestant-card"} data-standing={standing ? "figure" : faceless ? "silhouette" : undefined}>
+      <div className={intro ? "contestant contestant-card has-intro" : "contestant contestant-card"} data-standing={standing ? "figure" : faceless ? "silhouette" : undefined} data-track-area="character-card">
         <div className="contestant-card-stage" aria-hidden="true">
           {/* The page's largest paint on most screens, so it isn't held back behind the rest (it was fetchPriority="low"). */}
           {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset (1024×576), blurred behind the card */}
@@ -1053,7 +1053,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         ]}
       />
 
-      <div data-panel="profile" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
+      <div data-panel="profile" data-track-area="character-profile" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
       {c.clip_asset_id && (
         <section className="card">
           {c.clip_is_video ? (
@@ -1205,18 +1205,18 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {adPhotos && <AfterDarkPhotos characterId={c.id} data={adPhotos} />}
       </div>
       {peopleView && peopleTab && (
-        <div data-panel="people" id="panel-people" role="tabpanel" aria-labelledby="tab-people" hidden>
+        <div data-panel="people" data-track-area="character-people" id="panel-people" role="tabpanel" aria-labelledby="tab-people" hidden>
           <TheirPeople view={peopleView} menu={placesMenu} suggest={!c.house} />
         </div>
       )}
       {secrets && (
-        <div data-panel="secrets" id="panel-secrets" role="tabpanel" aria-labelledby="tab-secrets" hidden>
+        <div data-panel="secrets" data-track-area="character-secrets" id="panel-secrets" role="tabpanel" aria-labelledby="tab-secrets" hidden>
           <Secrets t={t} name={shortName(c.name)} secrets={secrets} />
         </div>
       )}
 
       {talkOfHouse ? (
-        <div data-panel="talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
+        <div data-panel="talk" data-track-area="character-talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
           {/* The people around them and the tie to each, above the talk: the same ties /house draws for the lead. */}
           {circle && <Circle circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}
           <TalkPanel t={t} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}`, track: "verb-own" } : null)}>
@@ -1232,7 +1232,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </TalkPanel>
         </div>
       ) : (
-      <div data-panel="audience" id="panel-audience" role="tabpanel" aria-labelledby="tab-audience" hidden>
+      <div data-panel="audience" data-track-area="character-audience" id="panel-audience" role="tabpanel" aria-labelledby="tab-audience" hidden>
       {/* The crowd's read of them and its reviews, one card (2026-10-31 UX audit: two cards for one thing). */}
       <section className="card character-audience" id="audience" aria-labelledby="audience-title">
         {/* The "never changes points" line behind an ⓘ (2026-10-31 UX audit, A10: one of seven copies of it on the way
@@ -1255,7 +1255,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {/* Who they've become and their story, one card (2026-10-31 UX audit: the same dates were told in four cards); what
           they've learned, the owner's alone, folded inside it. */}
       {memory && (memory.arc || (memory.milestones?.length ?? 0) > 0 || (memory.chapters?.length ?? 0) > 0) && (
-        <div data-panel="story" id="panel-story" role="tabpanel" aria-labelledby="tab-story" hidden>
+        <div data-panel="story" data-track-area="character-story" id="panel-story" role="tabpanel" aria-labelledby="tab-story" hidden>
         <section className="card character-story" id="story">
           <h2>{t("Their story so far")}</h2>
           {memory.arc && <p>{memory.arc}</p>}
@@ -1313,7 +1313,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         </div>
       )}
 
-      <div data-panel="dates" id="panel-dates" role="tabpanel" aria-labelledby="tab-dates" hidden>
+      <div data-panel="dates" data-track-area="character-dates" id="panel-dates" role="tabpanel" aria-labelledby="tab-dates" hidden>
       {/* One card for their dates (2026-10-31 UX audit, A6: "Relationships" and "Date record" told the same dates
           twice): the totals, one row per person, and every date folded under them. */}
       <Credits t={t} credits={credits} first={shortName(c.name)} />
@@ -1389,7 +1389,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {/* Not when stepping in leads: the "Step into the date" card at the top already holds that one button, and a second
           card saying it again closed the page (2026-11-28 design audit). */}
       {(cta.kind === "send" || cta.kind === "make") && !(stepInLeads && cta.kind === "make") && (
-        <section className="card">
+        <section className="card" data-track-area="character-date">
           <h2>{t("Date {name}", { name: shortName(c.name) })}</h2>
           <DateThisCharacter cta={cta} targetId={c.id} first={shortName(c.name)} roleplays={c.house} signedIn={signedIn} />
         </section>

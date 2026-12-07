@@ -284,7 +284,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       {creator && tonight}
       {/* The first week of a month: last season's finale (lib/season-ref.ts). */}
       {creator && (
-        <section id="start" className="card start-card since-card" aria-labelledby="since-title">
+        <section id="start" className="card start-card since-card" aria-labelledby="since-title" data-track-area="home-since">
           <div className="section-head">
             <h2 id="since-title">{t("Since you were here")}</h2>
             {unread > 0 && (
@@ -361,7 +361,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       {/* The page as it was, with HOME_OPEN=0: the pitch in a hero of its own. The pitch is a visitor's (the 2026-11-20
           mobile audit, B10): an owner already made a character, so their home goes straight to the show. */}
       {!creator && !open && (
-      <section className={clip ? "hero has-clip" : "hero"}>
+      <section className={clip ? "hero has-clip" : "hero"} data-track-area="home-hero">
         <div className="hero-copy">
           {/* The promise (docs/ideas.md "The core, 2026-11-14"): your character has a love life, and you're in their corner. */}
           <p className="kicker">{t("Your character's love life")}</p>
@@ -452,7 +452,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       )}
       {/* With the clip up top, the real date a first visit calls the ending of (app/FirstRunCall.tsx) follows it. */}
       {(open ? featured : clip && featured) && featured && (
-        <section className="home-date" aria-label={t("A date from the show")}>
+        <section className="home-date" aria-label={t("A date from the show")} data-track-area="home-date">
           <DateExcerpt date={featured} call={!creator} wide t={t} />
         </section>
       )}
@@ -478,7 +478,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       {record && (record.called > 0 || airing.length > 0) && <CallsLine record={record} airing={airing.length} href="/watch#airing-soon" nameless={viewerId !== null && profileName === null} sharer={sharer} where="home" t={t} />}
 
       {aired && aired.items.length > 0 && (
-        <section className="home-aired">
+        <section className="home-aired" data-track-area="home-aired">
           <div className="section-head">
             <h2>{t("Just aired")}</h2>
             <IntentLink href="/watch">{t("Watch more")} →</IntentLink>
@@ -503,7 +503,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           scenes of an episode, with one of the peanut gallery's bots (lib/peanut-gallery.ts, tagged Bot as everywhere)
           heckling from the back row, rather than three plain cards. */}
       {!creator && (
-      <section className="home-how home-night" style={{ backgroundImage: showSetBackground("stage", 0.7) }}>
+      <section className="home-how home-night" data-track-area="home-night" style={{ backgroundImage: showSetBackground("stage", 0.7) }}>
         {/* The three ways in first (2026-12-06 audit, Dave "do all"): Text a character, the paid Companion, sat about four
             phone screens down under How it works; now it opens the stage, right after Just aired. */}
         <ThreeWays
@@ -515,7 +515,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           pictures={pictures}
         />
         <h2>{t("How it works")}</h2>
-        <ol className="features home-features">
+        <ol className="features home-features" data-track-area="home-how">
           {STEPS.map((f, i) => (
             <li className="feature card" key={f.title}>
               <span className="feature-icon" aria-hidden="true">
@@ -548,7 +548,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         {pictures.length >= 4 && <StudioStrip pictures={pictures} t={t} />}
         {/* The questions and the way in again, on the same stage (2026-11-28 gateway review, item 4): the page ends in the
             show's night, not on plain white. */}
-        <section className="faq">
+        <section className="faq" data-track-area="home-faq">
           <h2>{t("Questions")}</h2>
           {/* The three a first visit asks; the rest are on /faq (the audit, 2026-11-11, 2.1: eight rows repeated that page). */}
           {homeFaq(t).map((item) => (
@@ -626,7 +626,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           app, the seasons, Step in and the bots' reviews, the landings search hadn't fetched (2026-11-22 audit: the home
           page linked none of them for a first visit). An owner's page has its own lines for these in the cast section above. */}
       {!creator && open && (
-        <nav className="home-more-links" aria-label={t("More of Botchelor")}>
+        <nav className="home-more-links" aria-label={t("More of Botchelor")} data-track-area="home-more">
           {/* Three labelled groups of small links, not three paragraphs of them (2026-11-28 design audit: a wall of links
               above the footer). Every link stays: search reads them (the 2026-11-22 SEO audit). */}
           <div className="home-more-group">
