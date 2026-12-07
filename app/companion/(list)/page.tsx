@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import FaceRibbon from "@/app/FaceRibbon";
+import SetHero from "@/app/SetHero";
 import NotOpenYet from "@/app/NotOpenYet";
 import CharactersTabs from "@/app/characters/CharactersTabs";
 import PhoneActionBar from "@/app/PhoneActionBar";
@@ -65,14 +66,24 @@ function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t
  */
 const phonePreview = (db: Db): Promise<CompanionPreview | null> => sharedStale("companion:phone", () => companionPreview(db), 10 * 60_000).catch(() => null);
 
-/** The page's header, beside the phone when there is one (anyone without a conversation yet). */
-function Hero({ preview, children }: { preview: CompanionPreview | null; children: ReactNode }) {
-  if (!preview) return <>{children}</>;
+/**
+ * The page's header on the show's confessional set, with one of the cast's phone beside it (anyone without a
+ * conversation yet). The paid product's door looks like the show, not a settings page (2026-12-06 designer's-eye
+ * audit, item 1): the face and the first message lead, the words and the button follow, the fine print comes last.
+ */
+function Hero({ preview, t, lede, children }: { preview: CompanionPreview | null; t: T; lede: string; children: ReactNode }) {
   return (
-    <div className="companion-hero">
+    <SetHero
+      set="confessional"
+      flush={false}
+      className="companion-set"
+      kicker={t("Companions")}
+      title={t("Talk with a character, one to one")}
+      lede={lede}
+      media={preview ? <CompanionPhone preview={preview} /> : undefined}
+    >
       {children}
-      <CompanionPhone preview={preview} />
-    </div>
+    </SetHero>
   );
 }
 
@@ -106,13 +117,12 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
-        <Hero preview={threads.length === 0 ? preview : null}>
-          <header>
-            <p className="kicker">{t("Companions")}</p>
-            <h1>{t("Talk with a character, one to one")}</h1>
-            <p className="muted">
-              {t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}
-            </p>
+        <Hero t={t} preview={threads.length === 0 ? preview : null} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
+            {first && (
+              <div id="companion-cta">
+                <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
+              </div>
+            )}
             <p className="companion-plan-line small">
               {left > 0 ? (
                 fillNodes(t("Try it now, no account needed: {count}."), {
@@ -136,12 +146,6 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
               })}
               {planLink("companion") && ` ${t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) })}`}
             </p>
-            {first && (
-              <div id="companion-cta">
-                <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
-              </div>
-            )}
-          </header>
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />
         {first && (
@@ -162,23 +166,16 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
-        <Hero preview={preview}>
-          <header>
-            <p className="kicker">{t("Companions")}</p>
-            <h1>{t("Talk with a character, one to one")}</h1>
-            <p className="muted">
-              {t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}
-            </p>
-            <p className="companion-plan-line small">
-              {t("Free: {n} replies a day across every companion.", { n: companionFreePerDay() })}
-              {planLink("companion") && ` ${t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) })}`}
-            </p>
+        <Hero t={t} preview={preview} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
             <p className="cta-row" id="companion-cta">
               <Link className="button" href="/account?next=%2Fcompanion">
                 {t("Sign in to start")}
               </Link>
             </p>
-          </header>
+            <p className="companion-plan-line small">
+              {t("Free: {n} replies a day across every companion.", { n: companionFreePerDay() })}
+              {planLink("companion") && ` ${t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) })}`}
+            </p>
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />
         <PhoneActionBar watch="companion-cta">
@@ -226,15 +223,12 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
   return (
     <article className="companion-page page-wide">
       <CharactersTabs current="companions" companions />
-      <Hero preview={threads.length === 0 ? preview : null}>
-        <header>
-          <p className="kicker">{t("Companions")}</p>
-          <h1>{t("Talk with a character, one to one")}</h1>
-          <p className="muted">
-            {t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), they have their own week on the show to tell you about, and only you see the conversation. Every companion is an AI character, not a real person.")}
-          </p>
-          <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
-        </header>
+      <Hero
+        t={t}
+        preview={threads.length === 0 ? preview : null}
+        lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), they have their own week on the show to tell you about, and only you see the conversation. Every companion is an AI character, not a real person.")}
+      >
+        <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
       </Hero>
       {!allowance.unlimited && !allowance.admin && <PlanBand t={t} lang={HTML_LANG[locale]} />}
       <CompanionBrowser threads={threads} others={[...yours, ...cast]} initial={initial} />

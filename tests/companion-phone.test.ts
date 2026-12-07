@@ -112,8 +112,8 @@ describe("the wiring", () => {
   });
 
   it("shows the phone to anyone without a conversation yet, beside every version of the header", () => {
-    expect(page.match(/<Hero preview=\{threads\.length === 0 \? preview : null\}>/g)).toHaveLength(2);
-    expect(page).toContain("<Hero preview={preview}>");
+    expect(page.match(/<Hero\s+t=\{t\}\s+preview=\{threads\.length === 0 \? preview : null\}/g)).toHaveLength(2);
+    expect(page).toContain("<Hero t={t} preview={preview}");
     expect(page.match(/<\/Hero>/g)).toHaveLength(3);
   });
 

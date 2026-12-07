@@ -1,0 +1,407 @@
+/* ================================================================================================================
+   The designer's-eye pass (2026-12-06 audit, Dave: "Do everything on audit"). Loaded last of the site-wide sheets
+   (app/layout.tsx), so it wins ties. Tokens only (tests/css-tokens.test.ts). Numbered as the audit's table:
+   1. Companion: the paid product on the show's confessional set, the face and first message first, big faces up top.
+   2. A character's card on a phone: the portrait full width, flair in one row, the Text button full width.
+   3. One filled button per screen: Text on the cast cards, one link colour.
+   5. "Since you were here" as picture cards.
+   6. Slimmer cast cards.
+   8. Home stays dark through Three ways in; the Text card is the wide one.
+   9. Create's preview keeps its figure inside the frame.
+   10. Words joined by a hyphen never break at it in a headline.
+   11. The lounge set's glasses clear the headline.
+   12. The Studio row fills its width.
+   13. After Dark: darker backdrops, bigger faces.
+   14. Watch: the season line and the tabs on one row.
+   15. A cast card's placeholder is a dark tint, not a loud gradient.
+   ================================================================================================================ */
+
+:root {
+  /* A link on the show's dark sets: the set band's pink (stage.css --set-hero-accent), one link colour site-wide. */
+  --eye-link-on-dark: #ff9cbd;
+  /* Text's soft fill on a card: the brand pink, faint enough that a grid of cards stays calm. */
+  --eye-lead-fill: color-mix(in srgb, var(--accent) 14%, transparent);
+  --eye-lead-fill-hover: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* ---------------- 10. A hyphenated word holds together (app/Nowrap.tsx) ---------------- */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------------- 1. Companion: the page's band on the confessional set ---------------- */
+.companion-set .companion-phone figcaption {
+  color: var(--set-hero-soft);
+}
+.companion-set #companion-cta,
+.companion-set .cta-row {
+  margin: var(--space-4) 0 var(--space-3);
+}
+.companion-set .companion-plan-line {
+  max-width: 34rem;
+}
+/* On a phone: the kicker and heading, then the phone with the face and the first line, then the words and the button. */
+@media (max-width: 720px) {
+  .companion-set .set-hero-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .companion-set .set-hero-words {
+    display: contents;
+  }
+  .companion-set .set-hero-words > .kicker {
+    order: 1;
+  }
+  .companion-set .set-hero-words > h1 {
+    order: 2;
+  }
+  .companion-set .set-hero-media {
+    order: 3;
+    margin: var(--space-2) 0 var(--space-4);
+  }
+  .companion-set .set-hero-words > .lede {
+    order: 4;
+  }
+  .companion-set .set-hero-words > :is(#companion-cta, .cta-row) {
+    order: 5;
+  }
+  .companion-set .set-hero-words > .companion-plan-line {
+    order: 6;
+    margin-bottom: 0;
+  }
+  .companion-set .companion-phone figcaption {
+    display: none;
+  }
+}
+
+/* The six faces that lead the list (app/companion/CompanionBrowser.tsx Featured). */
+.companion-featured {
+  margin: 0 0 var(--space-6);
+}
+.companion-featured > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-4);
+}
+.companion-featured-face {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.companion-featured-face .avatar {
+  box-shadow: var(--shadow);
+}
+.companion-featured-face :is(.button, a.button) {
+  width: 100%;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .companion-featured > ul {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 9.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+  }
+  .companion-featured-face {
+    scroll-snap-align: start;
+  }
+}
+
+/* ---------------- 2. A character's card on a phone ---------------- */
+.flair-first {
+  display: contents;
+}
+.flair-more {
+  display: none;
+}
+.contestant-name .badge {
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  /* The portrait (or their hello) full width, the name over its foot, then the lines, the chips and the actions. */
+  .contestant-card,
+  .contestant-card[data-standing] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contestant-card .meta > *,
+  .contestant-card .meta > :is(.contestant-stats, .contestant-actions, .hero-ratings, .tip-line, .tip-form) {
+    grid-column: 1;
+  }
+  .contestant-card .meta > .kicker {
+    order: -2;
+  }
+  .contestant-card-face,
+  .contestant-card:not(:has(.contestant-job)) .contestant-card-face {
+    order: -1;
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    max-height: 62svh;
+    aspect-ratio: 4 / 5;
+  }
+  .contestant-card:not([data-standing]) .contestant-card-face::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 45%;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--card-dark) 88%, transparent));
+    pointer-events: none;
+  }
+  .contestant-card .meta > .contestant-name {
+    position: relative;
+    z-index: 1;
+    margin-top: -4.25rem;
+    padding-inline: var(--space-3);
+  }
+  .contestant-card .intro-clip-controls {
+    top: var(--space-2);
+    bottom: auto;
+  }
+  .contestant-card .meta h1 {
+    flex-basis: 100%;
+    font-size: var(--text-display);
+  }
+  /* The flair in one row: the first chip and "+N". */
+  .contestant-name .flair-extra {
+    display: none;
+  }
+  .contestant-name .flair-more {
+    display: inline-flex;
+  }
+  /* Text is the page's one big button, across the card; Follow and ⋯ under it. */
+  .contestant-actions {
+    flex-wrap: wrap;
+  }
+  .contestant-actions > :first-child:is(.button, a.button) {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 3rem;
+    font-size: var(--text-md);
+  }
+}
+
+/* ---------------- 3. One filled button per screen, one link colour ---------------- */
+/* Text on a card: a soft fill over the outline, so it reads as the card's lead beside Date's plain outline. */
+.button.secondary.button-lead {
+  background: var(--eye-lead-fill);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.button.secondary.button-lead:hover {
+  background: var(--eye-lead-fill-hover);
+}
+/* The header's date count is a quiet chip beside the one pill (Make your character), not a second pill like it. */
+@media (min-width: 721px) {
+  .token-pill.token-pill--dates {
+    border-color: transparent;
+    background: var(--soft);
+  }
+}
+/* Links on home's night are the brand pink, as on every set; gold stays for the scene kickers. */
+.home-night .faq-more a {
+  color: var(--eye-link-on-dark);
+}
+
+/* ---------------- 6. Slimmer cast cards ---------------- */
+/* What they do and where from on one line each, cut short, so cards in a row keep one height; the actions sit at the
+   foot of every card. */
+.dir-card .dir-job .dir-fact {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dir-card .dir-job {
+  max-width: 100%;
+}
+.dir-card .dir-actions {
+  margin-top: auto;
+}
+
+/* ---------------- 4. Pricing: the Companion Plan first on a phone, its button above the fold everywhere ---------------- */
+@media (max-width: 640px) {
+  .pricing-grid > .pricing-card--featured {
+    order: -1;
+  }
+}
+@media (min-width: 641px) {
+  /* The featured plan's button stays under its price (the others keep theirs at the foot, level). */
+  .pricing-card--featured > .pricing-plan-cta {
+    order: 0;
+    align-self: flex-start;
+  }
+  /* A shorter band, so the cards and the plan's button start inside a laptop's first screen. */
+  .pricing-page .set-hero-inner {
+    padding-block: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  }
+}
+
+/* ---------------- 5. "Since you were here" as cards on /watch, one line on home ---------------- */
+.show-since-cards {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.show-since-cards > li {
+  display: block;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--soft);
+  line-height: 1.45;
+}
+.show-since-cards > li > .icon:first-child {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: var(--space-2);
+  color: var(--accent-text);
+}
+.show-since-list .icon {
+  color: var(--accent-text);
+}
+@media (max-width: 720px) {
+  .show-since-cards {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 78%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+  }
+  .show-since-cards > li {
+    scroll-snap-align: start;
+  }
+}
+.show-since-rest {
+  margin-top: var(--space-3);
+}
+.show-since-rest > summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.show-since-teaser {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  font-weight: 600;
+}
+.show-since-teaser .icon {
+  color: var(--accent-text);
+}
+
+/* ---------------- 8. Home's Three ways in: the Text card is the wide, first one with a real button ---------------- */
+@media (min-width: 721px) {
+  .home-ways-list:has(> .is-text) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-ways-list > .home-way.is-text {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+  .home-way.is-text .home-way-link {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .home-way.is-text .home-way-art {
+    height: 100%;
+  }
+}
+.home-way.is-text {
+  order: -1;
+}
+.home-way.is-text .home-way-link {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.home-way.is-text .home-way-go {
+  justify-self: start;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--grad);
+  color: var(--on-photo);
+  font-size: var(--text-btn);
+}
+.home-way.is-text .home-way-link:hover .home-way-go {
+  text-decoration: none;
+  filter: brightness(1.08);
+}
+.home-way.is-text .home-way-title {
+  font-size: var(--text-xl);
+}
+
+/* ---------------- 9. Create's preview keeps the silhouette inside its frame ---------------- */
+/* The figure drew past the stage's foot over the name and age (the 2026-12-06 screenshot): the stage clips it. */
+.wizard-deck-stage {
+  overflow: hidden;
+}
+.wizard-deck-stage .stage-silhouette {
+  max-height: 100%;
+}
+
+/* ---------------- 12. The Studio row fills its width ---------------- */
+@media (min-width: 721px) {
+  .studio-strip-row {
+    grid-auto-columns: minmax(clamp(8.5rem, 38vw, 11rem), 1fr);
+  }
+}
+
+/* ---------------- 13. After Dark's door: bigger faces, night-toned places ---------------- */
+.after-dark .cast-preview-faces {
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+/* The places were drawn for the show's daytime dates: graded toward the night here, so a sunny beach reads as late. */
+.ad-inside-places img {
+  filter: brightness(0.62) saturate(0.85) hue-rotate(-12deg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ad-inside-places li:hover img {
+  filter: brightness(0.8) saturate(0.95) hue-rotate(-12deg);
+}
+
+/* ---------------- 14. Watch: the season line and the rooms on one row (app/SeasonStrip.tsx) ---------------- */
+.season-strip-tabs {
+  display: none;
+}
+@media (min-width: 721px) {
+  .season-strip.has-tabs {
+    display: flex;
+    align-items: stretch;
+  }
+  .season-strip.has-tabs > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .season-strip.has-tabs > .season-strip-tabs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0 var(--gutter) 0 var(--space-3);
+    border: 0;
+    box-shadow: none;
+    mask-image: none;
+  }
+  .season-strip-tabs a {
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+  }
+  /* The page's own row of the same tabs steps aside while the strip carries them. */
+  body:has(.season-strip-tabs) main .show-tabs {
+    display: none;
+  }
+}

@@ -47,7 +47,21 @@ const LABEL: Record<FlairKind, string> = {
 
 const ICON: Partial<Record<FlairKind, string>> = { winner: "🌹", golden: "🏆", finalist: "🥈", peoples_rose: "🌹", fan_favourite: "💗", lead: "👑", disaster: "💥" };
 
-/** The chip's words, in the viewer's language. */
+/** The chip's words alone, in the viewer's language: the page draws a line icon beside them (app/CastFlair.tsx). */
+export const flairWords = (f: Flair, t: T): string => t(LABEL[f.kind], { n: f.n });
+
+/** The chip's line icon (app/Icon.tsx), in place of an emoji (2026-12-06 designer's-eye audit, item 7). */
+export const FLAIR_ICON: Partial<Record<FlairKind, "rose" | "trophy" | "star" | "heart" | "sparkles" | "flame">> = {
+  winner: "rose",
+  golden: "trophy",
+  finalist: "star",
+  peoples_rose: "rose",
+  fan_favourite: "heart",
+  lead: "sparkles",
+  disaster: "flame",
+};
+
+/** The chip's words with its emoji, where only text will do (a title, a share). */
 export const flairLabel = (f: Flair, t: T): string => `${ICON[f.kind] ? `${ICON[f.kind]} ` : ""}${t(LABEL[f.kind], { n: f.n })}`;
 
 /** The kinds of flair a single credit earns, most telling first (a winner was also a contender: the chip says winner). */

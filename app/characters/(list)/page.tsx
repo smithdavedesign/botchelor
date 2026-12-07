@@ -174,16 +174,8 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
             )}
           </p>
         )}
-        {/* What kind of person (lib/character-tags.ts): one quiet line, the type tags with their glyphs. */}
-        {e.tags.length > 0 && (
-          <p className="muted small dir-tags">
-            {e.tags
-              .map((t) => tagById(t))
-              .filter(Boolean)
-              .map((t) => `${t!.icon} ${t!.label}`)
-              .join(" · ")}
-          </p>
-        )}
+        {/* The type tags' emoji line is gone (2026-12-06 designer's-eye audit, items 6 and 7): a card is the face, the
+            name, a line of what they do and three traits; the rest is on their page, and the filters still read the tags. */}
         {e.traits.length > 0 && (
           <ul className="chips" aria-label={t("Traits")}>
             {e.traits.slice(0, 3).map((trait) => (
@@ -225,7 +217,9 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
                 {cardVerbLabel(verb)}
               </Link>
             )}
-            {text && <TalkButton characterId={text.characterId} name={e.name} label={text.label} className="button secondary" track={text.track} />}
+            {/* Text, the paid product, is the card's lead: a soft fill, not the page's loud gradient (2026-12-06 designer's-eye
+                audit, item 3), so a grid of cards still reads as one ask each, not fifteen shouting. */}
+            {text && <TalkButton characterId={text.characterId} name={e.name} label={text.label} className="button secondary button-lead" track={text.track} />}
           </div>
         )}
       </div>

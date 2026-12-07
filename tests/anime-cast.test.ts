@@ -256,7 +256,7 @@ const companion = (i: number, style: CompanionListItem["style"] = "realistic"): 
   id: `c${i}`,
   name: `Person ${String(i).padStart(2, "0")}`,
   bio: "Restores old radios.",
-  portrait: null,
+  portrait: "/p/face.webp",
   hue: null,
   house: false,
   yours: false,

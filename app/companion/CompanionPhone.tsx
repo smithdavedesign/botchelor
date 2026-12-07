@@ -42,12 +42,14 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
     if (!root || typeof IntersectionObserver === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timers: number[] = [];
+    // The first line is there from the start, and only the rest type in (2026-12-06 designer's-eye audit: a thread that
+    // opened on dots alone sat as an empty box for seconds, on the Companion page and on home's first screen).
     const play = () => {
-      setShown(0);
-      setTyping(true);
-      let at = 0;
+      setShown(Math.min(1, lines.length));
+      let at = BEAT_MS;
       lines.forEach((line, n) => {
-        if (n > 0) timers.push(window.setTimeout(() => setTyping(true), at));
+        if (n === 0) return;
+        timers.push(window.setTimeout(() => setTyping(true), at));
         at += typingMs(line);
         timers.push(
           window.setTimeout(() => {
@@ -66,8 +68,8 @@ export function useTypedIn(lines: readonly string[]): { setRoot: (el: HTMLElemen
           io.disconnect();
           play();
         } else {
-          setShown(0);
-          setTyping(true);
+          setShown(Math.min(1, lines.length));
+          setTyping(lines.length > 1);
         }
       },
       { threshold: [0, START_AT] },

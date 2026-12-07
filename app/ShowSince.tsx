@@ -31,6 +31,12 @@ const STAGE_WORDS: readonly string[] = [
   clientMsg("📄 Divorced"),
 ];
 
+/** A stage's words without its emoji ("✨ Sparks" → "Sparks"): the row's line icon says it (2026-12-06 designer's-eye audit, item 7). */
+export const bare = (label: string) => label.replace(/^[^\p{L}\p{N}]+/u, "");
+
+/** How many of the news show as cards on /watch before "See everything" (2026-12-06 designer's-eye audit, item 5). */
+export const SINCE_CARDS_SHOWN = 3;
+
 /** How many lines of the show's news home shows inside "Since you were here"; the rest are on /watch. */
 export const SINCE_INSIDE_SHOWN = 3;
 
@@ -40,7 +46,7 @@ export const SINCE_INSIDE_SHOWN = 3;
  * /watch's news word for word and ran seven phone screens). In the page's language (docs/i18n.md): each line is one
  * sentence with `{slots}` for its names and links (app/fillNodes.tsx), so a language keeps its own word order.
  */
-function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
+function Items({ card, limit, fold = false }: { card: ShowSinceData; limit?: number; fold?: boolean }) {
   const t = useT();
   const n = (count: number, one: string, many: string) => (count === 1 ? t(one) : t(many, { n: count }));
   const rows = [
@@ -54,12 +60,12 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.aired > 0 && (
       <li key="aired">
-        <span aria-hidden="true">📺</span> <IntentLink href="/watch#latest">{card.aired === 1 ? t("1 date aired") : t("{n} dates aired", { n: card.aired })}</IntentLink>
+        <Icon name="tv" /> <IntentLink href="/watch#latest">{card.aired === 1 ? t("1 date aired") : t("{n} dates aired", { n: card.aired })}</IntentLink>
       </li>
     ),
     card.twist && (
       <li key="twist">
-        <span aria-hidden="true">📣</span>{" "}
+        <Icon name="sparkles" />{" "}
         {fillNodes(t("This week on Botchelor: {twist} — {link}"), {
           twist: <strong>{card.twist.label}</strong>,
           link: (
@@ -72,7 +78,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.story && (
       <li key="story">
-        <span aria-hidden="true">🎬</span> {card.story.previously} <strong>{card.story.tonight}</strong>{" "}
+        <Icon name="clapper" /> {card.story.previously} <strong>{card.story.tonight}</strong>{" "}
         {card.story.vote && (
           <IntentLink href="/vote" data-track="since-story">
             {t("Vote")}
@@ -82,7 +88,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.chat && (
       <li key="chat">
-        <span aria-hidden="true">📱</span>{" "}
+        <Icon name="chat" />{" "}
         {fillNodes(t("Leaked from the cast group chat: {name} {text}"), { name: <strong>{card.chat.name}</strong>, text: <em>“{card.chat.text}”</em> })}{" "}
         <IntentLink href="/reunion#cast-chat" data-track="cast-chat" data-track-where="since">
           {card.chat.more > 0 ? t("read the other {n}", { n: card.chat.more }) : t("read it")}
@@ -91,7 +97,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.house && (
       <li key="house">
-        <span aria-hidden="true">🏠</span>{" "}
+        <Icon name="users" />{" "}
         {fillNodes(t("In the house, {who}: {name} {text}", { who: card.house.who }), { name: <strong>{card.house.name}</strong>, text: <em>“{card.house.text}”</em> })}{" "}
         <IntentLink href={card.house.path} data-track="house-scene" data-track-where="since">
           {t("hear the rest")}
@@ -100,7 +106,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.situation && (
       <li key="situation">
-        <span aria-hidden="true">{card.situation.icon}</span>{" "}
+        <Icon name="vote" />{" "}
         {fillNodes(t("The viewers picked {title}: {link}"), {
           title: <strong>{card.situation.title}</strong>,
           link: <IntentLink href={card.situation.room_path}>{t("watch how it went")}</IntentLink>,
@@ -109,14 +115,14 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.diary && (
       <li key="diary">
-        <span aria-hidden="true">📹</span>{" "}
+        <Icon name="play" />{" "}
         {fillNodes(t("{name}, after the date with {partner}: {line}", { name: card.diary.name, partner: card.diary.partner }), { line: <em>“{card.diary.line}”</em> })}{" "}
         <IntentLink href={card.diary.episode_path}>{t("watch it")}</IntentLink>
       </li>
     ),
     card.secret && (
       <li key="secret">
-        <span aria-hidden="true">🤫</span>{" "}
+        <Icon name="lock" />{" "}
         {fillNodes(t("A secret came out: {name} {secret} ({index} of {total}).", { name: card.secret.name, index: card.secret.index, total: card.secret.total }), {
           secret: <em>{card.secret.secret.charAt(0).toLowerCase() + card.secret.secret.slice(1)}</em>,
         })}{" "}
@@ -129,8 +135,8 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     ...card.moves.map((m) => (
       <li key={`${m.lo}-${m.hi}`}>
-        <span aria-hidden="true">💫</span>{" "}
-        {fillNodes(t("{couple} are now {label}", { label: STAGE_WORDS.includes(m.label) ? t(m.label) : m.label }), {
+        <Icon name="heart" />{" "}
+        {fillNodes(t("{couple} are now {label}", { label: bare(STAGE_WORDS.includes(m.label) ? t(m.label) : m.label) }), {
           couple: (
             <IntentLink href={`/couples/${m.lo}/${m.hi}`}>
               {m.a} &amp; {m.b}
@@ -142,7 +148,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     )),
     ...(card.overnights ?? []).map((o) => (
       <li key={o.episode_path}>
-        <span aria-hidden="true">🌙</span>{" "}
+        <Icon name="moon" />{" "}
         {fillNodes(t("{couple} left their overnight date together: {link}"), {
           couple: (
             <IntentLink href={`/couples/${o.lo}/${o.hi}`}>
@@ -155,12 +161,12 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     )),
     card.followed > 0 && (
       <li key="followed">
-        <span aria-hidden="true">👀</span> {n(card.followed, "Couples you follow went on 1 date", "Couples you follow went on {n} dates")}
+        <Icon name="eye" /> {n(card.followed, "Couples you follow went on 1 date", "Couples you follow went on {n} dates")}
       </li>
     ),
     card.backing && (
       <li key="backing">
-        <span aria-hidden="true">🏅</span>{" "}
+        <Icon name="trophy" />{" "}
         {fillNodes(
           card.backing.aired === 1 ? t("Your cast pick {name} went on 1 date") : t("Your cast pick {name} went on {n} dates", { n: card.backing.aired }),
           { name: <IntentLink href={`/characters/${card.backing.character_id}`}>{card.backing.name}</IntentLink> },
@@ -169,7 +175,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.shift && (
       <li key="shift">
-        <span aria-hidden="true">{card.shift.shift > 0 ? "🔥" : "🧊"}</span>{" "}
+        <Icon name={card.shift.shift > 0 ? "flame" : "heart"} />{" "}
         {fillNodes(t("Biggest chemistry shift this week: {couple} {shift}"), {
           couple: (
             <IntentLink href={`/couples/${card.shift.lo}/${card.shift.hi}`}>
@@ -182,12 +188,28 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
     ),
     card.calls && (
       <li key="calls">
-        <span aria-hidden="true">🔮</span> {t("You called {right} of {called} right", { right: card.calls.right, called: card.calls.called })}
-        {card.calls.streak >= 2 ? `: ${t("{n} in a row", { n: card.calls.streak })} 🔥` : ""}
+        <Icon name="star" /> {t("You called {right} of {called} right", { right: card.calls.right, called: card.calls.called })}
+        {card.calls.streak >= 2 ? `: ${t("{n} in a row", { n: card.calls.streak })}` : ""}
       </li>
     ),
   ].filter(Boolean);
   const more = limit !== undefined ? rows.length - limit : 0;
+  if (fold) {
+    // The first few as cards side by side (a swipe row on a phone), the rest folded: a log of fifteen lines read like a
+    // database, not television (2026-12-06 designer's-eye audit, item 5).
+    const rest = rows.length - SINCE_CARDS_SHOWN;
+    return (
+      <>
+        <ul className="show-since-list show-since-cards">{rows.slice(0, SINCE_CARDS_SHOWN)}</ul>
+        {rest > 0 && (
+          <details className="show-since-rest">
+            <summary className="small">{t("See everything ({n} more)", { n: rest })}</summary>
+            <ul className="show-since-list">{rows.slice(SINCE_CARDS_SHOWN)}</ul>
+          </details>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <ul className="show-since-list">{more > 0 ? rows.slice(0, limit) : rows}</ul>
@@ -207,7 +229,7 @@ function Items({ card, limit }: { card: ShowSinceData; limit?: number }) {
  * card for someone with characters (app/page.tsx). Otherwise its own card, at the top of home for a spectator and of
  * /watch for everyone, with "Got it" to hide it for this visit (it remembers which visit, so the next return shows anew).
  */
-export default function ShowSince({ card, inside = false }: { card: ShowSinceData; inside?: boolean }) {
+export default function ShowSince({ card, inside = false, teaser = false }: { card: ShowSinceData; inside?: boolean; teaser?: boolean }) {
   const t = useT();
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -227,6 +249,17 @@ export default function ShowSince({ card, inside = false }: { card: ShowSinceDat
     );
   }
   if (hidden) return null;
+  // Home's spectator gets one line that opens /watch's card: the news lives on Watch (2026-12-06 designer's-eye audit, item 5).
+  if (teaser) {
+    return (
+      <p className="show-since-teaser">
+        <Icon name="tv" />{" "}
+        <IntentLink href="/watch#show-since-head" data-track="since-teaser">
+          {t("New on the show since you were here")} →
+        </IntentLink>
+      </p>
+    );
+  }
   const dismiss = () => {
     setHidden(true);
     try {
@@ -245,7 +278,7 @@ export default function ShowSince({ card, inside = false }: { card: ShowSinceDat
           {t("Got it")}
         </button>
       </div>
-      <Items card={card} />
+      <Items card={card} fold />
     </section>
   );
 }

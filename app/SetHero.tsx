@@ -16,6 +16,8 @@ type Props = {
   children?: ReactNode;
   /** False when something comes first on the page (a row of tabs): the band then keeps its distance from it. */
   flush?: boolean;
+  /** Extra classes on the band, for a page's own layout of it. */
+  className?: string;
 };
 
 /**
@@ -28,8 +30,8 @@ type Props = {
  * the only one the band loads; the push-in only adds, and reduced motion keeps the still frame. Pure (no hooks), so it
  * renders on the server. Legal pages stay plain on purpose.
  */
-export default function SetHero({ set, kicker, title, lede, media, children, flush = true }: Props) {
-  const cls = ["set-hero", `set-hero--${set}`, media ? "has-media" : "", flush ? "is-flush" : ""].filter(Boolean).join(" ");
+export default function SetHero({ set, kicker, title, lede, media, children, flush = true, className }: Props) {
+  const cls = ["set-hero", `set-hero--${set}`, media ? "has-media" : "", flush ? "is-flush" : "", className ?? ""].filter(Boolean).join(" ");
   return (
     <header className={cls} data-set={set}>
       <div className="set-hero-stage" aria-hidden="true">

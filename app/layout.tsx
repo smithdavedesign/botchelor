@@ -36,6 +36,7 @@ import InstallHint from "./InstallHint";
 import PhoneTabBar from "./PhoneTabBar";
 import SeasonBanner from "./SeasonBanner";
 import SeasonStrip from "./SeasonStrip";
+import { showTabsNow } from "./ShowTabs";
 import { seasonFormatNow } from "@/lib/season-format-store";
 import { seasonPageLiveOn } from "@/lib/season-page";
 import { seasonPath } from "@/lib/season-ref";
@@ -90,6 +91,8 @@ import "./ux/stage.css";
 import "./ux/design-pass.css";
 import "./ux/chrome.css";
 import "./ux/catalog.css";
+// The designer's-eye pass (2026-12-06), last so it wins ties.
+import "./ux/eye-pass.css";
 
 const TRACKING = trackingConfig();
 
@@ -280,7 +283,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {/* The season's arc runs under the header on the show's spectator pages (the design system's all-screens board).
             A lead season's (The Botchelor) counts to the final rose and opens its own page (docs/season-page.md). */}
         {!adHost && (
-          <SeasonStrip>
+          <SeasonStrip tabs={showTabsNow().map((tab) => ({ href: tab.href, label: t(tab.label) }))}>
             <SeasonBanner format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
           </SeasonStrip>
         )}

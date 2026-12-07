@@ -851,7 +851,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             {c.house && dating && !dating.can_ask_out && !PREMIUM_IDS.has(c.id) && <span className="badge">{t("Off this season")}</span>}
             {!c.house && isFanCast(c.id) && (
               <Link href="/casting" className="badge badge-open">
-                🎬 {t("On {month}'s cast", { month: seasonMonth(seasonIdAt(new Date())) })}
+                <Icon name="clapper" /> {t("On {month}'s cast", { month: seasonMonth(seasonIdAt(new Date())) })}
               </Link>
             )}
             {leading && leadWords && (
@@ -866,7 +866,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             )}
             {/* What it did on closed seasons (lib/show-flair.ts): each chip links to its season. A closed season's suitor
                 badge is said by its flair; the running season's (and a walk-on's rose) stay as they were. */}
-            <CastFlair flair={flairOf(credits, PAGE_FLAIR)} links t={t} />
+            <CastFlair flair={flairOf(credits, PAGE_FLAIR)} links fold t={t} />
             {castingBadges.filter((b) => !flairShown(credits, b.key)).map((b) => (
               <span key={b.key} className="badge" title={b.title} data-casting-badge={b.key}>
                 <Icon name="rose" /> {b.label}
@@ -874,11 +874,11 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             ))}
             {!c.house && dating?.open_to_dates && <span className="badge badge-open"><Icon name="mail" /> {t("Open to dates")}</span>}
             {partnerStyle?.taken && partnerStyle.partners[0] && <span className="badge">
-                💍 {t("With")} <CharacterName character={partnerStyle.partners[0]} label={shortName(partnerStyle.partners[0].name)} size={18} />
+                <Icon name="heart" /> {t("With")} <CharacterName character={partnerStyle.partners[0]} label={shortName(partnerStyle.partners[0].name)} size={18} />
               </span>}
             {/* Only while they're dating: beside "Not taking dates" it said two things at once. */}
             {partnerStyle && !partnerStyle.taken && (c.house ? dating?.can_ask_out : dating?.open_to_dates) && partnerStyle.effective === "open" && (partnerStyle.choice === "open" || partnerStyle.decided) && (
-              <span className="badge">🌈 {t("Open to more than one")}</span>
+              <span className="badge"><Icon name="users" /> {t("Open to more than one")}</span>
             )}
           </div>
           <p className="muted">

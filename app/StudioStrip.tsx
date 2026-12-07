@@ -7,7 +7,10 @@ import { english, type T } from "@/lib/i18n/translate";
  * and snaps, each picture a way into the reels at it, then the way to make your own. On a character's page they are
  * all of them (`name`); on home, the best of the cast, each with its character's name.
  */
-export default function StudioStrip({ pictures, name, t = english }: { pictures: readonly StripPicture[]; name?: string; t?: T }) {
+export default function StudioStrip({ pictures: all, name, t = english }: { pictures: readonly StripPicture[]; name?: string; t?: T }) {
+  // Away from a character's page, one picture each: the same face twice in a short row read as a mistake (2026-12-06
+  // designer's-eye audit, item 12).
+  const pictures = name ? all : all.filter((p, n) => all.findIndex((q) => q.character_id === p.character_id) === n);
   if (pictures.length < 2) return null;
   return (
     <section className="studio-strip" aria-labelledby="studio-strip-title">

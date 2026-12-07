@@ -42,10 +42,14 @@ const TABS_BEFORE = [
 
 export type ShowTab = (typeof TABS)[number]["href"] | (typeof TABS_BEFORE)[number]["href"] | typeof SHOWS.href;
 
+/** The strip's rooms as they stand (the switches read here, on the server), for the season strip's copy (app/SeasonStrip.tsx). */
+export function showTabsNow(): readonly { href: ShowTab; label: string }[] {
+  return [...(navChatOn() ? TABS : TABS_BEFORE), ...(showIdeasOn() ? [SHOWS] : [])];
+}
+
 /** `t`: the page's translator (lib/i18n/server.ts getT) where the page is translated; English without one. */
 export default function ShowTabs({ active, t: tr = english }: { active: ShowTab; t?: T }) {
-  const chat = navChatOn();
-  const tabs: readonly { href: ShowTab; label: string }[] = [...(chat ? TABS : TABS_BEFORE), ...(showIdeasOn() ? [SHOWS] : [])];
+  const tabs = showTabsNow();
   const here = tabs.some((t) => t.href === active) ? active : null;
   return (
     <nav className="tabs show-tabs" aria-label={tr("The show")}>

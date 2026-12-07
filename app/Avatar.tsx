@@ -52,7 +52,7 @@ export default function Avatar({ seed, name, hue, size = 48, house = false, port
         decoding="async"
         loading={eager ? "eager" : "lazy"}
         className={`avatar avatar-portrait${house ? " avatar-house" : ""}${photoSrc ? " avatar-photo" : ""}${fill ? " avatar-fill" : ""}`}
-        style={fill ? { background: `linear-gradient(135deg, ${p.from}, ${p.to})` } : { borderRadius: r, width: size, height: size, background: `linear-gradient(135deg, ${p.from}, ${p.to})` }}
+        style={fill ? { background: quietTint(p) } : { borderRadius: r, width: size, height: size, background: `linear-gradient(135deg, ${p.from}, ${p.to})` }}
       />
     );
   }
@@ -112,3 +112,11 @@ const ASSET_PATH = /^\/api\/assets\/[^/?.]+$/;
 
 /** An audition tape's poster: the portrait it was made from, at a card's size (not the 1024px original). */
 export const tapePoster = (portrait: string | null): string | undefined => sized(portrait, 320) ?? undefined;
+
+/**
+ * A big tile's colour while its portrait loads: their own hues, sunk into the show's night, not the bright gradient a
+ * small avatar wears (2026-12-06 designer's-eye audit, item 15: lime and bright blue cards before the faces came in).
+ */
+export function quietTint(p: { from: string; to: string }): string {
+  return `linear-gradient(160deg, color-mix(in srgb, ${p.from} 26%, var(--card-dark)), color-mix(in srgb, ${p.to} 18%, var(--card-dark)))`;
+}
