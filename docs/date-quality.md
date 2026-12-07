@@ -773,7 +773,8 @@ for them. This round gives each side an inner life, and a say in how it ends.
 - **Hot takes (`lib/hot-takes.ts`).** Three to five opinions per character. A creator's own (`extras.hot_takes`)
   win; otherwise they're derived once on the cheap default model and stored (`characters.hot_takes`, `ensureHotTakes`
   before a show date or a template room is written), never per date, with a fixed fallback drawn from the character's
-  own traits, seeded by its id. A side carries its own (`you.hot_takes`) and is told not to fold to be agreeable. The
+  own traits, seeded by its id. Its owner sees the dealt ones as `show_hot_takes` in `get_character`, `my_characters` and
+  `export_character` (#2721). A side carries its own (`you.hot_takes`) and is told not to fold to be agreeable. The
   director sees both, and two that collide on a subject become a planned bit of friction (`collidingTakes`, which
   ignores opinion words like "best" or "never", in `dateFacts`).
 - **Feelings that carry, notes on claims, thoughts (`lib/inner-life.ts`).** Each line now also carries, privately, a
