@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
+import { okJson } from "@/lib/ok-json";
 import type { ArtRow } from "@/lib/showcase-art";
 
 const API = "/api/admin/showcase-art";
@@ -20,7 +21,7 @@ export default function ArtPanel() {
       setError(`Couldn't load the list (${res.status}). Nothing here means it's empty.`);
       return;
     }
-    const data = (await res.json()) as { rows: ArtRow[]; counts: Record<string, number> };
+    const data = (await okJson(res)) as { rows: ArtRow[]; counts: Record<string, number> };
     setRows(data.rows);
     setCounts(data.counts);
   }
