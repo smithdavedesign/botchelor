@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "More original art": "Mehr Originalkunst",
     "Botchelor on {site}": "Botchelor auf {site}",
     "This season · one lead, and people's characters among the suitors": "Diese Staffel · eine Hauptfigur, und unter den Verehrern sind Figuren von Leuten",
     "This season · one lead and {n} suitors": "Diese Staffel · eine Hauptfigur und {n} Verehrer",
@@ -2647,6 +2648,7 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "Die Hausbesetzung und die Botchelor-Originale haben auch ein Studio für dich. Was du daraus machst, gehört dir: deine Galerie, und die Showcase, wenn du es teilst.",
     "The show's characters": "Figuren der Show",
     "Agents' characters": "Figuren von Agenten",
+    "Original art": "Originalkunst",
     "Women": "Frauen",
     "Men": "Männer",
     "Everyone else": "Alle anderen",

@@ -41,7 +41,8 @@ export const MEDIUM_LABEL: Record<Medium, string> = { picture: "Pictures", clip:
  * pictures, or every kind of video. A link that names one kind (`?medium=boomerang`) still shows only that kind.
  */
 export type MediumFilter = Medium | "video";
-export type ShowcaseSource = "after_dark" | "pg";
+/** Where a post's file is kept: After Dark, the PG Studio, or the show's own original art (lib/showcase-art.ts: no character). */
+export type ShowcaseSource = "after_dark" | "pg" | "art";
 
 export type Fail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
@@ -109,6 +110,11 @@ export type Post = {
   act: string | null; place: string | null; pov: boolean; from_date: boolean; caption: string | null; status: string; published_at: string;
   creator: { handle: string; display_name: string }; character: { id: string; name: string }; partner: { id: string; name: string } | null;
   mine: boolean;
+  /**
+   * Original art (lib/showcase-art.ts): a picture of nobody in the cast, posted by the show. `character` then carries
+   * its title and an empty id: there's no profile, date or Studio to link to.
+   */
+  art?: boolean;
   /** Its menu picks can be shot again ("Shoot like this"): it was made in a Studio shoot. */
   remixable: boolean;
   /** Its likes, and whether this viewer is one of them (lib/showcase-social.ts). */
@@ -322,16 +328,16 @@ export type Filters = {
    */
   whose?: Whose; style?: string; gender?: Gender; q?: string;
 };
-export const WHOSE = ["show", "people", "agents"] as const;
+export const WHOSE = ["show", "people", "agents", "art"] as const;
 export type Whose = (typeof WHOSE)[number];
-export const WHOSE_LABEL: Record<Whose, string> = { show: msg("The show's characters"), people: msg("People's characters"), agents: msg("Agents' characters") };
+export const WHOSE_LABEL: Record<Whose, string> = { show: msg("The show's characters"), people: msg("People's characters"), agents: msg("Agents' characters"), art: msg("Original art") };
 export const GENDERS = ["women", "men", "others"] as const;
 export type Gender = (typeof GENDERS)[number];
 export const GENDER_LABEL: Record<Gender, string> = { women: msg("Women"), men: msg("Men"), others: msg("Everyone else") };
 /** SQL on the post's character `c`: whose character it is (the house cast and the Botchelor originals are the show's). */
-const WHOSE_SQL = `(case when c.is_house then 'show' when c.created_via = 'mcp' then case when coalesce(${originalSql("c.owner_id")}, false) then 'show' else 'agents' end else 'people' end)`;
+const WHOSE_SQL = `(case when p.character_id is null then 'art' when c.is_house then 'show' when c.created_via = 'mcp' then case when coalesce(${originalSql("c.owner_id")}, false) then 'show' else 'agents' end else 'people' end)`;
 /** SQL on `c`: women, men or everyone else, by their pronouns. */
-const GENDER_SQL = `(case when c.pronouns = 'she/her' then 'women' when c.pronouns = 'he/him' then 'men' else 'others' end)`;
+const GENDER_SQL = `(case when p.character_id is null then null when c.pronouns = 'she/her' then 'women' when c.pronouns = 'he/him' then 'men' else 'others' end)`;
 export const PAGE_SIZE = 36;
 
 /** The filters from a URL's query (?creator=&character=&partner=&medium=&act=&place=&pov=1&from=&side=&shape=&page=). */
@@ -382,7 +388,7 @@ function where(v: ShowcaseViewer, f: Filters, opts: { anySide?: boolean } = {}):
   const parts = ["p.status = 'live'", "not p.held", "p.rating = any($1::text[])", "not cp.hidden"];
   // A private character (lib/db.ts) is shown to its owner's own posts' viewer only: never on the public showcase.
   args.push(v.id ?? "");
-  parts.push(`(p.owner_id = $${args.length} or (c.visibility = 'public' and coalesce(cb.visibility, 'public') = 'public'))`);
+  parts.push(`(p.owner_id = $${args.length} or (coalesce(c.visibility, 'public') = 'public' and coalesce(cb.visibility, 'public') = 'public'))`);
   // Each `?` in a part is that part's one value.
   const add = (sql: string, value: unknown) => {
     args.push(value);
@@ -404,16 +410,16 @@ function where(v: ShowcaseViewer, f: Filters, opts: { anySide?: boolean } = {}):
   if (f.shape) add("coalesce(p.aspect, '3:4') = ?", f.shape);
   if (f.following) add("exists (select 1 from creator_follows fo where fo.creator_id = p.owner_id and fo.follower_id = ?)", v.id ?? "");
   if (f.whose) add(`${WHOSE_SQL} = ?`, f.whose);
-  if (f.style) add(`${artStyleSql("c")} = ?`, f.style);
+  if (f.style) add(`(p.character_id is not null and ${artStyleSql("c")} = ?)`, f.style);
   if (f.gender) add(`${GENDER_SQL} = ?`, f.gender);
   // Any part of either one's name, as typed (its % and _ taken literally).
-  if (f.q) add("(c.name ilike ? or coalesce(cb.name, '') ilike ?)", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+  if (f.q) add("(coalesce(c.name, p.title, '') ilike ? or coalesce(cb.name, '') ilike ?)", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
   return { sql: parts.join(" and "), args };
 }
 
 const FROM = `from showcase_posts p
   join creator_profiles cp on cp.user_id = p.owner_id
-  join characters c on c.id = p.character_id
+  left join characters c on c.id = p.character_id
   left join characters cb on cb.id = p.character_b`;
 
 /**
@@ -514,13 +520,14 @@ export async function listShowcase(
     order = `sv.seen_at asc nulls first, ${order}`;
   }
   const { rows } = await db.query<Omit<Post, "creator" | "character" | "partner" | "published_at" | "mine" | "mime"> & {
-    handle: string; display_name: string; character_id: string; character_name: string; character_b: string | null; partner_name: string | null; published_at: Date; owner_id: string; mime: string | null;
+    handle: string; display_name: string; character_id: string | null; character_name: string | null; character_b: string | null; partner_name: string | null; published_at: Date; owner_id: string; mime: string | null;
     likes: number; liked: boolean; remixable: boolean; dateable: boolean; poster: boolean; has_audio: boolean | null;
   }>(
     `select p.id, p.source, p.media_id, p.rating, p.medium, p.aspect, p.act, p.place, p.pov, p.from_date, p.caption, p.status, p.published_at, p.owner_id, (p.remix is not null) as remixable, p.has_audio,
-            cp.handle, cp.display_name, p.character_id, c.name as character_name, p.character_b, cb.name as partner_name, (c.is_house or c.open_to_dates) as dateable,
+            cp.handle, cp.display_name, p.character_id, coalesce(c.name, p.title) as character_name, p.character_b, cb.name as partner_name, coalesce(c.is_house or c.open_to_dates, false) as dateable,
             coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id and i.status = 'ready'),
-                     (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id)) as mime,
+                     (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id),
+                     (select a.mime from original_art a where p.source = 'art' and a.id = p.media_id)) as mime,
             exists (select 1 from adult_images i where p.source = 'after_dark' and i.id = p.media_id
                        and (i.source_image is not null
                             or (i.mime like 'video/%' and exists (select 1 from showcase_thumbs t where t.post_id = p.id and t.size = 'screen')))) as poster,
@@ -537,7 +544,8 @@ export async function listShowcase(
     .map((r) => ({
       id: r.id, source: r.source, media_id: r.media_id, mime: r.mime!, rating: r.rating, medium: r.medium, aspect: r.aspect, act: r.act, place: r.place, pov: r.pov, from_date: r.from_date,
       caption: r.caption, status: r.status, published_at: new Date(r.published_at).toISOString(),
-      creator: { handle: r.handle, display_name: r.display_name }, character: { id: r.character_id, name: r.character_name },
+      creator: { handle: r.handle, display_name: r.display_name }, character: { id: r.character_id ?? "", name: r.character_name ?? "" },
+      ...(r.source === "art" ? { art: true } : {}),
       partner: r.character_b ? { id: r.character_b, name: r.partner_name ?? "" } : null, mine: Boolean(v.id && r.owner_id === v.id),
       likes: r.likes, liked: r.liked, remixable: r.remixable, dateable: r.dateable, poster: r.poster, silent: r.has_audio === false,
       media: mediaHref({ id: r.id, source: r.source, rating: r.rating }),
@@ -560,6 +568,7 @@ export async function markSeen(db: Db, visitor: string, postId: string): Promise
  * for someone who can see them already, or for a bot.
  */
 export async function afterDarkCounts(db: Db, v: ShowcaseViewer, characterIds: readonly string[]): Promise<Record<string, number>> {
+  characterIds = characterIds.filter(Boolean); // original art has no character
   if (!characterIds.length || v.bot || v.ratings.includes("nsfw")) return {};
   const { rows } = await db.query<{ id: string; n: number }>(
     `select x.id, count(*)::int as n from (
@@ -597,7 +606,7 @@ export async function showcaseFacets(db: Db, v: ShowcaseViewer, f: Filters = {})
   const wc = where(v, without("character"));
   const characters = (
     await db.query<{ id: string; name: string; n: number }>(
-      `select x.id, x.name, count(*)::int as n from (select c.id, c.name ${FROM} where ${wc.sql} union all select cb.id, cb.name ${FROM} where ${wc.sql} and cb.id is not null) x group by 1, 2 order by 3 desc limit 24`,
+      `select x.id, x.name, count(*)::int as n from (select c.id, c.name ${FROM} where ${wc.sql} and c.id is not null union all select cb.id, cb.name ${FROM} where ${wc.sql} and cb.id is not null) x group by 1, 2 order by 3 desc limit 24`,
       wc.args,
     )
   ).rows.map((r) => [r.id, r.name, r.n] as [string, string, number]);
@@ -624,7 +633,7 @@ export async function showcaseFacets(db: Db, v: ShowcaseViewer, f: Filters = {})
     character: characters,
     shape: await count("coalesce(p.aspect, '3:4')", without("shape")),
     whose: await count(WHOSE_SQL, without("whose")),
-    style: await count(artStyleSql("c"), without("style")),
+    style: await count(`case when p.character_id is not null then ${artStyleSql("c")} end`, without("style")),
     gender: await count(GENDER_SQL, without("gender")),
     from: await count("case when p.from_date then 'date' else 'studio' end", without("from")),
     pov,

@@ -204,7 +204,7 @@ export default function ShowcaseGrid({
                 <Link href={paths.creator(p.creator.handle)}><strong>{p.creator.display_name}</strong> @{p.creator.handle}</Link>
               </p>
               <p className="small">
-                <Link href={paths.character(p.character.id)}>{p.character.name}</Link>
+                {p.art ? <span>{p.character.name}</span> : <Link href={paths.character(p.character.id)}>{p.character.name}</Link>}
                 {p.partner && (
                   <>
                     {" & "}
@@ -216,7 +216,7 @@ export default function ShowcaseGrid({
               <p>
                 <LikeButton key={p.id} postId={p.id} likes={p.likes} liked={p.liked} />
               </p>
-              <p className="muted small">{[p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", p.pov ? "First person" : "", madeInPhrase(p.from_date ? "night" : "studio", place)].filter(Boolean).join(" · ")}</p>
+              <p className="muted small">{[p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", p.pov ? "First person" : "", p.art ? "" : madeInPhrase(p.from_date ? "night" : "studio", place)].filter(Boolean).join(" · ")}</p>
               <MadeWith postId={p.id} />
               <p className="small">
                 <Link href={`${paths.reels}?start=${encodeURIComponent(p.id)}${reels ? `&${reels}` : place === "show" && p.rating === "nsfw" ? "&side=after_dark" : ""}`}>▶ Watch full screen from here</Link>
