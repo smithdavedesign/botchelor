@@ -13,6 +13,7 @@ import { playClip, useSound } from "../sound";
 import { feedOf, loads, motionOf, type ReelCard } from "./reel-shared";
 import styles from "./reels.module.css";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
 
 type Props = {
   initial: Post[];
@@ -349,6 +350,7 @@ function Slide({
   sound: boolean;
   onSound: () => void;
 }) {
+  const t = useT();
   const video = p.mime.startsWith("video/");
   // Where the file comes from; the show's own route once that fails.
   const [fallback, setFallback] = useState(false);
@@ -392,7 +394,7 @@ function Slide({
         <div className={styles.shade} aria-hidden="true" />
         <div className={styles.info}>
           <p className={styles.who}>
-            <Link href={nameHref(p.character.id)}>{p.character.name}</Link>
+            {p.art ? <span>{p.character.name}</span> : <Link href={nameHref(p.character.id)}>{p.character.name}</Link>}
             {p.partner && (
               <>
                 {" & "}
@@ -405,6 +407,14 @@ function Slide({
             <Link href={paths.creator(p.creator.handle)}>@{p.creator.handle}</Link>
           </p>
           {p.caption && <p className={styles.caption}>{p.caption}</p>}
+          {/* Original art (lib/showcase-art.ts): nobody to date or meet, only more of it. */}
+          {p.art ? (
+            <p className={styles.ctas}>
+              <Link href={`/showcase?whose=art`} className={styles.ctaGhost} onClick={cta("see_all")}>
+                {t("More original art")}
+              </Link>
+            </p>
+          ) : (
           <p className={styles.ctas}>
             {/* A date when they can be asked by name; else their page, to meet them (lib/showcase.ts dateable). On After Dark's
                 reels, a night with them, from their After Dark page, when they're in this viewer's After Dark. */}
@@ -428,6 +438,7 @@ function Slide({
               See all of {first}
             </Link>
           </p>
+          )}
           {locked > 0 && (
             <Link href="/after-dark/subscribe" className={styles.lock} onClick={cta("after_dark")}>
               🌙 {locked} more of {first} after dark{inviteOnly ? " · invite only" : ""}

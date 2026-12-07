@@ -168,7 +168,8 @@ const PG_HOW: Record<string, string> = {
 /** How the post was made, for a viewer who may see it; null for anyone else (or no such post). */
 export async function madeOf(db: Db, v: ShowcaseViewer, postId: string): Promise<Made | null> {
   const m = await postMedia(db, v, postId);
-  if (!m) return null;
+  // Original art (lib/showcase-art.ts) was drawn before the show had it: no steps or prompt to tell.
+  if (!m || m.source === "art") return null;
   const post = (
     await db.query<{ show_prompt: boolean; character_id: string; character_b: string | null; a_name: string | null; b_name: string | null }>(
       `select p.show_prompt, p.character_id, p.character_b, ca.name as a_name, cb.name as b_name

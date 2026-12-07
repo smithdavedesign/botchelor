@@ -40,10 +40,11 @@ export type HeldPost = { id: string; handle: string; character: string; rating: 
 /** For the moderators: posts held by a report, then any reported post still up, newest first. */
 export async function moderationQueue(db: Db): Promise<HeldPost[]> {
   const { rows } = await db.query<HeldPost>(
-    `select p.id, cp.handle, c.name as character, p.rating, p.held, p.caption,
+    `select p.id, cp.handle, coalesce(c.name, p.title) as character, p.rating, p.held, p.caption,
             (select count(*)::int from content_reports r where r.target = '/showcase?post=' || p.id and r.status = 'open') as reports,
-            coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id), (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id)) as mime
-       from showcase_posts p join creator_profiles cp on cp.user_id = p.owner_id join characters c on c.id = p.character_id
+            coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id), (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id),
+                     (select a.mime from showcase_art a where p.source = 'art' and a.id = p.media_id)) as mime
+       from showcase_posts p join creator_profiles cp on cp.user_id = p.owner_id left join characters c on c.id = p.character_id
       where p.status <> 'removed' and (p.held or exists (select 1 from content_reports r where r.target = '/showcase?post=' || p.id and r.status = 'open'))
       order by p.held desc, p.created_at desc limit 100`,
   );
@@ -76,9 +77,9 @@ export type RerateResult = { ok: true; rating: "pg" | "suggestive" | "nsfw"; hel
  *   that couldn't run changes nothing.
  */
 export async function reratePost(db: Db, postId: string, to: "after_dark" | "check"): Promise<RerateResult> {
-  const post = (await db.query<{ source: "pg" | "after_dark"; media_id: string; rating: string }>(`select source, media_id, rating from showcase_posts where id = $1 and status <> 'removed'`, [postId])).rows[0];
+  const post = (await db.query<{ source: "pg" | "after_dark" | "art"; media_id: string; rating: string }>(`select source, media_id, rating from showcase_posts where id = $1 and status <> 'removed'`, [postId])).rows[0];
   if (!post) return { ok: false, status: 404, message: "There's no such post." };
-  const table = post.source === "pg" ? "studio_pg_pictures" : "adult_images";
+  const table = post.source === "pg" ? "studio_pg_pictures" : post.source === "art" ? "showcase_art" : "adult_images";
   const set = async (rating: "pg" | "suggestive" | "nsfw", held = false) => {
     await db.query(`update showcase_posts set rating = $2, held = held or $3 where id = $1`, [postId, rating, held]);
     await db.query(`update ${table} set content_rating = $2 where id = $1`, [post.media_id, rating]);
