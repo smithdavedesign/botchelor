@@ -39,6 +39,7 @@ import { notify } from "./notifications";
 import { loadOurIds } from "./our-traffic";
 import { takenSql } from "./partners";
 import { approvedPortraitSelect } from "./portrait-sql";
+import { tellingCue } from "./quality";
 import type { Reflections } from "./reflection";
 import { DELETED_OWNER, endingLabel, type Ending } from "./rules";
 import { seasonCast } from "./season-cast";
@@ -220,6 +221,8 @@ export type LifeDateEpisode = {
   mine: SideOutcome | null;
 };
 
+/** The date's cue worth quoting in a text (#2724: never a bare "sit"), or null. */
+const cueOf = (cue: string | null | undefined) => (cue && tellingCue(cue) ? cue.trim() : null);
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 80)}"`;
 
 /**
@@ -231,8 +234,8 @@ export function lifeLines(ep: LifeDateEpisode): string[] {
   const them = firstNameOf(ep.partner);
   const where = ep.venue ? ` at ${venuePhrase(ep.venue)}` : "";
   const opener = `I went out with ${them}${where} while you were gone. The house set it up.`;
-  const liked = ep.mine?.want_met?.trim() || null;
-  const off = ep.mine?.dealbreaker_hit?.trim() || null;
+  const liked = cueOf(ep.mine?.want_met);
+  const off = cueOf(ep.mine?.dealbreaker_hit);
   switch (ep.ending) {
     case "second_date":
       return [opener, ep.reflection ?? (liked ? `It went well. There was a moment around ${quote(liked)} where I caught myself smiling.` : `It went well. ${them} wants to see me again, and I think I do too.`), `Want me to see ${them} again?`];
