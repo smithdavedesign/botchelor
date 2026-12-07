@@ -40,10 +40,11 @@ export type HeldPost = { id: string; handle: string; character: string; rating: 
 /** For the moderators: posts held by a report, then any reported post still up, newest first. */
 export async function moderationQueue(db: Db): Promise<HeldPost[]> {
   const { rows } = await db.query<HeldPost>(
-    `select p.id, cp.handle, c.name as character, p.rating, p.held, p.caption,
+    `select p.id, cp.handle, coalesce(c.name, ar.title) as character, p.rating, p.held, p.caption,
             (select count(*)::int from content_reports r where r.target = '/showcase?post=' || p.id and r.status = 'open') as reports,
-            coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id), (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id)) as mime
-       from showcase_posts p join creator_profiles cp on cp.user_id = p.owner_id join characters c on c.id = p.character_id
+            coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id), (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id), ar.mime) as mime
+       from showcase_posts p join creator_profiles cp on cp.user_id = p.owner_id left join characters c on c.id = p.character_id
+       left join showcase_art ar on p.source = 'art' and ar.id = p.media_id
       where p.status <> 'removed' and (p.held or exists (select 1 from content_reports r where r.target = '/showcase?post=' || p.id and r.status = 'open'))
       order by p.held desc, p.created_at desc limit 100`,
   );
@@ -76,8 +77,10 @@ export type RerateResult = { ok: true; rating: "pg" | "suggestive" | "nsfw"; hel
  *   that couldn't run changes nothing.
  */
 export async function reratePost(db: Db, postId: string, to: "after_dark" | "check"): Promise<RerateResult> {
-  const post = (await db.query<{ source: "pg" | "after_dark"; media_id: string; rating: string }>(`select source, media_id, rating from showcase_posts where id = $1 and status <> 'removed'`, [postId])).rows[0];
+  const post = (await db.query<{ source: "pg" | "after_dark" | "art"; media_id: string; rating: string }>(`select source, media_id, rating from showcase_posts where id = $1 and status <> 'removed'`, [postId])).rows[0];
   if (!post) return { ok: false, status: 404, message: "There's no such post." };
+  // Original art is the PG show's alone (lib/showcase-art.ts): it's never moved to After Dark, only taken down.
+  if (post.source === "art") return { ok: false, status: 422, message: "Original art is for the PG show only: take it down instead." };
   const table = post.source === "pg" ? "studio_pg_pictures" : "adult_images";
   const set = async (rating: "pg" | "suggestive" | "nsfw", held = false) => {
     await db.query(`update showcase_posts set rating = $2, held = held or $3 where id = $1`, [postId, rating, held]);

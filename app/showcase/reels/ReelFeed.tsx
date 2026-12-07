@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackConversion } from "@/app/conversion";
 import type { Post } from "@/lib/showcase";
+import { useT } from "@/app/I18nProvider";
+import { postName } from "@/lib/showcase-labels";
 import { shortName } from "@/lib/names";
 import { showcasePaths } from "@/lib/showcase-paths";
 import LikeButton from "../LikeButton";
@@ -182,7 +184,7 @@ export default function ReelFeed(props: Props) {
   async function share(p: Post) {
     const url = `${window.location.origin}/showcase/reels?start=${encodeURIComponent(p.id)}${p.rating === "nsfw" ? "&side=after_dark" : ""}`;
     try {
-      if (navigator.share) await navigator.share({ url, title: `${p.character.name} on Botchelor` });
+      if (navigator.share) await navigator.share({ url, title: `${postName(p)} on Botchelor` });
       else {
         await navigator.clipboard.writeText(url);
         setNote("Link copied.");
@@ -247,7 +249,7 @@ export default function ReelFeed(props: Props) {
               near={loads(i, active, ready === active || !isClip(feed[active]))}
               moving={i === active && shown && !reduced}
               veiled={!shown}
-              locked={props.explicit ? 0 : (locked[x.post.character.id] ?? 0)}
+              locked={props.explicit ? 0 : (x.post.character ? (locked[x.post.character.id] ?? 0) : 0)}
               inviteOnly={props.inviteOnly ?? false}
               side={props.side}
               place={place}
@@ -355,15 +357,18 @@ function Slide({
   const file = fallback || !p.media ? route(p) : p.media;
   const still = (size: "tile" | "screen") => withSize(file, size);
   const failed = fallback || !p.media || p.media === route(p) ? undefined : () => setFallback(true);
-  const first = shortName(p.character.name);
-  const who = `${p.character.name}${p.partner ? ` and ${p.partner.name}` : ""}, by @${p.creator.handle}`;
+  const t = useT();
+  // Null for original art (lib/showcase-art.ts), which has a title and no page.
+  const c = p.character;
+  const first = c ? shortName(c.name) : "";
+  const who = `${postName(p, " and ")}, by @${p.creator.handle}`;
   // On After Dark's reels every link stays there (audit 2026-11-22: "Date {name}" opened the show's character page): a
   // name opens their After Dark page when a night can start with them, else their posts on After Dark's showcase.
   const ad = place === "after_dark";
   const paths = showcasePaths(place);
   const nightHref = (id: string) => `/after-dark/characters/${encodeURIComponent(id)}`;
   const nameHref = (id: string) => (ad ? (nights.has(id) ? nightHref(id) : paths.character(id)) : `/characters/${id}`);
-  const night = ad && nights.has(p.character.id);
+  const night = ad && c !== null && nights.has(c.id);
   return (
     <section className={styles.slide} data-i={i} role="article" aria-label={who} aria-current={active ? "true" : undefined}>
       {/* The same picture, blurred, filling a wide screen's sides. */}
@@ -392,7 +397,7 @@ function Slide({
         <div className={styles.shade} aria-hidden="true" />
         <div className={styles.info}>
           <p className={styles.who}>
-            <Link href={nameHref(p.character.id)}>{p.character.name}</Link>
+            {c ? <Link href={nameHref(c.id)}>{c.name}</Link> : p.title}
             {p.partner && (
               <>
                 {" & "}
@@ -405,29 +410,37 @@ function Slide({
             <Link href={paths.creator(p.creator.handle)}>@{p.creator.handle}</Link>
           </p>
           {p.caption && <p className={styles.caption}>{p.caption}</p>}
+          {c ? (
           <p className={styles.ctas}>
             {/* A date when they can be asked by name; else their page, to meet them (lib/showcase.ts dateable). On After Dark's
                 reels, a night with them, from their After Dark page, when they're in this viewer's After Dark. */}
             {ad ? (
               night && (
-                <Link href={nightHref(p.character.id)} className={styles.cta} onClick={cta("night")}>
+                <Link href={nightHref(c.id)} className={styles.cta} onClick={cta("night")}>
                   A night with {first}
                 </Link>
               )
             ) : (
-              <Link href={`/characters/${p.character.id}`} className={styles.cta} onClick={cta("date")}>
+              <Link href={`/characters/${c.id}`} className={styles.cta} onClick={cta("date")}>
                 {p.dateable === false ? `Meet ${first}` : `💘 Date ${first}`}
               </Link>
             )}
             {/* On the side being watched: from After Dark's reels, their After Dark shots (David, 2026-11-08), on After Dark's showcase. */}
             <Link
-              href={ad ? paths.character(p.character.id) : `/showcase?character=${encodeURIComponent(p.character.id)}${side === "after_dark" ? "&side=after_dark" : ""}`}
+              href={ad ? paths.character(c.id) : `/showcase?character=${encodeURIComponent(c.id)}${side === "after_dark" ? "&side=after_dark" : ""}`}
               className={night || !ad ? styles.ctaGhost : styles.cta}
               onClick={cta("see_all")}
             >
               See all of {first}
             </Link>
           </p>
+          ) : (
+            <p className={styles.ctas}>
+              <Link href="/showcase?whose=art" className={styles.ctaGhost} onClick={cta("see_all")}>
+                {t("See all original art")}
+              </Link>
+            </p>
+          )}
           {locked > 0 && (
             <Link href="/after-dark/subscribe" className={styles.lock} onClick={cta("after_dark")}>
               🌙 {locked} more of {first} after dark{inviteOnly ? " · invite only" : ""}

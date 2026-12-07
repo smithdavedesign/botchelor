@@ -151,9 +151,9 @@ describe("the reels' posts", () => {
     // Sam's newest character's two, Mara's first three (MIX_RUN), Sam's next character's two, Mara's last, Sam's last two.
     expect(MIX_RUN).toBe(3);
     expect(all.map((p) => p.creator.handle)).toEqual(["sam", "sam", "mara", "mara", "mara", "sam", "sam", "mara", "sam", "sam"]);
-    const sams = all.filter((p) => p.creator.handle === "sam").map((p) => p.character.id);
+    const sams = all.filter((p) => p.creator.handle === "sam").map((p) => p.character!.id);
     expect(sams).toEqual([chars[2], chars[2], chars[1], chars[1], chars[0], chars[0]]);
-    expect(all.filter((p) => p.creator.handle === "mara").every((p) => p.character.id === w.mara)).toBe(true);
+    expect(all.filter((p) => p.creator.handle === "mara").every((p) => p.character!.id === w.mara)).toBe(true);
     // The grid keeps plain newest first.
     expect((await listShowcase(t.db, ANYONE, {})).posts.slice(0, 6).every((p) => p.creator.handle === "sam")).toBe(true);
   });

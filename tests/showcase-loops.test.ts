@@ -112,7 +112,7 @@ describe("living portraits", () => {
     );
     // Hers under her handle; the agent-made one under the show's own.
     const clips = (await listShowcase(t.db, ANYONE, { medium: "clip" })).posts;
-    expect(clips.map((p) => [p.creator.handle, p.character.id]).sort()).toEqual([["botchelor", w.open], ["mara", w.mine], ["mara", w.mine]].sort());
+    expect(clips.map((p) => [p.creator.handle, p.character!.id]).sort()).toEqual([["botchelor", w.open], ["mara", w.mine], ["mara", w.mine]].sort());
     expect((await t.db.query(`select handle from creator_profiles where user_id = $1`, [SHOW_CREATOR.user_id])).rows).toEqual([{ handle: "botchelor" }]);
     // What made it: the model, the prompt as sent, a living portrait.
     const made = await madeOf(t.db, ANYONE, clips[0].id);

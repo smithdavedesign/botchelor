@@ -170,7 +170,7 @@ export async function madeOf(db: Db, v: ShowcaseViewer, postId: string): Promise
   const m = await postMedia(db, v, postId);
   if (!m) return null;
   const post = (
-    await db.query<{ show_prompt: boolean; character_id: string; character_b: string | null; a_name: string | null; b_name: string | null }>(
+    await db.query<{ show_prompt: boolean; character_id: string | null; character_b: string | null; a_name: string | null; b_name: string | null }>(
       `select p.show_prompt, p.character_id, p.character_b, ca.name as a_name, cb.name as b_name
          from showcase_posts p left join characters ca on ca.id = p.character_id left join characters cb on cb.id = p.character_b where p.id = $1`,
       [postId],
@@ -178,12 +178,16 @@ export async function madeOf(db: Db, v: ShowcaseViewer, postId: string): Promise
   ).rows[0];
   if (!post) return null;
   const characters = [
-    { id: post.character_id, name: post.a_name ?? post.character_id },
+    ...(post.character_id ? [{ id: post.character_id, name: post.a_name ?? post.character_id }] : []),
     ...(post.character_b ? [{ id: post.character_b, name: post.b_name ?? post.character_b }] : []),
   ];
   let step: MadeStep;
   let from: MadeStep | null = null;
-  if (m.source === "pg") {
+  if (m.source === "art") {
+    const r = (await db.query<{ model: string | null; created_at: Date | string }>(`select model, created_at from showcase_art where id = $1`, [m.media_id])).rows[0];
+    if (!r) return null;
+    step = { how: "Original art by the show", model: r.model ? { id: r.model, label: r.model, provider: null } : null, model_note: r.model ? null : "The model wasn't kept for this one.", prompt: null, prompt_note: null, made_at: iso(r.created_at) };
+  } else if (m.source === "pg") {
     const r = (
       await db.query<{ id: string; owner_id: string; character_id: string; prompt: string | null; model: string | null; created_at: Date | string; twin_of: string | null; tags: { kind: string; value: string }[] | null }>(
         `select id, owner_id, character_id, prompt, model, created_at, twin_of, tags from studio_pg_pictures where id = $1`,

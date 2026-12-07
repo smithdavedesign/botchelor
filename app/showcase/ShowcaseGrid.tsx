@@ -5,11 +5,12 @@ import ReportPost from "./ReportPost";
 import LikeButton from "./LikeButton";
 import MadeWith from "./MadeWith";
 import AdminSide from "./AdminSide";
+import { useT } from "@/app/I18nProvider";
 import { playClip, soleSound, setSound, useSound } from "./sound";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Post } from "@/lib/showcase";
-import { actLabel, placeLabel, SHOW_HANDLE } from "@/lib/showcase-labels";
+import { actLabel, placeLabel, postName, SHOW_HANDLE } from "@/lib/showcase-labels";
 import { madeInPhrase, madeLabel } from "@/lib/made-in";
 import { showcasePaths, type ShowcasePlace } from "@/lib/showcase-paths";
 import { AUTOPLAY_ATTR, autoplaying, useHidden, useInViewAutoplay } from "@/app/useInViewAutoplay";
@@ -55,6 +56,7 @@ export default function ShowcaseGrid({
   place?: ShowcasePlace;
 }) {
   const paths = showcasePaths(place);
+  const t = useT();
   const [open, setOpen] = useState<number | null>(null);
   const [shown, setShown] = useState<Set<string>>(new Set());
   const close = useCallback(() => setOpen(null), []);
@@ -135,7 +137,7 @@ export default function ShowcaseGrid({
   // Where it was made and what it is, in the galleries' words (lib/made-in.ts): "Night clip", "Studio picture". When every
   // tile would say the same (a creator's page of nothing but Studio clips), it tells one tile from no other, so it goes
   // (visual audit 2026-11-20: every tile on /creators/botchelor was captioned "Studio clip").
-  const made = (x: Post) => madeLabel(x.from_date ? "night" : "studio", x.medium, place);
+  const made = (x: Post) => x.source === "art" ? t("Original art") : madeLabel(x.from_date ? "night" : "studio", x.medium, place);
   const oneKind = posts.length > 1 && new Set(posts.map(made)).size === 1;
   return (
     <>
@@ -175,10 +177,9 @@ export default function ShowcaseGrid({
               <p className="showcase-by small">
                 <LikeButton postId={x.id} likes={x.likes} liked={x.liked} />{" "}
                 <strong>
-                  {x.character.name}
-                  {x.partner ? ` × ${x.partner.name}` : ""}
+                  {postName(x)}
                 </strong>
-                {credits[x.character.id] && <span className="showcase-credit muted" title={credits[x.character.id]}>{credits[x.character.id]}</span>}
+                {x.character && credits[x.character.id] && <span className="showcase-credit muted" title={credits[x.character.id]}>{credits[x.character.id]}</span>}
               </p>
               {(meta || by) && (
                 <p className="showcase-meta small muted">
@@ -204,7 +205,7 @@ export default function ShowcaseGrid({
                 <Link href={paths.creator(p.creator.handle)}><strong>{p.creator.display_name}</strong> @{p.creator.handle}</Link>
               </p>
               <p className="small">
-                <Link href={paths.character(p.character.id)}>{p.character.name}</Link>
+                {p.character ? <Link href={paths.character(p.character.id)}>{p.character.name}</Link> : p.title}
                 {p.partner && (
                   <>
                     {" & "}
@@ -216,12 +217,12 @@ export default function ShowcaseGrid({
               <p>
                 <LikeButton key={p.id} postId={p.id} likes={p.likes} liked={p.liked} />
               </p>
-              <p className="muted small">{[p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", p.pov ? "First person" : "", madeInPhrase(p.from_date ? "night" : "studio", place)].filter(Boolean).join(" · ")}</p>
+              <p className="muted small">{[p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", p.pov ? "First person" : "", p.source === "art" ? t("Original art") : madeInPhrase(p.from_date ? "night" : "studio", place)].filter(Boolean).join(" · ")}</p>
               <MadeWith postId={p.id} />
               <p className="small">
                 <Link href={`${paths.reels}?start=${encodeURIComponent(p.id)}${reels ? `&${reels}` : place === "show" && p.rating === "nsfw" ? "&side=after_dark" : ""}`}>▶ Watch full screen from here</Link>
               </p>
-              {admin && <AdminSide key={`side-${p.id}`} post={p} />}
+              {admin && p.source !== "art" && <AdminSide key={`side-${p.id}`} post={p} />}
               <RemixButton key={`remix-${p.id}`} post={p} />
               <p className="muted small">Made with AI. Every character is a fictional adult.</p>
               <ReportPost key={`report-${p.id}`} postId={p.id} />
@@ -240,5 +241,5 @@ export default function ShowcaseGrid({
 
 /** A post in words, for its alt text: who's in it and what it shows. */
 function describe(p: Post): string {
-  return [`${p.character.name}${p.partner ? ` and ${p.partner.name}` : ""}`, p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", `by @${p.creator.handle}`].filter(Boolean).join(", ");
+  return [postName(p, " and "), p.act ? actLabel(p.act) : "", p.place ? placeLabel(p.place) : "", `by @${p.creator.handle}`].filter(Boolean).join(", ");
 }

@@ -15,6 +15,10 @@ import { FORMATS } from "./studio/formats";
  */
 export const SHOW_HANDLE = "botchelor";
 
+/** Who a post shows, in words: its character, the two of them joined by `and`, or original art's title. */
+export const postName = (p: { character: { name: string } | null; partner: { name: string } | null; title?: string | null }, and = " × "): string =>
+  p.character ? `${p.character.name}${p.partner ? `${and}${p.partner.name}` : ""}` : (p.title ?? "");
+
 export const actLabel = (id: string): string => ACTS.find((a) => a.id === id)?.label ?? id.replace(/_/g, " ");
 
 export function placeLabel(key: string): string {

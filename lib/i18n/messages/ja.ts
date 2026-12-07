@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "オリジナルアート",
+    "See all original art": "オリジナルアートをすべて見る",
     "Botchelor on {site}": "{site}のBotchelor",
     "This season · one lead, and people's characters among the suitors": "今シーズン · 主役は1人、求婚者にはみんなのキャラクターも",
     "This season · one lead and {n} suitors": "今シーズン · 主役1人と求婚者{n}人",

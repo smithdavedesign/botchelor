@@ -49,6 +49,7 @@ export const MEDIA_KEY_COLUMNS: readonly (readonly [table: string, column: strin
   ["adult_talks", "object_key"],
   ["adult_presence", "object_key"],
   ["studio_pg_pictures", "object_key"],
+  ["showcase_art", "object_key"],
   ["look_tiles", "object_key"],
   ["media_exports", "object_key"],
   ["companion_voice", "object_key"],

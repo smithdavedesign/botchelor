@@ -41,7 +41,10 @@ export const MEDIUM_LABEL: Record<Medium, string> = { picture: "Pictures", clip:
  * pictures, or every kind of video. A link that names one kind (`?medium=boomerang`) still shows only that kind.
  */
 export type MediumFilter = Medium | "video";
-export type ShowcaseSource = "after_dark" | "pg";
+/** Where a creator's item is kept. */
+export type CreatorSource = "after_dark" | "pg";
+/** Where a post's file is kept: a creator's item, or the show's original art, a picture of no character (lib/showcase-art.ts). */
+export type ShowcaseSource = CreatorSource | "art";
 
 export type Fail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
@@ -107,7 +110,8 @@ export async function showcaseViewer(db: Db, req: Request): Promise<ShowcaseView
 export type Post = {
   id: string; source: ShowcaseSource; media_id: string; mime: string; rating: ContentRating; medium: Medium; aspect: string | null;
   act: string | null; place: string | null; pov: boolean; from_date: boolean; caption: string | null; status: string; published_at: string;
-  creator: { handle: string; display_name: string }; character: { id: string; name: string }; partner: { id: string; name: string } | null;
+  creator: { handle: string; display_name: string }; /** Who's in it; null for original art, which has a `title` instead. */
+  character: { id: string; name: string } | null; partner: { id: string; name: string } | null; title?: string | null;
   mine: boolean;
   /** Its menu picks can be shot again ("Shoot like this"): it was made in a Studio shoot. */
   remixable: boolean;
@@ -137,7 +141,7 @@ type SourceRow = {
 const FROM_DATE = `${madeInSql("i")} = 'night'`;
 
 /** The item behind a post: one of theirs, ready, a picture or clip (never a voice or a keyframe). */
-async function sourceOf(db: Db, owner: string, source: ShowcaseSource, mediaId: string): Promise<SourceRow | null> {
+async function sourceOf(db: Db, owner: string, source: CreatorSource, mediaId: string): Promise<SourceRow | null> {
   if (source === "pg") {
     return (
       await db.query<SourceRow>(
@@ -171,7 +175,7 @@ export function mediumOf(r: Pick<SourceRow, "kind" | "derived">): Medium {
 }
 
 /** The first of each kind of tag it was made with (removed ones left out), for the filters. */
-async function tagsFor(db: Db, source: ShowcaseSource, mediaId: string): Promise<{ act: string | null; place: string | null; pov: boolean; tags: { kind: string; value: string }[] }> {
+async function tagsFor(db: Db, source: CreatorSource, mediaId: string): Promise<{ act: string | null; place: string | null; pov: boolean; tags: { kind: string; value: string }[] }> {
   const tags =
     source === "pg"
       ? ((await db.query<{ tags: { kind: string; value: string }[] }>(`select tags from studio_pg_pictures where id = $1`, [mediaId])).rows[0]?.tags ?? [])
@@ -200,7 +204,7 @@ export const noOkNeededSql = (alias: string, owner: string): string =>
 export async function publish(
   db: Db,
   owner: string,
-  input: { source: ShowcaseSource; media_id: string; caption?: string | null; show_prompt?: boolean },
+  input: { source: CreatorSource; media_id: string; caption?: string | null; show_prompt?: boolean },
 ): Promise<{ ok: true; post_id: string; status: "live" | "pending"; rating: ContentRating; handle: string } | Fail> {
   const profile = await creatorProfile(db, owner);
   if (!profile) return fail(409, "no_profile", "Pick your creator handle first.");
@@ -249,13 +253,13 @@ export async function publish(
 /** Menu keys a remix may carry: what a Studio's own menus picked, never words, a place of their own, or who with. */
 const NEVER_REMIXED = new Set(["custom", "extra", "dialog", "reference", "partner", "level", "size", "eyes", "own_place", "source", "seconds", "queue_id", "request", "guide", "transcript"]);
 
-export type RemixPicks = { studio: ShowcaseSource; kind: "shoot" | "pair"; choices: Record<string, unknown>; format: string | null };
+export type RemixPicks = { studio: CreatorSource; kind: "shoot" | "pair"; choices: Record<string, unknown>; format: string | null };
 
 /**
  * The menu picks a post was made with, for "Shoot like this" (David's call: menu picks only, never their typed words
  * or their characters): from its Studio shoot (alone or together) or its PG shoot; null for one made on a date.
  */
-async function remixPicks(db: Db, source: ShowcaseSource, shootId: string | null): Promise<RemixPicks | null> {
+async function remixPicks(db: Db, source: CreatorSource, shootId: string | null): Promise<RemixPicks | null> {
   if (!shootId) return null;
   const row = (
     await db.query<{ kind: string; choices: Record<string, unknown> | null }>(
@@ -322,16 +326,18 @@ export type Filters = {
    */
   whose?: Whose; style?: string; gender?: Gender; q?: string;
 };
-export const WHOSE = ["show", "people", "agents"] as const;
+export const WHOSE = ["show", "people", "agents", "art"] as const;
 export type Whose = (typeof WHOSE)[number];
-export const WHOSE_LABEL: Record<Whose, string> = { show: msg("The show's characters"), people: msg("People's characters"), agents: msg("Agents' characters") };
+export const WHOSE_LABEL: Record<Whose, string> = { show: msg("The show's characters"), people: msg("People's characters"), agents: msg("Agents' characters"), art: msg("Original art") };
 export const GENDERS = ["women", "men", "others"] as const;
 export type Gender = (typeof GENDERS)[number];
 export const GENDER_LABEL: Record<Gender, string> = { women: msg("Women"), men: msg("Men"), others: msg("Everyone else") };
 /** SQL on the post's character `c`: whose character it is (the house cast and the Botchelor originals are the show's). */
-const WHOSE_SQL = `(case when c.is_house then 'show' when c.created_via = 'mcp' then case when coalesce(${originalSql("c.owner_id")}, false) then 'show' else 'agents' end else 'people' end)`;
+const WHOSE_SQL = `(case when p.source = 'art' then 'art' when c.is_house then 'show' when c.created_via = 'mcp' then case when coalesce(${originalSql("c.owner_id")}, false) then 'show' else 'agents' end else 'people' end)`;
 /** SQL on `c`: women, men or everyone else, by their pronouns. */
-const GENDER_SQL = `(case when c.pronouns = 'she/her' then 'women' when c.pronouns = 'he/him' then 'men' else 'others' end)`;
+const GENDER_SQL = `(case when p.source = 'art' then ar.gender when c.pronouns = 'she/her' then 'women' when c.pronouns = 'he/him' then 'men' else 'others' end)`;
+/** SQL: the post's art style, its character's or the art's own. */
+const STYLE_SQL = `(case when p.source = 'art' then ar.style else ${artStyleSql("c")} end)`;
 export const PAGE_SIZE = 36;
 
 /** The filters from a URL's query (?creator=&character=&partner=&medium=&act=&place=&pov=1&from=&side=&shape=&page=). */
@@ -382,7 +388,7 @@ function where(v: ShowcaseViewer, f: Filters, opts: { anySide?: boolean } = {}):
   const parts = ["p.status = 'live'", "not p.held", "p.rating = any($1::text[])", "not cp.hidden"];
   // A private character (lib/db.ts) is shown to its owner's own posts' viewer only: never on the public showcase.
   args.push(v.id ?? "");
-  parts.push(`(p.owner_id = $${args.length} or (c.visibility = 'public' and coalesce(cb.visibility, 'public') = 'public'))`);
+  parts.push(`(p.owner_id = $${args.length} or (coalesce(c.visibility, 'public') = 'public' and coalesce(cb.visibility, 'public') = 'public'))`);
   // Each `?` in a part is that part's one value.
   const add = (sql: string, value: unknown) => {
     args.push(value);
@@ -398,23 +404,24 @@ function where(v: ShowcaseViewer, f: Filters, opts: { anySide?: boolean } = {}):
   if (f.place) add("p.place = ?", f.place);
   if (f.pov) parts.push("p.pov");
   if (f.from === "date") parts.push("p.from_date");
-  if (f.from === "studio") parts.push("not p.from_date");
+  if (f.from === "studio") parts.push("not p.from_date and p.source <> 'art'");
   // The side is the post's rating, never where it was made: an SFW twin kept in After Dark is safe for work.
   if (!opts.anySide) parts.push(sideOf(f) === "after_dark" ? "p.rating = 'nsfw'" : "p.rating <> 'nsfw'");
   if (f.shape) add("coalesce(p.aspect, '3:4') = ?", f.shape);
   if (f.following) add("exists (select 1 from creator_follows fo where fo.creator_id = p.owner_id and fo.follower_id = ?)", v.id ?? "");
   if (f.whose) add(`${WHOSE_SQL} = ?`, f.whose);
-  if (f.style) add(`${artStyleSql("c")} = ?`, f.style);
+  if (f.style) add(`${STYLE_SQL} = ?`, f.style);
   if (f.gender) add(`${GENDER_SQL} = ?`, f.gender);
   // Any part of either one's name, as typed (its % and _ taken literally).
-  if (f.q) add("(c.name ilike ? or coalesce(cb.name, '') ilike ?)", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+  if (f.q) add("(coalesce(c.name, ar.title, '') ilike ? or coalesce(cb.name, '') ilike ?)", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
   return { sql: parts.join(" and "), args };
 }
 
 const FROM = `from showcase_posts p
   join creator_profiles cp on cp.user_id = p.owner_id
-  join characters c on c.id = p.character_id
-  left join characters cb on cb.id = p.character_b`;
+  left join characters c on c.id = p.character_id
+  left join characters cb on cb.id = p.character_b
+  left join showcase_art ar on p.source = 'art' and ar.id = p.media_id`;
 
 /**
  * Where a post's file is fetched from: the show's media route (app/api/showcase/[id]/media), or, for a file kept by After
@@ -504,7 +511,7 @@ export async function listShowcase(
                     from (select id, owner_id, character_id, s, at,
                                  row_number() over (partition by owner_id, character_id order by ${best}, id) as cr,
                                  max(s) over (partition by owner_id, character_id) as cs, max(at) over (partition by owner_id, character_id) as cat
-                            from (select p.id, p.owner_id, p.character_id, ${score} as s, p.published_at as at ${FROM} where ${w.sql}) b) c) mix on mix.id = p.id`;
+                            from (select p.id, p.owner_id, coalesce(p.character_id, p.id) as character_id, ${score} as s, p.published_at as at ${FROM} where ${w.sql}) b) c) mix on mix.id = p.id`;
     order = `mix.run, mix.os desc, mix.oat desc nulls last, mix.owner_id, mix.cr`;
   }
   let seen = "";
@@ -513,14 +520,14 @@ export async function listShowcase(
     seen = `left join showcase_views sv on sv.post_id = p.id and sv.viewer_id = $${w.args.length - 1} and sv.seen_at < $${w.args.length}`;
     order = `sv.seen_at asc nulls first, ${order}`;
   }
-  const { rows } = await db.query<Omit<Post, "creator" | "character" | "partner" | "published_at" | "mine" | "mime"> & {
-    handle: string; display_name: string; character_id: string; character_name: string; character_b: string | null; partner_name: string | null; published_at: Date; owner_id: string; mime: string | null;
+  const { rows } = await db.query<Omit<Post, "title" | "creator" | "character" | "partner" | "published_at" | "mine" | "mime"> & {
+    handle: string; display_name: string; character_id: string | null; character_name: string | null; title: string | null; character_b: string | null; partner_name: string | null; published_at: Date; owner_id: string; mime: string | null;
     likes: number; liked: boolean; remixable: boolean; dateable: boolean; poster: boolean; has_audio: boolean | null;
   }>(
     `select p.id, p.source, p.media_id, p.rating, p.medium, p.aspect, p.act, p.place, p.pov, p.from_date, p.caption, p.status, p.published_at, p.owner_id, (p.remix is not null) as remixable, p.has_audio,
-            cp.handle, cp.display_name, p.character_id, c.name as character_name, p.character_b, cb.name as partner_name, (c.is_house or c.open_to_dates) as dateable,
+            cp.handle, cp.display_name, p.character_id, c.name as character_name, ar.title, p.character_b, cb.name as partner_name, (c.is_house or c.open_to_dates) as dateable,
             coalesce((select i.mime from adult_images i where p.source = 'after_dark' and i.id = p.media_id and i.status = 'ready'),
-                     (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id)) as mime,
+                     (select g.mime from studio_pg_pictures g where p.source = 'pg' and g.id = p.media_id), ar.mime) as mime,
             exists (select 1 from adult_images i where p.source = 'after_dark' and i.id = p.media_id
                        and (i.source_image is not null
                             or (i.mime like 'video/%' and exists (select 1 from showcase_thumbs t where t.post_id = p.id and t.size = 'screen')))) as poster,
@@ -537,7 +544,7 @@ export async function listShowcase(
     .map((r) => ({
       id: r.id, source: r.source, media_id: r.media_id, mime: r.mime!, rating: r.rating, medium: r.medium, aspect: r.aspect, act: r.act, place: r.place, pov: r.pov, from_date: r.from_date,
       caption: r.caption, status: r.status, published_at: new Date(r.published_at).toISOString(),
-      creator: { handle: r.handle, display_name: r.display_name }, character: { id: r.character_id, name: r.character_name },
+      creator: { handle: r.handle, display_name: r.display_name }, character: r.character_id ? { id: r.character_id, name: r.character_name ?? "" } : null, title: r.title,
       partner: r.character_b ? { id: r.character_b, name: r.partner_name ?? "" } : null, mine: Boolean(v.id && r.owner_id === v.id),
       likes: r.likes, liked: r.liked, remixable: r.remixable, dateable: r.dateable, poster: r.poster, silent: r.has_audio === false,
       media: mediaHref({ id: r.id, source: r.source, rating: r.rating }),
@@ -597,7 +604,7 @@ export async function showcaseFacets(db: Db, v: ShowcaseViewer, f: Filters = {})
   const wc = where(v, without("character"));
   const characters = (
     await db.query<{ id: string; name: string; n: number }>(
-      `select x.id, x.name, count(*)::int as n from (select c.id, c.name ${FROM} where ${wc.sql} union all select cb.id, cb.name ${FROM} where ${wc.sql} and cb.id is not null) x group by 1, 2 order by 3 desc limit 24`,
+      `select x.id, x.name, count(*)::int as n from (select c.id, c.name ${FROM} where ${wc.sql} and c.id is not null union all select cb.id, cb.name ${FROM} where ${wc.sql} and cb.id is not null) x group by 1, 2 order by 3 desc limit 24`,
       wc.args,
     )
   ).rows.map((r) => [r.id, r.name, r.n] as [string, string, number]);
@@ -624,9 +631,9 @@ export async function showcaseFacets(db: Db, v: ShowcaseViewer, f: Filters = {})
     character: characters,
     shape: await count("coalesce(p.aspect, '3:4')", without("shape")),
     whose: await count(WHOSE_SQL, without("whose")),
-    style: await count(artStyleSql("c"), without("style")),
+    style: await count(STYLE_SQL, without("style")),
     gender: await count(GENDER_SQL, without("gender")),
-    from: await count("case when p.from_date then 'date' else 'studio' end", without("from")),
+    from: await count("case when p.source = 'art' then null when p.from_date then 'date' else 'studio' end", without("from")),
     pov,
     sides: { pg: sides.safe, after_dark: sides.nsfw },
   };

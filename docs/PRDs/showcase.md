@@ -81,6 +81,7 @@ Every filter is a link, so a filtered view can be shared, and the PG side can be
 | 13 | Dressed pictures off After Dark's side: the PG check on every After Dark post not asked to be nude, hourly | #973, live |
 | 14 | Small tiles (WebP copies), mixed reels, stricter SFW twins, public/ out of server traces | #975 |
 | 15 | The show's own portraits for agent-made characters with none, and the house cast's living portraits | this PR |
+| 16 | Original art (David, 2026-12-07): the show's own pictures of no character, titled, under @botchelor, with their own choice in the "whose" filter; 25 a day (lib/showcase-art.ts) | 2026-12-07 |
 
 ## Open, for David or counsel
 

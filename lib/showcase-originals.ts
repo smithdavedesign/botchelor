@@ -40,7 +40,7 @@ function fromDataUrl(url: string): { bytes: Buffer; mime: string } | null {
 }
 
 /** The show's creator page, there before its first post. */
-async function ensureShowCreator(db: Db): Promise<void> {
+export async function ensureShowCreator(db: Db): Promise<void> {
   await db.query(`insert into creator_profiles (user_id, handle, display_name, bio) values ($1, $2, $3, $4) on conflict (user_id) do nothing`, [
     SHOW_CREATOR.user_id,
     SHOW_CREATOR.handle,

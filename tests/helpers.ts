@@ -81,6 +81,7 @@ type Table =
   | "characters"
   | "media_teasers"
   | "showcase_thumbs"
+  | "showcase_art"
   | "show_portrait_tries"
   | "showcase_retwins"
   | "episodes"
@@ -354,6 +355,7 @@ export async function startTestDb() {
         // People following a character (lib/character-follows.ts): the house cast outlives a reset, so its followers would.
         "character_follows",
         "showcase_thumbs",
+        "showcase_art",
         "show_portrait_tries",
         "showcase_retwins",
         "showcase_posts",

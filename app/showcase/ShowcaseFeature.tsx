@@ -89,9 +89,11 @@ export default function ShowcaseFeature({ reel }: { reel: FeatureReel }) {
           <Link className="button" href={reel.reelsHref} data-track="showcase-feature-watch">
             <Icon name="play" /> Watch full screen
           </Link>
-          <Link className="showcase-feature-second" href={reel.character.href} data-track="showcase-feature-character">
-            Meet {reel.character.name.split(/\s+/)[0]}
-          </Link>
+          {reel.character && (
+            <Link className="showcase-feature-second" href={reel.character.href} data-track="showcase-feature-character">
+              Meet {reel.character.name.split(/\s+/)[0]}
+            </Link>
+          )}
         </p>
         {reel.also.length > 0 && (
           <div className="showcase-feature-also">

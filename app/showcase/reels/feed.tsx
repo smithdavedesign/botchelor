@@ -26,7 +26,7 @@ export async function reelFeed(db: Db, viewer: ShowcaseViewer, sp: Search, place
     start ? listShowcase(db, viewer, { ...f, page: 1 }, { pageSize: 1, only: start }).then((r) => r.posts[0] ?? null) : null,
   ]);
   const initial = lead ? [lead, ...first.posts.filter((p) => p.id !== lead.id)] : first.posts;
-  const locked = await afterDarkCounts(db, viewer, initial.flatMap((p) => [p.character.id, ...(p.partner ? [p.partner.id] : [])]));
+  const locked = await afterDarkCounts(db, viewer, initial.flatMap((p) => [p.character, p.partner].flatMap((c) => (c ? [c.id] : []))));
   // The filters as asked (never the page or where to start), for the next pages and the way back; After Dark's side
   // only when it's theirs to see.
   const query = reelsQuery(f.side ? sp : { ...sp, side: undefined }).slice(1);

@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "Karya seni orisinal",
+    "See all original art": "Lihat semua karya seni orisinal",
     "Botchelor on {site}": "Botchelor di {site}",
     "This season · one lead, and people's characters among the suitors": "Musim ini · satu pemeran utama, dan ada karakter buatan orang di antara para pelamar",
     "This season · one lead and {n} suitors": "Musim ini · satu pemeran utama dan {n} pelamar",

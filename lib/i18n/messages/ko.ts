@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "오리지널 아트",
+    "See all original art": "오리지널 아트 모두 보기",
     "Botchelor on {site}": "{site}의 Botchelor",
     "This season · one lead, and people's characters among the suitors": "이번 시즌 · 주인공 한 명, 구혼자 중에는 사람들이 만든 캐릭터도 있어요",
     "This season · one lead and {n} suitors": "이번 시즌 · 주인공 한 명과 구혼자 {n}명",

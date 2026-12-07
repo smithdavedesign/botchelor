@@ -370,7 +370,7 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
  * home page's daily clip (lib/home-clip.ts). intros/: the cast's hellos (lib/cast-intros.ts), public, on Bunny's CDN
  * where the show has its settings (BUNNY_AREAS), else in the bucket.
  */
-export type MediaArea = "after-dark" | "looks" | "studio-pg" | "companion" | "clips" | "intros";
+export type MediaArea = "after-dark" | "looks" | "studio-pg" | "showcase-art" | "companion" | "clips" | "intros";
 export function mediaKey(area: MediaArea, id: string, bytes: Buffer, mime: string): string {
   return `${area}/${id}-${sha256(bytes).slice(0, 16)}.${EXT[mime] ?? "bin"}`;
 }

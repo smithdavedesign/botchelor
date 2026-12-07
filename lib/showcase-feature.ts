@@ -5,7 +5,7 @@
  */
 import type { Db } from "./db";
 import { listShowcase, type Filters, type Post, type ShowcaseViewer } from "./showcase";
-import { SHOW_HANDLE } from "./showcase-labels";
+import { postName, SHOW_HANDLE } from "./showcase-labels";
 import { showcasePaths } from "./showcase-paths";
 
 export type FeatureReel = {
@@ -18,7 +18,7 @@ export type FeatureReel = {
   aspect: string;
   names: string;
   /** Its character's page (lib/showcase-paths.ts), and the name to meet. */
-  character: { name: string; href: string };
+  character: { name: string; href: string } | null;
   /** Its creator's handle and page, when it isn't the show's own. */
   by: { handle: string; href: string } | null;
   likes: number;
@@ -52,7 +52,7 @@ export function pickFeature(posts: readonly Post[]): Post | null {
 
 const srcOf = (p: Post) => p.media ?? `/api/showcase/${p.id}/media`;
 const tileOf = (src: string) => `${src}${src.includes("?") ? "&" : "?"}size=tile`;
-const namesOf = (p: Post) => (p.partner ? `${p.character.name} × ${p.partner.name}` : p.character.name);
+const namesOf = (p: Post) => postName(p);
 const reelsAt = (id: string) => `${showcasePaths("show").reels}?start=${encodeURIComponent(id)}&sort=trending&medium=video`;
 
 /** A picked post as the feature shows it, and the rest of its page for "Also showing" (pure). */
@@ -65,7 +65,7 @@ export function featureReel(p: Post, rest: readonly Post[] = []): FeatureReel {
     poster: p.poster ? tileOf(src) : null,
     aspect: p.aspect && /^\d+:\d+$/.test(p.aspect) ? p.aspect : "3:4",
     names: namesOf(p),
-    character: { name: p.character.name, href: paths.character(p.character.id) },
+    character: p.character && { name: p.character.name, href: paths.character(p.character.id) },
     by: p.creator.handle !== SHOW_HANDLE ? { handle: p.creator.handle, href: paths.creator(p.creator.handle) } : null,
     likes: p.likes,
     reelsHref: reelsAt(p.id),

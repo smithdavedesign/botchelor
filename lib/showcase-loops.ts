@@ -56,7 +56,7 @@ export async function loopTargets(db: Db, owner: string, baseUrl: string, opts: 
   const posts = (
     await db.query<{ id: string; character_id: string; character_b: string | null; aspect: string | null }>(
       `select p.id, p.character_id, p.character_b, p.aspect from showcase_posts p
-        where p.owner_id = $1 and p.status = 'live' and not p.held and p.rating = 'pg' and p.medium = 'picture'
+        where p.owner_id = $1 and p.status = 'live' and not p.held and p.rating = 'pg' and p.medium = 'picture' and p.source <> 'art'
           and not exists (select 1 from showcase_loops l where l.source = 'post' and l.source_id = p.id)
         order by p.published_at desc nulls last`,
       [owner],

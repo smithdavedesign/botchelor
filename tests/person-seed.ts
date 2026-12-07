@@ -202,6 +202,8 @@ export async function seedPersonRows(
   overrides: Record<string, Record<string, unknown>> = {},
 ): Promise<SeededRow[]> {
   const seeded: SeededRow[] = [];
+  // A showcase post has a character unless it's the show's original art (lib/showcase-art.ts): a check across two columns.
+  const needs: Record<string, Record<string, unknown>> = { showcase_posts: { character_id: world.characters[0] } };
   const parents = new Map<string, Record<string, unknown>>();
   const parentOf = (e: PersonColumn): string | undefined => (e.delete.does === "rows" ? e.delete.via : undefined);
   // Parents first: a table hung off another cascaded table (user_connection_jobs off user_connections) waits for it.
@@ -216,7 +218,7 @@ export async function seedPersonRows(
   await withoutForeignKeys(db, async () => {
     for (const e of ordered) {
       const nth = seeded.filter((r) => r.table === e.table).length;
-      const values = rowFor(catalog, e, personId, world, { parents, via: parentOf(e), personColumns, nth, overrides: overrides[`${e.table}.${e.column}`] ?? overrides[e.table] });
+      const values = rowFor(catalog, e, personId, world, { parents, via: parentOf(e), personColumns, nth, overrides: { ...needs[e.table], ...(overrides[`${e.table}.${e.column}`] ?? overrides[e.table]) } });
       try {
         await insertRow(db, catalog, e.table, values);
       } catch (err) {

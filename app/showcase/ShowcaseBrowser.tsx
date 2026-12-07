@@ -52,7 +52,7 @@ export default async function ShowcaseBrowser({
   // one statement for every character on the page, the public record only).
   const load = async () => {
     const [list, counts] = await Promise.all([listShowcase(db, viewer, f), showcaseFacets(db, viewer, { ...f, page: undefined })]);
-    const ids = [...new Set(list.posts.map((p) => p.character.id))];
+    const ids = [...new Set(list.posts.flatMap((p) => (p.character ? [p.character.id] : [])))];
     const lines: Record<string, string> = {};
     if (ids.length && characterCreditsOn()) {
       const all = await characterCredits(db, ids).catch(() => new Map());
