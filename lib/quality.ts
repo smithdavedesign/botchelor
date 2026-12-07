@@ -379,6 +379,32 @@ export function misgendersThey(text: string, self: string, them: string, before:
   return m[0];
 }
 
+/** The words that gender someone in a private thought (#2723). "her"/"his" count here: a thought is about the partner. */
+const THOUGHT_MASCULINE = /\b(?:he|him|his|himself)\b/i;
+const THOUGHT_FEMININE = /\b(?:she|her|hers|herself)\b/i;
+/** A sentence's first word, kept as a name only when it's the subject of a plain verb ("Arthur would…", "Arthur's…"). */
+const OPENING_WORD = /(^|[.!?…]\s+)(?!\p{L}+(?:['’]s\b|\s+(?:is|was|has|had|does|did|would|will|could|should|says|said|told)\b))\p{L}+/gu;
+
+/**
+ * A private thought (lib/inner-life.ts) that genders the partner against their pronouns (#2723, the 2026-12-07-0610 run:
+ * "he hasn't asked me anything" about Gus, they/them). `before` is the scene it's thought in (this line and the two before):
+ * when the thought or the scene mentions anyone else (a name, "my brother"), the pronoun may be theirs, so it's left alone.
+ * The word as written, or null.
+ */
+export function thoughtMisgenders(thought: string, self: string, them: { name: string; pronouns?: string | null }, before: readonly string[] = []): string | null {
+  const pron = (them.pronouns ?? "").trim().toLowerCase();
+  if (!/^(?:she|he|they|xe|ze|zie|ey|fae)\b/.test(pron)) return null;
+  const spoken = (t: string) => t.replace(/"[^"]*"|“[^”]*”/g, " ");
+  const said = spoken(thought);
+  const m = (/\bhe\b/.test(pron) ? null : THOUGHT_MASCULINE.exec(said)) ?? (/\bshe\b/.test(pron) ? null : THOUGHT_FEMININE.exec(said));
+  if (!m) return null;
+  // The two of them, and a pronoun that opens a sentence ("She's nervous."), aren't anyone else's name.
+  const names = [...them.name.split(/\s+/), ...self.split(/\s+/), "he", "him", "his", "she", "her", "hers", "they", "their"];
+  // otherNamesIn reads most capitals that open a sentence as a name ("Lovely voice, but he…"), which would miss nearly every thought.
+  if ([said, ...before.map(spoken)].some((t) => SOMEONE_ELSE.test(t) || otherNamesIn(t.replace(OPENING_WORD, "$1so"), names))) return null;
+  return m[0];
+}
+
 /** A romantic ask to meet again: out of place on a date that closes as friends (2.8.0). */
 const ASKS_FOR_A_DATE = /\b(?:second date|another date|a real date|date (?:you |me )?again|go out again|go out with me|when can i see you|kiss (?:you|me))\b/i;
 /** Any plan to meet again: out of place on a date that ends badly (2.8.0). */

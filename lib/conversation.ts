@@ -36,7 +36,7 @@ import { DEFAULT_FORMAT, format, formatNote, type FormatContext, type FormatId }
 import { ModelError, type ChatMessage, type Model } from "./model";
 import { isLogistics, remembered, sharedHistory } from "./memory";
 import { currentTell } from "./personality";
-import { lineIssues } from "./quality";
+import { lineIssues, thoughtMisgenders } from "./quality";
 import { actName, actForTurn, agenda, CONVERSATION_TURNS, DATE_ACTS, TURN_DIALOGUE_MAX, type ProducerId } from "./rules";
 import { checkShowText, type RejectReason } from "./safety";
 import { factsForAct } from "./extras";
@@ -981,6 +981,10 @@ export async function simulateConversation(
       delete turn.inner.brought_up;
       // A thought it already had tonight (lib/inner-life.ts repeatsThought) is dropped: the line stands, the echo doesn't.
       if (turn.inner.thought && repeatsThought(turn.inner.thought, transcript.filter((t) => t.side === side).map((t) => t.inner?.thought))) delete turn.inner.thought;
+      // #2723: so is one that genders the partner against their pronouns. English only (a Spanish "he" is "I have"), and not
+      // at a shared table, where it can be about the other couple.
+      const [me, them] = side === "a" ? characters : [characters[1], characters[0]];
+      if (turn.inner.thought && !line.english && !me.table && thoughtMisgenders(turn.inner.thought, me.name, them, [...transcript.slice(-2).map((t) => t.dialogue), turn.dialogue])) delete turn.inner.thought;
     }
     // A walk-out, where it was offered (a disaster's closing stretch, that side): the date ends on this line.
     if (line.walkOut && opts.walkOut === side && shape.closing && outcome.ending === "disaster") {
