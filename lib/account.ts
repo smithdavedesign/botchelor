@@ -823,7 +823,7 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
  */
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
-  const [threads, messages, facts, recaps] = await Promise.all([
+  const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
     db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null }>(
       `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.paused_at, t.scene, t.roleplay, t.summary
          from companion_threads t join characters c on c.id = t.character_id
@@ -849,6 +849,14 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
         where t.user_id = $1 order by r.ended_at, r.id`,
       [userId],
     ),
+    db.query<{ thread_id: string; text: string; created_at: Date | string }>(
+      `select s.thread_id, s.text, s.created_at from companion_self_facts s join companion_threads t on t.id = s.thread_id where t.user_id = $1 order by s.created_at, s.id`,
+      [userId],
+    ),
+    db.query<{ thread_id: string; text: string; due_on: Date | string | null; status: string; created_at: Date | string }>(
+      `select l.thread_id, l.text, l.due_on, l.status, l.created_at from companion_loops l join companion_threads t on t.id = l.thread_id where t.user_id = $1 order by l.created_at, l.id`,
+      [userId],
+    ),
   ]);
   return threads.rows.map((t) => {
     const mine = messages.rows.filter((m) => m.thread_id === t.id);
@@ -867,6 +875,11 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       roleplay: t.roleplay ?? null,
       notes: t.summary,
       // What the character kept of each sitting (lib/companion-recaps.ts).
+      // What it told them about itself, and what it was following up on (lib/companion-ledger.ts).
+      told_you_about_itself: selfSaid.rows.filter((r) => r.thread_id === t.id).map((r) => ({ text: r.text, at: iso(r.created_at) })),
+      follow_ups: loops.rows
+        .filter((r) => r.thread_id === t.id)
+        .map((r) => ({ text: r.text, due: r.due_on ? iso(r.due_on).slice(0, 10) : null, status: r.status, at: iso(r.created_at) })),
       sittings: recaps.rows.filter((r) => r.thread_id === t.id).map((r) => ({ from: iso(r.started_at), to: iso(r.ended_at), notes: r.text })),
       messages: mine
         .filter((m) => !marker(m))

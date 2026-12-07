@@ -1380,7 +1380,11 @@ const catalog: Catalog = {
     "New on the show since you were here": "지난 방문 이후 쇼의 새 소식",
     "Start with the cast": "출연진부터 시작하세요",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name}은(는) 이미 쇼에 있어요. 다른 이름이나 비어 있는 이 이름 중 하나를 고르세요:",
-    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요."
+    "{name} is already on the show. Pick another name.": "{name}은(는) 이미 쇼에 있어요. 다른 이름을 고르세요.",
+    "What {name} means to ask you about": "{name}이(가) 당신에게 물어보려는 것",
+    "What {name} has told you about themself": "{name}이(가) 자신에 대해 말해 준 것",
+    "Forget": "잊기",
+    "{name}'s notes on your conversations": "당신과의 대화에 대한 {name}의 메모"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",

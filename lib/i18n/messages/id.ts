@@ -1380,7 +1380,11 @@ const catalog: Catalog = {
     "New on the show since you were here": "Yang baru di acara sejak kunjunganmu",
     "Start with the cast": "Mulai dari para pemeran",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} sudah ada di acara. Pilih nama lain, atau salah satu nama bebas ini:",
-    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain."
+    "{name} is already on the show. Pick another name.": "{name} sudah ada di acara. Pilih nama lain.",
+    "What {name} means to ask you about": "Hal yang ingin {name} tanyakan padamu",
+    "What {name} has told you about themself": "Hal yang {name} ceritakan tentang dirinya",
+    "Forget": "Lupakan",
+    "{name}'s notes on your conversations": "Catatan {name} tentang percakapan kalian"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

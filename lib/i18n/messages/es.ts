@@ -1380,7 +1380,11 @@ const catalog: Catalog = {
     "New on the show since you were here": "Novedades del programa desde tu última visita",
     "Start with the cast": "Empieza por el elenco",
     "{name} is already on the show. Pick another name, or one of these free ones:": "{name} ya está en el programa. Elige otro nombre o uno de estos libres:",
-    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre."
+    "{name} is already on the show. Pick another name.": "{name} ya está en el programa. Elige otro nombre.",
+    "What {name} means to ask you about": "Lo que {name} quiere preguntarte",
+    "What {name} has told you about themself": "Lo que {name} te ha contado de sí",
+    "Forget": "Olvidar",
+    "{name}'s notes on your conversations": "Las notas de {name} sobre vuestras conversaciones"
   },
   "server": {
     "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
