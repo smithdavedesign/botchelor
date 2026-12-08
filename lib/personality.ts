@@ -55,13 +55,24 @@ export function plainVerb(phrase: string): string {
   return `${lead}${word[0] === word[0].toUpperCase() ? base[0].toUpperCase() + base.slice(1) : base}${rest}`;
 }
 
+/** A they/them character's own "their" in a tell (#2723: "you count bars under their breath"): set phrases about oneself only. */
+const OWN_THEIRS: readonly [RegExp, string][] = [
+  [/\b(under|hold|holds|holding|catch|catches|catching) their breath\b/gi, "$1 your breath"],
+  [/\b(clear|clears|clearing) their throat\b/gi, "$1 your throat"],
+  [/\b(bite|bites|biting) their (lips?|tongue|nails)\b/gi, "$1 your $2"],
+  [/\bto (?:themselves|themself)\b/gi, "to yourself"],
+  [/\btheir own\b/gi, "your own"],
+];
+
 /**
  * Creators often write a tell about their character in the third person ("lower his voice"). Spoken to the
  * character itself, its OWN pronouns become "you"/"your" ("lower your voice"). Only that character's own
- * gendered pronouns are touched: "they/their" might mean the other person, so it's left as written.
+ * gendered pronouns are touched: "they/their" might mean the other person, so it's left as written, but for the set
+ * phrases that can only be about the one doing them (OWN_THEIRS).
  */
 export function ownPronounsToYou(text: string, pronouns: string | null): string {
   const p = (pronouns ?? "").toLowerCase();
+  if (p.startsWith("they")) return OWN_THEIRS.reduce((t, [re, to]) => t.replace(re, to), text);
   const map: Record<string, string> = p.startsWith("he")
     ? { his: "your", him: "you", himself: "yourself", "he's": "you're", he: "you" }
     : p.startsWith("she")
