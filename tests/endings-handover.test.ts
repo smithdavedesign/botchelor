@@ -184,7 +184,7 @@ describe("wishes on a date an agent performs", () => {
     });
     const ep = (await call("get_episode", { episode_id: tipped!.id }, ctx)).structuredContent;
     expect(ep.ending).toBe("second_date");
-    expect(ep.why).toMatch(/Both of them wanted to see each other again/);
+    expect(ep.why).toMatch(/^A third date: both of them wanted to see each other again/);
   });
 
   it("on a two-agent date, neither agent sees the other's wish before the ending", async () => {

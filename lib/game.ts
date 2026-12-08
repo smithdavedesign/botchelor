@@ -2,8 +2,8 @@ import { tippedSql } from "./tipped";
 import type { WritingStyle } from "./narration";
 import { pgFlags, pgPublic, type PgField } from "./pg-public";
 import { endingWhy } from "./why";
-import { wishLine, type StoredWishes } from "./wishes";
-import { choiceLine } from "./choices";
+import type { StoredWishes } from "./wishes";
+import { tipLine } from "./choices";
 import { innerForViewer, type SeeAgain, type StoredInner } from "./inner-life";
 import type { CharacterSheet, DateHistory, EngineVersion, SideOutcome, SoulSignals, VariableArc } from "./engine";
 import { approvedPortraitSelect, portraitPathSql } from "./portrait-sql";
@@ -516,10 +516,10 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
     json.drama_answer = ep.drama_answer;
     if (ep.best_line) json.best_line = ep.best_line;
     if (ep.box_score) json.box_score = ep.box_score;
-    const why = endingWhy(ep.ending, ep.box_score, ep.sides, ep.setup?.strategy, ep.setup?.engine_version, [a.name, b.name], number);
     // When the two sides' wishes tipped the ending, the numbers alone don't explain it: say so (never which way a lone wish went).
     // Under engine v5 the two answers are said as they were (lib/choices.ts), when they moved it.
-    const tipped = ep.wishes?.choices ? choiceLine(ep.wishes.choices, ep.wishes.engine, ep.ending, [a.name, b.name]) : wishLine(ep.wishes, ep.ending);
+    const tipped = tipLine(ep.wishes, ep.ending, [a.name, b.name]);
+    const why = endingWhy(ep.ending, ep.box_score, ep.sides, ep.setup?.strategy, ep.setup?.engine_version, [a.name, b.name], number, tipped) ?? tipped;
     // #469: on a date between a viewer's own two characters, which cue tripped which dealbreaker (the debrief the
     // engine keeps for exactly this); never shown when another owner's character is on the date.
     const cues = opts.dealbreakers && ep.sides
@@ -529,7 +529,7 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
             : [],
         )
       : [];
-    if (why || tipped || cues.length) json.why = [why, tipped, ...cues].filter(Boolean).join(" ");
+    if (why || cues.length) json.why = [why, ...cues].filter(Boolean).join(" ");
     // Run 2 asked why attraction reset on a second date while chemistry carried over: it's by design, so say so.
     if (ep.box_score && ep.setup?.followup_of) {
       json.box_score_note = "Chemistry and trust carry over from their last date; attraction and awkwardness start fresh each date.";

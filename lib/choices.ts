@@ -31,7 +31,7 @@ import { claimsSoFar, feelingSoFar, FEELING_LEAN, type Choice, type LineInner, t
 import type { ChatMessage, Model } from "./model";
 import { ENDINGS, WISH_LIFT_NEAR, WISH_NO_AT, WISH_YES_AT, type Ending } from "./rules";
 import { checkShowText } from "./safety";
-import type { Wish } from "./wishes";
+import { wishLine, type StoredWishes, type Wish } from "./wishes";
 
 /** The engine version from which the two sides' own answers decide the ending (with the engine as the guardrail). */
 export const CHOICE_ENGINE_VERSION = 5;
@@ -183,6 +183,13 @@ export function choiceLine(choices: { a: SeeAgain | null; b: SeeAgain | null } |
   const better = ENDINGS.indexOf(ending) < ENDINGS.indexOf(engine);
   return `Asked privately whether they'd see each other again, ${first(names[0])} said ${choices.a} and ${first(names[1])} said ${choices.b}, and that moved it one step ${better ? "better" : "worse"} than the numbers alone.`;
 }
+
+/**
+ * What the two sides did to a date's ending, in a line, when they moved it off the engine's: under engine v5 their two
+ * answers as they were (choiceLine), else their wishes (never which way a lone one went). The ending's why opens with it.
+ */
+export const tipLine = (wishes: StoredWishes | null | undefined, ending: Ending, names: readonly [string, string]): string | null =>
+  wishes?.choices ? choiceLine(wishes.choices, wishes.engine, ending, names) : wishLine(wishes, ending);
 
 /* ---------------------------------- enable switch (for tests) ---------------------------------- */
 

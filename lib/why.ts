@@ -6,7 +6,7 @@
  * which side wanted more, or whose dealbreaker it was).
  */
 import { CURRENT_ENGINE_VERSION, dealbreakerPenalty, endingScore, marks, NEUTRAL_START, type SideOutcome } from "./engine";
-import { weakest, weakSpotLine } from "./heading";
+import { costly, weakest, weakSpotLine } from "./heading";
 import { DATE_VARIABLES, endingLabel, STRATEGY_LABELS, type DateVariable, type Ending, type Strategy } from "./rules";
 
 type Box = Partial<Record<DateVariable, { final: number }>>;
@@ -22,6 +22,7 @@ const LEANS_ON: Record<Strategy, DateVariable> = {
 const GOOD: DateVariable[] = ["chemistry", "attraction", "trust"];
 const at = (box: Box, v: DateVariable) => Math.round(box[v]?.final ?? 50);
 const say = (box: Box, v: DateVariable) => `${v} ${at(box, v)}`;
+const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const signed = (n: number, digits = 1) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(digits)}`;
@@ -41,6 +42,14 @@ export function scoreDigits(rel: number, marks: readonly number[]): number {
   return [1, 2, 3].find(clear) ?? 3;
 }
 
+/** A date's score against the marks, only where it can be reproduced exactly (see endingNumbers). */
+function score(box: Box | null | undefined, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined) {
+  if (!box || !sides || !strategy || (version ?? 1) < 2 || !DATE_VARIABLES.every((v) => box[v])) return null;
+  const dealbreakers = sides.filter((s) => s.dealbreaker_hit).length;
+  const finals = Object.fromEntries(DATE_VARIABLES.map((v) => [v, box[v]!.final])) as Record<DateVariable, number>;
+  return { ...endingScore(strategy, finals, dealbreakers, version ?? 1), dealbreakers };
+}
+
 /**
  * The arithmetic behind the ending (run 5: "chemistry 62 was a disaster and 68 was friends?"): how the date's strategy
  * weighs the four numbers, what the date came to against an ordinary one, and the marks for friends and a second date.
@@ -48,10 +57,9 @@ export function scoreDigits(rel: number, marks: readonly number[]): number {
  * `dateNumber` (lib/rules dateNumberOf): on a couple's third date the happy mark is "a fourth date".
  */
 export function endingNumbers(box: Box | null | undefined, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined, dateNumber?: number | null): string | null {
-  if (!box || !sides || !strategy || (version ?? 1) < 2 || !DATE_VARIABLES.every((v) => box[v])) return null;
-  const dealbreakers = sides.filter((s) => s.dealbreaker_hit).length;
-  const finals = Object.fromEntries(DATE_VARIABLES.map((v) => [v, box[v]!.final])) as Record<DateVariable, number>;
-  const s = endingScore(strategy, finals, dealbreakers, version ?? 1);
+  const s = score(box, sides, strategy, version);
+  if (!s || !strategy) return null;
+  const dealbreakers = s.dealbreakers;
   const w = s.weights;
   const digits = scoreDigits(s.rel, [s.friendsAt, s.secondDateAt]);
   const second = endingLabel("second_date", dateNumber).toLowerCase();
@@ -91,6 +99,14 @@ export function endingMarksShort(version: number = CURRENT_ENGINE_VERSION): stri
   return `friends ${mark(m.friendsAt)}, second date ${mark(m.secondDateAt)}`;
 }
 
+/** #2733: a date no one number sank: how far short of the friends mark it came, where that can be worked out exactly. */
+function fellShort(box: Box, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined): string {
+  const s = score(box, sides, strategy, version);
+  if (!s || s.rel >= s.friendsAt) return "nothing landed hard enough";
+  const digits = scoreDigits(s.rel, [s.friendsAt, s.secondDateAt]);
+  return `it fell short overall, ${signed(s.rel, digits)} where friends needs ${signed(s.friendsAt, digits)}`;
+}
+
 export function endingWhy(
   ending: Ending,
   box: Box | null | undefined,
@@ -101,6 +117,8 @@ export function endingWhy(
   names?: readonly [string, string],
   /** Which date it was for the couple (lib/rules dateNumberOf): a happy ending on their third reads "A fourth date: …". */
   dateNumber?: number | null,
+  /** lib/choices.ts tipLine: what the two sides' answers did to the ending, when they moved it. The why then opens with it. */
+  tip?: string | null,
 ): string | null {
   if (!box || !GOOD.some((v) => box[v])) return null;
   const goods = [...GOOD].sort((x, y) => at(box, y) - at(box, x));
@@ -118,8 +136,19 @@ export function endingWhy(
   const leanNote = (v: DateVariable | null) =>
     strategy && leans && leans !== "awkwardness" && v === leans ? ` (a date played for ${STRATEGY_LABELS[strategy].toLowerCase()} counts ${leans} most)` : "";
 
+  // #2733 (the 2026-12-08-0610 run: "'A second date: chemistry carried it' then '+14.8, short of +16' reads as a
+  // contradiction"): when the two answers moved the ending, they decided it, so the why leads with them.
+  const opens = tip ? `${endingLabel(ending, dateNumber)}: ${tip.charAt(0).toLowerCase()}${tip.slice(1)}` : null;
+
   let line: string;
-  if (ending === "second_date") {
+  if (opens && / step worse /.test(tip!)) {
+    // The numbers alone would have ended it better, so none of them is why.
+    line = opens;
+  } else if (opens && ending === "second_date") {
+    line = `${opens} ${cap(say(box, best))} and ${say(box, goods[1])} helped${wantMet ? ", and someone's want was met" : ""}.`;
+  } else if (opens && ending === "friends") {
+    line = `${opens} It was warm enough (${say(box, best)}), but ${say(box, worst)} never got there${dealbreaker ? `, and ${dealbreakerWords}` : ""}.`;
+  } else if (ending === "second_date") {
     line = `${endingLabel(ending, dateNumber)}: ${say(box, best)} and ${say(box, goods[1])} carried it${leanNote(best)}${wantMet ? ", and someone's want was met" : ""}${awkward >= 55 ? `, awkwardness (${awkward}) and all` : ""}.`;
   } else if (ending === "friends") {
     line = `Just friends: warm enough (${say(box, best)}), but ${say(box, worst)} never got there${leanNote(worst)}${dealbreaker ? `, and ${dealbreakerWords}` : ""}.`;
@@ -128,8 +157,11 @@ export function endingWhy(
     // that cost the date most as its strategy weighs them (lib/heading.ts weakest, which numbers_hint names too), so the
     // reasons lead with it, and when a lower raw number is beside it, the why says which counted for more.
     const w = weakest(box, strategy, version);
-    const spot = w && w.pull < 0 ? w.v : null;
-    const under = goods.filter((v) => at(box, v) < 50).reverse();
+    const spot = w && costly(w) ? w.v : null;
+    // #2733 ("awkwardness 41 (ordinary 40) outweighed chemistry 66" explains no disaster): when no number cost it much, none
+    // of them outweighed anything: it fell short overall.
+    const noneCost = Boolean(w) && !spot;
+    const under = noneCost ? [] : goods.filter((v) => at(box, v) < 50).reverse();
     const lowest = under[0] ?? null;
     const lows = (spot && under.includes(spot) ? [spot, ...under.filter((v) => v !== spot)] : under).slice(0, 2);
     const lowWords = lows.length ? [`${lows.map((v) => say(box, v)).join(" and ")} finished low${leanNote(lows[0])}`] : [];
@@ -140,9 +172,11 @@ export function endingWhy(
     // number that cost it most, in plain words (lib/heading.ts weighs them as the ending does).
     // #2704: with no number below where an ordinary date starts, none was a weak spot: the date just didn't rise far enough,
     // and the lowest of the three good numbers is the one that never got there.
-    const weak = weakSpotLine(box, strategy, version) ?? `No number finished worse than an ordinary date starts; ${say(box, lowest ?? worst)} just never got high enough.`;
+    const weak =
+      weakSpotLine(box, strategy, version) ??
+      `${w && w.pull < 0 ? "No number cost it much on its own" : "No number finished worse than an ordinary date starts"}; ${say(box, lowest ?? worst)} just never got high enough.`;
     const weighs = spot && lowest && lowest !== spot ? ` As this date weighs the four, it cost more than ${say(box, lowest)} did.` : "";
-    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `nothing landed hard enough (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
+    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `${noneCost ? fellShort(box, sides, strategy, version) : "nothing landed hard enough"} (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
   }
   const numbers = endingNumbers(box, sides, strategy, version, dateNumber);
   return `${line} Endings read where the numbers finished, not how far they moved.${numbers ? ` ${numbers}` : ""}`;
