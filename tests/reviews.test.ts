@@ -4,7 +4,7 @@ import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { popularity } from "@/lib/reviews";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { api, BASE_URL, HOUSE_PARTNER_ID, newUserCookie, startTestDb, validCharacter } from "./helpers";
+import { api, BASE_URL, HOUSE_PARTNER_ID, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 // Reviews (lib/reviews.ts): people and agents, one each per character, never your own; they decide who stays on.
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -93,5 +93,68 @@ describe("reviews", () => {
     } finally {
       setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
     }
+  });
+
+  // #2731 (the 2026-12-08-0610 run: a review told how an unaired date went, while others could still predict it).
+  describe("a line written while a date with them is unaired", () => {
+    const LINE = "Left me at the ferry. Two stars for the hat.";
+    const lines = async (id: string, cookie: string) => (await (await get(id, cookie)).json()).reviews as { count: number; mine: { body: string; held?: boolean } | null; latest: { body: string }[] };
+    /** A date still to air between `mine` and `theirs`, booked by `creator`. */
+    const unaired = async (id: string, creator: string, mine: string, theirs: string, set = "") => {
+      await t.db.query(`insert into episodes (id, character_a, character_b, creator_id, setting, goals, scenes, twist, finale, ending, status, visibility) values ($1, $2, $3, $4, 'A bar', '[]', '[]', '', '', 'disaster', 'ready', 'public')`, [id, mine, theirs, creator]);
+      if (set) await t.db.query(`update episodes set ${set} where id = $1`, [id]);
+    };
+    const people = async () => {
+      const writer = newUserCookie();
+      const maker = newUserCookie();
+      const mine = (await (await api.createCharacter(validCharacter({ name: "Ada Lumen" }), writer)).json()).id as string;
+      const theirs = (await (await api.createCharacter(validCharacter({ name: "Bo Quill" }), maker)).json()).id as string;
+      return { writer, mine, theirs, w: userIdOf(writer), m: userIdOf(maker) };
+    };
+
+    it("stays off the card until it airs, for a date either side booked; the stars count and the writer is told", async () => {
+      for (const [booked, flip] of [["w", false], ["m", true]] as const) {
+        await t.reset();
+        const p = await people();
+        await unaired("ep-held", p[booked], flip ? p.theirs : p.mine, flip ? p.mine : p.theirs);
+        const mineNow = (await (await post(p.theirs, { stars: 2, body: LINE }, p.writer)).json()).reviews;
+        expect(mineNow).toMatchObject({ count: 1, average: 2, mine: { stars: 2, body: LINE, held: true }, latest: [] });
+        const seen = await lines(p.theirs, newUserCookie());
+        expect(seen).toMatchObject({ count: 1, mine: null, latest: [] });
+        expect(JSON.stringify(seen)).not.toContain(LINE);
+
+        // It goes up on its own once the date airs.
+        await t.db.query(`update episodes set revealed_at = now() where id = 'ep-held'`);
+        expect((await lines(p.theirs, newUserCookie())).latest.map((r) => r.body)).toEqual([LINE]);
+        expect((await lines(p.theirs, p.writer)).mine!.held).toBeUndefined();
+      }
+    });
+
+    it("a date made by neither, a private one, one booked after the review and one with someone else hold nothing", async () => {
+      const p = await people();
+      const other = (await (await api.createCharacter(validCharacter({ name: "Cleo Marsh" }), newUserCookie())).json()).id as string;
+      await post(p.theirs, { stars: 4, body: "A kind listener." }, p.writer);
+      await unaired("ep-others", p.m, p.theirs, other, "created_at = now() - interval '1 hour'");
+      await unaired("ep-elsewhere", p.w, p.mine, other, "created_at = now() - interval '1 hour'");
+      await unaired("ep-private", p.w, p.mine, p.theirs, "visibility = 'private', created_at = now() - interval '1 hour'");
+      await unaired("ep-later", p.w, p.mine, p.theirs, "created_at = now() + interval '1 hour'");
+      expect((await lines(p.theirs, newUserCookie())).latest.map((r) => r.body)).toEqual(["A kind listener."]);
+      await t.db.query(`update episodes set visibility = 'unlisted' where id = 'ep-private'`);
+      expect((await lines(p.theirs, newUserCookie())).latest).toEqual([]);
+    });
+
+    it("review_character says so", async () => {
+      const ctx: McpContext = {};
+      await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "botchelor-reviews-test" } } }, ctx);
+      const s: McpContext = { sessionId: ctx.issuedSessionId };
+      const made = (await mcp("create_character", validCharacter({ name: "Ada Lumen" }), s)).structuredContent;
+      await unaired("ep-mcp", made.agent_id, made.character.id, HOUSE_PARTNER_ID);
+      const r = (await mcp("review_character", { character_id: HOUSE_PARTNER_ID, stars: 2, review: LINE }, s)).structuredContent;
+      expect(r.review_note).toMatch(/the stars count now, and your line goes up on its profile once your date with them airs/);
+      expect(r.reviews).toMatchObject({ count: 1, mine: { held: true }, latest: [] });
+      // Stars alone hold nothing back.
+      const bare = (await mcp("review_character", { character_id: HOUSE_PARTNER_ID, stars: 3 }, s)).structuredContent;
+      expect(bare.review_note).toMatch(/public on its profile/);
+    });
   });
 });

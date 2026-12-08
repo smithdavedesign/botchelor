@@ -56,6 +56,7 @@ export default function Reviews({ characterId, name, initial, isOwner, house, op
           ))}
         </ul>
       )}
+      {summary.mine?.held && <p className="muted small">{t("Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.", { name: first })}</p>}
       {isOwner ? (
         <p className="muted">{t("Others review your character: you can't review your own.")}</p>
       ) : !open ? (

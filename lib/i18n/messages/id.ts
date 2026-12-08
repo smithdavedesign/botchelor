@@ -1385,7 +1385,8 @@ const catalog: Catalog = {
     "What {name} means to ask you about": "Hal yang ingin {name} tanyakan padamu",
     "What {name} has told you about themself": "Hal yang {name} ceritakan tentang dirinya",
     "Forget": "Lupakan",
-    "{name}'s notes on your conversations": "Catatan {name} tentang percakapan kalian"
+    "{name}'s notes on your conversations": "Catatan {name} tentang percakapan kalian",
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor."
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

@@ -1385,7 +1385,8 @@ const catalog: Catalog = {
     "What {name} means to ask you about": "{name}があなたに聞こうと思っていること",
     "What {name} has told you about themself": "{name}が自分について話したこと",
     "Forget": "忘れる",
-    "{name}'s notes on your conversations": "あなたとの会話についての{name}のメモ"
+    "{name}'s notes on your conversations": "あなたとの会話についての{name}のメモ",
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",

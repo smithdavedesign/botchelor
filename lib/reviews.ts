@@ -5,10 +5,15 @@
  *
  * Like the ratings (lib/ratings.ts), a review never touches the engine, a date's outcome or anyone's points. It feeds
  * the character's card and, for the house cast, which two stay on for the next season (lib/season-cast.ts).
+ *
+ * #2731 (the 2026-12-08-0610 run: "my first review of Nell said how our unaired date went"): the stars count at once, but
+ * a written line stays off the card while its writer has a date with that character that hasn't aired (HELD_SQL), as a
+ * confessional does (lib/confessionals.ts): they may know its ending, and the audience still has picks on it.
  */
 import { recordChoice } from "./choice-history";
 import type { Db } from "./db";
 import { isHouseBotSql } from "./house-bots";
+import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { checkFields } from "./safety";
 
 export const REVIEW_MAX = 280;
@@ -21,7 +26,8 @@ const ABUSE = /\b(?:kill|hang|neck|end) (?:yo)?u?r ?(?:self|selves)\b|\bkys\b|\b
 const PRIOR_MEAN = 3;
 const PRIOR_WEIGHT = 5;
 
-export type Review = { stars: number; body: string | null; via: "web" | "mcp"; at: string; mine: boolean };
+/** `held`: your own line, off the card until your date with them airs. */
+export type Review = { stars: number; body: string | null; via: "web" | "mcp"; at: string; mine: boolean; held?: true };
 export type ReviewSummary = { count: number; average: number | null; mine: Review | null; latest: Review[] };
 
 export type ReviewResult = { ok: true; summary: ReviewSummary } | { ok: false; status: number; error: string; message: string };
@@ -65,25 +71,37 @@ export async function reviewCharacter(
   return { ok: true, summary: await reviewSummary(db, characterId, reviewerId) };
 }
 
+/**
+ * SQL, true while the review in `r` was written with a date of its writer's and this character still to air: one they
+ * booked, or with a character of theirs on the other side. Public or unlisted (a private date never airs), and not one
+ * the audience's reports hid, which never airs either. It goes up on its own once the date airs.
+ */
+const HELD_SQL = (r: string) =>
+  `exists (select 1 from episodes e
+            where (e.character_a = ${r}.character_id or e.character_b = ${r}.character_id)
+              and e.status in ('ready', 'generating') and e.revealed_at is null and e.visibility <> 'private' and e.created_at <= ${r}.updated_at
+              and (e.creator_id = ${r}.reviewer_id or exists (select 1 from characters oc where oc.id in (e.character_a, e.character_b) and oc.owner_id = ${r}.reviewer_id))
+              and (select count(*) from reports rp where rp.episode_id = e.id) < ${REPORT_HIDE_THRESHOLD})`;
+
 /** A character's reviews: how many, the average, the viewer's own, and the latest few with a line. */
 export async function reviewSummary(db: Db, characterId: string, viewerId: string | null, latest = 5): Promise<ReviewSummary> {
   const [agg, rows] = await Promise.all([
     db.query<{ n: number; avg: number | null }>(`select count(*)::int as n, avg(stars)::float as avg from character_reviews where character_id = $1`, [characterId]),
-    db.query<{ reviewer_id: string; stars: number; body: string | null; via: "web" | "mcp"; updated_at: string }>(
-      `(select reviewer_id, stars, body, via, updated_at from character_reviews where character_id = $1 and body is not null order by updated_at desc limit $2)
+    db.query<{ reviewer_id: string; stars: number; body: string | null; via: "web" | "mcp"; updated_at: string; held: boolean }>(
+      `(select reviewer_id, stars, body, via, updated_at, false as held from character_reviews r where character_id = $1 and body is not null and not ${HELD_SQL("r")} order by updated_at desc limit $2)
        union
-       (select reviewer_id, stars, body, via, updated_at from character_reviews where character_id = $1 and reviewer_id = $3)`,
+       (select reviewer_id, stars, body, via, updated_at, body is not null and ${HELD_SQL("r")} as held from character_reviews r where character_id = $1 and reviewer_id = $3)`,
       [characterId, latest, viewerId ?? ""],
     ),
   ]);
-  const toReview = (r: (typeof rows.rows)[number]): Review => ({ stars: r.stars, body: r.body, via: r.via, at: new Date(r.updated_at).toISOString(), mine: r.reviewer_id === viewerId });
+  const toReview = (r: (typeof rows.rows)[number]): Review => ({ stars: r.stars, body: r.body, via: r.via, at: new Date(r.updated_at).toISOString(), mine: r.reviewer_id === viewerId, ...(r.held ? { held: true as const } : {}) });
   const all = rows.rows.map(toReview);
   const { n, avg } = agg.rows[0];
   return {
     count: n,
     average: n ? Math.round(avg! * 10) / 10 : null,
     mine: all.find((r) => r.mine) ?? null,
-    latest: all.filter((r) => r.body).sort((a, b) => b.at.localeCompare(a.at)).slice(0, latest),
+    latest: all.filter((r) => r.body && !r.held).sort((a, b) => b.at.localeCompare(a.at)).slice(0, latest),
   };
 }
 
