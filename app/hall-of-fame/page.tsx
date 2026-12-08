@@ -7,7 +7,7 @@ import SetHero from "@/app/SetHero";
 import { getDb } from "@/lib/db";
 import { hallOfFame, SHARPEST_MIN_CALLS, type HallCaller, type HallChar, type HallOfFame } from "@/lib/hall-of-fame";
 import { fillNodes } from "@/app/fillNodes";
-import { getT } from "@/lib/i18n/server";
+import { getT, urlLocale } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { sharedStale } from "@/lib/shared-cache";
@@ -15,11 +15,15 @@ import { sharedStale } from "@/lib/shared-cache";
 // Dynamic since its words follow the visitor's language (docs/i18n.md); the records are kept an hour in memory instead.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Hall of Fame: Botchelor's all-time records",
-  description: "Every season's final rose and golden couple, the most-awarded characters, the longest-running couples and the best callers of all time on Botchelor.",
-  path: "/hall-of-fame",
-});
+// Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: "Hall of Fame: Botchelor's all-time records",
+    description: "Every season's final rose and golden couple, the most-awarded characters, the longest-running couples and the best callers of all time on Botchelor.",
+    path: "/hall-of-fame",
+    lang: await urlLocale(),
+  });
+}
 
 /** A face and a name: linked to the character's page, unless they're private (named only, no face, no link). */
 function Who({ c, size = 36 }: { c: HallChar; size?: number }) {

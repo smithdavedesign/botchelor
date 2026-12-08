@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { HTML_LANG, LOCALES, OG_LOCALE } from "@/lib/i18n/locales";
 import { METADATA_LOCALE, ogLocale, pageMetadata } from "@/lib/seo";
 
-// og:locale names the language a page's share tags are written in. Each page has one URL for every language (the
-// bz_lang cookie or Accept-Language picks the body's, docs/i18n.md), and the titles and descriptions aren't translated,
-// so they're English and so is og:locale. No page names hreflang alternates: there's no address per language to name.
+// og:locale names the language a page's share tags are written in. The titles and descriptions aren't translated, so
+// they're English and so is og:locale. hreflang alternates are named in one place only, lib/seo.ts pageMetadata, for
+// the pages with an address per language (lib/i18n/paths.ts; tests/language-addresses.test.ts).
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
@@ -31,8 +31,8 @@ describe("og:locale", () => {
     expect(pageMetadata({ title: "Ver", description: "Citas a ciegas.", path: "/watch", locale: "es" }).openGraph).toMatchObject({ locale: "es_ES" });
   });
 
-  it("no page names hreflang alternates (one URL for every language), and none hard-codes og:locale", () => {
-    expect(pageMetadata({ title: "t", description: "d", path: "/" }).alternates).toEqual({ canonical: "/" });
+  it("a page with one address names no hreflang alternates, no page writes its own, and none hard-codes og:locale", () => {
+    expect(pageMetadata({ title: "t", description: "d", path: "/terms" }).alternates).toEqual({ canonical: "/terms" });
     for (const f of files("app")) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/locale:\s*"[a-z]{2}_[A-Z]{2}"/);

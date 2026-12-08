@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDING_CHANGES as FROM_INDEXNOW } from "@/lib/indexnow";
 import { LANDING_CHANGES, landingLastModified } from "@/lib/landing-changes";
+import { splitLocalePath } from "@/lib/i18n/paths";
 import { staticSitemap } from "@/lib/seo";
 
 const base = "https://botchelor.com";
@@ -35,7 +36,11 @@ describe("lastmod for rewritten landings", () => {
     expect(entry("/terms", now)).toBeDefined();
     expect(entry("/terms", now)?.lastModified).toBeUndefined();
     // Every page the sitemap dates is one LANDING_CHANGES names.
-    const dated = staticSitemap(base, now).filter((e) => e.lastModified).map((e) => e.url.replace(base, ""));
+    // A page's other languages (lib/i18n/paths.ts) are dated with it.
+    const dated = staticSitemap(base, now)
+      .filter((e) => e.lastModified)
+      .map((e) => new URL(e.url).pathname)
+      .map((p) => splitLocalePath(p)?.path ?? p);
     const named = new Set(LANDING_CHANGES.map((c) => c.path));
     for (const path of dated) expect(named.has(path)).toBe(true);
   });

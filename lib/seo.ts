@@ -30,12 +30,14 @@ import { stepInOpen } from "./step-in-switch";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
 import { OG_LOCALE, type Locale } from "./i18n/locales";
+import { isLocalizedPath, languageAlternates, localizedPath } from "./i18n/paths";
 
 /**
  * The language every page's title, description and share tags are written in. The body follows the visitor's pick or
  * browser (lib/i18n/server.ts), but the metadata isn't translated, and a scraper sends neither the bz_lang cookie nor an
- * Accept-Language that picks another, so the share tags are English and og:locale says so. Each page has one URL for
- * all eight languages (docs/i18n.md), so there are no hreflang alternates to name: that needs an address per language.
+ * Accept-Language that picks another, so the share tags are English and og:locale says so. The pages whose words are
+ * translated also answer at an address per language (/es/watch: lib/i18n/paths.ts), each naming the others as hreflang
+ * alternates (pageMetadata `lang`); their titles and descriptions are still English.
  */
 export const METADATA_LOCALE: Locale = "en";
 /** og:locale for metadata written in `locale` (METADATA_LOCALE unless a page translates its own). */
@@ -99,6 +101,7 @@ export function pageMetadata({
   path,
   image = SHARE_IMAGE,
   locale = METADATA_LOCALE,
+  lang = METADATA_LOCALE,
 }: {
   title: string;
   description: string;
@@ -106,12 +109,19 @@ export function pageMetadata({
   image?: ShareImage | null;
   /** The language the title and description are written in, when a page translates them (og:locale follows it). */
   locale?: Locale;
+  /**
+   * The language of the address this page was asked for (lib/i18n/server.ts urlLocale). A page with an address per
+   * language (lib/i18n/paths.ts) names its own as canonical and every version as an hreflang alternate.
+   */
+  lang?: Locale;
 }): Metadata {
+  const own = isLocalizedPath(path) ? localizedPath(lang, path) : path;
+  const languages = languageAlternates(path);
   return {
     title,
     description: fitDescription(description),
-    alternates: { canonical: path },
-    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: path, title, description, ...(image ? { images: [image] } : {}) },
+    alternates: { canonical: own, ...(Object.keys(languages).length ? { languages } : {}) },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(locale), url: own, title, description, ...(image ? { images: [image] } : {}) },
     // twitter:image follows og:image when it isn't set here (Next fills it in), the page's own card included.
     twitter: { card: "summary_large_image", title, description },
   };
@@ -140,15 +150,20 @@ export function staticSitemap(base: string = siteUrl(), now: Date = new Date()):
   const shows = showIdeasOn() ? [`/shows/${SHOW_ID}`] : [];
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
   const paths = [...PUBLIC_PATHS, ...shows, ...landingPaths()].filter((path) => !off.has(path));
-  return paths.map((path): MetadataRoute.Sitemap[number] => {
+  return paths.flatMap((path): MetadataRoute.Sitemap => {
     // A landing rewritten on a known day says so (lib/landing-changes.ts); every other page says nothing rather than guess.
     const lastModified = landingLastModified(path, now);
-    return {
-      url: `${base}${path}`,
+    const entry = (url: string): MetadataRoute.Sitemap[number] => ({
+      url,
       ...(lastModified ? { lastModified } : {}),
       changeFrequency: POLICY_PATHS.has(path) ? "monthly" : "daily",
       priority: PRIORITY[path] ?? 0.5,
-    };
+    });
+    // A page with an address per language (lib/i18n/paths.ts): each version listed, each naming all of them.
+    const languages = languageAlternates(path, base);
+    if (!Object.keys(languages).length) return [entry(`${base}${path}`)];
+    const versions = [...new Set(Object.entries(languages).filter(([k]) => k !== "x-default").map(([, url]) => url))];
+    return versions.map((url) => ({ ...entry(url), alternates: { languages } }));
   });
 }
 

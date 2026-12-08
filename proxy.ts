@@ -4,6 +4,8 @@ import { ADULT_COOKIE } from "@/lib/age";
 import { PLACE_COOKIE, PLACE_TRIED_COOKIE, placeCookieFresh } from "@/lib/jurisdiction";
 import { track } from "@/lib/analytics";
 import { detectBot } from "@/lib/bots";
+import { isLocalizedPath, LOCALE_HEADER, splitLocalePath } from "@/lib/i18n/paths";
+import type { Locale } from "@/lib/i18n/locales";
 import { landingOf } from "@/lib/landing";
 import { countLanding } from "@/lib/landing-counts";
 import { showcaseSideMove } from "@/lib/showcase-paths";
@@ -363,7 +365,7 @@ export function proxy(req: NextRequest): NextResponse {
     track("landing", landed);
     countLanding(landed); // and kept, as numbers only (lib/landing-counts.ts)
   }
-  const res = route(req);
+  const res = byLanguage(req) ?? route(req);
   // After Dark's own host stays out of search (lib/after-dark-host.ts); its robots.txt says so too.
   if (afterDarkOnly()) res.headers.set("x-robots-tag", "noindex, nofollow");
   // ?repohq-notrack=1 marks the owner's browser for RepoHQ's funnel (app/funnel.ts). Set on whatever goes out, the
@@ -397,19 +399,37 @@ export function canonicalPairPath(pathname: string): string | null {
  * (NONCE_HEADER); the browser gets the same policy. A policy the request came with is dropped first: Next would read
  * an enforced one before this.
  */
-function onward(req: NextRequest): NextResponse {
+function onward(req: NextRequest, lang?: Locale): NextResponse {
   const nonce = newNonce();
   const policy = reportOnlyPolicy(nonce, { report: Math.random() * CSP_REPORT_SAMPLE < 1 });
   const headers = new Headers(req.headers);
   headers.delete("content-security-policy");
   headers.set("content-security-policy-report-only", policy);
   headers.set(NONCE_HEADER, nonce);
-  const res = NextResponse.next({ request: { headers } });
+  // The address's language is the proxy's to say (byLanguage), never the request's.
+  headers.delete(LOCALE_HEADER);
+  if (lang) headers.set(LOCALE_HEADER, lang);
+  const res = lang ? NextResponse.rewrite(req.nextUrl, { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy-Report-Only", policy);
   return res;
 }
 
-function route(req: NextRequest): NextResponse {
+/**
+ * A page at its language's address (lib/i18n/paths.ts): /es/watch is /watch, read in Spanish. It goes through the same
+ * route as the plain address (the gate, the bot count), then is served from that page with its language on the request.
+ * /en/… and a page without an address per language move to the plain address (308), as does any of them on After Dark's
+ * own host, which is English only. Null for every other path.
+ */
+function byLanguage(req: NextRequest): NextResponse | null {
+  const hit = splitLocalePath(req.nextUrl.pathname);
+  if (!hit) return null;
+  const plain = req.nextUrl.clone();
+  plain.pathname = hit.path;
+  if (hit.locale === "en" || !isLocalizedPath(hit.path) || afterDarkOnly()) return NextResponse.redirect(plain, 308);
+  return route(new NextRequest(plain, { headers: req.headers, method: req.method }), hit.locale);
+}
+
+function route(req: NextRequest, lang?: Locale): NextResponse {
   const { pathname, search } = req.nextUrl;
 
   const pair = canonicalPairPath(pathname);
@@ -447,11 +467,11 @@ function route(req: NextRequest): NextResponse {
     const bot = detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"));
     if (bot) {
       track("bot_visit", { bot: bot.name, kind: bot.kind, path: pathname });
-      return onward(req);
+      return onward(req, lang);
     }
   }
   // No such page (outside every section the app has): straight on to the not-found page, never the gate first.
-  if (open || adult || !isAppPath(pathname)) return onward(req);
+  if (open || adult || !isAppPath(pathname)) return onward(req, lang);
 
   const url = req.nextUrl.clone();
   url.pathname = "/gate";

@@ -25,6 +25,7 @@ import { authFromCookieStore } from "@/lib/http";
 import { builderLooks } from "@/lib/looks-draw";
 import { takenWith } from "@/lib/partners";
 import { ownedSkus } from "@/lib/payments";
+import { urlLocale } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 import { paymentLinkFromEnv, priceLabelFromEnv } from "@/lib/stripe";
 import CreateWizard, { type Partner } from "./CreateWizard";
@@ -32,11 +33,15 @@ import { houseDeckCards } from "@/lib/house-deck";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Create an AI character (OC) for a blind date · Botchelor",
-  description: "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.",
-  path: "/create",
-});
+// Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMetadata({
+    title: "Create an AI character (OC) for a blind date · Botchelor",
+    description: "Build an original character — an AI agent you send on blind dates nobody can steer. A few fields, a live preview, done in a minute.",
+    path: "/create",
+    lang: await urlLocale(),
+  });
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

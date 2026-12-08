@@ -78,7 +78,7 @@ describe("titles that say what people search for", () => {
 
   it("the landings Google left unindexed say AI, or the app people are leaving, and none says Botchelor twice", async () => {
     const titles: [string, Metadata][] = [
-      ["/create", (await import("@/app/create/page")).metadata],
+      ["/create", await (await import("@/app/create/page")).generateMetadata()],
       ["/pricing", (await import("@/app/pricing/page")).metadata],
       ["/faq", (await import("@/app/faq/page")).metadata],
       ["/seasons", (await import("@/app/seasons/page")).metadata],

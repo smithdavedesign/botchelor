@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getT } from "@/lib/i18n/server";
+import { getT, urlLocale } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -80,6 +80,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
         title: `${headline} · ${result.title} · Botchelor`,
         description: `${result.finale ? "The finale" : `Week ${result.week}`}'s rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.`,
         path: "/watch",
+        lang: await urlLocale(),
         image: { url: `/api/og/ceremony/${day}`, width: 1200, height: 630, alt: `${headline}: the rose ceremony's result card` },
       });
     }
@@ -88,6 +89,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
     title: page > 1 ? `${TITLE.replace(" · Botchelor", "")} (page ${page}) · Botchelor` : TITLE,
     description: DESCRIPTION,
     path: pagePath(page),
+    lang: await urlLocale(),
   });
 }
 

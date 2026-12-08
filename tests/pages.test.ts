@@ -11,6 +11,7 @@ import { GET as llmGet } from "@/app/llm.txt/route";
 import { GET as schemaGet } from "@/app/character.schema.json/route";
 import { characterSchema, llmsText } from "@/lib/agents";
 import BuyButton from "@/app/shop/BuyButton";
+import { splitLocalePath } from "@/lib/i18n/paths";
 import { landingPaths, staticSitemap } from "@/lib/seo";
 import TermsPage from "@/app/terms/page";
 import { siteUrl } from "@/lib/site";
@@ -91,7 +92,10 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
   });
 
   it("lists the public pages in the static part of the sitemap, and nothing private", () => {
-    const urls = staticSitemap("https://botchelor.vercel.app").map((e) => e.url);
+    // The plain addresses; each translated page's other languages are tests/language-addresses.test.ts's.
+    const urls = staticSitemap("https://botchelor.vercel.app")
+      .map((e) => e.url)
+      .filter((u) => !splitLocalePath(new URL(u).pathname));
     expect(urls).toEqual(
       [
         "/",
