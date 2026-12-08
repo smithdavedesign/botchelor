@@ -60,7 +60,7 @@ export function emailDailyCap(env: Record<string, string | undefined> = process.
  * reached nobody). Everyday mail can never take the reserve; alerts take it first, then any everyday room left.
  */
 // The owner's morning numbers (lib/metrics-digest.ts) too, one or two a day: as everyday mail the cap could take their
-// room, and in the first eleven days only one reached him (2026-12-08).
+// room on a busy day.
 export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance", "payment_alert", "metrics_digest"];
 
 export function emailAlertReserve(env: Record<string, string | undefined> = process.env): number {

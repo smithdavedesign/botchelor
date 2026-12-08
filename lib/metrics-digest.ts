@@ -14,13 +14,11 @@ import { loadOurIds } from "./our-traffic";
  * day is claimed in metrics_digests before anything is sent, and the claim is let go when nothing went out, so the
  * next pass tries again.
  *
- * Why it rarely arrived (2026-12-08: one email, for 12-01, in the first eleven days): it was everyday mail, so the
- * show's daily email cap (lib/email.ts EMAIL_DAILY_CAP) could take its room; a send that didn't go out was answered
- * quietly ("failed", "capped") inside a step that still counted as fine; and only the daily job's upkeep part ever
- * tried. Now it has the alerts' reserve (ALERT_EMAIL_KINDS), a day it couldn't send marks the step failed (so
- * /api/health?jobs=1 names it), the hourly job tries again from 17:00 UTC (pending()), and a claim left by a run that
+ * Hardened 2026-12-08: as everyday mail the show's daily email cap (lib/email.ts EMAIL_DAILY_CAP) could take its
+ * room, so it has the alerts' reserve (ALERT_EMAIL_KINDS); a send that doesn't go out marks the step failed (so
+ * /api/health?jobs=1 names it); the hourly job tries again from 17:00 UTC (digestPending); and a claim left by a run that
  * died mid-send is taken back after 15 minutes. The subject never changes, so `subject:"Botchelor numbers"` in Gmail
- * is the series, for the owner and for Claude reading his mail from the cloud.
+ * is the series, for the owner and for Claude reading his mail from the cloud, as long as the emails are kept.
  *
  * Counts only: no visitor id, path with a name in it, or email ever goes into the message.
  */

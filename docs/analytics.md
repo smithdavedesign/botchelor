@@ -296,15 +296,15 @@ dashboard; Slack → Apps → Incoming Webhooks → pick the channel), else an e
 `email` once it went out, and let go when nothing did (Slack refused, the send failed), so the next pass tries again. A
 pending claim older than 15 minutes (a deploy killed the run mid-send) is taken over.
 
-**Getting through (2026-12-08).** In its first eleven days only one digest (12-01) reached Gmail. Three causes, all fixed:
-it was everyday mail, so the daily email cap could take its room (it now has the alerts' reserve, `ALERT_EMAIL_KINDS`);
-a send that didn't go out still left the step looking fine (now a capped or failed send marks `metrics_digest` failed, so
-`/api/health?jobs=1` names it in `daily_failed` / `lobby_failed`); and only the daily job's upkeep part tried (now every
-hourly lobby pass from 17:20 to 23:20 UTC checks one row and tries again while yesterday's is owed).
+**Getting through (hardened 2026-12-08).** It has the alerts' email reserve (`ALERT_EMAIL_KINDS`), so the daily cap
+can't take its room; a capped or failed send marks `metrics_digest` failed, so `/api/health?jobs=1` names it in
+`daily_failed` / `lobby_failed`; and every hourly lobby pass from 17:20 to 23:20 UTC checks one row and tries again
+while yesterday's is owed.
 
 **Reading the series.** The subject is always `Botchelor numbers for YYYY-MM-DD` (to `CONTACT_EMAIL`, which forwards to
 the owner's Gmail). Gmail search `subject:"Botchelor numbers"` is the daily series, on his phone and for a Claude thread
-in the cloud through the Gmail connector, neither of which needs the Mac or a database login.
+in the cloud through the Gmail connector, neither of which needs the Mac or a database login. Keep the emails (archive
+or label them rather than delete), or the series is gone.
 
 ## Not tracked here
 
