@@ -11,7 +11,6 @@ const catalog: Catalog = {
     "See the Companion Plan": "Voir le Companion Plan",
     "Or buy a few with a date pack": "Ou en acheter quelques-unes avec un pack de rendez-vous",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Le plan apporte aussi {pictures} photos du moment et {voice} messages vocaux par mois.",
-    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Un compte gratuit garde cette conversation en vie : {n} réponses gratuites par jour avec tous les compagnons, et ils se souviennent de tout ce que vous avez dit. Pas besoin d'e-mail : un pseudo est anonyme.",
     "More original art": "Plus d'art original",
     "Botchelor on {site}": "Botchelor sur {site}",
     "This season · one lead, and people's characters among the suitors": "Cette saison · un rôle principal, et des personnages du public parmi les prétendants",
@@ -359,7 +358,6 @@ const catalog: Catalog = {
     "Sign in": "Se connecter",
     "Create account": "Créer un compte",
     "Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.": "Connectez-vous ou créez un compte pour acheter. Vos personnages et rendez-vous vous suivent, et vous reviendrez directement à la boutique.",
-    "Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.": "Facultatif. Le jeu anonyme fonctionne déjà. Un compte garde vos personnages sur tous vos appareils et vous permet d'utiliser votre propre clé de modèle. Pas besoin d'e-mail : un pseudo est anonyme.",
     "Continue with Google": "Continuer avec Google",
     "or use a handle": "ou utilisez un pseudo",
     "Handle": "Pseudo",
@@ -1394,7 +1392,13 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Ce que {name} t'a raconté sur soi",
     "Forget": "Oublier",
     "{name}'s notes on your conversations": "Les notes de {name} sur vos conversations",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Vos étoiles comptent déjà. Votre phrase apparaîtra ici une fois votre rendez-vous avec {name} diffusé, pour ne pas dévoiler la fin."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Vos étoiles comptent déjà. Votre phrase apparaîtra ici une fois votre rendez-vous avec {name} diffusé, pour ne pas dévoiler la fin.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.": "Un compte gratuit garde cette conversation en vie : {n} réponses gratuites par jour avec tous les compagnons, et ils se souviennent de tout ce que vous avez dit.",
+    "An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.": "Un compte garde vos personnages sur tous vos appareils et vous permet d'utiliser votre propre clé de modèle. Nous vous enverrons un lien pour confirmer votre e-mail.",
+    "Talk without a limit: {n}-day free trial": "Parler sans limite : essai gratuit de {n} jour",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} photos et {voice} messages vocaux par mois, et aucune limite quotidienne de réponses. Commence par un essai gratuit de {n} jour, puis {price}. Résiliable à tout moment.",
+    "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Je comprends qu'après l'essai gratuit de {n} jour, il se renouvelle automatiquement à {price} jusqu'à ce que je résilie.",
+    "Subscribe: {n}-day free trial": "S'abonner : essai gratuit de {n} jour"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",
@@ -2695,7 +2699,9 @@ const catalog: Catalog = {
     "Every date": "Tous les rendez-vous",
     "Every date.": "Tous les rendez-vous.",
     "Only {name}'s dates": "Seulement les rendez-vous de {name}",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Les points viennent des rendez-vous diffusés cette saison : {ending} pour la bonne fin, {bonus} pour la question bonus ({upset} si vous nommez qui part en premier) et {dealbreaker} pour le bon point de rupture. Les points et les badges sont gratuits et ne donnent droit à aucun prix."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Les points viennent des rendez-vous diffusés cette saison : {ending} pour la bonne fin, {bonus} pour la question bonus ({upset} si vous nommez qui part en premier) et {dealbreaker} pour le bon point de rupture. Les points et les badges sont gratuits et ne donnent droit à aucun prix.",
+    "Starts with a {n}-day free trial": "Commence par un essai gratuit de {n} jour",
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "D'abord un essai gratuit de {n} jour : rien n'est débité aujourd'hui, et résilier avant la fin ne coûte rien. Ensuite {price}, débité chaque mois jusqu'à ce que vous résiliiez. Résiliez à tout moment dans le portail de facturation de Stripe (le lien est sur cette page et dans votre reçu) : après l'essai, le plan court jusqu'à la fin du mois payé, sans remboursement partiel. {terms}."
   }
 };
 

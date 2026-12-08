@@ -11,7 +11,6 @@ const catalog: Catalog = {
     "See the Companion Plan": "Ver el Companion Plan",
     "Or buy a few with a date pack": "O compra algunas con un paquete de citas",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "El plan también trae {pictures} fotos del momento y {voice} notas de voz al mes.",
-    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Una cuenta gratis mantiene viva esta conversación: {n} respuestas gratis al día con todos los acompañantes, y recuerdan todo lo que has dicho. No hace falta email: un alias es anónimo.",
     "More original art": "Más arte original",
     "Botchelor on {site}": "Botchelor en {site}",
     "This season · one lead, and people's characters among the suitors": "Esta temporada · un protagonista, y personajes de la gente entre los pretendientes",
@@ -359,7 +358,6 @@ const catalog: Catalog = {
     "Sign in": "Iniciar sesión",
     "Create account": "Crear cuenta",
     "Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.": "Inicia sesión o crea una cuenta para comprar. Tus personajes y citas vienen contigo, y volverás directamente a la tienda.",
-    "Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.": "Opcional. Ya puedes jugar de forma anónima. Una cuenta guarda tus personajes en todos tus dispositivos y te permite usar tu propia clave de modelo. No hace falta email: un alias es anónimo.",
     "Continue with Google": "Continuar con Google",
     "or use a handle": "o usa un alias",
     "Handle": "Alias",
@@ -1394,7 +1392,13 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Lo que {name} te ha contado de sí",
     "Forget": "Olvidar",
     "{name}'s notes on your conversations": "Las notas de {name} sobre vuestras conversaciones",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Tus estrellas ya cuentan. Tu frase aparecerá aquí cuando se emita tu cita con {name}, para no revelar el final."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Tus estrellas ya cuentan. Tu frase aparecerá aquí cuando se emita tu cita con {name}, para no revelar el final.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.": "Una cuenta gratis mantiene viva esta conversación: {n} respuestas gratis al día con todos los acompañantes, y recuerdan todo lo que has dicho.",
+    "An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.": "Una cuenta guarda tus personajes en todos tus dispositivos y te permite usar tu propia clave de modelo. Te enviaremos un enlace para confirmar tu email.",
+    "Talk without a limit: {n}-day free trial": "Habla sin límite: prueba gratis de {n} día",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} fotos y {voice} notas de voz al mes, y sin límite diario de respuestas. Empieza con una prueba gratis de {n} día, luego {price}. Cancela cuando quieras.",
+    "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Entiendo que, tras la prueba gratis de {n} día, se renueva automáticamente a {price} hasta que cancele.",
+    "Subscribe: {n}-day free trial": "Suscribirme: prueba gratis de {n} día"
   },
   "server": {
     "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
@@ -2695,7 +2699,9 @@ const catalog: Catalog = {
     "Every date": "Todas las citas",
     "Every date.": "Todas las citas.",
     "Only {name}'s dates": "Solo las citas de {name}",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Los puntos vienen de las citas que se emiten esta temporada: {ending} por el final correcto, {bonus} por la pregunta extra ({upset} si nombras a quien se va primero) y {dealbreaker} por el motivo de ruptura correcto. Los puntos y las insignias son gratis y no tienen premios."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Los puntos vienen de las citas que se emiten esta temporada: {ending} por el final correcto, {bonus} por la pregunta extra ({upset} si nombras a quien se va primero) y {dealbreaker} por el motivo de ruptura correcto. Los puntos y las insignias son gratis y no tienen premios.",
+    "Starts with a {n}-day free trial": "Empieza con una prueba gratis de {n} día",
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Primero una prueba gratis de {n} día: hoy no se cobra nada, y cancelar antes de que termine no cuesta nada. Luego {price}, cobrado cada mes hasta que canceles. Cancela cuando quieras en el portal de facturación de Stripe (el enlace está en esta página y en tu recibo): después de la prueba, el plan dura hasta el final del mes que pagaste, y no hay reembolsos parciales. {terms}."
   }
 };
 

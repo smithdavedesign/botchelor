@@ -12,7 +12,7 @@ import { requestJson } from "@/app/request";
  * Subscribe (app/api/plans/checkout): both boxes ticked, then off to Stripe's page. The renewal terms are said above the
  * boxes and agreed to here, before paying (California's auto-renewal law).
  */
-export function PlanCheckout({ price }: { price: string }) {
+export function PlanCheckout({ price, trialDays = 0 }: { price: string; trialDays?: number }) {
   const t = useT();
   const [adult, setAdult] = useState(false);
   const [renews, setRenews] = useState(false);
@@ -50,11 +50,15 @@ export function PlanCheckout({ price }: { price: string }) {
       </label>
       <label className="check">
         <input type="checkbox" checked={renews} onChange={(e) => setRenews(e.target.checked)} />
-        <span>{t("I understand it renews automatically at {price} until I cancel.", { price })}</span>
+        <span>
+          {trialDays > 0
+            ? t("I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.", { n: trialDays, price })
+            : t("I understand it renews automatically at {price} until I cancel.", { price })}
+        </span>
       </label>
       <p className="cta-row">
         <button type="submit" className="button" disabled={busy || !adult || !renews} data-track="companion-plan-subscribe">
-          {busy ? t("Opening Stripe…") : t("Subscribe: {price}", { price })}
+          {busy ? t("Opening Stripe…") : trialDays > 0 ? t("Subscribe: {n}-day free trial", { n: trialDays }) : t("Subscribe: {price}", { price })}
         </button>
       </p>
       {error && (

@@ -152,6 +152,11 @@ export const REPLY_LENGTH_LABELS: Record<ReplyLength, string> = { short: clientM
 export const COMPANION_MESSAGE_MAX = 1000;
 /** The free tier's replies a day across every companion, and the Companion Plan's fair use a month (lib/companion-plan.ts). */
 export const COMPANION_FREE_PER_DAY = 30;
+/**
+ * The Companion Plan's free trial, in days (David, 2026-12-08: "a 1 day trial"). Stripe's Payment Link holds the real
+ * one (subscription_data.trial_period_days), so the two are set together; 0 means no trial and the pages say "charged now".
+ */
+export const COMPANION_TRIAL_DAYS = 1;
 export const COMPANION_FAIR_USE_PER_MONTH = 3000;
 
 /**

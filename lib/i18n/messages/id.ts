@@ -11,7 +11,6 @@ const catalog: Catalog = {
     "See the Companion Plan": "Lihat Companion Plan",
     "Or buy a few with a date pack": "Atau beli beberapa dengan paket kencan",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Plan ini juga memberi {pictures} foto momen dan {voice} pesan suara sebulan.",
-    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Akun gratis membuat percakapan ini terus berjalan: {n} balasan gratis sehari di semua pendamping, dan mereka mengingat semua yang kamu katakan. Tak perlu email: nama pengguna tetap anonim.",
     "More original art": "Karya seni orisinal lainnya",
     "Botchelor on {site}": "Botchelor di {site}",
     "This season · one lead, and people's characters among the suitors": "Musim ini · satu pemeran utama, dan ada karakter buatan orang di antara para pelamar",
@@ -359,7 +358,6 @@ const catalog: Catalog = {
     "Sign in": "Masuk",
     "Create account": "Buat akun",
     "Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.": "Masuk atau buat akun untuk membeli. Karakter dan kencanmu ikut, dan kamu langsung kembali ke toko.",
-    "Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.": "Opsional. Bermain anonim sudah bisa. Akun menyimpan karaktermu di semua perangkat dan memungkinkanmu memakai kunci model sendiri. Tak perlu email: nama pengguna tetap anonim.",
     "Continue with Google": "Lanjut dengan Google",
     "or use a handle": "atau pakai nama pengguna",
     "Handle": "Nama pengguna",
@@ -1394,7 +1392,13 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Hal yang {name} ceritakan tentang dirinya",
     "Forget": "Lupakan",
     "{name}'s notes on your conversations": "Catatan {name} tentang percakapan kalian",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.": "Akun gratis membuat percakapan ini terus berjalan: {n} balasan gratis sehari di semua pendamping, dan mereka mengingat semua yang kamu katakan.",
+    "An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.": "Akun menyimpan karaktermu di semua perangkat dan memungkinkanmu memakai kunci model sendiri. Kami akan mengirim tautan untuk mengonfirmasi emailmu.",
+    "Talk without a limit: {n}-day free trial": "Ngobrol tanpa batas: uji coba gratis {n} hari",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} foto dan {voice} pesan suara sebulan, dan tanpa batas balasan harian. Dimulai dengan uji coba gratis {n} hari, lalu {price}. Batalkan kapan saja.",
+    "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Saya paham bahwa setelah uji coba gratis {n} hari, langganan diperpanjang otomatis seharga {price} sampai saya membatalkan.",
+    "Subscribe: {n}-day free trial": "Berlangganan: uji coba gratis {n} hari"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
@@ -2695,7 +2699,9 @@ const catalog: Catalog = {
     "Every date": "Semua kencan",
     "Every date.": "Semua kencan.",
     "Only {name}'s dates": "Hanya kencan {name}",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah.",
+    "Starts with a {n}-day free trial": "Dimulai dengan uji coba gratis {n} hari",
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Uji coba gratis {n} hari dulu: hari ini tidak ada tagihan, dan membatalkan sebelum berakhir tidak dikenai biaya. Lalu {price}, ditagih setiap bulan sampai kamu membatalkan. Batalkan kapan saja di portal tagihan Stripe (tautannya ada di halaman ini dan di tanda terimamu): setelah uji coba, plan berjalan sampai akhir bulan yang kamu bayar, tanpa pengembalian dana sebagian. {terms}."
   }
 };
 

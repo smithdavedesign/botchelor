@@ -11,7 +11,6 @@ const catalog: Catalog = {
     "See the Companion Plan": "Zum Companion Plan",
     "Or buy a few with a date pack": "Oder ein paar mit einem Date-Paket kaufen",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Der Plan bringt außerdem {pictures} Bilder vom Moment und {voice} Sprachnachrichten im Monat.",
-    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Ein kostenloses Konto hält dieses Gespräch am Laufen: {n} kostenlose Antworten am Tag mit allen Companions, und sie erinnern sich an alles, was du gesagt hast. Keine E-Mail nötig: Ein Nutzername ist anonym.",
     "More original art": "Mehr Originalkunst",
     "Botchelor on {site}": "Botchelor auf {site}",
     "This season · one lead, and people's characters among the suitors": "Diese Staffel · eine Hauptfigur, und unter den Verehrern sind Figuren von Leuten",
@@ -359,7 +358,6 @@ const catalog: Catalog = {
     "Sign in": "Anmelden",
     "Create account": "Konto erstellen",
     "Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.": "Melde dich an oder erstelle ein Konto, um zu kaufen. Deine Figuren und Dates kommen mit, und du landest direkt wieder im Shop.",
-    "Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.": "Optional. Anonym spielen geht schon. Ein Konto hält deine Figuren auf allen Geräten bereit und lässt dich deinen eigenen Modell-Schlüssel nutzen. Keine E-Mail nötig: Ein Nutzername ist anonym.",
     "Continue with Google": "Weiter mit Google",
     "or use a handle": "oder nutze einen Nutzernamen",
     "Handle": "Nutzername",
@@ -1394,7 +1392,13 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Was {name} dir über sich erzählt hat",
     "Forget": "Vergessen",
     "{name}'s notes on your conversations": "{name}s Notizen zu euren Gesprächen",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Deine Sterne zählen schon. Dein Satz erscheint hier, sobald dein Date mit {name} ausgestrahlt wurde, damit er das Ende nicht verrät."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Deine Sterne zählen schon. Dein Satz erscheint hier, sobald dein Date mit {name} ausgestrahlt wurde, damit er das Ende nicht verrät.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.": "Ein kostenloses Konto hält dieses Gespräch am Laufen: {n} kostenlose Antworten am Tag mit allen Companions, und sie erinnern sich an alles, was du gesagt hast.",
+    "An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.": "Ein Konto hält deine Figuren auf allen Geräten bereit und lässt dich deinen eigenen Modell-Schlüssel nutzen. Wir schicken dir einen Link, um deine E-Mail zu bestätigen.",
+    "Talk without a limit: {n}-day free trial": "Ohne Limit reden: {n} Tag gratis testen",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} Bilder und {voice} Sprachnachrichten im Monat, und kein Tageslimit für Antworten. Beginnt mit {n} Tag gratis, dann {price}. Jederzeit kündbar.",
+    "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Ich verstehe, dass er sich nach dem kostenlosen Testzeitraum von {n} Tag automatisch zu {price} verlängert, bis ich kündige.",
+    "Subscribe: {n}-day free trial": "Abonnieren: {n} Tag gratis testen"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",
@@ -2695,7 +2699,9 @@ const catalog: Catalog = {
     "Every date": "Alle Dates",
     "Every date.": "Alle Dates.",
     "Only {name}'s dates": "Nur {name}s Dates",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise.",
+    "Starts with a {n}-day free trial": "Beginnt mit {n} Tag gratis",
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Zuerst {n} Tag gratis: Heute wird nichts berechnet, und eine Kündigung vor dem Ende kostet nichts. Danach {price}, jeden Monat berechnet, bis du kündigst. Kündige jederzeit im Abrechnungsportal von Stripe (der Link steht auf dieser Seite und in deiner Quittung): Nach dem Testzeitraum läuft der Plan bis zum Ende des bezahlten Monats, ohne anteilige Erstattung. {terms}."
   }
 };
 

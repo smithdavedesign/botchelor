@@ -697,6 +697,8 @@ async function main() {
     await step("signs up for an optional account that adopts this browser's characters and dates", async () => {
       await page.goto(`${base}/account`);
       await page.locator('input[name="handle"]').fill(handle);
+      // The sign-up form asks for an email (2026-12-08); no email is set up here, so nothing is sent.
+      await page.locator('input[name="email"]').fill(`${handle}@example.com`);
       await page.locator('input[name="password"]').fill(pw);
       await page.locator('input[name="attest"]').check();
       await page.getByRole("button", { name: "Create account" }).click();

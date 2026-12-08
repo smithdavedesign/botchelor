@@ -11,7 +11,6 @@ const catalog: Catalog = {
     "See the Companion Plan": "Companion Planを見る",
     "Or buy a few with a date pack": "デートパックで少しだけ買う",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "プランには毎月、その瞬間の写真{pictures}枚とボイスメッセージ{voice}件も含まれます。",
-    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "無料アカウントでこの会話を続けられます。すべてのコンパニオンで1日{n}件まで無料で返信でき、あなたが話したことはすべて覚えています。メールは不要で、ハンドル名は匿名です。",
     "More original art": "オリジナルアートをもっと見る",
     "Botchelor on {site}": "{site}のBotchelor",
     "This season · one lead, and people's characters among the suitors": "今シーズン · 主役は1人、求婚者にはみんなのキャラクターも",
@@ -359,7 +358,6 @@ const catalog: Catalog = {
     "Sign in": "ログイン",
     "Create account": "アカウント作成",
     "Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.": "購入するにはログインかアカウント作成をしてください。キャラクターとデートは引き継がれ、そのままショップに戻ります。",
-    "Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.": "任意です。匿名でもプレイできます。アカウントがあれば端末をまたいでキャラクターを保存でき、自分のモデルキーも使えます。メールは不要で、ハンドル名は匿名です。",
     "Continue with Google": "Googleで続ける",
     "or use a handle": "またはハンドル名を使う",
     "Handle": "ハンドル名",
@@ -1394,7 +1392,13 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "{name}が自分について話したこと",
     "Forget": "忘れる",
     "{name}'s notes on your conversations": "あなたとの会話についての{name}のメモ",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。"
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.": "無料アカウントでこの会話を続けられます。すべてのコンパニオンで1日{n}件まで無料で返信でき、あなたが話したことはすべて覚えています。",
+    "An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.": "アカウントがあれば端末をまたいでキャラクターを保存でき、自分のモデルキーも使えます。メールアドレス確認用のリンクをお送りします。",
+    "Talk without a limit: {n}-day free trial": "上限なしで話す：{n}日間の無料トライアル",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "毎月写真{pictures}枚とボイスメッセージ{voice}件、返信は1日の上限なし。{n}日間の無料トライアルのあと{price}。いつでも解約できます。",
+    "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "{n}日間の無料トライアル後、解約するまで{price}で自動更新されることを理解しました。",
+    "Subscribe: {n}-day free trial": "登録する：{n}日間の無料トライアル"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
@@ -2695,7 +2699,9 @@ const catalog: Catalog = {
     "Every date": "すべてのデート",
     "Every date.": "すべてのデート。",
     "Only {name}'s dates": "{name}のデートだけ",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "ポイントは今シーズンに放送されたデートから入ります。結末が当たれば{ending}、ボーナス質問で{bonus}（先に帰る人を当てれば{upset}）、譲れない条件が当たれば{dealbreaker}。ポイントとバッジは無料で、賞品はありません。"
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "ポイントは今シーズンに放送されたデートから入ります。結末が当たれば{ending}、ボーナス質問で{bonus}（先に帰る人を当てれば{upset}）、譲れない条件が当たれば{dealbreaker}。ポイントとバッジは無料で、賞品はありません。",
+    "Starts with a {n}-day free trial": "{n}日間の無料トライアル付き",
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "まず{n}日間の無料トライアル：今日は請求されず、終了前に解約すれば費用はかかりません。その後は解約するまで毎月{price}が請求されます。Stripeの請求ポータル（リンクはこのページと領収書にあります）でいつでも解約できます。トライアル後は支払った月の終わりまでプランが続き、日割りの返金はありません。{terms}。"
   }
 };
 

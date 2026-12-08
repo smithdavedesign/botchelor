@@ -2,7 +2,7 @@ import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { handle, json, readBodyText } from "@/lib/http";
-import { checkoutOwner, claimPlanEvent, grantPlan, planPriceCents, plansOn, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
+import { checkoutOwner, claimPlanEvent, grantPlan, planPriceCents, PLANS, plansOn, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
 import {
   invoicePeriodEnd,
   invoiceSubscription,
@@ -80,7 +80,26 @@ export const POST = handle(async (req) => {
   // grants nothing: the checkout does.
   if (GRANTING_EVENTS.has(event.data.type)) {
     const checkout = str(o.client_reference_id);
-    if (o.mode === "subscription" && o.payment_status === "paid" && checkout) {
+    // A free trial (the Payment Link's trial_period_days, PLANS[plan].trialDays): the checkout completes with nothing to
+    // pay yet, and the plan runs through the trial. The first charge comes as the subscription's first cycle invoice
+    // (invoice.paid, subscription_cycle), which extends it like any renewal; a card that fails then lets it lapse.
+    const trial = o.mode === "subscription" && o.payment_status === "no_payment_required" && o.amount_total === 0 && Boolean(checkout);
+    if (trial) {
+      owner = await checkoutOwner(db, checkout!);
+      subId = str(o.subscription);
+      const days = owner ? PLANS[owner.plan].trialDays : 0;
+      if (owner && days > 0) {
+        const email = str((o.customer_details as Record<string, unknown> | undefined)?.email);
+        await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, periodEnd: new Date(Date.now() + days * 86_400_000) });
+        track("trial_started", { product: `${owner.plan}_plan` });
+        outcome = "trial";
+        await sendPlanEmail(db, owner.userId, owner.plan, "confirmation", process.env, true).catch((err) => console.error(`[plans] trial confirmation failed: ${err instanceof Error ? err.message : err}`));
+      } else if (owner) {
+        // A $0 checkout for a plan that has no trial here: another link, not granted.
+        console.error(`[plans] checkout ${str(o.id) ?? "?"} paid nothing for the ${owner.plan} plan, which has no trial: not granted (event ${event.data.id})`);
+        outcome = "underpaid";
+      }
+    } else if (o.mode === "subscription" && o.payment_status === "paid" && checkout) {
       owner = await checkoutOwner(db, checkout);
       subId = str(o.subscription);
       if (owner && !paidAtLeast(o, planPriceCents(owner.plan))) {
