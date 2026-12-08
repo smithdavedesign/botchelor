@@ -98,7 +98,7 @@ afterEach(() => {
 
 describe("the /alternatives pages", () => {
   it("one per app, each with its FAQ in the page and in its structured data, word for word", () => {
-    expect(ALTERNATIVES.map((a) => a.slug)).toEqual(["character-ai", "janitor-ai", "spicychat", "chai"]);
+    expect(ALTERNATIVES.map((a) => a.slug)).toEqual(["character-ai", "janitor-ai", "spicychat", "chai", "replika", "nomi", "kindroid"]);
     for (const alt of ALTERNATIVES) {
       const html = text(renderToStaticMarkup(createElement(AlternativePage, { alt })));
       const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1].replace(/\\u0026/g, "&")) as { "@type": string; mainEntity?: { name: string; acceptedAnswer: { text: string } }[] }[];
@@ -127,12 +127,12 @@ describe("the /alternatives pages", () => {
     // Both routes' titles come from the one helper (lib/alternatives.ts alternativeWords).
     expect(metadata.title).toBe(alternativeWords(alternativeBySlug("character-ai")!).title);
     const { generateStaticParams, generateMetadata: slugMetadata } = await import("@/app/alternatives/[slug]/page");
-    expect(generateStaticParams().map((p) => p.slug)).toEqual(["janitor-ai", "spicychat", "chai"]);
+    expect(generateStaticParams().map((p) => p.slug)).toEqual(["janitor-ai", "spicychat", "chai", "replika", "nomi", "kindroid"]);
     const chai = await slugMetadata({ params: Promise.resolve({ slug: "chai" }) });
     expect(chai.title).toBe(alternativeWords(alternativeBySlug("chai")!).title);
     expect(chai.alternates?.canonical).toBe("/alternatives/chai");
     const urls = staticSitemap("https://botchelor.com").map((e) => e.url);
-    for (const slug of ["character-ai", "janitor-ai", "spicychat", "chai"]) expect(urls).toContain(`https://botchelor.com${alternativePath(slug)}`);
+    for (const slug of ["character-ai", "janitor-ai", "spicychat", "chai", "replika", "nomi", "kindroid"]) expect(urls).toContain(`https://botchelor.com${alternativePath(slug)}`);
     expect(urls.filter((u) => u.endsWith("/alternatives/character-ai"))).toHaveLength(1);
   });
 });
@@ -340,7 +340,7 @@ describe("the /alternatives lists", () => {
     expect(status.until).toBe(characterAiNote.until);
     expect(status.also).toBeDefined();
     const others = ALTERNATIVES.filter((a) => a.slug !== "character-ai");
-    expect(others).toHaveLength(3);
+    expect(others).toHaveLength(6);
     for (const alt of others) {
       const block = (now: Date) => {
         const section = listSection(render(alt, undefined, now))!;
