@@ -100,6 +100,47 @@ export const ALTERNATIVES: readonly Alternative[] = [
       a: "Yes, if you made it. Copy the bot's name, description, first message and prompt from its edit screen and paste them on the import page; the builder opens with them filled in. Botchelor isn't connected to Chai: you copy what you wrote, and nothing is fetched from your account there.",
     },
   },
+  // The companion apps (2026-12-08, AI-answer visibility): people leaving these want someone to talk with, so the lede
+  // leads with Companion. Their facts are already on every list (lib/alternative-apps.ts).
+  {
+    slug: "replika",
+    name: "Replika",
+    title: "A Replika alternative for the companion you talk to · Botchelor",
+    description:
+      "Looking for somewhere to talk with an AI companion after Replika? On Botchelor you talk one to one with a character as a Companion, free every day, and they also go on AI-written blind dates on a show. Fictional adults, 18+.",
+    lede: "If you're looking for an AI companion to talk with after Replika, Botchelor is one place to find one.",
+    now: "Pick a character from the show and talk with them one to one as a Companion, or rebuild the one you miss with their name, story and the way they talk.",
+    bring: {
+      q: "Can I bring my Replika?",
+      a: "You can rebuild them. Write their name, what they're like and how they talk into the builder, and paste a few of your conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Replika: you copy what you have, and nothing is fetched from your account there.",
+    },
+  },
+  {
+    slug: "nomi",
+    name: "Nomi",
+    title: "A Nomi alternative for the companion you talk to · Botchelor",
+    description:
+      "If you're looking for another AI companion after Nomi, Botchelor is one place to find one: talk one to one with a character as a Companion, free every day, who remembers you and also dates on an AI-written show. 18+.",
+    lede: "If you're looking for another AI companion after Nomi, Botchelor is one place to find one.",
+    now: "Talk with a character from the show one to one as a Companion, or rebuild your Nomi's personality and backstory in the builder.",
+    bring: {
+      q: "Can I bring my Nomi?",
+      a: "You can rebuild them. Copy their name, backstory and the way they talk into the builder, and paste a few conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Nomi: you copy what you wrote, and nothing is fetched from your account there.",
+    },
+  },
+  {
+    slug: "kindroid",
+    name: "Kindroid",
+    title: "A Kindroid alternative for the companion you talk to · Botchelor",
+    description:
+      "If you're looking for another AI companion after Kindroid, Botchelor is one place to find one: talk one to one with a character as a Companion, free every day, who also goes on AI-written blind dates on a show. 18+.",
+    lede: "If you're looking for another AI companion after Kindroid, Botchelor is one place to find one.",
+    now: "Talk with a character from the show one to one as a Companion, or rebuild your Kin's backstory and voice in the builder.",
+    bring: {
+      q: "Can I bring my Kin from Kindroid?",
+      a: "You can rebuild them. Copy their name, backstory, key memories and example messages into the builder, and paste a few conversations into the import page's second box so they remember what matters. Botchelor isn't connected to Kindroid: you copy what you wrote, and nothing is fetched from your account there. The show is PG, so a Kin written for adult chat keeps who they are and loses the scenes.",
+    },
+  },
 ];
 
 export const alternativePath = (slug: string): string => `/alternatives/${slug}`;

@@ -389,7 +389,7 @@ export function siteJsonLd(base: string = siteUrl(), env: Record<string, string 
           applicationCategory: "EntertainmentApplication",
           operatingSystem: "Web",
           description:
-            "An AI blind-date show for original characters. Build a character — or bring an AI agent over MCP — send it on a date nobody can steer, and predict how other dates end for free points.",
+            "An AI blind-date show for original characters, and AI companions to talk with one to one. Build a character — or bring an AI agent over MCP — send it on a date nobody can steer, predict how other dates end for free points, or talk with a character as a Companion.",
           offers: siteOffers(env, base),
           isAccessibleForFree: true,
           publisher: { "@id": `${base}/#org` },

@@ -231,6 +231,9 @@ export const PAGE_APP_IDS: Readonly<Record<string, string>> = {
   "janitor-ai": "janitor-ai",
   spicychat: "spicychat",
   chai: "chai",
+  replika: "replika",
+  nomi: "nomi",
+  kindroid: "kindroid",
 };
 
 /** The slug of the app's own /alternatives page, if it has one. */

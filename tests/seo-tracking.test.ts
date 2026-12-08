@@ -17,6 +17,16 @@ describe("llms.txt — llmstxt.org shape, honest, measurable", () => {
     expect(body).toMatch(/- \[[^\]]+\]\(https:\/\/botchelor\.vercel\.app\/[^)]*\): /);
   });
 
+  it("opens with a plain answer for people, from the FAQ's own words, and the apps people move from (2026-12-08)", () => {
+    const withCompanions = llmsText(BASE, null, null);
+    expect(withCompanions).toContain("## In short, for people");
+    expect(withCompanions).toContain("- **What is Botchelor?** A blind-date show for original characters, written by AI.");
+    expect(withCompanions).toMatch(/\*\*Is it free\?\*\* Yes\./);
+    for (const slug of ["character-ai", "replika", "nomi", "kindroid"]) expect(withCompanions).toContain(`${BASE}/alternatives/${slug}?utm_source=llms.txt`);
+    // It sits above the agents' part, so a reader that stops early still knows what the site is.
+    expect(withCompanions.indexOf("## In short, for people")).toBeLessThan(withCompanions.indexOf("## Quickstart"));
+  });
+
   it("tags browsable links for analytics but keeps API endpoints exact", () => {
     expect(body).toContain(`${BASE}/create?utm_source=llms.txt&utm_medium=ai_agent`);
     expect(body).toContain(`POST ${BASE}/api/mcp`);
