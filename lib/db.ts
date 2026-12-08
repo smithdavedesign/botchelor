@@ -3642,11 +3642,23 @@ create table if not exists show_portrait_tries (
 -- Smaller copies of a post's picture for the tiles and reels (lib/showcase-thumbs.ts), drawn once, gone with the post.
 create table if not exists showcase_thumbs (
   post_id text not null references showcase_posts (id) on delete cascade,
-  size text not null check (size in ('tile', 'screen')),
+  size text not null check (size in ('strip', 'tile', 'screen')),
   data bytea not null,
   created_at timestamptz not null default now(),
   primary key (post_id, size)
 );
+-- The Studio strip's smaller size (lib/showcase-thumbs.ts, 2026-12-08). Replaced in place, once.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid = 'showcase_thumbs'::regclass and conname = 'showcase_thumbs_size_check'
+       and pg_get_constraintdef(oid) like '%strip%'
+  ) then
+    alter table showcase_thumbs drop constraint if exists showcase_thumbs_size_check;
+    alter table showcase_thumbs add constraint showcase_thumbs_size_check check (size in ('strip', 'tile', 'screen'));
+  end if;
+end $$;
 -- Living portraits (lib/showcase-loops.ts; David, 2026-10-29): a safe picture brought to life as a short clip, each
 -- picture or portrait once. owner_id is whose post it becomes: the creator's, or the show's own for a public
 -- character someone else made.

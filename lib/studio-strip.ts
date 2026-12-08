@@ -10,8 +10,8 @@ import { seasonIdOf } from "./season-window";
 
 export type StripPicture = { id: string; character_id: string; name: string; likes: number };
 
-/** The tile-sized copy of a post's picture (lib/showcase.ts mediaHref, for a pg post). */
-export const stripSrc = (postId: string): string => `/api/showcase/${encodeURIComponent(postId)}/media?size=tile`;
+/** The strip-sized copy of a post's picture (lib/showcase-thumbs.ts; lib/showcase.ts mediaHref, for a pg post). */
+export const stripSrc = (postId: string): string => `/api/showcase/${encodeURIComponent(postId)}/media?size=strip`;
 
 /** Where a tap on one goes: the reels, opened at it. */
 export const stripHref = (postId: string): string => `/showcase/reels?start=${encodeURIComponent(postId)}`;
