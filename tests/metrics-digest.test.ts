@@ -160,7 +160,7 @@ describe("sending", () => {
     await t.db.query(`insert into metrics_digests (day, via) values ($1, 'pending')`, [DAY]);
     expect(await digestPending(t.db, NOW)).toBe(true);
     expect(await sendMetricsDigest(t.db, env, up, NOW)).toMatchObject({ reason: "already_sent" });
-    await t.db.query(`update metrics_digests set sent_at = now() - interval '20 minutes' where day = $1`, [DAY]);
+    await t.db.query(`update metrics_digests set sent_at = '2026-11-01T00:00:00Z' where day = $1`, [DAY]);
     expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "slack", day: DAY });
     expect(await digestPending(t.db, NOW)).toBe(false);
     expect((await t.db.query(`select via from metrics_digests where day = $1`, [DAY])).rows[0]).toEqual({ via: "slack" });
