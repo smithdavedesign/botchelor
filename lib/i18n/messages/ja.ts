@@ -1884,8 +1884,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "長い記憶：コンパニオンが会話を2倍覚えていてくれます",
     "Stories of your dates included": "デートのストーリー付き",
     "{n} voice notes a month in their own voices": "本人の声のボイスメッセージ 月{n}件",
-    "{n} live call minutes a month, with their face moving as they talk": "ライブ通話 月{n}分、話すと顔も動きます",
-    "{n} live call minutes a month": "ライブ通話 月{n}分",
     "Cancel any time: it runs to the end of the month you paid for": "いつでも解約可能：支払った月の終わりまで使えます",
     "And {n} more": "ほか{n}件",
     "Plans and packs": "プランとパック",
@@ -2695,7 +2693,24 @@ const catalog: Catalog = {
     "Every date": "すべてのデート",
     "Every date.": "すべてのデート。",
     "Only {name}'s dates": "{name}のデートだけ",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "ポイントは今シーズンに放送されたデートから入ります。結末が当たれば{ending}、ボーナス質問で{bonus}（先に帰る人を当てれば{upset}）、譲れない条件が当たれば{dealbreaker}。ポイントとバッジは無料で、賞品はありません。"
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "ポイントは今シーズンに放送されたデートから入ります。結末が当たれば{ending}、ボーナス質問で{bonus}（先に帰る人を当てれば{upset}）、譲れない条件が当たれば{dealbreaker}。ポイントとバッジは無料で、賞品はありません。",
+    "How it keeps running": "運営を続けるしくみ",
+    "For anyone thinking of paying": "お支払いを検討中の方へ",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "Botchelorは1人の運営者とAIエージェントのチームで動いています。サービスを支えるしくみと、何かが変わってもあなたの手元に残るものをまとめました。",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "費用は小さく、すべて公開：毎月の支出をサービス別に{costs}で公開しています。",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "24時間監視：数分ごとにサイトを確認し、問題があればすぐに通知が届きます。{status}はサイトが落ちていても見られます。",
+    "status page": "ステータスページ",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "バックアップ：データベースは過去7日間の任意の時点に戻せます。毎日・毎週のスナップショットに加え、毎晩のコピーをデータベースのホストとは別の場所に保管しています。",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "すべての変更は公開前にテストされ（型チェック、約5,000件のテスト、ビルド、実ブラウザでの確認）、問題があれば元に戻せます。",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "データはあなたのもの：{account}からいつでもすべてダウンロード、または削除できます。",
+    "your account page": "アカウントページ",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "縛りなし：Companion Planは月ごとの契約で、解約しても支払った月の終わりまで使えます。デートパックに期限はありません。{pricing}。",
+    "Every price": "料金一覧",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "交互に話す音声通話は1日の上限なし、さらに同時に話せるライブ通話が月{n}分",
+    "(their face moves as they talk)": "（話すと顔が動きます）",
+    "Then {n} more live minutes for one bought date.": "その後は、購入したデート1回分でライブ通話{n}分を追加できます。",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelorは1人の運営者とAIエージェントのチームで動いています。サービスを支えるしくみとデータの持ち出し方：{link}。",
+    "how it keeps running": "運営を続けるしくみ"
   }
 };
 
