@@ -219,7 +219,7 @@ export const POST = handle(async (req) => {
   // Its originality score, for us only (characters.originality_score): nobody is shown a grade.
   await scheduleOriginalityRecord(db, id);
   // Original art made theirs (lib/showcase-art.ts claimArt) is their headshot; else, or if someone got there first, one is drawn.
-  const art = input.art_id ? await claimArt(db, input.art_id, id, sess.userId) : null;
+  const art = input.art_id ? await claimArt(db, input.art_id, id) : null;
   // Every character has a headshot (lib/default-portraits.ts), drawn after the response whoever made it.
   await schedulePortrait(db, id);
   // A person's character, swipe-ready: the welcome experiment (lib/welcome.ts), after the response. Never an agent's.

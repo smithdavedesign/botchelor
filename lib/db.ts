@@ -3617,7 +3617,6 @@ create table if not exists original_art (
 create index if not exists original_art_waiting_idx on original_art (created_at) where status = 'waiting';
 -- "Make them yours" (lib/showcase-art.ts claimArt; David, 2026-12-08): a posted picture becomes one person's new
 -- character's portrait, once. Its post then shows that character.
-alter table original_art add column if not exists claimed_by text;
 alter table original_art add column if not exists claimed_character text references characters (id) on delete set null;
 alter table original_art add column if not exists claimed_at timestamptz;
 alter table showcase_posts alter column character_id drop not null;

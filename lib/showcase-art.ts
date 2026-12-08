@@ -173,20 +173,20 @@ export async function claimableArt(db: Db, id: string): Promise<{ id: string; ti
  * Makes a posted picture this new character's portrait (approved, PG), if it's still free: claimed first, so two saves
  * at once never both get it. Its post then shows the character. `taken`: someone got there first (or it's gone).
  */
-export async function claimArt(db: Db, artId: string, characterId: string, ownerId: string): Promise<"claimed" | "taken"> {
+export async function claimArt(db: Db, artId: string, characterId: string): Promise<"claimed" | "taken"> {
   const row = (
     await db.query<{ post_id: string | null; title: string; mime: string; data: Buffer | Uint8Array | null; object_key: string | null }>(
-      `update original_art a set claimed_by = $3, claimed_character = $2, claimed_at = now()
+      `update original_art a set claimed_character = $2, claimed_at = now()
         where a.id = $1 and a.status = 'posted' and a.claimed_character is null
           and exists (select 1 from showcase_posts p where p.id = a.post_id and p.status = 'live' and not p.held)
         returning a.post_id, a.title, a.mime, a.data, a.object_key`,
-      [artId, characterId, ownerId],
+      [artId, characterId],
     )
   ).rows[0];
   if (!row) return "taken";
   const bytes = await readBytes(row);
   if (!bytes) {
-    await db.query(`update original_art set claimed_by = null, claimed_character = null, claimed_at = null where id = $1`, [artId]);
+    await db.query(`update original_art set claimed_character = null, claimed_at = null where id = $1`, [artId]);
     return "taken";
   }
   const assetId = await recordAsset(db, {
