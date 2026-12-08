@@ -199,7 +199,8 @@ describe("engine v4: a dealbreaker is one factor among several", () => {
     const minor = cases.find((c) => !c.trace!.reasons.includes("dealbreaker_decided"))!;
     expect(deciding && minor).toBeTruthy();
     const h1 = dateHeading(deciding.outcome, names, deciding.input.a.strategy, deciding.trace, false, null, 4);
-    expect(h1.says).toMatch(/dealbreaker trips?, and \w+ is the weak spot$/);
+    // #2733: a number that hardly cost it isn't named beside the dealbreaker.
+    expect(h1.says).toMatch(/dealbreakers? trips?(?:, and \w+ is the weak spot)?$/i);
     expect(h1.factors[0]).toMatch(/dealbreakers? trips? \(what on stays private\): it decides this one$/);
     const h2 = dateHeading(minor.outcome, names, minor.input.a.strategy, minor.trace, false, null, 4);
     expect(h2.says).not.toMatch(/dealbreaker/);
@@ -323,7 +324,7 @@ describe("engine v4 in the live flow: your own two characters", () => {
     expect(r.recap.ending).toBe("friends");
     expect(r.row).toMatchObject({ ending: "friends", wishes: { a: true, b: true, engine: "disaster" } });
     const ep = (await call("get_episode", { episode_id: r.id }, ctx)).structuredContent;
-    expect(ep.why).toMatch(/Both of them wanted to see each other again/);
+    expect(ep.why).toMatch(/^Just friends: both of them wanted to see each other again/);
   });
 
   it("both no blocks a second date; one each leaves the engine's ending", async () => {

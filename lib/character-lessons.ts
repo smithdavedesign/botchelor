@@ -38,6 +38,7 @@
  * memory page and the recap leave them out, and no text is sent. Rows already written stay and come back with the switch.
  */
 import { episodesOf } from "./character-memories";
+import { tipLine } from "./choices";
 import type { PromptLessons } from "./character";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
@@ -54,6 +55,7 @@ import { checkSheetText, checkShowText } from "./safety";
 import { PERSONA_OWNER_PREFIX } from "./step-in-shared";
 import { venuePhrase } from "./venues";
 import { endingWhy } from "./why";
+import type { StoredWishes } from "./wishes";
 
 /** Lines a week, and how long one may be. */
 export const LESSONS_MAX = 3;
@@ -165,6 +167,7 @@ type DateRow = {
   sides: [SideOutcome, SideOutcome] | null;
   strategy: Strategy | null;
   engine_version: number | null;
+  wishes: StoredWishes | null;
   inner_life: StoredInner | null;
   line_sides: ("a" | "b")[] | null;
   roleplay: boolean;
@@ -181,7 +184,7 @@ const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, ma
  * arithmetic that follows it on the episode page.
  */
 function whyLine(r: DateRow): string | null {
-  const why = endingWhy(r.ending, r.box_score, r.sides, r.strategy, r.engine_version, [r.a_name, r.b_name], r.date_number);
+  const why = endingWhy(r.ending, r.box_score, r.sides, r.strategy, r.engine_version, [r.a_name, r.b_name], r.date_number, tipLine(r.wishes, r.ending, [r.a_name, r.b_name]));
   return why ? oneLine(why.split(" Endings read")[0]) : null;
 }
 
@@ -265,7 +268,7 @@ export async function lessonFacts(db: Db, characterId: string, now: Date = new D
     `select e.id, e.revealed_at, e.ending, e.setup->>'venue' as venue, ${dateNumberSql("e")} as date_number,
             (e.character_a = $1) as is_a, o.name as partner, a.name as a_name, b.name as b_name,
             case when e.character_a = $1 then e.reflections->>'a' else e.reflections->>'b' end as my_reflection,
-            e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version,
+            e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, e.wishes,
             e.inner_life,
             (select jsonb_agg(t->>'side' order by ord) from jsonb_array_elements(coalesce(e.transcript, '[]'::jsonb)) with ordinality as x(t, ord)) as line_sides,
             coalesce(e.setup ? 'roleplay', false) as roleplay,

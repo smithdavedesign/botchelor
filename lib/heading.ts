@@ -76,6 +76,11 @@ export function pulls(box: Box | null | undefined, strategy: Strategy | null | u
 /** The number that cost the date most (the weak spot), or null without a box score. */
 export const weakest = (box: Box | null | undefined, strategy: Strategy | null | undefined, version?: number | null): Pull | null => pulls(box, strategy, version).at(-1) ?? null;
 
+/** A pull this small (a few points off an ordinary start, as weighed) is a nudge, not what decided the night. */
+const SMALL_PULL = 2;
+/** #2733: did this number cost the date enough to say it did? */
+export const costly = (p: Pull): boolean => p.pull <= -SMALL_PULL;
+
 /** What moved a number most, in words, from the engine's trace: what pulled it the way it went. Null without a trace. */
 function becauseOf(trace: EngineTrace | null | undefined, v: DateVariable, against: boolean): string | null {
   const terms = trace?.terms?.[v];
@@ -206,9 +211,11 @@ export function dateHeading(
       ? carries(best)
       : ending === "friends"
         ? `${isThere(best)}, but ${neverGoing(worst)}`
-        : `${dealbreaker ? `${dealbreaker}, and ` : ""}${worst.v} is the weak spot`;
+        : costly(worst)
+          ? `${dealbreaker ? `${dealbreaker}, and ` : ""}${worst.v} is the weak spot`
+          : (dealbreaker ?? "nothing drags it down much, but nothing lifts it far enough");
   const says = !why ? head : lift?.unless ? `${head}. ${cap(why)}` : `${lead}: ${why}`;
-  const play = !best || !worst ? null : ending === "second_date" ? readsAs(best) : ending === "disaster" ? readsAs(worst) : `${readsAs(best)}; ${readsAs(worst)}`;
+  const play = !best || !worst ? null : ending === "second_date" ? readsAs(best) : ending === "disaster" ? readsAs(worst) : costly(worst) ? `${readsAs(best)}; ${readsAs(worst)}` : readsAs(best);
   const lever = lift ? lift.lever : twoAgent ? TWO_AGENT_LEVER : OWN_LEVER;
   return {
     ending,
@@ -225,7 +232,10 @@ const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 // so the heading says what it did, not that it stayed low.
 const carries = (p: Pull): string => (p.v === "awkwardness" ? "an easy flow carries it" : `${p.v} carries it`);
 const isThere = (p: Pull): string => (p.v === "awkwardness" ? "it flows easily" : `${p.v} is there`);
-const neverGoing = (p: Pull): string => (p.v === "awkwardness" ? "the awkwardness never lifts" : `${p.v} never gets going`);
+// #2733 (the 2026-12-08-0610 run: "the awkwardness never lifts" beside "awkwardness is mild"): a number that hardly cost
+// the date isn't what holds it at friends, and an awkwardness the factors call mild is a little stiffness.
+const neverGoing = (p: Pull): string =>
+  !costly(p) ? "not enough for more" : p.v !== "awkwardness" ? `${p.v} never gets going` : level(p.v, p.final) === "mild" ? "a little stiffness holds it back" : "the awkwardness never lifts";
 const LEAD: Record<Ending, string> = { second_date: "heading for a second date", friends: "closing as friends", disaster: "heading for a disaster" };
 /** The heading's lead for one date: a couple's third date is "heading for a fourth date". */
 // #2492: the next date's number read as this one's ("heading for a third date" on a second date), so it says which this is.
@@ -250,10 +260,11 @@ export const headingLine = (h: Heading): string => `Where it's heading (step.hea
  * A disaster's weak spot in plain words, for its why (lib/why.ts): the number that cost it most, as the date's strategy
  * weighs it. Null without a box score, and (#2704, the 2026-12-05-0610 run: "The weak spot was awkwardness" when
  * awkwardness fell to 39 from its 40 start) when no number finished worse than an ordinary date's: then none cost it.
+ * #2733: nor when the worst of them cost it next to nothing (SMALL_PULL: awkwardness 41).
  */
 export function weakSpotLine(box: Box | null | undefined, strategy: Strategy | null | undefined, version?: number | null): string | null {
   const w = weakest(box, strategy, version);
-  return w && w.pull < 0 ? `The weak spot was ${w.v}: ${PLAIN[w.v].past}.` : null;
+  return w && costly(w) ? `The weak spot was ${w.v}: ${PLAIN[w.v].past}.` : null;
 }
 
 /**
@@ -261,9 +272,6 @@ export function weakSpotLine(box: Box | null | undefined, strategy: Strategy | n
  * map to your lines' hint"): what set the ending, the number that mattered most this time and how it reads in a line, and
  * what to do with that on the next date. `dateNumber`: which date it was for the couple (lib/rules dateNumberOf).
  */
-/** A pull this small (a few points off an ordinary start, as weighed) is a nudge, not what decided the night. */
-const SMALL_PULL = 2;
-
 export function numbersHint(ending: Ending | null | undefined, box: Box | null | undefined, strategy: Strategy | null | undefined, dateNumber?: number | null, version?: number | null): string {
   const ranked = pulls(box, strategy, version);
   const key = !ranked.length ? null : ending === "disaster" || ending === "friends" ? ranked.at(-1)! : ranked[0];

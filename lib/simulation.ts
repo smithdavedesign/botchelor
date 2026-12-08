@@ -5,8 +5,8 @@
  * in the engine; they are never sent to spectators.
  */
 import { endingWhy } from "./why";
-import { choiceLine } from "./choices";
-import { wishLine, type StoredWishes } from "./wishes";
+import { tipLine } from "./choices";
+import type { StoredWishes } from "./wishes";
 import { shortName } from "./names";
 import type { Db } from "./db";
 import {
@@ -864,8 +864,8 @@ async function replayDoors(
   // #2420: the base reads as the episode's own `why` does (lib/game.ts): the date's sides (whose dealbreaker tripped, by
   // first name, never the cue) and, when the two sides' wishes or answers tipped the ending, the line that says so.
   const names: [string, string] = [row.a_name, row.b_name];
-  const tip = row.wishes?.choices ? choiceLine(row.wishes.choices, row.wishes.engine, row.ending, names) : wishLine(row.wishes, row.ending);
-  const baseWhy = [endingWhy(row.ending, row.box_score, row.sides, setup.strategy, setup.engine_version, names, dateNumberOf(setup)), tip].filter(Boolean).join(" ") || null;
+  const tip = tipLine(row.wishes, row.ending, names);
+  const baseWhy = endingWhy(row.ending, row.box_score, row.sides, setup.strategy, setup.engine_version, names, dateNumberOf(setup), tip) ?? tip;
   // The alternate is the engine alone: no wishes are replayed. Said when they changed the ending that aired.
   const tippedAired = row.wishes?.engine !== undefined && row.wishes.engine !== row.ending;
   const altWhy =

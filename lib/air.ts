@@ -35,6 +35,8 @@ import { settleDareForEpisode } from "./dare-points";
 import { DRAMA_QUESTION_LABELS, dramaAnswerLabel, dramaPickPoints, ENDING_DETAIL_LABELS, endingDetailOf, ENDING_LABELS, predictionPoints, REPORT_HIDE_THRESHOLD, WATCH_DECISION_INDEX, WATCH_PHASES, WRITE_TIME } from "./rules";
 import { dateNumberSql } from "./date-number";
 import { endingWhy } from "./why";
+import { tipLine } from "./choices";
+import type { StoredWishes } from "./wishes";
 import { SHOW_DATE_TEASE, isShowDate } from "./show-spoilers";
 
 /**
@@ -197,11 +199,11 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
   const { rows } = await db.query<{
     user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; ending_detail: string | null; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null;
     is_public: boolean; tipped: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
-    box_score: Parameters<typeof endingWhy>[1]; sides: Parameters<typeof endingWhy>[2]; strategy: Strategy | null; engine_version: number | null; date_number: number | null;
+    box_score: Parameters<typeof endingWhy>[1]; sides: Parameters<typeof endingWhy>[2]; strategy: Strategy | null; engine_version: number | null; date_number: number | null; wishes: StoredWishes | null;
   }>(
     `select p.user_id, p.pick, p.drama_pick, e.ending, e.ending_detail, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped, ca.name as a, cb.name as b,
             ca.is_house as a_house, cb.is_house as b_house,
-            e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, ${dateNumberSql("e")} as date_number
+            e.box_score, e.sides, e.setup->>'strategy' as strategy, (e.setup->>'engine_version')::int as engine_version, ${dateNumberSql("e")} as date_number, e.wishes
        from predictions p join episodes e on e.id = p.episode_id
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
@@ -228,7 +230,7 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     }
     // #2677 (the 2026-12-04-0946 run: "a way to see why a prediction missed"): a missed pick says what decided the ending
     // (the episode's own why, its first sentence), and a drama pick says how it did, with its points.
-    const why = right ? null : endingWhy(r.ending, r.box_score, r.sides, r.strategy, r.engine_version, [r.a, r.b], r.date_number);
+    const why = right ? null : endingWhy(r.ending, r.box_score, r.sides, r.strategy, r.engine_version, [r.a, r.b], r.date_number, tipLine(r.wishes, r.ending, [r.a, r.b]));
     const whyLine = why ? ` Why: ${firstSentence(why)}` : "";
     const drama =
       r.drama_pick && r.drama_question && r.drama_answer
