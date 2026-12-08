@@ -110,6 +110,17 @@ export function hotTakesOf(extras: Pick<CharacterExtras, "hot_takes"> | null | u
 }
 
 /**
+ * The hot takes the show dealt a character, for its owner (#2721: an owner met five opinions it never wrote inside a date's
+ * step prompt). Null when there are none, or when its creator wrote their own, which are on its sheet and win. Owner only:
+ * the other side hears one when it's said.
+ */
+export function dealtHotTakes(extras: Pick<CharacterExtras, "hot_takes"> | null | undefined, stored: StoredHotTakes | null | undefined): { takes: string[]; note: string } | null {
+  if (cleanTakes(extras?.hot_takes ?? []).length) return null;
+  const takes = hotTakesOf(null, stored);
+  return takes.length ? { takes, note: "Opinions the show gave it for its dates, because its sheet has none. update_character with extras: {hot_takes: [\"…\"]} uses yours instead. Only you see these." } : null;
+}
+
+/**
  * Makes sure every character here has hot takes before its date is written: one with none of its creator's and none
  * stored gets them derived once (the model, else the fallback) and stored. Best-effort and quick: a failure leaves the
  * date to play without. Never rewrites stored or creator-written ones.

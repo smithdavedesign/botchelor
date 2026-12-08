@@ -118,6 +118,7 @@ import { logShown, settleSuggestions, suggestTies } from "../social/suggest";
 import { DECLARED_ROLES } from "../social/relations";
 import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
+import { dealtHotTakes, type StoredHotTakes } from "../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
 import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
@@ -7262,13 +7263,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const [{ episodes, record }, memory, week, credits, tagged, love] = await Promise.all([
         getCharacterHistory(db, id, 5),
         loadCharacterMemory(db, id),
-        db.query<{ this_week: StoredThisWeek | null; art_style: string }>(`select c.this_week, ${showStyleSql("c")} as art_style from characters c where c.id = $1`, [id]),
+        // #2721: its owner also sees the hot takes the show dealt it.
+        db.query<{ this_week: StoredThisWeek | null; art_style: string; own_extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
+          `select c.this_week, ${showStyleSql("c")} as art_style, case when c.owner_id = $2::text then c.extras end as own_extras, case when c.owner_id = $2::text then c.hot_takes end as hot_takes from characters c where c.id = $1`,
+          [id, viewer],
+        ),
         // 2.34.0: the seasons it has been in, as what, and what came of it (lib/profile/credits.ts): the public record.
         characterCreditsOn() ? characterCredits(db, [id]).then((m) => m.get(id) ?? [], () => []) : Promise.resolve([]),
         // 2.36.0: what kind of person (lib/character-tags.ts) and their love life, read from the graph's public layer.
         characterTags(db, [id]).then((m) => m.get(id) ?? null, () => null),
         characterStatuses(db, [id]).then((m) => m.get(id) ?? "single", () => "single" as const),
       ]);
+      const dealt = dealtHotTakes(week.rows[0]?.own_extras, week.rows[0]?.hot_takes);
       const people = connections(memory);
       const [activity, byAgent] = await Promise.all([agentActivity(db, [id]), agentBehind(db, id)]);
       // 2.4.3 (#555): one partner or more, as its owner chose (or it settled), with what that means.
@@ -7288,6 +7294,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(style ? partnerStyleEcho(style.choice, style.decided) : {}),
           stage: stageFor(memory?.dates ?? 0),
           this_week: thisWeek(id, week.rows[0]?.this_week),
+          ...(dealt ? { show_hot_takes: dealt } : {}),
           record,
           ...(credits.length
             ? {
@@ -7950,8 +7957,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const saved = new Map(
         (profiles.length
           ? (
-              await db.query<{ id: string; dealbreaker: string; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; talk: string | null; visibility: string | null; open_audience: string; this_week: StoredThisWeek | null }>(
-                `select id, dealbreaker, partner_style, partner_style_decided, talk, visibility, open_audience, this_week from characters where id = any($1) and owner_id = $2`,
+              await db.query<{ id: string; dealbreaker: string; partner_style: PartnerStyle | null; partner_style_decided: DecidedStyle | null; talk: string | null; visibility: string | null; open_audience: string; this_week: StoredThisWeek | null; extras: CharacterExtras | null; hot_takes: StoredHotTakes | null }>(
+                `select id, dealbreaker, partner_style, partner_style_decided, talk, visibility, open_audience, this_week, extras, hot_takes from characters where id = any($1) and owner_id = $2`,
                 [profiles.map((p) => p.id), who.id],
               )
             ).rows
@@ -7972,6 +7979,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           const soul = await loadSoul(db, p.id).catch(() => null);
           const soulText = soul ? Object.fromEntries(Object.entries(soul).filter(([k, v]) => k !== "signals" && v !== null && v !== "" && v !== false)) : {};
           const style: PartnerStyle = s?.partner_style ?? "decide";
+          const dealt = dealtHotTakes(s?.extras, s?.hot_takes);
           return {
             ...p,
             ...deckFields(decks.get(p.id)),
@@ -7983,6 +7991,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             visibility: s?.visibility ?? "public",
             this_week: thisWeek(p.id, s?.this_week),
             this_week_by: isOwnUpdate(s?.this_week) ? "you" : "the show",
+            ...(dealt ? { show_hot_takes: dealt } : {}),
             temperament: soul?.signals ?? null,
             soul: Object.keys(soulText).length ? soulText : null,
             // Go deeper's what they're hiding (lib/cast-secrets.ts own secrets), with whether each has slipped out on a date.
@@ -9264,11 +9273,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const id = String(args.character_id ?? "");
       if (!(await ownsCharacter(db, id, who.id))) return { error: "That character isn't yours (or doesn't exist). See my_status for your characters." };
       const c = (
-        await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null }>(
-          `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style from characters where id = $1`,
+        await db.query<{ name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; extras: CharacterExtras | null; open_to_dates: boolean; partner_style: PartnerStyle | null; hot_takes: StoredHotTakes | null }>(
+          `select name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, extras, open_to_dates, partner_style, hot_takes from characters where id = $1`,
           [id],
         )
       ).rows[0];
+      // #2721: beside the sheet, not in it, so a rebuilt copy doesn't take the show's for its creator's own.
+      const dealt = dealtHotTakes(c.extras, c.hot_takes);
       const soul = await loadSoul(db, id);
       const soulOut = soul ? Object.fromEntries(Object.entries(soul).filter(([k, v]) => k !== "signals" && v !== null && v !== "" && v !== false)) : null;
       const character = {
@@ -9296,6 +9307,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           character_id: id,
           character,
           ...(card ? { card, card_note: "A SillyTavern chara_card_v2 card: save it as .json and SillyTavern imports it." } : {}),
+          ...(dealt ? { show_hot_takes: dealt } : {}),
           note: "create_character takes this as it is (add keep_name: true while this one still exists).",
         },
         identity: who,
