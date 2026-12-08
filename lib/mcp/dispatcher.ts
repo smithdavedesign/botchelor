@@ -10007,7 +10007,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       return {
         data: {
           reviewed: { character_id: characterId, name: c?.name ?? null, whose: c?.whose ?? null },
-          review_note: `Your ${stars}-star review is on ${c ? `${c.name} (${c.whose})` : characterId}: public on its profile, and reviewing it again replaces yours.`,
+          // #2731: a line written while a date with them is unaired waits for it, so it can't give the ending away.
+          review_note: `Your ${stars}-star review is on ${c ? `${c.name} (${c.whose})` : characterId}: ${
+            r.summary.mine?.held
+              ? "the stars count now, and your line goes up on its profile once your date with them airs, so it can't give the ending away. Reviewing it again replaces yours."
+              : "public on its profile, and reviewing it again replaces yours."
+          }`,
           character_id: characterId,
           reviews: r.summary,
           ...(tags ? { tags } : {}),

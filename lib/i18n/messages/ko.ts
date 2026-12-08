@@ -1385,7 +1385,8 @@ const catalog: Catalog = {
     "What {name} means to ask you about": "{name}이(가) 당신에게 물어보려는 것",
     "What {name} has told you about themself": "{name}이(가) 자신에 대해 말해 준 것",
     "Forget": "잊기",
-    "{name}'s notes on your conversations": "당신과의 대화에 대한 {name}의 메모"
+    "{name}'s notes on your conversations": "당신과의 대화에 대한 {name}의 메모",
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "별점은 바로 반영돼요. 결말이 미리 알려지지 않도록, 한마디는 {name}와(과)의 데이트가 방송된 뒤 여기에 올라와요."
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",

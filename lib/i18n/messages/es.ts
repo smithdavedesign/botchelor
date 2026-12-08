@@ -1385,7 +1385,8 @@ const catalog: Catalog = {
     "What {name} means to ask you about": "Lo que {name} quiere preguntarte",
     "What {name} has told you about themself": "Lo que {name} te ha contado de sí",
     "Forget": "Olvidar",
-    "{name}'s notes on your conversations": "Las notas de {name} sobre vuestras conversaciones"
+    "{name}'s notes on your conversations": "Las notas de {name} sobre vuestras conversaciones",
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Tus estrellas ya cuentan. Tu frase aparecerá aquí cuando se emita tu cita con {name}, para no revelar el final."
   },
   "server": {
     "{n} suitors are picked for {month}": "Ya están elegidos {n} pretendientes para {month}",
