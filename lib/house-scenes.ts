@@ -107,7 +107,7 @@ export const HOUSE_PLACES = [
   { id: "cocktail", label: "the cocktail party", at: "at the cocktail party", when: "before the roses, glasses in hand" },
 ] as const;
 /** The places a day's scene is dealt from: every room but the cocktail party, which only a ceremony Sunday stages. */
-const DEALT_PLACES = HOUSE_PLACES.filter((p) => p.id !== "cocktail");
+export const DEALT_PLACES = HOUSE_PLACES.filter((p) => p.id !== "cocktail");
 export type HousePlaceId = (typeof HOUSE_PLACES)[number]["id"];
 export const housePlace = (id: string | null | undefined) => HOUSE_PLACES.find((p) => p.id === id) ?? HOUSE_PLACES[0];
 

@@ -50,7 +50,7 @@ import {
   basicLine,
   beatFor,
   claimScene,
-  HOUSE_PLACES,
+  DEALT_PLACES,
   housePlace,
   houseSceneHourUtc,
   houseScenesOn,
@@ -403,7 +403,7 @@ export async function ensureConfrontation(
   const facts: ConfrontFacts = {
     id,
     day,
-    place: HOUSE_PLACES[seedFrom("confrontation", day, "place") % HOUSE_PLACES.length].id,
+    place: DEALT_PLACES[seedFrom("confrontation", day, "place") % DEALT_PLACES.length].id,
     a,
     b,
     over: tension.line,
@@ -666,7 +666,7 @@ export async function ensureChallenge(
   const partnerName = partner ? ((await db.query<{ name: string }>(`select name from characters where id = $1`, [partner])).rows[0]?.name ?? null) : null;
   const prizeOf: ChallengeResult["prize"] = { day: prizeDay, with: partner, kind: house ? "lead_date" : "first_pick" };
   const prize = `${prizeWords(prizeOf, partnerName)}.`;
-  const facts: ChallengeFacts = { id, day, week, place: HOUSE_PLACES[seedFrom("challenge", day, "place") % HOUSE_PLACES.length].id, def, contestants, winner, prize };
+  const facts: ChallengeFacts = { id, day, week, place: DEALT_PLACES[seedFrom("challenge", day, "place") % DEALT_PLACES.length].id, def, contestants, winner, prize };
   const hidden = (await Promise.all(showCastIds(now).map((c) => hiddenCastSecrets(db, c, now).catch(() => [] as string[])))).flat();
   const model = opts.model ?? (houseVoiceOn() ? houseWriter() : null);
   const usage: Usage[] = [];
