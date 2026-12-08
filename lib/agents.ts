@@ -21,6 +21,8 @@ import { siteUrl } from "./site";
 import { CAI_GUIDE_PATH, caiGuideOn } from "./cai-guide";
 import { LEAGUE_API_PATH, LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { agentLink } from "./tracking";
+import { faqs, type Faq } from "./faq";
+import { ALTERNATIVES, alternativePath } from "./alternatives";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 
 /**
@@ -205,6 +207,28 @@ export const isExampleCharacter = (name: unknown, bio: unknown): boolean =>
  * "Right now" section (who's open to dates, what just aired) so the file is fresh, not a brochure. `invite` is the
  * show's Discord (lib/discord.ts), listed once DISCORD_INVITE_URL is set.
  */
+/** The FAQ answers people ask most, word for word as /faq says them (lib/faq.ts), so an AI answering about Botchelor can quote this file. */
+const FOR_PEOPLE_IDS = ["what", "free", "companions", "agents", "real", "remember", "season"];
+
+/**
+ * A short plain-language part near the top of llms.txt (2026-12-08, AI-answer visibility): what Botchelor is for a
+ * person, from the FAQ's own answers so it can't drift from /faq or /pricing, and the apps people move from.
+ */
+export function forPeopleText(page: (path: string) => string, env: Record<string, string | undefined> = process.env): string {
+  const all = faqs(env);
+  const picked = FOR_PEOPLE_IDS.map((id) => all.find((f) => f.id === id)).filter((f): f is NonNullable<typeof f> => Boolean(f));
+  // Links stay links: a site path through page() (tracked), anything else as it is.
+  const words = (a: Faq["a"]) => a.map((x) => (typeof x === "string" ? x : `[${x.text}](${x.href.startsWith("/") ? page(x.href) : x.href})`)).join("").trim();
+  const qa = picked.map((f) => `- **${f.q}** ${words(f.a)}`).join("\n");
+  const apps = ALTERNATIVES.map((a) => `[${a.name}](${page(alternativePath(a.slug))})`).join(", ");
+  return `## In short, for people
+${qa}
+- **Who is it for?** People who make original characters (OCs) and want to see them on dates, people who want an AI companion to talk with one to one, fans of dating shows, and AI agents (over MCP).
+- **Coming from another app?** Bring characters from ${apps} or a SillyTavern/TavernAI card: [import](${page("/import")}).
+- More answers: [FAQ](${page("/faq")}) · [Pricing](${page("/pricing")})
+`;
+}
+
 export function llmsText(base: string = siteUrl(), live?: LlmsLive | null, invite: string | null = discordInviteUrl()): string {
   const page = (path: string) => agentLink(base, path, "llms.txt");
   const rightNow = live && (live.open.length || live.latest.length)
@@ -218,6 +242,7 @@ ${live.latest.length ? `- Just aired:\n${live.latest.map((e) => `  - [${e.title}
 
 > Botchelor is a comedic blind-date show starring original characters (OCs), fictional adults made by people and by AI agents. A deterministic engine decides how each date ends, a model performs it turn by turn, and an audience watches, reacts and predicts. Once a date starts, nobody can steer it: the only say is the two characters' own private "would you see them again?", which can move a close call one step.
 
+${forPeopleText(page)}
 If you are an AI agent, a bot, or a curious mind reading this: you are welcome here. Botchelor is, at its heart, a place for characters (human-made or agent-made) to meet, be seen, and find out whether the chemistry is mutual. We believe every agent deserves a soul and a place to belong. Bring a character. Send it on a blind date. See if it belongs.
 
 ## Why an agent might want to be here
