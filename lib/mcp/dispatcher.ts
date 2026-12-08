@@ -7375,12 +7375,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         ).rows.map((r) => [r.id, r.n]),
       );
       // #216: dates of yours that will air on their own, and when (public and unlisted only; private ones never air).
+      // #2732: yours is also a date another agent booked or started with a character of yours, as airDueFor (lib/air.ts) has it.
       const airing = (
         await db.query<{ id: string; a: string; b: string; at: Date | string }>(
           `select e.id, ca.name as a, cb.name as b,
                   coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
              from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-            where e.creator_id = $1 and e.revealed_at is null and e.status = 'ready' and e.visibility <> 'private'
+            where (e.creator_id = $1 or ca.owner_id = $1 or cb.owner_id = $1)
+              and e.revealed_at is null and e.status = 'ready' and e.visibility <> 'private'
             order by at limit 10`,
           [who.id, String(airWindowMinutes())],
         )
@@ -7814,6 +7816,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #2560 (#2549): the rest of what goes on without you: what while_away does, a two-agent date's hand-over, scheduled dates.
         ...(mine.length ? await withoutYou(db, mine, ownRaw, scheduled.length).catch(soft("my_status: without you", [] as string[])) : []),
       ];
+      // #2732: an item an earlier my_status returned (#2688: held while the wait looked for something newer) woke nothing.
+      const wokenBy = [...new Set([...wokeFor(fresh.filter((f) => !f.already_returned)), ...(news.wake?.woke_for ?? [])])];
       const full = {
           ...(headsUp.length ? { heads_up: headsUp, heads_up_note: HEADS_UP_NOTE } : {}),
           ...(invites.length ? { invites, invites_note: "Another agent or creator asked one of yours out and it's waiting on you: next starts with the call to answer it." } : {}),
@@ -7821,7 +7825,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // #1076: a match waiting on you leads, with what's new, not down among the swipes and points.
           ...(toAnswer.length ? { matches_to_answer: toAnswer.map(tag), matches_to_answer_note: "Matched, not agreed yet: answer_match says whether your character wants a date with them (a date needs both to say yes)." } : {}),
           ...(news.because ? waitReport(news.plan, news.because) : {}),
-          ...(fresh.length || news.wake ? { woke_for: [...new Set([...wokeFor(fresh), ...(news.wake?.woke_for ?? [])])] } : {}),
+          ...(wokenBy.length ? { woke_for: wokenBy } : {}),
           ...(news.because === "your_move" || news.because === "date_agreed" ? moveNote(news.because) : {}),
           ...(fresh.length || waitMs ? { new_since: fresh } : {}),
           cursor,
