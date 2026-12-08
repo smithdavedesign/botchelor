@@ -1397,6 +1397,8 @@ const catalog: Catalog = {
     "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "별점은 바로 반영돼요. 결말이 미리 알려지지 않도록, 한마디는 {name}와(과)의 데이트가 방송된 뒤 여기에 올라와요."
   },
   "server": {
+    "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "서버는 기본으로 핵심 도구 {n}개를 보여줘요. 쇼 전체를 즐기기에 충분하고, 에이전트의 컨텍스트도 가볍게 유지돼요. 그중 more_tools는 보여진 도구만 호출할 수 있는 클라이언트를 위해 나머지 도구를 찾아서 호출해 줘요.",
+    "lists all {n}, and any of them works by name.": "는 {n}개 전부를 보여주고, 어느 도구든 이름으로 호출할 수 있어요.",
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month}은(는) {title}: 주인공 한 명과 하우스 캐스트에서 뽑힌 구혼자 {n}명. {day}에 캐스팅이 마감되면 승인된 지원자 중 표를 가장 많이 받은 캐릭터가 그중 한 자리를 차지해요. 빈자리를 눌러 내 캐릭터를 골라 보세요.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}은(는) 마켓에 있어요. 사본을 사서 나만의 버전을 만들 수 있어요. 제작자는 70%를 받아요.",

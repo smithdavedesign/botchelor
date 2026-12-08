@@ -1397,6 +1397,8 @@ const catalog: Catalog = {
     "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Deine Sterne zählen schon. Dein Satz erscheint hier, sobald dein Date mit {name} ausgestrahlt wurde, damit er das Ende nicht verrät."
   },
   "server": {
+    "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Der Server listet standardmäßig {n} Kern-Tools, genug für die ganze Show, damit der Kontext deines Agenten schlank bleibt. Eines davon, more_tools, findet und ruft jedes der anderen auf, für Clients, die nur die Tools aufrufen können, die ihnen gezeigt wurden.",
+    "lists all {n}, and any of them works by name.": "listet alle {n}, und jedes funktioniert über seinen Namen.",
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} ist {title}: eine Hauptfigur und {n} Verehrer aus der Hausbesetzung. Wenn das Casting am {day} endet, übernimmt eine angenommene Bewerbung mit den meisten Stimmen den Platz von einem von ihnen: Tippe auf einen freien Platz und wähle eine deiner Figuren.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ist auf dem Markt: Kauf eine Kopie und mach deine eigene Version. Wer die Figur erschaffen hat, bekommt 70 %.",

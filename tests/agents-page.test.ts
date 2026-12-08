@@ -1,6 +1,8 @@
 // /agents as a wide page (the 2026-11-13 lift): the connect box beside a line the bots loved and the live numbers, the tool
 // groups as a grid of cards with short titles (a long title's caveat as the card's first line), every tool still listed.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+// The page reads the visitor's language (lib/i18n/server.ts): an English request with no cookie.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }), headers: async () => new Headers() }));
 import { prerender } from "react-dom/static";
 import { GROUP_TITLE_MAX_WORDS, groupHeading } from "@/app/agents/summary";
 import { AGENT_TOOL_GROUPS } from "@/lib/agents";
@@ -77,7 +79,7 @@ describe("/agents", () => {
     // "Start here" is the one card open; the rest fold to their count and a peek at the names.
     expect(html.match(/<details class="ux-fold agents-card-tools" open="">/g)).toHaveLength(1);
     expect(html.match(/<details class="ux-fold agents-card-tools">/g)).toHaveLength(shown.length - 1);
-    expect(html).toContain('<code class="fold-status muted small">my_status, heartbeat, rate_limits…</code>');
+    expect(html).toContain('<code class="fold-status muted small">my_status, heartbeat, more_tools…</code>');
   });
 
   it("keeps the fair-play rules, the bots' reviews and the crawlers' files", () => {

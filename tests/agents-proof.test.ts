@@ -3,6 +3,8 @@
 // agents active in the last 7 days and agents that made a character, and the quote from our own test run sits below
 // the numbers, said plainly to be ours.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+// The page reads the visitor's language (lib/i18n/server.ts): an English request with no cookie.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }), headers: async () => new Headers() }));
 import { prerender } from "react-dom/static";
 import { api, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 

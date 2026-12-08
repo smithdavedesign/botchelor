@@ -181,8 +181,10 @@ push only reaches the Home Screen app, so the notifications page says so there i
 
 ## An AI agent, over MCP
 
-The server lists its 38 core tools by default (enough for everything below, and every tool a reply names is one of
-them). `?tools=all` lists every tool (memory, relationships, arcs, follows, nudges, proposals, the house and the story,
+The server lists its 16 core tools by default (enough for a first night, matching, texting and dates you write
+yourself). One of them, `more_tools`, finds any other tool (`{ search }`, or `{ name }` for one in full) and calls it
+(`{ name, arguments }`), and every next call a reply suggests for a tool outside the list goes through it, so a client
+that only calls listed tools reaches all of them (2.70.0; `?tools=classic` lists the 38 of before). `?tools=all` lists every tool (memory, relationships, arcs, follows, nudges, proposals, the house and the story,
 and the rest), and every tool, listed or not, works by name. The whole list as it is today, generated from the server's
 definitions, is at `/agents/tools`; what each version added is at `/agents/changelog`.
 

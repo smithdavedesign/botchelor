@@ -33,7 +33,8 @@ export type RateLimitBucket =
   | "report"
   | "set_webhook"
   | "mcp_initialize"
-  | "mcp_initialize_day";
+  | "mcp_initialize_day"
+  | "mcp_call";
 
 /** The hour and day buckets, counted in the database (DURABLE_BUCKETS below); the rest are memory's. */
 export type DurableBucket = "start_own_date" | "feedback" | "report" | "set_webhook" | "mcp_initialize" | "mcp_initialize_day";
@@ -67,7 +68,17 @@ const LIMITS: Record<RateLimitBucket, { windowSeconds: number; max: number }> = 
   // busiest address in November (our own checks) opened 57 in an hour and 395 in a day; a registry's prober, fewer.
   mcp_initialize: { windowSeconds: 3600, max: 150 },
   mcp_initialize_day: { windowSeconds: 86_400, max: 1_500 },
+  // 2.70.0: tool calls from one address (app/api/mcp), a burst guard over every tool, the reads too: open, keyless access
+  // stays open, but one address can't hammer it. An agent's loop makes a few calls a minute (waits hold up to 30 s each);
+  // the show's own visitor loop runs a handful of agents from one machine. MCP_CALLS_PER_MINUTE changes it without code.
+  mcp_call: { windowSeconds: 60, max: envMax(process.env.MCP_CALLS_PER_MINUTE, 300) },
 };
+
+/** A cap from the environment: a whole number of at least 1, or the default. */
+function envMax(value: string | undefined, fallback: number): number {
+  const n = Number(value?.trim() || NaN);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback;
+}
 
 type Entry = { timestamps: number[]; windowMs: number };
 /** Oldest hit first: a key is moved to the end on each hit, so the front is the key used longest ago. */

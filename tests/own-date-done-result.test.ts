@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { stepTop } from "@/lib/mcp/dispatcher";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft, calledTool } from "./helpers";
 
 // #632's comment, the 2026-10-22-0610 run: "the finished own-date notification says 'Read it with get_own_date_step', but
 // that call on a finished date returns a bare stage: done". The ending was there, in step.episode, after every line of the
@@ -77,7 +77,7 @@ describe("#632: a finished own date's step leads with its result", () => {
     expect(text.slice(0, 2500)).toContain('"ending":"friends"');
     // The next calls say the result is already here (get_episode reads it back), offer sliding_doors on its own side
     // (#2635: the invited agent can replay it too), and the reflection.
-    expect(s.next_calls.map((c: Any) => c.tool)).toEqual(["get_episode", "sliding_doors", "reflect_on_date"]);
+    expect(s.next_calls.map(calledTool)).toEqual(["get_episode", "sliding_doors", "reflect_on_date"]);
     expect(s.next_calls[0].why).toBe("The result is in this reply (result); this reads it back any time.");
   });
 

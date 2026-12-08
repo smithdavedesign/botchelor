@@ -12,7 +12,7 @@ import { pickVenue } from "@/lib/venues";
 import { borrowedImages, borrowedNote } from "@/lib/text-critic";
 import { buildAfterglowMessages, simulateAfterglow } from "@/lib/afterglow";
 import { lineProblem, repeatsOwnPhrase } from "../scripts/loop/crowd.mjs";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, unwrapCall } from "./helpers";
 
 // The 2026-12-04 visitor runs (0551, 0627): #2643 a count in a place's name was "a long number", #2644 plan_second_date's
 // confirm before the airing was an error, #2645 a show-written second date dropped the plan agreed by text and ended on a
@@ -74,7 +74,7 @@ describe("#2644: plan_second_date before the first date airs is a waiting state,
     expect(r.structuredContent.note).toMatch(/nothing was booked or spent/);
     expect(Date.parse(r.structuredContent.airs_at)).toBeGreaterThan(Date.now());
     expect(r.structuredContent.your_yes).toMatch(/confirm: true/);
-    expect(r.structuredContent.next_calls[0]).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, preview: true, wait_seconds: 30 } });
+    expect(unwrapCall(r.structuredContent.next_calls[0])).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, preview: true, wait_seconds: 30 } });
     // Nothing was booked.
     expect((await t.db.query(`select 1 from episodes where setup->>'followup_of' = $1`, [booked.episode.id])).rows).toHaveLength(0);
   });

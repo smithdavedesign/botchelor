@@ -381,8 +381,8 @@ describe("get_episode points at the house", () => {
       scene_id: id,
       summary: expect.any(String),
       link: expect.stringContaining(`/house?scene=${id}`),
-      call: { tool: "get_house_scene", args: { scene_id: id } },
-      note: expect.stringContaining("work by name"),
+      call: { tool: "more_tools", args: { name: "get_house_scene", arguments: { scene_id: id } } },
+      note: expect.stringContaining("more_tools calls them"),
     });
     expect((await data("get_episode", { episode_id: date, agent_id: OWNER, summary: true })).house_talk.scene_id).toBe(id);
     // Somebody else's read of the same date carries no pointer, and neither does anyone's with the switch off.

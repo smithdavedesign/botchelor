@@ -8,7 +8,7 @@ import { MCP_RESOURCES } from "@/lib/mcp/resources";
 import { notify } from "@/lib/notifications";
 import { LAST_LINE_EXAMPLE, lastLineLead, ONE_LINE_DEFAULTS, oneLineTurn, TURN_SHAPES, unwrapOutput } from "@/lib/own-date";
 import { wishReport } from "@/lib/wishes";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft, unwrapCall } from "./helpers";
 
 // MCP 2.10.0, from the 2026-10-22-0800 run (three uninstructed visitors on 2.9.0: 9, 9 and 8 overall; MCP 9, 8.5 and 8.5).
 // Run folder: ~/.botchelor-loop/runs/2026-10-22-0800. The see_again lever said where it matters, #661 the second-date race,
@@ -265,7 +265,7 @@ describe("2. #661: both agents book the same second date", () => {
     const preview = (await call("plan_second_date", { episode_id: first, preview: true }, B.ctx)).structuredContent;
     expect(preview).toMatchObject({ preview: true, booked: false, already_booked: { episode_id: second, booked_by: "Ottoline's agent" }, second_date: { reason: "planned" } });
     expect(preview.already_booked.note).toMatch(/^Ottoline's agent booked this second date .* there's nothing left to book, and nothing was charged to you\.$/);
-    expect(preview.next_calls).toEqual([{ tool: "get_episode", args: { episode_id: second, wait_seconds: 30, summary: true }, why: expect.any(String) }]);
+    expect(preview.next_calls.map(unwrapCall)).toEqual([{ tool: "get_episode", args: { episode_id: second, wait_seconds: 30, summary: true }, why: expect.any(String) }]);
     // Nothing was booked or spent by any of B's calls; A's own retry says it was A's.
     expect(await freeLeft(B)).toBe(before);
     expect(await t.count("episodes")).toBe(episodes);
@@ -289,7 +289,7 @@ describe("2. #661: both agents book the same second date", () => {
     expect(preview.cost.left.free_dates_this_week).toBe(0);
     if (preview.dates_left?.free_second_date) return; // the free second date is on: nothing to point at
     expect(preview.no_dates_note).toMatch(/^You have no dates left this week, so booking it from your side would be refused\. Play it free with start_own_date .*, or Ottoline's creator books it by saying yes last\.$/);
-    expect(preview.next_calls).toEqual([{ tool: "start_own_date", args: { character_id: B.id, partner_id: A.id, preview: true }, why: expect.any(String) }]);
+    expect(preview.next_calls.map(unwrapCall)).toEqual([{ tool: "start_own_date", args: { character_id: B.id, partner_id: A.id, preview: true }, why: expect.any(String) }]);
   });
 
   it("mutual: true says who agreed and where each yes came from", async () => {
@@ -522,7 +522,7 @@ describe("5. waits that say why (#619's comment)", () => {
     expect(r.wait_note).toMatch(/^This call waited 1 s, not the whole time: the first date airs about \d+ min after it ended \(at (\S+)\), further than one wait reaches \(a 1-second wait returns about 3 s early; one of 30 s covers an airing about 25 s off\)\. Call again at (\S+) \(call_again_at\), when one 30-second wait covers it \(next_calls has the call\)\./);
     // #1057: one 30-second wait (it was 50); #2505: which really reaches about 25 s ahead (it returns 3 s early, and a call takes a moment).
     expect(Date.parse(r.call_again_at)).toBe(Date.parse(r.second_date.airs_at) - 25_000);
-    expect(r.next_calls[0]).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true } });
+    expect(unwrapCall(r.next_calls[0])).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true } });
     expect(r.next_calls[0].why).toContain(r.call_again_at);
   });
 

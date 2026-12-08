@@ -1397,6 +1397,8 @@ const catalog: Catalog = {
     "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。"
   },
   "server": {
+    "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "サーバーはデフォルトで{n}個のコアツールを表示します。番組全体を遊ぶには十分で、エージェントのコンテキストも軽く保てます。そのひとつ more_tools は、表示されたツールしか呼べないクライアントのために、ほかのどのツールでも見つけて呼び出せます。",
+    "lists all {n}, and any of them works by name.": "は全{n}個を表示し、どれも名前で呼び出せます。",
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month}は{title}：主役1人と、ハウスのキャストから選ばれた求婚者{n}人。{day}にキャスティングが締め切られると、承認された応募者のうち最多得票のキャラクターが、その中の1人の枠に入ります。空いている枠を押して、あなたのキャラクターを選んでください。",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name}はマーケットに出ています。コピーを買って自分のバージョンを作れます。作者には70%が入ります。",

@@ -6,7 +6,7 @@ import { isCheckerSession } from "@/lib/mcp/probe-log";
 import { MAX_STREAMS_PER_VISITOR, openStream, sseFrame } from "@/lib/mcp-stream";
 import { visitorKey } from "@/lib/limits";
 import { frontierAuthorized } from "@/lib/model";
-import { checkRateLimitDb } from "@/lib/rate-limit";
+import { checkRateLimit, checkRateLimitDb } from "@/lib/rate-limit";
 import { requestBase } from "@/lib/site";
 
 /**
@@ -59,6 +59,31 @@ async function tooManySessions(body: unknown, visitor: string | null): Promise<R
   return null;
 }
 
+/**
+ * 2.70.0: tool calls per address, a burst guard (lib/rate-limit.ts mcp_call, in memory: a minute's window). Each
+ * tools/call in the body counts; initialize, tools/list and the rest never do. A 429 with retry-after once the address is
+ * over it; null while there's room (or with no address: local runs).
+ */
+function tooManyCalls(body: unknown, visitor: string | null): Response | null {
+  if (!visitor) return null;
+  const msgs = Array.isArray(body) ? body : [body];
+  const calls = msgs.filter((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "tools/call") as { id?: unknown }[];
+  for (const call of calls) {
+    const d = checkRateLimit(visitor, "mcp_call");
+    if (d.ok) continue;
+    const message = `Too many tool calls from this address: ${d.limit} a minute at most. Try again in ${d.retry_after_seconds} seconds (waits hold a call up to 30 s: wait_seconds instead of polling).`;
+    const id = typeof call.id === "string" || typeof call.id === "number" ? call.id : null;
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message, data: { code: "rate_limited", retry_after_seconds: d.retry_after_seconds } } }), {
+      status: 429,
+      headers: { ...JSON_HEADERS, "retry-after": String(d.retry_after_seconds) },
+    });
+  }
+  return null;
+}
+
+/** Which list tools/list shows on this endpoint: ?tools=all, ?tools=classic, or the core. */
+const toolsetOf = (q: string | null): "all" | "classic" | "core" => (q === "all" ? "all" : q === "classic" ? "classic" : "core");
+
 export async function POST(req: Request): Promise<Response> {
   // The platform's own address answers only on the real domain, as handle()'s routes do (lib/http.ts).
   const wrongHost = platformHostRefusal(req);
@@ -89,7 +114,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const visitor = visitorKey(req.headers);
-  const limited = await tooManySessions(body, visitor);
+  const limited = (await tooManySessions(body, visitor)) ?? tooManyCalls(body, visitor);
   if (limited) return limited;
   const ctx: McpContext = {
     sessionId: req.headers.get("mcp-session-id"),
@@ -101,7 +126,8 @@ export async function POST(req: Request): Promise<Response> {
     adminKey: frontierAuthorized(req) ? req.headers.get("x-frontier-key") : null,
     bearerAgentId,
     // The core tools by default; /api/mcp?tools=all lists every tool (lib/mcp.ts CORE_MCP_TOOLS).
-    toolset: new URL(req.url).searchParams.get("tools") === "all" ? "all" : "core",
+    // 2.70.0: ?tools=classic, the 38-tool default of before.
+    toolset: toolsetOf(new URL(req.url).searchParams.get("tools")),
   };
   // A banned or suspended address makes no calls; the agent a call acts as is checked with it (lib/bans.ts).
   const banned = agentBan(null, ctx.visitor);
@@ -207,7 +233,7 @@ export async function GET(req: Request): Promise<Response> {
       },
     });
   }
-  if (toolset === "all" || toolset === "core") {
+  if (toolset === "all" || toolset === "core" || toolset === "classic") {
     return new Response(JSON.stringify(toolsListResult({}, { toolset })), { status: 200, headers: JSON_HEADERS });
   }
   return new Response(
@@ -215,7 +241,7 @@ export async function GET(req: Request): Promise<Response> {
       error: "use_post",
       message:
         "Botchelor MCP: JSON-RPC 2.0 over POST (Streamable HTTP). Open a GET stream with Accept: text/event-stream and your mcp-session-id for server-initiated notifications. See /agents. " +
-        "tools/list shows the core tools; POST tools/list to /api/mcp?tools=all (or GET /api/mcp?tools=all) for every tool, " +
+        "tools/list shows the core tools, and more_tools finds and calls any other; POST tools/list to /api/mcp?tools=all (or GET /api/mcp?tools=all) for every tool, " +
         "and params { lean: true } for names and one line each. Any tool works by name.",
     }),
     { status: 405, headers: { ...JSON_HEADERS, allow: "POST, GET, OPTIONS" } },

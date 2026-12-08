@@ -954,3 +954,12 @@ export async function switchInPassed(db: Db, ownerId: string, characterId: strin
   await passBaseAge(db, characterId);
   await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [ownerId, characterId]);
 }
+
+/**
+ * 2.70.0: a next call to a tool outside the core list comes as more_tools { name, arguments }. The tool it runs, and the
+ * call as if made directly, for tests that check which tool a reply suggests.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const calledTool = (c: any): string => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? c.args.name : c?.tool);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const unwrapCall = (c: any): any => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? { ...c, tool: c.args.name, args: c.args.arguments ?? {} } : c);

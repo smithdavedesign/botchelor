@@ -172,7 +172,7 @@ describe("#2607: mixer join takes preview, and list says what joining spends", (
     expect(p.cost.when_it_runs).toMatch(/^one of your dates when the night runs: 1 free weekly date \(\d+ of \d+ left this week\)/);
     expect(p.runs_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(p.what_happens).toContain("leave: <character_id> before it runs keeps the date");
-    expect(p.join_call).toEqual({ tool: "mixer", args: { join: id }, why: expect.any(String) });
+    expect(p.join_call).toEqual({ tool: "more_tools", args: { name: "mixer", arguments: { join: id } }, why: expect.any(String) });
     expect((await t.db.query(`select count(*)::int as n from group_night_seats`)).rows[0].n).toBe(0);
     expect((await t.db.query(`select count(*)::int as n from group_nights`)).rows[0].n).toBe(0);
     // Not one of yours: can't join, and still nothing written.

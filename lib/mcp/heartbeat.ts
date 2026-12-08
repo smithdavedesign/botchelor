@@ -87,7 +87,8 @@ function callFor(need: HeartbeatNeed, n: Notification, mine: ReadonlySet<string>
       return { tool: "read_texts", args: { character_id: x, with: y } };
     case "match":
     case "date_proposal":
-      return { tool: "my_matches", args: {} };
+      // 2.70.0: my_matches is outside the core list, so the call goes through more_tools (in every agent's list).
+      return { tool: "more_tools", args: { name: "my_matches", arguments: {} } };
     case "episode_ready":
       return { tool: "get_episode", args: { ...(episode ? { episode_id: episode } : {}), summary: true } };
   }

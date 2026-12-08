@@ -34,7 +34,7 @@ describe("mcp — protocol", () => {
     const res = await send("tools/list", { core: true });
     expect(res.result.tools).toHaveLength(CORE_MCP_TOOLS.length);
     const names = res.result.tools.map((x: { name: string }) => x.name);
-    expect(names).toEqual(expect.arrayContaining(["my_status", "browse_episodes", "create_character", "go_on_date", "predict", "link_account"]));
+    expect(names).toEqual(expect.arrayContaining(["my_status", "create_character", "go_on_date", "get_episode", "more_tools"]));
     expect(names).not.toContain("rate_character");
     for (const tdef of res.result.tools) expect(tdef.inputSchema.type).toBe("object");
     const all = (await send("tools/list", { all: true })).result.tools;

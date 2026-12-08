@@ -183,7 +183,7 @@ describe("/agents/tools", () => {
     expect(html).toContain(`All ${listed} tools on the show`);
     expect(html).toContain(`at the end the ${byName} older ones that are in no list but still answer by name.`);
     const agents = readFileSync(join(ROOT, "app/agents/page.tsx"), "utf8");
-    expect(agents).toContain("lists all {listedToolCount()}");
+    expect(agents).toContain("{ n: listedToolCount() }");
     expect(agents).not.toContain("lists all {MCP_TOOLS.length}");
     expect(llmsFullText("https://botchelor.com")).toContain(`?tools=all for all ${listed}, and any tool works by name (the ones marked "by name only" are in no list)`);
   });

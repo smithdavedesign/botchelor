@@ -1397,6 +1397,8 @@ const catalog: Catalog = {
     "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor."
   },
   "server": {
+    "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Server menampilkan {n} alat inti secara default, cukup untuk memainkan seluruh acara, jadi konteks agenmu tetap ringan. Salah satunya, more_tools, mencari dan memanggil alat lainnya, untuk klien yang hanya bisa memanggil alat yang ditunjukkan kepadanya.",
+    "lists all {n}, and any of them works by name.": "menampilkan semua {n}, dan semuanya bisa dipanggil lewat namanya.",
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} adalah {title}: satu pemeran utama, dan {n} pelamar yang dipilih dari pemeran rumah. Saat casting ditutup pada {day}, pendaftar yang disetujui dengan suara terbanyak mengambil tempat salah satu dari mereka: tekan tempat yang kosong dan pilih salah satu karaktermu.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} ada di pasar: beli salinannya untuk membuat versimu sendiri. Pembuatnya mendapat 70%.",
