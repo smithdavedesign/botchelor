@@ -178,12 +178,14 @@ describe("/companion/plan: the price over the faces, Free beside the plan", () =
     // own card since the audit (it sat under the table, on a phone's third screen), ahead of the table.
     expect(html).toContain('id="plan-buy"');
     expect(html).toContain('href="/account?next=%2Fcompanion%2Fplan"');
-    expect(html).toContain("$9.99 a month, charged now and every month after until you cancel");
+    // The 1-day free trial (2026-12-08): said under the price and first in the renewal sentence.
+    expect(html).toContain("Starts with a 1-day free trial");
+    expect(html).toContain("nothing is charged today, and cancelling before it ends costs nothing. Then $9.99 a month, charged every month until you cancel");
     expect(html).toContain('href="/terms#companion-plan"');
-    expect(html.indexOf("Sign in to subscribe")).toBeLessThan(html.indexOf("charged now and every month"));
+    expect(html.indexOf("Sign in to subscribe")).toBeLessThan(html.indexOf("charged every month until you cancel"));
     expect(html.indexOf('id="plan-buy"')).toBeGreaterThan(html.indexOf('<header class="money-hero">'));
     expect(html.indexOf('id="plan-buy"')).toBeLessThan(html.indexOf("</header>"));
-    expect(html.indexOf("charged now and every month")).toBeLessThan(html.indexOf('<table class="money-compare"'));
+    expect(html.indexOf("charged every month until you cancel")).toBeLessThan(html.indexOf('<table class="money-compare"'));
     expect(html.match(/<a class="button"/g)).toHaveLength(1);
   });
 
