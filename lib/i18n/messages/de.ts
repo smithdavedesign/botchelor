@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Make them yours": "Mach sie zu deinen",
+    "This picture is their face. Give them a name and a story, and they're yours.": "Dieses Bild ist ihr Gesicht. Gib ihnen einen Namen und eine Geschichte, und sie gehören dir.",
     "with the Companion Plan": "mit dem Companion Plan",
     "Pictures of {name} come with the Companion Plan.": "Bilder von {name} gibt es mit dem Companion Plan.",
     "Voice notes from {name} come with the Companion Plan.": "Sprachnachrichten von {name} gibt es mit dem Companion Plan.",
