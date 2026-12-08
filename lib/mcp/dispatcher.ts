@@ -11240,7 +11240,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           : null;
         // #2735 (the 2026-12-08-0610 run: "I only felt the difference after spending a date"): when the pair performed the
         // date it follows, say that this one the show's model writes, both sides, and offer the free own date beside it.
-        const performed = (await db.query<{ performed_by: string | null }>(`select performed_by from episodes where id = $1`, [params.id]).catch(() => ({ rows: [] as { performed_by: string | null }[] }))).rows[0]?.performed_by === "agent";
+        const performed = await db
+          .query<{ performed_by: string | null }>(`select performed_by from episodes where id = $1`, [params.id])
+          .then((r) => r.rows[0]?.performed_by === "agent")
+          .catch(soft("plan_second_date performed", false));
         const nextNumber = typeof nextN === "number" ? nextN : null;
         const writtenBy = performed && !planned && pair.my_character_id && pair.partner_character_id
           ? {
