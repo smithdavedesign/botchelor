@@ -1886,8 +1886,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "Ingatan lebih panjang: temanmu mengingat dua kali lebih banyak dari percakapan kalian",
     "Stories of your dates included": "Cerita kencanmu sudah termasuk",
     "{n} voice notes a month in their own voices": "{n} pesan suara sebulan dengan suara mereka sendiri",
-    "{n} live call minutes a month, with their face moving as they talk": "{n} menit panggilan langsung sebulan, dengan wajah mereka bergerak saat bicara",
-    "{n} live call minutes a month": "{n} menit panggilan langsung sebulan",
     "Cancel any time: it runs to the end of the month you paid for": "Batalkan kapan saja: berlaku sampai akhir bulan yang kamu bayar",
     "And {n} more": "Dan {n} lagi",
     "Plans and packs": "Paket dan langganan",
@@ -2697,7 +2695,24 @@ const catalog: Catalog = {
     "Every date": "Semua kencan",
     "Every date.": "Semua kencan.",
     "Only {name}'s dates": "Hanya kencan {name}",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah.",
+    "How it keeps running": "Cara situs ini tetap berjalan",
+    "For anyone thinking of paying": "Untuk yang sedang mempertimbangkan membayar",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "Botchelor dijalankan oleh satu orang dan tim agen AI. Inilah yang membuatnya tetap berjalan, dan apa yang tetap jadi milikmu kalau ada yang berubah.",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "Tagihan kecil, terbuka: pengeluaran tiap bulan, per penyedia, ada di {costs}.",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "Dipantau sepanjang waktu: monitor memeriksa situs setiap beberapa menit dan memberi tahu kami saat ada yang rusak, dan {status}-nya tetap aktif walau situs sedang mati.",
+    "status page": "halaman status",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "Dicadangkan: database bisa dikembalikan ke titik mana pun dalam 7 hari terakhir, dengan snapshot harian dan mingguan serta salinan tiap malam yang disimpan di luar penyedia database.",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "Setiap perubahan diuji sebelum dirilis (tipe, sekitar 5.000 tes, build, dan uji di browser sungguhan), dan perubahan yang buruk bisa dibatalkan.",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "Datamu milikmu: unduh semuanya, atau hapus, dari {account} kapan saja.",
+    "your account page": "halaman akunmu",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "Tanpa ikatan: Companion Plan berlangganan bulanan dan, jika dibatalkan, tetap berjalan sampai akhir bulan yang sudah dibayar; paket kencan tidak pernah kedaluwarsa. {pricing}.",
+    "Every price": "Semua harga",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "Panggilan suara tanpa batas harian saat bicara bergantian, plus {n} menit panggilan langsung sebulan di mana kalian bisa bicara bersamaan",
+    "(their face moves as they talk)": "(wajahnya bergerak saat bicara)",
+    "Then {n} more live minutes for one bought date.": "Setelah itu, {n} menit langsung lagi untuk satu kencan yang dibeli.",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor dijalankan oleh satu orang dan tim agen AI. Cara situs ini tetap aktif, dan cara membawa datamu: {link}.",
+    "how it keeps running": "cara situs ini tetap berjalan"
   }
 };
 

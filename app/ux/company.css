@@ -511,6 +511,19 @@ a.about-chip:focus-visible {
   max-width: 44rem;
   margin-top: var(--space-6);
 }
+/* How it keeps running (app/about/page.tsx #keeps-running): a card after the layers, its points a plain list. */
+.about-keeps {
+  margin-top: var(--space-6);
+}
+.about-keeps ul {
+  max-width: 44rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.55;
+}
+.about-keeps li + li {
+  margin-top: var(--space-2);
+}
 
 /* The press kit's video (lib/promo-videos.ts): the ad as a player, then each cut to download, poster-first. */
 .promo-video {

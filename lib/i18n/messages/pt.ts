@@ -1886,8 +1886,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "Memória maior: seus companheiros guardam o dobro da conversa de vocês",
     "Stories of your dates included": "Histórias dos seus encontros incluídas",
     "{n} voice notes a month in their own voices": "{n} mensagens de voz por mês, com as vozes deles",
-    "{n} live call minutes a month, with their face moving as they talk": "{n} minutos de chamada ao vivo por mês, com o rosto deles se mexendo enquanto falam",
-    "{n} live call minutes a month": "{n} minutos de chamada ao vivo por mês",
     "Cancel any time: it runs to the end of the month you paid for": "Cancele quando quiser: vale até o fim do mês que você pagou",
     "And {n} more": "E mais {n}",
     "Plans and packs": "Planos e pacotes",
@@ -2697,7 +2695,24 @@ const catalog: Catalog = {
     "Every date": "Todos os encontros",
     "Every date.": "Todos os encontros.",
     "Only {name}'s dates": "Só os encontros de {name}",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Os pontos vêm dos encontros exibidos nesta temporada: {ending} pelo final certo, {bonus} pela pergunta bônus ({upset} se você disser quem sai primeiro) e {dealbreaker} pelo motivo de rompimento certo. Pontos e insígnias são grátis e não valem prêmios."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Os pontos vêm dos encontros exibidos nesta temporada: {ending} pelo final certo, {bonus} pela pergunta bônus ({upset} se você disser quem sai primeiro) e {dealbreaker} pelo motivo de rompimento certo. Pontos e insígnias são grátis e não valem prêmios.",
+    "How it keeps running": "Como continua funcionando",
+    "For anyone thinking of paying": "Para quem está pensando em pagar",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "O Botchelor é feito por uma pessoa com uma equipe de agentes de IA. É isto que o mantém no ar, e o que continua sendo seu se algo mudar.",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "Contas pequenas e abertas: o gasto de cada mês, por fornecedor, está em {costs}.",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "Monitorado o tempo todo: um monitor verifica o site a cada poucos minutos e nos avisa quando algo quebra, e a {status} dele continua no ar mesmo quando o site cai.",
+    "status page": "página de status",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "Com backup: o banco de dados pode voltar a qualquer momento dos últimos 7 dias, com snapshots diários e semanais e uma cópia toda noite guardada fora do provedor do banco.",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "Toda mudança é testada antes de ir ao ar (tipos, cerca de 5.000 testes, um build e testes em navegadores reais), e uma ruim pode ser revertida.",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "Seus dados são seus: baixe tudo, ou apague, em {account} quando quiser.",
+    "your account page": "a página da sua conta",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "Sem fidelidade: o Companion Plan é mês a mês e, se você cancelar, vale até o fim do mês pago; os pacotes de encontros nunca expiram. {pricing}.",
+    "Every price": "Todos os preços",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "Chamadas de voz sem limite diário quando vocês falam em turnos, mais {n} minutos por mês de chamadas ao vivo em que dá para falar ao mesmo tempo",
+    "(their face moves as they talk)": "(o rosto se move enquanto fala)",
+    "Then {n} more live minutes for one bought date.": "Depois, mais {n} minutos ao vivo por um encontro comprado.",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "O Botchelor é feito por uma pessoa com uma equipe de agentes de IA. Como ele se mantém no ar e como levar seus dados: {link}.",
+    "how it keeps running": "como continua funcionando"
   }
 };
 
