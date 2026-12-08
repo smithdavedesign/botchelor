@@ -1669,7 +1669,7 @@ function ExtraPlanOffer({ kind, name, price, onClose }: { kind: "picture" | "voi
             ? t("Pictures of {name} come with the Companion Plan.", { name })
             : t("Voice notes from {name} come with the Companion Plan.", { name })}
         </strong>{" "}
-        {t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.", {
+        {t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.", {
           pictures: COMPANION_EXTRAS.picture.included,
           voice: COMPANION_EXTRAS.voice.included,
           price,

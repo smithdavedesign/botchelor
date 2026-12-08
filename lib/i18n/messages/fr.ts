@@ -7,7 +7,7 @@ const catalog: Catalog = {
     "with the Companion Plan": "avec le Companion Plan",
     "Pictures of {name} come with the Companion Plan.": "Les photos de {name} sont incluses dans le Companion Plan.",
     "Voice notes from {name} come with the Companion Plan.": "Les messages vocaux de {name} sont inclus dans le Companion Plan.",
-    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "{pictures} photos et {voice} messages vocaux par mois, et aucune limite quotidienne de réponses. {price} par mois, résiliable à tout moment.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.": "{pictures} photos et {voice} messages vocaux par mois, et aucune limite quotidienne de réponses. {price}, résiliable à tout moment.",
     "See the Companion Plan": "Voir le Companion Plan",
     "Or buy a few with a date pack": "Ou en acheter quelques-unes avec un pack de rendez-vous",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Le plan apporte aussi {pictures} photos du moment et {voice} messages vocaux par mois.",

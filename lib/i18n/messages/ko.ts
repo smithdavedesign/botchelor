@@ -7,7 +7,7 @@ const catalog: Catalog = {
     "with the Companion Plan": "Companion Plan으로",
     "Pictures of {name} come with the Companion Plan.": "{name}의 사진은 Companion Plan에 포함돼요.",
     "Voice notes from {name} come with the Companion Plan.": "{name}의 음성 메시지는 Companion Plan에 포함돼요.",
-    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "매달 사진 {pictures}장과 음성 메시지 {voice}개, 답장은 하루 제한 없이. 월 {price}, 언제든 해지할 수 있어요.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.": "매달 사진 {pictures}장과 음성 메시지 {voice}개, 답장은 하루 제한 없이. {price}, 언제든 해지할 수 있어요.",
     "See the Companion Plan": "Companion Plan 보기",
     "Or buy a few with a date pack": "데이트 팩으로 몇 개만 사기",
     "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "플랜에는 매달 그 순간의 사진 {pictures}장과 음성 메시지 {voice}개도 포함돼요.",
