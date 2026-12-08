@@ -110,6 +110,11 @@ services:
       - key: COMPANION_OPEN
         value: "1"
         scope: RUN_AND_BUILD_TIME
+      # The full Content-Security-Policy (lib/security-headers.ts cspEnforced): Report-Only unless "1", which enforces it.
+      # Set "1" once this app's run log has no [csp] lines worth keeping; unset it again if a page breaks.
+      # - key: CSP_ENFORCE
+      #   value: "1"
+      #   scope: RUN_AND_BUILD_TIME
       # The voice picker (docs/companions.md "A voice of their own", lib/voice-picks.ts): off unless "1". Owners pick one of
       # ten stock Inworld voices for their character's voice notes and After Dark's voiced lines. Off through the feature
       # freeze (to 2026-12-08); set "1" to open it.

@@ -73,8 +73,11 @@ export function violationsIn(text: string): Violation[] {
 let windowStart = 0;
 const seen = new Map<string, number>();
 
-/** The log lines for these violations: each kind once a window, at most MAX_LINES kinds a window. */
-export function reportLines(violations: Violation[], now = Date.now()): string[] {
+/**
+ * The log lines for these violations: each kind once a window, at most MAX_LINES kinds a window. `enforced` when the
+ * policy is enforced (CSP_ENFORCE=1), so a line says what was blocked rather than what would have been.
+ */
+export function reportLines(violations: Violation[], now = Date.now(), enforced = false): string[] {
   if (now - windowStart > WINDOW_MS) {
     windowStart = now;
     seen.clear();
@@ -89,7 +92,8 @@ export function reportLines(violations: Violation[], now = Date.now()): string[]
     }
     if (seen.size >= MAX_LINES) continue;
     seen.set(key, 1);
-    lines.push(`[csp] report-only: ${v.directive} would block ${v.blocked} on ${v.page}${v.source ? ` (from ${v.source})` : ""}`);
+    const what = enforced ? `enforced: ${v.directive} blocked` : `report-only: ${v.directive} would block`;
+    lines.push(`[csp] ${what} ${v.blocked} on ${v.page}${v.source ? ` (from ${v.source})` : ""}`);
   }
   return lines;
 }
