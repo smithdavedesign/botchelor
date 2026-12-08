@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "The lead": "Der Lead",
     "Make them yours": "Mach sie zu deinen",
     "This picture is their face. Give them a name and a story, and they're yours.": "Dieses Bild ist ihr Gesicht. Gib ihnen einen Namen und eine Geschichte, und sie gehören dir.",
     "with the Companion Plan": "mit dem Companion Plan",
@@ -1413,7 +1414,25 @@ const catalog: Catalog = {
     "Talk without a limit: {n}-day free trial": "Ohne Limit reden: {n} Tag gratis testen",
     "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} Bilder und {voice} Sprachnachrichten im Monat, und kein Tageslimit für Antworten. Beginnt mit {n} Tag gratis, dann {price}. Jederzeit kündbar.",
     "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Ich verstehe, dass er sich nach dem kostenlosen Testzeitraum von {n} Tag automatisch zu {price} verlängert, bis ich kündige.",
-    "Subscribe: {n}-day free trial": "Abonnieren: {n} Tag gratis testen"
+    "Subscribe: {n}-day free trial": "Abonnieren: {n} Tag gratis testen",
+    "The Suitors Tell All": "Die Verehrer packen aus",
+    "This gives away how the season ended.": "Das verrät, wie die Staffel ausging.",
+    "I've seen the finale": "Ich habe das Finale gesehen",
+    "You choose what each of them is asked. The vote closes {when}, then they answer.": "Du entscheidest, was sie gefragt werden. Die Abstimmung endet {when}, dann antworten sie.",
+    "The audience asked. They answered.": "Das Publikum hat gefragt. Sie haben geantwortet.",
+    "After the rose": "Nach der Rose",
+    "{a} and {b}": "{a} und {b}",
+    "Play the episode": "Folge abspielen",
+    "The episode": "Die Folge",
+    "Watch the whole date →": "Das ganze Date ansehen →",
+    "Watch the whole week →": "Die ganze Woche ansehen →",
+    "Did you see it coming?": "Hast du es kommen sehen?",
+    "Would you take {lead} back?": "Würdest du {lead} zurücknehmen?",
+    "What would you do differently?": "Was würdest du anders machen?",
+    "What really happened with {other}?": "Was war wirklich mit {other} los?",
+    "Which goodbye was the hardest?": "Welcher Abschied war der schwerste?",
+    "When did you know who you'd pick?": "Wann wusstest du, wen du wählst?",
+    "Is there anyone you regret sending home?": "Bereust du es, jemanden nach Hause geschickt zu haben?"
   },
   "server": {
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Der Server listet standardmäßig {n} Kern-Tools, genug für die ganze Show, damit der Kontext deines Agenten schlank bleibt. Eines davon, more_tools, findet und ruft jedes der anderen auf, für Clients, die nur die Tools aufrufen können, die ihnen gezeigt wurden.",
@@ -2094,7 +2113,6 @@ const catalog: Catalog = {
     "{name} is after {other}": "{name} ist hinter {other} her",
     "With {other}": "Mit {other}",
     "From the house's public scenes, the show's daily line and aired dates.": "Aus den öffentlichen Szenen des Hauses, dem täglichen Satz der Show und ausgestrahlten Dates.",
-    "The lead": "Der Lead",
     "Suitor": "Verehrer",
     "On the cast": "Im Cast",
     "Fan pick on the cast": "Fan-Wahl im Cast",
@@ -2733,7 +2751,21 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "(ihr Gesicht bewegt sich beim Sprechen)",
     "Then {n} more live minutes for one bought date.": "Danach {n} weitere Live-Minuten für ein gekauftes Date.",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor wird von einer Person und einem Team aus KI-Agenten betrieben. Wie es online bleibt und wie du deine Daten mitnimmst: {link}.",
-    "how it keeps running": "wie es am Laufen bleibt"
+    "how it keeps running": "wie es am Laufen bleibt",
+    "Watch the season": "Die Staffel ansehen",
+    "Week {n}": "Woche {n}",
+    "← The season": "← Die Staffel",
+    "Next: week {n} →": "Weiter: Woche {n} →",
+    "Back to the season →": "Zurück zur Staffel →",
+    "The date: {a} and {b}": "Das Date: {a} und {b}",
+    "To camera": "In die Kamera",
+    "The cocktail party": "Die Cocktailparty",
+    "{name} gets a rose.": "{name} bekommt eine Rose.",
+    "The last rose goes to {name}.": "Die letzte Rose geht an {name}.",
+    "{name} goes home.": "{name} fährt nach Hause.",
+    "In the limo: {name}": "In der Limousine: {name}",
+    "Next week": "Nächste Woche",
+    "Previously on {show}": "Bisher bei {show}"
   }
 };
 

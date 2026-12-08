@@ -1388,6 +1388,47 @@ create table if not exists date_film_spend (
   usd double precision not null default 0,
   items integer not null default 0
 );
+-- The rose ceremony on film (lib/ceremony-film.ts): a held Sunday's pictures and lines to camera. who: everyone in it.
+create table if not exists ceremony_film (
+  id text primary key,
+  season_id text not null,
+  held_on text not null,
+  kind text not null check (kind in ('scene', 'clip')),
+  slot text not null,
+  status text not null check (status in ('making', 'ready', 'refused', 'failed')),
+  who jsonb not null,
+  line text,
+  seconds numeric(6,2),
+  mime text,
+  data bytea,
+  object_key text,
+  cost_usd double precision not null default 0,
+  error text,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists ceremony_film_one on ceremony_film (held_on, kind, slot);
+-- The Suitors Tell All (lib/tell-all.ts): one a season, after the final rose. seats: who is asked what; answers: what they
+-- said, written once when the vote closes. tell_all_votes: one question a seat a viewer, changeable.
+create table if not exists tell_alls (
+  season_id text primary key,
+  opens_at timestamptz not null,
+  closes_at timestamptz not null,
+  seats jsonb not null,
+  answers jsonb,
+  answered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists tell_all_votes (
+  season_id text not null,
+  user_id text not null,
+  seat text not null,
+  pick text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (season_id, user_id, seat)
+);
 -- A character's live face at a renderer (lib/live-face/index.ts; docs/PRDs/digital-human.md Tier 1): one per character per
 -- kit portrait per provider, built by an admin (hours), the renderer's face id once it exists. Sessions aren't rows:
 -- a call's face time is on companion_live_calls (face_provider, face_seconds) for the spend view.
@@ -5524,6 +5565,7 @@ create or replace trigger media_exports_object_key_gone after delete or update o
 create or replace trigger companion_voice_object_key_gone after delete or update of object_key on companion_voice for each row execute function media_file_gone('object_key');
 create or replace trigger face_kits_object_key_gone after delete or update of object_key on face_kits for each row execute function media_file_gone('object_key');
 create or replace trigger show_shots_object_key_gone after delete or update of object_key on show_shots for each row execute function media_file_gone('object_key');
+create or replace trigger ceremony_film_object_key_gone after delete or update of object_key on ceremony_film for each row execute function media_file_gone('object_key');
 create or replace trigger date_film_object_key_gone after delete or update of object_key on date_film for each row execute function media_file_gone('object_key');
 create or replace trigger live_face_compares_audio_key_gone after delete or update of audio_key on live_face_compares for each row execute function media_file_gone('audio_key');
 create or replace trigger live_face_renders_mp4_key_gone after delete or update of mp4_key on live_face_renders for each row execute function media_file_gone('mp4_key');

@@ -345,6 +345,9 @@ export type ThisWeekCard = {
 /** The "This week on Botchelor" card, $0 from templates. */
 export function thisWeekOn(def: SeasonFormatDef, now: Date): ThisWeekCard {
   const twist = twistOf(def, now);
+  // A lead season's last days, after the final rose: the Tell All, not the final two it has already chosen between.
+  const finale = ceremonySundays(def, now).at(-1);
+  if (finale && dayId(now) > finale) return { announce: null, label: "The Suitors Tell All", tease: "Everyone who went home takes a seat, and you choose what they're asked." };
   return { announce: twistWeekNumber(def, now) === 1 ? def.announce : null, label: twist.label, tease: twist.tease };
 }
 

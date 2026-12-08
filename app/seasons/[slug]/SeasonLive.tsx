@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import Icon from "@/app/Icon";
@@ -121,7 +121,7 @@ function ScheduleWhen({ line }: { line: ScheduleLine }) {
  * line on how the month differs from the others. Phone first: the hero is short, so the first date is on the first
  * screen at 390 px. Every part with nothing to show is left out, never an empty box.
  */
-export default function SeasonLive({ data, flair = new Map() }: { data: SeasonLiveData; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]> }) {
+export default function SeasonLive({ data, flair = new Map(), episodes = null }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]> }) {
   const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea } = data;
   const leadShort = lead?.short ?? "the lead";
   return (
@@ -180,6 +180,8 @@ export default function SeasonLive({ data, flair = new Map() }: { data: SeasonLi
           ))}
         </section>
       )}
+
+      {episodes}
 
       {starters.length > 0 && (
         <section className="season-live-starters" aria-labelledby="season-starters-head" data-track-area="season-starters">
