@@ -10,6 +10,7 @@ import { cue } from "@/app/motion/cues";
 import ShareButton from "@/app/ShareButton";
 import { useT } from "@/app/I18nProvider";
 import { textPath } from "@/lib/clip-text-path";
+import { shortName } from "@/lib/names";
 import { revealSteps, type NightFace, type RevealInput, type RevealStep } from "@/lib/ceremony-night";
 
 /** How long each step holds before the next, while it plays. */
@@ -115,7 +116,7 @@ function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> })
           {/* The limo is the most feeling moment of the night: whoever can be texted is one tap away (the Companion). */}
           {textable.has(s.face.id) && (
             <Link href={textPath(s.face.id)} className="button-ghost small" data-track="limo-text">
-              {t("Text {name} on the way home →", { name: s.face.name.split(/\s+/)[0] })}
+              {t("Text {name} on the way home →", { name: shortName(s.face.name) })}
             </Link>
           )}
         </figure>

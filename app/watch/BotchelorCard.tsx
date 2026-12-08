@@ -138,7 +138,7 @@ export default function BotchelorCard({
       {board.lead.textable && (board.vote || board.next) ? (
         <p className="small">
           <Link href={textPath(board.lead.id)} className="button-ghost small" data-track="ceremony-text-lead">
-            {t("Text {name} before the ceremony →", { name: board.lead.name.split(/\s+/)[0] })}
+            {t("Text {name} before the ceremony →", { name: shortName(board.lead.name) })}
           </Link>
         </p>
       ) : null}
@@ -149,7 +149,7 @@ export default function BotchelorCard({
           {board.date_cards.map((c, i) => (
             <span key={c.face.id}>
               {i ? ", " : ""}
-              <Link href={`/characters/${c.face.id}`}>{c.face.name.split(/\s+/)[0]}</Link> {c.dated ? "✓" : <span className="muted">{t("(waiting)")}</span>}
+              <Link href={`/characters/${c.face.id}`}>{shortName(c.face.name)}</Link> {c.dated ? "✓" : <span className="muted">{t("(waiting)")}</span>}
             </span>
           ))}
         </div>

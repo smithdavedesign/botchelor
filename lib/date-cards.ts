@@ -59,10 +59,13 @@ export async function twoOnOne(db: Db, def: SeasonFormatDef, now: Date, heldOn: 
   const day = twoOnOneDayFor(def, heldOn, now);
   if (!day) return null;
   const dayStart = new Date(`${day}T00:00:00Z`);
-  // Who was in on the morning of the day (a suitor sent home Sunday is already out of `cast`); four or more for one.
-  if (cast.suitors.length < 4) return null;
+  // Who was in on the morning of the day: a suitor sent home Sunday is already out of `cast`, and a bombshell who walked
+  // in after it (lib/bombshell.ts) wasn't there yet. Four or more for one.
+  const later = await import("./bombshell").then((m) => m.bombshellImmune(db, seasonIdOf(now), dayStart));
+  const morning = cast.suitors.filter((s) => !later.has(s));
+  if (morning.length < 4) return null;
   const since = await verdictsSince(db, seasonIdOf(now), heldOn, false, now);
-  const before = await leadVerdicts(db, cast.lead, cast.suitors, since, dayStart);
+  const before = await leadVerdicts(db, cast.lead, morning, since, dayStart);
   if (before.length < 2) return null;
   const pair: [string, string] = [before[0].suitor, before[1].suitor];
   const outcome = now >= dayStart ? twoOnOneOutcome(await leadVerdicts(db, cast.lead, pair, dayStart, new Date(Math.min(now.getTime(), dayStart.getTime() + DAY_MS)))) : null;

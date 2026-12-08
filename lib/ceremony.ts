@@ -40,7 +40,6 @@ import { seasonFormatNow } from "./season-format-store";
 import { seasonNumber, seasonPath } from "./season-ref";
 import { seasonIdOf, seasonWindow } from "./season-window";
 import { shotsJsonSql, shotUrl } from "./show-shots-sql";
-import { winnerOf } from "./situations";
 import { venuePhrase } from "./venues";
 import type { BombshellBoard } from "./bombshell";
 import { ceremonyRevealOn, emptyVoteExits, exitInterview, exitInterviewsOn, roseOrder, type ExitInterview } from "./ceremony-night";
