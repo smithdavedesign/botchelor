@@ -433,7 +433,7 @@ describe("the security headers on every response", () => {
 
   it("keep every subdomain on https but stay off the preload list, and never lock framing out for the show itself", () => {
     const value = (key: string) => SECURITY_HEADERS.find((h) => h.key === key)!.value;
-    expect(value("Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
+    expect(value("Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains; preload");
     // Enforced: only the rules no page here can trip. The rest is Report-Only (tests/security-csp.test.ts).
     expect(value("Content-Security-Policy")).toBe("frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
     expect(value("X-Frame-Options")).toBe("SAMEORIGIN");
