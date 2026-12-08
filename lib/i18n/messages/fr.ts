@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "avec le Companion Plan",
+    "Pictures of {name} come with the Companion Plan.": "Les photos de {name} sont incluses dans le Companion Plan.",
+    "Voice notes from {name} come with the Companion Plan.": "Les messages vocaux de {name} sont inclus dans le Companion Plan.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.": "{pictures} photos et {voice} messages vocaux par mois, et aucune limite quotidienne de réponses. {price}, résiliable à tout moment.",
+    "See the Companion Plan": "Voir le Companion Plan",
+    "Or buy a few with a date pack": "Ou en acheter quelques-unes avec un pack de rendez-vous",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Le plan apporte aussi {pictures} photos du moment et {voice} messages vocaux par mois.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Un compte gratuit garde cette conversation en vie : {n} réponses gratuites par jour avec tous les compagnons, et ils se souviennent de tout ce que vous avez dit. Pas besoin d'e-mail : un pseudo est anonyme.",
     "More original art": "Plus d'art original",
     "Botchelor on {site}": "Botchelor sur {site}",
     "This season · one lead, and people's characters among the suitors": "Cette saison · un rôle principal, et des personnages du public parmi les prétendants",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "{n} réponses de compagnons par jour avec un compte gratuit",
     "({n} to try without one)": "({n} pour essayer sans compte)",
     "No account needed to start": "Pas besoin de compte pour commencer",
-    "See the Companion Plan": "Voir le Companion Plan",
     "Not on sale yet.": "Pas encore en vente.",
     "from {price}": "à partir de {price}",
     "paid once": "payé une fois",

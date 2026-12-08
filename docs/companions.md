@@ -523,6 +523,13 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   `current_period_end`) by lib/stripe.ts, which the operator pass's webhook shares: our endpoints have no pinned
   version, so they get the account's default (2026-09-30.endive). A renewal may land two days late before the plan
   stops (`RENEWAL_GRACE_MS`).
+- **The plan at the moment they want it (2026-12-08 checkout walk):** for an account with no plan, nothing bought and
+  no bought date to spend (`onlyThePlanPays`, `lib/companion-shared.ts`), 📷 and 🔊 read "with the Companion Plan" and
+  pressing one offers the plan under that reply (`ExtraPlanOffer` in `CompanionChat.tsx`: what it includes, the price,
+  the shop as the second way) instead of a refusal that pointed at the shop's "bought dates". The out-of-replies card
+  also names the plan's pictures and voice notes, and `/account?next=/companion/<id>` (the guest wall's "Keep talking")
+  says what a free account gives a conversation instead of the general "Optional" line. Clicks:
+  `companion-picture-plan`, `companion-voice-plan`, `companion-*-shop`.
 - **Honest pricing:** the price and the free count on `/companion` before anyone starts and under the message box; when
   the free replies are gone the box gives way to the plan, before a message, never mid-reply. Cancel in Stripe's billing
   portal (`STRIPE_PORTAL_LINK`), linked on the plan page, the account page and the emails.

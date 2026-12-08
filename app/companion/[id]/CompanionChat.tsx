@@ -41,6 +41,7 @@ import {
   companionPictureUrl,
   extraPrice,
   offerLabel,
+  onlyThePlanPays,
   REPLY_LENGTH_LABELS,
   REPLY_LENGTHS,
   SCENE_PLACES,
@@ -183,6 +184,8 @@ export default function CompanionChat({
   const [placing, setPlacing] = useState(false);
   const [pictureError, setPictureError] = useState<{ for: string; text: string } | null>(null);
   const [pictureLeft, setPictureLeft] = useState<{ for: string; text: string } | null>(null);
+  // 📷 or 🔊 pressed where only the plan pays for it (onlyThePlanPays): the plan is offered under that reply instead.
+  const [planFor, setPlanFor] = useState<{ for: string; kind: "picture" | "voice" } | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const [draft, setDraft] = useState("");
@@ -437,6 +440,7 @@ export default function CompanionChat({
    */
   async function takePicture(m: CompanionMessageView) {
     if (snapping) return;
+    if (planOffered("picture")) return setPlanFor({ for: m.id, kind: "picture" });
     setSnapping(m.id);
     setPictureError(null);
     setPictureLeft(null);
@@ -619,6 +623,7 @@ export default function CompanionChat({
    */
   async function voice(m: CompanionMessageView) {
     if (m.voice) return play(m.id, m.voice);
+    if (planOffered("voice")) return setPlanFor({ for: m.id, kind: "voice" });
     setVoicing(m.id);
     setNote(null);
     const v = await voiceOf(m, extraPrice("voice", extras?.voice) !== "");
@@ -741,11 +746,17 @@ export default function CompanionChat({
   // limit, the count says by how much and Send waits until it's shorter.
   const lineMax = forNextTime ? COMPANION_NEXT_TIME_MAX : COMPANION_MESSAGE_MAX;
   const overBy = draft.trim().length - lineMax;
-  const voicePrice = extraPrice("voice", extras?.voice);
+  // Where the plan is the only way to an extra, its buttons say so instead of a price in bought dates.
+  function planOffered(kind: "picture" | "voice"): boolean {
+    return allowance.on_sale && onlyThePlanPays(extras?.[kind]);
+  }
+  const withPlan = t("with the Companion Plan");
+  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
   const pictureState = extras?.picture;
-  const picturePrice =
-    extraPrice("picture", pictureState) === ""
+  const picturePrice = planOffered("picture")
+    ? withPlan
+    : extraPrice("picture", pictureState) === ""
       ? ""
       : (pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens) === 1
         ? t("{bundle} pictures for 1 bought date", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle })
@@ -1232,6 +1243,9 @@ export default function CompanionChat({
                         track="companion-picture"
                       />
                     )}
+                    {m.role === "character" && planFor?.for === m.id && (
+                      <ExtraPlanOffer kind={planFor.kind} name={first} price={allowance.price} onClose={() => setPlanFor(null)} />
+                    )}
                     {m.role === "character" && !m.photo && (
                       // A voice note and Report under the newest reply; an earlier one keeps a voice note it has and opens
                       // the rest from its ⋯ (2026-11-22: a pill and a link under every reply, 28 pills on one thread).
@@ -1264,7 +1278,7 @@ export default function CompanionChat({
                               className="button-ghost small companion-voice-note"
                               onClick={() => void voice(m)}
                               disabled={voicing !== null}
-                              title={voicePrice ? t("Voice notes: {price}. Taken only if it's made.", { price: voicePrice }) : t("Hear {name} say it", { name: first })}
+                              title={voicePrice && voicePrice !== withPlan ? t("Voice notes: {price}. Taken only if it's made.", { price: voicePrice }) : t("Hear {name} say it", { name: first })}
                               data-track="companion-voice"
                             >
                               {voicing === m.id ? `🔊 ${t("Recording…")}` : voicePrice ? `🔊 ${t("Voice note")} · ${voicePrice}` : `🔊 ${t("Voice note")}`}
@@ -1468,6 +1482,14 @@ export default function CompanionChat({
             {t("They come back {when}. Your conversation is kept, and {name} will remember it.", { when: untilReset(allowance.resets_at, Date.now(), t), name: first })}
           </p>
           {allowance.on_sale && (
+            <p className="muted small">
+              {t("The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.", {
+                pictures: COMPANION_EXTRAS.picture.included,
+                voice: COMPANION_EXTRAS.voice.included,
+              })}
+            </p>
+          )}
+          {allowance.on_sale && (
             <p className="cta-row">
               <Link className="button" href="/companion/plan" data-track="companion-plan-upsell">
                 {t("Talk without a limit: {price}", { price: allowance.price })}
@@ -1629,5 +1651,41 @@ export default function CompanionChat({
         />
       )}
     </article>
+  );
+}
+
+/**
+ * 📷 or 🔊 pressed by someone the plan is the only way for (lib/companion-shared.ts onlyThePlanPays): what the plan
+ * brings, with its price, under that reply (2026-12-08 checkout walk: the refusal sent them to the shop for "bought
+ * dates", and the plan, which includes a month of both, was never named). The shop stays as the second way.
+ */
+function ExtraPlanOffer({ kind, name, price, onClose }: { kind: "picture" | "voice"; name: string; price: string; onClose: () => void }) {
+  const t = useT();
+  return (
+    <div className="companion-plan-offer" role="status" data-companion-plan-offer={kind}>
+      <p>
+        <strong>
+          {kind === "picture"
+            ? t("Pictures of {name} come with the Companion Plan.", { name })
+            : t("Voice notes from {name} come with the Companion Plan.", { name })}
+        </strong>{" "}
+        {t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.", {
+          pictures: COMPANION_EXTRAS.picture.included,
+          voice: COMPANION_EXTRAS.voice.included,
+          price,
+        })}
+      </p>
+      <p className="cta-row">
+        <Link className="button small" href={`/companion/plan?from=${kind}`} data-track={`companion-${kind}-plan`}>
+          {t("See the Companion Plan")}
+        </Link>
+        <Link className="button-ghost small" href="/shop" data-track={`companion-${kind}-shop`}>
+          {t("Or buy a few with a date pack")}
+        </Link>
+        <button type="button" className="linklike small muted" onClick={onClose}>
+          {t("Not now")}
+        </button>
+      </p>
+    </div>
   );
 }
