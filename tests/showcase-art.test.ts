@@ -15,9 +15,9 @@ import { GET as artGet, POST as artPost } from "@/app/api/admin/showcase-art/rou
 import { GET as mediaGet } from "@/app/api/showcase/[id]/media/route";
 import { GET as listGet } from "@/app/api/showcase/route";
 import { saveAdultSettings } from "@/lib/adult/settings";
-import { ART_PER_DAY, postArt } from "@/lib/showcase-art";
+import { ART_PER_DAY, claimableArt, postArt } from "@/lib/showcase-art";
 import { SHOW_CREATOR } from "@/lib/showcase-loops";
-import { BASE_URL, startTestDb, TEST_SESSION_SECRET } from "./helpers";
+import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -114,5 +114,30 @@ describe("original art on the showcase", () => {
   it("is admin only", async () => {
     const r = await artPost(new Request(`${BASE_URL}/api/admin/showcase-art`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "post_now" }) }));
     expect(r.status).toBe(403);
+  });
+
+  it("Make them yours: the first character saved with it gets it as their approved PG portrait, and its post shows them", async () => {
+    await add("T200-001.webp", "Royal queen");
+    const artId = (await t.db.query<{ id: string }>(`select id from original_art where source = 'T200-001.webp'`)).rows[0].id;
+    // Not before it's up.
+    expect(await claimableArt(t.db, artId)).toBeNull();
+    await postArt(t.db);
+    expect(await claimableArt(t.db, artId)).toMatchObject({ id: artId, title: "Royal queen" });
+    const made = (await (await api.createCharacter(validCharacter({ name: "Isolde Varr", art_id: artId }), newUserCookie())).json()) as { id: string; art?: string };
+    expect(made.art).toBe("claimed");
+    const portrait = (await t.db.query<{ review_status: string; content_rating: string; url: string }>(`select review_status, content_rating, url from character_assets where character_id = $1 and kind = 'portrait'`, [made.id])).rows;
+    expect(portrait).toHaveLength(1);
+    expect(portrait[0]).toMatchObject({ review_status: "approved", content_rating: "pg" });
+    expect(portrait[0].url.startsWith("data:image/")).toBe(true);
+    // Its post now shows them, and no longer offers itself.
+    const posts = (await list()).posts;
+    expect(posts).toHaveLength(1);
+    expect(posts[0].art).toBeUndefined();
+    expect(posts[0].character).toEqual({ id: made.id, name: "Isolde Varr" });
+    expect(await claimableArt(t.db, artId)).toBeNull();
+    // A second save asking for it gets a character all the same, with no portrait from it.
+    const second = (await (await api.createCharacter(validCharacter({ name: "Orla Brent", art_id: artId }), newUserCookie())).json()) as { id: string; art?: string };
+    expect(second.art).toBe("taken");
+    expect((await t.db.query(`select 1 from character_assets where character_id = $1 and prompt like 'Original art%'`, [second.id])).rows).toHaveLength(0);
   });
 });

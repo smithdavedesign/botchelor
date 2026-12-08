@@ -111,8 +111,8 @@ export type Post = {
   creator: { handle: string; display_name: string }; character: { id: string; name: string }; partner: { id: string; name: string } | null;
   mine: boolean;
   /**
-   * Original art (lib/showcase-art.ts): a picture of nobody in the cast, posted by the show. `character` then carries
-   * its title and an empty id: there's no profile, date or Studio to link to.
+   * Original art (lib/showcase-art.ts) not yet made anyone's: a picture of nobody in the cast, posted by the show.
+   * `character` then carries its title and an empty id, and the post offers "Make them yours" (/create?art=<media_id>).
    */
   art?: boolean;
   /** Its menu picks can be shot again ("Shoot like this"): it was made in a Studio shoot. */
@@ -545,7 +545,7 @@ export async function listShowcase(
       id: r.id, source: r.source, media_id: r.media_id, mime: r.mime!, rating: r.rating, medium: r.medium, aspect: r.aspect, act: r.act, place: r.place, pov: r.pov, from_date: r.from_date,
       caption: r.caption, status: r.status, published_at: new Date(r.published_at).toISOString(),
       creator: { handle: r.handle, display_name: r.display_name }, character: { id: r.character_id ?? "", name: r.character_name ?? "" },
-      ...(r.source === "art" ? { art: true } : {}),
+      ...(r.source === "art" && !r.character_id ? { art: true } : {}),
       partner: r.character_b ? { id: r.character_b, name: r.partner_name ?? "" } : null, mine: Boolean(v.id && r.owner_id === v.id),
       likes: r.likes, liked: r.liked, remixable: r.remixable, dateable: r.dateable, poster: r.poster, silent: r.has_audio === false,
       media: mediaHref({ id: r.id, source: r.source, rating: r.rating }),
