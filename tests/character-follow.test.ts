@@ -617,7 +617,7 @@ describe("the character page", () => {
   it("has one row of small actions under the name: Text, Follow and ⋯, and no share row of its own", async () => {
     const html = await page(RAFE, signedInCookie(crypto.randomUUID()));
     const top = head(html);
-    const row = /<div class="contestant-actions">[\s\S]*?<\/div><\/span><\/div>/.exec(top)?.[0] ?? "";
+    const row = /<div class="contestant-actions" id="character-actions">[\s\S]*?<\/div><\/span><\/div>/.exec(top)?.[0] ?? "";
     expect(row).toContain(`>Text ${first(RAFE)}</button>`);
     // Signed in, the tap will also let them text first, and the control says so before it is pressed.
     expect(row).toContain(`title="Hear when something happens to ${first(RAFE)}, and let ${first(RAFE)} text you"`);

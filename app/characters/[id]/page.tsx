@@ -87,6 +87,7 @@ import { rememberedCharacter } from "@/lib/current-character";
 import { companionAllowed, companionEligible } from "@/lib/companion";
 import { companionOpen } from "@/lib/companion-shared";
 import TalkButton from "@/app/companion/TalkButton";
+import PhoneActionBar from "@/app/PhoneActionBar";
 import { companionGuestFromCookies } from "@/lib/companion-access";
 import LearnedPanel from "./LearnedPanel";
 import LifePanel from "./LifePanel";
@@ -930,7 +931,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           {/* One row of small actions: Text, Follow, and ⋯ for what is rarely used (the link to share, which was a row
               of its own under the header). */}
           {(text || canFollow || !c.private) && (
-            <div className="contestant-actions">
+            <div className="contestant-actions" id="character-actions">
               {text &&
                 (text.signIn ? (
                   <Link className={textLeads ? "button small" : "button secondary small"} href={text.signIn} data-track={text.track} data-track-from="character">
@@ -959,6 +960,19 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           )}
         </div>
       </div>
+      {/* Text, in thumb reach on a phone from the first screen (2026-12-08 engagement pass): the portrait fills that
+          screen, so the card's own Text sat below it. Steps aside while the card's actions are on screen. */}
+      {text && textLeads && (
+        <PhoneActionBar watch="character-actions" away>
+          {text.signIn ? (
+            <Link className="button" href={text.signIn} data-track={text.track} data-track-from="character-bar">
+              {text.label}
+            </Link>
+          ) : (
+            <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className="button" track={text.track} />
+          )}
+        </PhoneActionBar>
+      )}
       {/* What is going on with them this minute, before anything else on the page; nothing at all when nothing is. */}
       {now && <RightNow t={t} name={shortName(c.name)} now={now} />}
       <AiFiction />
