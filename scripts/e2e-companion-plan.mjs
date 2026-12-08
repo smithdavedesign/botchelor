@@ -183,6 +183,18 @@ async function main() {
       threadPath = new URL(page.url()).pathname;
       // The opener is free.
       await page.getByText(`${FREE} free replies left today`).waitFor({ timeout: 15_000 });
+      // A voice note without the plan or a bought date (lib/companion-shared.ts onlyThePlanPays): the button names the
+      // plan, and pressing it offers the plan under that reply instead of sending them to the shop (2026-12-08).
+      const voiceNote = page.getByRole("button", { name: /Voice note · with the Companion Plan/ });
+      await voiceNote.waitFor({ timeout: 10_000 });
+      await voiceNote.click();
+      const offer = page.locator(".companion-plan-offer", { hasText: "come with the Companion Plan." });
+      await offer.waitFor({ timeout: 5_000 });
+      assert((await offer.innerText()).includes("$9.99 a month"), "the offer says the plan's price");
+      assert((await offer.getByRole("link", { name: "See the Companion Plan" }).getAttribute("href")) === "/companion/plan?from=voice", "the offer links to the plan");
+      await shot(page, "companion-voice-plan-offer-desktop");
+      await offer.getByRole("button", { name: "Not now" }).click();
+      assert((await offer.count()) === 0, "Not now puts the offer away");
       for (let i = 1; i <= FREE; i++) {
         await send(`message ${i}`);
         await replies().nth(i - 1).waitFor({ timeout: 15_000 });

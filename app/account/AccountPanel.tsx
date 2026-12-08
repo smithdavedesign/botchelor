@@ -16,6 +16,7 @@ import CharacterName from "../CharacterName";
 import Icon from "../Icon";
 import { useT } from "../I18nProvider";
 import { msg } from "@/lib/i18n/translate";
+import { COMPANION_FREE_PER_DAY } from "@/lib/companion-shared";
 
 type Account = { handle: string | null; has_password: boolean; has_google: boolean };
 type Me = {
@@ -89,6 +90,8 @@ export function accountJumps({ characters, password, persona }: { characters: nu
 export default function AccountPanel({ next = null, emailConfirmed = null, persona = false }: { next?: string | null; emailConfirmed?: "confirmed" | "invalid" | null; /** "Who you are in scenes" is on the page (app/account/PersonaCard.tsx): a jump link to it. */ persona?: boolean }) {
   const router = useRouter();
   const t = useT();
+  // Sent here by a companion conversation (its guest wall or a voice note's "with a free account"), to come back to it.
+  const fromCompanion = Boolean(next && /^\/companion\/(?!plan\b)[^/?#]+/.test(next));
   const [me, setMe] = useState<Me | null>(null);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [connections, setConnections] = useState<ConnectionLine[]>([]);
@@ -241,7 +244,14 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
         {next === "/shop" && (
           <p className="notice">{t("Sign in or create an account to buy. Your characters and dates come with you, and you'll go straight back to the shop.")}</p>
         )}
-        <p className="muted" hidden={next === "/shop" || mode === "login"}>
+        {fromCompanion && (
+          // From a companion's "Keep talking" (2026-12-08 checkout walk): the general "Optional. Anonymous play already
+          // works" line answered a question nobody coming from a conversation was asking.
+          <p className="notice">
+            {t("A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.", { n: COMPANION_FREE_PER_DAY })}
+          </p>
+        )}
+        <p className="muted" hidden={next === "/shop" || fromCompanion || mode === "login"}>
           {/* Not "keep dates private": anyone can, signed in or not (2026-11-22 audit). */}
           {t("Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.")}
         </p>

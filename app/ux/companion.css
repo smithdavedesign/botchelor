@@ -505,6 +505,25 @@ body:has(.companion-fullscreen) .site-footer {
 .companion-out p {
   margin: 0 0 var(--space-2);
 }
+/* 📷 or 🔊 where only the plan pays (CompanionChat ExtraPlanOffer): a small card under that reply. */
+.companion-plan-offer {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  max-width: 34rem;
+}
+.companion-plan-offer p {
+  margin: 0 0 var(--space-2);
+}
+.companion-plan-offer .cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
 .plan-card {
   margin: 0 0 var(--space-4);
 }

@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "com o Companion Plan",
+    "Pictures of {name} come with the Companion Plan.": "Fotos de {name} vêm com o Companion Plan.",
+    "Voice notes from {name} come with the Companion Plan.": "Mensagens de voz de {name} vêm com o Companion Plan.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "{pictures} fotos e {voice} mensagens de voz por mês, e sem limite diário de respostas. {price} por mês, cancele quando quiser.",
+    "See the Companion Plan": "Ver o Companion Plan",
+    "Or buy a few with a date pack": "Ou compre algumas com um pacote de encontros",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "O plano também traz {pictures} fotos do momento e {voice} mensagens de voz por mês.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Uma conta grátis mantém esta conversa: {n} respostas grátis por dia com todos os companheiros, e eles lembram tudo o que você disse. Não precisa de e-mail: um apelido é anônimo.",
     "More original art": "Mais arte original",
     "Botchelor on {site}": "Botchelor no {site}",
     "This season · one lead, and people's characters among the suitors": "Nesta temporada · um protagonista, e personagens do público entre os pretendentes",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "{n} respostas dos companheiros por dia com uma conta gratuita",
     "({n} to try without one)": "({n} para experimentar sem conta)",
     "No account needed to start": "Não precisa de conta para começar",
-    "See the Companion Plan": "Ver o Companion Plan",
     "Not on sale yet.": "Ainda não está à venda.",
     "from {price}": "a partir de {price}",
     "paid once": "pagamento único",

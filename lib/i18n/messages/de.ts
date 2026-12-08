@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "mit dem Companion Plan",
+    "Pictures of {name} come with the Companion Plan.": "Bilder von {name} gibt es mit dem Companion Plan.",
+    "Voice notes from {name} come with the Companion Plan.": "Sprachnachrichten von {name} gibt es mit dem Companion Plan.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "{pictures} Bilder und {voice} Sprachnachrichten im Monat, und kein Tageslimit für Antworten. {price} im Monat, jederzeit kündbar.",
+    "See the Companion Plan": "Zum Companion Plan",
+    "Or buy a few with a date pack": "Oder ein paar mit einem Date-Paket kaufen",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Der Plan bringt außerdem {pictures} Bilder vom Moment und {voice} Sprachnachrichten im Monat.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Ein kostenloses Konto hält dieses Gespräch am Laufen: {n} kostenlose Antworten am Tag mit allen Companions, und sie erinnern sich an alles, was du gesagt hast. Keine E-Mail nötig: Ein Nutzername ist anonym.",
     "More original art": "Mehr Originalkunst",
     "Botchelor on {site}": "Botchelor auf {site}",
     "This season · one lead, and people's characters among the suitors": "Diese Staffel · eine Hauptfigur, und unter den Verehrern sind Figuren von Leuten",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "{n} Antworten der Begleiter pro Tag mit einem kostenlosen Konto",
     "({n} to try without one)": "({n} zum Ausprobieren ohne Konto)",
     "No account needed to start": "Kein Konto nötig, um anzufangen",
-    "See the Companion Plan": "Zum Companion Plan",
     "Not on sale yet.": "Noch nicht im Verkauf.",
     "from {price}": "ab {price}",
     "paid once": "einmalig",

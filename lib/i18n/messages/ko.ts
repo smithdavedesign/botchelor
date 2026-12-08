@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "Companion Plan으로",
+    "Pictures of {name} come with the Companion Plan.": "{name}의 사진은 Companion Plan에 포함돼요.",
+    "Voice notes from {name} come with the Companion Plan.": "{name}의 음성 메시지는 Companion Plan에 포함돼요.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "매달 사진 {pictures}장과 음성 메시지 {voice}개, 답장은 하루 제한 없이. 월 {price}, 언제든 해지할 수 있어요.",
+    "See the Companion Plan": "Companion Plan 보기",
+    "Or buy a few with a date pack": "데이트 팩으로 몇 개만 사기",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "플랜에는 매달 그 순간의 사진 {pictures}장과 음성 메시지 {voice}개도 포함돼요.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "무료 계정이면 이 대화를 이어갈 수 있어요. 모든 컴패니언과 하루 {n}개의 무료 답장, 그리고 당신이 한 말을 모두 기억해요. 이메일은 필요 없어요. 핸들은 익명이에요.",
     "More original art": "오리지널 아트 더 보기",
     "Botchelor on {site}": "{site}의 Botchelor",
     "This season · one lead, and people's characters among the suitors": "이번 시즌 · 주인공 한 명, 구혼자 중에는 사람들이 만든 캐릭터도 있어요",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "무료 계정으로 컴패니언 답장 하루 {n}개",
     "({n} to try without one)": "(계정 없이 체험 {n}개)",
     "No account needed to start": "계정 없이 시작할 수 있어요",
-    "See the Companion Plan": "Companion Plan 보기",
     "Not on sale yet.": "아직 판매하지 않아요.",
     "from {price}": "{price}부터",
     "paid once": "한 번 결제",

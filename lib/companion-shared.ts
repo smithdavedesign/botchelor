@@ -220,6 +220,16 @@ export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | nu
 }
 
 /**
+ * Whether the Companion Plan is this person's only way to an extra right now (2026-12-08 checkout walk): an account
+ * without the plan, with none bought and not enough bought dates for a bundle. Then the 📷 and 🔊 buttons offer the plan,
+ * which includes a month of them, instead of a refusal that sends them to the shop.
+ */
+export function onlyThePlanPays(s: CompanionExtraState | null | undefined): boolean {
+  if (!s || s.free || s.included_left !== null || s.credits > 0) return false;
+  return s.tokens_left < (s.tokens || 1);
+}
+
+/**
  * A live call (P6, docs/companions.md): what a thread page needs to offer one. Null when live calls are off (no Deepgram
  * key, COMPANION_LIVE=0, admins only, or a guest), and then a call is v1's, taking turns.
  */

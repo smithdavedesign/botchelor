@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "dengan Companion Plan",
+    "Pictures of {name} come with the Companion Plan.": "Foto {name} termasuk dalam Companion Plan.",
+    "Voice notes from {name} come with the Companion Plan.": "Pesan suara dari {name} termasuk dalam Companion Plan.",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "{pictures} foto dan {voice} pesan suara sebulan, dan tanpa batas balasan harian. {price} sebulan, batalkan kapan saja.",
+    "See the Companion Plan": "Lihat Companion Plan",
+    "Or buy a few with a date pack": "Atau beli beberapa dengan paket kencan",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "Plan ini juga memberi {pictures} foto momen dan {voice} pesan suara sebulan.",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "Akun gratis membuat percakapan ini terus berjalan: {n} balasan gratis sehari di semua pendamping, dan mereka mengingat semua yang kamu katakan. Tak perlu email: nama pengguna tetap anonim.",
     "More original art": "Karya seni orisinal lainnya",
     "Botchelor on {site}": "Botchelor di {site}",
     "This season · one lead, and people's characters among the suitors": "Musim ini · satu pemeran utama, dan ada karakter buatan orang di antara para pelamar",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "{n} balasan teman sehari dengan akun gratis",
     "({n} to try without one)": "({n} untuk mencoba tanpa akun)",
     "No account needed to start": "Tidak perlu akun untuk mulai",
-    "See the Companion Plan": "Lihat Companion Plan",
     "Not on sale yet.": "Belum dijual.",
     "from {price}": "mulai {price}",
     "paid once": "bayar sekali",

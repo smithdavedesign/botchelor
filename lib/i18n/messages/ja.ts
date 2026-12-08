@@ -4,6 +4,14 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "with the Companion Plan": "Companion Plan で",
+    "Pictures of {name} come with the Companion Plan.": "{name}の写真は Companion Plan に含まれています。",
+    "Voice notes from {name} come with the Companion Plan.": "{name}のボイスメッセージは Companion Plan に含まれています。",
+    "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price} a month, cancel any time.": "毎月写真{pictures}枚とボイスメッセージ{voice}件、返信は1日の上限なし。月{price}、いつでも解約できます。",
+    "See the Companion Plan": "Companion Planを見る",
+    "Or buy a few with a date pack": "デートパックで少しだけ買う",
+    "The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.": "プランには毎月、その瞬間の写真{pictures}枚とボイスメッセージ{voice}件も含まれます。",
+    "A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.": "無料アカウントでこの会話を続けられます。すべてのコンパニオンで1日{n}件まで無料で返信でき、あなたが話したことはすべて覚えています。メールは不要で、ハンドル名は匿名です。",
     "More original art": "オリジナルアートをもっと見る",
     "Botchelor on {site}": "{site}のBotchelor",
     "This season · one lead, and people's characters among the suitors": "今シーズン · 主役は1人、求婚者にはみんなのキャラクターも",
@@ -1888,7 +1896,6 @@ const catalog: Catalog = {
     "{n} companion replies a day with a free account": "無料アカウントでコンパニオンの返信が1日{n}件",
     "({n} to try without one)": "（アカウントなしでのお試しは{n}件）",
     "No account needed to start": "アカウントなしで始められます",
-    "See the Companion Plan": "Companion Planを見る",
     "Not on sale yet.": "まだ販売していません。",
     "from {price}": "{price}から",
     "paid once": "買い切り",
