@@ -7,7 +7,7 @@ import { detectBot } from "@/lib/bots";
 import { landingOf } from "@/lib/landing";
 import { countLanding } from "@/lib/landing-counts";
 import { showcaseSideMove } from "@/lib/showcase-paths";
-import { CSP_REPORT_SAMPLE, NONCE_HEADER, newNonce, reportOnlyPolicy } from "@/lib/security-headers";
+import { CSP_REPORT_SAMPLE, cspEnforced, NONCE_HEADER, newNonce, reportOnlyPolicy } from "@/lib/security-headers";
 import { OLD_HOSTS, requestHost, siteUrl } from "@/lib/site";
 import { NOTRACK_COOKIE } from "@/lib/tracking";
 
@@ -392,20 +392,22 @@ export function canonicalPairPath(pathname: string): string | null {
 }
 
 /**
- * A page goes on with a nonce of its own and the Report-Only policy built on it (lib/security-headers.ts). Next reads the
- * nonce from the policy on the request and puts it on its own scripts; the layout puts it on its inline ones
- * (NONCE_HEADER); the browser gets the same policy. A policy the request came with is dropped first: Next would read
- * an enforced one before this.
+ * A page goes on with a nonce of its own and the policy built on it (lib/security-headers.ts): Report-Only, or enforced
+ * when CSP_ENFORCE=1 (cspEnforced). Next reads the nonce from the policy on the request and puts it on its own scripts;
+ * the layout puts it on its inline ones (NONCE_HEADER); the browser gets the same policy. Any policy the request came
+ * with is dropped first: Next would read an enforced one before this.
  */
 function onward(req: NextRequest): NextResponse {
   const nonce = newNonce();
   const policy = reportOnlyPolicy(nonce, { report: Math.random() * CSP_REPORT_SAMPLE < 1 });
+  const name = cspEnforced() ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
   const headers = new Headers(req.headers);
   headers.delete("content-security-policy");
-  headers.set("content-security-policy-report-only", policy);
+  headers.delete("content-security-policy-report-only");
+  headers.set(name.toLowerCase(), policy);
   headers.set(NONCE_HEADER, nonce);
   const res = NextResponse.next({ request: { headers } });
-  res.headers.set("Content-Security-Policy-Report-Only", policy);
+  res.headers.set(name, policy);
   return res;
 }
 
