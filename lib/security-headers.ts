@@ -5,7 +5,10 @@ import { afterDarkOrigin } from "./after-dark-host";
  * safe for every route here:
  *  - HSTS: browsers that have been here once never try plain http again, on any of the site's addresses
  *    (includeSubDomains since 2026-11-22: www, ad, staging and media all serve https, and the mail records under it,
- *    Resend's, serve no pages at all). No preload: that list is hard to leave.
+ *    Resend's, serve no pages at all). preload since 2026-12-08 (David: "tackle all issues"): this header only makes the
+ *    domain eligible for the browsers' built-in HTTPS-only list. Getting on it is a separate, manual submission at
+ *    hstspreload.org, and that list is hard to leave (months to come off it), so every subdomain must serve https for
+ *    good before anyone submits.
  *  - nosniff: a file is only ever read as the type we sent.
  *  - The Content-Security-Policy's three rules that can't break a page here: frame-ancestors 'self' (and X-Frame-Options
  *    for older browsers), so another site can't put the show in a frame and trick a click; object-src 'none', as no page
@@ -19,7 +22,7 @@ import { afterDarkOrigin } from "./after-dark-host";
  *  - Referrer-Policy: another site learns only that a visitor came from botchelor.com, never the page.
  */
 export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
-  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
