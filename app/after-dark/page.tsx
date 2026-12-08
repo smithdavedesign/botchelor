@@ -333,6 +333,9 @@ export default async function AfterDarkPage({ searchParams }: { searchParams?: P
               <Link className="button-ghost" href="/admin/after-dark/base-age">
                 ✅ Over-18 approvals
               </Link>
+              <Link className="button-ghost" href="/admin/after-dark/passes">
+                🎟 Beta passes
+              </Link>
             </>
           )}
           <Link className="button-ghost" href={showHome()}>
