@@ -193,6 +193,9 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // racing on their public dates. Their pages and each one's own page, all PG.
   "/tournaments/",
   "/clubs/",
+  // The daily short's "Text Teo" address (2026-12-08, app/text/[who]/route.ts): a redirect to a character's page, which
+  // is open above, so the gate doesn't stand between a clip's viewer and the page.
+  "/text/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -268,7 +271,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "watch", "week",
+  "text", "watch", "week",
 ]);
 
 /**

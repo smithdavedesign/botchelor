@@ -99,6 +99,25 @@ again on arrival.
 | Directories (Uneed, DevHunt, Peerlist, Chub) | `utm_source=<site name>` |
 | TikTok, YouTube, Instagram, Hacker News, Product Hunt | the referring site (no tag survives in-app browsers) |
 | Reddit answers | nothing: they carry no link |
+| The daily short's "Text Teo" link | `botchelor.com/text/<name>` redirects with `utm_source=clip` (or the caption's `?s=<channel>`), `utm_medium=video`, `utm_campaign=season-<start day>`, `utm_content=<name>` |
+
+### The daily short ends on someone you can text (2026-12-08)
+
+The show is the free way in and the Companion is what people pay for, so every daily short now points at a character
+you can text right away:
+
+- **The pick** (`scripts/clips/daily-clip.mjs` `pickClip`): on a month with a lead (December 2026: Teo), the lead's
+  dates always come first, from anywhere in the feed's 30, so the short is the season's drama.
+- **The close**: the cliffhanger's question card reads `Text Teo: botchelor.com/text/teo` under "Call it in the
+  comments"; the full cut's last card is "Text them yourself" unless tonight is a vote. The caption carries
+  `Text Teo yourself, right now: botchelor.com/text/teo?s=tiktok`.
+- **Who**: the lead when `GET /api/story` says a stranger may text them (`lead.textable`: `COMPANION_OPEN` and the
+  Companion's own rules), else a house character in the date, else nobody and the clip ends as before
+  (`scripts/clips/text-link.mjs`).
+- **The address** (`app/text/[who]/route.ts`, `lib/clip-text.ts`): a house character by first name, or any public
+  character by id, lands on their page, where Text is the first action. Private characters never resolve; a name nobody
+  has goes to the cast. A short address, because TikTok and Reels captions aren't links: people type what's on screen.
+- Nothing about a season's ending is said: the card and the caption name only who to text.
 
 ## Adding a channel
 

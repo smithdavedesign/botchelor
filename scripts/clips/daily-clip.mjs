@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { fetchLead } from "./text-link.mjs";
 import { voiceTrack } from "./voice.mjs";
 
 /** Analytics and the portfolio beacon: a recording is ours, not a visit (scripts/e2e-live.mjs blocks the same). */
@@ -29,6 +30,8 @@ const ANALYTICS = /google-analytics\.com|googletagmanager\.com|idea-factory\.142
 /** How far down the feed (newest first) today's clip may come from, and the shortest transcript worth a clip. */
 const NEWEST = 15;
 const MIN_LINES = 8;
+/** What a date with the season's lead adds to its score: more than everything else together (5 + 2 + 1 + 1), so the lead's dates always come first (pickClip). */
+export const LEAD_SCORE = 10;
 /** The longest recording: Shorts and Reels cap around a minute, and a replay that hangs mustn't run forever. */
 const MAX_RECORD_MS = 75_000;
 
@@ -39,12 +42,16 @@ const MAX_RECORD_MS = 75_000;
  * (the producer's beat, GET /api/story): one of those outscores any other, so the clip has a story. Never one the feed
  * marks `featurable: false` (the story check found its ending contradicting its lines as written: lib/story-check.ts), and
  * never one in `skip` (a date with one of our own test characters in it: fetchSkip). Returns the episode or null. Pure.
+ * `lead` (2026-12-08): the season's lead's id on a month with one (text-link.mjs fetchLead). The lead's dates come
+ * first, story or not, and may come from the whole feed rather than its newest NEWEST, so the short is the season's
+ * drama and ends on someone you can text (text-link.mjs).
  */
-export function pickClip(episodes, { clipped = new Set(), prefer = new Set(), skip = new Set() } = {}) {
-  const score = (e) => (prefer.has(e.id) ? 5 : 0) + (e.ending === "second_date" || e.ending === "disaster" ? 2 : 0) + (e.best_line ? 1 : 0) + Math.min(1, (e.transcript?.length ?? 0) / 24);
+export function pickClip(episodes, { clipped = new Set(), prefer = new Set(), skip = new Set(), lead = null } = {}) {
+  const withLead = (e) => Boolean(lead) && (e.characters ?? []).some((c) => c?.id === lead);
+  const score = (e) => (withLead(e) ? LEAD_SCORE : 0) + (prefer.has(e.id) ? 5 : 0) + (e.ending === "second_date" || e.ending === "disaster" ? 2 : 0) + (e.best_line ? 1 : 0) + Math.min(1, (e.transcript?.length ?? 0) / 24);
   const fresh = episodes
-    .slice(0, NEWEST)
     .map((e, i) => ({ e, i }))
+    .filter(({ e, i }) => i < NEWEST || withLead(e))
     .filter(({ e }) => e.revealed && e.featurable !== false && !clipped.has(e.id) && !skip.has(e.id) && (e.transcript?.length ?? 0) >= MIN_LINES);
   fresh.sort((x, y) => score(y.e) - score(x.e) || x.i - y.i);
   return fresh[0]?.e ?? null;
@@ -406,8 +413,10 @@ async function main() {
     const feed = (await (await fetch(`${base}/api/episodes`, { headers })).json()).episodes ?? [];
     // Never a date with one of our own test characters in it (the owner's daily test character opened the home page,
     // 2026-11-30): the show says which of the newest are.
-    const skip = await fetchSkip(base, adminKey(), feed.slice(0, NEWEST).map((e) => e.id).filter(Boolean));
-    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()), skip });
+    // The season's lead (December 2026: Teo): their dates first, so the short is the season's drama (text-link.mjs).
+    const lead = await fetchLead(base, headers);
+    const skip = await fetchSkip(base, adminKey(), feed.map((e) => e.id).filter(Boolean).slice(0, 50));
+    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()), skip, lead: lead?.id ?? null });
   }
   if (!episode) {
     console.log("No new aired date with enough lines among the newest: no clip today.");

@@ -34,6 +34,7 @@ import { launchChromium } from "./daily-clip.mjs";
 import { bestLineIndex, estimateSeconds, keepFor, SERIES_MARK } from "./daily-episode.mjs";
 import { backdropOf, beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, LOUDNESS, pickText, resolveBeats, sentences, SILENT_SECONDS, speak, textSize, VOICE_SPEED } from "./episode-cut.mjs";
 import { creditLines } from "./post-kit.mjs";
+import { textCardUrl, textLine } from "./text-link.mjs";
 import { soundSeconds, veniceKey } from "./voice.mjs";
 
 /** How long the cut runs, seconds: at least `min` (the question is held), lines fitted to about `fit` before the voices exist. */
@@ -238,7 +239,7 @@ export const filmScenes = (e) => (e?.film?.scenes ?? []).filter((x) => x?.src).m
  * `film` (on unless false): a date on film opens on a filmed confessional when one may open it (a "diary" beat with its
  * `clip`), and lists its `scenes` for the picture behind the lines.
  */
-export function cliffhangerEdl(e, { n = 1, film = true } = {}) {
+export function cliffhangerEdl(e, { n = 1, film = true, text = null, base = "https://botchelor.com" } = {}) {
   const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
   const { hook, reply, how } = pickPair(e);
   const ask = askCopy(e);
@@ -269,7 +270,7 @@ export function cliffhangerEdl(e, { n = 1, film = true } = {}) {
       ...(open ? [{ kind: "diary", side: open.side, label: `${open.side === "a" ? a : b} · diary cam`, clip: { src: open.src, seconds: open.seconds, line: open.line } }] : []),
       { kind: "cold", line: hook.line, keep: hook.keep, label: `${setupLine(e)} · ${who(hook)}`, headline: hookHeadline(who(reply)) },
       { kind: "line", line: reply.line, keep: reply.keep, label: who(reply) },
-      { kind: "card", kicker: `Botchelor · Day ${n}`, title: ask.title, sub: ask.options.join(" · "), url: "botchelor.com", say: ask.say, secs: SILENT_SECONDS.card, ask: true },
+      { kind: "card", kicker: `Botchelor · Day ${n}`, title: ask.title, sub: ask.options.join(" · "), url: text ? textCardUrl(text, base) : "botchelor.com", say: ask.say, secs: SILENT_SECONDS.card, ask: true },
     ],
   };
 }
@@ -373,7 +374,7 @@ const TAGS = "#botchelor #aicharacters #datingshow #realitytv #originalcharacter
  * The caption to paste (pure): the question first (the loop makes it the Short's title), yesterday's answer right under
  * it, then the call to comment, the whole date for whoever can't wait, the AI line, credits and tags.
  */
-export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = null } = {}) {
+export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = null, text = null } = {}) {
   const host = new URL(base).host;
   const watch = `${host}${e.share_path ?? `/episodes/${e.id}`}?s=tiktok`;
   const options = optionsLine(e);
@@ -382,6 +383,7 @@ export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = 
     ...(answer ? [answer] : []),
     "",
     `${edl.question.includes(options) ? "" : `${options} `}Call it in the comments: the answer is in tomorrow's episode.`,
+    ...(text ? [textLine(text, base)] : []),
     `Can't wait? The whole date: ${watch}`,
     "Every character is AI, and every date is AI-generated fiction.",
     ...creditLines(e.characters),
@@ -802,28 +804,28 @@ export async function renderCliffhanger(edl, e, { base, out, n = 1, caption, che
  * The day's cliffhanger for one aired public date `e` (fetchEpisodes'), into `out`, as day `day` of the series. Refuses
  * (throws) a cut that would say how the date ended, so the caller can cut the full episode instead. Returns {total, answer}.
  */
-export async function buildCliffhanger(e, { base, posts, out, day, log = (m) => console.error(m) }) {
+export async function buildCliffhanger(e, { base, posts, out, day, text = null, log = (m) => console.error(m) }) {
   // The cut as it always was, with no film in it: what's made when the date has none, or its film can't be used.
-  const edl = cliffhangerEdl(e, { n: day, film: false });
+  const edl = cliffhangerEdl(e, { n: day, film: false, text, base });
   const hits = spoilerHits(cutText(edl, [e]), e);
   if (hits.length) throw new Error(`the cliffhanger would give the ending away (${hits.join(", ")})`);
   // With the date's film when it has any; a film that would tell the ending, or can't be cut, is left out, not fatal.
-  const filmed = cliffhangerEdl(e, { n: day });
+  const filmed = cliffhangerEdl(e, { n: day, text, base });
   const hasFilm = Boolean(filmed.scenes?.length || filmed.segments.some((s) => s.clip));
   if (hasFilm && !spoilerHits(cutText(filmed, [e]), e).length) {
     try {
-      return await cutCliffhanger(filmed, e, { base, posts, out, day, log });
+      return await cutCliffhanger(filmed, e, { base, posts, out, day, text, log });
     } catch (err) {
       log(`cliffhanger: the date's film couldn't be used (${err?.message ?? err}); cutting it without`);
     }
   }
-  return cutCliffhanger(edl, e, { base, posts, out, day, log });
+  return cutCliffhanger(edl, e, { base, posts, out, day, text, log });
 }
 
 /** One EDL cut into `out` with its caption and checklist. Returns {total, answer, film}. */
-async function cutCliffhanger(edl, e, { base, posts, out, day, log }) {
+async function cutCliffhanger(edl, e, { base, posts, out, day, text, log }) {
   const answer = await yesterdaysAnswer(posts, { before: day, episode: e.id, base });
-  const caption = cliffCaption(e, edl, { base, answer });
+  const caption = cliffCaption(e, edl, { base, answer, text });
   const [a, b] = e.characters.map((c) => c.name);
   const { total, film } = await renderCliffhanger(edl, e, {
     base,
@@ -839,6 +841,7 @@ async function cutCliffhanger(edl, e, { base, posts, out, day, log }) {
       "Format: cliffhanger (asks how it ended; the next episode's caption answers)",
       `Cut automatically (scripts/clips/cliffhanger.mjs) · ${secs.toFixed(1)} s · ${edl.segments.length} beats · voices: ${voices} · faces: ${faces.join(", ")}`,
       ...(answer ? [`Answers the last one: ${answer}`] : []),
+      ...(text ? [`Ends on: ${textCardUrl(text, base)} (the Companion; keep that line in the caption)`] : []),
       "",
       "1. TikTok → + → Upload → post.mp4 (the voices are on it; a quiet instrumental under them is fine).",
       "2. Cover: cover.png is the first frame (the faces and the line); keep it.",

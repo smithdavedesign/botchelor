@@ -1,3 +1,4 @@
+import type { TextTarget } from "./text-link.mjs";
 /** Types for scripts/clips/cliffhanger.mjs, plain JS so it runs with no build step. */
 import type { DailyEpisode, Report } from "./daily-episode.mjs";
 import type { Beat, CutCharacter, CutEpisode, Edl } from "./episode-cut.mjs";
@@ -38,14 +39,14 @@ export function pickPair(e: CliffEpisode): Pair;
 export const TITLE_MAX: number;
 export function optionsLine(e: Pick<CliffEpisode, "date_number">): string;
 export function cliffTitle(e: Pick<CliffEpisode, "characters" | "date_number">, n?: number): string;
-export function cliffhangerEdl(e: CliffEpisode, opts?: { n?: number; film?: boolean }): CliffEdl;
+export function cliffhangerEdl(e: CliffEpisode, opts?: { n?: number; film?: boolean; text?: TextTarget | null; base?: string }): CliffEdl;
 export function cutText(edl: CliffEdl, episodes: CutEpisode[]): string;
 export function spoilerHits(text: string, e: Pick<CutEpisode, "ending" | "why">, report?: Report | null): string[];
 export function previousKit(postsDir: string, before?: number): PrevKit | null;
 export function answerLine(prev: Pick<CutEpisode, "ending" | "why" | "characters">, opts?: { daysAgo?: number | null }): string | null;
 export function daysBefore(date: string | null | undefined, now?: Date): number | null;
 export function yesterdaysAnswer(postsDir: string, opts: { before: number; episode: string; base: string; now?: Date }): Promise<string | null>;
-export function cliffCaption(e: CutEpisode, edl: Pick<CliffEdl, "question">, opts?: { base?: string; answer?: string | null }): string;
+export function cliffCaption(e: CutEpisode, edl: Pick<CliffEdl, "question">, opts?: { base?: string; answer?: string | null; text?: TextTarget | null }): string;
 export const CLIFF_FRAME: { css: { width: number; height: number }; scale: number; out: { width: number; height: number }; fps: number };
 export const TILES: readonly Tile[];
 export const CARD_OVERLAP: { line: number; ask: number };
@@ -82,4 +83,4 @@ export function renderCliffhanger(
     log?: (m: string) => void;
   },
 ): Promise<{ total: number; seconds: number[]; voices: string; faces: string[]; film: { open: boolean; scenes: number } }>;
-export function buildCliffhanger(e: CliffEpisode, opts: { base: string; posts: string; out: string; day: number; log?: (m: string) => void }): Promise<{ total: number; answer: string | null; film: { open: boolean; scenes: number } }>;
+export function buildCliffhanger(e: CliffEpisode, opts: { base: string; posts: string; out: string; day: number; text?: TextTarget | null; log?: (m: string) => void }): Promise<{ total: number; answer: string | null; film: { open: boolean; scenes: number } }>;

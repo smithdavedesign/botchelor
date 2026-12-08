@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { LEAD_IN, LEAD_OUT, VOICE_SPEED, endingLabel, fetchEpisodes, firstName, renderCut, sentences } from "./episode-cut.mjs";
 import { creditLines } from "./post-kit.mjs";
+import { fetchLead, textCardUrl, textLine, textTarget } from "./text-link.mjs";
 
 /** The report card stays up at least this long, so its letters can be read. */
 export const SILENT_SECONDS_REPORT = 3.6;
@@ -179,7 +180,7 @@ export const isVote = (tonight) => /\byou pick\b/i.test(String(tonight ?? ""));
  * The episode's edit decision list (pure), for episode-cut.mjs. `story`: GET /api/story ({day, tonight, episodes:
  * [{id, logline}]}) or null; `n`: the day number. Throws when the date has too little to cut.
  */
-export function autoEdl(e, { story = null, n = 1, report = null } = {}) {
+export function autoEdl(e, { story = null, n = 1, report = null, text = null, base = "https://botchelor.com" } = {}) {
   const lines = (e.transcript ?? []).map((t, i) => ({ i, text: String(t?.dialogue ?? "").trim() })).filter((l) => l.text);
   if (lines.length < 4) throw new Error(`the date has ${lines.length} spoken lines; a daily episode needs 4`);
   const [a, b] = (e.characters ?? []).map((c) => firstName(c.name));
@@ -213,9 +214,14 @@ export function autoEdl(e, { story = null, n = 1, report = null } = {}) {
 
   const tonight = tonightLine(story?.tonight);
   const vote = isVote(story?.tonight);
-  const card = tonight
-    ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: vote ? "botchelor.com/vote" : "botchelor.com", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} ${vote ? "Vote at botchelor dot com." : "Watch at botchelor dot com."}` }
-    : { kind: "card", kicker: "Make your own character", title: "Send them on a date. Watch how it ends.", url: "botchelor.com", say: "Make your own character at botchelor dot com." };
+  // No vote tonight and someone in the date you can text (text-link.mjs): the close is theirs, the Companion's way in.
+  const card = tonight && vote
+    ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: "botchelor.com/vote", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Vote at botchelor dot com.` }
+    : text
+      ? { kind: "card", kicker: "Text them yourself", title: `${text.first} answers. Try it.`, url: textCardUrl(text, base), say: `Text ${text.first} yourself, at botchelor dot com slash text slash ${text.slug}.` }
+      : tonight
+        ? { kind: "card", kicker: "Tonight on Botchelor", title: tonight, url: "botchelor.com", say: `Tonight, ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Watch at botchelor dot com.` }
+        : { kind: "card", kicker: "Make your own character", title: "Send them on a date. Watch how it ends.", url: "botchelor.com", say: "Make your own character at botchelor dot com." };
 
   // Fit the estimate: drop the earliest lead-up lines first (the answer to the best line stays).
   const fixed = estimateSeconds(keptText(e.transcript[bi].dialogue, coldKeep)) + (title.say ? estimateSeconds(title.say) : 2.6) + (reveal ? Math.max(estimateSeconds(reveal.say), reveal.secs ?? 0) : 0) + estimateSeconds(card.say);
@@ -233,7 +239,7 @@ export function autoEdl(e, { story = null, n = 1, report = null } = {}) {
 }
 
 /** The caption to paste (pure): "Day N: <story>", tonight's vote or the whole date, the AI line, credits, tags. */
-export function dailyCaption(e, edl, { story = null, n = 1, base = "https://botchelor.com" } = {}) {
+export function dailyCaption(e, edl, { story = null, n = 1, base = "https://botchelor.com", text = null } = {}) {
   const host = new URL(base).host;
   const watch = `${host}${e.share_path ?? `/episodes/${e.id}`}?s=tiktok`;
   const tonight = tonightLine(story?.tonight);
@@ -244,6 +250,7 @@ export function dailyCaption(e, edl, { story = null, n = 1, base = "https://botc
     edl.question,
     "",
     ...(tonight && isVote(story?.tonight) ? [`Tonight: ${tonight.charAt(0).toLowerCase()}${tonight.slice(1)} Vote: ${host}/vote?s=tiktok`] : []),
+    ...(text ? [textLine(text, base)] : []),
     `Watch the whole date: ${watch}`,
     "Every character is AI, and every date is AI-generated fiction.",
     ...creditLines(e.characters),
@@ -345,6 +352,8 @@ export async function buildDailyEpisode(id, { out = null, n = null, format = nul
     if (asked?.ok) [e] = await fetchEpisodes([id], base);
   }
   if (e.featurable === false) throw new Error("the story check found this date's ending contradicting its lines; it isn't featured");
+  // Who the short tells you to text (text-link.mjs): the season's lead when they're in it, else a house character in it.
+  const text = textTarget(e, await fetchLead(base));
   const posts = join(process.env.CLIPS_DIR || join(homedir(), "BotchelorClips"), "posts");
   const day = n ?? nextDayNumber(posts);
   const [a, b] = (e.characters ?? []).map((c) => c.name);
@@ -352,7 +361,7 @@ export async function buildDailyEpisode(id, { out = null, n = null, format = nul
   if (chosen === "cliffhanger") {
     const { buildCliffhanger } = await import("./cliffhanger.mjs");
     try {
-      const { total, answer, film } = await buildCliffhanger(e, { base, posts, out: dir, day });
+      const { total, answer, film } = await buildCliffhanger(e, { base, posts, out: dir, day, text });
       const onFilm = [film?.open ? "opens on a filmed confessional" : null, film?.scenes ? `${film.scenes} scene(s)` : null].filter(Boolean).join(", ");
       console.log(`Daily episode (cliffhanger): ${dir}\n  Day ${day}, post.mp4 (${total.toFixed(1)} s), cover.png, caption.txt, checklist.md${answer ? `\n  ${answer}` : ""}${onFilm ? `\n  On film: ${onFilm}` : ""}`);
       return dir;
@@ -362,8 +371,8 @@ export async function buildDailyEpisode(id, { out = null, n = null, format = nul
     }
   }
   const [story, report] = await Promise.all([fetchDayStory(base), fetchReport(base, e.id)]);
-  const edl = autoEdl(e, { story, n: day, report });
-  const caption = dailyCaption(e, edl, { story, n: day, base });
+  const edl = autoEdl(e, { story, n: day, report, text, base });
+  const caption = dailyCaption(e, edl, { story, n: day, base, text });
   const { total } = await renderCut(edl, [e], {
     base,
     out: dir,
