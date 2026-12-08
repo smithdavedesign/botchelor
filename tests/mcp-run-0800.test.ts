@@ -519,7 +519,7 @@ describe("5. waits that say why (#619's comment)", () => {
     const r = (await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 1 }, A.ctx)).structuredContent;
     expect(Object.keys(r).slice(0, 2)).toEqual(["wait_note", "call_again_at"]);
     // #2579: the time left is counted from the end of the call, never set beside the cap; "call again at" names call_again_at.
-    expect(r.wait_note).toMatch(/^This call waited 1 s, not the whole time: the first date airs about \d+ min after it ended \(at (\S+)\), further than one wait reaches \(a 1-second wait returns about 3 s early; one of 30 s covers an airing about 25 s off\)\. Call again at (\S+) \(call_again_at\), when one 30-second wait covers it \(next_calls has the call\)\./);
+    expect(r.wait_note).toMatch(/^This call waited 1 s, not the whole time: the first date airs in about \d+ min from now \(at (\S+)\), further than one wait reaches \(a 1-second wait returns about 3 s early; one of 30 s covers an airing about 25 s off\)\. Call again at (\S+) \(call_again_at\), when one 30-second wait covers it \(next_calls has the call\)\./);
     // #1057: one 30-second wait (it was 50); #2505: which really reaches about 25 s ahead (it returns 3 s early, and a call takes a moment).
     expect(Date.parse(r.call_again_at)).toBe(Date.parse(r.second_date.airs_at) - 25_000);
     expect(unwrapCall(r.next_calls[0])).toMatchObject({ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true } });

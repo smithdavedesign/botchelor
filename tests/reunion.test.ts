@@ -32,7 +32,9 @@ describe("the reunion special", () => {
     try {
       expect((await getReunion(t.db)).awards.map((x) => x.title).some((x) => x.includes("golden couple"))).toBe(false);
     } finally {
-      setSeasonCastForTests(null);
+      // Back to the whole roster (tests/helpers.ts), not the real rotation: the tests below date HOUSE_CHARACTERS[0],
+      // who isn't on every month's cast (#2720: they failed with the clock 45 days ahead).
+      setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
     }
     expect((await getReunion(t.db)).awards.map((x) => x.title).some((x) => x.includes("golden couple"))).toBe(true);
   });

@@ -669,6 +669,29 @@ export function strayNames(transcript: readonly Pick<Turn, "dialogue">[], onDate
   return candidates.filter((n) => new RegExp(`\\b${escapeRegExp(n)}\\b`).test(said));
 }
 
+/**
+ * #2476 (three loop runs: "the show model sometimes swaps who said what"): a line that hands the other character a detail
+ * only the speaker's own sheet has, said to them ("your lighthouse key", "you're the one with the tuning fork"), reads as
+ * the speaker's line in the wrong mouth. Pure and loose: a word of five letters or more from the speaker's sheet that the
+ * other's never uses, within a few words after "your" or "you". The words found, never a line (lib/jobs.ts counts them).
+ */
+export function swappedOwnDetails(transcript: readonly Pick<Turn, "side" | "dialogue">[], characters: readonly [Character, Character]): string[] {
+  const words = characters.map((c) => new Set(contentWords(sheetText(c), 5).filter((w) => !EVERYDAY_WORDS.has(w))));
+  const found = new Set<string>();
+  for (const t of transcript) {
+    const s = t.side === "a" ? 0 : 1;
+    const mine = words[s];
+    const theirs = words[1 - s];
+    const said = (t.dialogue ?? "").toLowerCase().replace(/[\u2018\u2019]/g, "'");
+    const toks = said.match(/[a-z'-]+/g) ?? [];
+    toks.forEach((w, i) => {
+      if (!/^(?:you|your|you're|yours)$/.test(w)) return;
+      for (const v of contentWords(toks.slice(i + 1, i + 5).join(" "), 5)) if (mine.has(v) && !theirs.has(v)) found.add(v);
+    });
+  }
+  return [...found];
+}
+
 export function transcriptQuality(transcript: Turn[], characters: [Character, Character], ctx: QualityContext = {}): QualityMetrics {
   const n = transcript.length;
   const wordsPerLine = transcript.map((t) => tokens(t.dialogue).length);
