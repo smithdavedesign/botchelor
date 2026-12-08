@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import { textPath, textSlug } from "./clip-text-path";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
@@ -14,16 +15,10 @@ import { leadAndSuitors, seasonIdAt, showCastIds } from "./season-cast";
  * clip side of the same address, kept in plain JS for the Mac's scripts.
  */
 
-/** A house character's id is `house-<first name>` (lib/house.ts): its short address drops the prefix. */
+
+export { textPath, textSlug };
+
 const HOUSE_PREFIX = "house-";
-
-/** The short address's tail for a character id (pure): "house-teo" → "teo"; any other id as it is. */
-export function textSlug(id: string): string {
-  return id.startsWith(HOUSE_PREFIX) ? id.slice(HOUSE_PREFIX.length) : id;
-}
-
-/** The short address's path for a character id (pure): "/text/teo". */
-export const textPath = (id: string): string => `/text/${encodeURIComponent(textSlug(id))}`;
 
 /** A short address's tail as typed: letters, digits and dashes, any case, at most 64. Null for anything else. */
 export function cleanWho(raw: string): string | null {

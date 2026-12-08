@@ -27,6 +27,9 @@
 import { portraitPathSql } from "./portrait-sql";
 import { premiereHourUtc, sundayPremiereOn } from "./premiere-clock";
 import { showCrowd } from "./crowd-threshold";
+import { companionEligibleSql, companionOpen } from "./companion-shared";
+import { DELETED_OWNER } from "./rules";
+import { soft } from "./soft";
 import type { Db } from "./db";
 import { shortName } from "./names";
 import { notify, notifyAll } from "./notifications";
@@ -94,6 +97,10 @@ type CeremonyRow = {
   lines: CeremonyLine[] | null;
   /** The exit interviews (lib/ceremony-night.ts), written when the ceremony is held. Only the last-ceremony read selects it. */
   exits?: ExitInterview[] | null;
+  /** 'save' since 2026-12-08: the vote saved `saved`, and both exits were the lead's. Only the last-ceremony read selects these. */
+  vote_mode?: string | null;
+  saved?: string | null;
+  date_rose?: string | null;
 };
 
 const rowOf = async (db: Db, heldOn: string): Promise<CeremonyRow | null> =>
@@ -251,6 +258,64 @@ function whyHome(name: string, v: Verdict): string {
   return `${name}'s week with the lead was the weakest of the house.`;
 }
 
+/**
+ * The finale's pick (pure): the best of the final week's dates (`week`, worst first), the season's record (`season`,
+ * worst first) breaking a tie, so the last dates matter most, as on television.
+ */
+export function finalRoseOf(week: readonly Verdict[], season: readonly Verdict[]): string {
+  const at = (list: readonly Verdict[], id: string) => list.findIndex((v) => v.suitor === id);
+  const score = (id: string) => week.find((v) => v.suitor === id)?.score ?? -1;
+  return [...season].map((v) => v.suitor).sort((a, b) => score(b) - score(a) || at(season, b) - at(season, a))[0];
+}
+
+/**
+ * The "next week on" line a held week ends on (pure): the next week's twist in the format's own words and who is left
+ * to face it, nothing about how anything ends. Null for the finale, when two remain (the last week is the final rose).
+ */
+export function nextWeekLine(def: SeasonFormatDef, nextWeek: number, remaining: readonly string[]): string | null {
+  const twist = def.twists.find((t) => t.week === nextWeek) ?? null;
+  if (!twist || remaining.length < 2) return null;
+  const who = remaining.length === 2 ? remaining.join(" and ") : `${remaining.slice(0, -1).join(", ")} and ${remaining.at(-1)}`;
+  return `Next week on ${def.title}: ${twist.tease} ${who} ${remaining.length === 2 ? "both want" : "all want"} the last rose.`;
+}
+
+/** What a week's ceremony decides (pure; ceremonyPlan). */
+export type CeremonyPlan = { date_rose: string | null; saved: string | null; bombshell: string[]; gone: string[] };
+
+/**
+ * A week's ceremony, decided from the record (pure): the date rose (the week's best date with the lead that ended in a
+ * second date: safe), the audience's save (the ballot's most-voted, among those not already safe), the bombshell's first
+ * week (safe), and the lead's verdicts (worst first) sending `goCount` home from everyone else. Safety gives way when too
+ * few would be left to send home: the save first, then the date rose, then the bombshell's, so a week always moves.
+ */
+export function ceremonyPlan(o: {
+  suitors: readonly string[];
+  verdicts: readonly Verdict[];
+  tally: ReadonlyMap<string, number>;
+  ballot: readonly string[];
+  bombshell: ReadonlySet<string>;
+  goCount: number;
+  /** The week's two-on-one (lib/date-cards.ts): its winner holds the date rose, its loser goes first and can't be saved. */
+  twoOnOne?: { kept: string; sent: string } | null;
+}): CeremonyPlan {
+  const inNow = new Set(o.suitors);
+  const two = o.twoOnOne && inNow.has(o.twoOnOne.kept) && inNow.has(o.twoOnOne.sent) ? o.twoOnOne : null;
+  const best = [...o.verdicts].reverse().find((v) => v.best?.ending === "second_date" && inNow.has(v.suitor) && !o.bombshell.has(v.suitor) && v.suitor !== two?.sent) ?? null;
+  let dateRose: string | null = two?.kept ?? best?.suitor ?? null;
+  const votable = o.ballot.filter((id) => inNow.has(id) && id !== dateRose && id !== two?.sent && !o.bombshell.has(id) && (o.tally.get(id) ?? 0) > 0);
+  let saved: string | null = votable.sort((a, b) => (o.tally.get(b) ?? 0) - (o.tally.get(a) ?? 0) || o.ballot.indexOf(a) - o.ballot.indexOf(b))[0] ?? null;
+  let bombshell = o.suitors.filter((id) => o.bombshell.has(id));
+  const pool = () => {
+    const p = o.verdicts.filter((v) => inNow.has(v.suitor) && v.suitor !== dateRose && v.suitor !== saved && !bombshell.includes(v.suitor));
+    // The two-on-one's loser leads the way out.
+    return two ? [...p.filter((v) => v.suitor === two.sent), ...p.filter((v) => v.suitor !== two.sent)] : p;
+  };
+  if (pool().length < o.goCount) saved = null;
+  if (pool().length < o.goCount) dateRose = null;
+  if (pool().length < o.goCount) bombshell = [];
+  return { date_rose: dateRose, saved, bombshell, gone: pool().slice(0, o.goCount).map((v) => v.suitor) };
+}
+
 export type CeremonyRun =
   | { held: true; held_on: string; week: number; finale: boolean; went_home: string[]; final_rose: string | null }
   | { held: false; reason: "not_due" | "already" | "no_lead" | "no_suitors" | "waiting_for_finale" };
@@ -305,58 +370,66 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
   let finalRose: string | null = null;
   let votes = 0;
   let total = 0;
+  let savedId: string | null = null;
+  let dateRose: string | null = null;
   const verdicts = await leadVerdicts(db, lead, suitors, since, now);
 
   if (finale) {
-    // The final rose: the better record over the season, the engine's verdicts and nothing else.
-    finalRose = verdicts[verdicts.length - 1].suitor;
+    // The final rose (2026-12-08, the genre's finale): the final week's last dates decide it, the whole season breaks a
+    // tie. The lobby deals the final two in turn all week (lib/suitor-due.ts), so each has their last dates with the lead.
+    const lastWeek = await verdictsSince(db, seasonId, heldOn, false, now);
+    const week = await leadVerdicts(db, lead, suitors, lastWeek, now);
+    finalRose = finalRoseOf(week, verdicts);
     const others = suitors.filter((s) => s !== finalRose);
     lines.push(
       others.length
         ? `The last Sunday of the season. ${leadName} holds one rose, and ${others.map(nameOf).join(" and ")} ${others.length === 1 ? "waits" : "wait"} with ${nameOf(finalRose)}.`
         : `The last Sunday of the season. ${leadName} holds one rose, and only ${nameOf(finalRose)} is left to take it.`,
     );
-    const w = verdicts[verdicts.length - 1];
+    const w = verdicts.find((v) => v.suitor === finalRose)!;
+    const lw = week.find((v) => v.suitor === finalRose);
+    if (lw && lw.dates > 0) lines.push(`Each of them had a last date with ${leadName} this week. ${nameOf(finalRose)}'s ${lw.best?.ending === "second_date" ? "ended wanting more" : "said enough"}.`);
     lines.push(`The final rose goes to ${nameOf(finalRose)}: ${w.dates} ${w.dates === 1 ? "date" : "dates"} with ${leadName} this season${w.best?.ending === "second_date" ? ", and a second date among them" : ""}.`);
     if (others.length) lines.push(`${others.map(nameOf).join(" and ")} ${others.length === 1 ? "leaves" : "leave"} as the final ${others.length === 1 ? "two" : `${others.length + 1}`}.`);
   } else {
     const tally = await tallyOf(db, heldOn);
     total = [...tally.values()].reduce((s, n) => s + n, 0);
     // The bombshell (lib/bombshell.ts) is safe at their first ceremony: they walked in after the week's dates were dealt.
-    // Only while enough others are left for the week to send someone home.
     const joinedNow = await import("./bombshell").then((m) => m.bombshellImmune(db, seasonId, since)).catch(() => new Set<string>());
-    const immune = suitors.filter((s) => !joinedNow.has(s)).length >= 2 ? joinedNow : new Set<string>();
-    const eligible = suitors.filter((s) => !immune.has(s));
-    // Only suitors still in count (one may have been withdrawn since the ballot froze).
-    const stillIn = row.choices.filter((c) => eligible.includes(c.id));
-    const voted = winnerOf(stillIn, tally);
-    const twoGo = eligible.length >= 4;
-    lines.push(`Sunday night at the house. ${leadName} holds ${suitors.length - (twoGo ? 2 : 1)} ${suitors.length - (twoGo ? 2 : 1) === 1 ? "rose" : "roses"} for ${suitors.length} suitors.`);
-    if (voted) {
-      goneByVote = voted.id;
-      votes = tally.get(voted.id) ?? 0;
-      // The lines are stored and read by everyone: the count only for a crowd (the empty-room rule, lib/crowd-threshold.ts).
-      lines.push(
-        showCrowd(total)
-          ? `The audience spoke first: ${votes} of ${total} ${total === 1 ? "vote" : "votes"} sent ${nameOf(goneByVote)} home.`
-          : `The audience spoke first and sent ${nameOf(goneByVote)} home.`,
-      );
+    // The week as television runs it (2026-12-08, Dave "do all 6"): the lead hands out the roses. A date that ended in a
+    // second date earned its rose on the night (the date rose: safe), the audience's vote saves one suitor (the save:
+    // safe), and the lead's own dates send the weakest home, two a week while four or more are left, then one.
+    const goCount = suitors.length >= 4 ? 2 : 1;
+    const two = await import("./date-cards")
+      .then((m) => m.twoOnOne(db, def, now, heldOn))
+      .catch(soft("ceremony: the two-on-one", null));
+    const twoDone = two?.kept && two.sent ? { kept: two.kept, sent: two.sent } : null;
+    const plan = ceremonyPlan({ suitors, verdicts, tally, ballot: row.choices.map((c) => c.id), bombshell: joinedNow, goCount, twoOnOne: twoDone });
+    if (plan.saved) votes = tally.get(plan.saved) ?? 0;
+    savedId = plan.saved;
+    dateRose = plan.date_rose;
+    lines.push(`Sunday night at the house. ${leadName} holds ${suitors.length - plan.gone.length} ${suitors.length - plan.gone.length === 1 ? "rose" : "roses"} for ${suitors.length} suitors.`);
+    if (twoDone && plan.date_rose === twoDone.kept) {
+      lines.push(`Wednesday's two-on-one: ${nameOf(twoDone.kept)} and ${nameOf(twoDone.sent)} dated ${leadName} back to back. ${nameOf(twoDone.kept)} left with the rose, safe tonight.`);
+    } else if (plan.date_rose) lines.push(`${nameOf(plan.date_rose)} already holds a rose: their date with ${leadName} ended in a second date, and that rose means safe tonight.`);
+    for (const b of plan.bombshell) lines.push(`${nameOf(b)}, the bombshell, was safe this week: no rose needed.`);
+    if (plan.saved) {
+      lines.push(showCrowd(total) ? `The audience saved ${nameOf(plan.saved)}: ${votes} of ${total} ${total === 1 ? "vote" : "votes"}.` : `The audience saved ${nameOf(plan.saved)}.`);
     } else {
-      lines.push(`Nobody voted this week, so ${leadName}'s dates had to speak for everyone.`);
+      lines.push(`Nobody voted to save anyone this week, so ${leadName}'s dates decided it all.`);
     }
-    const rest = verdicts.filter((v) => v.suitor !== goneByVote && !immune.has(v.suitor));
-    if (twoGo || !goneByVote) {
-      goneByLead = rest[0].suitor;
-      lines.push(`${leadName}'s own week decided the rest: ${whyHome(nameOf(goneByLead), rest[0])}`);
-    }
-    // Nobody voted with four or more left: the lead's dates stand in for the audience too, so the week still moves.
-    if (!goneByVote && twoGo) {
-      goneByVote = rest[1].suitor;
-      lines.push(`And with no vote to lean on, the dates sent ${nameOf(goneByVote)} home too. ${whyHome(nameOf(goneByVote), rest[1])}`);
-    }
-    const remaining = suitors.filter((s) => s !== goneByVote && s !== goneByLead);
-    for (const b of immune) lines.push(`${nameOf(b)}, the bombshell, was safe this week: no rose needed.`);
+    goneByLead = plan.gone[0] ?? null;
+    // A second exit sits in eliminated_by_vote with vote_mode 'save': the column's old name, the lead's decision.
+    goneByVote = plan.gone[1] ?? null;
+    const v = (id: string) => verdicts.find((x) => x.suitor === id)!;
+    if (goneByLead && goneByLead === twoDone?.sent) lines.push(`${nameOf(goneByLead)} lost the two-on-one, and on this show that means going home. No rose tonight.`);
+    else if (goneByLead) lines.push(`${leadName}'s roses ran out before ${nameOf(goneByLead)}. ${whyHome(nameOf(goneByLead), v(goneByLead))}`);
+    if (goneByVote) lines.push(`And ${nameOf(goneByVote)} goes home too. ${whyHome(nameOf(goneByVote), v(goneByVote))}`);
+    const remaining = suitors.filter((s) => !plan.gone.includes(s));
     lines.push(remaining.length === 2 ? `Two remain: ${remaining.map(nameOf).join(" and ")}. The final rose on the last Sunday.` : `Still in: ${remaining.map(nameOf).join(", ")}.`);
+    // The preview, last: the reveal ends on it (lib/ceremony-night.ts revealSteps' close).
+    const next = nextWeekLine(def, week + 1, remaining.map(nameOf));
+    if (next) lines.push(next);
   }
 
   const gone = [goneByVote, goneByLead].filter((s): s is string => Boolean(s));
@@ -367,7 +440,8 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
     ? suitors.filter((s) => s !== finalRose).map((s) => [s, "lead"] as [string, "lead"])
     : // "vote" only when people voted: with no votes the dates sent both home, and the limo says so (2026-12-08: week 1's
       // exit said "The audience sent me home" to an empty ballot).
-      gone.map((s) => [s, s === goneByVote && total > 0 ? "vote" : "lead"] as [string, "vote" | "lead"]);
+      // Since the save (2026-12-08) every exit is the lead's call.
+      gone.map((s) => [s, "lead"] as [string, "vote" | "lead"]);
   if (exitInterviewsOn() && leaving.length) {
     const cards = await db.query<{ id: string; extras: CharacterExtras | null }>(`select id, extras from characters where id = any($1)`, [leaving.map(([id]) => id)]);
     const extrasOf = new Map(cards.rows.map((r) => [r.id, publicExtras(r.extras)]));
@@ -377,9 +451,10 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
     }
   }
   await db.query(
-    `update ceremonies set eliminated_by_vote = $3, eliminated_by_lead = $4, final_rose = $5, votes = $6, total = $7, remaining = $8::jsonb, lines = $9::jsonb, exits = $10::jsonb
+    `update ceremonies set eliminated_by_vote = $3, eliminated_by_lead = $4, final_rose = $5, votes = $6, total = $7, remaining = $8::jsonb, lines = $9::jsonb, exits = $10::jsonb,
+            vote_mode = 'save', saved = $11, date_rose = $12
       where season_id = $1 and held_on = $2`,
-    [seasonId, heldOn, goneByVote, goneByLead, finalRose, votes, total, JSON.stringify(remaining), JSON.stringify(lines), JSON.stringify(exits)],
+    [seasonId, heldOn, goneByVote, goneByLead, finalRose, votes, total, JSON.stringify(remaining), JSON.stringify(lines), JSON.stringify(exits), savedId, dateRose],
   );
 
   // Who leaves with what (once a character a season), and the cast: a suitor sent home is off at once, like a withdrawal.
@@ -467,12 +542,19 @@ export type SuitorState = "in" | "out" | "final_rose" | "runner_up";
 export type CeremonyBoard = {
   title: string;
   /** With their rose shot (lib/show-shots.ts) once it's drawn: the card shows them holding it out. */
-  lead: CeremonyFace & { rose: string | null };
+  /** `textable`: a stranger can text the lead now (the Companion): the card offers it before the ceremony. */
+  lead: CeremonyFace & { rose: string | null; textable: boolean };
   suitors: (CeremonyFace & { state: SuitorState; week: number | null })[];
   /** The next ceremony (today's until it's held), when the season has one left. */
   next: { held_on: string; runs_at: string; week: number; finale: boolean } | null;
   /** The open vote, with counts once this viewer has voted (as on the situation vote). */
   vote: { held_on: string; closes_at: string; choices: { id: string; name: string; votes: number }[]; my_pick: string | null; total: number } | null;
+  /**
+   * This week's date cards (lib/date-cards.ts): each suitor still in and whether they've had their one-on-one with the
+   * lead since the last ceremony, and the week's two-on-one once its pair is set (the winner and loser once both aired).
+   */
+  date_cards: { face: CeremonyFace; dated: boolean }[];
+  two_on_one: { day: string; pair: [CeremonyFace, CeremonyFace]; kept: CeremonyFace | null; sent: CeremonyFace | null } | null;
   /** The newest ceremony held, in the show's words. */
   last: {
     held_on: string;
@@ -488,6 +570,10 @@ export type CeremonyBoard = {
     voted_out: CeremonyFace | null;
     /** Nobody voted: the "voted out" suitor went home by the lead's dates too (runCeremony), and the reveal says so. */
     no_vote: boolean;
+    /** The audience's save, and the week's date rose (a second date with the lead): both safe before the roses. */
+    saved: CeremonyFace | null;
+    date_rose: CeremonyFace | null;
+    textable: string[];
     lead_out: CeremonyFace | null;
     runners_up: CeremonyFace[];
     exits: ExitInterview[];
@@ -606,7 +692,8 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
     // The suitors' badges only: the people's rose is a walk-on's (lib/casting.ts), never a suitor's state.
     db.query<{ character_id: string; badge: "suitor" | "runner_up" | "final_rose"; week: number }>(`select character_id, badge, week from suitor_badges where season_id = $1 and badge <> 'peoples_rose'`, [seasonId]),
     db.query<CeremonyRow>(
-      `select season_id, held_on, week, lead_id, choices, finale, held_at, eliminated_by_vote, eliminated_by_lead, final_rose, votes, total, remaining, lines, exits
+      `select season_id, held_on, week, lead_id, choices, finale, held_at, eliminated_by_vote, eliminated_by_lead, final_rose, votes, total, remaining, lines, exits,
+              vote_mode, saved, date_rose
          from ceremonies where season_id = $1 and held_at is not null order by held_on desc limit 1`,
       [seasonId],
     ),
@@ -640,6 +727,12 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
     };
   }
   const lr = lastRow.rows[0];
+  // Who a stranger can text among the lead and the night's exits (the Companion's rules, companionEligibleSql): the card
+  // offers "Text <lead>" before Sunday, and the limo offers each exit one tap to text them (2026-12-08).
+  const textIds = [lead, ...(lr ? [lr.eliminated_by_vote, lr.eliminated_by_lead].filter((s): s is string => Boolean(s)) : [])];
+  const textable = companionOpen()
+    ? (await db.query<{ id: string }>(`select c.id from characters c where c.id = any($1::text[]) and c.visibility = 'public' and ${companionEligibleSql("c", "$2", "$3")}`, [textIds, "", DELETED_OWNER])).rows.map((r) => r.id)
+    : [];
   const last: CeremonyBoard["last"] = lr
     ? {
         held_on: lr.held_on,
@@ -652,19 +745,34 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
         total: lr.total ?? 0,
         kept: lr.finale ? [] : (lr.remaining ?? []).map(face),
         voted_out: lr.eliminated_by_vote ? face(lr.eliminated_by_vote) : null,
-        no_vote: (lr.total ?? 0) === 0,
+        // Since 2026-12-08 the vote saves (vote_mode 'save') and both exits are the lead's; before, an empty ballot did.
+        no_vote: (lr.total ?? 0) === 0 || lr.vote_mode === "save",
+        saved: lr.saved ? face(lr.saved) : null,
+        textable,
+        date_rose: lr.date_rose ? face(lr.date_rose) : null,
         lead_out: lr.eliminated_by_lead ? face(lr.eliminated_by_lead) : null,
         runners_up: lr.finale ? suitorCards.filter((x) => x.state === "runner_up").map(({ state: _s, week: _w, ...f }) => f) : [],
-        exits: Array.isArray(lr.exits) ? emptyVoteExits(lr.exits, lr.total ?? 0, shortName(face(lead).name)) : [],
+        exits: Array.isArray(lr.exits) ? emptyVoteExits(lr.exits, lr.vote_mode === "save" ? 0 : (lr.total ?? 0), shortName(face(lead).name)) : [],
       }
     : null;
+  // The week's date cards and the two-on-one (lib/date-cards.ts), from the dates aired since the last ceremony.
+  let date_cards: CeremonyBoard["date_cards"] = [];
+  let two_on_one: CeremonyBoard["two_on_one"] = null;
+  if (next && !next.finale) {
+    const since = await verdictsSince(db, seasonId, next.held_on, false, now);
+    const week = await leadVerdicts(db, lead, suitors, since, now).catch(soft("board: the week's dates", [] as Verdict[]));
+    const { dateCards, twoOnOne } = await import("./date-cards");
+    date_cards = dateCards(suitors, new Set(week.filter((v) => v.dates > 0).map((v) => v.suitor))).map((c) => ({ face: face(c.id), dated: c.dated }));
+    const two = await twoOnOne(db, def, now, next.held_on).catch(soft("board: the two-on-one", null));
+    if (two) two_on_one = { day: two.day, pair: [face(two.pair[0]), face(two.pair[1])], kept: two.kept ? face(two.kept) : null, sent: two.sent ? face(two.sent) : null };
+  }
   // The week's challenge prize, from the loaded cast (lib/season-cast.ts housePrizes): no read of its own.
   const today = dayId(now);
   const prize = housePrizes(now).find((p) => p.kind === "lead_date" && p.day >= today && suitors.includes(p.winner)) ?? null;
   const challenge: CeremonyBoard["challenge"] = prize
     ? { winner: face(prize.winner), title: prize.title, day: prize.day, scene_path: prize.scene ? `/house?scene=${encodeURIComponent(prize.scene)}#scene-${prize.scene}` : null }
     : null;
-  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null }, suitors: suitorCards, next, vote, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), players };
+  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null, textable: textable.includes(lead) }, suitors: suitorCards, next, vote, date_cards, two_on_one, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), players };
 }
 
 /**

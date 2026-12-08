@@ -6,7 +6,10 @@
  *
  * Client-safe: pure constants, no server imports.
  */
-import type { HousePlaceId } from "./house-scenes";
+import type { HousePlaceId as AnyPlace } from "./house-scenes";
+
+/** The drawn rooms. The cocktail party (a ceremony Sunday's scene) is held on the terrace, so it has no plate of its own. */
+type HousePlaceId = Exclude<AnyPlace, "cocktail">;
 
 /** Each room, empty, as it was drawn (the plate goes into freeBackdropPrompt). No people and no lettering. */
 export const HOUSE_ROOM_PLATES: Record<HousePlaceId, string> = {
@@ -28,7 +31,7 @@ export const HOUSE_ROOM_PLATES: Record<HousePlaceId, string> = {
 export const HOUSE_ROOM_VERSION = "v1";
 
 /** A scene's place as one of the rooms: an unknown one is the kitchen, as lib/house-scenes.ts housePlace has it. */
-export const houseRoom = (place: string): HousePlaceId => (Object.hasOwn(HOUSE_ROOM_PLATES, place) ? (place as HousePlaceId) : "kitchen");
+export const houseRoom = (place: string): HousePlaceId => (place === "cocktail" ? "terrace" : Object.hasOwn(HOUSE_ROOM_PLATES, place) ? (place as HousePlaceId) : "kitchen");
 
 export const houseRoomPath = (place: string): string => `/cast/house-${houseRoom(place)}-${HOUSE_ROOM_VERSION}.webp`;
 

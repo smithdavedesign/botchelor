@@ -4335,6 +4335,11 @@ create table if not exists fantasy_picks (
 );
 -- The exit interviews (lib/ceremony-night.ts): who went home and their lines to camera, written once when it is held.
 alter table ceremonies add column if not exists exits jsonb;
+-- The lead hands out the roses (2026-12-08): vote_mode 'save' means the audience's vote saved saved and both exits were
+-- the lead's (the second in eliminated_by_vote, the column's old name); date_rose holds the week's date rose (safe).
+alter table ceremonies add column if not exists vote_mode text;
+alter table ceremonies add column if not exists saved text;
+alter table ceremonies add column if not exists date_rose text;
 -- One vote a viewer a ceremony ("Who goes home?"), changeable until the ceremony runs.
 create table if not exists ceremony_votes (
   held_on text not null,

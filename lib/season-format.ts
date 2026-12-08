@@ -282,10 +282,10 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
     // The format's own words, whoever is cast: people's characters apply for the places (/casting), and the producers'
     // picks and the house fill whatever approved applicants leave (lib/season-cast.ts suitorQueue), so neither line
     // promises a suitor is yours.
-    pitch: "One lead, seven suitors, and a rose ceremony every Sunday: the audience sends one home, the lead's own dates send another.",
+    pitch: "One lead, seven suitors, and a rose ceremony every Sunday: the lead's dates hand out the roses, and your vote saves one suitor.",
     emoji: "🥀",
     label: "The Botchelor",
-    announce: "This month: The Botchelor. One lead, seven suitors, and every Sunday two of them go home: one by your vote, one by how the dates went.",
+    announce: "This month: The Botchelor. One lead, seven suitors, and every Sunday the lead's dates hand out the roses. Your vote saves one suitor.",
     venues: COURTSHIP_VENUES,
     twists: [
       { week: 1, label: "First impressions", tease: "The suitors arrive: every house date this week is the lead's first look at one of them.", format: null, producer: null, pairing: null },
