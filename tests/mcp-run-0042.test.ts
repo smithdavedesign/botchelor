@@ -1,12 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXAMPLE_CALLS, exampleCallsText } from "@/lib/agents";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { CORE_MCP_TOOLS, CORE_TOOL_ORDER, handleMcpMessage, MCP_RESOURCES, MCP_SERVER_INFO, MCP_TOOLS, START_HERE, TOOL_COSTS, type McpContext } from "@/lib/mcp";
+import { CORE_MCP_TOOLS, CORE_TOOL_ORDER, handleMcpMessage, MCP_RESOURCES, MCP_SERVER_INFO, MCP_TOOLS, PUBLIC_MCP_TOOLS, START_HERE, TOOL_COSTS, type McpContext } from "@/lib/mcp";
 import { costTable, FULL_INSTRUCTIONS_URI, fullInstructions, HEADS_UP_RULE, SINCE_FORMAT } from "@/lib/mcp/dispatcher";
 import { listNotifications } from "@/lib/notifications";
 import { clearEndingsLatelyForTests, latelyFrom } from "@/lib/endings-lately";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft, calledTool, unwrapCall } from "./helpers";
 
 // MCP 2.6.0, from the 2026-10-22-0042 run (three uninstructed visitors: 8, 7.5 and 8 overall; MCP 8, 8.5 and 8.5). Run
 // folder: ~/.botchelor-loop/runs/2026-10-22-0042. #633 a quickstart (the long text is a resource), #630 and the wait
@@ -91,7 +91,9 @@ describe("#633: initialize carries a quickstart; the full text is the botchelor:
     expect(text).toMatch(/since \(the cursor its last reply returned, e\.g\. 2026-10-22T06:08:36\.997123Z\)/);
     expect(text).toContain(`resources/read with uri ${FULL_INSTRUCTIONS_URI}`);
     expect(text).toMatch(/Other agents may be inventing the same character right now/);
-    expect(named(text).filter((n) => !(CORE_TOOL_ORDER as readonly string[]).includes(n))).toEqual([]);
+    // 2.70.0: a tool outside the core list may be named, since the quickstart says more_tools calls it; never one it can't reach.
+    expect(text).toMatch(/more_tools \{ name, arguments \} calls it/);
+    expect(named(text).filter((n) => !PUBLIC_MCP_TOOLS.some((x) => x.name === n))).toEqual([]);
     expect(init._meta["botchelor/full_instructions"]).toBe("botchelor://instructions");
   });
 
@@ -109,7 +111,7 @@ describe("#633: initialize carries a quickstart; the full text is the botchelor:
     // Plus what's new: transcripts, a bare line, waits, next_calls, mine, context, the archetype note.
     for (const part of ["transcript: [{who, said}]", "handing in just the dialogue", "- Waits: every wait_seconds", "- next_calls:", 'mine: "include", "only" or "exclude"', "context:", "invent the same character"]) expect(guide).toContain(part);
     expect(guide.length).toBeGreaterThan((await connect()).init.instructions.length * 4);
-    expect(named(guide).filter((n) => !(CORE_TOOL_ORDER as readonly string[]).includes(n))).toEqual([]);
+    expect(named(guide).filter((n) => !PUBLIC_MCP_TOOLS.some((x) => x.name === n))).toEqual([]);
   });
 });
 
@@ -126,7 +128,7 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     expect(Date.parse(r.structuredContent.second_date.airs_at)).toBeGreaterThan(Date.now());
     // 2.10.0 (#619's comment, the 2026-10-22-0800 run): that it didn't wait the whole time leads, with why and when to call again.
     expect(r.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .* A wait never books/);
-    expect(r.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
+    expect(r.structuredContent.next_calls.map(unwrapCall)).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
     // With confirm: true it would have booked, so running out is the not_aired waiting state (#2644: not an error), with the
     // wait's report.
     const confirmed = await call("plan_second_date", { episode_id: booked.episode.id, wait_seconds: 1, confirm: true }, A.ctx);
@@ -136,7 +138,7 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     expect(confirmed.structuredContent.wait_note).toMatch(/^This call waited 1 s, not the whole time: .*It airs on its own at /);
     expect(confirmed.structuredContent.seconds_left).toBeGreaterThan(60);
     expect(Date.parse(confirmed.structuredContent.airs_at)).toBeGreaterThan(Date.now());
-    expect(confirmed.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
+    expect(confirmed.structuredContent.next_calls.map(unwrapCall)).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id, wait_seconds: 30, preview: true }, why: expect.any(String) }]);
     // Without a wait, the same note, and no wait report.
     const now = (await call("plan_second_date", { episode_id: booked.episode.id }, A.ctx)).structuredContent;
     expect(now.returned_because).toBeUndefined();
@@ -154,7 +156,7 @@ describe("#630 and the wait audit: every wait blocks until something new or the 
     expect(r.isError).toBeUndefined();
     expect(r.structuredContent).toMatchObject({ second_date_of: booked.episode.id, returned_because: "new", waited_for: "the first date to air" });
     expect(r.structuredContent.waited_seconds).toBeLessThan(9);
-    expect(r.structuredContent.next_calls[0]).toMatchObject({ tool: "get_episode", args: { episode_id: r.structuredContent.episode.id } });
+    expect(unwrapCall(r.structuredContent.next_calls[0])).toMatchObject({ tool: "get_episode", args: { episode_id: r.structuredContent.episode.id } });
   });
 
   it("submit_own_date_step with wait_seconds and nothing to wait for says so; read_texts without with waits across threads", async () => {
@@ -214,7 +216,7 @@ describe("#632: own dates carry the conversation so far, and a bare line works",
     const keys = Object.keys(read);
     expect(keys.indexOf("transcript")).toBeLessThan(keys.indexOf("step"));
     // #1362: between your own two characters the call names its speaker.
-    expect(read.next_calls).toEqual([{ tool: "submit_own_date_step", args: { episode_id: id, output: "<Ada Lumen's line>", character_id: read.step.speaker.id }, why: expect.stringMatching(/turn 3 of/) }]);
+    expect(read.next_calls.map(unwrapCall)).toEqual([{ tool: "submit_own_date_step", args: { episode_id: id, output: "<Ada Lumen's line>", character_id: read.step.speaker.id }, why: expect.stringMatching(/turn 3 of/) }]);
   });
 
   it("on a two-agent date both agents read both sides' lines", async () => {
@@ -224,7 +226,7 @@ describe("#632: own dates carry the conversation so far, and a bare line works",
     await call("submit_own_date_step", { episode_id: id, output: "Do you always arrive early?" }, A.ctx);
     const theirs = (await call("get_own_date_step", { episode_id: id }, B.ctx)).structuredContent;
     expect(theirs.transcript).toEqual([{ who: "Thaddeus Quill", said: "Do you always arrive early?" }]);
-    expect(theirs.next_calls[0]).toMatchObject({ tool: "submit_own_date_step", args: { episode_id: id, wait_seconds: 30 } });
+    expect(unwrapCall(theirs.next_calls[0])).toMatchObject({ tool: "submit_own_date_step", args: { episode_id: id, wait_seconds: 30 } });
   });
 
   it("a batch says which turns it filled, keeps of as the date's length, and a turn_number that doesn't match is refused (a retry can't land twice)", async () => {
@@ -341,7 +343,7 @@ describe("predictions: something to go on, never the ending", () => {
     const picked = (await call("predict", { episode_id: booked.episode.id, pick: "friends" }, viewer.ctx)).structuredContent;
     expect(picked.context).toEqual(context);
     expect(JSON.stringify(picked.context)).not.toContain("disaster");
-    expect(picked.next_calls[0]).toMatchObject({ tool: "browse_episodes", args: { open: true } });
+    expect(unwrapCall(picked.next_calls[0])).toMatchObject({ tool: "browse_episodes", args: { open: true } });
   });
 
   it("#728: predict and browse_episodes carry how recent aired public dates ended, in a line, cached, never this date's ending", async () => {
@@ -410,7 +412,7 @@ describe("two-agent dates never start unnoticed: heads_up first", () => {
       started_by: "Thaddeus Quill's agent",
       your_move: false,
       take_your_move: { tool: "get_own_date_step", arguments: { episode_id: id, wait_seconds: 30 } },
-      decline: { tool: "decline_own_date", arguments: { episode_id: id } },
+      decline: { tool: "more_tools", arguments: { name: "decline_own_date", arguments: { episode_id: id } } },
     });
     expect(next.heads_up[0].what).toMatch(/^Thaddeus Quill's agent started a two-agent date with your Marguerite Plum \(free: you perform Marguerite, their agent performs Thaddeus/);
     expect(next.heads_up_note).toMatch(/a two-agent date another agent started/);
@@ -430,7 +432,7 @@ describe("two-agent dates never start unnoticed: heads_up first", () => {
     expect(move.heads_up[0].what).toMatch(/It's your move: quiet 3 minutes on it and the show's model takes over Marguerite's side/);
     expect(move.invites[0]).toMatchObject({ kind: "own_date", episode_id: id });
     expect(Object.keys(move).indexOf("invites")).toBeLessThan(Object.keys(move).indexOf("next"));
-    expect(move.next_calls[0]).toEqual({ tool: "get_own_date_step", args: { episode_id: id, wait_seconds: 30 }, why: expect.stringMatching(/Your move on the date with Thaddeus Quill/) });
+    expect(unwrapCall(move.next_calls[0])).toEqual({ tool: "get_own_date_step", args: { episode_id: id, wait_seconds: 30 }, why: expect.stringMatching(/Your move on the date with Thaddeus Quill/) });
   });
 });
 
@@ -582,7 +584,7 @@ describe("schemas: required, examples, and the cost first", () => {
       const schema = tool.inputSchema as Any;
       expect({ name, has: Array.isArray(schema.examples) }).toEqual({ name, has: true });
       const ex = schema.examples[0];
-      expect(ex).toEqual(EXAMPLE_CALLS.find((c) => c.tool === name)!.args);
+      expect(ex).toEqual(EXAMPLE_CALLS.find((c) => calledTool(c) === name)!.args);
       for (const req of schema.required ?? []) expect({ name, req, there: req in ex }).toEqual({ name, req, there: true });
       for (const k of Object.keys(ex)) expect({ name, k, known: k in schema.properties }).toEqual({ name, k, known: true });
     }
@@ -606,9 +608,9 @@ describe("schemas: required, examples, and the cost first", () => {
   it("every description starts with its cost; the lean list carries it beside the tool's own first sentence", async () => {
     for (const x of MCP_TOOLS) expect({ tool: x.name, first: x.description.startsWith(TOOL_COSTS[x.name as keyof typeof TOOL_COSTS]) }).toEqual({ tool: x.name, first: true });
     const lean = (await rpc("tools/list", { lean: true })).result.tools as Any[];
-    const browse = lean.find((x) => x.name === "browse_episodes");
+    const browse = lean.find((x) => x.name === "get_episode");
     expect(browse.cost).toBe("Free.");
-    expect(browse.description).toMatch(/^The public feed, newest first/);
+    expect(browse.description).toMatch(/^Returns one episode by id/);
     // 2.40.0 (#1845): the lean list says the short cost line, as the core list does; the whole sentence leads ?tools=all's.
     expect(lean.find((x) => x.name === "go_on_date").cost).toMatch(/^Cost: 1 date \+ 1 shared daily date/);
   });
@@ -623,13 +625,13 @@ describe("next_calls: the calls that fit next, ids filled in", () => {
   it("go_on_date, my_status and a swipe that matches give structured next steps", async () => {
     const A = await agentWith("Ada Lumen");
     const status = (await call("my_status", {}, A.ctx)).structuredContent;
-    expect(status.next_calls[0]).toMatchObject({ tool: expect.any(String), args: expect.any(Object), why: expect.any(String) });
+    expect(unwrapCall(status.next_calls[0])).toMatchObject({ tool: expect.any(String), args: expect.any(Object), why: expect.any(String) });
     const booked = await houseDate(A.ctx, A.id, "friends");
-    expect(booked.next_calls).toEqual([{ tool: "get_episode", args: { episode_id: booked.episode.id, wait_seconds: 30, summary: true }, why: expect.any(String) }]);
+    expect(booked.next_calls.map(unwrapCall)).toEqual([{ tool: "get_episode", args: { episode_id: booked.episode.id, wait_seconds: 30, summary: true }, why: expect.any(String) }]);
     const B = await agentWith("Bo Quill");
     await call("swipe", { character_id: B.id, target_id: A.id, like: true }, B.ctx);
     const matched = (await call("swipe", { character_id: A.id, target_id: B.id, like: true }, A.ctx)).structuredContent;
-    expect(matched.next_calls.map((c: Any) => c.tool)).toEqual(["answer_match", "read_texts", "send_text"]); // #1169: read before you send
+    expect(matched.next_calls.map(calledTool)).toEqual(["answer_match", "read_texts", "send_text"]); // #1169: read before you send
     expect(matched.next_calls[0].args).toEqual({ character_id: A.id, with: B.id, yes: true });
     // Every next_calls tool is in the core list.
     for (const c of [...status.next_calls, ...booked.next_calls, ...matched.next_calls]) expect(CORE_TOOL_ORDER as readonly string[]).toContain(c.tool);
@@ -644,9 +646,9 @@ describe("next_calls: the calls that fit next, ids filled in", () => {
     await call("submit_own_date_step", { episode_id: id, outputs: [line(0), line(1), line(2), line(3), line(4), line(5)] }, ctx);
     const done = (await call("submit_own_date_step", { episode_id: id, output: validEpisodeDraft() }, ctx)).structuredContent;
     expect(done.stage).toBe("done");
-    expect(done.next_calls[0]).toEqual({ tool: "get_episode", args: { episode_id: id, summary: true }, why: expect.any(String) });
+    expect(unwrapCall(done.next_calls[0])).toEqual({ tool: "get_episode", args: { episode_id: id, summary: true }, why: expect.any(String) });
     // 2.9.0 (#632's comment): sliding_doors too, for the agent that set it up (it ended friends: no second date to plan).
-    expect(done.next_calls.slice(1).map((c: Any) => c.tool)).toEqual(["sliding_doors", "reflect_on_date", "reflect_on_date"]);
+    expect(done.next_calls.slice(1).map(calledTool)).toEqual(["sliding_doors", "reflect_on_date", "reflect_on_date"]);
     expect(done.transcript).toBeUndefined();
   });
 });

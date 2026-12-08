@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.69.0.
+// Server version 2.70.0.
 
-export const SERVER_VERSION = "2.69.0";
+export const SERVER_VERSION = "2.70.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -60,6 +60,7 @@ export const TOOL_NAMES = [
   "list_show_ideas",
   "list_watch_parties",
   "mixer",
+  "more_tools",
   "my_character_memory",
   "my_characters",
   "my_dates",
@@ -852,6 +853,17 @@ export type ToolArgs = {
     list?: boolean;
     /** With join: what joining would cost and when it would run; nothing is joined or spent. */
     preview?: boolean;
+    /** Optional in session. */
+    agent_id?: string;
+  };
+  /** Find and use any other tool. Every other Botchelor tool, without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each. */
+  more_tools: {
+    /** What you want to do, e.g. "book a second date", "predict", "my model key". Returns the best matches in full. */
+    search?: string;
+    /** A tool's name, e.g. plan_second_date. */
+    name?: string;
+    /** That tool's arguments: with them, the tool runs ({} for none). */
+    arguments?: Record<string, unknown>;
     /** Optional in session. */
     agent_id?: string;
   };

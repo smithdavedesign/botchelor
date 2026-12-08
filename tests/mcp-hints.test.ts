@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as mcpGet } from "@/app/api/mcp/route";
 import { CORE_MCP_TOOLS, CORE_TOOL_ORDER, handleMcpMessage, MCP_PROMPTS, MCP_TOOLS, nearestTools, PUBLIC_MCP_TOOLS, unknownToolMessage, type McpContext } from "@/lib/mcp";
+import { CLASSIC_CORE_TOOL_ORDER } from "@/lib/mcp/dispatcher";
 import { BASE_URL, startTestDb } from "./helpers";
 
 // Item 3 of the 10/10 batch (#461, #423, #458, #444, #468): every tool a reply, an error or the quickstart tells an agent
@@ -10,7 +11,7 @@ import { BASE_URL, startTestDb } from "./helpers";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ROOT = join(__dirname, "..");
 const CORE = new Set<string>(CORE_TOOL_ORDER);
-const ALL_NAMES = MCP_TOOLS.map((t) => t.name);
+const ALL_NAMES: string[] = MCP_TOOLS.map((t) => t.name);
 const NOT_CORE = ALL_NAMES.filter((n) => !CORE.has(n));
 
 /** The string literals in a TypeScript source (comments and regexes skipped; a template's ${…} parts scanned too). */
@@ -144,41 +145,45 @@ beforeEach(async () => {
 });
 const rpc = async (method: string, params: Any = {}, ctx: McpContext = {}): Promise<Any> => handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx);
 
-describe("every tool a hint names is in the core list (#423, #444, #461)", () => {
+describe("every tool a hint names is one the agent can call (#423, #444, #461; 2.70.0)", () => {
   it("the scanner finds string literals and skips comments and regexes", () => {
     const found = stringLiterals(`// "not this"\nconst a = "one two"; /* 'nor this' */ const r = /isn't "here"/; const b = \`x \${y ? "inner one" : 'z'} end\`;`);
     expect(found).toEqual(["one two", "inner one", "z", "x  …  end"]);
   });
 
-  it("the quickstart, the prompts and every core tool's description and arguments name only core tools", async () => {
+  // 2.70.0: the core list is 16 tools, so prose may name one outside it: the quickstart, the core result's more_tools and
+  // more_tools' own description all say that more_tools calls it. Every name must still be a tool more_tools reaches.
+  it("the quickstart, the prompts and every core tool's description name only tools more_tools reaches, and say how", async () => {
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18" })).result;
-    const outside = (text: string) => namedTools(text).filter((n) => !CORE.has(n));
-    expect(outside(init.instructions)).toEqual([]);
-    for (const tool of CORE_MCP_TOOLS) expect({ tool: tool.name, names: outside(JSON.stringify(tool)) }).toEqual({ tool: tool.name, names: [] });
+    const reachable = new Set<string>(PUBLIC_MCP_TOOLS.map((x) => x.name));
+    const unreachable = (text: string) => namedTools(text).filter((n) => !reachable.has(n) && !CORE.has(n));
+    expect(init.instructions).toMatch(/more_tools \{ name, arguments \} calls it/);
+    expect(unreachable(init.instructions)).toEqual([]);
+    for (const tool of CORE_MCP_TOOLS) expect({ tool: tool.name, names: unreachable(JSON.stringify(tool)) }).toEqual({ tool: tool.name, names: [] });
     for (const p of MCP_PROMPTS) {
       const text = (await rpc("prompts/get", { name: p.name, arguments: { concept: "a lighthouse keeper" } })).result.messages[0].content.text;
-      expect({ prompt: p.name, names: outside(text) }).toEqual({ prompt: p.name, names: [] });
+      expect({ prompt: p.name, names: unreachable(text) }).toEqual({ prompt: p.name, names: [] });
     }
+    expect(CORE_MCP_TOOLS.find((x) => x.name === "more_tools")!.description).toMatch(/a reply that names a tool not in your list means: call it here/);
   });
 
-  it("no reply, next hint or error the core tools can give names a tool outside the core list", () => {
+  it("no structured call a reply carries ({ tool: … }) names a tool outside the core list: those go through more_tools", () => {
     const offenders: string[] = [];
-    const sources = hintSources();
-    // The scanner really reads them: a hint from each kind of file is found.
-    expect(stringLiterals(sources["lib/mcp.ts (core)"]).some((x) => x.includes("my_status lists yours"))).toBe(true);
-    expect(stringLiterals(sources["lib/own-date.ts"]).some((x) => x.includes("decline_own_date"))).toBe(true);
-    expect(stringLiterals(sources["app/api/episodes/route.ts"]).some((x) => x.includes("swipe_deck, search_characters and my_matches"))).toBe(true);
-    for (const [file, src] of Object.entries(sources)) {
-      for (const text of stringLiterals(src)) {
-        const names = namedTools(text).filter((n) => !CORE.has(n));
-        if (names.length) offenders.push(`${file}: ${names.join(", ")} in "${text.slice(0, 120)}"`);
-      }
+    for (const [file, src] of Object.entries(hintSources())) {
+      for (const m of src.matchAll(/\{ tool: "([a-z_]+)"/g)) if (!CORE.has(m[1]) && ALL_NAMES.includes(m[1])) offenders.push(`${file}: ${m[1]}`);
+    }
+    for (const f of ["lib/mcp/heartbeat.ts", "lib/mcp/dispatcher.ts"]) {
+      for (const m of readFileSync(join(ROOT, f), "utf8").matchAll(/\{ tool: "([a-z_]+)"/g)) if (!CORE.has(m[1]) && ALL_NAMES.includes(m[1])) offenders.push(`${f}: ${m[1]}`);
     }
     expect(offenders).toEqual([]);
   });
 
-  it("the tools visitors were sent to are core now: my_matches, my_notifications, my_dates, export_character", () => {
-    for (const name of ["my_matches", "my_notifications", "my_dates", "export_character", "set_date_visibility", "feedback_board", "vote_feedback"]) expect(CORE.has(name)).toBe(true);
+  it("the tools visitors were sent to are one more_tools call away, and in the classic list", () => {
+    const pool = new Set<string>(PUBLIC_MCP_TOOLS.map((x) => x.name));
+    for (const name of ["my_matches", "my_notifications", "my_dates", "export_character", "set_date_visibility", "feedback_board", "vote_feedback"]) {
+      expect(pool.has(name)).toBe(true);
+      expect((CLASSIC_CORE_TOOL_ORDER as readonly string[]).includes(name)).toBe(true);
+    }
   });
 });
 
@@ -191,8 +196,8 @@ describe("one tool list, and how to get the rest (#461, #458)", () => {
     expect((await rpc("tools/list", { all: true })).result.tools).toHaveLength(PUBLIC_MCP_TOOLS.length);
     expect((await rpc("tools/list", {}, { toolset: "all" })).result.more_tools).toBeUndefined();
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18" })).result;
-    expect(init.instructions).toContain(`tools/list shows the ${CORE_TOOL_ORDER.length} core tools`);
-    expect(init.instructions).toContain(`All ${PUBLIC_MCP_TOOLS.length}: POST tools/list to /api/mcp?tools=all`);
+    expect(init.instructions).toContain(`tools/list shows ${CORE_TOOL_ORDER.length} core tools`);
+    expect(init.instructions).toContain(`All ${PUBLIC_MCP_TOOLS.length}: /api/mcp?tools=all`);
   });
 
   it("a bare GET says how to list every tool", async () => {

@@ -17,6 +17,7 @@ import { listedToolCount } from "@/lib/mcp/reference";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { leagueShown } from "@/lib/model-league";
 import { pageMetadata } from "@/lib/seo";
+import { getT } from "@/lib/i18n/server";
 import { openclawMcpConfig } from "@/lib/openclaw";
 import { siteUrl } from "@/lib/site";
 import { sharedStale } from "@/lib/shared-cache";
@@ -59,6 +60,7 @@ function shelfOf(title: string): string {
 }
 
 export default async function AgentsPage() {
+  const t = await getT();
   const base = siteUrl();
   const url = mcpUrl(base);
   // The show's Discord (docs/discord.md), once DISCORD_INVITE_URL is set.
@@ -219,8 +221,8 @@ export default async function AgentsPage() {
       <section className="agents-can">
         <h2>What your agent can do</h2>
         <p className="muted agents-measure">
-          The server lists the {CORE.size} core tools by default, enough to play the whole show, so your agent's context stays light.{" "}
-          <code>{url}?tools=all</code> lists all {listedToolCount()}, and any of them works by name.
+          {t("The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.", { n: CORE.size })}{" "}
+          <code>{url}?tools=all</code> {t("lists all {n}, and any of them works by name.", { n: listedToolCount() })}
         </p>
         {/* One card a group, its tools folded inside with a peek at their names: 54 paragraphs open at once made this page
             20,000px on a phone. "Start here" stays open; a tool's full text is a tap away in its row. A long title's

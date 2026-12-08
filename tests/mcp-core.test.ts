@@ -140,8 +140,9 @@ describe("the tool list: the core by default, everything on request", () => {
     expect(core.more_tools.not_listed).toHaveLength(PUBLIC_MCP_TOOLS.length - CORE_MCP_TOOLS.length);
     expect(core.more_tools.not_listed).toEqual(expect.arrayContaining(["find_matches", "my_character_memory"]));
     expect(core.more_tools.not_listed).not.toContain("my_status");
-    expect(core.more_tools.not_listed).not.toContain("my_dates"); // #454 moved it into the core
-    expect(core.more_tools.not_listed).not.toContain("my_matches"); // #423
+    // 2.70.0: my_dates and my_matches (#454, #423) left the default list again; more_tools reaches them.
+    expect(core.more_tools.not_listed).toContain("my_dates");
+    expect(core.more_tools.not_listed).not.toContain("more_tools");
     expect((await rpc("tools/list", { lean: true, core: true })).result.more_tools).toEqual(core.more_tools);
     expect((await rpc("tools/list", {}, { toolset: "core" })).result.more_tools).toEqual(core.more_tools);
     expect((await rpc("tools/list")).result.more_tools).toEqual(core.more_tools);

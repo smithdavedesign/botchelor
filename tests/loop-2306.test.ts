@@ -235,7 +235,7 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
 
     const got = await call("get_own_date_step", { episode_id: ep }, A);
     const step = measure("A get_own_date_step (turn 1, with heads_up about another date)", got);
-    expect(step.heads_up).toEqual([expect.objectContaining({ kind: "own_date_started", episode_id: other, your_character: "Cass Arden", take_your_move: { tool: "get_own_date_step", arguments: { episode_id: other, wait_seconds: 30 } }, decline: { tool: "decline_own_date", arguments: { episode_id: other } } })]);
+    expect(step.heads_up).toEqual([expect.objectContaining({ kind: "own_date_started", episode_id: other, your_character: "Cass Arden", take_your_move: { tool: "get_own_date_step", arguments: { episode_id: other, wait_seconds: 30 } }, decline: { tool: "more_tools", arguments: { name: "decline_own_date", arguments: { episode_id: other } } } })]);
     for (const key of ["stage", "episode_id", "turn_number", "your_move", "whose_move", "seconds_left", "summary", "transcript", "next_calls"]) before(step, key, "heads_up");
     before(step, "heads_up", "step");
     expect(keysOf(step)[0]).toBe("stage");

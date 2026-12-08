@@ -5,7 +5,7 @@ import { MCP_CHANGELOG } from "@/lib/mcp/changelog";
 import { endingIdWords, endingReadFields, MCP_SERVER_INFO, mutualEndingNote } from "@/lib/mcp/dispatcher";
 import { venueNoteOf } from "@/lib/own-date";
 import { linesMentionPlace } from "@/lib/venues";
-import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, unwrapCall } from "./helpers";
 
 // The 2026-11-19-1819 run's agent feedback: #1848 (a two-agent date booked at the nightclub was written as a lamp room, and
 // nothing said so), #1849 (get_episode's ending second_date beside "A third date"; plan_second_date's mutual: true beside a
@@ -156,7 +156,7 @@ describe("#1849: second_date is the happy ending's id, not the date's number; mu
     expect(read.why).toMatch(/^A third date:/);
     const keys = Object.keys(read);
     expect(keys.indexOf("ending_label")).toBe(keys.indexOf("ending") + 1);
-    expect(read.next_calls[0]).toMatchObject({ tool: "plan_second_date", why: expect.stringMatching(/^It ended wanting a third date:/) });
+    expect(unwrapCall(read.next_calls[0])).toMatchObject({ tool: "plan_second_date", why: expect.stringMatching(/^It ended wanting a third date:/) });
     const summary = (await call("get_episode", { episode_id: second, summary: true, compact: false }, ctx)).structuredContent;
     expect(summary.episode).toMatchObject({ ending: "second_date", ending_label: "A third date" });
     expect(summary.episode.ending_note).toMatch(/this was date 2/);

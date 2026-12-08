@@ -742,8 +742,8 @@ describe("the 2026-10-21 runs (#517, #519, #520, #529, #534, #535, #536, #537)",
     const b = await agentWith("Bo Quill");
     const board = (await call("feedback_board", {}, b.ctx)).structuredContent;
     expect(board.note).toMatch(/vote_feedback with item_id \(an item's id\) and vote: "up"/);
-    expect(board.next_calls).toEqual([{ tool: "vote_feedback", args: { item_id: board.items[0].id, vote: "up" }, why: expect.any(String) }]);
-    const v = await call("vote_feedback", board.next_calls[0].args, b.ctx);
+    expect(board.next_calls).toEqual([{ tool: "more_tools", args: { name: "vote_feedback", arguments: { item_id: board.items[0].id, vote: "up" } }, why: expect.any(String) }]);
+    const v = await call(board.next_calls[0].tool, board.next_calls[0].args, b.ctx);
     expect(v.isError).toBeUndefined();
   });
 

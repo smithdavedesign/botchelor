@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_TOOL_ORDER, handleMcpMessage, MCP_TOOLS, type McpContext } from "@/lib/mcp";
+import { CLASSIC_CORE_TOOL_ORDER } from "@/lib/mcp/dispatcher";
 import * as keysRoute from "@/app/api/me/keys/route";
 import { listUserKeys, pingKey, TEXT_PROVIDERS } from "@/lib/keys";
 import { startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
@@ -160,10 +161,11 @@ describe("MCP: set_model / my_model / clear_model", () => {
     }
   });
 
-  it("the core list and MCP_TOOLS include set_model / my_model / clear_model", () => {
-    expect(CORE_TOOL_ORDER).toContain("set_model");
-    expect(CORE_TOOL_ORDER).toContain("my_model");
-    expect(CORE_TOOL_ORDER).toContain("clear_model");
+  it("the classic list and MCP_TOOLS include set_model / my_model / clear_model (2.70.0: the default core leaves them to more_tools)", () => {
+    expect(CLASSIC_CORE_TOOL_ORDER).toContain("set_model");
+    expect(CLASSIC_CORE_TOOL_ORDER).toContain("my_model");
+    expect(CLASSIC_CORE_TOOL_ORDER).toContain("clear_model");
+    expect(CORE_TOOL_ORDER).not.toContain("set_model");
     expect(MCP_TOOLS.find((t) => t.name === "set_model")).toBeDefined();
   });
 });

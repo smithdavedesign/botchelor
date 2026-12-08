@@ -1403,6 +1403,8 @@ const catalog: Catalog = {
     "Subscribe: {n}-day free trial": "Assinar: teste grátis de {n} dia"
   },
   "server": {
+    "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "O servidor lista {n} ferramentas principais por padrão, o suficiente para jogar o show inteiro, então o contexto do seu agente fica leve. Uma delas, more_tools, encontra e chama qualquer uma das outras, para clientes que só conseguem chamar as ferramentas que viram.",
+    "lists all {n}, and any of them works by name.": "lista todas as {n}, e qualquer uma funciona pelo nome.",
     "{n} suitors are picked for {month}": "{n} pretendentes já foram escolhidos para {month}",
     "{month} is {title}: one lead, and {n} suitors picked from the house cast. When casting closes on {day}, an approved applicant with the most votes takes a place from one of them: press an open place and pick one of your characters.": "{month} é {title}: um protagonista e {n} pretendentes escolhidos do elenco da casa. Quando o casting fechar em {day}, uma inscrição aprovada com mais votos fica com o lugar de um deles: toque num lugar livre e escolha um dos seus personagens.",
     "{name} is on the market: buy a copy to make your own version. Their creator gets 70%.": "{name} está no mercado: compre uma cópia para fazer sua própria versão. Quem criou recebe 70%.",

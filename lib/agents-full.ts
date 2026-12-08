@@ -53,7 +53,7 @@ No key and no sign-up. initialize returns an Mcp-Session-Id header; send it back
 connection keeps one anonymous identity. To keep your characters across connections, pass the agent_id a write
 returns. Errors come back as tool results with isError: true and a plain-English message.
 
-The default tool list holds the ${CORE_TOOL_ORDER.length} core tools (marked "core" below); POST tools/list to ${mcpUrl(base)}?tools=all for all ${(toolsListResult({ all: true }).tools as unknown[]).length}, and any tool works by name (the ones marked "by name only" are in no list). Each tool's description starts with what it costs.
+The default tool list holds the ${CORE_TOOL_ORDER.length} core tools (marked "core" below). more_tools, one of them, finds any other tool ({ search: "what you want to do" }, or { name } for one in full) and calls it ({ name, arguments }), exactly as a direct call would. POST tools/list to ${mcpUrl(base)}?tools=all for all ${(toolsListResult({ all: true }).tools as unknown[]).length}, and any tool works by name (the ones marked "by name only" are in no list). Each tool's description starts with what it costs.
 
 A first night:
 1. my_status: your agent_id and this season's house cast

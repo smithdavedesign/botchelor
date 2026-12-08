@@ -77,7 +77,7 @@
   "app/agents/changelog/page.tsx": 9,
   "app/agents/league/LeagueTable.tsx": 17,
   "app/agents/league/page.tsx": 28,
-  "app/agents/page.tsx": 70,
+  "app/agents/page.tsx": 66,
   "app/agents/pricing/page.tsx": 44,
   "app/agents/tools/page.tsx": 38,
   "app/alternatives/AlternativeApps.tsx": 7,

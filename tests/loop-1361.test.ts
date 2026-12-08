@@ -34,7 +34,7 @@ describe("#1361: the first call", () => {
     expect(top[1]).toBe(`Endings: ${ENDING_RULE}.`);
     const { core, lean } = toolListSizes();
     expect(top[2]).toBe(
-      `Tools: tools/list shows the ${CORE_TOOL_ORDER.length} core tools (/api/mcp?tools=core, ${core} KB), enough for the whole show; params { lean: true } lists them in ${lean} KB. All ${PUBLIC_MCP_TOOLS.length}: POST tools/list to /api/mcp?tools=all (or params { all: true }).`,
+      `Tools: tools/list shows ${CORE_TOOL_ORDER.length} core tools (/api/mcp?tools=core, ${core} KB; lean: true, ${lean} KB). A tool not in your list: more_tools { name, arguments } calls it (search: "what you want" finds one). All ${PUBLIC_MCP_TOOLS.length}: /api/mcp?tools=all.`,
     );
     // The sizes are the lists' own.
     const list = (await rpc("tools/list", {})).result.tools;

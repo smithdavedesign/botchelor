@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { airEpisode } from "@/lib/air";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, calledTool, unwrapCall } from "./helpers";
 
 // The 2026-11-20-0610 run, #1878: "plan_second_date with Cornelius: my yes is recorded, waiting on their creator ...
 // Nothing visible after the final yes". my_status lists the second-date yeses still open, both ways.
@@ -67,14 +67,14 @@ describe("#1878: my_status lists second-date yeses still waiting", () => {
     });
     expect(Date.parse(mine.second_date_yeses.waiting_on_them[0].yes_at)).not.toBeNaN();
     expect(mine.second_date_yeses_note).toMatch(/waiting_on_them: your yes, waiting on their creator/);
-    expect(mine.next_calls.some((c: Any) => c.tool === "my_status" && c.args.wait_seconds && /Cornelius's creator/.test(c.why))).toBe(true);
+    expect(mine.next_calls.some((c: Any) => calledTool(c) === "my_status" && c.args.wait_seconds && /Cornelius's creator/.test(c.why))).toBe(true);
 
     const theirs = await status(B.ctx);
     expect(theirs.second_date_yeses).toMatchObject({
       waiting_on_them: [],
       waiting_on_you: [{ episode_id: first, your_character: { id: B.id }, with: { id: A.id, name: "Lysander Vexley" }, date_number: 2 }],
     });
-    expect(theirs.next_calls[0]).toMatchObject({ tool: "plan_second_date", args: { episode_id: first, preview: true } });
+    expect(unwrapCall(theirs.next_calls[0])).toMatchObject({ tool: "plan_second_date", args: { episode_id: first, preview: true } });
     expect(theirs.next_calls[0].why).toMatch(/^Lysander's creator said yes to a second date with Cornelius/);
     // The other creator heard it too (the route's notice), as before.
     const notes = (await call("my_notifications", {}, B.ctx)).structuredContent;
