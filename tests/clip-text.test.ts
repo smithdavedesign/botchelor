@@ -210,6 +210,6 @@ describe("a ceremony nobody voted in", () => {
     const face = (id: string) => ({ id, name: id, hue: null, portrait: null, house: false });
     const steps = revealSteps({ held_on: "2026-12-06", week: 1, finale: false, lines: ["Sunday night."], kept: [face("nell")], voted_out: face("sable"), no_vote: true, lead_out: face("juniper"), final_rose: null, runners_up: [], exits: [] });
     expect(steps.some((x) => x.kind === "vote")).toBe(false);
-    expect(steps.filter((x) => x.kind === "home").map((x) => (x as { face: { id: string } }).face.id)).toEqual(["sable", "juniper"]);
+    expect(steps.filter((x) => x.kind === "home").map((x) => (x as { face: { id: string } }).face.id)).toEqual(["juniper", "sable"]);
   });
 });

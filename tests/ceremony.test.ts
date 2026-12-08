@@ -224,7 +224,7 @@ describe("the lead's verdicts (lib/ceremony.ts leadVerdicts)", () => {
 });
 
 describe("the ceremony (lib/ceremony.ts runCeremony)", () => {
-  it("sends the audience's pick and the lead's worst home, once: cast, badges, owners' notices and the characters' own texts", async () => {
+  it("the date rose and the audience's save are safe, the lead's two worst go home, once: cast, badges, owners' notices and the characters' own texts", async () => {
     setSeasonFormatForTests("botchelor");
     await house(5);
     await dated("d1", "suitor-1", 2, "second_date");
@@ -244,26 +244,30 @@ describe("the ceremony (lib/ceremony.ts runCeremony)", () => {
     expect(await runDueCeremony(t.db, DEC(5, 21))).toBeNull(); // Saturday
     expect(await runDueCeremony(t.db, DEC(6, 22))).toBeNull(); // Sunday, before the hour (the premiere's, 23)
     const run = await runDueCeremony(t.db, DEC(6, 23));
-    expect(run).toMatchObject({ held: true, held_on: "2026-12-06", week: 1, finale: false, went_home: ["suitor-2", "suitor-4"], final_rose: null });
+    // suitor-1's second date is the date rose; the audience saves suitor-2 (suitor-1's vote counts for nobody: already
+    // safe); the lead's worst two of the rest go home: suitor-4's disaster, then suitor-5 (a friends date, the tie's last).
+    expect(run).toMatchObject({ held: true, held_on: "2026-12-06", week: 1, finale: false, went_home: ["suitor-5", "suitor-4"], final_rose: null });
 
     const row = (await t.db.query<{ eliminated_by_vote: string; eliminated_by_lead: string; votes: number; total: number; remaining: string[]; lines: string[] }>(`select * from ceremonies`)).rows[0];
-    expect(row).toMatchObject({ eliminated_by_vote: "suitor-2", eliminated_by_lead: "suitor-4", votes: 2, total: 3, remaining: ["suitor-1", "suitor-3", "suitor-5"] });
+    expect(row).toMatchObject({ eliminated_by_vote: "suitor-5", eliminated_by_lead: "suitor-4", votes: 2, total: 3, remaining: ["suitor-1", "suitor-2", "suitor-3"], vote_mode: "save", saved: "suitor-2", date_rose: "suitor-1" });
     // Three votes is a quiet room (lib/crowd-threshold.ts): the stored line, read by everyone, carries no count; the row does.
-    expect(row.lines.join(" ")).toContain("The audience spoke first and sent Bea home.");
+    expect(row.lines.join(" ")).toContain("The audience saved Bea.");
+    expect(row.lines.join(" ")).toContain("Ansel already holds a rose");
+    expect(row.lines.join(" ")).not.toMatch(/audience (sent|spoke)/);
     expect(row.lines.join(" ")).not.toContain("2 of 3");
     expect(row.lines.join(" ")).toContain("Dex's date at a cooking class was a disaster");
 
     // Off the cast at once, like a withdrawal; the rest stay.
     const off = (await t.db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 and withdrawn_at is not null order by character_id`, [SEASON])).rows;
-    expect(off.map((r) => r.character_id)).toEqual(["suitor-2", "suitor-4"]);
+    expect(off.map((r) => r.character_id)).toEqual(["suitor-4", "suitor-5"]);
     expect(await suitorBadgesOf(t.db, "suitor-4")).toEqual([{ season_id: SEASON, badge: "suitor", label: "Season 3 suitor" }]);
     expect(await suitorBadgesOf(t.db, "suitor-1")).toEqual([]);
 
     // Each owner hears once; the opted-in character texts, the other doesn't.
     const notices = (await t.db.query<{ user_id: string; kind: string; title: string }>(`select user_id, kind, title from notifications where kind = 'ceremony_held' order by user_id`)).rows;
-    expect(notices.map((n) => n.user_id)).toEqual(["fan-1", "fan-2", "fan-3", "owner-2", "owner-4"]);
+    expect(notices.map((n) => n.user_id)).toEqual(["fan-1", "fan-2", "fan-3", "owner-4", "owner-5"]);
     expect(notices.find((n) => n.user_id === "owner-4")!.title).toContain("Dex went home");
-    expect(notices.find((n) => n.user_id === "fan-1")!.title).toContain("Bea and Dex went home");
+    expect(notices.find((n) => n.user_id === "fan-1")!.title).toContain("Elin and Dex went home");
     const texts = (await t.db.query<{ thread_id: string; text: string }>(`select thread_id, text from companion_messages where role = 'character' and action like 'ceremony:%' order by created_at`)).rows;
     expect(texts.map((x) => x.thread_id)).toEqual(["th-4", "th-4"]);
     expect(texts[0].text).toBe(SENT_HOME_LINES[0]);
@@ -278,13 +282,14 @@ describe("the ceremony (lib/ceremony.ts runCeremony)", () => {
     const board = (await ceremonyBoard(t.db, null, DEC(7)))!;
     expect(board.suitors.map((s) => [s.id, s.state])).toEqual([
       ["suitor-1", "in"],
-      ["suitor-2", "out"],
+      ["suitor-2", "in"],
       ["suitor-3", "in"],
       ["suitor-4", "out"],
-      ["suitor-5", "in"],
+      ["suitor-5", "out"],
     ]);
     expect(board.last).toMatchObject({ held_on: "2026-12-06", week: 1, votes: 2, total: 3 });
-    expect(board.last!.went_home.map((f) => f.id)).toEqual(["suitor-2", "suitor-4"]);
+    expect(board.last!.went_home.map((f) => f.id)).toEqual(["suitor-5", "suitor-4"]);
+    expect(board.last).toMatchObject({ no_vote: true, saved: { id: "suitor-2" }, date_rose: { id: "suitor-1" } });
     expect(board.next).toMatchObject({ held_on: "2026-12-13", week: 2 });
     expect(board.vote).toBeNull();
   });
@@ -300,20 +305,21 @@ describe("the ceremony (lib/ceremony.ts runCeremony)", () => {
     expect(run).toMatchObject({ held: true, went_home: ["suitor-3", "suitor-4"] });
     const row = (await t.db.query<{ eliminated_by_vote: string; eliminated_by_lead: string; total: number; lines: string[] }>(`select * from ceremonies`)).rows[0];
     expect(row).toMatchObject({ eliminated_by_lead: "suitor-4", eliminated_by_vote: "suitor-3", total: 0 });
-    expect(row.lines.join(" ")).toContain("Nobody voted this week");
+    expect(row.lines.join(" ")).toContain("Nobody voted to save anyone this week");
     expect(row.lines.join(" ")).toContain("never got a date with the lead");
   });
 
-  it("with three left only one goes, by the audience; with two left the week waits for the finale", async () => {
+  it("with three left only one goes, and a save keeps the audience's pick; with two left the week waits for the finale", async () => {
     setSeasonFormatForTests("botchelor");
     await house(3);
     await dated("d1", "suitor-1", 2, "disaster");
     await ensureCeremonyVote(t.db, BOTCHELOR, DEC(3, 1));
     await voteCeremony(t.db, "fan-1", "suitor-2", DEC(4));
     const run = await runCeremony(t.db, BOTCHELOR, "2026-12-06", DEC(6, 20));
-    expect(run).toMatchObject({ held: true, went_home: ["suitor-2"] });
-    const row = (await t.db.query<{ eliminated_by_vote: string; eliminated_by_lead: string | null; remaining: string[] }>(`select * from ceremonies where held_on = '2026-12-06'`)).rows[0];
-    expect(row).toMatchObject({ eliminated_by_vote: "suitor-2", eliminated_by_lead: null, remaining: ["suitor-1", "suitor-3"] });
+    // suitor-2 is saved; of the other two, suitor-3 never dated the lead and goes.
+    expect(run).toMatchObject({ held: true, went_home: ["suitor-3"] });
+    const row = (await t.db.query<{ eliminated_by_vote: string | null; eliminated_by_lead: string | null; remaining: string[] }>(`select * from ceremonies where held_on = '2026-12-06'`)).rows[0];
+    expect(row).toMatchObject({ eliminated_by_vote: null, eliminated_by_lead: "suitor-3", saved: "suitor-2", remaining: ["suitor-1", "suitor-2"] });
     // Two remain: no vote opens and no ceremony is held until the last Sunday.
     expect(await ensureCeremonyVote(t.db, BOTCHELOR, DEC(10, 1))).toBeNull();
     expect(await runCeremony(t.db, BOTCHELOR, "2026-12-13", DEC(13, 20))).toEqual({ held: false, reason: "waiting_for_finale" });

@@ -270,7 +270,7 @@ export function finalRoseOf(week: readonly Verdict[], season: readonly Verdict[]
 
 /**
  * The "next week on" line a held week ends on (pure): the next week's twist in the format's own words and who is left
- * to face it, nothing about how anything ends. Null for the finale, when two remain (the last week is the final rose).
+ * to face it, nothing about how anything ends. Null with fewer than two left or no twist that week.
  */
 export function nextWeekLine(def: SeasonFormatDef, nextWeek: number, remaining: readonly string[]): string | null {
   const twist = def.twists.find((t) => t.week === nextWeek) ?? null;
