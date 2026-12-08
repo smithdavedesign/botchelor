@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { HOUSE_KITS } from "@/lib/house-kits";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { conceptTerms, hookSentences, hookWeights, scoreSheet, setLookAlikeGateForTests, surnamesClose, termWeights, twinWhy, type SheetDraft } from "@/lib/originality";
+import { conceptTerms, hookSentences, hookWeights, profileTwin, scoreSheet, setLookAlikeGateForTests, surnamesClose, termWeights, twinWhy, type SheetDraft } from "@/lib/originality";
 import { startTestDb, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -211,5 +211,38 @@ describe("check_originality and create_character see them on the show", () => {
     const saved = await call("create_character", { ...sheet(bevan), attest: true });
     expect(saved.structuredContent).toMatchObject({ code: "look_alike", saved: false, look_alikes: [expect.objectContaining({ name: "Teodor Abalos-Ferreira" })] });
     setLookAlikeGateForTests(false);
+  });
+});
+
+// #2725, the 2026-12-07-0610 run (both visitors on one model): Gus, a patient, literal, sly hold-music composer, beside
+// Hollis, a patient, literal, mischievous piano tuner, with near-identical wants and a shared "212": "stands out", 95.
+// As near as the report describes them (the sheets themselves are in production).
+const gus: Sheet = {
+  id: "gus", name: "Gus Tamberlane",
+  bio: "Composes the hold music for a regional bank and counts every bar of it exactly. Their best loop runs 212 seconds before it repeats.",
+  traits: ["patient", "literal", "sly"], want: "Someone who will stay on the line with me and never hang up first",
+  dealbreaker: "Talking over the bridge of a song", voice: "Slow and exact, answers the question you asked and not the one you meant.",
+  extras: { occupation: "Hold-music composer" },
+};
+const hollis: Sheet = {
+  id: "hollis", name: "Hollis Varga",
+  bio: "Tunes upright pianos in church halls, counting the beats between two strings until they agree. Room 212 at the conservatory is theirs on Thursdays.",
+  traits: ["patient", "literal", "mischievous"], want: "Someone who stays on the line with me and never hangs up first",
+  dealbreaker: "Slamming the fallboard", voice: "Unhurried; takes every figure of speech at its word.",
+  extras: { occupation: "Piano tuner" },
+};
+
+describe("#2725: the same temperament wanting the same thing, on one model", () => {
+  it("two shared traits and a near-identical want count two; with a shared odd number, it's a twin", () => {
+    const r = profileTwin(gus, hollis);
+    expect(r.tells).toEqual(expect.arrayContaining(["the same traits (patient, literal) and a near-identical want", "the number 212"]));
+    expect(r.twin).toBe(true);
+    // On the whole check it's flagged (here the shared words already do it; in the run they didn't, and the tells above do).
+    expect(twin(gus, hollis)).toMatchObject({ kind: "concept", why: expect.stringMatching(/^Hollis Varga /) });
+  });
+
+  it("the traits alone, or the want alone, don't", () => {
+    expect(profileTwin(gus, { ...hollis, want: "A partner who laughs at my worst pun", bio: "Tunes upright pianos in church halls." }).twin).toBe(false);
+    expect(profileTwin(gus, { ...hollis, traits: ["warm", "impatient", "loud"], bio: "Tunes upright pianos in church halls." }).twin).toBe(false);
   });
 });

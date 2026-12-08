@@ -547,12 +547,38 @@ function sharedCountedDetail(a: SheetDraft, b: SheetDraft): { count: string; phr
   return null;
 }
 
+/**
+ * #2725 (the 2026-12-07-0610 run: a patient, literal, sly hold-music composer beside Hollis, a patient, literal,
+ * mischievous piano tuner, with near-identical wants, scored "stands out"): the same temperament wanting the same thing.
+ * Two identical traits and two wants sharing most of their own words (WANT_TWIN_WORDS or more, WANT_TWIN_SHARE of the
+ * two together): a strong tell, worth two. Words only, no model call.
+ */
+const WANT_TWIN_WORDS = 3;
+const WANT_TWIN_SHARE = 0.4;
+const wantStems = (x: SheetDraft): Set<string> => new Set(twinWords(spelledOut(x.want ?? "")).filter((w) => w.length >= 3 && !TWIN_STOP.has(w) && !FRAME_WORDS.has(w)).map(stem));
+function sameTemperamentWant(a: SheetDraft, b: SheetDraft): string[] | null {
+  const traits = sharedTraits(a, b);
+  if (traits.length < 2) return null;
+  const [x, y] = [wantStems(a), wantStems(b)];
+  const shared = [...x].filter((w) => y.has(w)).length;
+  const all = new Set([...x, ...y]).size;
+  return shared >= WANT_TWIN_WORDS && all && shared / all >= WANT_TWIN_SHARE ? traits.slice(0, 3) : null;
+}
+/** #2725: the same odd number ("212"): three digits or more, not a year (yearsIn reads those), in both sheets. */
+const oddNumbersIn = (x: SheetDraft): Set<string> =>
+  new Set((sheetText(x).match(/\b\d{3,}\b/g) ?? []).filter((n) => !/^(?:1[89]\d\d|20[0-4]\d)$/.test(n) && !/^(?:100|1000|000)$/.test(n)));
+
 export function profileTwinSignals(a: SheetDraft, b: SheetDraft): string[] {
   return twinTells(a, b).tells;
 }
 
-function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boolean } {
+function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: number } {
   const out: string[] = [];
+  const temperament = sameTemperamentWant(a, b);
+  if (temperament) out.push(`the same traits (${temperament.join(", ")}) and a near-identical want`);
+  const theirNumbers = oddNumbersIn(b);
+  const number = [...oddNumbersIn(a)].find((n) => theirNumbers.has(n));
+  if (number) out.push(`the number ${number}`);
   const phrase = sharedTraitPhrase(a, b);
   if (phrase) out.push(`"${phrase}"`);
   const opener = voiceOpener(a);
@@ -573,7 +599,7 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
   const event = [...ageEvents(a)].find((e) => theirAges.has(e));
   if (event) out.push(`something that happened at ${event}`);
   if (sameDealbreaker(a, b)) out.push("a near-identical dealbreaker");
-  return { tells: out, strong: phrase3?.strong === true };
+  return { tells: out, strong: (phrase3?.strong === true ? 1 : 0) + (temperament ? 1 : 0) };
 }
 
 /**
@@ -584,7 +610,7 @@ function twinTells(a: SheetDraft, b: SheetDraft): { tells: string[]; strong: boo
  */
 export function profileTwin(a: SheetDraft, b: SheetDraft): { tells: string[]; points: number; twin: boolean } {
   const { tells, strong } = twinTells(a, b);
-  const points = tells.length + (strong ? 1 : 0);
+  const points = tells.length + strong;
   return { tells, points, twin: points >= PROFILE_TWIN_SIGNALS };
 }
 

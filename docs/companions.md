@@ -1321,7 +1321,7 @@ you can talk over the other, and it's charged by the minute. It sits behind the 
   the browser's echo cancelling on, and the echo check (`echoOf`) catches what gets through.
 - **By the minute** (`lib/companion-live.ts`, table `companion_live_calls`: when it started and ended, minutes, turns,
   Aura's characters; never audio or words; kept 90 days). It's an extra like voice notes (`COMPANION_EXTRAS.minute`):
-  - the Companion Plan includes **20 call minutes** a calendar month (`COMPANION_LIVE_INCLUDED`), then **1 token buys
+  - the Companion Plan includes **40 call minutes** a calendar month (20 until 2026-12-08, Dave) (`COMPANION_LIVE_INCLUDED`), then **1 token buys
     10** (`COMPANION_LIVE_BUNDLE`), kept as credits; admins free; guests get v1 only. With `LIVE_FACE_PROVIDER=…:plan`
     a member's minutes also carry the character's moving face at no extra price (see "Their face on a call").
   - Why 10 a token: a minute costs us about 2¢ at the most (Nova-3 streaming about 0.8¢, Aura about 3¢ per 1,000
@@ -1475,7 +1475,7 @@ message in a browser at desktop and phone width.
 2. Set `DEEPGRAM_API_KEY` on the show app (DigitalOcean, encrypted). That alone turns live calls on for every signed-in
    person.
 3. Optional settings (env on the show app): `COMPANION_LIVE=admins` (admins only, for a first try) or `0` (off with the
-   key kept); `COMPANION_LIVE_INCLUDED` (plan minutes a month, default 20); `COMPANION_LIVE_BUNDLE` (minutes a token
+   key kept); `COMPANION_LIVE_INCLUDED` (plan minutes a month, default 40); `COMPANION_LIVE_BUNDLE` (minutes a token
    buys, default 10); `COMPANION_LIVE_MAX_MINUTES` (default 60); `DEEPGRAM_STT_MODEL` (default `nova-3`);
    `DEEPGRAM_API_URL` (tests only: a stand-in).
 4. Tests: `tests/companion-live.test.ts` (Deepgram stubbed), `tests/companion-call-transcript.test.ts` (the transcript); `npm run e2e:companion` runs a live call with Deepgram

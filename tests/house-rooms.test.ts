@@ -34,8 +34,11 @@ const scene = (place: (typeof HOUSE_PLACES)[number]): HouseSceneView => ({
 
 describe("the house's rooms", () => {
   it("has a room for every place a scene happens, each a reviewed file on disk", () => {
-    expect(Object.keys(HOUSE_ROOM_PLATES).sort()).toEqual(HOUSE_PLACES.map((p) => p.id).sort());
-    for (const p of HOUSE_PLACES) {
+    // The cocktail party (a ceremony Sunday's scene, lib/cocktail-party.ts) is held on the terrace: no room of its own.
+    expect(houseRoom("cocktail")).toBe("terrace");
+    const drawn = HOUSE_PLACES.filter((p) => p.id !== "cocktail");
+    expect(Object.keys(HOUSE_ROOM_PLATES).sort()).toEqual(drawn.map((p) => p.id).sort());
+    for (const p of drawn) {
       expect(houseRoomPath(p.id)).toBe(`/cast/house-${p.id}-v1.webp`);
       expect(files.has(`house-${p.id}-v1.webp`), p.id).toBe(true);
     }

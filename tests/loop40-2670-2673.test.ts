@@ -91,8 +91,9 @@ describe("#2670: a show-written text from your own side doesn't bring texted bac
     const mine = character.id === lo ? "lo" : "hi";
     // sendDailyTexts' opener alternates by day: the day (today or tomorrow) on which this owner's character opens.
     const opensOn = (d: Date) => ((Number(dayOf(d).replace(/-/g, "")) % 2 === 0 ? "lo" : "hi") === mine);
+    // Two days in a row can share a parity (the 31st, then the 1st), so look up to two days ahead.
     const today = new Date();
-    const now = opensOn(today) ? today : new Date(today.getTime() + 86_400_000);
+    const now = [0, 1, 2].map((n) => new Date(today.getTime() + n * 86_400_000)).find(opensOn)!;
     return { owner: userIdOf(creator), character, now };
   }
 

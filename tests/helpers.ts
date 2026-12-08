@@ -899,7 +899,7 @@ export async function setupEpisode(ending: Ending = "friends", outcome: Partial<
   scriptOutcome({ ...outcome, ending });
   scriptedModel([episodeJson(draft)]);
   const res = await api.createEpisode({ character_id: character.id, partner_id: HOUSE_PARTNER_ID }, creator);
-  if (res.status !== 200) throw new Error(`episode setup failed with ${res.status}`);
+  if (res.status !== 200) throw new Error(`episode setup failed with ${res.status}: ${await res.text()}`);
   const episode = await res.json();
   return { creator, character, episode };
 }

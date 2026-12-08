@@ -172,7 +172,7 @@ describe("minutes", () => {
   });
 
   it("are settable on the server, and priced in minutes", () => {
-    expect(extraTerms("minute", {})).toMatchObject({ included: 20, bundle: 10, tokens: 1 });
+    expect(extraTerms("minute", {})).toMatchObject({ included: 40, bundle: 10, tokens: 1 });
     expect(extraTerms("minute", { COMPANION_LIVE_INCLUDED: "0", COMPANION_LIVE_BUNDLE: "15" })).toMatchObject({ included: 0, bundle: 15 });
     expect(extraTerms("minute", { COMPANION_LIVE_BUNDLE: "0" }).bundle).toBe(10);
     expect(extraPrice("minute", { free: false, included_left: null, credits: 0, tokens: 1, bundle: 10, tokens_left: 3 })).toBe("10 call minutes for 1 bought date");
@@ -396,7 +396,7 @@ describe("starting a call", () => {
     const id = await thread(me.cookie);
     const r = await live(me.cookie, id, { action: "start" });
     expect(r.status).toBe(200);
-    expect(r.body.extras.minute.included_left).toBe(19);
+    expect(r.body.extras.minute.included_left).toBe(39);
   });
 
   it("draws a face kit only for a caller who sees faces (the plan, or an admin), as a call taking turns does", async () => {
@@ -452,9 +452,9 @@ describe("by the minute", () => {
     const t0 = new Date();
     const started = await startLiveCall(t.db, me.id, id, { now: t0 });
     if (!started.ok) throw new Error("should start");
-    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(19);
+    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(39);
     expect(await endLiveCall(t.db, started.call, new Date(t0.getTime() + 5_000))).toEqual({ minutes: 0, refunded: true });
-    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(20);
+    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(40);
   });
 
   it("gives it back to a call that timed out connecting, never to one that ran past that with nothing said", async () => {
@@ -466,13 +466,13 @@ describe("by the minute", () => {
     const timedOut = await startLiveCall(t.db, me.id, id, { now: t0 });
     if (!timedOut.ok) throw new Error("should start");
     expect(await endLiveCall(t.db, timedOut.call, new Date(t0.getTime() + LIVE_CONNECT_MS + 5_000))).toEqual({ minutes: 0, refunded: true });
-    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(20);
+    expect((await extraState(t.db, me.id, "minute", t0)).included_left).toBe(40);
     const t1 = new Date(t0.getTime() + 60_000);
     const quiet = await startLiveCall(t.db, me.id, id, { now: t1 });
     if (!quiet.ok) throw new Error("should start");
     expect(await endLiveCall(t.db, quiet.call, new Date(t1.getTime() + LIVE_REFUND_WITHIN_MS + 5_000))).toEqual({ minutes: 1, refunded: false });
     // Read as of the quiet call: a minute past t0 can be next month's (the plan's minutes count per calendar month).
-    expect((await extraState(t.db, me.id, "minute", t1)).included_left).toBe(19);
+    expect((await extraState(t.db, me.id, "minute", t1)).included_left).toBe(39);
   });
 
   it("counts a tick over the route, and a fresh token needs the minutes paid", async () => {

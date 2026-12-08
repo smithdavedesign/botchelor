@@ -96,7 +96,8 @@ export async function worldPlaces(): Promise<PlaceInput[]> {
     { key: WORLD_CITY.key, kind: "city", name: WORLD_CITY.name, description: WORLD_CITY.description, source: src },
     ...NEIGHBOURHOODS.map((n): PlaceInput => ({ key: n.key, kind: "neighbourhood", name: n.name, description: n.description, parentKey: WORLD_CITY.key, source: src })),
     { key: HOUSE_PLACE.key, kind: "house", name: HOUSE_PLACE.name, description: HOUSE_PLACE.description, parentKey: HOUSE_PLACE.parentKey, source: src },
-    ...HOUSE_PLACES.map((p): PlaceInput => ({ key: houseKey(p.id), kind: "house", name: capital(p.label), description: capital(`${p.at}, ${p.when}.`), parentKey: HOUSE_PLACE.key, source: src })),
+    // The cocktail party (lib/cocktail-party.ts) is a ceremony Sunday's event on the terrace, not a room of its own.
+    ...HOUSE_PLACES.filter((p) => p.id !== "cocktail").map((p): PlaceInput => ({ key: houseKey(p.id), kind: "house", name: capital(p.label), description: capital(`${p.at}, ${p.when}.`), parentKey: HOUSE_PLACE.key, source: src })),
     ...DATE_VENUES.map(
       (v): PlaceInput => ({
         key: venueKey(v.id),

@@ -8,6 +8,9 @@ import Petals from "@/app/motion/Petals";
 import SoundToggle from "@/app/motion/SoundToggle";
 import { cue } from "@/app/motion/cues";
 import ShareButton from "@/app/ShareButton";
+import { useT } from "@/app/I18nProvider";
+import { textPath } from "@/lib/clip-text-path";
+import { shortName } from "@/lib/names";
 import { revealSteps, type NightFace, type RevealInput, type RevealStep } from "@/lib/ceremony-night";
 
 /** How long each step holds before the next, while it plays. */
@@ -23,8 +26,19 @@ function Face({ f, size = 40 }: { f: NightFace; size?: number }) {
   );
 }
 
-function Step({ s }: { s: RevealStep }) {
+function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> }) {
+  const t = useT();
   switch (s.kind) {
+    case "safe":
+      return (
+        <div className="ceremony-step is-rose">
+          <span className="ceremony-rose" aria-hidden="true">
+            <Icon name="rose" />
+          </span>
+          <Face f={s.face} />
+          <p className="small">{s.line ?? t("{name} is safe tonight.", { name: s.face.name })}</p>
+        </div>
+      );
     case "open":
     case "close":
       return <p className="small botchelor-line">{s.line}</p>;
@@ -99,6 +113,12 @@ function Step({ s }: { s: RevealStep }) {
               “{l}”
             </blockquote>
           ))}
+          {/* The limo is the most feeling moment of the night: whoever can be texted is one tap away (the Companion). */}
+          {textable.has(s.face.id) && (
+            <Link href={textPath(s.face.id)} className="button-ghost small" data-track="limo-text">
+              {t("Text {name} on the way home →", { name: shortName(s.face.name) })}
+            </Link>
+          )}
         </figure>
       );
   }
@@ -111,6 +131,7 @@ function Step({ s }: { s: RevealStep }) {
  */
 export default function CeremonyReveal({ last, staged }: { last: RevealInput; staged: boolean }) {
   const steps = revealSteps(last);
+  const textable = new Set(last.textable ?? []);
   // Staged: the result waits behind the play button from the first paint, so it never flashes before hydration.
   const [shown, setShown] = useState<number>(staged ? 0 : steps.length);
   const [playing, setPlaying] = useState(false);
@@ -177,7 +198,7 @@ export default function CeremonyReveal({ last, staged }: { last: RevealInput; st
         <ol className="ceremony-steps" aria-live="polite">
           {steps.slice(0, n).map((s, i) => (
             <li key={i} className="ceremony-steps-item" data-step={s.kind} data-fresh={i === n - 1 || undefined}>
-              <Step s={s} />
+              <Step s={s} textable={textable} />
             </li>
           ))}
         </ol>

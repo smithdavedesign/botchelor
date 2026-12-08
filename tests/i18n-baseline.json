@@ -295,7 +295,7 @@
   "app/tournaments/[id]/MatchVote.tsx": 4,
   "app/tournaments/[id]/page.tsx": 18,
   "app/tournaments/page.tsx": 8,
-  "app/watch/BotchelorCard.tsx": 46,
+  "app/watch/BotchelorCard.tsx": 42,
   "app/watch/CeremonyReveal.tsx": 10,
   "app/watch/RecouplingCard.tsx": 7,
   "app/watch/SeasonLine.tsx": 9,

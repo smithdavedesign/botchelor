@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { airDueDates, airTimings, HOUSE_ROOM_AIR_HOURS, HOUSE_ROOM_AIR_MAX_DAYS, HOUSE_ROOM_UNSTARTED_NOTE, WATCH_DECISION_SECONDS, WATCH_PARTY_UNSTARTED_NOTE } from "@/lib/air";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
+import { seasonWindow } from "@/lib/season-window";
 import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
 // #839 (run 2026-10-25-0346): a watch party's date whose listed airs_at had passed was listed as open with seconds_left 0
@@ -18,6 +19,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -72,6 +74,8 @@ it("a watch party with a start time still ahead has no airs_note; one with none 
 });
 
 it("a house room nobody started airs its date after 24 hours, never a weeks-old one, never a creator's premiere (David, 2026-11-19)", async () => {
+  // Ten days into this season: in a season's first day the 25-hour-old room is last season's and never airs (#2720).
+  vi.useFakeTimers({ now: seasonWindow(new Date()).start.getTime() + 10 * 86_400_000, toFake: ["Date"] });
   const [fresh, old, stale, premiere] = [await booked(await agent("Ada Lumen")), await booked(await agent("Cy Marlow")), await booked(await agent("Dee Vance")), await booked(await agent("Eli Brook"))];
   await t.db.query(`update episodes set created_at = now() - interval '30 days' where id = any($1)`, [[fresh, old, stale, premiere]]);
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();

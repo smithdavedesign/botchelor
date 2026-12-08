@@ -172,14 +172,14 @@ describe("#2579: the plan_second_date wait note", () => {
 
   it("an airing a second past the usual reach: call again now, and no smaller number set before the cap", () => {
     const r = airWaitNote(timing(26), plan());
-    expect(r.wait_note).toMatch(/^This call waited 27 s; the first date airs about 2[67] s after it ended \(at \S+\): call again now with wait_seconds: 30/);
+    expect(r.wait_note).toMatch(/^This call waited 27 s; the first date airs in about 2[67] s from now \(at \S+\): call again now with wait_seconds: 30/);
     expect(r.wait_note).not.toMatch(/past this call's/);
     expect(Math.abs(Date.parse(r.call_again_at!) - Date.now())).toBeLessThan(2000);
   });
 
   it("further off: when to call again, said as call_again_at", () => {
     const r = airWaitNote(timing(90), plan());
-    expect(r.wait_note).toMatch(/the first date airs about (89|90) s after it ended .* Call again at (\S+) \(call_again_at\), when one 30-second wait covers it/);
+    expect(r.wait_note).toMatch(/the first date airs in about (89|90) s from now .* Call again at (\S+) \(call_again_at\), when one 30-second wait covers it/);
     expect(r.wait_note).toContain(r.call_again_at!);
     expect(r.wait_note).not.toMatch(/past this call's/);
   });
@@ -226,8 +226,12 @@ describe("#2581: move_suggested, settled by the partner's next line during the w
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("So, do you come here often, or is tonight special?") }, A.ctx)).isError).toBeFalsy();
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("Special, I hope. The lights are kind tonight.") }, B.ctx)).isError).toBeFalsy();
     const waiting = call("submit_own_date_step", { episode_id: ep, output: say("Shall we walk over to the night market?", { move: "the night market" }), wait_seconds: 20 }, A.ctx);
-    // B answers while A's call waits.
-    await new Promise((res) => setTimeout(res, 300));
+    // B answers while A's call waits: once A's line is stored (a fixed pause lost the race on a busy CI runner, #2720).
+    for (let i = 0; i < 100; i++) {
+      const n = (await t.db.query<{ n: number }>(`select jsonb_array_length(transcript)::int as n from episodes where id = $1`, [ep])).rows[0]?.n ?? 0;
+      if (n >= 3) break;
+      await new Promise((res) => setTimeout(res, 50));
+    }
     const yes = await call("submit_own_date_step", { episode_id: ep, output: say("Yes, the night market, lead the way!", { accept_move: true }) }, B.ctx);
     expect(yes.isError).toBeFalsy();
     const r = (await waiting).structuredContent;

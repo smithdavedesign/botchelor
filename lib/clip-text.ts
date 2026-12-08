@@ -1,6 +1,8 @@
 import type { Db } from "./db";
+import { textPath, textSlug } from "./clip-text-path";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
+import { shortName } from "./names";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
 import { recouplingBoard } from "./recoupling";
 import { nextCeremonySunday } from "./season-format";
@@ -15,16 +17,10 @@ import { leadAndSuitors, seasonIdAt, showCastIds } from "./season-cast";
  * clip side of the same address, kept in plain JS for the Mac's scripts.
  */
 
-/** A house character's id is `house-<first name>` (lib/house.ts): its short address drops the prefix. */
+
+export { textPath, textSlug };
+
 const HOUSE_PREFIX = "house-";
-
-/** The short address's tail for a character id (pure): "house-teo" → "teo"; any other id as it is. */
-export function textSlug(id: string): string {
-  return id.startsWith(HOUSE_PREFIX) ? id.slice(HOUSE_PREFIX.length) : id;
-}
-
-/** The short address's path for a character id (pure): "/text/teo". */
-export const textPath = (id: string): string => `/text/${encodeURIComponent(textSlug(id))}`;
 
 /** A short address's tail as typed: letters, digits and dashes, any case, at most 64. Null for anything else. */
 export function cleanWho(raw: string): string | null {
@@ -125,7 +121,9 @@ export async function clipShow(db: Db, now: Date = new Date(), env: Record<strin
   if (def?.lead) {
     const heldOn = nextCeremonySunday(def, now);
     if (heldOn && now >= ceremonyVoteOpensAt(heldOn) && now < ceremonyRunsAt(heldOn, env) && !ceremonyWeek(def, heldOn, now).finale) {
-      vote = { kind: "ceremony", question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
+      // A save since 2026-12-08 (lib/ceremony.ts ceremonyPlan): the lead's dates send suitors home, the vote keeps one.
+      const lead = featured[0]?.name ? shortName(featured[0].name) : "the lead";
+      vote = { kind: "ceremony", question: `Who should ${lead} keep Sunday?`, path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
     }
   }
   if (def && !def.lead) {

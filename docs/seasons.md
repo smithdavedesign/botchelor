@@ -184,16 +184,29 @@ job's :20 pass at the ceremony hour, `ceremonyHourUtc`: with the Sunday premiere
 hour, `PREMIERE_HOUR_UTC` (23), so **23:20 UTC**, after the premiere's decision, and `CEREMONY_HOUR_UTC` can only move
 it later; with `SUNDAY_PREMIERE=0` it is `CEREMONY_HOUR_UTC`, else 20, as before. A Sunday whose pass the job missed
 is held on Monday's passes before 06:00 UTC):
-- **The vote**, "Who goes home?", opens on Thursday (`VOTE_OPEN_DAYS = 3`) with the suitors still in frozen as the
-  ballot; one changeable vote a viewer (`POST /api/ceremony`), counts shown once you have voted. Most votes goes home;
-  a tie goes to the ballot's order.
-- **The lead's verdicts** send another home: the week's public dates between them, a second date (3) beats friends (1)
-  beats a disaster (0), summed; ties by the lead's own "see again" answer on those dates (`episodes.sides`
-  `wants_another`), then by who the lead saw most. A suitor the lead never dated that week ranks last.
-- Two go a week until two remain (with **three left only one goes, by the audience**; with two left the Sundays wait).
-  **Nobody voted:** the lead's dates decide both, and the words say so.
-- **The finale**, the season's last Sunday: no vote; the final rose goes to the better ending record over the whole
-  season; the season recap's first award is "The final rose" (`finalRoseAward`); everyone else left is a runner-up.
+- **The week as the genre runs it (2026-12-08).** The lead hands out the roses; the audience saves.
+  - **The vote** is a save, "Who should <lead> keep?", open from Thursday (`VOTE_OPEN_DAYS = 3`) with the suitors still in
+    frozen as the ballot; one changeable vote a viewer (`POST /api/ceremony`). The most-voted suitor not already safe is
+    safe (`ceremonies.saved`, `vote_mode = 'save'`); a tie goes to the ballot's order.
+  - **The date rose:** the week's latest date with the lead that ended in a second date is safe (`ceremonies.date_rose`).
+  - **The lead's verdicts** send the rest home, worst first: the week's public dates between them, a second date (3)
+    beats friends (1) beats a disaster (0), summed; ties by the lead's "see again" (`episodes.sides` `wants_another`),
+    then by who the lead saw most. A suitor the lead never dated that week ranks last. Two go while four or more are in,
+    then one; with two left the Sundays wait. Safety gives way when too few would be left (the save first, then the
+    date rose, then the bombshell's), so a week always moves (`ceremonyPlan`, pure).
+  - **Date cards and the two-on-one** ([`lib/date-cards.ts`](../lib/date-cards.ts)): the lobby deals each suitor a
+    one-on-one before anyone gets a second ([`lib/suitor-due.ts`](../lib/suitor-due.ts)), and the Watch card lists the
+    week's cards. From week two (not the finale), with four or more in, the Wednesday before the ceremony deals the two
+    the week ranks lowest by that morning back to back; the better ending keeps the rose (the date rose), the other goes
+    home Sunday and can't be saved.
+  - **The cocktail party** ([`lib/cocktail-party.ts`](../lib/cocktail-party.ts)): on ceremony Sunday the house scene is
+    held at the cocktail party (on the terrace's picture) with the two suitors in most danger.
+  - **The reveal** shows who is safe before the roses, and the night ends on "Next week on…" (`nextWeekLine`: the next
+    week's twist and who faces it, never an ending). The limo offers "Text <name> on the way home" and the card "Text
+    <lead> before the ceremony" when the Companion can (`companionEligibleSql`).
+- **The finale**, the season's last Sunday: no vote; the final rose goes to the better record of the final week's last
+  dates, the whole season breaking a tie (`finalRoseOf`); the season recap's first award is "The final rose"
+  (`finalRoseAward`); everyone else left is a runner-up.
 - A suitor sent home leaves the cast at once (`season_casts.withdrawn_at`, like an owner's withdrawal), keeps a
   **"Season N suitor"** badge (`suitor_badges`: `suitor`, `runner_up`, `final_rose`; `suitorBadgesOf`), and their
   owner hears (`ceremony_held`) plus, when they opted in to hear from the character (`companion_threads.muted_proactive =
