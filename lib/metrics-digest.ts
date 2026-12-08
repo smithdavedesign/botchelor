@@ -12,7 +12,15 @@ import { loadOurIds } from "./our-traffic";
  * Where it goes: a Slack incoming webhook when METRICS_DIGEST_SLACK_WEBHOOK is set, else an email to the people the
  * content reports go to (lib/content-reports.ts reportRecipients). METRICS_DIGEST=0 turns it off. One a UTC day: the
  * day is claimed in metrics_digests before anything is sent, and the claim is let go when nothing went out, so the
- * resume pass tries again.
+ * next pass tries again.
+ *
+ * Why it rarely arrived (2026-12-08: one email, for 12-01, in the first eleven days): it was everyday mail, so the
+ * show's daily email cap (lib/email.ts EMAIL_DAILY_CAP) could take its room; a send that didn't go out was answered
+ * quietly ("failed", "capped") inside a step that still counted as fine; and only the daily job's upkeep part ever
+ * tried. Now it has the alerts' reserve (ALERT_EMAIL_KINDS), a day it couldn't send marks the step failed (so
+ * /api/health?jobs=1 names it), the hourly job tries again from 17:00 UTC (pending()), and a claim left by a run that
+ * died mid-send is taken back after 15 minutes. The subject never changes, so `subject:"Botchelor numbers"` in Gmail
+ * is the series, for the owner and for Claude reading his mail from the cloud.
  *
  * Counts only: no visitor id, path with a name in it, or email ever goes into the message.
  */
@@ -22,7 +30,7 @@ type Fetch = typeof fetch;
 
 export const METRICS_DIGEST_EMAIL = "metrics_digest";
 
-export type MoneyDay = { orders: number; order_cents: number; by_kind: Record<string, number>; new_plans: number };
+export type MoneyDay = { orders: number; order_cents: number; by_kind: Record<string, number>; new_plans: number; checkouts: number };
 
 export type Digest = {
   day: string;
@@ -67,6 +75,13 @@ export async function moneyOn(db: Db, day: string, ours: string[]): Promise<Mone
       [start, end, ours],
     )
   ).rows;
+  // Checkouts opened: a signed-in person pressed Subscribe and we made them a Stripe checkout (lib/paid-plans.ts).
+  const [checkouts] = (
+    await db.query<{ n: number }>(
+      `select count(*)::int as n from plan_checkouts where created_at >= $1 and created_at < $2 and not (user_id = any($3::text[]))`,
+      [start, end, ours],
+    )
+  ).rows;
   const by_kind: Record<string, number> = {};
   for (const o of orders) by_kind[o.kind] = Number(o.n);
   return {
@@ -74,6 +89,7 @@ export async function moneyOn(db: Db, day: string, ours: string[]): Promise<Mone
     order_cents: orders.reduce((s, o) => s + Number(o.cents), 0),
     by_kind,
     new_plans: Number(plans?.n ?? 0),
+    checkouts: Number(checkouts?.n ?? 0),
   };
 }
 
@@ -133,7 +149,7 @@ export function formatDigest(d: Digest, site: string): string {
   return [
     `*Botchelor, ${d.day} (UTC day)*`,
     `*Visitors:* ${d.visitors} (${change(d.visitors, d.previous_visitors)}). ${d.new_visitors} new, ${d.returned} of them came back on a later day so far.`,
-    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy`,
+    `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout`,
     `*Money in:* ${money}`,
     `*Top sources:* ${sources}`,
     `*Top pages:* ${pages}`,
@@ -141,26 +157,54 @@ export function formatDigest(d: Digest, site: string): string {
   ].join("\n");
 }
 
-/** Claims the day; true when this call got it (no digest went out for it yet). */
-async function claimDay(db: Db, day: string, via: string): Promise<boolean> {
-  const { rows } = await db.query(`insert into metrics_digests (day, via) values ($1, $2) on conflict (day) do nothing returning day`, [day, via]);
+/** A claim this old that never became a send is a run that died mid-send (a deploy): it can be taken again. */
+const STALE_CLAIM_MINUTES = 15;
+
+/**
+ * Claims the day; true when this call got it (no digest went out for it yet). The claim says `pending` until the send
+ * worked; a pending claim older than STALE_CLAIM_MINUTES is taken over.
+ */
+async function claimDay(db: Db, day: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `insert into metrics_digests (day, via) values ($1, 'pending')
+       on conflict (day) do update set via = 'pending', sent_at = now()
+       where metrics_digests.via = 'pending' and metrics_digests.sent_at < now() - make_interval(mins => $2)
+     returning day`,
+    [day, STALE_CLAIM_MINUTES],
+  );
   return rows.length > 0;
 }
+
+async function markSent(db: Db, day: string, via: "slack" | "email"): Promise<void> {
+  await db.query(`update metrics_digests set via = $2, sent_at = now() where day = $1`, [day, via]);
+}
+
+/** Whether yesterday's digest still has to go out: the hourly job's cheap check before it calls sendMetricsDigest. */
+export async function digestPending(db: Db, now = new Date(), env: Env = process.env): Promise<boolean> {
+  if (!metricsDigestOn(env)) return false;
+  const { rows } = await db.query(`select 1 from metrics_digests where day = $1 and via <> 'pending'`, [digestDay(now)]);
+  return rows.length === 0;
+}
+
+/**
+ * A result that means a send was tried and didn't reach anyone, so someone should look: a step that failed, not a quiet
+ * one. A server with no email set up or no one to send to (a preview, a test) isn't one.
+ */
+export const digestFailed = (r: DigestResult): boolean => r.sent === null && (r.reason === "failed" || r.reason === "capped");
 
 async function releaseDay(db: Db, day: string): Promise<void> {
   await db.query(`delete from metrics_digests where day = $1`, [day]);
 }
 
-export type DigestResult = { sent: "slack" | "email" | null; day: string; reason?: "off" | "already_sent" | "no_recipients" | "failed" };
+export type DigestResult = { sent: "slack" | "email" | null; day: string; reason?: "off" | "already_sent" | "no_recipients" | "no_email" | "failed" | "capped" };
 
 /** Sends yesterday's numbers once. Never throws. */
 export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch: Fetch = fetch, now = new Date()): Promise<DigestResult> {
   const day = digestDay(now);
   if (!metricsDigestOn(env)) return { sent: null, day, reason: "off" };
   const webhook = env.METRICS_DIGEST_SLACK_WEBHOOK?.trim();
-  const via = webhook ? "slack" : "email";
   try {
-    if (!(await claimDay(db, day, via))) return { sent: null, day, reason: "already_sent" };
+    if (!(await claimDay(db, day))) return { sent: null, day, reason: "already_sent" };
   } catch {
     return { sent: null, day, reason: "failed" };
   }
@@ -175,6 +219,7 @@ export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch:
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`slack ${res.status}`);
+      await markSent(db, day, "slack").catch(() => {});
       return { sent: "slack", day };
     }
     const [{ reportRecipients }, { sendAccountEmail }] = await Promise.all([import("./content-reports"), import("./email")]);
@@ -189,14 +234,19 @@ export async function sendMetricsDigest(db: Db, env: Env = process.env, doFetch:
       .map((l) => `<p style="margin:0 0 10px">${esc(l).replace(/\*([^*]+)\*/g, "<strong>$1</strong>")}</p>`)
       .join("")}</div>`;
     let any = false;
+    let capped = false;
+    let unavailable = false;
     for (const r of to) {
       const sent = await sendAccountEmail(db, r.userId, METRICS_DIGEST_EMAIL, r.email, { subject: `Botchelor numbers for ${day}`, text: text.replace(/\*/g, ""), html }, env);
       if (sent === "sent") any = true;
+      if (sent === "capped") capped = true;
+      if (sent === "unavailable") unavailable = true;
     }
     if (!any) {
       await releaseDay(db, day);
-      return { sent: null, day, reason: "failed" };
+      return { sent: null, day, reason: capped ? "capped" : unavailable ? "no_email" : "failed" };
     }
+    await markSent(db, day, "email").catch(() => {});
     return { sent: "email", day };
   } catch {
     await releaseDay(db, day).catch(() => {});

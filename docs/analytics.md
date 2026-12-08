@@ -280,7 +280,8 @@ daily job's upkeep part (`app/api/jobs/daily`, step `metrics_digest`, about 16:2
 numbers (`lib/metrics-digest.ts`):
 
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
-- the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy;
+- the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
+  opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
 
@@ -291,8 +292,19 @@ browsers and accounts are left out of both the visits and the money. Counts only
 dashboard; Slack → Apps → Incoming Webhooks → pick the channel), else an email to the report recipients
 (`CONTACT_EMAIL` and admins with a confirmed address). `METRICS_DIGEST=0` turns it off.
 
-**Once a day.** The day is claimed in `metrics_digests` before anything is sent, and let go when nothing went out (Slack
-refused, no recipient), so the resume pass at 17:20 tries again.
+**Once a day.** The day is claimed in `metrics_digests` (`via = 'pending'`) before anything is sent, marked `slack` or
+`email` once it went out, and let go when nothing did (Slack refused, the send failed), so the next pass tries again. A
+pending claim older than 15 minutes (a deploy killed the run mid-send) is taken over.
+
+**Getting through (2026-12-08).** In its first eleven days only one digest (12-01) reached Gmail. Three causes, all fixed:
+it was everyday mail, so the daily email cap could take its room (it now has the alerts' reserve, `ALERT_EMAIL_KINDS`);
+a send that didn't go out still left the step looking fine (now a capped or failed send marks `metrics_digest` failed, so
+`/api/health?jobs=1` names it in `daily_failed` / `lobby_failed`); and only the daily job's upkeep part tried (now every
+hourly lobby pass from 17:20 to 23:20 UTC checks one row and tries again while yesterday's is owed).
+
+**Reading the series.** The subject is always `Botchelor numbers for YYYY-MM-DD` (to `CONTACT_EMAIL`, which forwards to
+the owner's Gmail). Gmail search `subject:"Botchelor numbers"` is the daily series, on his phone and for a Claude thread
+in the cloud through the Gmail connector, neither of which needs the Mac or a database login.
 
 ## Not tracked here
 

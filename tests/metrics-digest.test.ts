@@ -1,6 +1,7 @@
 // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources, once a UTC day.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { digestDay, formatDigest, metricsDigestOn, sendMetricsDigest, type Digest } from "@/lib/metrics-digest";
+import { digestDay, digestFailed, digestPending, formatDigest, metricsDigestOn, sendMetricsDigest, type Digest } from "@/lib/metrics-digest";
+import { emailRoom } from "@/lib/email";
 import { startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -15,6 +16,8 @@ beforeEach(async () => {
   await t.db.query(`delete from metrics_digests`);
   await t.db.query(`delete from web_events`);
   await t.db.query(`delete from orders`);
+  await t.db.query(`delete from plan_checkouts`);
+  await t.db.query(`delete from email_sends`);
 });
 
 const NOW = new Date("2026-12-02T16:20:00Z");
@@ -62,20 +65,20 @@ describe("the message", () => {
     watched: 6,
     signups: 4,
     buy_clicks: 2,
-    money: { orders: 1, order_cents: 1000, by_kind: { episode_pack: 1 }, new_plans: 1 },
+    money: { orders: 1, order_cents: 1000, by_kind: { episode_pack: 1 }, new_plans: 1, checkouts: 3 },
     sources: [{ source: "producthunt", visitors: 80, created: 9 }],
     top_pages: [{ path: "/", visitors: 110 }],
   };
   it("says the numbers plainly", () => {
     const text = formatDigest(base, "https://botchelor.com");
     expect(text).toContain("*Visitors:* 120 (+200% on the day before)");
-    expect(text).toContain("12 made a character · 9 started a date · 6 watched one end · 4 made an account · 2 clicked Buy");
+    expect(text).toContain("12 made a character · 9 started a date · 6 watched one end · 4 made an account · 2 clicked Buy · 3 opened a checkout");
     expect(text).toContain("1 paid order ($10: 1 episode pack), 1 new plan");
     expect(text).toContain("producthunt 80 (9 made a character)");
     expect(text).toContain("https://botchelor.com/admin/analytics");
   });
   it("says nothing came in when nothing did", () => {
-    const text = formatDigest({ ...base, money: { orders: 0, order_cents: 0, by_kind: {}, new_plans: 0 }, previous_visitors: 0 }, "x");
+    const text = formatDigest({ ...base, money: { orders: 0, order_cents: 0, by_kind: {}, new_plans: 0, checkouts: 0 }, previous_visitors: 0 }, "x");
     expect(text).toContain("*Money in:* nothing");
     expect(text).toContain("(new)");
   });
@@ -129,5 +132,53 @@ describe("sending", () => {
     expect(await sendMetricsDigest(t.db, {}, fake, NOW)).toMatchObject({ sent: null, reason: "no_recipients" });
     expect(fake).not.toHaveBeenCalled();
     expect((await t.db.query(`select 1 from metrics_digests`)).rows).toHaveLength(0);
+  });
+
+  it("counts the checkouts opened that day, ours left out", async () => {
+    await t.db.query(`insert into admins (user_id) values ('admin-1') on conflict do nothing`);
+    await t.db.query(
+      `insert into plan_checkouts (id, user_id, plan, created_at) values
+         ('c1', 'buyer-1', 'companion', $1), ('c2', 'buyer-2', 'companion', $1), ('c3', 'admin-1', 'companion', $1),
+         ('c4', 'buyer-3', 'companion', '2026-11-30T10:00:00Z')`,
+      [`${DAY}T09:00:00Z`],
+    );
+    const posts: string[] = [];
+    const fake = vi.fn(async (_u: string | URL | Request, init?: RequestInit) => {
+      posts.push(JSON.parse(String(init?.body)).text);
+      return new Response("ok");
+    }) as unknown as typeof fetch;
+    await sendMetricsDigest(t.db, { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" }, fake, NOW);
+    expect(posts[0]).toContain("2 opened a checkout");
+  });
+
+  it("is owed until it went out, and a claim from a run that died mid-send is taken back", async () => {
+    const env = { METRICS_DIGEST_SLACK_WEBHOOK: "https://hooks.slack.test/x" };
+    const up = vi.fn(async () => new Response("ok")) as unknown as typeof fetch;
+    expect(await digestPending(t.db, NOW)).toBe(true);
+    expect(await digestPending(t.db, NOW, { METRICS_DIGEST: "0" })).toBe(false);
+    // A run claimed the day and died before sending: fresh, the claim holds; 15 minutes on, it's taken over.
+    await t.db.query(`insert into metrics_digests (day, via) values ($1, 'pending')`, [DAY]);
+    expect(await digestPending(t.db, NOW)).toBe(true);
+    expect(await sendMetricsDigest(t.db, env, up, NOW)).toMatchObject({ reason: "already_sent" });
+    await t.db.query(`update metrics_digests set sent_at = now() - interval '20 minutes' where day = $1`, [DAY]);
+    expect(await sendMetricsDigest(t.db, env, up, NOW)).toEqual({ sent: "slack", day: DAY });
+    expect(await digestPending(t.db, NOW)).toBe(false);
+    expect((await t.db.query(`select via from metrics_digests where day = $1`, [DAY])).rows[0]).toEqual({ via: "slack" });
+  });
+
+  it("says which results need someone to look", () => {
+    expect(digestFailed({ sent: null, day: DAY, reason: "capped" })).toBe(true);
+    expect(digestFailed({ sent: null, day: DAY, reason: "failed" })).toBe(true);
+    expect(digestFailed({ sent: null, day: DAY, reason: "no_recipients" })).toBe(false);
+    expect(digestFailed({ sent: null, day: DAY, reason: "no_email" })).toBe(false);
+    expect(digestFailed({ sent: null, day: DAY, reason: "already_sent" })).toBe(false);
+    expect(digestFailed({ sent: null, day: DAY, reason: "off" })).toBe(false);
+    expect(digestFailed({ sent: "email", day: DAY })).toBe(false);
+  });
+
+  it("isn't stopped by the everyday email cap: it has the alerts' reserve", () => {
+    const full = { everyday: 75, alerts: 0, account: 0 };
+    expect(emailRoom("daily_digest", full, {})).toBe(false);
+    expect(emailRoom("metrics_digest", full, {})).toBe(true);
   });
 });
