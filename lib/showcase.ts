@@ -26,6 +26,7 @@ import { crossesTaboo } from "./adult/acts";
 import { detectBot } from "./bots";
 import { ratingOf, type ContentRating } from "./content-rating";
 import type { Db } from "./db";
+import type { ThumbSize } from "./showcase-thumbs";
 import { authFromRequest } from "./http";
 import { madeInSql } from "./made-in";
 import { ART_STYLES, artStyleSql } from "./art-style";
@@ -428,7 +429,7 @@ const FROM = `from showcase_posts p
  * redirect costs a round trip a clip, most of the wait between reels (2026-11-02: 0.1–0.6 s, uncached at the CDN).
  * `size`: a sized copy (lib/showcase-thumbs.ts).
  */
-export function mediaHref(p: Pick<Post, "id" | "source" | "rating">, size?: "tile" | "screen", env?: Record<string, string | undefined>): string {
+export function mediaHref(p: Pick<Post, "id" | "source" | "rating">, size?: ThumbSize, env?: Record<string, string | undefined>): string {
   const q = new URLSearchParams();
   if (size) q.set("size", size);
   const elsewhere = p.source === "after_dark" ? afterDarkElsewhere(env) : null;
