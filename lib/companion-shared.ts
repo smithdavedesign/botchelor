@@ -172,7 +172,7 @@ export const COMPANION_EXTRAS = {
    * Aura's voice for their side, a few model calls), so 10 for a token sells near 7¢, about 3.5×, like the voice notes.
    * COMPANION_LIVE_INCLUDED and COMPANION_LIVE_BUNDLE override the two numbers (extraTerms below).
    */
-  minute: { included: 20, bundle: 10, tokens: 1, one: "call minute", many: "call minutes" },
+  minute: { included: 40, bundle: 10, tokens: 1, one: "call minute", many: "call minutes" },
   /**
    * A picture of the moment (lib/companion-picture.ts, 2026-11-28): one PG picture drawn in the PG Studio's safe mode
    * from their portrait and checked before it's kept, about 3¢ (Venice's edit, `studio.pg.usd`, and its PG check). 8 for
