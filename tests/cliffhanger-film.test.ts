@@ -292,10 +292,10 @@ describe("the film is never required", () => {
   const daily = readFileSync("scripts/clips/daily-episode.mjs", "utf8");
 
   it("cuts the date without its film when the film can't be used, and checks both cuts for the ending", () => {
-    expect(cliff).toContain("const edl = cliffhangerEdl(e, { n: day, film: false });");
+    expect(cliff).toContain("const edl = cliffhangerEdl(e, { n: day, film: false, text, base });");
     expect(cliff).toContain("if (hasFilm && !spoilerHits(cutText(filmed, [e]), e).length) {");
     expect(cliff).toContain("cutting it without");
-    expect(cliff).toContain("return cutCliffhanger(edl, e, { base, posts, out, day, log });");
+    expect(cliff).toContain("return cutCliffhanger(edl, e, { base, posts, out, day, text, log });");
     expect(cliff).toContain('if (clipAt >= 0 && !clip) throw new Error("the filmed confessional couldn\'t be fetched");');
   });
 

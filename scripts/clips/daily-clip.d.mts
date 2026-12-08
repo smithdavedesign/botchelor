@@ -6,10 +6,12 @@ export type FeedEpisode = {
   ending?: string;
   best_line?: string | null;
   transcript?: unknown[];
-  characters?: { name: string }[];
+  characters?: { id?: string; name: string }[];
 };
+/** What a date with the season's lead adds to its score. */
+export const LEAD_SCORE: number;
 /** `prefer`: the episodes the day's story is about (the producer's beat, GET /api/story). `skip`: never these (fetchSkip). */
-export function pickClip<T extends FeedEpisode>(episodes: T[], opts?: { clipped?: Set<string>; prefer?: Set<string>; skip?: Set<string> }): T | null;
+export function pickClip<T extends FeedEpisode>(episodes: T[], opts?: { clipped?: Set<string>; prefer?: Set<string>; skip?: Set<string>; lead?: string | null }): T | null;
 /** The dates among `ids` with one of our own test characters in them, from GET /api/admin/home-clip; empty when it can't ask. */
 export function fetchSkip(base: string, key: string | null, ids: string[], send?: typeof fetch): Promise<Set<string>>;
 /** The show's story by episode id (the logline each aired date played under); empty when there is none. */
