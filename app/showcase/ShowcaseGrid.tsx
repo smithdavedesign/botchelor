@@ -7,6 +7,7 @@ import MadeWith from "./MadeWith";
 import AdminSide from "./AdminSide";
 import { playClip, soleSound, setSound, useSound } from "./sound";
 import Link from "next/link";
+import { useT } from "@/app/I18nProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Post } from "@/lib/showcase";
 import { actLabel, placeLabel, SHOW_HANDLE } from "@/lib/showcase-labels";
@@ -54,6 +55,7 @@ export default function ShowcaseGrid({
   credits?: Record<string, string>;
   place?: ShowcasePlace;
 }) {
+  const t = useT();
   const paths = showcasePaths(place);
   const [open, setOpen] = useState<number | null>(null);
   const [shown, setShown] = useState<Set<string>>(new Set());
@@ -212,6 +214,14 @@ export default function ShowcaseGrid({
                   </>
                 )}
               </p>
+              {/* Original art nobody has made theirs yet (lib/showcase-art.ts): it can be their new character's face. */}
+              {p.art && place === "show" && (
+                <p>
+                  <Link href={`/create?art=${encodeURIComponent(p.media_id)}`} className="button small">
+                    {t("Make them yours")}
+                  </Link>
+                </p>
+              )}
               {p.caption && <p>{p.caption}</p>}
               <p>
                 <LikeButton key={p.id} postId={p.id} likes={p.likes} liked={p.liked} />

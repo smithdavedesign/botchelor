@@ -410,6 +410,11 @@ function Slide({
           {/* Original art (lib/showcase-art.ts): nobody to date or meet, only more of it. */}
           {p.art ? (
             <p className={styles.ctas}>
+              {!ad && (
+                <Link href={`/create?art=${encodeURIComponent(p.media_id)}`} className={styles.cta} onClick={cta("create")}>
+                  {t("Make them yours")}
+                </Link>
+              )}
               <Link href={`/showcase?whose=art`} className={styles.ctaGhost} onClick={cta("see_all")}>
                 {t("More original art")}
               </Link>

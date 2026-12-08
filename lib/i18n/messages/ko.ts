@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Make them yours": "내 캐릭터로 만들기",
+    "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 그들의 얼굴이 됩니다. 이름과 이야기를 주면 당신의 캐릭터가 됩니다.",
     "with the Companion Plan": "Companion Plan으로",
     "Pictures of {name} come with the Companion Plan.": "{name}의 사진은 Companion Plan에 포함돼요.",
     "Voice notes from {name} come with the Companion Plan.": "{name}의 음성 메시지는 Companion Plan에 포함돼요.",

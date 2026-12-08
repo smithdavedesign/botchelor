@@ -13,13 +13,17 @@
  *    don't bury people's newest posts. A post of one has no character (showcase_posts.character_id null, source 'art'):
  *    the feed shows its title where a name would be and nothing that leads to a profile, a date or a Studio.
  *  - **Down:** a strike takes a waiting one out, or a posted one off the showcase (as a moderator's removal).
+ *  - **Made theirs** (David, 2026-12-08: "Make them yours"): someone opens /create?art=<id> from a posted picture and
+ *    the character they save gets it as their approved PG portrait (claimArt), once: the first save wins, a later one
+ *    gets a portrait drawn as usual. The post then shows that character, with their profile and a date.
  */
 import sharp from "sharp";
 import { checkMedia } from "./adult/moderation";
+import { recordAsset, reviewAsset } from "./assets";
 import { looksLikeImage, PORTRAIT_MAX_BYTES } from "./catalog-import";
 import type { Db } from "./db";
 import { franchiseHits, franchiseRefusal } from "./franchises";
-import { keepBytes } from "./object-store";
+import { keepBytes, readBytes } from "./object-store";
 import { checkPgPictureText } from "./safety";
 import { clearSharedCache } from "./shared-cache";
 import { ensureShowCreator, shapeOf } from "./showcase-originals";
@@ -149,4 +153,53 @@ export async function listArt(db: Db, limit = 600): Promise<{ rows: ArtRow[]; co
 /** A waiting or refused picture's bytes, for the admin page only (a posted one is served by the showcase's own route). */
 export async function artBytes(db: Db, id: string): Promise<{ mime: string; data: Buffer | Uint8Array | null; object_key: string | null } | null> {
   return (await db.query<{ mime: string; data: Buffer | Uint8Array | null; object_key: string | null }>(`select mime, data, object_key from original_art where id = $1`, [id])).rows[0] ?? null;
+}
+
+/** The model a claimed picture's portrait is recorded with: the GPU catalog's, like the imported characters'. */
+export const ART_PORTRAIT_MODEL = "runpod-catalog";
+
+/** A posted picture that's still free to make theirs, for the builder (/create?art=): its title and post. Null otherwise. */
+export async function claimableArt(db: Db, id: string): Promise<{ id: string; title: string; post_id: string } | null> {
+  return (
+    (await db.query<{ id: string; title: string; post_id: string }>(
+      `select a.id, a.title, a.post_id from original_art a join showcase_posts p on p.id = a.post_id
+        where a.id = $1 and a.status = 'posted' and a.claimed_character is null and p.status = 'live' and not p.held`,
+      [id],
+    )).rows[0] ?? null
+  );
+}
+
+/**
+ * Makes a posted picture this new character's portrait (approved, PG), if it's still free: claimed first, so two saves
+ * at once never both get it. Its post then shows the character. `taken`: someone got there first (or it's gone).
+ */
+export async function claimArt(db: Db, artId: string, characterId: string): Promise<"claimed" | "taken"> {
+  const row = (
+    await db.query<{ post_id: string | null; title: string; mime: string; data: Buffer | Uint8Array | null; object_key: string | null }>(
+      `update original_art a set claimed_character = $2, claimed_at = now()
+        where a.id = $1 and a.status = 'posted' and a.claimed_character is null
+          and exists (select 1 from showcase_posts p where p.id = a.post_id and p.status = 'live' and not p.held)
+        returning a.post_id, a.title, a.mime, a.data, a.object_key`,
+      [artId, characterId],
+    )
+  ).rows[0];
+  if (!row) return "taken";
+  const bytes = await readBytes(row);
+  if (!bytes) {
+    await db.query(`update original_art set claimed_character = null, claimed_at = null where id = $1`, [artId]);
+    return "taken";
+  }
+  const assetId = await recordAsset(db, {
+    character_id: characterId,
+    kind: "portrait",
+    source_type: "generated",
+    source_model: ART_PORTRAIT_MODEL,
+    prompt: `Original art "${row.title}", made theirs from the showcase`,
+    url: `data:${row.mime};base64,${Buffer.from(bytes).toString("base64")}`,
+    content_rating: "pg",
+  });
+  await reviewAsset(db, assetId, "approved", "Original art that passed the show's PG check, made theirs from the showcase");
+  if (row.post_id) await db.query(`update showcase_posts set character_id = $2 where id = $1`, [row.post_id, characterId]);
+  clearSharedCache();
+  return "claimed";
 }
