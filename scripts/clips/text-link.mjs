@@ -15,29 +15,40 @@ export function textSlug(id) {
 const firstName = (name) => String(name ?? "").trim().split(/\s+/)[0] ?? "";
 
 /**
- * The season's lead from GET /api/story ({lead: {id, name, textable, path}}), or null: no lead this month, an older
- * deploy, or no answer. Best effort.
+ * The month's show from GET /api/story `show` (lib/clip-text.ts clipShow), whatever its format: who to feature
+ * ({id, name, textable}[]: a lead season's lead, any other format's house cast) and an open audience vote
+ * ({question, path, closes_at}) or null. Falls back to `lead` on an older deploy. Never throws: no answer is
+ * {featured: [], vote: null}, and the clip is cut as it always was.
  */
-export async function fetchLead(base, headers = { "user-agent": "botchelor-clip/1.0" }) {
+export async function fetchShow(base, headers = { "user-agent": "botchelor-clip/1.0" }) {
+  const none = { featured: [], vote: null };
   try {
     const res = await fetch(`${base}/api/story`, { headers, signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) return null;
-    const lead = (await res.json())?.lead;
-    return lead?.id && lead?.name ? { id: String(lead.id), name: String(lead.name), textable: lead.textable === true } : null;
+    if (!res.ok) return none;
+    const body = await res.json();
+    const raw = Array.isArray(body?.show?.featured) ? body.show.featured : body?.lead ? [body.lead] : [];
+    const featured = raw.filter((c) => c?.id && c?.name).map((c) => ({ id: String(c.id), name: String(c.name), textable: c.textable === true }));
+    const v = body?.show?.vote;
+    const vote = v?.question && v?.path ? { question: String(v.question), path: String(v.path), closes_at: v.closes_at ? String(v.closes_at) : null } : null;
+    return { featured, vote };
   } catch (err) {
-    console.error(`text link: couldn't read the season's lead (${String(err?.message ?? err).slice(0, 120)})`);
-    return null;
+    console.error(`text link: couldn't read the month's show (${String(err?.message ?? err).slice(0, 120)})`);
+    return none;
   }
 }
 
 /**
- * Who the clip of date `e` tells you to text (pure): the season's lead when they're in it and textable, else a house
- * character in it, else null. `lead`: fetchLead's answer.
+ * Who the clip of date `e` tells you to text (pure): a featured character (the lead on a lead season) when they're in it
+ * and textable, else a house character in it, else null. `lead`: one featured character or fetchShow's answer.
  */
 export function textTarget(e, lead = null) {
+  // `lead` is one featured character ({id, name, textable}) or the show's list (fetchShow's {featured}): the first featured one in
+  // the date who can be texted wins; one who can't is never offered, even as a house character.
+  const featured = Array.isArray(lead?.featured) ? lead.featured : lead ? [lead] : [];
   const cast = (e?.characters ?? []).filter((c) => c?.id && c?.name && !c.private);
-  const isLead = lead?.textable ? cast.find((c) => c.id === lead.id) : null;
-  const pick = isLead ?? cast.find((c) => c.house === true && !(lead && c.id === lead.id && !lead.textable)) ?? null;
+  const closed = new Set(featured.filter((f) => !f.textable).map((f) => f.id));
+  const star = featured.filter((f) => f.textable).map((f) => cast.find((c) => c.id === f.id)).find(Boolean);
+  const pick = star ?? cast.find((c) => c.house === true && !closed.has(c.id)) ?? null;
   return pick ? { id: pick.id, name: pick.name, first: firstName(pick.name), slug: textSlug(pick.id) } : null;
 }
 
@@ -56,3 +67,12 @@ export function textLine(target, base = "https://botchelor.com", s = "tiktok") {
 export function textCardUrl(target, base = "https://botchelor.com") {
   return `Text ${target.first}: ${textUrl(target, base)}`;
 }
+
+/** The caption's vote line (pure): "Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok". Null without an open vote. */
+export function voteLine(vote, base = "https://botchelor.com", s = "tiktok") {
+  if (!vote?.question || !vote?.path) return null;
+  const host = new URL(base).host;
+  const [path] = String(vote.path).split("#");
+  return `${vote.question} Vote: ${host}${path}${s ? `?s=${encodeURIComponent(s)}` : ""}`;
+}
+

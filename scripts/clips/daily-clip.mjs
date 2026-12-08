@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchLead } from "./text-link.mjs";
+import { fetchShow } from "./text-link.mjs";
 import { voiceTrack } from "./voice.mjs";
 
 /** Analytics and the portfolio beacon: a recording is ours, not a visit (scripts/e2e-live.mjs blocks the same). */
@@ -42,12 +42,13 @@ const MAX_RECORD_MS = 75_000;
  * (the producer's beat, GET /api/story): one of those outscores any other, so the clip has a story. Never one the feed
  * marks `featurable: false` (the story check found its ending contradicting its lines as written: lib/story-check.ts), and
  * never one in `skip` (a date with one of our own test characters in it: fetchSkip). Returns the episode or null. Pure.
- * `lead` (2026-12-08): the season's lead's id on a month with one (text-link.mjs fetchLead). The lead's dates come
- * first, story or not, and may come from the whole feed rather than its newest NEWEST, so the short is the season's
- * drama and ends on someone you can text (text-link.mjs).
+ * `lead` / `featured` (2026-12-08): who the month's show is about, whatever its format (text-link.mjs fetchShow: a lead
+ * season's lead, any other format's house cast). Their dates come first, story or not, and may come from the whole
+ * feed rather than its newest NEWEST, so the short is the season's drama and ends on someone you can text.
  */
-export function pickClip(episodes, { clipped = new Set(), prefer = new Set(), skip = new Set(), lead = null } = {}) {
-  const withLead = (e) => Boolean(lead) && (e.characters ?? []).some((c) => c?.id === lead);
+export function pickClip(episodes, { clipped = new Set(), prefer = new Set(), skip = new Set(), lead = null, featured = new Set() } = {}) {
+  const stars = new Set([...featured, ...(lead ? [lead] : [])]);
+  const withLead = (e) => stars.size > 0 && (e.characters ?? []).some((c) => stars.has(c?.id));
   const score = (e) => (withLead(e) ? LEAD_SCORE : 0) + (prefer.has(e.id) ? 5 : 0) + (e.ending === "second_date" || e.ending === "disaster" ? 2 : 0) + (e.best_line ? 1 : 0) + Math.min(1, (e.transcript?.length ?? 0) / 24);
   const fresh = episodes
     .map((e, i) => ({ e, i }))
@@ -413,10 +414,11 @@ async function main() {
     const feed = (await (await fetch(`${base}/api/episodes`, { headers })).json()).episodes ?? [];
     // Never a date with one of our own test characters in it (the owner's daily test character opened the home page,
     // 2026-11-30): the show says which of the newest are.
-    // The season's lead (December 2026: Teo): their dates first, so the short is the season's drama (text-link.mjs).
-    const lead = await fetchLead(base, headers);
+    // Who the month's show is about (December 2026: Teo, the lead): their dates first, so the short is the season's
+    // drama (text-link.mjs fetchShow, any format).
+    const show = await fetchShow(base, headers);
     const skip = await fetchSkip(base, adminKey(), feed.map((e) => e.id).filter(Boolean).slice(0, 50));
-    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()), skip, lead: lead?.id ?? null });
+    episode = pickClip(feed, { clipped: new Set(Object.keys(done)), prefer: new Set(story.keys()), skip, featured: new Set(show.featured.map((c) => c.id)) });
   }
   if (!episode) {
     console.log("No new aired date with enough lines among the newest: no clip today.");

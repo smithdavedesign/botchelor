@@ -256,12 +256,12 @@ async function seasonSuitors(db: Db, seasonId: string): Promise<SuitorCard[]> {
   }>(
     `select s.character_id as id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house as house,
             s.withdrawn_at is not null as withdrawn, b.badge, h.held_on as went_home_on,
-            case when h.eliminated_by_vote = s.character_id then 'vote' when h.eliminated_by_lead = s.character_id then 'lead' end as went_home_by
+            case when h.eliminated_by_vote = s.character_id and coalesce(h.total, 0) > 0 then 'vote' when s.character_id in (h.eliminated_by_vote, h.eliminated_by_lead) then 'lead' end as went_home_by
        from season_casts s
        join characters c on c.id = s.character_id
        left join suitor_badges b on b.season_id = s.season_id and b.character_id = s.character_id and b.badge <> 'peoples_rose'
        left join lateral (
-         select h.held_on, h.eliminated_by_vote, h.eliminated_by_lead from ceremonies h
+         select h.held_on, h.eliminated_by_vote, h.eliminated_by_lead, h.total from ceremonies h
           where h.season_id = s.season_id and h.held_at is not null and s.character_id in (h.eliminated_by_vote, h.eliminated_by_lead)
           order by h.held_on limit 1) h on true
       where s.season_id = $1 and s.source = 'suitor' and c.visibility = 'public' and c.owner_id is distinct from $2

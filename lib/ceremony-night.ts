@@ -44,8 +44,19 @@ export function exitInterview(o: { lead: string; by: "vote" | "lead"; week: Exit
   else if (w.best?.ending === "second_date") out.push(`We had a second date${at(w.best.venue)}. I really thought that meant something.`);
   else if (w.worst?.ending === "disaster") out.push(`That date${at(w.worst.venue)} was a disaster. I'd take it back if I could.`);
   else out.push(`${o.lead} and I kept ending up as friends. I should have seen it coming.`);
-  out.push(o.by === "vote" ? "The audience sent me home. I hope they were watching closely." : `${o.lead} made the call. For the record, I'd have kept me.`);
+  out.push(o.by === "vote" ? AUDIENCE_EXIT : `${o.lead} made the call. For the record, I'd have kept me.`);
   return out;
+}
+
+const AUDIENCE_EXIT = "The audience sent me home. I hope they were watching closely.";
+
+/**
+ * A held ceremony's exits as they should read (pure): with no votes cast, nobody was sent home by the audience, so an
+ * exit stored as "vote" before 2026-12-08 (week 1 of December: Sable's) reads as the lead's call. Votes cast: as stored.
+ */
+export function emptyVoteExits(exits: readonly ExitInterview[], total: number, lead: string): ExitInterview[] {
+  if (total > 0) return [...exits];
+  return exits.map((e) => (e.by === "vote" ? { ...e, by: "lead", lines: e.lines.map((l) => (l === AUDIENCE_EXIT ? `${lead} made the call. For the record, I'd have kept me.` : l)) } : e));
 }
 
 /** A held ceremony, as the reveal needs it (CeremonyBoard.last plus who kept a rose). */
@@ -57,6 +68,8 @@ export type RevealInput = {
   /** Who kept a rose this week (the finale: the final rose). */
   kept: NightFace[];
   voted_out: NightFace | null;
+  /** Nobody voted: the voted_out suitor went home by the lead's dates too, so the night never says the audience did. */
+  no_vote?: boolean;
   lead_out: NightFace | null;
   final_rose: NightFace | null;
   /** The finale's runners-up. */
@@ -103,7 +116,7 @@ export function revealSteps(c: RevealInput): RevealStep[] {
     steps.push({ kind: "goes_to", face: c.final_rose, line: take(lineWith(c.lines, `final rose goes to ${short(c.final_rose)}`, used) ?? lineWith(c.lines, short(c.final_rose), used)) });
     for (const r of c.runners_up) steps.push({ kind: "home", face: r, line: null });
   } else {
-    if (c.voted_out) steps.push({ kind: "vote", face: c.voted_out, line: take(lineWith(c.lines, short(c.voted_out), used)) });
+    if (c.voted_out) steps.push({ kind: c.no_vote ? "home" : "vote", face: c.voted_out, line: take(lineWith(c.lines, short(c.voted_out), used)) });
     const roses = roseOrder(c.kept, c.held_on);
     // The last rose is between the last of the kept and whoever the lead sends home; with no lead pick, every rose is plain.
     const last = c.lead_out && roses.length ? roses[roses.length - 1] : null;

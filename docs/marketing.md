@@ -118,6 +118,13 @@ you can text right away:
   character by id, lands on their page, where Text is the first action. Private characters never resolve; a name nobody
   has goes to the cast. A short address, because TikTok and Reels captions aren't links: people type what's on screen.
 - Nothing about a season's ending is said: the card and the caption name only who to text.
+- **Any format** (2026-12-08, Dave: "scalable with a different type of show"): `GET /api/story` `show`
+  (`lib/clip-text.ts` `clipShow`) says who the month is about (a lead season's lead; any other format's house cast),
+  whether each can be texted, and any audience vote open now. The clips read only that (`fetchShow`), so a new format
+  changes what the site answers, not the Mac's scripts. A new format with its own audience vote adds it to `ClipVote`.
+- **The vote**: while a vote is open (the lead season's "Who goes home Sunday?", Thursday to the ceremony) the caption
+  carries `Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok`, and the full cut closes on it (tonight's
+  situation vote still comes first).
 
 ## Adding a channel
 
