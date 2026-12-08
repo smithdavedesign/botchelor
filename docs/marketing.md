@@ -122,8 +122,8 @@ you can text right away:
   (`lib/clip-text.ts` `clipShow`) says who the month is about (a lead season's lead; any other format's house cast),
   whether each can be texted, and any audience vote open now. The clips read only that (`fetchShow`), so a new format
   changes what the site answers, not the Mac's scripts. A new format with its own audience vote adds it to `ClipVote`.
-- **The vote**: while a vote is open (the lead season's "Who goes home Sunday?", Thursday to the ceremony) the caption
-  carries `Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok`, and the full cut closes on it (tonight's
+- **The vote**: while a vote is open (the lead season's save, "Who should Teo keep Sunday?", Thursday to the ceremony) the caption
+  carries `Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok`, and the full cut closes on it (tonight's
   situation vote still comes first).
 
 ## Adding a channel

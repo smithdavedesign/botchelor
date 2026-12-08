@@ -127,18 +127,20 @@ describe("exit interviews (lib/ceremony-night.ts exitInterview)", () => {
 
   it("is written when the ceremony is held, and the card's reveal reads it with who kept a rose", async () => {
     const run = await weekOne();
-    expect(run).toMatchObject({ held: true, went_home: ["suitor-2", "suitor-4"] });
+    expect(run).toMatchObject({ held: true, went_home: ["suitor-5", "suitor-4"] });
     const board = (await ceremonyBoard(t.db, null, DEC(7)))!;
     expect(board.staged).toBe(true);
     expect(board.season_path).toMatch(/^\/seasons\//);
-    expect(board.last!.kept.map((f) => f.id)).toEqual(["suitor-1", "suitor-3", "suitor-5"]);
-    expect(board.last!.voted_out?.id).toBe("suitor-2");
+    expect(board.last!.kept.map((f) => f.id)).toEqual(["suitor-1", "suitor-2", "suitor-3"]);
+    // Since the save (2026-12-08) both exits are the lead's: the second sits in the vote's old column.
+    expect(board.last!.voted_out?.id).toBe("suitor-5");
+    expect(board.last!.saved?.id).toBe("suitor-2");
     expect(board.last!.lead_out?.id).toBe("suitor-4");
     const dex = board.last!.exits.find((e) => e.id === "suitor-4")!;
     expect(dex.by).toBe("lead");
     expect(dex.lines[0]).toBe("Well. That's a plot twist I didn't order.");
     expect(dex.lines[1]).toContain("disaster");
-    expect(board.last!.exits.find((e) => e.id === "suitor-2")!.by).toBe("vote");
+    expect(board.last!.exits.find((e) => e.id === "suitor-5")!.by).toBe("lead");
   });
 
   it("EXIT_INTERVIEWS=0 writes none", async () => {
@@ -173,7 +175,7 @@ describe("the bombshell (lib/bombshell.ts)", () => {
 
     // Thursday: Sunday's ballot opens first, then the bombshell walks in, off that ballot.
     const ballot = await ensureCeremonyVote(t.db, BOTCHELOR, new Date(Date.UTC(2026, 11, 10, 0, 30)));
-    expect(ballot!.choices.map((c) => c.id)).toEqual(["suitor-1", "suitor-3", "suitor-5"]);
+    expect(ballot!.choices.map((c) => c.id)).toEqual(["suitor-1", "suitor-2", "suitor-3"]);
     expect(await runDueBombshell(t.db, new Date(Date.UTC(2026, 11, 10, 0, 30)))).toBeNull(); // not yet
     expect(await runDueBombshell(t.db, new Date(Date.UTC(2026, 11, 10, 1, 5)))).toEqual({ joined: "aud-2" });
     expect(await runDueBombshell(t.db, DEC(11))).toBeNull(); // once
@@ -181,14 +183,15 @@ describe("the bombshell (lib/bombshell.ts)", () => {
     expect((await t.db.query(`select title from notifications where user_id = 'owner-aud-2'`)).rows[0].title).toContain("Hana is The Botchelor's bombshell");
     expect((await bombshellBoard(t.db, null, DEC(11)))!).toMatchObject({ state: "joined", joined: { id: "aud-2" } });
 
-    // Week two: Hana never dated the lead, and is still safe; one of the other three goes.
+    // Week two: Hana never dated the lead, and is still safe; with four in, two of the other three go (suitor-1's
+    // second date is the date rose). No two-on-one: three were in on Wednesday morning, before Hana walked in.
     await dated("w2-1", LEAD, "suitor-1", 11, "second_date");
     await dated("w2-3", LEAD, "suitor-3", 11, "disaster");
-    await dated("w2-5", LEAD, "suitor-5", 12, "friends");
+    await dated("w2-2", LEAD, "suitor-2", 12, "friends");
     const week2 = await runCeremony(t.db, BOTCHELOR, "2026-12-13", DEC(13, 23));
     expect(week2).toMatchObject({ held: true, week: 2 });
     expect(week2.held && week2.went_home).not.toContain("aud-2");
-    expect(week2.held && week2.went_home).toHaveLength(1);
+    expect(week2.held && [...week2.went_home].sort()).toEqual(["suitor-2", "suitor-3"]);
     const lines = (await t.db.query<{ lines: string[] }>(`select lines from ceremonies where held_on = '2026-12-13'`)).rows[0].lines;
     expect(lines.join(" ")).toContain("Hana, the bombshell, was safe this week");
   });
@@ -225,7 +228,8 @@ describe("the fantasy league (lib/fantasy.ts)", () => {
     expect(await draftFantasy(t.db, "fan-2", ["suitor-1", "suitor-3", "suitor-5"], DEC(2))).toMatchObject({ ok: true });
     expect(await draftFantasy(t.db, "fan-3", ["suitor-1", "suitor-3", "suitor-5"], DEC(3, 1))).toMatchObject({ ok: false, error: "draft_closed" });
 
-    // Week one sends Bea (suitor-2) and Dex (suitor-4) home: fan-1 keeps one rose, fan-2 three.
+    // Week one: suitor-1's date rose, the audience saves Bea (suitor-2), and Elin (suitor-5) and Dex (suitor-4) go home:
+    // fan-1 keeps two roses, fan-2 two.
     await dated("d1", LEAD, "suitor-1", 2, "second_date");
     await dated("d2", LEAD, "suitor-2", 3, "friends");
     await dated("d3", LEAD, "suitor-3", 3, "friends");
@@ -235,8 +239,8 @@ describe("the fantasy league (lib/fantasy.ts)", () => {
     await voteCeremony(t.db, "fan-9", "suitor-2", DEC(4));
     await runDueCeremony(t.db, DEC(6, 23));
     const b1 = (await fantasyBoard(t.db, "fan-1", DEC(7)))!;
-    expect(b1).toMatchObject({ open: false, players: 2, mine: { points: 1, rank: 2 } });
-    expect((await fantasyBoard(t.db, "fan-2", DEC(7)))!.mine).toMatchObject({ points: 3, rank: 1 });
+    expect(b1).toMatchObject({ open: false, players: 2, mine: { points: 2 } });
+    expect((await fantasyBoard(t.db, "fan-2", DEC(7)))!.mine).toMatchObject({ points: 2 });
     expect(b1.suitors.find((s) => s.id === "suitor-1")).toMatchObject({ points: 1, drafted: 2 });
   });
 
@@ -273,7 +277,7 @@ describe("Previously on and the tea (lib/season-story.ts)", () => {
       [SEASON],
     );
     const prev = (await seasonPreviously(t.db, SEASON, DEC(9)))!;
-    expect(prev[0]).toBe("At the first rose ceremony, Bea and Dex went home. 3 suitors are still in.");
+    expect(prev[0]).toBe("At the first rose ceremony, Elin and Dex went home. 3 suitors are still in.");
     expect(prev[1]).toContain("Ansel and Cato want the same rose");
     const tea = await teaBoard(t.db, SEASON, DEC(9));
     expect(tea).toHaveLength(1);

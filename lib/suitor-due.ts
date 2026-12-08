@@ -1,4 +1,6 @@
 import type { Db } from "./db";
+import { twoOnOne, twoOnOneDay } from "./date-cards";
+import { seasonFormatNow } from "./season-format-store";
 import { housePrizes, leadAndSuitors, suitorInTurn } from "./season-cast";
 import { seasonIdOf, seasonWindow } from "./season-window";
 
@@ -39,6 +41,12 @@ export async function suitorDue(db: Db, now: Date, offset = 0): Promise<[string,
   // The week's challenge prize: on its day the winner's date comes first, as it always has.
   const day = now.toISOString().slice(0, 10);
   if (offset === 0 && housePrizes(now).some((p) => p.kind === "lead_date" && p.day === day && p.winner === turn[1])) return turn;
+  // The two-on-one (lib/date-cards.ts): on its Wednesday the day's first two deals (and their retries) are its pair.
+  if (offset < 4) {
+    const def = await seasonFormatNow(db, now);
+    const two = def.lead && twoOnOneDay(def, now) === day ? await twoOnOne(db, def, now) : null;
+    if (two) return [cast.lead, two.pair[Math.floor(offset / 2)]];
+  }
   const since = await weekStart(db, now);
   const { rows } = await db.query<{ partner: string; n: number; today: boolean }>(
     `select case when e.character_a = $1 then e.character_b else e.character_a end as partner, count(*)::int as n,

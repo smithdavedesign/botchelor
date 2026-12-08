@@ -150,17 +150,17 @@ describe("the 18+ gate", () => {
 describe("any format: the show's featured cast and an open vote", () => {
   it("pushes an open vote in the caption, and closes the full cut on it ahead of the text card", async () => {
     const { voteLine } = await import("../scripts/clips/text-link.mjs");
-    const vote = { question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: null };
-    expect(voteLine(vote)).toBe("Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok");
+    const vote = { question: "Who should Teo keep Sunday?", path: "/watch#rose-ceremony", closes_at: null };
+    expect(voteLine(vote)).toBe("Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok");
     expect(voteLine(null)).toBeNull();
     const e = date("d3", [teo, ines], { transcript: lines(12), best_line: "Line number 5, said out loud." });
     const show = { featured: [{ id: "house-teo", name: "Teo Brandt", textable: true }], vote };
     const text = textTarget(e, show)!;
     expect(text.slug).toBe("teo");
     const edl = autoEdl(e as never, { text, vote });
-    expect(edl.segments.at(-1)).toMatchObject({ kicker: "Vote now", title: "Who goes home Sunday?", url: "botchelor.com/watch" });
+    expect(edl.segments.at(-1)).toMatchObject({ kicker: "Vote now", title: "Who should Teo keep Sunday?", url: "botchelor.com/watch" });
     const caption = dailyCaption(e as never, edl, { text, vote });
-    expect(caption).toContain("Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok");
+    expect(caption).toContain("Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok");
     expect(caption).toContain("botchelor.com/text/teo");
     const cliff = cliffhangerEdl(e as never, { n: 1, text });
     expect(cliffCaption(e as never, cliff, { text, vote })).toContain("Vote: botchelor.com/watch");
@@ -210,6 +210,6 @@ describe("a ceremony nobody voted in", () => {
     const face = (id: string) => ({ id, name: id, hue: null, portrait: null, house: false });
     const steps = revealSteps({ held_on: "2026-12-06", week: 1, finale: false, lines: ["Sunday night."], kept: [face("nell")], voted_out: face("sable"), no_vote: true, lead_out: face("juniper"), final_rose: null, runners_up: [], exits: [] });
     expect(steps.some((x) => x.kind === "vote")).toBe(false);
-    expect(steps.filter((x) => x.kind === "home").map((x) => (x as { face: { id: string } }).face.id)).toEqual(["sable", "juniper"]);
+    expect(steps.filter((x) => x.kind === "home").map((x) => (x as { face: { id: string } }).face.id)).toEqual(["juniper", "sable"]);
   });
 });

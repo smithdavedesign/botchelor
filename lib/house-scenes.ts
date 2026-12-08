@@ -56,6 +56,7 @@ import { dateLabel, REPORT_HIDE_THRESHOLD, REPORT_REASONS, type Ending } from ".
 import { checkSheetText, checkShowText } from "./safety";
 import { leadAndSuitors, showCastIds } from "./season-cast";
 import { socialHook } from "./social/hook";
+import { soft } from "./soft";
 import { seasonIdOf } from "./season-window";
 import { airedClaim, ATTRACTION_LABELS, CLAIM_MAX, hear, stateFor, tensions, TRUST_LABELS, type Tension } from "./story-state";
 import { venueName, venuePhrase } from "./venues";
@@ -102,7 +103,11 @@ export const HOUSE_PLACES = [
   { id: "sofa", label: "the big sofa", at: "on the big sofa", when: "with the show still on in the background" },
   { id: "pool", label: "the edge of the pool", at: "at the edge of the pool", when: "feet in the water" },
   { id: "laundry", label: "the laundry room", at: "in the laundry room", when: "folding other people's towels" },
+  // Never dealt (DEALT_PLACES): a lead season's ceremony Sunday stages the day's scene here (cocktailParty, 2026-12-08).
+  { id: "cocktail", label: "the cocktail party", at: "at the cocktail party", when: "before the roses, glasses in hand" },
 ] as const;
+/** The places a day's scene is dealt from: every room but the cocktail party, which only a ceremony Sunday stages. */
+export const DEALT_PLACES = HOUSE_PLACES.filter((p) => p.id !== "cocktail");
 export type HousePlaceId = (typeof HOUSE_PLACES)[number]["id"];
 export const housePlace = (id: string | null | undefined) => HOUSE_PLACES.find((p) => p.id === id) ?? HOUSE_PLACES[0];
 
@@ -287,7 +292,7 @@ export function pickRoom(
 export async function sceneFacts(
   db: Db,
   now: Date,
-  opts: { since?: Date; skip?: readonly string[]; beat?: Pick<Tension, "kind" | "a" | "b" | "about"> | null } = {},
+  opts: { since?: Date; skip?: readonly string[]; beat?: Pick<Tension, "kind" | "a" | "b" | "about"> | null; place?: HousePlaceId } = {},
 ): Promise<SceneFacts | null> {
   const day = now.toISOString().slice(0, 10);
   const castIds = showCastIds(now);
@@ -342,7 +347,7 @@ export async function sceneFacts(
   return {
     id: sceneIdOf(day),
     day,
-    place: HOUSE_PLACES[seedFrom("house-scene", day, "place") % HOUSE_PLACES.length].id,
+    place: opts.place ?? DEALT_PLACES[seedFrom("house-scene", day, "place") % DEALT_PLACES.length].id,
     speakers: room.speakers,
     dates: room.dates,
     notes,
@@ -913,10 +918,14 @@ export async function ensureHouseScene(
   };
   // Where the scene before this one stopped looking, and what the last few already told.
   const before = (await db.query<{ created_at: string | Date; told: SceneTold[] }>(`select created_at, told from house_scenes where kind = 'gossip' and id <> $1 and source <> 'pending' order by day desc limit 3`, [id])).rows;
+  // A lead season's ceremony Sunday: the day's scene is the cocktail party before the roses, and the two suitors in
+  // the most danger this week are seated first (lib/cocktail-party.ts). The scene's rules are every day's.
+  const party = await import("./cocktail-party").then((m) => m.cocktailParty(db, now)).catch(soft("house: the cocktail party", null));
   const facts = await sceneFacts(db, now, {
     since: before[0] ? new Date(before[0].created_at) : undefined,
     skip: before.flatMap((r) => (r.told ?? []).map((t) => t.episode_id)),
-    beat: await beatFor(db, day, env),
+    beat: party?.beat ?? (await beatFor(db, day, env)),
+    ...(party ? { place: "cocktail" as const } : {}),
   });
   if (!facts) return quiet(showCastIds(now).length < 2 ? "no_cast" : "quiet");
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { shortName } from "@/lib/names";
 import Avatar from "@/app/Avatar";
 import { useT } from "@/app/I18nProvider";
+import { textPath } from "@/lib/clip-text-path";
 import { requestJson } from "@/app/request";
 import { useWeeklyWordsAt } from "@/app/weekly-time";
 import { useAction } from "@/app/useAction";
@@ -108,8 +109,9 @@ export default function BotchelorCard({
       {board.vote ? (
         <>
           <p className="muted small">
-            <strong>Who goes home?</strong> Your vote sends one suitor home on {closeWords}; {board.lead.name}&apos;s own dates send
-            another. {voted ? tallyLine(board.vote.total, { insider }) : "Vote to see how it's going."}
+            <strong>{t("Who should {name} keep?", { name: board.lead.name })}</strong>{" "}
+            {t("Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.", { when: closeWords, name: board.lead.name })}{" "}
+            {voted ? tallyLine(board.vote.total, { insider }) : "Vote to see how it's going."}
           </p>
           <p className="botchelor-ballot">
             {board.vote.choices.map((c) => (
@@ -129,7 +131,41 @@ export default function BotchelorCard({
             ? `The final rose ${countdown(board.next.runs_at, now)}: ${board.lead.name} picks between the last ${inPlay === 1 ? "one" : inPlay}, by how the season's dates went.`
             : inPlay <= 2
               ? `Two remain. The final rose comes on the season's last Sunday.`
-              : `The next rose ceremony ${countdown(board.next.runs_at, now)} (${nextWords}). The vote opens on Thursday; ${board.lead.name}'s dates decide the other rose.`}
+              : `${t("The next rose ceremony {when} ({day}).", { when: countdown(board.next.runs_at, now), day: nextWords })} ${t("The save vote opens on Thursday; {name}'s dates hand out the roses.", { name: board.lead.name })}`}
+        </p>
+      ) : null}
+      {/* The night before the roses is when the lead is worth a text (the Companion, 2026-12-08). */}
+      {board.lead.textable && (board.vote || board.next) ? (
+        <p className="small">
+          <Link href={textPath(board.lead.id)} className="button-ghost small" data-track="ceremony-text-lead">
+            {t("Text {name} before the ceremony →", { name: shortName(board.lead.name) })}
+          </Link>
+        </p>
+      ) : null}
+      {/* This week's date cards (lib/date-cards.ts): who has had their one-on-one with the lead since the last ceremony. */}
+      {board.date_cards.length ? (
+        <div className="botchelor-line small" data-date-cards>
+          <strong>{t("This week's date cards")}</strong>{" "}
+          {board.date_cards.map((c, i) => (
+            <span key={c.face.id}>
+              {i ? ", " : ""}
+              <Link href={`/characters/${c.face.id}`}>{shortName(c.face.name)}</Link> {c.dated ? "✓" : <span className="muted">{t("(waiting)")}</span>}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {/* The two-on-one (lib/date-cards.ts): two suitors, one date, one rose; the other goes home Sunday. */}
+      {board.two_on_one ? (
+        <p className="botchelor-line small" data-two-on-one>
+          <span aria-hidden="true">💔</span>{" "}
+          {board.two_on_one.kept && board.two_on_one.sent
+            ? t("The two-on-one: {kept} left with the rose. {sent} goes home Sunday.", { kept: board.two_on_one.kept.name, sent: board.two_on_one.sent.name })
+            : t("The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.", {
+                when: board.two_on_one.day === new Date(now).toISOString().slice(0, 10) ? t("today") : t("on Wednesday"),
+                a: board.two_on_one.pair[0].name,
+                b: board.two_on_one.pair[1].name,
+                lead: board.lead.name,
+              })}
         </p>
       ) : null}
       {/* The bombshell (lib/bombshell.ts): mid-season the audience votes one audition into the house. */}

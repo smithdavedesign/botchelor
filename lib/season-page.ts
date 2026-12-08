@@ -256,12 +256,12 @@ async function seasonSuitors(db: Db, seasonId: string): Promise<SuitorCard[]> {
   }>(
     `select s.character_id as id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house as house,
             s.withdrawn_at is not null as withdrawn, b.badge, h.held_on as went_home_on,
-            case when h.eliminated_by_vote = s.character_id and coalesce(h.total, 0) > 0 then 'vote' when s.character_id in (h.eliminated_by_vote, h.eliminated_by_lead) then 'lead' end as went_home_by
+            case when h.eliminated_by_vote = s.character_id and coalesce(h.total, 0) > 0 and h.vote_mode is null then 'vote' when s.character_id in (h.eliminated_by_vote, h.eliminated_by_lead) then 'lead' end as went_home_by
        from season_casts s
        join characters c on c.id = s.character_id
        left join suitor_badges b on b.season_id = s.season_id and b.character_id = s.character_id and b.badge <> 'peoples_rose'
        left join lateral (
-         select h.held_on, h.eliminated_by_vote, h.eliminated_by_lead, h.total from ceremonies h
+         select h.held_on, h.eliminated_by_vote, h.eliminated_by_lead, h.total, h.vote_mode from ceremonies h
           where h.season_id = s.season_id and h.held_at is not null and s.character_id in (h.eliminated_by_vote, h.eliminated_by_lead)
           order by h.held_on limit 1) h on true
       where s.season_id = $1 and s.source = 'suitor' and c.visibility = 'public' and c.owner_id is distinct from $2
@@ -328,14 +328,14 @@ export function seasonSchedule(
   if (finale && today <= finale) {
     out.push({ key: "dates", when: { words: "Every day" }, what: `${who} dates the suitors in turn, so each one gets a date before Sunday.` });
     if (weekly) {
-      out.push({ key: "vote", when: { iso: ceremonyVoteOpensAt(weekly).toISOString(), style: "weekly" }, what: "The vote on who goes home opens: one vote each, and you can change it until the ceremony." });
+      out.push({ key: "vote", when: { iso: ceremonyVoteOpensAt(weekly).toISOString(), style: "weekly" }, what: "The save vote opens: pick the suitor you want kept, one vote each, changeable until the ceremony." });
     }
     const premiereSunday = sundays.find((d) => d >= today) ?? null;
     if (premiereSunday && sundayPremiereOn(env)) {
       out.push({ key: "premiere", when: { iso: premiereAt(premiereSunday, env).toISOString(), style: "weekly" }, what: `The Sunday premiere: ${whose} last date before the roses, live for everyone at once.` });
     }
     if (weekly) {
-      out.push({ key: "ceremony", when: { iso: ceremonyRunsAt(weekly, env).toISOString(), style: "weekly" }, what: `The rose ceremony: one suitor goes home by your vote and one by how ${whose} dates went, until two are left.` });
+      out.push({ key: "ceremony", when: { iso: ceremonyRunsAt(weekly, env).toISOString(), style: "weekly" }, what: `The rose ceremony: ${whose} roses decide who stays. A second date earns a rose on the night, your vote saves one more, and the weakest week goes home, until two are left.` });
     }
   }
   if (finale) {

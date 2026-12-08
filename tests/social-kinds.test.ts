@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STAGES } from "@/lib/relationship-stages";
 import { DATE_VENUES } from "@/lib/venues";
-import { HOUSE_PLACES } from "@/lib/house-scenes";
+import { DEALT_PLACES } from "@/lib/house-scenes";
 import { canDeclare, isDerivedOnly, isTieKind, kindDef, kindsOnLayer, layerOfDated, otherEnd, TIE_KIND_IDS, TIE_KINDS, tieKey, valenceOfDated } from "@/lib/social/kinds";
 import { mergeEvidence, tieChanges, tieIdOf } from "@/lib/social/ties";
 import { checkPerson } from "@/lib/social/people";
@@ -207,9 +207,11 @@ describe("the seeded world", () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys[0]).toBe(WORLD_CITY.key);
     expect(keys).toContain(HOUSE_PLACE.key);
-    for (const room of HOUSE_PLACES) expect(keys).toContain(`house:${room.id}`);
+    // The cocktail party is an event on the terrace, not a room (lib/social/world.ts).
+    expect(keys).not.toContain("house:cocktail");
+    for (const room of DEALT_PLACES) expect(keys).toContain(`house:${room.id}`);
     for (const v of DATE_VENUES) expect(keys).toContain(`venue:${v.id}`);
-    expect(places).toHaveLength(1 + NEIGHBOURHOODS.length + 1 + HOUSE_PLACES.length + DATE_VENUES.length);
+    expect(places).toHaveLength(1 + NEIGHBOURHOODS.length + 1 + DEALT_PLACES.length + DATE_VENUES.length);
     // Every parent is a place of the world that comes before it.
     for (const [i, p] of places.entries()) {
       if (!p.parentKey) continue;
