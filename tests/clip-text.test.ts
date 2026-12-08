@@ -137,3 +137,12 @@ describe("who the clip says to text", () => {
     expect(voting.segments.at(-1)).toMatchObject({ url: "botchelor.com/vote" });
   });
 });
+
+describe("the 18+ gate", () => {
+  it("lets a clip's viewer through the short address", async () => {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("@/proxy");
+    const res = proxy(new NextRequest("https://botchelor.com/text/teo", { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }));
+    expect(new URL((await res).headers.get("location") ?? "https://x/").pathname).not.toBe("/gate");
+  });
+});
