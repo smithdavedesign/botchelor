@@ -90,6 +90,11 @@ export type SeasonFormatDef = {
   venues: readonly VenueId[] | null;
   twists: readonly TwistWeek[];
   recoupling: RecouplingRule;
+  /**
+   * Who everyone in play gets a date with before each of the format's nights (lib/show-week.ts): "the_lead" on a lead
+   * format, "anyone" else on the cast on one that judges couples every week. Left out: the dates fall as they're dealt.
+   */
+  mustDate?: "the_lead" | "anyone";
   /** Set on a lead format only (The Botchelor); every other format leaves it out and runs exactly as before. */
   lead?: LeadRule;
 };
@@ -202,6 +207,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
       },
     ],
     recoupling: { nights: "weekly", finalVote: "newcomer" },
+    mustDate: "anyone",
   },
   {
     // Reality-survival, with a bot twist: out in the wild, plans collapse, the cast takes dares, and every week ends with
@@ -220,6 +226,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
       { week: 4, label: "The last campfire", tease: "The last campfire: confessions on every date, and the final recoupling closes the season.", format: null, producer: "a_quiet_confession", pairing: null },
     ],
     recoupling: { nights: "weekly", finalVote: "couple_in_trouble" },
+    mustDate: "anyone",
   },
   {
     // Blind-dating, with a bot twist: they meet as voices first (speed rounds and dark rooms), the faces come later.
@@ -271,6 +278,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
       { week: 4, label: "Closure", tease: "Closure: confessions on every date, and the final recoupling closes the season.", format: null, producer: "a_quiet_confession", pairing: null },
     ],
     recoupling: { nights: "weekly", finalVote: "couple_in_trouble" },
+    mustDate: "anyone",
   },
   {
     // The show's own premise, finally run as a season (David, 2026-11-14: "the product original"): one lead from the
@@ -294,6 +302,7 @@ export const SEASON_FORMATS: readonly SeasonFormatDef[] = [
       { week: 4, label: "The final rose", tease: "The final two: quiet confessions on every table before the last Sunday's rose.", format: null, producer: "a_quiet_confession", pairing: null },
     ],
     recoupling: { nights: "none", finalVote: "couple_in_trouble" },
+    mustDate: "the_lead",
     lead: { places: 8, suitorsMin: 4, suitors: "opposite", ceremony: "weekly", auditionVerb: "Apply to be a suitor", auditionNoun: "suitor" },
   },
 ] as const;

@@ -62,6 +62,19 @@ export default async function PricingPage() {
   // ten points put the plan's button a screen and a half below its price on a phone).
   const planList: ReactNode[] = [
     <li key="replies">{t("No daily limit on companion replies (fair use: {n} a month)", { n: COMPANION_FAIR_USE_PER_MONTH.toLocaleString(HTML_LANG[locale]) })}</li>,
+    // Calls, second and in view (2026-12-08, ChatGPT's review of this page: "20 minutes of live calls a month is fairly
+    // limited"). A call that takes turns runs on replies, so on the plan it has no daily limit either; the minutes are
+    // only the live kind, where you talk over each other, and more are a bought date away. Said in that order, so the
+    // live minutes aren't read as all the calling there is.
+    ...(live
+      ? [
+          <li key="live">
+            {t("Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other", { n: extraTerms("minute").included })}
+            {facePlan && ` ${t("(their face moves as they talk)")}`}{" "}
+            <span className="muted small">{t("Then {n} more live minutes for one bought date.", { n: extraTerms("minute").bundle })}</span>
+          </li>,
+        ]
+      : []),
     // Depth comes with the plan, never by the line (lib/writing-style.ts): Narrated, stories, the longer memory.
     ...(depth
       ? [
@@ -72,15 +85,6 @@ export default async function PricingPage() {
       : []),
     <li key="voice">{t("{n} voice notes a month in their own voices", { n: COMPANION_EXTRAS.voice.included })}</li>,
     <li key="pictures">{t("{n} pictures of the moment a month", { n: COMPANION_EXTRAS.picture.included })}</li>,
-    ...(live
-      ? [
-          <li key="live">
-            {facePlan
-              ? t("{n} live call minutes a month, with their face moving as they talk", { n: extraTerms("minute").included })
-              : t("{n} live call minutes a month", { n: extraTerms("minute").included })}
-          </li>,
-        ]
-      : []),
     <li key="cancel">{t("Cancel any time: it runs to the end of the month you paid for")}</li>,
   ];
   const PLAN_SHOWN = 4;
@@ -257,6 +261,11 @@ export default async function PricingPage() {
           </li>
           <li>
             {fillNodes(t("What the show costs us to run is public: {link}."), { link: <Link href="/costs">{t("What it costs")}</Link> })}
+          </li>
+          <li>
+            {fillNodes(t("Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}."), {
+              link: <Link href="/about#keeps-running">{t("how it keeps running")}</Link>,
+            })}
           </li>
           <li>
             {t("After Dark, the private adults-only side (18+), isn't open yet and is priced separately when it opens. Its own payment processor bills it, never this page:")}{" "}

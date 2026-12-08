@@ -105,3 +105,13 @@ casting's top, each with their bio's first sentence and `show_ready`: the format
 details that would unlock more, from `lib/show-ready.ts`; the producer and casting skills read it). `scripts/clips/season-promo.mjs` renders it on the Mac as the cast
 reveal (`video/src/CastReveal.tsx`, 9:16 and 16:9) into `~/BotchelorClips/season/<slug>/`, with a caption, and with
 `--trailer <episode_id>` makes that date's branded clip closing on the season (give it the pilot once it has aired).
+
+## The week, on any show
+
+`lib/show-week.ts` holds what every format's big night needs, so a new show is config in `lib/season-format.ts`:
+
+- **`mustDate`** promises everyone in play a date before each night: `"the_lead"` (The Botchelor) or `"anyone"` on the cast (the weekly-recoupling formats). The lobby deals whoever has had fewest since the last night, and makes extra rooms (within `FRESH_ROOMS_PER_DAY`) when the night is close and somebody has had none. Left out, dates fall as they're dealt.
+- **Air before the night**: house rooms nobody opened air in the last `AIR_BEFORE_HOURS` hours, so they count.
+- **The vote** the clips push is `clipShow`'s (`lib/clip-text.ts`): the ceremony's, or the recoupling's on any other format.
+
+A new kind of night (not a ceremony or a recoupling) is one more case in `showNight` and `clipShow`.

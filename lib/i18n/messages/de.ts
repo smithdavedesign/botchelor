@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Make them yours": "Mach sie zu deinen",
+    "This picture is their face. Give them a name and a story, and they're yours.": "Dieses Bild ist ihr Gesicht. Gib ihnen einen Namen und eine Geschichte, und sie gehören dir.",
     "with the Companion Plan": "mit dem Companion Plan",
     "Pictures of {name} come with the Companion Plan.": "Bilder von {name} gibt es mit dem Companion Plan.",
     "Voice notes from {name} come with the Companion Plan.": "Sprachnachrichten von {name} gibt es mit dem Companion Plan.",
@@ -1897,8 +1899,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "Ein längeres Gedächtnis: deine Begleiter behalten doppelt so viel von eurem Gespräch",
     "Stories of your dates included": "Geschichten deiner Dates inklusive",
     "{n} voice notes a month in their own voices": "{n} Sprachnachrichten im Monat mit ihren eigenen Stimmen",
-    "{n} live call minutes a month, with their face moving as they talk": "{n} Minuten Live-Anrufe im Monat, mit ihrem Gesicht, das sich beim Sprechen bewegt",
-    "{n} live call minutes a month": "{n} Minuten Live-Anrufe im Monat",
     "Cancel any time: it runs to the end of the month you paid for": "Jederzeit kündbar: läuft bis zum Ende des bezahlten Monats",
     "And {n} more": "Und {n} weitere",
     "Plans and packs": "Pläne und Pakete",
@@ -2708,7 +2708,24 @@ const catalog: Catalog = {
     "Every date": "Alle Dates",
     "Every date.": "Alle Dates.",
     "Only {name}'s dates": "Nur {name}s Dates",
-    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise."
+    "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise.",
+    "How it keeps running": "Wie es am Laufen bleibt",
+    "For anyone thinking of paying": "Für alle, die überlegen zu zahlen",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "Botchelor wird von einer Person und einem Team aus KI-Agenten betrieben. Das hält es am Laufen, und das bleibt deins, falls sich etwas ändert.",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "Kleine Rechnungen, offen gelegt: die Ausgaben jedes Monats, nach Anbieter, stehen auf {costs}.",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "Rund um die Uhr überwacht: ein Monitor prüft die Seite alle paar Minuten und alarmiert uns, wenn etwas kaputtgeht, und seine {status} bleibt online, auch wenn die Seite es nicht ist.",
+    "status page": "Statusseite",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "Gesichert: die Datenbank lässt sich auf jeden Moment der letzten 7 Tage zurücksetzen, mit täglichen und wöchentlichen Snapshots und einer nächtlichen Kopie außerhalb des Datenbank-Hosts.",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "Jede Änderung wird vor dem Release getestet (Typen, rund 5.000 Tests, ein Build und Tests in echten Browsern), und eine schlechte lässt sich zurückrollen.",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "Deine Daten gehören dir: lade sie jederzeit komplett herunter oder lösche sie, auf {account}.",
+    "your account page": "deiner Kontoseite",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "Keine Bindung: der Companion Plan läuft monatlich und nach einer Kündigung bis zum Ende des bezahlten Monats, und Date-Pakete verfallen nie. {pricing}.",
+    "Every price": "Alle Preise",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "Sprachanrufe ohne Tageslimit, wenn ihr abwechselnd sprecht, dazu {n} Minuten Live-Anrufe im Monat, in denen ihr euch ins Wort fallen könnt",
+    "(their face moves as they talk)": "(ihr Gesicht bewegt sich beim Sprechen)",
+    "Then {n} more live minutes for one bought date.": "Danach {n} weitere Live-Minuten für ein gekauftes Date.",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor wird von einer Person und einem Team aus KI-Agenten betrieben. Wie es online bleibt und wie du deine Daten mitnimmst: {link}.",
+    "how it keeps running": "wie es am Laufen bleibt"
   }
 };
 

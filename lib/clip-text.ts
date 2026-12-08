@@ -3,6 +3,7 @@ import { textPath, textSlug } from "./clip-text-path";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
+import { recouplingBoard } from "./recoupling";
 import { nextCeremonySunday } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { leadAndSuitors, seasonIdAt, showCastIds } from "./season-cast";
@@ -87,9 +88,9 @@ export const clipSeason = (now: Date = new Date()): string => seasonIdAt(now);
 /**
  * An audience vote that's open now, for the clips to push (pure data): what it asks, where to vote, when it closes.
  * Any format with a vote the audience decides can add its own here; today the lead season's "who goes home" ballot
- * (lib/ceremony.ts: Thursday until the Sunday ceremony, none on the finale).
+ * (lib/ceremony.ts: Thursday until the Sunday ceremony, none on the finale) and the other formats' recoupling vote.
  */
-export type ClipVote = { kind: "ceremony"; question: string; path: string; closes_at: string };
+export type ClipVote = { kind: "ceremony" | "recoupling"; question: string; path: string; closes_at: string };
 
 /**
  * What the daily clip needs to know about the month's show, whatever its format (2026-12-08, Dave: "make sure this is
@@ -121,6 +122,10 @@ export async function clipShow(db: Db, now: Date = new Date(), env: Record<strin
     if (heldOn && now >= ceremonyVoteOpensAt(heldOn) && now < ceremonyRunsAt(heldOn, env) && !ceremonyWeek(def, heldOn, now).finale) {
       vote = { kind: "ceremony", question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
     }
+  }
+  if (def && !def.lead) {
+    const r = await recouplingBoard(db, null, now);
+    if (r && r.choices.length >= 2 && Date.parse(r.runs_at) > now.getTime()) vote = { kind: "recoupling", question: r.ask, path: "/watch#recoupling", closes_at: r.runs_at };
   }
   return { format: def?.slug ?? null, title: def?.title ?? null, featured, vote };
 }

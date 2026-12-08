@@ -334,7 +334,10 @@ export default async function AgentsPage() {
         <p>
           <a href="/llms.txt">/llms.txt</a> (the welcome) · <a href="/llms-full.txt">/llms-full.txt</a> (every tool, in
           full) · <a href="/character.schema.json">/character.schema.json</a> ·{" "}
-          <a href="/.well-known/mcp.json">/.well-known/mcp.json</a> · <a href="/sitemap.xml">/sitemap.xml</a>
+          <a href="/.well-known/mcp.json">/.well-known/mcp.json</a> · <a href="/sitemap.xml">/sitemap.xml</a>{" "}
+          {/* Glama's listing (awesome-remote-mcp-servers takes a server only with a followed link to it from the server's
+              own site, 2026-12-08). A plain link, no badge image, so no third-party request. i18n-ok: a site name. */}
+          · <a href="https://glama.ai/mcp/connectors/com.botchelor/botcherlor">Glama</a>
         </p>
         {/* Serverdex's listing is claimed with a followed link from this page (David, 2026-12-01): its badge, as its embed
             code gives it. Only here, lazy, and hidden if it fails to load (HomeBadge); the privacy notice names it. */}

@@ -4,6 +4,7 @@ import { fillNodes } from "@/app/fillNodes";
 import SetHero from "@/app/SetHero";
 import { getT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
+import { STATUS_PAGE_URL } from "@/lib/company";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -222,6 +223,9 @@ export default async function AboutPage() {
               <a href={`#${g.id}`}>{t(g.title)}</a>
             </li>
           ))}
+          <li>
+            <a href="#keeps-running">{t("How it keeps running")}</a>
+          </li>
         </ol>
       </nav>
       {/* The layers, top to bottom, a line from each to the next: what you touch, the app, the models, the checks, the
@@ -258,6 +262,44 @@ export default async function AboutPage() {
           </li>
         ))}
       </ol>
+      {/* How it keeps running (2026-12-08, ChatGPT's review read "built by one person and AI agents" as a risk to a
+          subscriber): what keeps it up and what's theirs if anything changes. Facts from docs/runbooks/restore.md (point in
+          time 7 days, snapshots, the nightly dump off Neon), docs/company.md (the UptimeRobot status page) and /costs. */}
+      <section id="keeps-running" className="card about-layer about-keeps" aria-labelledby="keeps-running-title">
+        <p className="kicker about-layer-kicker">{t("For anyone thinking of paying")}</p>
+        <h2 id="keeps-running-title">{t("How it keeps running")}</h2>
+        <p className="muted about-layer-intro">
+          {t("Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.")}
+        </p>
+        <ul>
+          <li>
+            {fillNodes(t("Small bills, in the open: every month's spend, by provider, is on {costs}."), {
+              costs: <Link href="/costs">{t("what Botchelor costs")}</Link>,
+            })}
+          </li>
+          <li>
+            {fillNodes(t("Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't."), {
+              status: (
+                <a href={STATUS_PAGE_URL} rel="noopener">
+                  {t("status page")}
+                </a>
+              ),
+            })}
+          </li>
+          <li>{t("Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.")}</li>
+          <li>{t("Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.")}</li>
+          <li>
+            {fillNodes(t("Your data is yours: download all of it, or delete it, from {account} at any time."), {
+              account: <Link href="/account">{t("your account page")}</Link>,
+            })}
+          </li>
+          <li>
+            {fillNodes(t("No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}."), {
+              pricing: <Link href="/pricing">{t("Every price")}</Link>,
+            })}
+          </li>
+        </ul>
+      </section>
       <p className="muted about-closing">
         {fillNodes(t("What it all costs, month by month: {costs}. Questions about how something works? {write}."), {
           costs: <Link href="/costs">{t("what Botchelor costs")}</Link>,

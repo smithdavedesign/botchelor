@@ -43,7 +43,7 @@ import type { EngineTrace, Outcome } from "./engine";
 import { ensureHotTakes } from "./hot-takes";
 import { recordSlips } from "./cast-secrets";
 import { DEFAULT_FORMAT, formatContextOf, type FormatId } from "./formats";
-import { twistOf } from "./season-format";
+import { twistOf, type SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { seasonIdOf, seasonWindow } from "./season-window";
 import { getProfileName } from "./people";
@@ -1106,6 +1106,11 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
 
 /* ---------------------------------- reactions, votes, chat ---------------------------------- */
 
+/** Who the season's format owes a date (lib/show-week.ts weekOwed), best effort. Imported here: it reads modules that read this one. */
+async function owedBy(db: Db, now: Date, def?: SeasonFormatDef) {
+  return import("./show-week").then(async (m) => m.weekOwed(db, def ?? (await seasonFormatNow(db, now)), now)).catch(soft("the week's owed dates", null));
+}
+
 /** Open rooms the hourly job may add in one UTC day (each is one date on the model: about 5¢ on the paid default). */
 export const FRESH_ROOMS_PER_DAY = 6;
 
@@ -1147,7 +1152,9 @@ export async function refreshLobby(
         limit 1`,
       [REPORT_HIDE_THRESHOLD, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null, seasonIdOf(now)],
     );
-    if (fresh.rows.length) return { created: null, reason: "fresh_room_ready" };
+    // A room nobody has opened usually holds the next one back, but not with the show's night close and people still
+    // owed a date before it (lib/show-week.ts): theirs are made anyway, within the day's limit.
+    if (fresh.rows.length && !(await owedBy(db, now))?.pressing) return { created: null, reason: "fresh_room_ready" };
     if (today.rows.length >= (opts.maxPerDay ?? FRESH_ROOMS_PER_DAY)) return { created: null, reason: "daily_limit" };
   } else if (today.rows.length) {
     return { created: null, reason: "already_today" };
@@ -1239,6 +1246,14 @@ export async function lobbyDeal(
     if (date) return { a: date.a, b: date.b, thumbs: { ...thumbs, roleplay: date.roleplay } };
   }
   if (cast.length < 2) return null;
+  // The show's night is close and somebody on the cast has had no date (lib/show-week.ts): this one is theirs, with
+  // another who's owed one when there is.
+  const week = def ? await owedBy(db, now, def) : null;
+  if (week?.pressing) {
+    const a = week.owed[(n % 2) % week.owed.length];
+    const b = week.order.find((id) => id !== a && cast.includes(id));
+    if (cast.includes(a) && b) return { a, b, thumbs };
+  }
   const fresh =
     twist?.pairing === "newcomer"
       ? (await db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 and source in ('new', 'fan')`, [seasonIdOf(now)])).rows

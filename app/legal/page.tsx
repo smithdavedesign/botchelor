@@ -25,8 +25,9 @@ export default function LegalPage() {
         {" "}
         Also as separate pages: <Link href="/terms">terms</Link> and <Link href="/privacy">privacy</Link>.
       </LastChanged>
-      <TermsInShort />
+      {/* Privacy first here (2026-12-08): it's what a cautious buyer opens /legal for (ChatGPT's review sent them here). */}
       <PrivacyInShort />
+      <TermsInShort />
       <OnThisPageGrouped
         groups={[
           { title: "Terms and purchases", headings: TERMS_HEADINGS },
