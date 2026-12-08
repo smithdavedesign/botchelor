@@ -31,6 +31,7 @@ import { claimPaidDate } from "./limits";
 import { getDirectorModel, getModel, paidDefaultOn } from "./model";
 import { marqueeNarrationOn } from "./marquee-narration-switch";
 import { soft } from "./soft";
+import { suitorDue } from "./suitor-due";
 import { narrateForSave, showNarrator, type NarrationRecord } from "./narrate-date";
 import { generateDate } from "./pipeline";
 import { claimNightPlan, datePlanAtNightOn, lobbyPlanOn, planIfFits } from "./night-plans";
@@ -42,7 +43,7 @@ import type { EngineTrace, Outcome } from "./engine";
 import { ensureHotTakes } from "./hot-takes";
 import { recordSlips } from "./cast-secrets";
 import { DEFAULT_FORMAT, formatContextOf, type FormatId } from "./formats";
-import { twistOf } from "./season-format";
+import { twistOf, type SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { seasonIdOf, seasonWindow } from "./season-window";
 import { getProfileName } from "./people";
@@ -729,12 +730,17 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
         and not (w.kind = 'template' and w.starts_at is null and w.created_at < $6::timestamptz)
         -- A Botchelor season (lib/ceremony.ts): the house's rooms are the lead's dates, and no other pair's.
         and ($7::text is null or w.kind <> 'template' or $7::text in (e.character_a, e.character_b))
+        -- Nor a date with a suitor already sent home that nobody has started (2026-12-08: Teo × Juniper was still on
+        -- offer after she left at the first ceremony): their week is over.
+        and not (w.kind = 'template' and w.starts_at is null and exists (
+          select 1 from season_casts sc where sc.season_id = $8 and sc.source = 'suitor' and sc.withdrawn_at is not null
+            and sc.character_id in (e.character_a, e.character_b)))
       -- A premiere still to come or playing (the Sunday premiere, lib/sunday-premiere.ts, or a creator's) first, so the
       -- always-on rooms never push it off the list.
       order by (w.kind = 'premiere' and w.starts_at is not null and w.starts_at > $4::timestamptz - ($5::int * interval '1 second')) desc,
                (w.kind = 'template') desc, w.created_at desc
       limit $3`,
-    [WATCH_PRESENCE_WINDOW_SECONDS, REPORT_HIDE_THRESHOLD, limit, now.toISOString(), LAST_AT, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null],
+    [WATCH_PRESENCE_WINDOW_SECONDS, REPORT_HIDE_THRESHOLD, limit, now.toISOString(), LAST_AT, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null, seasonIdOf(now)],
   );
   return rows.map((r) => {
     // A premiere whose start is still ahead is coming up, not playing: it starts for everyone at once.
@@ -1100,6 +1106,11 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
 
 /* ---------------------------------- reactions, votes, chat ---------------------------------- */
 
+/** Who the season's format owes a date (lib/show-week.ts weekOwed), best effort. Imported here: it reads modules that read this one. */
+async function owedBy(db: Db, now: Date, def?: SeasonFormatDef) {
+  return import("./show-week").then(async (m) => m.weekOwed(db, def ?? (await seasonFormatNow(db, now)), now)).catch(soft("the week's owed dates", null));
+}
+
 /** Open rooms the hourly job may add in one UTC day (each is one date on the model: about 5¢ on the paid default). */
 export const FRESH_ROOMS_PER_DAY = 6;
 
@@ -1135,10 +1146,15 @@ export async function refreshLobby(
           and (select count(*) from reports r where r.episode_id = e.id) < $1
           and w.created_at >= $2::timestamptz
           and ($3::text is null or $3::text in (e.character_a, e.character_b))
+          -- A room with a suitor already sent home isn't offered (listLobby), so it doesn't count as ready either.
+          and not exists (select 1 from season_casts sc where sc.season_id = $4 and sc.source = 'suitor' and sc.withdrawn_at is not null
+            and sc.character_id in (e.character_a, e.character_b))
         limit 1`,
-      [REPORT_HIDE_THRESHOLD, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null],
+      [REPORT_HIDE_THRESHOLD, seasonWindow(now).start.toISOString(), leadAndSuitors(now)?.lead ?? null, seasonIdOf(now)],
     );
-    if (fresh.rows.length) return { created: null, reason: "fresh_room_ready" };
+    // A room nobody has opened usually holds the next one back, but not with the show's night close and people still
+    // owed a date before it (lib/show-week.ts): theirs are made anyway, within the day's limit.
+    if (fresh.rows.length && !(await owedBy(db, now))?.pressing) return { created: null, reason: "fresh_room_ready" };
     if (today.rows.length >= (opts.maxPerDay ?? FRESH_ROOMS_PER_DAY)) return { created: null, reason: "daily_limit" };
   } else if (today.rows.length) {
     return { created: null, reason: "already_today" };
@@ -1211,7 +1227,9 @@ export async function lobbyDeal(
     ...(avoid.length ? { avoidVenues: avoid } : {}),
   };
   // A Botchelor season (lib/ceremony.ts): the lead with the suitor whose turn it is, a later room the next suitor.
-  const courting = def?.lead ? suitorInTurn(now, n) : null;
+  // The suitor with the fewest dates with the lead this week (lib/suitor-due.ts), so every suitor dates the lead before
+  // Sunday; the rotation (suitorInTurn) breaks ties, and its prize day stands.
+  const courting = def?.lead ? await suitorDue(db, now, n).catch(soft("lobby: the suitor due", null)) ?? suitorInTurn(now, n) : null;
   if (courting) return { a: courting[0], b: courting[1], thumbs };
   // A Botchelor season whose lead and suitors aren't loaded yet (the season's first read), or with no suitor left: no
   // house date at all. Dealing from the classic cast here put two suitors on a date with each other (2026-12-01).
@@ -1228,6 +1246,14 @@ export async function lobbyDeal(
     if (date) return { a: date.a, b: date.b, thumbs: { ...thumbs, roleplay: date.roleplay } };
   }
   if (cast.length < 2) return null;
+  // The show's night is close and somebody on the cast has had no date (lib/show-week.ts): this one is theirs, with
+  // another who's owed one when there is.
+  const week = def ? await owedBy(db, now, def) : null;
+  if (week?.pressing) {
+    const a = week.owed[(n % 2) % week.owed.length];
+    const b = week.order.find((id) => id !== a && cast.includes(id));
+    if (cast.includes(a) && b) return { a, b, thumbs };
+  }
   const fresh =
     twist?.pairing === "newcomer"
       ? (await db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 and source in ('new', 'fan')`, [seasonIdOf(now)])).rows

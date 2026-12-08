@@ -217,6 +217,6 @@ describe("the report card beat (2026-11-20)", () => {
   it("asks for the card when it builds the day's episode", () => {
     const src = readFileSync("scripts/clips/daily-episode.mjs", "utf8");
     expect(src).toContain("const [story, report] = await Promise.all([fetchDayStory(base), fetchReport(base, e.id)]);");
-    expect(src).toContain("const edl = autoEdl(e, { story, n: day, report, text, base });");
+    expect(src).toContain("const edl = autoEdl(e, { story, n: day, report, text, base, vote });");
   });
 });

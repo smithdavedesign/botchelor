@@ -1,7 +1,11 @@
 import type { Db } from "./db";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
-import { leadAndSuitors, seasonIdAt } from "./season-cast";
+import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
+import { recouplingBoard } from "./recoupling";
+import { nextCeremonySunday } from "./season-format";
+import { seasonFormatNow } from "./season-format-store";
+import { leadAndSuitors, seasonIdAt, showCastIds } from "./season-cast";
 
 /*
  * "Text them yourself" from the show's short videos (2026-12-08, Dave: use the show as bait for the Companion). A clip
@@ -85,3 +89,49 @@ export async function clipLead(db: Db, now: Date = new Date(), env: Record<strin
 }
 
 export const clipSeason = (now: Date = new Date()): string => seasonIdAt(now);
+
+/**
+ * An audience vote that's open now, for the clips to push (pure data): what it asks, where to vote, when it closes.
+ * Any format with a vote the audience decides can add its own here; today the lead season's "who goes home" ballot
+ * (lib/ceremony.ts: Thursday until the Sunday ceremony, none on the finale) and the other formats' recoupling vote.
+ */
+export type ClipVote = { kind: "ceremony" | "recoupling"; question: string; path: string; closes_at: string };
+
+/**
+ * What the daily clip needs to know about the month's show, whatever its format (2026-12-08, Dave: "make sure this is
+ * scalable with a different type of show"): the format, who to feature (a lead season's lead; any other format's house
+ * cast, the characters the show is about), each with whether a stranger can text them, and an open audience vote.
+ * The clip prefers dates with a featured character, ends on "Text <them>", and pushes the vote while it's open.
+ */
+export type ClipShow = { format: string | null; title: string | null; featured: ClipLead[]; vote: ClipVote | null };
+
+export async function clipShow(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<ClipShow> {
+  const def = await seasonFormatNow(db, now);
+  const lead = leadAndSuitors(now)?.lead ?? null;
+  const ids = lead ? [lead] : showCastIds(now);
+  const { rows } = ids.length
+    ? await db.query<{ id: string; name: string; eligible: boolean }>(
+        `select c.id, c.name, ${companionEligibleSql("c", "$2", "$3")} as eligible from characters c where c.id = any($1::text[]) and c.visibility = 'public'`,
+        [ids, "", DELETED_OWNER],
+      )
+    : { rows: [] as { id: string; name: string; eligible: boolean }[] };
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const open = companionOpen(env);
+  const featured = ids.flatMap((id) => {
+    const r = byId.get(id);
+    return r ? [{ id: r.id, name: r.name, textable: open && r.eligible === true, path: textPath(r.id) }] : [];
+  });
+  let vote: ClipVote | null = null;
+  if (def?.lead) {
+    const heldOn = nextCeremonySunday(def, now);
+    if (heldOn && now >= ceremonyVoteOpensAt(heldOn) && now < ceremonyRunsAt(heldOn, env) && !ceremonyWeek(def, heldOn, now).finale) {
+      vote = { kind: "ceremony", question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
+    }
+  }
+  if (def && !def.lead) {
+    const r = await recouplingBoard(db, null, now);
+    if (r && r.choices.length >= 2 && Date.parse(r.runs_at) > now.getTime()) vote = { kind: "recoupling", question: r.ask, path: "/watch#recoupling", closes_at: r.runs_at };
+  }
+  return { format: def?.slug ?? null, title: def?.title ?? null, featured, vote };
+}
+

@@ -40,7 +40,7 @@ import { shotsJsonSql, shotUrl } from "./show-shots-sql";
 import { winnerOf } from "./situations";
 import { venuePhrase } from "./venues";
 import type { BombshellBoard } from "./bombshell";
-import { ceremonyRevealOn, exitInterview, exitInterviewsOn, roseOrder, type ExitInterview } from "./ceremony-night";
+import { ceremonyRevealOn, emptyVoteExits, exitInterview, exitInterviewsOn, roseOrder, type ExitInterview } from "./ceremony-night";
 import { publicExtras, type CharacterExtras } from "./extras";
 
 /** How many days before a Sunday its vote opens (Thursday). */
@@ -365,7 +365,9 @@ export async function runCeremony(db: Db, def: SeasonFormatDef, heldOn: string, 
   const exits: ExitInterview[] = [];
   const leaving: [string, "vote" | "lead"][] = finale
     ? suitors.filter((s) => s !== finalRose).map((s) => [s, "lead"] as [string, "lead"])
-    : gone.map((s) => [s, s === goneByVote ? "vote" : "lead"] as [string, "vote" | "lead"]);
+    : // "vote" only when people voted: with no votes the dates sent both home, and the limo says so (2026-12-08: week 1's
+      // exit said "The audience sent me home" to an empty ballot).
+      gone.map((s) => [s, s === goneByVote && total > 0 ? "vote" : "lead"] as [string, "vote" | "lead"]);
   if (exitInterviewsOn() && leaving.length) {
     const cards = await db.query<{ id: string; extras: CharacterExtras | null }>(`select id, extras from characters where id = any($1)`, [leaving.map(([id]) => id)]);
     const extrasOf = new Map(cards.rows.map((r) => [r.id, publicExtras(r.extras)]));
@@ -484,6 +486,8 @@ export type CeremonyBoard = {
     /** For the staged reveal (lib/ceremony-night.ts): who kept a rose, who each went home by, the runners-up, the limo. */
     kept: CeremonyFace[];
     voted_out: CeremonyFace | null;
+    /** Nobody voted: the "voted out" suitor went home by the lead's dates too (runCeremony), and the reveal says so. */
+    no_vote: boolean;
     lead_out: CeremonyFace | null;
     runners_up: CeremonyFace[];
     exits: ExitInterview[];
@@ -648,9 +652,10 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
         total: lr.total ?? 0,
         kept: lr.finale ? [] : (lr.remaining ?? []).map(face),
         voted_out: lr.eliminated_by_vote ? face(lr.eliminated_by_vote) : null,
+        no_vote: (lr.total ?? 0) === 0,
         lead_out: lr.eliminated_by_lead ? face(lr.eliminated_by_lead) : null,
         runners_up: lr.finale ? suitorCards.filter((x) => x.state === "runner_up").map(({ state: _s, week: _w, ...f }) => f) : [],
-        exits: Array.isArray(lr.exits) ? lr.exits : [],
+        exits: Array.isArray(lr.exits) ? emptyVoteExits(lr.exits, lr.total ?? 0, shortName(face(lead).name)) : [],
       }
     : null;
   // The week's challenge prize, from the loaded cast (lib/season-cast.ts housePrizes): no read of its own.

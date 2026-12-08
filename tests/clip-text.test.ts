@@ -146,3 +146,70 @@ describe("the 18+ gate", () => {
     expect(new URL((await res).headers.get("location") ?? "https://x/").pathname).not.toBe("/gate");
   });
 });
+
+describe("any format: the show's featured cast and an open vote", () => {
+  it("pushes an open vote in the caption, and closes the full cut on it ahead of the text card", async () => {
+    const { voteLine } = await import("../scripts/clips/text-link.mjs");
+    const vote = { question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: null };
+    expect(voteLine(vote)).toBe("Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok");
+    expect(voteLine(null)).toBeNull();
+    const e = date("d3", [teo, ines], { transcript: lines(12), best_line: "Line number 5, said out loud." });
+    const show = { featured: [{ id: "house-teo", name: "Teo Brandt", textable: true }], vote };
+    const text = textTarget(e, show)!;
+    expect(text.slug).toBe("teo");
+    const edl = autoEdl(e as never, { text, vote });
+    expect(edl.segments.at(-1)).toMatchObject({ kicker: "Vote now", title: "Who goes home Sunday?", url: "botchelor.com/watch" });
+    const caption = dailyCaption(e as never, edl, { text, vote });
+    expect(caption).toContain("Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok");
+    expect(caption).toContain("botchelor.com/text/teo");
+    const cliff = cliffhangerEdl(e as never, { n: 1, text });
+    expect(cliffCaption(e as never, cliff, { text, vote })).toContain("Vote: botchelor.com/watch");
+  });
+
+  it("features any month's house cast and prefers their dates, with no lead", () => {
+    const nell = { id: "house-nell", name: "Nell Abiodun", house: true };
+    const feed = [date("plain", [ines, { id: "u-b", name: "Bo Vale", house: false }], { ending: "disaster" }), date("nell", [nell, ines])];
+    expect(pickClip(feed, { featured: new Set(["house-nell"]) })?.id).toBe("nell");
+    expect(textTarget(feed[1], { featured: [{ id: "house-nell", name: "Nell Abiodun", textable: true }], vote: null })?.slug).toBe("nell");
+    // A featured character who can't be texted is never offered, even as a house character.
+    expect(textTarget(feed[1], { featured: [{ id: "house-nell", name: "Nell Abiodun", textable: false }], vote: null })).toBeNull();
+  });
+
+  it("says who to feature and whether a vote is open, on a lead month and any other", async () => {
+    const { clipShow } = await import("@/lib/clip-text");
+    const other = await clipShow(t.db);
+    expect(other.vote).toBeNull();
+    expect(Array.isArray(other.featured)).toBe(true);
+    setSeasonCastForTests(["house-teo"], null, "house-teo");
+    const lead = await clipShow(t.db, new Date(), { COMPANION_OPEN: "1" });
+    expect(lead.featured).toEqual([{ id: "house-teo", name: expect.stringContaining("Teo"), textable: true, path: "/text/teo" }]);
+  });
+});
+
+describe("the lead's week (lib/suitor-due.ts)", () => {
+  it("deals the suitor with the fewest dates this week, then one not dated today, then the rotation", async () => {
+    const { dueSuitor } = await import("@/lib/suitor-due");
+    const s = ["a", "b", "c", "d"];
+    expect(dueSuitor(s, "a", new Map(), new Set())).toBe("a");
+    expect(dueSuitor(s, "c", new Map(), new Set())).toBe("c");
+    expect(dueSuitor(s, "a", new Map([["a", 1], ["b", 1]]), new Set())).toBe("c");
+    expect(dueSuitor(s, "b", new Map([["a", 1], ["b", 1], ["c", 1], ["d", 1]]), new Set(["b", "c"]))).toBe("d");
+    // Seven suitors, one date a day: after six days the seventh is the one due, not day 6 % 7's.
+    const seven = ["s1", "s2", "s3", "s4", "s5", "s6", "s7"];
+    const week = new Map(seven.slice(0, 6).map((x) => [x, 1]));
+    expect(dueSuitor(seven, "s1", week, new Set())).toBe("s7");
+  });
+});
+
+describe("a ceremony nobody voted in", () => {
+  it("never says the audience sent anyone home", async () => {
+    const { emptyVoteExits, revealSteps } = await import("@/lib/ceremony-night");
+    const exits = [{ id: "sable", by: "vote" as const, lines: ["I never got a date with Teo this week. That's the part that stings.", "The audience sent me home. I hope they were watching closely."] }];
+    expect(emptyVoteExits(exits, 0, "Teo")).toEqual([{ id: "sable", by: "lead", lines: [exits[0].lines[0], "Teo made the call. For the record, I'd have kept me."] }]);
+    expect(emptyVoteExits(exits, 3, "Teo")).toEqual(exits);
+    const face = (id: string) => ({ id, name: id, hue: null, portrait: null, house: false });
+    const steps = revealSteps({ held_on: "2026-12-06", week: 1, finale: false, lines: ["Sunday night."], kept: [face("nell")], voted_out: face("sable"), no_vote: true, lead_out: face("juniper"), final_rose: null, runners_up: [], exits: [] });
+    expect(steps.some((x) => x.kind === "vote")).toBe(false);
+    expect(steps.filter((x) => x.kind === "home").map((x) => (x as { face: { id: string } }).face.id)).toEqual(["sable", "juniper"]);
+  });
+});

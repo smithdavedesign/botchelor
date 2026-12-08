@@ -29,7 +29,7 @@ export default function RecouplingCard({ board, now, insider = false }: { board:
   const vote = (pick: string) => run(() => requestJson("/api/recoupling", { pick }));
   const upcoming = Date.parse(board.runs_at) > now && board.choices.length > 0;
   return (
-    <section className="card watch-recoupling" aria-labelledby="recoupling-head" data-track-area="recoupling">
+    <section id="recoupling" className="card watch-recoupling" aria-labelledby="recoupling-head" data-track-area="recoupling">
       <p className="kicker">Season special · one room, every couple</p>
       <h2 id="recoupling-head">💘 The Recoupling {upcoming || Date.parse(board.runs_at) > now ? runsIn(board.runs_at, now) : ""}</h2>
       {board.choices.length > 0 ? (
