@@ -1394,7 +1394,20 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Was {name} dir über sich erzählt hat",
     "Forget": "Vergessen",
     "{name}'s notes on your conversations": "{name}s Notizen zu euren Gesprächen",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Deine Sterne zählen schon. Dein Satz erscheint hier, sobald dein Date mit {name} ausgestrahlt wurde, damit er das Ende nicht verrät."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Deine Sterne zählen schon. Dein Satz erscheint hier, sobald dein Date mit {name} ausgestrahlt wurde, damit er das Ende nicht verrät.",
+    "Who should {name} keep?": "Wen soll {name} behalten?",
+    "Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.": "Deine Stimme rettet {when} einen Kandidaten; {name}s eigene Dates entscheiden, wer nach Hause geht.",
+    "The next rose ceremony {when} ({day}).": "Die nächste Rosenzeremonie {when} ({day}).",
+    "The save vote opens on Thursday; {name}'s dates hand out the roses.": "Die Rettungsabstimmung öffnet am Donnerstag; {name}s Dates verteilen die Rosen.",
+    "Text {name} before the ceremony →": "Schreib {name} vor der Zeremonie →",
+    "This week's date cards": "Die Date-Karten dieser Woche",
+    "(waiting)": "(wartet)",
+    "The two-on-one: {kept} left with the rose. {sent} goes home Sunday.": "Das Zwei-gegen-Eins: {kept} ging mit der Rose. {sent} geht am Sonntag nach Hause.",
+    "The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.": "Das Zwei-gegen-Eins {when}: {a} und {b} daten {lead} direkt nacheinander. Eine geht mit einer Rose, die andere am Sonntag nach Hause.",
+    "today": "heute",
+    "on Wednesday": "am Mittwoch",
+    "{name} is safe tonight.": "{name} ist heute Abend sicher.",
+    "Text {name} on the way home →": "Schreib {name} auf dem Heimweg →"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} Verehrer für {month} stehen fest",

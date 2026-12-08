@@ -1394,7 +1394,20 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "{name}이(가) 자신에 대해 말해 준 것",
     "Forget": "잊기",
     "{name}'s notes on your conversations": "당신과의 대화에 대한 {name}의 메모",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "별점은 바로 반영돼요. 결말이 미리 알려지지 않도록, 한마디는 {name}와(과)의 데이트가 방송된 뒤 여기에 올라와요."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "별점은 바로 반영돼요. 결말이 미리 알려지지 않도록, 한마디는 {name}와(과)의 데이트가 방송된 뒤 여기에 올라와요.",
+    "Who should {name} keep?": "{name}은(는) 누구를 남겨야 할까요?",
+    "Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.": "당신의 투표가 {when} 구혼자 한 명을 구합니다. 누가 떠날지는 {name}의 데이트가 정합니다.",
+    "The next rose ceremony {when} ({day}).": "다음 로즈 세리머니는 {when} ({day}).",
+    "The save vote opens on Thursday; {name}'s dates hand out the roses.": "구제 투표는 목요일에 열립니다. 장미는 {name}의 데이트가 나눠 줍니다.",
+    "Text {name} before the ceremony →": "세리머니 전에 {name}에게 문자하기 →",
+    "This week's date cards": "이번 주 데이트 카드",
+    "(waiting)": "(대기 중)",
+    "The two-on-one: {kept} left with the rose. {sent} goes home Sunday.": "투온원: {kept}이(가) 장미를 받았습니다. {sent}은(는) 일요일에 집으로 갑니다.",
+    "The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.": "투온원 {when}: {a}와(과) {b}가 연달아 {lead}와(과) 데이트합니다. 한 명은 장미를 받고, 다른 한 명은 일요일에 떠납니다.",
+    "today": "오늘",
+    "on Wednesday": "수요일에",
+    "{name} is safe tonight.": "{name}은(는) 오늘 밤 안전합니다.",
+    "Text {name} on the way home →": "집에 가는 {name}에게 문자하기 →"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",

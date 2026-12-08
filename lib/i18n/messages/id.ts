@@ -1394,7 +1394,20 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Hal yang {name} ceritakan tentang dirinya",
     "Forget": "Lupakan",
     "{name}'s notes on your conversations": "Catatan {name} tentang percakapan kalian",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Bintangmu sudah dihitung. Kalimatmu muncul di sini setelah kencanmu dengan {name} tayang, supaya akhirnya tidak bocor.",
+    "Who should {name} keep?": "Siapa yang harus dipertahankan {name}?",
+    "Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.": "Suaramu menyelamatkan satu peserta {when}; kencan {name} sendiri yang menentukan siapa yang pulang.",
+    "The next rose ceremony {when} ({day}).": "Upacara mawar berikutnya {when} ({day}).",
+    "The save vote opens on Thursday; {name}'s dates hand out the roses.": "Voting penyelamatan dibuka hari Kamis; kencan {name} yang membagikan mawar.",
+    "Text {name} before the ceremony →": "Kirim pesan ke {name} sebelum upacara →",
+    "This week's date cards": "Kartu kencan minggu ini",
+    "(waiting)": "(menunggu)",
+    "The two-on-one: {kept} left with the rose. {sent} goes home Sunday.": "Dua-lawan-satu: {kept} pergi membawa mawar. {sent} pulang hari Minggu.",
+    "The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.": "Dua-lawan-satu {when}: {a} dan {b} berkencan dengan {lead} berturut-turut. Satu membawa pulang mawar, yang lain pulang hari Minggu.",
+    "today": "hari ini",
+    "on Wednesday": "hari Rabu",
+    "{name} is safe tonight.": "{name} aman malam ini.",
+    "Text {name} on the way home →": "Kirim pesan ke {name} dalam perjalanan pulang →"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",

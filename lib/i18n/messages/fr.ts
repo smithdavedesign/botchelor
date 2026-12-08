@@ -1394,7 +1394,20 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "Ce que {name} t'a raconté sur soi",
     "Forget": "Oublier",
     "{name}'s notes on your conversations": "Les notes de {name} sur vos conversations",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Vos étoiles comptent déjà. Votre phrase apparaîtra ici une fois votre rendez-vous avec {name} diffusé, pour ne pas dévoiler la fin."
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "Vos étoiles comptent déjà. Votre phrase apparaîtra ici une fois votre rendez-vous avec {name} diffusé, pour ne pas dévoiler la fin.",
+    "Who should {name} keep?": "Qui {name} devrait-il garder ?",
+    "Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.": "Votre vote sauve un prétendant {when} ; les rendez-vous de {name} décident qui rentre chez soi.",
+    "The next rose ceremony {when} ({day}).": "La prochaine cérémonie des roses {when} ({day}).",
+    "The save vote opens on Thursday; {name}'s dates hand out the roses.": "Le vote de sauvetage ouvre jeudi ; les rendez-vous de {name} distribuent les roses.",
+    "Text {name} before the ceremony →": "Écrire à {name} avant la cérémonie →",
+    "This week's date cards": "Les cartes de rendez-vous de la semaine",
+    "(waiting)": "(en attente)",
+    "The two-on-one: {kept} left with the rose. {sent} goes home Sunday.": "Le deux-contre-un : {kept} repart avec la rose. {sent} rentre chez soi dimanche.",
+    "The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.": "Le deux-contre-un {when} : {a} et {b} sortent avec {lead} l'un après l'autre. L'un repart avec une rose, l'autre rentre dimanche.",
+    "today": "aujourd'hui",
+    "on Wednesday": "mercredi",
+    "{name} is safe tonight.": "{name} est en sécurité ce soir.",
+    "Text {name} on the way home →": "Écrire à {name} sur le chemin du retour →"
   },
   "server": {
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",

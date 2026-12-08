@@ -1394,7 +1394,20 @@ const catalog: Catalog = {
     "What {name} has told you about themself": "{name}が自分について話したこと",
     "Forget": "忘れる",
     "{name}'s notes on your conversations": "あなたとの会話についての{name}のメモ",
-    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。"
+    "Your stars count now. Your line goes up here once your date with {name} airs, so it can't give the ending away.": "星の評価はもう反映されています。ひとことは、結末が分からないように、{name}とのデートが放送されてからここに表示されます。",
+    "Who should {name} keep?": "{name}は誰を残すべき？",
+    "Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.": "あなたの投票で{when}に候補者を一人救えます。誰が帰るかは{name}自身のデートで決まります。",
+    "The next rose ceremony {when} ({day}).": "次のローズセレモニーは{when}（{day}）。",
+    "The save vote opens on Thursday; {name}'s dates hand out the roses.": "救済投票は木曜日に始まります。ローズを渡すのは{name}のデートです。",
+    "Text {name} before the ceremony →": "セレモニーの前に{name}にメッセージ →",
+    "This week's date cards": "今週のデートカード",
+    "(waiting)": "（待機中）",
+    "The two-on-one: {kept} left with the rose. {sent} goes home Sunday.": "ツーオンワン：{kept}がローズを手にしました。{sent}は日曜日に帰ります。",
+    "The two-on-one {when}: {a} and {b} date {lead} back to back. One leaves with a rose, the other goes home Sunday.": "ツーオンワン{when}：{a}と{b}が続けて{lead}とデート。一人はローズを手にし、もう一人は日曜日に帰ります。",
+    "today": "今日",
+    "on Wednesday": "水曜日に",
+    "{name} is safe tonight.": "{name}は今夜は安全です。",
+    "Text {name} on the way home →": "帰り道の{name}にメッセージ →"
   },
   "server": {
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
