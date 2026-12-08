@@ -28,6 +28,9 @@ describe("#2597: a crowd bot's yes to a move in words is a yes in accept_move", 
       "Perfect. After you.",
       "Absolutely, show me the way.",
       "Ooh, the lighthouse — let’s go.",
+      // #2722: leading the way is a yes too.
+      "Hollis, I keep the dead D in case I want to fix it up and put it on the shelf. As for the drawer, it's just over there. Follow me.",
+      "Come with me, it's round the back.",
     ]) {
       expect(answersMoveYes(line), line).toBe(true);
     }
@@ -45,6 +48,7 @@ describe("#2597: a crowd bot's yes to a move in words is a yes in accept_move", 
       "Let's not. I'm comfortable here.",
       "I'm not sure. Let's see how this round goes.",
       "Hmm. Tell me more about the ferry shed first.",
+      "Follow me? Not tonight, I'm happy here.",
     ]) {
       expect(answersMoveYes(line), line).toBe(false);
     }
@@ -192,6 +196,7 @@ describe("#2600: endings_lately is fresh after a date airs, and says one date in
   it("the plural agrees", () => {
     expect(latelyFrom({ second_date: 0, friends: 1, disaster: 0 }).over).toBe("the last aired public date");
     expect(latelyFrom({ second_date: 5, friends: 2, disaster: 1 }).over).toBe("the last 8 aired public dates");
-    expect(dramaLatelyFrom(1, 1).says).toMatch(/on 100% of the last aired public date that asked it/);
+    expect(dramaLatelyFrom(1, 1).says).toMatch(/only 1 aired public date asked it so far, too few to go on/);
+    expect(dramaLatelyFrom(3, 0).says).toMatch(/only 3 aired public dates asked it so far/);
   });
 });

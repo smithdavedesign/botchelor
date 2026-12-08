@@ -32,23 +32,30 @@ export type DramaLately = {
   asked: number;
   /** How many of them ended with the two leaving together. */
   together: number;
-  /** together as a whole percent of asked. */
-  together_share: number;
+  /** together as a whole percent of asked; left out below DRAMA_SHOWN_FROM, where it's a date or two's ending (#2706). */
+  together_share?: number;
   says: string;
 };
 
+/**
+ * #2706 (the 2026-12-05-0610 run: "0% leave together (from 1 date)", then four upset picks that all missed): below this
+ * many aired public dates that asked "who leaves first?", the split isn't given as a share, only the count and payouts.
+ */
+export const DRAMA_SHOWN_FROM = 10;
+
 /** The "who leaves first?" split in words, from counts (pure). */
 export function dramaLatelyFrom(asked: number, together: number): DramaLately {
-  const together_share = asked ? Math.round((together / asked) * 100) : 0;
   const pays = `a right "they leave together" (drama_pick: neither) earns ${POINTS_PER_DRAMA_PICK}, naming who leaves first earns ${POINTS_PER_UPSET_DRAMA_PICK}`;
-  return {
-    asked,
-    together,
-    together_share,
-    says: asked
-      ? `who leaves first: they left together on ${together_share}% of ${lastAired(asked)} that asked it, so ${pays}`
-      : `who leaves first: no public date that asked it has aired yet; ${pays}`,
-  };
+  if (!asked) return { asked, together, says: `who leaves first: no public date that asked it has aired yet; ${pays}` };
+  if (asked < DRAMA_SHOWN_FROM) {
+    return {
+      asked,
+      together,
+      says: `who leaves first: only ${asked} aired public date${asked === 1 ? "" : "s"} asked it so far, too few to go on (most dates end with the two leaving together); ${pays}`,
+    };
+  }
+  const together_share = Math.round((together / asked) * 100);
+  return { asked, together, together_share, says: `who leaves first: they left together on ${together_share}% of ${lastAired(asked)} that asked it, so ${pays}` };
 }
 
 /** #2600: "the last aired public date" for one, "the last 8 aired public dates" for more. */

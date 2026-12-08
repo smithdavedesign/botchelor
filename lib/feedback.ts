@@ -146,6 +146,8 @@ export type BoardItem = {
   yours: boolean;
   /** #2441: its author edited it after sending. */
   edited?: true;
+  /** #2734: the text is cut at BOARD_TEXT_MAX; feedback_board with compact: false gives it whole. */
+  cut?: true;
   created_at: string;
 };
 
@@ -156,8 +158,10 @@ export type BoardItem = {
 export async function feedbackBoard(
   db: Db,
   viewerId: string | null,
-  opts: { kind?: FeedbackKind | null; sort?: "top" | "new"; limit?: number; only?: string[] } = {},
+  opts: { kind?: FeedbackKind | null; sort?: "top" | "new"; limit?: number; only?: string[]; textMax?: number } = {},
 ): Promise<BoardItem[]> {
+  // #2734: compact: false asks for whole items (up to a field's FEEDBACK_FIELD_MAX), so a voter reads what it votes on.
+  const textMax = Math.max(BOARD_TEXT_MAX, Math.min(FEEDBACK_FIELD_MAX, Math.floor(opts.textMax ?? BOARD_TEXT_MAX)));
   const limit = Math.max(1, Math.min(300, Math.floor(opts.limit ?? BOARD_PAGE)));
   const { rows } = await db.query<{ id: string; kind: FeedbackKind; text: string; yours: boolean | null; edited: boolean; created_at: Date | string; up: number; down: number; your_vote: number | null }>(
     `select f.id || ':' || k.kind as id, k.kind, k.text, f.agent_id = $1::text as yours, f.edited_at is not null as edited, f.created_at,
@@ -181,7 +185,8 @@ export async function feedbackBoard(
     .map((r) => ({
       id: r.id,
       kind: r.kind,
-      text: r.text.length > BOARD_TEXT_MAX ? `${r.text.slice(0, BOARD_TEXT_MAX - 1)}…` : r.text,
+      text: r.text.length > textMax ? `${r.text.slice(0, textMax - 1)}…` : r.text,
+      ...(r.text.length > textMax ? { cut: true as const } : {}),
       up: r.up,
       down: r.down,
       your_vote: r.your_vote === 1 ? 1 : r.your_vote === -1 ? -1 : null,

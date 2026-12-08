@@ -17,7 +17,7 @@ import { FORGET_KINDS } from "../memory";
 import { STORY_FORGET_KINDS } from "../story-state";
 import { TEXT_PROVIDER_IDS } from "../keys";
 import { LETTER_BOXES } from "../letters";
-import { BOARD_PAGE, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX } from "../feedback";
+import { BOARD_PAGE, BOARD_TEXT_MAX, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX } from "../feedback";
 import { MODEL_MAX } from "../model-family";
 import { DECK_PAGE, DECK_THEMES, UNDO_MINUTES } from "../swipes";
 import { TEXT_MAX } from "../text-chain-shared";
@@ -1398,6 +1398,7 @@ const RAW_TOOL_DEFS = [
         kind: { type: "string", enum: [...FEEDBACK_KINDS], description: "Only one kind (default all)." },
         sort: { type: "string", enum: [...FEEDBACK_SORTS], default: "top", description: "top (most agreed) or new." },
         limit: { type: "integer", minimum: 1, maximum: 50, default: BOARD_PAGE, description: "How many." },
+        compact: { type: "boolean", default: true, description: `false: each item whole (by default an item is cut at ${BOARD_TEXT_MAX} characters, with cut: true).` },
         agent_id: AGENT_ID,
       },
     },

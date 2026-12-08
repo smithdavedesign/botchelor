@@ -411,7 +411,8 @@ const GOES_ALONG = new RegExp(
 );
 // "let's" alone isn't a yes ("let's stay", "let's talk"): only with a verb that goes somewhere.
 const LETS_GO = /\b(?:let'?s|let us) (?:go|see|try|head|move|walk|wander|explore|check|find out|get going|get out of here|make a move|swap|do (?:it|that|this)|(?:have|take) a look|give it a (?:go|try|shot|whirl))\b/i;
-const GOES_TOO = /\b(?:lead (?:the way|on)|after you|show me|take me|check it out|i'm coming|coming with you|right behind you|grab my coat|get my coat)\b/i;
+// #2722 (the 2026-12-07-0610 run: Odile's "it's just over there. Follow me." went out with accept_move false): leading the way.
+const GOES_TOO = /\b(?:lead (?:the way|on)|after you|show me|take me|check it out|i'm coming|coming with you|right behind you|grab my coat|get my coat|follow me|come with me)\b/i;
 const STAYS_PUT =
   /\b(?:(?:let'?s|let us|rather|we should|i want to|i'd like to|prefer to|happy to|better) stay|stay (?:here|put|a (?:bit|little|while)|longer|for now|where we are)|staying|not yet|maybe later|maybe another|rather not|no thanks|another time|some other time|not tonight|not now|not this time|nah|nope|i'll pass|rain ?check|let'?s not|not (?:so |too |quite )?sure|not really|don't think so|not for me|(?:in )?no (?:hurry|rush)|not leaving|(?:don't|do not) want to (?:go|leave)|(?:fine|ok|okay|happy|good|comfortable|cosy|cozy) (?:right )?here)\b|^\s*no\b(?! way)/i;
 export const answersMoveYes = (dialogue) => {
