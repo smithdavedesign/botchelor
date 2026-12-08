@@ -68,7 +68,7 @@ export function textCardUrl(target, base = "https://botchelor.com") {
   return `Text ${target.first}: ${textUrl(target, base)}`;
 }
 
-/** The caption's vote line (pure): "Who goes home Sunday? Vote: botchelor.com/watch?s=tiktok". Null without an open vote. */
+/** The caption's vote line (pure): "Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok". Null without an open vote. */
 export function voteLine(vote, base = "https://botchelor.com", s = "tiktok") {
   if (!vote?.question || !vote?.path) return null;
   const host = new URL(base).host;

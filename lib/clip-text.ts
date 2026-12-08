@@ -2,6 +2,7 @@ import type { Db } from "./db";
 import { textPath, textSlug } from "./clip-text-path";
 import { companionEligibleSql, companionOpen } from "./companion-shared";
 import { DELETED_OWNER } from "./rules";
+import { shortName } from "./names";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
 import { recouplingBoard } from "./recoupling";
 import { nextCeremonySunday } from "./season-format";
@@ -120,7 +121,9 @@ export async function clipShow(db: Db, now: Date = new Date(), env: Record<strin
   if (def?.lead) {
     const heldOn = nextCeremonySunday(def, now);
     if (heldOn && now >= ceremonyVoteOpensAt(heldOn) && now < ceremonyRunsAt(heldOn, env) && !ceremonyWeek(def, heldOn, now).finale) {
-      vote = { kind: "ceremony", question: "Who goes home Sunday?", path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
+      // A save since 2026-12-08 (lib/ceremony.ts ceremonyPlan): the lead's dates send suitors home, the vote keeps one.
+      const lead = featured[0]?.name ? shortName(featured[0].name) : "the lead";
+      vote = { kind: "ceremony", question: `Who should ${lead} keep Sunday?`, path: "/watch#rose-ceremony", closes_at: ceremonyRunsAt(heldOn, env).toISOString() };
     }
   }
   if (def && !def.lead) {
