@@ -262,6 +262,33 @@ describe("the webhook", () => {
     expect((await companionAllowance(t.db, me.id)).unlimited).toBe(true);
   });
 
+  it("a free trial (David, 2026-12-08): the $0 checkout starts the plan for the trial, and the first charge extends it", async () => {
+    on();
+    const me = await person();
+    const ref = await subscribe(me);
+    const before = Date.now();
+    const trial = {
+      id: "evt_trial",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_t", mode: "subscription", payment_status: "no_payment_required", amount_total: 0, currency: "usd", client_reference_id: ref, subscription: "sub_t", customer_details: { email: "me@example.com" } } },
+    };
+    expect((await send(trial)).status).toBe(200);
+    const state = await planState(t.db, me.id, "companion");
+    expect(state.status).toBe("active");
+    // Through the trial's day, not a month.
+    const end = new Date(state.period_end!).getTime();
+    expect(end - before).toBeGreaterThan(23 * 3_600_000);
+    expect(end - before).toBeLessThan(25 * 3_600_000);
+    expect((await t.db.query<{ outcome: string }>(`select outcome from plan_events where event_id = 'evt_trial'`)).rows[0]?.outcome).toBe("trial");
+    // The confirmation says it's a trial and when the first charge comes.
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain("It starts with a free trial. The first charge, $9.99 a month, is on");
+    // The trial ends and the card is charged: the first cycle invoice extends it a month.
+    const monthOn = Math.floor((before + 32 * 86_400_000) / 1000);
+    await send({ id: "evt_trial_paid", type: "invoice.paid", data: { object: { id: "in_t", billing_reason: "subscription_cycle", subscription: "sub_t", lines: { data: [{ period: { start: 1, end: monthOn } }] } } } });
+    expect(new Date((await planState(t.db, me.id, "companion")).period_end!).getTime()).toBe(monthOn * 1000);
+  });
+
   it("keeps an event whose grant failed for Stripe's retry, and grants it then (never marked done first)", async () => {
     // 2026-11-22 audit: the event was marked done before the grant, so a grant that threw was answered 200 on every retry.
     on();

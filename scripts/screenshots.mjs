@@ -691,6 +691,8 @@ async function capture(base, leagueId, viewer) {
       const sampleKey = ["sample", "key", "not", "real", "Ab12"].join("-"); // a fake key, for the last-four display
       await home.goto(`${base}/account`);
       await home.locator('input[name="handle"]').fill(handle);
+      // The sign-up form asks for an email (2026-12-08); no email is set up here, so nothing is sent.
+      await home.locator('input[name="email"]').fill(`${handle}@example.com`);
       await home.locator('input[name="password"]').fill(accountPw);
       await home.locator('input[name="attest"]').check();
       await home.getByRole("button", { name: "Create account" }).click();

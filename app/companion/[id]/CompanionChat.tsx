@@ -36,6 +36,7 @@ import {
   COMPANION_MESSAGE_MAX,
   COMPANION_EXTRAS,
   COMPANION_NEXT_TIME_MAX,
+  COMPANION_TRIAL_DAYS,
   COMPANION_REPORT_LABELS,
   COMPANION_REPORT_REASONS,
   companionPictureUrl,
@@ -1492,7 +1493,9 @@ export default function CompanionChat({
           {allowance.on_sale && (
             <p className="cta-row">
               <Link className="button" href="/companion/plan" data-track="companion-plan-upsell">
-                {t("Talk without a limit: {price}", { price: allowance.price })}
+                {COMPANION_TRIAL_DAYS > 0
+                  ? t("Talk without a limit: {n}-day free trial", { n: COMPANION_TRIAL_DAYS })
+                  : t("Talk without a limit: {price}", { price: allowance.price })}
               </Link>
             </p>
           )}
@@ -1669,11 +1672,18 @@ function ExtraPlanOffer({ kind, name, price, onClose }: { kind: "picture" | "voi
             ? t("Pictures of {name} come with the Companion Plan.", { name })
             : t("Voice notes from {name} come with the Companion Plan.", { name })}
         </strong>{" "}
-        {t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.", {
-          pictures: COMPANION_EXTRAS.picture.included,
-          voice: COMPANION_EXTRAS.voice.included,
-          price,
-        })}
+        {COMPANION_TRIAL_DAYS > 0
+          ? t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.", {
+              pictures: COMPANION_EXTRAS.picture.included,
+              voice: COMPANION_EXTRAS.voice.included,
+              n: COMPANION_TRIAL_DAYS,
+              price,
+            })
+          : t("{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. {price}, cancel any time.", {
+              pictures: COMPANION_EXTRAS.picture.included,
+              voice: COMPANION_EXTRAS.voice.included,
+              price,
+            })}
       </p>
       <p className="cta-row">
         <Link className="button small" href={`/companion/plan?from=${kind}`} data-track={`companion-${kind}-plan`}>

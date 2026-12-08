@@ -523,6 +523,18 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   `current_period_end`) by lib/stripe.ts, which the operator pass's webhook shares: our endpoints have no pinned
   version, so they get the account's default (2026-09-30.endive). A renewal may land two days late before the plan
   stops (`RENEWAL_GRACE_MS`).
+- **A 1-day free trial (David, 2026-12-08: "a 1 day trial"):** `COMPANION_TRIAL_DAYS` (`lib/companion-shared.ts`,
+  `PLANS.companion.trialDays`) and the Payment Link's `subscription_data.trial_period_days` are set together. The
+  checkout completes with `payment_status: no_payment_required` and `amount_total: 0`; the webhook grants the plan
+  through the trial (`outcome: trial`, event `trial_started`) and sends a confirmation that says when the first charge
+  comes. The first charge is the subscription's first `subscription_cycle` invoice, which extends it like a renewal; a
+  card that fails lets it lapse. A $0 checkout for a plan with no trial here is `underpaid`, not granted. The plan page,
+  the checkbox, the Subscribe button, the in-chat offers and `/terms#companion-plan` all say the trial; 0 days puts
+  every one of them back to "charged now". Not limited to one per person (Stripe can't on a Payment Link).
+- **Email at sign-up (David, 2026-12-08: "force a email signup"):** the account form asks for an email
+  (`app/account/AccountPanel.tsx`); `POST /api/auth/register` takes it, refuses one that can't be an address (422),
+  and starts the email opt-in (`startEmailOptIn`: a confirmation link, then the account's emails). Optional in the API
+  so agents and the browser scripts that register over it keep working; a failed send never blocks the sign-up.
 - **The plan at the moment they want it (2026-12-08 checkout walk):** for an account with no plan, nothing bought and
   no bought date to spend (`onlyThePlanPays`, `lib/companion-shared.ts`), 📷 and 🔊 read "with the Companion Plan" and
   pressing one offers the plan under that reply (`ExtraPlanOffer` in `CompanionChat.tsx`: what it includes, the price,

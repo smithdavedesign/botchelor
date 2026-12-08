@@ -143,7 +143,7 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
     setError(null);
     const body =
       mode === "register"
-        ? { handle: String(form.get("handle") ?? ""), password: String(form.get("password") ?? ""), attest: form.get("attest") === "on" }
+        ? { handle: String(form.get("handle") ?? ""), email: String(form.get("email") ?? ""), password: String(form.get("password") ?? ""), attest: form.get("attest") === "on" }
         : { handle: String(form.get("handle") ?? ""), password: String(form.get("password") ?? "") };
     const { ok, message } = await requestJson(`/api/auth/${mode}`, body).catch(() => ({ ok: false, message: t("Network error.") }));
     setBusy(false);
@@ -248,12 +248,12 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
           // From a companion's "Keep talking" (2026-12-08 checkout walk): the general "Optional. Anonymous play already
           // works" line answered a question nobody coming from a conversation was asking.
           <p className="notice">
-            {t("A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said. No email needed: a handle is anonymous.", { n: COMPANION_FREE_PER_DAY })}
+            {t("A free account keeps this conversation going: {n} free replies a day across every companion, and they remember everything you've said.", { n: COMPANION_FREE_PER_DAY })}
           </p>
         )}
         <p className="muted" hidden={next === "/shop" || fromCompanion || mode === "login"}>
           {/* Not "keep dates private": anyone can, signed in or not (2026-11-22 audit). */}
-          {t("Optional. Anonymous play already works. An account keeps your characters across devices and lets you bring your own model key. No email needed — a handle is anonymous.")}
+          {t("An account keeps your characters across devices and lets you bring your own model key. We'll send a link to confirm your email.")}
         </p>
         {forgot && mode === "login" ? (
           <ForgotPassword onBack={() => setForgot(false)} />
@@ -272,6 +272,13 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
                 {t("Handle")}
                 <input type="text" name="handle" required minLength={3} maxLength={20} autoComplete="username" placeholder={t("3-20 letters, numbers or _")} />
               </label>
+              {mode === "register" && (
+                // Asked at sign-up (David, 2026-12-08): the confirmation link goes to it (app/api/auth/register).
+                <label>
+                  {t("Email")}
+                  <input type="email" name="email" required maxLength={254} autoComplete="email" inputMode="email" />
+                </label>
+              )}
               <label>
                 {t("Password")}
                 <input type="password" name="password" required minLength={8} maxLength={200} autoComplete={mode === "register" ? "new-password" : "current-password"} />

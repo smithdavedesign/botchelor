@@ -22,6 +22,17 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
+/* The plan's free trial (app/companion/plan): a pill under its price, said before anyone pays. */
+.money-trial {
+  display: inline-block;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 /* "Yours" over something already owned: the success colour and a check, where a price would be. */
 .money-price.is-owned {
   align-items: center;
