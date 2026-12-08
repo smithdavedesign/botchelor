@@ -52,7 +52,7 @@ import { DYNAMICS_BUDGET_MS, runSocialDynamics } from "@/lib/social/dynamics";
 import { computeSocialMetrics, METRICS_BUDGET_MS } from "@/lib/social/metrics-job";
 import { settleSuggestions } from "@/lib/social/suggest";
 import { alertLowBalances } from "@/lib/spend";
-import { sendMetricsDigest } from "@/lib/metrics-digest";
+import { digestFailed, sendMetricsDigest } from "@/lib/metrics-digest";
 
 // A fresh template date (~10 model calls) plus a few backfilled conversations (~8 calls each).
 export const maxDuration = 300;
@@ -81,7 +81,7 @@ type Ctx = { db: Db; t0: number; backfillLimit: number; step: Meter["step"]; sof
 /** What a part hands back: the response's fields, and the counts for the daily_job analytics line. */
 type PartResult = { body: Record<string, unknown>; counts: Record<string, unknown> };
 
-async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
+async function upkeep({ db, step, soft, fail }: Ctx): Promise<PartResult> {
   // The data plan's retention (lib/retention.ts), first, so a run that runs out of time later never skips it.
   await step("retention", () => pruneKeptData(db).catch(soft("retention")));
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
@@ -118,7 +118,13 @@ async function upkeep({ db, step, soft }: Ctx): Promise<PartResult> {
   const lowBalances = await step("low_balances", () => alertLowBalances(db).catch(soft("low_balances", 0)));
   // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources to Slack or email, once a
   // UTC day. A handful of reads, no model call. METRICS_DIGEST=0: off.
-  const digest = await step("metrics_digest", () => sendMetricsDigest(db).catch(soft("metrics_digest", { sent: null, day: "", reason: "failed" as const })));
+  // A day it couldn't send (capped, refused, no one to send to) marks the step failed, so /api/health?jobs=1 names it,
+  // and the hourly job tries again from 17:00 UTC (app/api/jobs/lobby).
+  const digest = await step("metrics_digest", async () => {
+    const r = await sendMetricsDigest(db).catch(soft("metrics_digest", { sent: null, day: "", reason: "failed" as const }));
+    if (digestFailed(r)) fail("metrics_digest", new Error(`not sent: ${r.reason}`));
+    return r;
+  });
   return {
     body: { own_dates_cleared: ownDatesCleared, low_balances: lowBalances, media_deleted: media?.deleted ?? null, metrics_digest: digest },
     counts: { own_dates_cleared: ownDatesCleared, low_balances: lowBalances, media_deleted: media?.deleted ?? null, media_failed: media?.failed ?? null, metrics_digest: digest.sent ?? digest.reason ?? null },

@@ -49,6 +49,8 @@ import { fillWorldWords, WORLD_WORDS_PER_HOUR } from "@/lib/world-words";
 import { companionWriter, openOurAgentCast } from "@/lib/companion";
 import { filmDue } from "@/lib/date-film";
 import { meterVenice } from "@/lib/venice-meter";
+import { digestFailed, digestPending, sendMetricsDigest } from "@/lib/metrics-digest";
+import { RESUME_FROM_HOUR_UTC } from "@/lib/daily-parts";
 
 // One template date (~10 model calls) when the lobby has no open room left to start.
 export const maxDuration = 300;
@@ -236,6 +238,21 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // letter once Sunday's reveal above has settled, a batch a pass within its daily cap. Off without email; it sends no
   // letter until NEWSLETTER_POSTAL_ADDRESS is set. Left to the next pass when the run is already long.
   const newsletter = Date.now() - started > LONG_RUN_MS ? null : await step("newsletter", () => runNewsletter(db), null);
+  // The owner's morning numbers (lib/metrics-digest.ts), when the daily job's upkeep part didn't get them out: from
+  // 17:00 UTC, a pass checks one row and, only while yesterday's is still owed, tries again. Once a day either way.
+  const metricsDigest =
+    new Date().getUTCHours() < RESUME_FROM_HOUR_UTC || Date.now() - started > LONG_RUN_MS
+      ? null
+      : await step(
+          "metrics_digest",
+          async () => {
+            if (!(await digestPending(db))) return null;
+            const r = await sendMetricsDigest(db);
+            if (digestFailed(r)) meter.fail("metrics_digest", new Error(`not sent: ${r.reason}`));
+            return r;
+          },
+          null,
+        );
   // Dates whose generation died (a deploy swapped the container mid-date: the 2026-11-02 20:20 mixer's five sat
   // "generating" for hours): run again after the response, so the scheduler's call doesn't wait on the model. Only
   // the daily job did this before.
@@ -275,7 +292,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // The story check (lib/story-check.ts): aired dates whose lines and ending disagree are kept off the featured places,
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, premiere, ceremony, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, premiere, ceremony, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);

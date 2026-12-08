@@ -59,7 +59,9 @@ export function emailDailyCap(env: Record<string, string | undefined> = process.
  * daily cap (2026-11-28 audit, OPS-1: a launch day's sign-ups and resets used up the 80, and a report about a minor then
  * reached nobody). Everyday mail can never take the reserve; alerts take it first, then any everyday room left.
  */
-export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance", "payment_alert"];
+// The owner's morning numbers (lib/metrics-digest.ts) too, one or two a day: as everyday mail the cap could take their
+// room on a busy day.
+export const ALERT_EMAIL_KINDS: readonly string[] = ["content_report", "low_balance", "payment_alert", "metrics_digest"];
 
 export function emailAlertReserve(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.EMAIL_ALERT_RESERVE?.trim() || 15);
