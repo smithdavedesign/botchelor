@@ -19,6 +19,7 @@ import {
   verifySession,
 } from "@/lib/auth";
 import { setDbForTests } from "@/lib/db";
+import { setEmailSenderForTests } from "@/lib/email";
 import { REGISTER_LIMITS, SHARED_NETWORK_FACTOR, visitorKey } from "@/lib/limits";
 import { BASE_URL, startTestDb } from "./helpers";
 
@@ -158,6 +159,28 @@ describe("the auth routes", () => {
     vi.stubEnv("SESSION_SECRET", SECRET);
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("takes the sign-up form's email (2026-12-08): refuses a bad one, sends the confirmation link to a good one", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const mails: string[] = [];
+    setEmailSenderForTests(async (m) => {
+      mails.push(m.to);
+      return "id";
+    });
+    try {
+      const bad = await registerRoute(req("/api/auth/register", { handle: "mailless", email: "not-an-address", password: PW, attest: true }));
+      expect(bad.status).toBe(422);
+      expect((await t.db.query(`select 1 from accounts where handle = 'mailless'`)).rows).toHaveLength(0);
+      const reg = await registerRoute(req("/api/auth/register", { handle: "mailful", email: "Me@Example.com", password: PW, attest: true }));
+      expect(reg.status).toBe(201);
+      expect((await reg.json()).email).toBe("pending");
+      expect(mails).toEqual(["me@example.com"]);
+      const pref = (await t.db.query<{ email: string; status: string }>(`select p.email, p.status from email_prefs p join accounts a using (user_id) where a.handle = 'mailful'`)).rows[0];
+      expect(pref).toEqual({ email: "me@example.com", status: "pending" });
+    } finally {
+      setEmailSenderForTests(null);
+    }
+  });
 
   it("registers, stays signed in across requests, logs out back to anonymous", async () => {
     const reg = await registerRoute(req("/api/auth/register", { handle: "cartographer", password: PW, attest: true }));

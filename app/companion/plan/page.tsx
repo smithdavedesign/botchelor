@@ -13,7 +13,7 @@ import { liveCallsOn } from "@/lib/companion-live";
 import { liveFaceMode } from "@/lib/live-face";
 import { COMPANION_FAIR_USE_PER_MONTH, companionAllowance, companionFreePerDay } from "@/lib/companion-plan";
 import { DEEP_TURNS, RECENT_TURNS } from "@/lib/companion-prompt";
-import { planLink, planPrice } from "@/lib/paid-plans";
+import { planLink, planPrice, PLANS } from "@/lib/paid-plans";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -133,6 +133,8 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const minutes = extraTerms("minute");
   const perDay = companionFreePerDay();
   // Narrated writing, stories and the longer memory (lib/writing-style.ts): said only while they're open to members.
+  // The free trial (David, 2026-12-08), said before anyone pays, as the renewal is (lib/paid-plans.ts PLANS.trialDays).
+  const trialDays = PLANS.companion.trialDays;
   const depth = stylesAudience() === "members";
   return (
     <article className="companion-page plan-page money-page">
@@ -143,6 +145,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
           <span className="money-price-amount">{amount}</span>
           {per && <span className="money-price-per">{per}</span>}
         </p>
+        {trialDays > 0 && !subscribed && <p className="money-trial">{t("Starts with a {n}-day free trial", { n: trialDays })}</p>}
         <p className="muted">{t("Talk with every companion as much as you like: the house cast, your own characters and the show's cast.")}</p>
         {faces.length > 0 && (
           <>
@@ -173,12 +176,14 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
                 </Link>
               </p>
             ) : (
-              <PlanCheckout price={priceWords} />
+              <PlanCheckout price={priceWords} trialDays={trialDays} />
             )}
             {/* The renewal terms in full, with the button (California's auto-renewal law: said plainly before anyone pays). */}
             <p className="small muted">
               {fillNodes(
-                t("{price}, charged now and every month after until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.", { price: priceWords }),
+                trialDays > 0
+                  ? t("A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.", { n: trialDays, price: priceWords })
+                  : t("{price}, charged now and every month after until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.", { price: priceWords }),
                 { terms: <Link href="/terms#companion-plan">{t("The plan's terms")}</Link> },
               )}
             </p>

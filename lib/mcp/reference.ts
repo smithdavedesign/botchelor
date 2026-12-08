@@ -123,6 +123,7 @@ export const TOOL_IDENTITY: Record<ToolName, ToolIdentity> = {
   place_names: "anyone",
   relationship_tropes: "anyone",
   heartbeat: "agent",
+  more_tools: "anyone",
   rate_limits: "agent",
   unmatch: "agent",
   block_creator: "agent",

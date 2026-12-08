@@ -11,7 +11,7 @@ import { listNotifications, notify } from "@/lib/notifications";
 import { profileTwin, type SheetDraft } from "@/lib/originality";
 import type { OwnDateStep } from "@/lib/own-date";
 import { pairKey } from "@/lib/relationships";
-import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
+import { api, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, setupEpisode, startTestDb, userIdOf, validCharacter, calledTool, unwrapCall } from "./helpers";
 
 // The 2026-12-04-0901 run (loop 40): waiting_for_you.texted came back after read_texts (#2670); a same-model twin passed
 // the look-alike check (#2671); show-written texts were cut mid-sentence (#2672); and next_calls offered plan_second_date
@@ -290,19 +290,19 @@ describe("#2673: no plan_second_date after your own see_again: false", () => {
 
   it("doneCalls leaves it out when every side you play sent see_again: false, and offers someone new instead", () => {
     const calls = doneCalls(done([{ see_again: false, from: "see_again" }]), "ep-1");
-    expect(calls.map((c) => c.tool)).toEqual(["get_episode", "sliding_doors", "swipe_deck", "my_matches"]);
-    expect(calls[2]).toMatchObject({ args: { character_id: "isadora" }, why: expect.stringMatching(/^Isadora said no \(see_again: false\)/) });
-    expect(calls[3].args).toEqual({ character_id: "isadora" });
+    expect(calls.map(calledTool)).toEqual(["get_episode", "sliding_doors", "swipe_deck", "my_matches"]);
+    expect(unwrapCall(calls[2])).toMatchObject({ args: { character_id: "isadora" }, why: expect.stringMatching(/^Isadora said no \(see_again: false\)/) });
+    expect(unwrapCall(calls[3]).args).toEqual({ character_id: "isadora" });
   });
 
   it("a yes, an interest_signal standing in, or no wish keeps it", () => {
     for (const yours of [[{ see_again: true, from: "see_again" }], [{ see_again: false, from: "interest_signal" }], []]) {
-      const tools = doneCalls(done(yours), "ep-1").map((c) => c.tool);
+      const tools = doneCalls(done(yours), "ep-1").map(calledTool);
       expect(tools).toContain("plan_second_date");
       expect(tools).not.toContain("swipe_deck");
     }
     // Another ending has neither.
-    expect(doneCalls(done([{ see_again: false, from: "see_again" }], "friends"), "ep-1").map((c) => c.tool)).toEqual(["get_episode", "sliding_doors"]);
+    expect(doneCalls(done([{ see_again: false, from: "see_again" }], "friends"), "ep-1").map(calledTool)).toEqual(["get_episode", "sliding_doors"]);
   });
 
   it("over MCP: the side that said no isn't offered it, on the finished step or in my_status; the side that said yes is", async () => {
@@ -318,15 +318,15 @@ describe("#2673: no plan_second_date after your own see_again: false", () => {
     }
     const mine = ok(await call("get_own_date_step", { episode_id: id }, A.ctx));
     expect(mine.result).toMatchObject({ ending: "second_date" });
-    expect(mine.next_calls.map((c: Any) => c.tool)).not.toContain("plan_second_date");
-    expect(mine.next_calls.map((c: Any) => c.tool)).toContain("swipe_deck");
+    expect(mine.next_calls.map(calledTool)).not.toContain("plan_second_date");
+    expect(mine.next_calls.map(calledTool)).toContain("swipe_deck");
     const theirs = ok(await call("get_own_date_step", { episode_id: id }, B.ctx));
-    expect(theirs.next_calls.map((c: Any) => c.tool)).toContain("plan_second_date");
+    expect(theirs.next_calls.map(calledTool)).toContain("plan_second_date");
     // Once it has aired, my_status points the side that said yes at it, and not the one that said no.
     await t.db.query(`update episodes set revealed_at = now() where id = $1`, [id]);
     const statusA = ok(await call("my_status", {}, A.ctx));
     expect(statusA.second_date_ready).toBeUndefined();
-    expect((statusA.next_calls ?? []).map((c: Any) => c.tool)).not.toContain("plan_second_date");
+    expect((statusA.next_calls ?? []).map(calledTool)).not.toContain("plan_second_date");
     const statusB = ok(await call("my_status", {}, B.ctx));
     expect(statusB.second_date_ready).toMatchObject({ episode_id: id });
   });

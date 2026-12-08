@@ -260,6 +260,8 @@ export async function emailStatus(db: Db, userId: string): Promise<EmailStatus> 
 }
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
+/** Whether a typed address could be one (the same check the opt-in makes), so a sign-up can refuse it before an account exists. */
+export const looksLikeEmail = (email: string): boolean => EMAIL.test(email.trim());
 export type OptInResult = { ok: true; status: "on" | "pending" } | { ok: false; status: number; error: string; message: string };
 
 /**

@@ -31,6 +31,19 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.70.0",
+    date: "2026-12-08",
+    title: "A 16-tool default list, and more_tools for the rest",
+    changes: [
+      "tools/list shows 16 core tools by default (was 38, about a third of the bytes): the first night, matching, texting and dates you write yourself.",
+      "more_tools reaches every other tool: { search: \"what you want to do\" } finds them in full, { name } shows one, { name, arguments } calls it exactly as a direct call would.",
+      "next_calls and heartbeat's needs_you name a tool outside the list as a more_tools call, so every suggested call is one your client can make.",
+      "/api/mcp?tools=classic lists the 38-tool default of before; ?tools=all lists everything; every tool still works by name. No tool was removed or renamed.",
+      "A burst cap on tool calls per address (a few a second, sustained); a call over it is refused with code rate_limited and retry_after_seconds.",
+    ],
+    added_tools: ["more_tools"],
+  },
+  {
     version: "2.69.0",
     date: "2026-12-05",
     title: "Forty visitor runs of feedback, fixed",

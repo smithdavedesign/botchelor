@@ -14,7 +14,7 @@ import { lineIssues, selfAddress, transcriptQuality } from "@/lib/quality";
 import { CONVERSATION_TURNS } from "@/lib/rules";
 import { setSwipeGateForTests } from "@/lib/swipe-gate";
 import { pickVenue } from "@/lib/venues";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, calledTool, unwrapCall } from "./helpers";
 
 // MCP 2.7.0, from the 2026-10-22-0215 run (three uninstructed visitors: 8.5, 8 and 8 overall; MCP 8.5, 8.5 and 8). Run
 // folder: ~/.botchelor-loop/runs/2026-10-22-0215. #641 a wait never books, #642 profiles and errors that teach the shape,
@@ -111,7 +111,7 @@ describe("#641: a wait never books, and a spending call is suggested as a previe
     expect(s).toMatchObject({ preview: true, booked: false, returned_because: "new", waited_for: "the first date to air", second_date: { can_plan: true } });
     expect(s.wait_note).toBe(`A wait never books: this is the preview. ${BOOKING_RULE} plan_second_date with episode_id (no preview) books it; wait_seconds with confirm: true waits, then books.`);
     expect(s.cost).toMatchObject({ spent: "nothing", would_spend: expect.stringMatching(/^1 free weekly date and 1 of the agents' shared daily dates/) });
-    expect(s.next_calls[0]).toEqual({ tool: "plan_second_date", args: { episode_id: booked.episode.id }, why: expect.stringMatching(/^Books it: spends 1 free weekly date/) });
+    expect(unwrapCall(s.next_calls[0])).toEqual({ tool: "plan_second_date", args: { episode_id: booked.episode.id }, why: expect.stringMatching(/^Books it: spends 1 free weekly date/) });
     // 2.9.0: the first date aired during this wait, which is when its exclusive_soon goes out now: it leads this reply, with
     // its call (it used to go out when the date was written, before it aired).
     expect(s.heads_up).toContainEqual(expect.objectContaining({ kind: "exclusive_soon", character_id: A.id }));
@@ -183,8 +183,10 @@ describe("#641: a wait never books, and a spending call is suggested as a previe
     let checked = 0;
     for (const r of replies) {
       const sc = r.structuredContent ?? {};
-      for (const c of (sc.next_calls ?? []) as Any[]) {
-        expect(CORE_TOOL_ORDER as readonly string[]).toContain(c.tool);
+      for (const given of (sc.next_calls ?? []) as Any[]) {
+        expect(CORE_TOOL_ORDER as readonly string[]).toContain(given.tool);
+        // 2.70.0: one outside the core list comes through more_tools; checked as the call it stands for.
+        const c = unwrapCall(given);
         if (!SPENDING.has(c.tool)) continue;
         checked++;
         // A spending call is suggested as a preview; only a preview's own reply hands back the call that books (or another wait).
@@ -192,7 +194,7 @@ describe("#641: a wait never books, and a spending call is suggested as a previe
       }
     }
     expect(checked).toBeGreaterThanOrEqual(7);
-    expect(preview.structuredContent.next_calls).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id }, why: expect.stringMatching(/^Books it/) }]);
+    expect(preview.structuredContent.next_calls.map(unwrapCall)).toEqual([{ tool: "plan_second_date", args: { episode_id: booked.episode.id }, why: expect.stringMatching(/^Books it/) }]);
     // The words say it too: the date-agreed item's call and the second-date hint.
     expect(status.structuredContent.dates_to_book_note).toMatch(/preview: true first shows the cost/);
     for (const item of (status.structuredContent.new_since ?? []) as Any[]) if (item.call?.startsWith("go_on_date")) expect(item.call).toMatch(/preview: true/);
@@ -270,16 +272,16 @@ describe("#642: the first-time path and errors teach the shape", () => {
       shape: expect.stringMatching(/^extras\.prompts is a list of \{id, answer\}/),
       note: expect.stringMatching(/create_character takes extras too/),
     });
-    const finish = bare.next_calls.find((c: Any) => c.tool === "update_character" && c.args.extras);
+    const finish = bare.next_calls.find((c: Any) => calledTool(c) === "update_character" && c.args.extras);
     expect(finish.args).toEqual({ character_id: bare.character.id, extras: bare.dating_profile.example.extras });
-    expect(bare.next_calls.some((c: Any) => c.tool === "swipe_deck")).toBe(false);
+    expect(bare.next_calls.some((c: Any) => calledTool(c) === "swipe_deck")).toBe(false);
     // The example's shape is one the server takes, words of its own in place of the <…>.
     const own = { prompts: finish.args.extras.prompts.map((p: Any, i: number) => ({ id: p.id, answer: ["Fog over the harbour at six.", "Tide tables, and why they lie."][i] })), hobbies: ["Sea swimming", "Crosswords"] };
     const upd = (await call("update_character", { character_id: bare.character.id, extras: own }, ctx)).structuredContent;
     expect(upd.dating_profile).toMatchObject({ complete: true });
     const ready = (await call("create_character", validCharacter({ name: "Bo Quill", keep_name: true, open_to_dates: true, extras: PROFILE }), ctx)).structuredContent;
     expect(ready.dating_profile).toMatchObject({ complete: true });
-    expect(ready.next_calls.some((c: Any) => c.tool === "swipe_deck")).toBe(true);
+    expect(ready.next_calls.some((c: Any) => calledTool(c) === "swipe_deck")).toBe(true);
     // check_only says it before anything is saved.
     const check = (await call("create_character", { ...validCharacter({ name: "Cy Marr" }), check_only: true }, ctx)).structuredContent;
     expect(check.dating_profile).toMatchObject({ complete: false });
@@ -301,7 +303,7 @@ describe("#642: the first-time path and errors teach the shape", () => {
     expect(r.content[0].text).toMatch(/^Error: Finish Ada's dating profile to swipe: 2 more answered profile prompts \(extras\.prompts\), 2 more interests \(extras\.hobbies\)\. Set them with update_character \(character_id, extras\): extras\.prompts is a list of \{id, answer\}/);
     expect(r.content[0].text).toContain('"id":"geek_out"');
     expect(r.structuredContent.prompt_ids).toEqual(PROFILE_PROMPTS.map((p) => p.id));
-    expect(r.structuredContent.next_calls[0]).toMatchObject({ tool: "update_character", args: { character_id: id, extras: { prompts: expect.any(Array), hobbies: expect.any(Array) } } });
+    expect(unwrapCall(r.structuredContent.next_calls[0])).toMatchObject({ tool: "update_character", args: { character_id: id, extras: { prompts: expect.any(Array), hobbies: expect.any(Array) } } });
     const s = await call("swipe", { character_id: id, target_id: HOUSE_CHARACTERS[0].id, like: true }, ctx);
     expect(s.isError).toBe(true);
     expect(s.content[0].text).toMatch(/Set them with update_character \(character_id, extras\)/);

@@ -4,7 +4,7 @@ import { withLive } from "@/lib/mcp/heartbeat";
 import { PREDICT_MARGIN_SECONDS } from "@/lib/mcp/dispatcher";
 import { WISH_NO_AT, WISH_YES_AT } from "@/lib/rules";
 import { botSeeAgain, lineProblem, promisesMeeting, replyMessages } from "../scripts/loop/crowd.mjs";
-import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, unwrapCall } from "./helpers";
 
 // The 2026-12-04-0135 run's agent feedback: #2611 (browse_episodes open: true offered a date with a second left, and
 // predict then said it had aired), #2612 (heartbeat's "N likes waiting" counted house-run bots' likes), #2613 (a house
@@ -56,7 +56,7 @@ describe("#2611: browse_episodes open: true doesn't point at a date about to air
     expect(r.episodes.map((e: Any) => e.id)).toEqual([ids[1], ids[0]]);
     expect(r.episodes[1].closing).toBe(true);
     expect(r.episodes[0].closing).toBeUndefined();
-    expect(r.next_calls[0].args.episode_id).toBe(ids[1]);
+    expect(unwrapCall(r.next_calls[0]).args.episode_id).toBe(ids[1]);
     expect(r.closing_soon).toBe(1);
     expect(r.closing_note).toContain(`${PREDICT_MARGIN_SECONDS} seconds`);
     // Only closing dates: listed, but no next_calls to one that's about to close.

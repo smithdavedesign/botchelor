@@ -207,7 +207,9 @@ async function main() {
     await step("the plan page says the price and the renewal; Subscribe waits for both boxes and carries a random checkout id", async () => {
       await page.getByRole("link", { name: /Talk without a limit/ }).click();
       await page.waitForURL(/\/companion\/plan$/);
-      await page.getByText("$9.99 a month, charged now and every month after until you cancel", { exact: false }).waitFor();
+      // The 1-day free trial (lib/companion-shared.ts COMPANION_TRIAL_DAYS), said under the price and in the renewal terms.
+      await page.locator(".money-trial", { hasText: "Starts with a 1-day free trial" }).waitFor();
+      await page.getByText("A 1-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then $9.99 a month, charged every month until you cancel", { exact: false }).waitFor();
       const subscribe = page.getByRole("button", { name: /^Subscribe/ });
       assert(await subscribe.isDisabled(), "Subscribe waits for the boxes");
       await page.getByLabel("I'm 18 or older.").check();

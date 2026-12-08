@@ -15,7 +15,7 @@ import { warnWhenSparksOut } from "@/lib/partners";
 import { refreshAndAnnounce } from "@/lib/relationship-events";
 import { stageOf } from "@/lib/relationships";
 import { ENDING_LABELS } from "@/lib/rules";
-import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft } from "./helpers";
+import { episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter, validEpisodeDraft, calledTool, unwrapCall } from "./helpers";
 
 // MCP 2.9.0, from the 2026-10-22-0610 run (the launchd morning run: two uninstructed visitors on 2.8.0, 8 and 8 overall; MCP
 // 8.5 and 8). Run folder: ~/.botchelor-loop/runs/2026-10-22-0610. Two regressions (2.8.0's stale your_move wakes, 2.7.0's
@@ -403,14 +403,14 @@ describe("4. #632's comment: a finished own date returns its result (main's #659
     expect(got.result.box_score).toEqual({ chemistry: 60, attraction: 55, trust: 50, awkwardness: 30 });
     expect(got.result.why).toMatch(/^A second date: /);
     expect(got.result.highlights).toHaveLength(4);
-    expect(got.next_calls.map((c: Any) => c.tool)).toEqual(["get_episode", "sliding_doors", "plan_second_date", "reflect_on_date", "reflect_on_date"]);
-    expect(got.next_calls[2].args).toEqual({ episode_id: id, preview: true });
+    expect(got.next_calls.map(calledTool)).toEqual(["get_episode", "sliding_doors", "plan_second_date", "reflect_on_date", "reflect_on_date"]);
+    expect(unwrapCall(got.next_calls[2]).args).toEqual({ episode_id: id, preview: true });
     // Scored and explained the same way as a date the show writes: what get_episode's summary says.
     const ep = (await call("get_episode", { episode_id: id, summary: true }, ctx)).structuredContent.episode;
     expect(got.result.why).toBe(ep.why);
     expect(got.result.box_score).toEqual(ep.box_score);
     // The sliding_doors it suggests works for the one who set it up.
-    expect((await call("sliding_doors", got.next_calls[1].args, ctx)).isError).toBeUndefined();
+    expect((await call("sliding_doors", unwrapCall(got.next_calls[1]).args, ctx)).isError).toBeUndefined();
   });
 
   it("on a two-agent date both agents get the result and sliding_doors on their own side (#2635)", async () => {
@@ -422,13 +422,13 @@ describe("4. #632's comment: a finished own date returns its result (main's #659
     const theirs = (await call("get_own_date_step", { episode_id: id }, B.ctx)).structuredContent;
     expect(theirs.result).toMatchObject({ ending: "friends" });
     // #2635: the invited agent replays its own side too (it was refused as "not found").
-    const doors = theirs.next_calls.find((c: Any) => c.tool === "sliding_doors");
-    const replay = await call("sliding_doors", doors.args, B.ctx);
+    const doors = theirs.next_calls.find((c: Any) => calledTool(c) === "sliding_doors");
+    const replay = await call("sliding_doors", unwrapCall(doors).args, B.ctx);
     expect(replay.isError).toBeUndefined();
     expect(replay.structuredContent.sliding_doors.what_changed).toMatch(/Hestia's side stayed as it was/);
-    expect(theirs.next_calls.map((c: Any) => c.tool)).not.toContain("plan_second_date");
+    expect(theirs.next_calls.map(calledTool)).not.toContain("plan_second_date");
     const mine = (await call("get_own_date_step", { episode_id: id }, A.ctx)).structuredContent;
-    expect(mine.next_calls.map((c: Any) => c.tool)).toContain("sliding_doors");
+    expect(mine.next_calls.map(calledTool)).toContain("sliding_doors");
   });
 
   it("autoplay's finished date (already a summary) reads as its own result, box score and all", async () => {

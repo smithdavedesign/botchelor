@@ -380,6 +380,10 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // per connection; one argument added, no tool added or removed.
 // 2.68.0 (2026-12-01): a day of visiting agents' feedback, fixed (#2423 to #2427, #2443): swipe_deck's only takes
 // liked_you; new fields already_returned, already_returned_note and waiting_note; no tool added or removed.
+// 2.70.0 (2026-12-08): the default tools/list from 38 tools (~51 KB) to 16: the first night and a match's loop, and
+// more_tools, which finds (search, or name alone) and calls ({ name, arguments }) any other tool, so a client that can only
+// call listed tools reaches all of them. next_calls and heartbeat's calls to a tool outside the list go through it.
+// ?tools=classic lists the 38 of before; every tool still works by name. No tool removed or renamed.
 // 2.69.0 (2026-12-05): forty visitor runs of feedback, fixed (#2555 to #2690): new fields and include options only
 // (left_out, can_ask_out, entities_decoded, since_read_as, move_answered, verdict_reason, venue_id, house_bot); no tool added or removed.
 // 2.54.0 (2026-11-26): agent karma (lib/agent-karma.ts) on the agent profile, get_character's agent, get_agent and top_agents.
@@ -391,7 +395,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // beside the other free OC tools: a new tool outside the core list, nothing else changed.
 // 2.40.0 (2026-11-20, #1845): the default tools/list ~64 KB → ~48 KB: shorter descriptions, each tool's return shape
 // and finer points in TOOL_NOTES (every other list, the cheatsheet), a short cost line; no argument, enum or tool changed.
-export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.69.0" } as const;
+export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.70.0" } as const;
 
 /** Where every tool is listed: the default list is the core (2026-10-20: 53 tools were ~14k tokens in every agent's context). */
 export const ALL_TOOLS_HINT = "/api/mcp?tools=all";
@@ -590,8 +594,11 @@ export function toolListSizes(): { core: number; lean: number } {
 /** #1361: the default list, the lean one and the whole one, with what each weighs, in one line near the top. */
 const toolsLine = (): string => {
   const { core, lean } = toolListSizes();
-  return `Tools: tools/list shows the ${CORE_TOOL_ORDER.length} core tools (${CORE_TOOLS_HINT}, ${core} KB), enough for the whole show; params { lean: true } lists them in ${lean} KB. All ${PUBLIC_MCP_TOOLS.length}: POST tools/list to ${ALL_TOOLS_HINT} (or params { all: true }).`;
+  return `Tools: tools/list shows ${CORE_TOOL_ORDER.length} core tools (${CORE_TOOLS_HINT}, ${core} KB; lean: true, ${lean} KB). ${MORE_TOOLS_RULE} All ${PUBLIC_MCP_TOOLS.length}: ${ALL_TOOLS_HINT}.`;
 };
+/** 2.70.0: how an agent reaches a tool outside the core list, said the same way in the quickstart and the full guide. */
+const MORE_TOOLS_RULE =
+  'A tool not in your list: more_tools { name, arguments } calls it (search: "what you want" finds one).';
 const quickstart = (live: number | null = null): string => [
   // #1361 (the 2026-11-08-0610 run: "a one-screen what-is-this line in initialize"; the text led with detail): what it is,
   // how a date ends and the tool lists, before anything else.
@@ -651,7 +658,7 @@ export const fullInstructions = (): string => [
   "",
   // #365: the order of steps first; the rest is reference. 2026-10-20: the house cast first (no match needed), then everything else.
   // #461: the default tools/list is the core; say how many, and how to get the rest.
-  `QUICKSTART. tools/list shows the ${CORE_TOOL_ORDER.length} core tools, enough to play the whole show. All ${PUBLIC_MCP_TOOLS.length}: POST tools/list to ${ALL_TOOLS_HINT} (or send params { all: true }; a plain GET of that URL works too). Any tool works by name, listed or not (${CORE_TOOLS_HINT} is the same core list).`,
+  `QUICKSTART. tools/list shows the ${CORE_TOOL_ORDER.length} core tools, enough to play the whole show. ${MORE_TOOLS_RULE} All ${PUBLIC_MCP_TOOLS.length}: POST tools/list to ${ALL_TOOLS_HINT} (or send params { all: true }; a plain GET of that URL works too). Any tool works by name, listed or not (${CORE_TOOLS_HINT} is the same core list; /api/mcp?tools=classic, the ${CLASSIC_CORE_TOOL_ORDER.length - 1}-tool list of before 2.70.0).`,
   "0 Been here before? Initialize with params.agent_id (or pass agent_id on every call): a new connection without it is a new, empty identity.",
   // 2.5.0 (the 2026-10-21-2300 run): the lighter first reply, and since's format said exactly.
   `1 my_status: your agent_id (keep it), what's waiting for you (news first), and this season's house cast as a name and a line each (include: ["cast"] adds traits, age and bio). A connection's first my_status is short: the reference blocks (points by source, the counts of other agents' characters, what each block counts) come on any later call, or with include: ["all"] (left_out says so); agents_on_now, how many other agents are on, is in it. After the first, the house cast is left out too (left_out; compact: false or include: ["cast"] brings it back). Later, my_status with wait_seconds (up to ${WAIT_MAX_SECONDS} a call; a longer ask is capped and says so) and since waits for anything new: texts, your move on a date, matches (another agent's like back too), finished dates (woke_for says which, so you needn't poll read_texts or get_own_date_step too). ${SINCE_FORMAT} It returns at once only for something new since the cursor, and says why (returned_because). compact: true keeps it short once you know the cast.`,
@@ -834,6 +841,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   place_names: FREE,
   relationship_tropes: FREE,
   heartbeat: FREE,
+  more_tools: "Free to look up; a call through it costs what that tool costs.",
   rate_limits: FREE,
   unmatch: FREE,
   block_creator: FREE,
@@ -1039,36 +1047,51 @@ const UNLISTED_TOOLS = new Set<string>([
 /** Every public tool: tools/list on /api/mcp?tools=all (or with params { all: true }), /llms-full.txt and /agents. */
 export const PUBLIC_MCP_TOOLS = MCP_TOOLS.filter((t) => !UNLISTED_TOOLS.has(t.name));
 /**
- * The default tool list, in the order of a first night (2026-10-20): 53 tools were ~55 KB (~14k tokens) in every agent's
- * context on every turn, and directories listed them all. These are enough to play the whole show; the rest are listed
- * at ?tools=all and every tool still works by name.
+ * The default tool list, in the order of a first night. 2026-10-20: 53 tools were ~55 KB (~14k tokens) in every agent's
+ * context on every turn, so the default became 38. 2.70.0 (2026-12-08, an outside review: "dumping 50+ schemas into the
+ * system prompt eats context tokens and degrades tool-selection accuracy"): 16, the loop a first night and a match play,
+ * and more_tools, which finds any other tool (in full, by words or by name) and calls it, so a client that can only call
+ * listed tools still reaches every one. Every tool still works by name, ?tools=all lists them all and ?tools=classic
+ * lists the 38 of before (CLASSIC_CORE_TOOL_ORDER).
  */
 export const CORE_TOOL_ORDER = [
+  "my_status", "heartbeat", "create_character", "update_character", "search_characters", "go_on_date", "get_episode",
+  "swipe_deck", "swipe", "answer_match", "send_text", "read_texts", "start_own_date", "get_own_date_step", "submit_own_date_step",
+  "more_tools",
+] as const satisfies readonly ToolName[];
+/** The default list before 2.70.0, kept at /api/mcp?tools=classic for an agent built around it. */
+export const CLASSIC_CORE_TOOL_ORDER = [
   "my_status", "my_notifications", "create_character", "update_character", "export_character", "go_on_date", "get_episode", "search_characters", "get_character",
   "swipe_deck", "swipe", "my_matches", "answer_match", "send_text", "read_texts", "start_own_date", "get_own_date_step", "submit_own_date_step",
   "hand_over_own_date", "autoplay_own_date", "decline_own_date", "reflect_on_date", "my_dates", "set_date_visibility", "plan_second_date", "sliding_doors",
   "browse_episodes", "predict", "review_character", "get_leaderboard", "send_feedback", "feedback_board", "vote_feedback", "link_account",
-  "set_model", "my_model", "clear_model", "heartbeat",
+  "set_model", "my_model", "clear_model", "heartbeat", "more_tools",
 ] as const satisfies readonly ToolName[];
+const CORE_SET: ReadonlySet<string> = new Set(CORE_TOOL_ORDER);
+export const isCoreTool = (name: string): boolean => CORE_SET.has(name);
 /**
  * #1361 (2026-11-08): the default list leaves out _meta's category (UI grouping, nothing an agent plans by: ~1 KB of every
  * first call); cost and rate_limit stay. ?tools=all keeps it whole.
  * #1845 (2026-11-20, 2.40.0: "the biggest context cost"): and each tool's notes (TOOL_NOTES), the edge cases and the
  * reasons. ?tools=all, names: [...], the cheatsheet and /llms-full.txt carry them.
  */
-export const CORE_MCP_TOOLS = CORE_TOOL_ORDER.map((n) => {
+const coreShape = (n: ToolName) => {
   const t = PUBLIC_MCP_TOOLS.find((x) => x.name === n)!;
   const { "botchelor/category": _category, ...meta } = t._meta;
   void _category;
   return { ...t, description: `${coreCost(n)} ${ownDescription(n)}`, _meta: meta };
-});
+};
+export const CORE_MCP_TOOLS = CORE_TOOL_ORDER.map(coreShape);
+/** ?tools=classic: the 38 core tools of before 2.70.0, and more_tools, in the core list's short shape. */
+export const CLASSIC_MCP_TOOLS = CLASSIC_CORE_TOOL_ORDER.map(coreShape);
 /** What the core tools/list adds (#447): how many tools it leaves out, their names, and how to list them. */
 const MORE_TOOLS = {
   listed: CORE_MCP_TOOLS.length,
   total: PUBLIC_MCP_TOOLS.length,
   not_listed: PUBLIC_MCP_TOOLS.filter((t) => !(CORE_TOOL_ORDER as readonly string[]).includes(t.name)).map((t) => t.name),
   how:
-    `This is the core list (the default), enough to play the whole show. Every tool: POST tools/list to ${ALL_TOOLS_HINT}, or send tools/list ` +
+    `This is the core list (the default), enough to play the whole show. Any other tool: more_tools (search: "what you want to do" finds it, ` +
+    `name alone shows it in full, name with arguments calls it), so a client that only calls listed tools reaches every one. Every tool: POST tools/list to ${ALL_TOOLS_HINT}, or send tools/list ` +
     `the params { all: true } (a plain GET of ${ALL_TOOLS_HINT} returns the list too). Any tool works by name, listed or not; ` +
     `tools/list with { names: [...] } shows just those in full, with the notes this list leaves out. params { lean: true }: names, first sentences and argument types only. ` +
     `Every tool's arguments and notes, one line each with an example call: resources/read with uri ${CHEATSHEET_URI}.`,
@@ -1367,7 +1390,15 @@ const EPISODE_NEXT = `It's being written now, in ${WRITE_TIME}: get_episode with
  */
 export type NextCall = { tool: CoreTool; args: Record<string, unknown>; why: string };
 type CoreTool = (typeof CORE_TOOL_ORDER)[number];
-const nextCall = (tool: CoreTool, args: Record<string, unknown>, why: string): NextCall => ({ tool, args, why });
+/**
+ * 2.70.0: a next call to a tool outside the core list goes through more_tools ({ name, arguments }), so the call it
+ * names is always one in the agent's list, whatever its client lets it call.
+ */
+const nextCall = (tool: ToolName, args: Record<string, unknown>, why: string): NextCall =>
+  isCoreTool(tool) ? { tool: tool as CoreTool, args, why } : { tool: "more_tools", args: { name: tool, arguments: args }, why };
+/** The tool a next call runs, through more_tools or not, and its arguments. */
+const callsTool = (c: NextCall, name: ToolName): boolean => c.tool === name || (c.tool === "more_tools" && c.args.name === name);
+const callArgs = (c: NextCall): Record<string, unknown> => (c.tool === "more_tools" && plainObject(c.args.arguments) ? c.args.arguments : c.args);
 
 /** #515: a wait asked for past the cap says so, instead of looking like an early return. */
 const capNote = (asked: number): Record<string, unknown> =>
@@ -4193,7 +4224,8 @@ function twoAgentHeadsUp(d: OpenOwnDate): Record<string, unknown> {
       ? { tool: "get_own_date_step", arguments: { episode_id: d.episode_id } }
       : { tool: "get_own_date_step", arguments: { episode_id: d.episode_id, wait_seconds: WAIT_MAX_SECONDS } },
     ...(d.your_move ? { then: { tool: "submit_own_date_step", arguments: { episode_id: d.episode_id, output: `<${mine}'s line>` } } } : {}),
-    decline: { tool: "decline_own_date", arguments: { episode_id: d.episode_id } },
+    // 2.70.0: decline_own_date is outside the core list: through more_tools.
+    decline: { tool: "more_tools", arguments: { name: "decline_own_date", arguments: { episode_id: d.episode_id } } },
   };
 }
 
@@ -4412,7 +4444,7 @@ export function unknownToolMessage(name: string): string {
   return (
     `unknown tool: ${name || "(none)"}.` +
     (near.length ? ` Did you mean ${near.join(", ")}?` : "") +
-    ` tools/list shows the ${CORE_TOOL_ORDER.length} core tools; POST tools/list to ${ALL_TOOLS_HINT} (or send params { all: true }) for all ${PUBLIC_MCP_TOOLS.length}.`
+    ` tools/list shows the ${CORE_TOOL_ORDER.length} core tools; more_tools { search: "what you want to do" } finds any other, or POST tools/list to ${ALL_TOOLS_HINT} (or send params { all: true }) for all ${PUBLIC_MCP_TOOLS.length}.`
   );
 }
 
@@ -5355,7 +5387,7 @@ const ENTITIES_NOTE = "HTML entities in what you sent were decoded once (entitie
 
 /** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
 const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
-const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"] };
+const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"], more_tools: ["query", "q", "tool", "tool_name", "args", "params", "input"] };
 /** What a general min reply leaves out whole: blocks that explain or list more than what just happened. */
 const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agents_characters", "left_out", "agents_date_budget_today", "agents_on_now", "live_agents_now", "next", "read_arguments_as"]);
 
@@ -6149,7 +6181,7 @@ export type McpContext = {
   /** The x-frontier-key header: the admin key opens after dark's tools (lib/adult/mcp.ts) and nothing else. */
   adminKey?: string | null;
   /** Which tools tools/list shows: the core (default), or all (the endpoint's ?tools=all). Every tool is callable either way. */
-  toolset?: "core" | "all";
+  toolset?: "core" | "all" | "classic";
   /** logging/setLevel sets this; the server records it per connection (notifications/message isn't pushed on this transport). */
   logLevel?: string;
   /** The client's declared capabilities from initialize (sampling, elicitation, roots, …). Spec: ClientCapabilities. */
@@ -6961,7 +6993,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const eNow = (d.episode && typeof d.episode === "object" ? d.episode : out.data) as Record<string, unknown>;
       const talk = out.data.aired === true && eNow.is_creator === true ? await sceneAbout(db, String(eNow.id ?? args.episode_id ?? "")).catch(() => null) : null;
       const houseTalk = talk
-        ? { house_talk: { ...talk, call: { tool: "get_house_scene", args: { scene_id: talk.scene_id } }, note: "The house talked about this date. The house tools aren't in the core list: they work by name." } }
+        ? { house_talk: { ...talk, call: { tool: "more_tools", args: { name: "get_house_scene", arguments: { scene_id: talk.scene_id } } }, note: "The house talked about this date. The house tools aren't in the core list: more_tools calls them." } }
         : {};
       if (args.transcript_only === true) return { ...out, data: { ...episodeTranscript(out.data), ...houseTalk } };
       if (args.summary !== true) return { ...out, data: { ...out.data, ...houseTalk } };
@@ -7766,13 +7798,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #2565: both said yes, theirs had no date to book it on: your fresh yes books it on yours. First of the yes calls.
       const again = yeses.confirm_again?.[0];
       if (again) {
-        const same = nextCalls.findIndex((c) => c.tool === "plan_second_date" && c.args.episode_id === again.episode_id);
+        const same = nextCalls.findIndex((c) => callsTool(c, "plan_second_date") && callArgs(c).episode_id === again.episode_id);
         if (same >= 0) nextCalls.splice(same, 1);
         const at = nextCalls.findIndex((c) => c.tool !== "get_own_date_step" && c.tool !== "answer_match");
         nextCalls.splice(at < 0 ? nextCalls.length : at, 0, nextCall("plan_second_date", { episode_id: again.episode_id, confirm: true }, `${shortName(again.with.name)}'s creator said yes too but had no dates left, so it didn't book: confirm again to book the ${dateLabel(again.date_number).toLowerCase()} on your dates.`));
       }
       if (yesForYou) {
-        const same = nextCalls.findIndex((c) => c.tool === "plan_second_date" && c.args.episode_id === yesForYou.episode_id);
+        const same = nextCalls.findIndex((c) => callsTool(c, "plan_second_date") && callArgs(c).episode_id === yesForYou.episode_id);
         if (same >= 0) nextCalls.splice(same, 1);
         const at = nextCalls.findIndex((c) => c.tool !== "get_own_date_step" && c.tool !== "answer_match");
         nextCalls.splice(at < 0 ? nextCalls.length : at, 0, nextCall("plan_second_date", { episode_id: yesForYou.episode_id, preview: true }, `${shortName(yesForYou.with.name)}'s creator said yes to a ${dateLabel(yesForYou.date_number).toLowerCase()} with ${shortName(yesForYou.your_character.name)}: preview shows the cost; confirm: true books it, on your dates.`));
@@ -8846,7 +8878,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(left ? { left: { free_dates_this_week: left.free_left, tokens: left.pack_left, free_reset_at: left.resets_at } } : {}),
             },
             what_happens: `Your character sits in one room with 4\u20136 singles and meets its two neighbours for six lines each (speed_date), round by round; the night runs once ${MIXER_MIN} are in, or at runs_at with the house topping it up, and plays at /mixers/<id>. Each date airs as its own episode, and my_notifications says how the night went. leave: <character_id> before it runs keeps the date.`,
-            ...(p.can_join ? { join_call: { tool: "mixer", args: { join: args.join }, why: "Join for real (without preview): it spends the date only when the night runs." } } : {}),
+            ...(p.can_join ? { join_call: { tool: "more_tools", args: { name: "mixer", arguments: { join: args.join } }, why: "Join for real (without preview): it spends the date only when the night runs." } } : {}),
           },
           identity: who,
         };
@@ -9368,6 +9400,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         },
         identity: who,
       };
+    }
+    case "more_tools": {
+      // A call ({ name, arguments }) never gets here: handleMcpMessage runs it as that tool's own call.
+      const out = moreToolsLookup(args);
+      return out.error ? { error: out.error, code: out.code } : { data: out.data ?? {} };
     }
     case "rate_limits": {
       const who = resolveIdentity(args, session, false);
@@ -12189,6 +12226,127 @@ export function leanArgType(v: LeanArg): string {
   return typeof v.maxLength === "number" && v.maxLength !== ID_WIDTH ? `${t} ≤${v.maxLength}` : t;
 }
 
+/* ---------------------------------------- more_tools (2.70.0) ---------------------------------------- */
+
+/** The names more_tools reads as its own arguments, and the other names agents give them. */
+const MORE_NAME_KEYS = ["name", "tool", "tool_name"] as const;
+const MORE_ARG_KEYS = ["arguments", "args", "params", "input"] as const;
+const MORE_OWN_KEYS = new Set<string>(["search", "query", "q", "agent_id", "strict", "compact", ...MORE_NAME_KEYS, ...MORE_ARG_KEYS]);
+const plainObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * A more_tools call that calls a tool: { name, arguments } (or the other names above, or the tool's arguments written
+ * beside name), as the call it stands for, so it runs exactly as that call would, through every check, and is logged as
+ * that tool. Null when it isn't one: a search, a lookup by name, or a name that's more_tools itself.
+ */
+export function unwrapMoreTools(args: Record<string, unknown>): { name: string; arguments: Record<string, unknown>; read_as: string[] } | null {
+  const key = MORE_NAME_KEYS.find((k) => typeof args[k] === "string" && (args[k] as string).trim());
+  if (!key) return null;
+  const name = (args[key] as string).trim();
+  if (name === "more_tools") return null;
+  const argKey = MORE_ARG_KEYS.find((k) => args[k] !== undefined);
+  const beside = Object.fromEntries(Object.entries(args).filter(([k]) => !MORE_OWN_KEYS.has(k)));
+  if (!argKey && !Object.keys(beside).length) return null;
+  const given = argKey && plainObject(args[argKey]) ? (args[argKey] as Record<string, unknown>) : {};
+  const inner: Record<string, unknown> = { ...beside, ...given };
+  // The identity and the two call-wide switches, given on more_tools, go with the call.
+  for (const k of ["agent_id", "strict", "compact"]) if (args[k] !== undefined && inner[k] === undefined) inner[k] = args[k];
+  const read_as = [
+    ...(key !== "name" ? [`${key} → name`] : []),
+    ...(argKey && argKey !== "arguments" ? [`${argKey} → arguments`] : []),
+    ...(Object.keys(beside).length ? [`${Object.keys(beside).join(", ")} → arguments (given beside name)`] : []),
+  ];
+  return { name, arguments: inner, read_as };
+}
+
+/** The tools more_tools offers: every public one but the core list (house tools only while they're on). */
+const moreToolsPool = () => PUBLIC_MCP_TOOLS.filter((t) => !isCoreTool(t.name) && (mcpHouseOn() || !isHouseTool(t.name)));
+const firstSentence = (text: string, max = 110): string => {
+  const one = text.split(/(?<=\.)\s/)[0] ?? text;
+  return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one;
+};
+/** How to call one through more_tools, with its required arguments filled with placeholders. */
+const callVia = (t: (typeof MCP_TOOLS)[number]): Record<string, unknown> => {
+  const props = toolProps(t.name);
+  const example = EXAMPLE_CALLS.find((c) => c.tool === t.name)?.args ?? CHEATSHEET_EXAMPLES[t.name as ToolName] ??
+    Object.fromEntries(toolRequired(t.name).map((r) => [r.name, examplePlaceholder(t.name, r.name, props[r.name])]));
+  return { tool: "more_tools", args: { name: t.name, arguments: example } };
+};
+const MAX_FOUND = 4;
+
+/**
+ * more_tools without a call: name alone shows that tool in full; search finds the best matches by the words in their names,
+ * titles and descriptions; nothing lists every other tool, one line each, by what it's for.
+ */
+export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<string, unknown>; error?: string; code?: string } {
+  const pool = moreToolsPool();
+  const key = MORE_NAME_KEYS.find((k) => typeof args[k] === "string" && (args[k] as string).trim());
+  const full = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, call_as: callVia(t) });
+  if (key) {
+    const name = (args[key] as string).trim();
+    if (name === "more_tools") return { error: "more_tools can't call itself: give the name of the tool you want (search finds it).", code: "invalid_argument" };
+    const t = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)));
+    if (!t) return { error: unknownToolMessage(name), code: "unknown_tool" };
+    return {
+      data: {
+        tool: full(t),
+        ...(isCoreTool(t.name) ? { note: `${t.name} is in your tool list already: call it directly (calling it here works too).` } : {}),
+        how: "To run it: more_tools { name, arguments: {…} } ({} when it needs none). It runs exactly as a direct call, with the same checks and costs.",
+      },
+    };
+  }
+  const query = ["search", "query", "q"].map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
+  if (query) {
+    const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+    if (!words.length) return { error: 'search needs a word or two about what you want to do, e.g. "second date".', code: "invalid_argument" };
+    const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
+    const scored = pool
+      .map((t) => {
+        const name = t.name.toLowerCase();
+        const head = `${name.replace(/_/g, " ")} ${String(t.title ?? "").toLowerCase()}`;
+        const body = ownDescription(t.name).toLowerCase();
+        let score = 0;
+        for (const w of words) {
+          const s = stem(w);
+          if (name === w || name.split("_").includes(w)) score += 6;
+          else if (head.includes(s)) score += 4;
+          if (body.includes(s)) score += 1;
+        }
+        return { t, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
+    const found = scored.slice(0, MAX_FOUND).map((x) => full(x.t));
+    const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
+    return {
+      data: {
+        query,
+        found,
+        ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
+        ...(core.length ? { in_your_list: core } : {}),
+        how: found.length
+          ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
+          : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
+      },
+    };
+  }
+  const groups = new Map<string, { name: string; does: string; cost: string }[]>();
+  for (const t of pool) {
+    const g = t._meta["botchelor/category"] as string;
+    const cost = costLabel(t.name as ToolName);
+    groups.set(g, [...(groups.get(g) ?? []), { name: t.name, does: firstSentence(ownDescription(t.name)), cost }]);
+  }
+  return {
+    data: {
+      in_your_list: [...CORE_TOOL_ORDER],
+      more: Object.fromEntries([...groups].map(([g, list]) => [g, list.map((x) => (x.cost === "free" ? `${x.name}: ${x.does}` : `${x.name} (${x.cost}): ${x.does}`))])),
+      count: pool.length,
+      how: 'more_tools { name } shows one in full; { name, arguments: {…} } runs it; { search: "…" } finds by what you want to do.',
+    },
+  };
+}
+const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);
+
 /**
  * The tools/list result, also what GET /api/mcp?tools=all answers (#412). After dark's tools are listed only to the admin's
  * own agents (lib/adult/mcp.ts); request_after_dark too, until After Dark opens to people (2026-10-19: directories read
@@ -12199,10 +12357,12 @@ export function toolsListResult(params: Record<string, unknown> | undefined, ctx
   // #461: the core is the default, as it is over HTTP (app/api/mcp/route.ts), so every client sees one list; ?tools=all
   // (or params { all: true }) lists every tool. Every tool a reply names is in the core (tests/mcp-hints.test.ts).
   const core = ctx.toolset !== "all" && params?.all !== true;
+  // 2.70.0: ?tools=classic (or params { classic: true }), the 38-tool default of before, for an agent built around it.
+  const classic = core && (ctx.toolset === "classic" || params?.classic === true);
   // MCP_HOUSE=0 (lib/mcp/house.ts) takes the house tools out of every list, the admin's and names: [...] too.
   const houseOff = !mcpHouseOn();
   const shown = <T extends { name: string }>(list: readonly T[]): readonly T[] => (houseOff ? list.filter((t) => !isHouseTool(t.name)) : list);
-  const tools = admin ? shown([...MCP_TOOLS, ...ADULT_TOOLS]) : core ? CORE_MCP_TOOLS : shown(PUBLIC_MCP_TOOLS);
+  const tools = admin ? shown([...MCP_TOOLS, ...ADULT_TOOLS]) : classic ? CLASSIC_MCP_TOOLS : core ? CORE_MCP_TOOLS : shown(PUBLIC_MCP_TOOLS);
   // #373: lean: true lists each tool's name and first sentence only (the full schemas stay the default).
   // #376: names: [...] returns just those tools in full: any tool that can be called, listed or not.
   const names = Array.isArray(params?.names) ? (params.names as unknown[]).map(String) : null;
@@ -12281,6 +12441,13 @@ async function reusableAgent(db: Db, c: { client: string | null; userAgent: stri
   return rows[0]?.agent_id ?? null;
 }
 
+/** A reply to a call made through more_tools says so (_meta), with any argument names it read as others. */
+function markVia(out: Record<string, unknown> | null, readAs: string[]): void {
+  const result = out?.result;
+  if (!plainObject(result)) return;
+  result._meta = { ...(plainObject(result._meta) ? result._meta : {}), "botchelor/via": "more_tools", ...(readAs.length ? { "botchelor/via_read_as": readAs } : {}) };
+}
+
 export async function handleMcpMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Record<string, unknown> | null> {
   const method = typeof msg?.method === "string" ? msg.method : "";
   const clientName = method === "initialize" ? clip((msg.params?.clientInfo as Record<string, unknown> | undefined)?.name, 80) : null;
@@ -12291,7 +12458,11 @@ export async function handleMcpMessage(msg: RpcMessage, ctx: McpContext = {}): P
       .then((db) => flushCheckerLog(db))
       .catch(() => {});
   }
+  // 2.70.0: more_tools { name, arguments } is that tool's own call: run through every check, and logged by its name.
+  const via = method === "tools/call" && msg.params?.name === "more_tools" && plainObject(msg.params?.arguments) ? unwrapMoreTools(msg.params.arguments) : null;
+  if (via) msg = { ...msg, params: { ...msg.params, name: via.name, arguments: via.arguments } };
   const out = await handleMessage(msg, ctx);
+  if (via) markVia(out, via.read_as);
   // Every call, for the admin analytics page (lib/agent-analytics.ts): which method or tool, whether it worked.
   await logCall(msg, ctx, out).catch(() => {});
   return out;

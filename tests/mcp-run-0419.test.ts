@@ -414,7 +414,11 @@ describe("9. enums are visible in every tool list", () => {
   const coreKeys = Object.keys(ENUM_SOURCES).filter((k) => CORE_MCP_TOOLS.some((x) => x.name === k.split(".")[0]));
 
   it("the core tools/list (the default) keeps every enum array, sliding_doors.change and predict.pick included", async () => {
-    expect(coreKeys).toEqual(expect.arrayContaining(["sliding_doors.change", "predict.pick", "create_character.partner_style"]));
+    expect(coreKeys).toEqual(expect.arrayContaining(["create_character.partner_style", "swipe_deck.only"]));
+    // 2.70.0: sliding_doors and predict left the default list; the classic list (the same short shape) keeps their enums.
+    const classic = (await rpc("tools/list", { classic: true }, {})).result.tools;
+    expect(listedEnum(classic, "sliding_doors.change")).toEqual([...ENUM_SOURCES["sliding_doors.change"]]);
+    expect(listedEnum(classic, "predict.pick")).toEqual([...ENUM_SOURCES["predict.pick"]]);
     const core = (await rpc("tools/list", {}, {})).result.tools;
     for (const key of coreKeys) expect([key, listedEnum(core, key)]).toEqual([key, [...ENUM_SOURCES[key]]]);
     // Over plain HTTP too (GET ?tools=core, what directories read).
@@ -424,8 +428,9 @@ describe("9. enums are visible in every tool list", () => {
 
   it("the lean list carries them as arrays (enums), not only as a|b|c text", async () => {
     const lean = (await rpc("tools/list", { lean: true }, {})).result.tools as Any[];
-    expect(lean.find((x) => x.name === "sliding_doors").enums.change).toEqual(["bolder", "safer", "bigger_budget", "long_game"]);
-    expect(lean.find((x) => x.name === "predict").enums).toMatchObject({ pick: ["second_date", "friends", "disaster"], drama_pick: ["a", "b", "neither"] });
+    const classicLean = (await rpc("tools/list", { lean: true, classic: true }, {})).result.tools as Any[];
+    expect(classicLean.find((x) => x.name === "sliding_doors").enums.change).toEqual(["bolder", "safer", "bigger_budget", "long_game"]);
+    expect(classicLean.find((x) => x.name === "predict").enums).toMatchObject({ pick: ["second_date", "friends", "disaster"], drama_pick: ["a", "b", "neither"] });
     for (const key of coreKeys) {
       const [tool, arg] = key.split(".");
       expect([key, lean.find((x) => x.name === tool).enums?.[arg]]).toEqual([key, [...new Set(ENUM_SOURCES[key])]]);

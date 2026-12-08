@@ -14,6 +14,7 @@ import { centsIn, isTestModeLink, paymentLinkUrl, RENEWAL_GRACE_MS } from "./str
 import { plusMonth } from "./billing-dates";
 import { soft } from "./soft";
 import { claimStripeEvent } from "./stripe-events";
+import { COMPANION_TRIAL_DAYS } from "./companion-shared";
 
 type Env = Record<string, string | undefined>;
 
@@ -28,10 +29,12 @@ export type PlanSpec = {
   /** Where its Payment Link is set. */
   linkEnv: string;
   priceEnv: string;
+  /** Free days before the first charge: the Payment Link's trial_period_days, set together with it (0: none). */
+  trialDays: number;
 };
 
 export const PLANS: Record<PlanId, PlanSpec> = {
-  companion: { id: "companion", name: "Companion Plan", price: "$9.99 a month", linkEnv: "COMPANION_PLAN_LINK", priceEnv: "COMPANION_PLAN_PRICE" },
+  companion: { id: "companion", name: "Companion Plan", price: "$9.99 a month", linkEnv: "COMPANION_PLAN_LINK", priceEnv: "COMPANION_PLAN_PRICE", trialDays: COMPANION_TRIAL_DAYS },
 };
 
 const isPlan = (v: unknown): v is PlanId => (PLAN_IDS as readonly unknown[]).includes(v);
@@ -214,13 +217,15 @@ const longDay = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day:
  * confirmation after subscribing and a yearly reminder, each saying what it is, how often and how much it charges, and
  * how to cancel online), as lib/adult/billing.ts says them for After Dark.
  */
-export function planEmail(plan: PlanId, kind: "confirmation" | "reminder", o: { price: string; renews: Date | null; manage: string | null; base: string }) {
+export function planEmail(plan: PlanId, kind: "confirmation" | "reminder", o: { price: string; renews: Date | null; manage: string | null; base: string; trial?: boolean }) {
   const spec = PLANS[plan];
   const page = `${o.base}/companion/plan`;
   const cancel = o.manage ?? page;
   const lines = [
     kind === "confirmation" ? `Thanks for subscribing. This confirms your ${spec.name} on Botchelor.` : `A yearly reminder: your ${spec.name} on Botchelor renews automatically.`,
-    `It costs ${o.price}, charged every month until you cancel${o.renews ? `; the next charge is on ${longDay(o.renews)}` : ""}. Stripe handles the billing.`,
+    o.trial && o.renews
+      ? `It starts with a free trial. The first charge, ${o.price}, is on ${longDay(o.renews)} unless you cancel before then, and it's charged every month after until you cancel. Stripe handles the billing.`
+      : `It costs ${o.price}, charged every month until you cancel${o.renews ? `; the next charge is on ${longDay(o.renews)}` : ""}. Stripe handles the billing.`,
     `It gives you unlimited messages with every companion (fair use: 3,000 a month).`,
     `You can cancel any time, online, in Stripe's billing portal (${cancel}). Cancelling stops the next charge; the plan runs to the end of the month you paid for, with no partial refunds. The plan's terms: ${o.base}/terms#companion-plan`,
     "If you didn't expect this email, reply and we'll look into it.",
@@ -234,10 +239,10 @@ export function planEmail(plan: PlanId, kind: "confirmation" | "reminder", o: { 
 }
 
 /** Sends a plan's confirmation or yearly reminder to the address they paid with. */
-export async function sendPlanEmail(db: Db, userId: string, plan: PlanId, kind: "confirmation" | "reminder", env: Env = process.env): Promise<boolean> {
+export async function sendPlanEmail(db: Db, userId: string, plan: PlanId, kind: "confirmation" | "reminder", env: Env = process.env, trial = false): Promise<boolean> {
   const r = (await db.query<{ email: string | null; period_end: Date | string | null }>(`select email, period_end from plan_entitlements where user_id = $1 and plan = $2`, [userId, plan])).rows[0];
   if (!r?.email) return false;
-  const message = planEmail(plan, kind, { price: planPrice(plan, env), renews: r.period_end ? new Date(r.period_end) : null, manage: portalLink(env), base: siteUrl(env) });
+  const message = planEmail(plan, kind, { price: planPrice(plan, env), renews: r.period_end ? new Date(r.period_end) : null, manage: portalLink(env), base: siteUrl(env), trial });
   return (await sendAccountEmail(db, userId, `${plan}_plan_${kind}`, r.email, message, env)) === "sent";
 }
 

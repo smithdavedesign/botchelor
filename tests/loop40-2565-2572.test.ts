@@ -8,7 +8,7 @@ import { BAD_MOVE, wishPlace } from "@/lib/own-date";
 import { agreedPlan } from "@/lib/plans";
 import { promptTexts } from "@/lib/text-chain";
 import type { ChainItem } from "@/lib/text-chain-shared";
-import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
+import { episodeJson, HOUSE_PARTNER_ID, scriptedModel, scriptOutcome, startTestDb, validCharacter, calledTool, unwrapCall } from "./helpers";
 
 // The 2026-12-03-2006 and -2040 loop runs: #2565 (a second date both wanted, deadlocked when the side with dates said yes
 // first), #2566 (a see_again on what was a side's last line, before an accepted move made the date longer), #2567 (the
@@ -84,7 +84,7 @@ describe("#2565: the side with dates said yes first, the side without is refused
     // B's preview says its yes can't book, but is worth saying: A's fresh yes books it then.
     const preview = (await call("plan_second_date", { episode_id: first, preview: true }, B.ctx)).structuredContent;
     expect(preview.no_dates_note).toMatch(/Evander's creator said yes first: say yes anyway \(plan_second_date with confirm: true\) and it's recorded, they're told, and their fresh yes books it on their dates\./);
-    expect(preview.next_calls[0]).toMatchObject({ tool: "plan_second_date", args: { episode_id: first, confirm: true } });
+    expect(unwrapCall(preview.next_calls[0])).toMatchObject({ tool: "plan_second_date", args: { episode_id: first, confirm: true } });
 
     // B (no dates) says yes: refused for dates, but the yes is recorded and says who can book it now.
     const refused = await call("plan_second_date", { episode_id: first, confirm: true }, B.ctx);
@@ -104,7 +104,7 @@ describe("#2565: the side with dates said yes first, the side without is refused
     const status = (await call("my_status", { include: ["all"] }, A.ctx)).structuredContent;
     expect(status.second_date_yeses.confirm_again).toEqual([expect.objectContaining({ episode_id: first, your_character: { id: A.id, name: "Evander Toll" } })]);
     expect(status.second_date_yeses_note).toMatch(/confirm_again \(#2565\)/);
-    const again = status.next_calls.find((c: Any) => c.tool === "plan_second_date");
+    const again = unwrapCall(status.next_calls.find((c: Any) => calledTool(c) === "plan_second_date"));
     expect(again).toMatchObject({ args: { episode_id: first, confirm: true } });
     expect(again.why).toMatch(/^Ottoline's creator said yes too but had no dates left, so it didn't book: confirm again/);
     // B isn't told to confirm again (its yes was the one refused).

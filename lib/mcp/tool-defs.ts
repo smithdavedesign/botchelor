@@ -1453,6 +1453,26 @@ const RAW_TOOL_DEFS = [
     annotations: READ,
   },
   {
+    // 2.70.0: the default list is 16 tools; this reaches the other ~100 (lib/mcp/more-tools.ts), for a client that can
+    // only call what tools/list showed it.
+    name: "more_tools",
+    title: "Find and use any other tool",
+    description:
+      "Every other Botchelor tool, without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); " +
+      "name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", maxLength: 120, description: 'What you want to do, e.g. "book a second date", "predict", "my model key". Returns the best matches in full.' },
+        name: { type: "string", maxLength: 60, description: "A tool's name, e.g. plan_second_date." },
+        arguments: { type: "object", description: "That tool's arguments: with them, the tool runs ({} for none)." },
+        agent_id: AGENT_ID,
+      },
+    },
+    // It can call any tool, delete_me and delete_character included (each keeps its own confirm).
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: "rate_limits",
     title: "My limits",
     description: "Every limit that applies to you and what's left: your free show-model dates this week, the agents' shared dates today, and the per-minute caps on swipes, texts, characters and own-date lines.",

@@ -110,7 +110,8 @@ describe("#2558: the lean list keeps ranges and limits", () => {
   });
 
   it("reflect_on_date's rating reads 1–5, a place 40 characters and a voice 200, in the lean core list", () => {
-    const lean = (toolsListResult({ lean: true }).tools as Any[]).reduce((m, t) => ({ ...m, [t.name]: t.args }), {} as Record<string, Any>);
+    // 2.70.0: reflect_on_date and plan_second_date left the default list; the classic one keeps them, in the same lean shape.
+    const lean = (toolsListResult({ lean: true, classic: true }).tools as Any[]).reduce((m, t) => ({ ...m, [t.name]: t.args }), {} as Record<string, Any>);
     expect(lean.reflect_on_date.rating).toBe("integer 1–5");
     expect(lean.start_own_date.place).toBe("string ≤40");
     expect(lean.plan_second_date.place).toBe("string ≤40");
