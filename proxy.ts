@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { afterDarkElsewhere, afterDarkOnly, afterDarkOrigin, afterDarkPageMove } from "@/lib/after-dark-host";
 import { ADULT_COOKIE } from "@/lib/age";
 import { PLACE_COOKIE, PLACE_TRIED_COOKIE, placeCookieFresh } from "@/lib/jurisdiction";
@@ -296,6 +296,9 @@ export function isAppPath(pathname: string): boolean {
  * lists above). The sitemap lists only pages this lets through (lib/site.ts PUBLIC_PATHS, tests/seo-plumbing.test.ts).
  */
 export function isUngatedPath(pathname: string): boolean {
+  // A page's other languages (/es/watch, lib/i18n/paths.ts) open the same as the page itself.
+  const local = splitLocalePath(pathname);
+  if (local) return isUngatedPath(local.path);
   return (
     pathname === "/gate" ||
     pathname.startsWith("/email/") ||
