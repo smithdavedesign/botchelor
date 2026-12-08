@@ -15,6 +15,7 @@ import { listOpenCharacters } from "@/lib/dating";
 import { firstDateFormat } from "@/lib/first-date";
 import { expressCreateOn, EXPRESS_TEXT_MAX } from "@/lib/express-create";
 import { claimableArt } from "@/lib/showcase-art";
+import { soft } from "@/lib/soft";
 import { getDb } from "@/lib/db";
 import { listMyCharacters } from "@/lib/game";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
@@ -112,7 +113,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   // in the builder, the second alongside. Only a pair the test itself takes; anything else opens the builder as usual.
   const pair = readChemistry(sp);
   // "Make them yours" from a picture of original art on the showcase (lib/showcase-art.ts): it's their face, if still free.
-  const art = typeof sp.art === "string" ? await claimableArt(db ?? (await getDb()), sp.art.slice(0, 64)).catch(() => null) : null;
+  const art = typeof sp.art === "string" ? await claimableArt(db ?? (await getDb()), sp.art.slice(0, 64)).catch(soft("create: original art", null)) : null;
   // Open casting (lib/casting.ts): while a Botchelor lead is taking walk-ons, the send card's first date is with the lead.
   const lead = await castingLead(db ?? (await getDb())).catch(() => null);
   const casting: CastingForClient | null = lead ? { phase: lead.phase, billing: leadBilling(lead), lead: lead.lead, hour: ceremonyHourUtc(), minute: CEREMONY_RUNS_AT_MINUTE } : null;
