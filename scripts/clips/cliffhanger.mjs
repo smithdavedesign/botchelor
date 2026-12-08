@@ -34,7 +34,7 @@ import { launchChromium } from "./daily-clip.mjs";
 import { bestLineIndex, estimateSeconds, keepFor, SERIES_MARK } from "./daily-episode.mjs";
 import { backdropOf, beatSeconds, chunksOf, chunkTimes, endingLabel, fetchEpisodes, firstName, LEAD_IN, LOUDNESS, pickText, resolveBeats, sentences, SILENT_SECONDS, speak, textSize, VOICE_SPEED } from "./episode-cut.mjs";
 import { creditLines } from "./post-kit.mjs";
-import { textCardUrl, textLine } from "./text-link.mjs";
+import { textCardUrl, textLine, voteLine } from "./text-link.mjs";
 import { soundSeconds, veniceKey } from "./voice.mjs";
 
 /** How long the cut runs, seconds: at least `min` (the question is held), lines fitted to about `fit` before the voices exist. */
@@ -374,7 +374,7 @@ const TAGS = "#botchelor #aicharacters #datingshow #realitytv #originalcharacter
  * The caption to paste (pure): the question first (the loop makes it the Short's title), yesterday's answer right under
  * it, then the call to comment, the whole date for whoever can't wait, the AI line, credits and tags.
  */
-export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = null, text = null } = {}) {
+export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = null, text = null, vote = null } = {}) {
   const host = new URL(base).host;
   const watch = `${host}${e.share_path ?? `/episodes/${e.id}`}?s=tiktok`;
   const options = optionsLine(e);
@@ -383,6 +383,7 @@ export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = 
     ...(answer ? [answer] : []),
     "",
     `${edl.question.includes(options) ? "" : `${options} `}Call it in the comments: the answer is in tomorrow's episode.`,
+    ...(voteLine(vote, base) ? [voteLine(vote, base)] : []),
     ...(text ? [textLine(text, base)] : []),
     `Can't wait? The whole date: ${watch}`,
     "Every character is AI, and every date is AI-generated fiction.",
@@ -804,7 +805,7 @@ export async function renderCliffhanger(edl, e, { base, out, n = 1, caption, che
  * The day's cliffhanger for one aired public date `e` (fetchEpisodes'), into `out`, as day `day` of the series. Refuses
  * (throws) a cut that would say how the date ended, so the caller can cut the full episode instead. Returns {total, answer}.
  */
-export async function buildCliffhanger(e, { base, posts, out, day, text = null, log = (m) => console.error(m) }) {
+export async function buildCliffhanger(e, { base, posts, out, day, text = null, vote = null, log = (m) => console.error(m) }) {
   // The cut as it always was, with no film in it: what's made when the date has none, or its film can't be used.
   const edl = cliffhangerEdl(e, { n: day, film: false, text, base });
   const hits = spoilerHits(cutText(edl, [e]), e);
@@ -814,18 +815,18 @@ export async function buildCliffhanger(e, { base, posts, out, day, text = null, 
   const hasFilm = Boolean(filmed.scenes?.length || filmed.segments.some((s) => s.clip));
   if (hasFilm && !spoilerHits(cutText(filmed, [e]), e).length) {
     try {
-      return await cutCliffhanger(filmed, e, { base, posts, out, day, text, log });
+      return await cutCliffhanger(filmed, e, { base, posts, out, day, text, vote, log });
     } catch (err) {
       log(`cliffhanger: the date's film couldn't be used (${err?.message ?? err}); cutting it without`);
     }
   }
-  return cutCliffhanger(edl, e, { base, posts, out, day, text, log });
+  return cutCliffhanger(edl, e, { base, posts, out, day, text, vote, log });
 }
 
 /** One EDL cut into `out` with its caption and checklist. Returns {total, answer, film}. */
-async function cutCliffhanger(edl, e, { base, posts, out, day, text, log }) {
+async function cutCliffhanger(edl, e, { base, posts, out, day, text, vote, log }) {
   const answer = await yesterdaysAnswer(posts, { before: day, episode: e.id, base });
-  const caption = cliffCaption(e, edl, { base, answer, text });
+  const caption = cliffCaption(e, edl, { base, answer, text, vote });
   const [a, b] = e.characters.map((c) => c.name);
   const { total, film } = await renderCliffhanger(edl, e, {
     base,

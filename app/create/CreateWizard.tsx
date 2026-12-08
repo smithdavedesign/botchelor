@@ -395,6 +395,7 @@ export default function CreateWizard({
   startPair = null,
   startImported = false,
   startMeet = null,
+  startArt = null,
   firstFormat = DEFAULT_FIRST_DATE_FORMAT,
   lookTiles = [],
   afterDark = false,
@@ -428,6 +429,8 @@ export default function CreateWizard({
   startImported?: boolean;
   /** A house cast member a post named (/create?meet=<id>): a first character's first date is with them. */
   startMeet?: string | null;
+  /** A picture of original art on the showcase (/create?art=<id>): their portrait once they're saved, if still free. */
+  startArt?: { id: string; title: string; image: string } | null;
   /** The format a first character's instant first date plays in (lib/first-date.ts firstDateFormat, FIRST_DATE_FORMAT). */
   firstFormat?: FormatId;
   /** The looks builder's tiles that have a picture (lib/looks-draw.ts readyTiles). */
@@ -1095,6 +1098,7 @@ export default function CreateWizard({
         ...(week.trim() ? { this_week: week.trim() } : {}),
         ...(hidingList(hiding).length ? { hiding: hidingList(hiding) } : {}),
         ...(typeTags?.length ? { tags: typeTags } : {}),
+        ...(startArt ? { art_id: startArt.id } : {}),
         attest,
         // The same box says they're 18 or older: the only thing that lets the save set the 18+ gate's cookie.
         ...(attest ? { over_18: true } : {}),
@@ -1472,6 +1476,13 @@ export default function CreateWizard({
         {step === S.identity && (
           <fieldset className="wizard-fields">
             <legend className="wizard-legend">{tr("Who are they?")}</legend>
+            {startArt && !edit && (
+              <div className="row" style={{ gap: 12, alignItems: "center" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by the showcase's own gate, already sized */}
+                <img src={startArt.image} alt={startArt.title} width={72} style={{ borderRadius: 8 }} />
+                <p className="muted small">{tr("This picture is their face. Give them a name and a story, and they're yours.")}</p>
+              </div>
+            )}
             {!edit && (
               <p className="muted sample-row">
                 {tr("In a hurry?")}{" "}

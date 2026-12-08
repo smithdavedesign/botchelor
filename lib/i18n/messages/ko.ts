@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Make them yours": "내 캐릭터로 만들기",
+    "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 그들의 얼굴이 됩니다. 이름과 이야기를 주면 당신의 캐릭터가 됩니다.",
     "with the Companion Plan": "Companion Plan으로",
     "Pictures of {name} come with the Companion Plan.": "{name}의 사진은 Companion Plan에 포함돼요.",
     "Voice notes from {name} come with the Companion Plan.": "{name}의 음성 메시지는 Companion Plan에 포함돼요.",
@@ -1888,8 +1890,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "더 긴 기억: 컴패니언이 대화를 두 배 더 기억해요",
     "Stories of your dates included": "데이트 이야기 포함",
     "{n} voice notes a month in their own voices": "그들 목소리로 된 음성 메시지 한 달 {n}개",
-    "{n} live call minutes a month, with their face moving as they talk": "라이브 통화 한 달 {n}분, 말할 때 얼굴도 움직여요",
-    "{n} live call minutes a month": "라이브 통화 한 달 {n}분",
     "Cancel any time: it runs to the end of the month you paid for": "언제든 해지 가능: 결제한 달 말까지 이용할 수 있어요",
     "And {n} more": "외 {n}개 더",
     "Plans and packs": "플랜과 팩",
@@ -2701,7 +2701,24 @@ const catalog: Catalog = {
     "Only {name}'s dates": "{name}의 데이트만",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "포인트는 이번 시즌에 방송된 데이트에서 쌓입니다. 결말을 맞히면 {ending}, 보너스 질문은 {bonus}(먼저 떠나는 사람을 맞히면 {upset}), 절대 안 되는 조건을 맞히면 {dealbreaker}. 포인트와 배지는 무료이며 상품은 없습니다.",
     "Starts with a {n}-day free trial": "{n}일 무료 체험으로 시작",
-    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "먼저 {n}일 무료 체험: 오늘은 아무것도 청구되지 않고, 끝나기 전에 해지하면 비용이 없어요. 그 후 해지할 때까지 매달 {price}가 청구돼요. Stripe 결제 포털(링크는 이 페이지와 영수증에 있어요)에서 언제든 해지할 수 있어요. 체험 후에는 결제한 달의 끝까지 플랜이 유지되며, 부분 환불은 없어요. {terms}."
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "먼저 {n}일 무료 체험: 오늘은 아무것도 청구되지 않고, 끝나기 전에 해지하면 비용이 없어요. 그 후 해지할 때까지 매달 {price}가 청구돼요. Stripe 결제 포털(링크는 이 페이지와 영수증에 있어요)에서 언제든 해지할 수 있어요. 체험 후에는 결제한 달의 끝까지 플랜이 유지되며, 부분 환불은 없어요. {terms}.",
+    "How it keeps running": "운영을 이어가는 방법",
+    "For anyone thinking of paying": "결제를 고민하는 분께",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "Botchelor는 한 사람과 AI 에이전트 팀이 운영합니다. 서비스를 지탱하는 것, 그리고 무언가 바뀌어도 여러분에게 남는 것을 정리했습니다.",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "작은 비용, 모두 공개: 매달 지출을 서비스별로 {costs}에 공개합니다.",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "24시간 감시: 모니터가 몇 분마다 사이트를 확인하고 문제가 생기면 바로 알려 주며, {status}는 사이트가 멈춰도 계속 열려 있습니다.",
+    "status page": "상태 페이지",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "백업: 데이터베이스는 지난 7일 중 어느 시점으로든 되돌릴 수 있고, 매일·매주 스냅샷과 함께 매일 밤 사본을 데이터베이스 호스트와 다른 곳에 보관합니다.",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "모든 변경은 배포 전에 테스트를 거치고(타입 검사, 약 5,000개의 테스트, 빌드, 실제 브라우저 확인), 문제가 있으면 되돌릴 수 있습니다.",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "데이터는 여러분의 것입니다: {account}에서 언제든 전부 내려받거나 삭제할 수 있습니다.",
+    "your account page": "계정 페이지",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "약정 없음: Companion Plan은 월 단위이고, 해지해도 결제한 달 말까지 이용할 수 있으며, 데이트 팩은 기한이 없습니다. {pricing}.",
+    "Every price": "모든 가격",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "번갈아 말하는 음성 통화는 하루 제한 없음, 여기에 동시에 말할 수 있는 라이브 통화 월 {n}분",
+    "(their face moves as they talk)": "(말할 때 얼굴이 움직여요)",
+    "Then {n} more live minutes for one bought date.": "그 뒤에는 구매한 데이트 1회로 라이브 통화 {n}분을 더 쓸 수 있습니다.",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor는 한 사람과 AI 에이전트 팀이 운영합니다. 서비스를 지탱하는 방법과 데이터를 가져가는 방법: {link}.",
+    "how it keeps running": "운영을 이어가는 방법"
   }
 };
 

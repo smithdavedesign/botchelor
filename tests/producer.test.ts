@@ -479,7 +479,7 @@ describe("the daily lines", () => {
     expect(story).toMatchObject({ day: TODAY, logline: beat.logline, previously: beat.previously, tonight: beat.tonight });
     expect(story.episodes).toEqual([{ id: "pr-about", day: TODAY, logline: beat.logline }]);
     vi.setSystemTime(at);
-    expect(await (await storyGet(new Request(`${BASE_URL}/api/story`))).json()).toEqual({ ...story, lead: null });
+    expect(await (await storyGet(new Request(`${BASE_URL}/api/story`))).json()).toEqual({ ...story, lead: null, show: expect.any(Object) });
     // A day with no beat is an empty answer, not an error.
     await t.db.query("delete from story_beats");
     expect(await clipStory(t.db, at)).toEqual({ day: null, logline: null, previously: null, tonight: null, episodes: [] });

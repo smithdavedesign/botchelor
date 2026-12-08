@@ -235,19 +235,28 @@ export function PrivacyInShort() {
           that as a sale). Global Privacy Control in your browser counts as a no.
         </li>
         <li>
-          An account is optional: without one, a random ID in a cookie keeps your characters and picks together. We never
-          see your card number.
+          What we keep: your characters and their dates, your companion conversations and what a companion remembers
+          about you, and your account and purchases (<a href="#what-we-store">the full list</a>). An account is
+          optional: without one, a random ID in a cookie keeps your characters and picks together. We never see your card
+          number. You can get a copy of your data, correct it or have it deleted: <a href="#rights">your rights</a> says
+          how.
         </li>
         <li>
-          <a href="#analytics">Google Analytics</a> measures the site. In the EEA, the UK and Switzerland it waits until you
-          allow it, and anywhere you can turn it off.
+          Your companion conversations are private: only you see them (unless you report a reply), they never train models
+          or go to research partners, and you can delete {companionMessageDelete() ? "a message, " : ""}a whole conversation
+          or what a companion remembers at any time. Your data trains or tests our own models only if you opt in, and even
+          then only dates that aired publicly. Licensing them to research partners is a separate opt-in.
         </li>
         <li>
-          Your data trains or tests our own models only if you opt in, and even then only dates that aired publicly. Licensing
-          them to research partners is a separate opt-in.
+          On a call we never receive or keep your voice: your browser sends it to Deepgram on a live call (or to your
+          browser&apos;s own speech service on a call that takes turns), which turns it into words, and we keep the words
+          like a typed message (<a href="#calls">calls with a companion</a>).
         </li>
         <li>
-          You can get a copy of your data, correct it or have it deleted: <a href="#rights">your rights</a> says how.
+          Outside services do the work they&apos;re named for (hosting, the AI models that write replies, voices, email and
+          payments) and get only what that needs: <a href="#processors">who processes it</a> names every one.{" "}
+          <a href="#analytics">Google Analytics</a> measures the site; in the EEA, the UK and Switzerland it waits until
+          you allow it, and anywhere you can turn it off.
         </li>
       </ul>
     </section>

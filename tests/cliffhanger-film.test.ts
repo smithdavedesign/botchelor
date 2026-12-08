@@ -295,7 +295,7 @@ describe("the film is never required", () => {
     expect(cliff).toContain("const edl = cliffhangerEdl(e, { n: day, film: false, text, base });");
     expect(cliff).toContain("if (hasFilm && !spoilerHits(cutText(filmed, [e]), e).length) {");
     expect(cliff).toContain("cutting it without");
-    expect(cliff).toContain("return cutCliffhanger(edl, e, { base, posts, out, day, text, log });");
+    expect(cliff).toContain("return cutCliffhanger(edl, e, { base, posts, out, day, text, vote, log });");
     expect(cliff).toContain('if (clipAt >= 0 && !clip) throw new Error("the filmed confessional couldn\'t be fetched");');
   });
 

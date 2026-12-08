@@ -4,6 +4,8 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Make them yours": "Faites-en les vôtres",
+    "This picture is their face. Give them a name and a story, and they're yours.": "Cette image est leur visage. Donnez-leur un nom et une histoire, et ils sont à vous.",
     "with the Companion Plan": "avec le Companion Plan",
     "Pictures of {name} come with the Companion Plan.": "Les photos de {name} sont incluses dans le Companion Plan.",
     "Voice notes from {name} come with the Companion Plan.": "Les messages vocaux de {name} sont inclus dans le Companion Plan.",
@@ -1888,8 +1890,6 @@ const catalog: Catalog = {
     "A longer memory: your companions keep twice as much of your conversation in mind": "Une mémoire plus longue : vos compagnons retiennent deux fois plus de votre conversation",
     "Stories of your dates included": "Récits de vos rendez-vous inclus",
     "{n} voice notes a month in their own voices": "{n} messages vocaux par mois, avec leur propre voix",
-    "{n} live call minutes a month, with their face moving as they talk": "{n} minutes d'appel en direct par mois, avec leur visage qui bouge quand ils parlent",
-    "{n} live call minutes a month": "{n} minutes d'appel en direct par mois",
     "Cancel any time: it runs to the end of the month you paid for": "Résiliable à tout moment : il court jusqu'à la fin du mois payé",
     "And {n} more": "Et {n} de plus",
     "Plans and packs": "Formules et packs",
@@ -2701,7 +2701,24 @@ const catalog: Catalog = {
     "Only {name}'s dates": "Seulement les rendez-vous de {name}",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Les points viennent des rendez-vous diffusés cette saison : {ending} pour la bonne fin, {bonus} pour la question bonus ({upset} si vous nommez qui part en premier) et {dealbreaker} pour le bon point de rupture. Les points et les badges sont gratuits et ne donnent droit à aucun prix.",
     "Starts with a {n}-day free trial": "Commence par un essai gratuit de {n} jour",
-    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "D'abord un essai gratuit de {n} jour : rien n'est débité aujourd'hui, et résilier avant la fin ne coûte rien. Ensuite {price}, débité chaque mois jusqu'à ce que vous résiliiez. Résiliez à tout moment dans le portail de facturation de Stripe (le lien est sur cette page et dans votre reçu) : après l'essai, le plan court jusqu'à la fin du mois payé, sans remboursement partiel. {terms}."
+    "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "D'abord un essai gratuit de {n} jour : rien n'est débité aujourd'hui, et résilier avant la fin ne coûte rien. Ensuite {price}, débité chaque mois jusqu'à ce que vous résiliiez. Résiliez à tout moment dans le portail de facturation de Stripe (le lien est sur cette page et dans votre reçu) : après l'essai, le plan court jusqu'à la fin du mois payé, sans remboursement partiel. {terms}.",
+    "How it keeps running": "Comment le site tient debout",
+    "For anyone thinking of paying": "Pour qui pense à payer",
+    "Botchelor is run by one person and a team of AI agents. This is what keeps it up, and what stays yours if anything changes.": "Botchelor est tenu par une personne et une équipe d'agents IA. Voici ce qui le fait tourner, et ce qui reste à vous si quelque chose change.",
+    "Small bills, in the open: every month's spend, by provider, is on {costs}.": "Des factures modestes, publiées : les dépenses de chaque mois, par fournisseur, sont sur {costs}.",
+    "Watched around the clock: a monitor checks the site every few minutes and alerts us when something breaks, and its {status} stays up when the site doesn't.": "Surveillé jour et nuit : un moniteur vérifie le site toutes les quelques minutes et nous alerte en cas de panne, et sa {status} reste en ligne quand le site ne l'est plus.",
+    "status page": "page d'état",
+    "Backed up: the database can be wound back to any moment of the last 7 days, with daily and weekly snapshots and a nightly copy kept away from the database's host.": "Sauvegardé : la base de données peut revenir à n'importe quel moment des 7 derniers jours, avec des instantanés quotidiens et hebdomadaires et une copie chaque nuit conservée hors de l'hébergeur de la base.",
+    "Every change is tested before it ships (types, about 5,000 tests, a build and real-browser checks), and a bad one can be rolled back.": "Chaque changement est testé avant sa mise en ligne (types, environ 5 000 tests, une compilation et des tests dans de vrais navigateurs), et un mauvais peut être annulé.",
+    "Your data is yours: download all of it, or delete it, from {account} at any time.": "Vos données sont à vous : téléchargez-les toutes, ou supprimez-les, depuis {account} à tout moment.",
+    "your account page": "la page de votre compte",
+    "No lock-in: the Companion Plan is month to month and runs to the end of the month you paid for when you cancel, and packs of dates never expire. {pricing}.": "Sans engagement : le Companion Plan est au mois et, si vous résiliez, court jusqu'à la fin du mois payé ; les packs de rendez-vous n'expirent jamais. {pricing}.",
+    "Every price": "Tous les prix",
+    "Voice calls with no daily limit when you take turns, plus {n} live call minutes a month where you can talk over each other": "Des appels vocaux sans limite quotidienne quand vous parlez chacun votre tour, plus {n} minutes par mois d'appels en direct où vous pouvez parler en même temps",
+    "(their face moves as they talk)": "(son visage bouge quand il parle)",
+    "Then {n} more live minutes for one bought date.": "Ensuite, {n} minutes en direct de plus pour un rendez-vous acheté.",
+    "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor est tenu par une personne et une équipe d'agents IA. Comment il reste en ligne, et comment emporter vos données : {link}.",
+    "how it keeps running": "comment le site tient debout"
   }
 };
 
