@@ -33,6 +33,14 @@
 .companion-set .companion-phone figcaption {
   color: var(--set-hero-soft);
 }
+/* The phone is a light card on the dark set: its contact name and line take the card's ink, not the set's white
+   (they were white on white, 2026-12-08 engagement pass). */
+.companion-set .companion-phone-screen {
+  color: var(--ink);
+}
+.companion-set .companion-phone-screen .muted {
+  color: var(--muted);
+}
 .companion-set #companion-cta,
 .companion-set .cta-row {
   margin: var(--space-4) 0 var(--space-3);

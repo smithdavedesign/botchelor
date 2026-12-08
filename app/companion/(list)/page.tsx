@@ -150,7 +150,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />
         {first && (
-          <PhoneActionBar watch="companion-cta">
+          <PhoneActionBar watch="companion-cta" away={threads.length === 0 && Boolean(preview)}>
             <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
           </PhoneActionBar>
         )}
@@ -179,7 +179,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             </p>
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />
-        <PhoneActionBar watch="companion-cta">
+        <PhoneActionBar watch="companion-cta" away={Boolean(preview)}>
           <Link className="button" href="/account?next=%2Fcompanion">
             {t("Sign in to start talking")}
           </Link>

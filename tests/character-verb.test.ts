@@ -300,7 +300,9 @@ describe("the head of a character's page", () => {
     expect(html).not.toContain("💌 Make a character to date");
     // Text, one small button in the header, and the page's only way into the thread: the "Talk with" card that said it
     // again further down is gone (2026-11-22 audit).
-    expect(html).toContain(`<div class="contestant-actions"><button type="button" class="button small" data-track="verb-text">Text ${first(CAST.name)}</button>`);
+    expect(html).toContain(`<div class="contestant-actions" id="character-actions"><button type="button" class="button small" data-track="verb-text">Text ${first(CAST.name)}</button>`);
+    // The same Text, in thumb reach on a phone while the header's is off screen (2026-12-08): hidden until then.
+    expect(html).toMatch(new RegExp(`<div class="phone-action-bar" aria-hidden="true" inert=""><button type="button" class="button" data-track="verb-text">Text ${first(CAST.name)}</button>`));
     expect(html).not.toContain("companion-entry");
     expect(html).not.toContain(`Talk to ${first(CAST.name)}`);
     // The heading is the name alone; the badges sit beside it in the same row (2026-11-22 audit).
