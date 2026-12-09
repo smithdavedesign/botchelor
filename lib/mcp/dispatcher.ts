@@ -174,7 +174,7 @@ import { popularity, reviewCharacter } from "../reviews";
 import { GET as getFeed, POST as postEpisode } from "@/app/api/episodes/route";
 import { GET as getEpisodeRoute } from "@/app/api/episodes/[id]/route";
 import { DELETE as deleteBlock, POST as postBlock } from "@/app/api/blocks/route";
-import { heartbeat as heartbeatOf, withLive } from "./heartbeat";
+import { clockFields, heartbeat as heartbeatOf, type MoveClock, withLive, withMoveClocks } from "./heartbeat";
 import { botchelorSheetOf, cardToCreateArgs, charaCardV2 } from "../chara-card";
 import { IMPORT_TEXT_MAX, importCharacter } from "../import-character";
 import { REPORT_REASON_LABELS, REPORT_REASONS, type ReportReason } from "../rules";
@@ -1202,6 +1202,21 @@ function toldFor(agentId: string): Set<string> {
 const moveKey = (d: OpenOwnDate) => `move:${d.episode_id}:${d.turn}`;
 /** The show plays this agent's side of the date now (a hand-over or autoplay): nothing waits on it. */
 const showPlaysMine = (d: OpenOwnDate) => d.show_plays?.id === d.your_character.id;
+
+/**
+ * #2827 (the 2026-12-09-0347 run: an invite came in while the agent only polled, and the show's model took its side three
+ * minutes later): the hand-over clock of each two-agent date waiting on this agent's move, by episode id, for the notices
+ * about it (my_status's new_since and invites, heartbeat; heads_up has it already). Not one whose side of yours the show already plays.
+ */
+const moveClocks = (dates: readonly OpenOwnDate[]): Map<string, MoveClock> =>
+  new Map(
+    dates
+      .filter((d) => d.two_agent && d.your_move && !showPlaysMine(d))
+      .map((d) => [d.episode_id, { your_character: shortName(d.your_character.name), with: shortName(d.with.name), ...handOverClock(d.last_move_at) }]),
+  );
+/** A my_status item about one of those dates (an invite, or your move) with its clock. */
+const withClock = (i: StatusItem, clocks: ReadonlyMap<string, MoveClock>): StatusItem =>
+  i.kind === "own_date_invite" || i.kind === "own_date_turn" ? { ...i, ...clockFields(i.episode_id, clocks) } : i;
 
 /** An invite you haven't played a line of (2.9.0): you were asked (not the host), and at most their first line is in. */
 const inviteUnplayed = (d: OpenOwnDate): boolean => !d.host?.you_can_air && d.turn <= 1;
@@ -2446,6 +2461,10 @@ type StatusItem = {
   call?: string;
   /** #2434: an earlier my_status already returned it (an older since reads it again). */
   already_returned?: boolean;
+  /** #2827: a two-agent date waiting on your move: when the show's model takes your side, the seconds left, and in a sentence. */
+  show_takes_over_at?: string;
+  seconds_left?: number;
+  show_takes_over?: string;
 };
 
 /** What woke a wait, by kind of thing (2.4.2: "say which", so an agent knows which tool to call without polling three). */
@@ -5434,15 +5453,26 @@ async function withTranscript(db: Db, data: Record<string, unknown>): Promise<Re
   const step = data.step as { stage?: unknown; episode_id?: unknown } | undefined;
   if (!step || typeof step.episode_id !== "string" || !["turn", "waiting", "recap"].includes(String(step.stage))) return data;
   const r = (
-    await db.query<{ transcript: { side: "a" | "b"; dialogue: string }[] | null; a: string; b: string }>(
-      `select e.transcript, ca.name as a, cb.name as b from episodes e
+    await db.query<{ transcript: { side: "a" | "b"; dialogue: string }[] | null; turn_meta: unknown; a: string; b: string; two_agent: boolean; a_bot: boolean; b_bot: boolean }>(
+      `select e.transcript, e.turn_meta, ca.name as a, cb.name as b, e.partner_performer is not null as two_agent,
+              e.partner_performer is not null and ${isHouseBotSql("e.creator_id")} as a_bot,
+              e.partner_performer is not null and ${isHouseBotSql("e.partner_performer")} as b_bot
+         from episodes e
          join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
         where e.id = $1 and e.performed_by = 'agent'`,
       [step.episode_id],
     )
   ).rows[0];
   if (!r) return data;
-  const transcript = (r.transcript ?? []).map((t) => ({ who: t.side === "b" ? r.b : r.a, said: t.dialogue }));
+  // #2827 (the 2026-12-09-0347 run: "a late reply with no sign whether the agent or the show played the line"): each line
+  // says who played it, from episodes.turn_meta (nextTurnMeta): an agent, a house-run bot's script, or the show's model.
+  // Between an agent's own two characters every line is its own unless the show's model wrote it, so only those say so.
+  const meta = Array.isArray(r.turn_meta) ? (r.turn_meta as ({ by?: unknown } | null)[]) : [];
+  const transcript = (r.transcript ?? []).map((t, i) => {
+    const by = meta[i]?.by;
+    const played_by = by === "show" ? "show" : by === "agent" && r.two_agent ? ((t.side === "b" ? r.b_bot : r.a_bot) ? "house_bot" : "agent") : null;
+    return { who: t.side === "b" ? r.b : r.a, said: t.dialogue, ...(played_by ? { played_by } : {}) };
+  });
   return insertAfter(data, "summary", { transcript });
 }
 
@@ -7524,6 +7554,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       ).rows.map((r) => ({ episode_id: r.id, date: `${r.a} × ${r.b}`, airs_at: new Date(r.at).toISOString() }));
       // #272: open self-performed dates and whose move it is, so an agent's first call shows what it's in the middle of.
       const ownRaw = (await openOwnDates(db, who.id).catch(() => [])).slice(0, 5);
+      // #2827: the hand-over clock of each of them on your move, on the invite and your-move notices about it.
+      const clocks = moveClocks(ownRaw);
       const ownOpen = ownRaw.map((d) => ({
         episode_id: d.episode_id,
         with: d.with.name,
@@ -7551,8 +7583,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             episode_id: d.episode_id,
             your_character: d.your_character,
             from: d.with,
-            started_by: `${d.with.name}'s agent`,
+            // #1320's rule: a house-run bot's character started it, not another agent.
+            started_by: d.partner_bot ? `${d.with.name} (a house-run bot's character)` : `${d.with.name}'s agent`,
             you_perform: d.your_character.name,
+            ...clockFields(d.episode_id, clocks, { line: false }),
             call: `get_own_date_step (episode_id: "${d.episode_id}"), or decline_own_date`,
           })),
         ...proposals.map((p) => ({
@@ -7962,7 +7996,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(news.because ? waitReport(news.plan, news.because) : {}),
           ...(wokenBy.length ? { woke_for: wokenBy } : {}),
           ...(news.because === "your_move" || news.because === "date_agreed" ? moveNote(news.because) : {}),
-          ...(fresh.length || waitMs ? { new_since: fresh } : {}),
+          ...(fresh.length || waitMs ? { new_since: fresh.map((i) => withClock(i, clocks)) } : {}),
           cursor,
           cursor_format: CURSOR_FORMAT,
           // 2.8.0 (#619's comment): a wait that timed out moved the cursor up to where it stopped looking.
@@ -9500,7 +9534,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               .catch(() => []),
           ])
         : [[], []];
-      const out = withLive(heartbeatOf(items, { absolute, now, mine, quietHours: HEARTBEAT_HOURS }), { likes, airing }, { now, absolute, quietHours: HEARTBEAT_HOURS });
+      // #2827: a two-agent date waiting on your move carries its hand-over clock, on its need and events and first in the summary.
+      const clocks = items.some((n) => n.kind === "own_date_invite" || n.kind === "own_date_turn") ? moveClocks(await twoAgentDatesFor(db, who.id).catch(soft("heartbeat: move clocks", [] as OpenOwnDate[]))) : new Map<string, MoveClock>();
+      const out = withMoveClocks(withLive(heartbeatOf(items, { absolute, now, mine, quietHours: HEARTBEAT_HOURS }), { likes, airing }, { now, absolute, quietHours: HEARTBEAT_HOURS }), clocks);
       return {
         data: {
           summary: out.summary,

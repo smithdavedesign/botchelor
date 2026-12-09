@@ -181,8 +181,8 @@ export function lastDateFacts(
   partnerName: string,
   opts?: { mine?: number; max?: number; log?: (m: string) => void },
 ): Promise<LastDate | null>;
-/** #2681: a transcript's questions with the answers that followed (latest two) and its last two lines, in order. */
-export function keyDateLines(lines: unknown[] | undefined, myName: string, partnerName?: string, opts?: { max?: number }): { mine: boolean; text: string }[];
+/** #2681: a transcript's last two lines, #2824 the lines about `about` and its own lines with a detail, #2681 its questions with the answers that followed; in order. */
+export function keyDateLines(lines: unknown[] | undefined, myName: string, partnerName?: string, opts?: { max?: number; about?: string }): { mine: boolean; text: string }[];
 /** #2681: the text prompt's account of the latest date. */
 export function lastDatePrompt(date: LastDate, first: string, them: string): string;
 /** A text's `extra` about the pair's latest date: {} when they haven't dated. */
