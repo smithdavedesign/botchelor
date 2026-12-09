@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fillNodes } from "@/app/fillNodes";
 import SetHero from "@/app/SetHero";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
 import { STATUS_PAGE_URL } from "@/lib/company";
 import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = pageMetadata({
-  title: "How it's built · Botchelor",
-  description: "Every technology, host, integration and AI model behind Botchelor: the app, the infrastructure, the models that write the dates, the safety checks and the services it connects to.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("How it's built · Botchelor"),
+  description: t("Every technology, host, integration and AI model behind Botchelor: the app, the infrastructure, the models that write the dates, the safety checks and the services it connects to."),
   path: "/about",
 });
+}
 
 type Item = { name: string; what: string; href?: string };
 /** `layer`: where the group sits in the stack, top to bottom; the eyebrow on its card. */

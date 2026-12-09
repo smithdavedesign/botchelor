@@ -11,6 +11,7 @@ import { pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
 import StoryMap from "@/app/StoryMap";
 import { cachedStoryMap } from "@/lib/story-map";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export const metadata: Metadata = pageMetadata({
  * app/StoryMap.tsx; STORY_MAP=0 leaves it out), linking to everyone, all time, on /graph.
  */
 export default async function HousePage({ searchParams }: { searchParams?: Promise<{ page?: string | string[]; scene?: string | string[] }> } = {}) {
+  const t = await getMetaT();
   const params = (await searchParams) ?? {};
   const page = parsePage(params.page);
   const wanted = (Array.isArray(params.scene) ? params.scene[0] : params.scene)?.trim() || null;
@@ -47,7 +49,7 @@ export default async function HousePage({ searchParams }: { searchParams?: Promi
   // days, so it's the house's, and the Constellation (/graph) opens on its sky instead. Still one home for the drawing
   // (design review 2026-11-16, D-11), now the house; under today's scene, so the day's scene still leads. Its foot links
   // to everyone, all time. It replaced the line to /graph and the lead's circle, which was a corner of the same map.
-  const week = weekMap && <StoryMap map={weekMap} title="Who's with whom this week" allTimeHref="/graph" />;
+  const week = weekMap && <StoryMap t={t} map={weekMap} title="Who's with whom this week" allTimeHref="/graph" />;
   return (
     <article className="house-page page-wide">
       <ShowTabs active="/house" />
@@ -64,7 +66,7 @@ export default async function HousePage({ searchParams }: { searchParams?: Promi
       {lead ? (
         <>
           {!linked && page === 1 && lead.day !== today && <p className="muted small house-quiet-note">The house is quiet so far today. The last scene:</p>}
-          <HouseScene scene={lead} lead />
+          <HouseScene t={t} scene={lead} lead />
           {week}
           {earlier.length > 0 && (
             <section className="house-earlier" aria-labelledby="house-earlier-head">
@@ -72,7 +74,7 @@ export default async function HousePage({ searchParams }: { searchParams?: Promi
                 {linked || page > 1 ? "More from the house" : "Earlier in the house"}
               </h2>
               {earlier.map((s) => (
-                <HouseScene key={s.id} scene={s} />
+                <HouseScene t={t} key={s.id} scene={s} />
               ))}
             </section>
           )}

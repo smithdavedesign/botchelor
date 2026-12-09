@@ -3,7 +3,6 @@ import type { CSSProperties, ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import Icon from "@/app/Icon";
-import { getT } from "@/lib/i18n/server";
 import SetHero from "@/app/SetHero";
 import VenuePhoto from "@/app/VenuePhoto";
 import { premiereTimeWords } from "@/lib/premiere-clock";
@@ -16,11 +15,12 @@ import FantasyLeague from "./FantasyLeague";
 import { premiereLabel } from "@/app/seasons/season-visuals";
 import CastFlair from "@/app/CastFlair";
 import type { Flair } from "@/lib/show-flair";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** A returning character's flair, in the viewer's language (app/CastFlair.tsx). */
-async function Flairs({ flair }: { flair: Flair[] | undefined }) {
+function Flairs({ flair, t = english }: { flair: Flair[] | undefined; t?: T }) {
   if (!flair?.length) return null;
-  const t = await getT();
   return (
     <span className="season-live-flair">
       <CastFlair flair={flair} t={t} />
@@ -34,7 +34,7 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 const sundayWords = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** One starter, Watch's latest-list card (app/EpisodeItem.tsx): the place's photo with both faces, the names, the title, the setting. It plays. */
-function StarterCard({ starter, first }: { starter: Starter; first: boolean }) {
+function StarterCard({ starter, first, t = english }: { starter: Starter; first: boolean; t?: T }) {
   const { a, b } = starter;
   return (
     <li className="card episode-item tap-card season-live-starter">
@@ -44,7 +44,7 @@ function StarterCard({ starter, first }: { starter: Starter; first: boolean }) {
           <Avatar seed={b.id} name={b.name} hue={b.hue} house={b.house} portraitSrc={b.portrait} size={44} decorative eager={first} />
         </span>
         <span className="photo-chip">
-          <Icon name="play" /> Play
+          {fillNodes(t("{icon} Play"), { icon: <Icon name="play" /> })}
         </span>
       </VenuePhoto>
       <div className="episode-item-body">
@@ -73,8 +73,7 @@ function suitorLine(s: SuitorCard, lead: string): string {
 }
 
 /** Preseason once the producers have picked the suitors (lib/season-cast.ts suitorQueue): who the 1st will cast. */
-async function PickedSuitors({ cast, leadShort, flair }: { cast: SuitorCard[]; leadShort: string; flair: ReadonlyMap<string, Flair[]> }) {
-  const t = await getT();
+function PickedSuitors({ cast, leadShort, flair, t = english }: { cast: SuitorCard[]; leadShort: string; flair: ReadonlyMap<string, Flair[]>; t?: T }) {
   return (
     <>
       <h2 id="season-suitors-head">{t("Meet the suitors")}</h2>
@@ -87,7 +86,7 @@ async function PickedSuitors({ cast, leadShort, flair }: { cast: SuitorCard[]; l
                 <strong>{s.name}</strong>
               </Link>
               <span className="muted small">{t("Dates {name} from the 1st", { name: leadShort })}</span>
-              <Flairs flair={flair.get(s.id)} />
+              <Flairs t={t} flair={flair.get(s.id)} />
             </span>
           </li>
         ))}
@@ -121,7 +120,9 @@ function ScheduleWhen({ line }: { line: ScheduleLine }) {
  * line on how the month differs from the others. Phone first: the hero is short, so the first date is on the first
  * screen at 390 px. Every part with nothing to show is left out, never an empty box.
  */
-export default function SeasonLive({ data, flair = new Map(), episodes = null }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]> }) {
+export default function SeasonLive({ data, flair = new Map(), episodes = null, t = english }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]>; t?: T }) {
+  // The tea items below are `t` too, so the translator is `tr` inside them.
+  const tr = t;
   const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea } = data;
   const leadShort = lead?.short ?? "the lead";
   return (
@@ -130,19 +131,18 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
           month's clock, and the next premiere's countdown, an ON AIR light while it plays. */}
       <SetHero
         set="elimination"
-        kicker={`Season ${season.number} · ${month} · ${def.title}`}
+        kicker={t("Season {number} · {month} · {title}", { number: season.number, month, title: def.title })}
         title={SEASON_PREMISE}
         lede={def.pitch}
-        media={lead ? <SeasonLeadFace lead={lead} kicker={phase === "preseason" ? `${month}'s lead` : "The lead"} /> : undefined}
+        media={lead ? <SeasonLeadFace lead={lead} kicker={phase === "preseason" ? t("{month}'s lead", { month }) : t("The lead")} /> : undefined}
       >
         <p className="season-now-clock">
           {arc ? (
             <>
-              Night {arc.night} of {arc.nights} ·{" "}
-              {arc.to === "end" ? `${days(arc.left)} left in the season` : arc.left === 0 ? "the finale is tonight" : `${days(arc.left)} to the finale`}
+              {fillNodes(t("Night {night} of {nights} · {x}"), { night: arc.night, nights: arc.nights, x: arc.to === "end" ? t("{days} left in the season", { days: days(arc.left) }) : arc.left === 0 ? t("the finale is tonight") : t("{days} to the finale", { days: days(arc.left) }) })}
             </>
           ) : (
-            <>Starts {premiereTimeWords(data.starts_at, { day: true })}</>
+            <>{fillNodes(t("Starts {premiereTimeWords}"), { premiereTimeWords: premiereTimeWords(data.starts_at, { day: true }) })}</>
           )}
         </p>
         {premiere && (
@@ -160,7 +160,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
         {casting && (
           <p className="cta-row">
             <Link className="button" href="/casting" data-track="season-hero-casting">
-              {casting.total > 0 ? "Apply or vote" : "Apply as a suitor"}
+              {casting.total > 0 ? t("Apply or vote") : t("Apply as a suitor")}
             </Link>
           </p>
         )}
@@ -171,7 +171,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
         <section className="card previously-on" aria-labelledby="season-previously-head" data-previously>
           <span className="previously-rewind" aria-hidden="true" />
           <p className="kicker" id="season-previously-head">
-            Previously on {def.title}
+            {fillNodes(t("Previously on {title}"), { title: def.title })}
           </p>
           {previously.map((l, i) => (
             <p key={i} className="previously-line" style={{ "--i": i } as CSSProperties}>
@@ -186,15 +186,14 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
       {starters.length > 0 && (
         <section className="season-live-starters" aria-labelledby="season-starters-head" data-track-area="season-starters">
           <h2 id="season-starters-head">
-            Start here: {countWord(starters.length)} {starters.length === 1 ? "date" : "dates"}
+            {fillNodes(t("Start here: {countWord} {x}"), { countWord: countWord(starters.length), x: starters.length === 1 ? t("date") : t("dates") })}
           </h2>
           <p className="muted small">
-            {lead ? `${lead.short}'s dates` : "The lead's dates"}
-            {phase === "preseason" ? " before the season" : ""}, from the first line to how it ends. Press one and it plays.
+            {fillNodes(t("{x}{x2}, from the first line to how it ends. Press one and it plays."), { x: lead ? t("{short}'s dates", { short: lead.short }) : t("The lead's dates"), x2: phase === "preseason" ? t(" before the season") : "" })}
           </p>
           <ul className="watch-latest-list season-live-starter-list">
             {starters.map((s, i) => (
-              <StarterCard key={s.id} starter={s} first={i === 0} />
+              <StarterCard t={t} key={s.id} starter={s} first={i === 0} />
             ))}
           </ul>
         </section>
@@ -202,7 +201,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
 
       <div className="season-live-cast">
         <section className="card season-live-lead" aria-labelledby="season-lead-head">
-          <p className="kicker">The lead</p>
+          <p className="kicker">{t("The lead")}</p>
           {lead ? (
             <div className="season-live-lead-row">
               <FaceLoop id={lead.id} radius={96 * 0.28}>
@@ -212,35 +211,35 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
                 <h2 id="season-lead-head">
                   <Link href={`/characters/${lead.id}`}>{lead.name}</Link>
                 </h2>
-                <Flairs flair={flair.get(lead.id)} />
+                <Flairs t={t} flair={flair.get(lead.id)} />
                 <p>{lead.bio}</p>
                 {lead.wants && (
                   <p className="small">
-                    <strong>Wants:</strong> {lead.wants}
+                    <strong>{t("Wants:")}</strong> {lead.wants}
                   </p>
                 )}
                 <p className="small">
-                  <Link href={`/characters/${lead.id}`}>{lead.short}&apos;s page →</Link>
+                  <Link href={`/characters/${lead.id}`}>{fillNodes(t("{short}'s page →"), { short: lead.short })}</Link>
                 </p>
               </div>
             </div>
           ) : (
             <>
-              <h2 id="season-lead-head">Named when {month} starts</h2>
-              <p className="muted small">The lead is one of the house cast: the most reviewed of last season&apos;s, unless the show picks one first.</p>
+              <h2 id="season-lead-head">{fillNodes(t("Named when {month} starts"), { month })}</h2>
+              <p className="muted small">{t("The lead is one of the house cast: the most reviewed of last season's, unless the show picks one first.")}</p>
             </>
           )}
         </section>
 
         <section className="card season-live-suitors" aria-labelledby="season-suitors-head">
-          <p className="kicker">The suitors</p>
+          <p className="kicker">{t("The suitors")}</p>
           {casting && casting.cast.length > 0 ? (
-            <PickedSuitors cast={casting.cast} leadShort={leadShort} flair={flair} />
+            <PickedSuitors t={t} cast={casting.cast} leadShort={leadShort} flair={flair} />
           ) : casting ? (
             <>
-              <h2 id="season-suitors-head">Casting is open: {countWord(casting.places)} places, the audience votes</h2>
+              <h2 id="season-suitors-head">{fillNodes(t("Casting is open: {countWord} places, the audience votes"), { countWord: countWord(casting.places) })}</h2>
               {casting.auditions && casting.auditions.length > 0 ? (
-                <ol className="casting-slots season-live-faces" aria-label="Most votes first">
+                <ol className="casting-slots season-live-faces" aria-label={t("Most votes first")}>
                   {casting.auditions.map((a) => (
                     <li key={a.character_id} className="casting-slot is-taken tap-card">
                       <Avatar seed={a.character_id} name={a.name} hue={a.hue} portraitSrc={a.portrait} size={56} decorative />
@@ -249,19 +248,19 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
                           <strong>{a.name}</strong>
                         </Link>
                         <span className="muted small">
-                          {a.votes} vote{a.votes === 1 ? "" : "s"}
+                          {a.votes === 1 ? t("{votes} vote", { votes: a.votes }) : t("{votes} votes", { votes: a.votes })}
                         </span>
-                        {a.status === "approved" && <span className="chip">Shortlisted</span>}
+                        {a.status === "approved" && <span className="chip">{t("Shortlisted")}</span>}
                       </span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                casting.auditions && <p className="muted small">Nobody has applied yet: the first character in could take a place.</p>
+                casting.auditions && <p className="muted small">{t("Nobody has applied yet: the first character in could take a place.")}</p>
               )}
               <p className="small">
                 <Link href="/casting" data-track="season-casting">
-                  Apply or vote →
+                  {t("Apply or vote →")}
                 </Link>
               </p>
             </>
@@ -278,13 +277,13 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
                           <strong>{s.name}</strong>
                         </Link>
                         <span className="muted small">{suitorLine(s, leadShort)}</span>
-                        <Flairs flair={flair.get(s.id)} />
+                        <Flairs t={t} flair={flair.get(s.id)} />
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted small">The shortlisted applicants with the most votes take the places on the 1st.</p>
+                <p className="muted small">{t("The shortlisted applicants with the most votes take the places on the 1st.")}</p>
               )}
             </>
           )}
@@ -294,8 +293,8 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
       {/* The tea (lib/season-story.ts): the last week's storylines, each linked to the date it happened on. */}
       {tea.length > 0 && (
         <section id="tea" className="card tea-board" aria-labelledby="season-tea-head" data-track-area="tea">
-          <p className="kicker tea-stamp">The tea</p>
-          <h2 id="season-tea-head">Who&apos;s feuding, who&apos;s flirting, who said what</h2>
+          <p className="kicker tea-stamp">{t("The tea")}</p>
+          <h2 id="season-tea-head">{t("Who's feuding, who's flirting, who said what")}</h2>
           <ul className="tea-list">
             {tea.map((t) => (
               <li key={`${t.day}-${t.faces.map((f) => f.id).join("-")}`} className="tea-item">
@@ -318,7 +317,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
                       <>
                         {" · "}
                         <Link href={`/episodes/${t.episode_id}`} data-track="tea-date">
-                          Where it happened →
+                          {tr("Where it happened →")}
                         </Link>
                       </>
                     )}
@@ -334,7 +333,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
 
       {schedule.length > 0 && (
         <section className="card season-live-when" aria-labelledby="season-when-head">
-          <h2 id="season-when-head">When things happen</h2>
+          <h2 id="season-when-head">{t("When things happen")}</h2>
           <ul className="season-live-schedule">
             {schedule.map((line) => (
               <li key={line.key}>
@@ -351,7 +350,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
       )}
 
       <p className="muted small season-live-more">
-        <Link href="/watch">Watch what&apos;s on →</Link> · <Link href="/reunion">This season so far →</Link> · <Link href="/shows/botchelor">Every season →</Link>
+        <Link href="/watch">{t("Watch what's on →")}</Link> · <Link href="/reunion">{t("This season so far →")}</Link> · <Link href="/shows/botchelor">{t("Every season →")}</Link>
       </p>
     </article>
   );

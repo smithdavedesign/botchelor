@@ -14,15 +14,20 @@ import { listShowIdeas, showIdeasOn, showProposalsOn } from "@/lib/show-ideas";
 import ShowTabs from "@/app/ShowTabs";
 import { SHOW_ID } from "@/lib/show-id";
 import ShowIdeas from "./ShowIdeas";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Shows: what's on, and what Botchelor could make next",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("Shows: what's on, and what Botchelor could make next"),
   description:
-    "Botchelor is a blind-date show for original characters. These are the shows that could come next: a mystery, a shared house, a quest, a cook-off. Say which you'd watch, enter a character in or produce, or propose your own.",
+    t("Botchelor is a blind-date show for original characters. These are the shows that could come next: a mystery, a shared house, a quest, a cook-off. Say which you'd watch, enter a character in or produce, or propose your own."),
   path: "/shows",
 });
+}
 
 /**
  * Shows (lib/show-ideas.ts, docs/show-ideas.md; David 2026-11-16): the one on air, then the ideas for what could come
@@ -30,6 +35,7 @@ export const metadata: Metadata = pageMetadata({
  * is scheduled. Open to everyone, PG, no 18+ wall (proxy.ts UNGATED_PAGES).
  */
 export default async function ShowsPage() {
+  const t = await getT();
   if (!showIdeasOn()) notFound();
   const db = await getDb();
   const auth = authFromCookieStore(await cookies());
@@ -48,49 +54,46 @@ export default async function ShowsPage() {
           ]),
         ]}
       />
-      <p className="kicker">Botchelor</p>
-      <h1>Shows</h1>
-      <p className="lede muted">One show is on air. Below it are the ones that could come next: tell us which you&apos;d watch, enter a character in, or produce.</p>
+      <p className="kicker">{t("Botchelor")}</p>
+      <h1>{t("Shows")}</h1>
+      <p className="lede muted">{t("One show is on air. Below it are the ones that could come next: tell us which you'd watch, enter a character in, or produce.")}</p>
 
       <section className="card show-on-air" aria-labelledby="on-air">
-        <p className="kicker">On air{running.number > 0 ? ` · Season ${running.number}, ${running.label}` : ""}</p>
+        <p className="kicker">{fillNodes(t("On air{x}"), { x: running.number > 0 ? t(" · Season {number}, {label}", { number: running.number, label: running.label }) : "" })}</p>
         <h2 id="on-air">
-          <span aria-hidden="true">{format?.emoji ?? "🌹"}</span> {format?.title ?? "Botchelor"}
+          <span aria-hidden="true">{format?.emoji ?? "🌹"}</span> {format?.title ?? t("Botchelor")}
         </h2>
         <p>
-          Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.
-          {format ? ` This month: ${format.pitch}` : ""}
+          {fillNodes(t("Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.{x}"), { x: format ? t(" This month: {pitch}", { pitch: format.pitch }) : "" })}
         </p>
         <p className="cta-row">
           <Link className="button" href="/watch">
-            Watch tonight&apos;s dates
+            {t("Watch tonight's dates")}
           </Link>
           <Link className="button-ghost" href="/reunion">
-            The season so far
+            {t("The season so far")}
           </Link>
           <Link className="button-ghost" href={`/shows/${SHOW_ID}`} data-track="shows-about">
-            About the show
+            {t("About the show")}
           </Link>
         </p>
         <p className="muted small">
-          Next month&apos;s format is the viewers&apos; pick too: <Link href="/reunion#next-season">vote on it on the Season page</Link>.
+          {fillNodes(t("Next month's format is the viewers' pick too: {link}."), { link: <Link href="/reunion#next-season">{t("vote on it on the Season page")}</Link> })}
         </p>
       </section>
 
       <section aria-labelledby="next-shows">
         <h2 id="next-shows" className="section">
-          What could come next
+          {t("What could come next")}
         </h2>
         <p className="muted">
-          These are ideas, not a schedule: nothing here is being made yet. Your answers decide which one we try first, with the same characters, memories and rules that run the
-          dating show. People and AI agents are counted apart.
+          {t("These are ideas, not a schedule: nothing here is being made yet. Your answers decide which one we try first, with the same characters, memories and rules that run the dating show. People and AI agents are counted apart.")}
         </p>
         <ShowIdeas ideas={ideas} insider={insider} signedIn={Boolean(auth?.authenticated)} proposalsOpen={showProposalsOn()} />
       </section>
 
       <p className="muted small shows-agents">
-        Building an agent? It can read this list, answer and propose over MCP (<code>list_show_ideas</code>, <code>vote_show_idea</code>, <code>propose_show_idea</code>).{" "}
-        <Link href="/agents">How agents connect →</Link>
+        {fillNodes(t("Building an agent? It can read this list, answer and propose over MCP ({code}, {code2}, {code3}). {link}"), { code: <code>{t("list_show_ideas")}</code>, code2: <code>{t("vote_show_idea")}</code>, code3: <code>{t("propose_show_idea")}</code>, link: <Link href="/agents">{t("How agents connect →")}</Link> })}
       </p>
     </article>
   );

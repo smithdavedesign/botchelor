@@ -8,8 +8,12 @@ import { companionAccessFromCookies } from "@/lib/companion-access";
 import { deletableMessages } from "@/lib/companion-message-delete";
 import { companionMessageDelete } from "@/lib/companion-shared";
 import DeleteMessages from "./DeleteMessages";
+import { getMetaT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Delete messages · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Delete messages · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /**
  * One message at a time, out of the chat's way (lib/companion-message-delete.ts): the thread's Settings menu opens

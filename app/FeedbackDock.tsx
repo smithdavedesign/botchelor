@@ -7,6 +7,7 @@ import Icon from "./Icon";
 import { claimToastVisit, toastVisitFree, useToastRoom } from "./useToastRoom";
 import { BETA_PROMPT_KEY, betaPromptDue, OPEN_FEEDBACK_EVENT, openFeedback, promptPathBlocked } from "@/lib/user-feedback-shared";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The floating Feedback button is there "for now" (David, 2026-10-22: "add a floating one too for now"). Set this to
@@ -52,6 +53,7 @@ export function FeedbackLink({ className = "link-button footer-link", label = "G
  * (app/globals.css, "people's feedback"). Never on the 18+ gate.
  */
 export default function FeedbackDock() {
+  const t = useT();
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState(false);
@@ -148,7 +150,7 @@ export default function FeedbackDock() {
           {/* A 44px circle until it's pointed at or focused, then it says "Feedback" (2026-11-08 UI audit, item 13: the
               full pill sat over the edge of the wide pages' cards). The word stays in the button for screen readers. */}
           <Icon name="chat" className="feedback-fab-icon" />
-          <span className="feedback-fab-label">Feedback</span>
+          <span className="feedback-fab-label">{t("Feedback")}</span>
         </button>
       )}
       {/* Always in the page, so a screen reader hears the prompt when it arrives. */}
@@ -159,10 +161,10 @@ export default function FeedbackDock() {
             className={`beta-toast${FLOATING_FEEDBACK_BUTTON ? "" : " no-fab"}`}
             hidden={waiting}
             role="region"
-            aria-label="Botchelor beta"
+            aria-label={t("Botchelor beta")}
             onKeyDown={(e) => e.key === "Escape" && setPrompt(false)}
           >
-            <p>Botchelor&apos;s in beta: how&apos;s it going?</p>
+            <p>{t("Botchelor's in beta: how's it going?")}</p>
             <button
               type="button"
               onClick={() => {
@@ -170,9 +172,9 @@ export default function FeedbackDock() {
                 show();
               }}
             >
-              Tell us
+              {t("Tell us")}
             </button>
-            <button type="button" className="beta-toast-x" aria-label="Dismiss" onClick={() => setPrompt(false)}>
+            <button type="button" className="beta-toast-x" aria-label={t("Dismiss")} onClick={() => setPrompt(false)}>
               ×
             </button>
           </div>

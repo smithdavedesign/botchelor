@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "./request";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * What a thread's lines are, for their 👍/👎 (lib/line-feedback.ts): a date ("episode", its id) or an After Dark night
@@ -29,6 +30,7 @@ export type LineVotes = {
  * not to be one this viewer can rate.
  */
 export function useLineVotes(feedback: LineFeedbackRef | null | undefined): LineVotes {
+  const t = useT();
   const [votes, setVotes] = useState<Record<number, 1 | -1>>({});
   const [tags, setTags] = useState<Record<number, true>>({});
   const [unavailable, setUnavailable] = useState(false);
@@ -118,10 +120,10 @@ export function useLineVotes(feedback: LineFeedbackRef | null | undefined): Line
           mark(hadTag);
           touched.current.set(index, before);
           touchedTags.current.set(index, hadTag);
-          setError(res?.message ?? "That vote didn't save. Check your connection and try again.");
+          setError(res?.message ?? t("That vote didn't save. Check your connection and try again."));
         });
     },
-    [kind, refId],
+    [kind, refId, t],
   );
 
   const tag = useCallback(
@@ -145,10 +147,10 @@ export function useLineVotes(feedback: LineFeedbackRef | null | undefined): Line
           if (res?.ok) return;
           mark(before);
           touchedTags.current.set(index, before);
-          setError(res?.message ?? "That didn't save. Check your connection and try again.");
+          setError(res?.message ?? t("That didn't save. Check your connection and try again."));
         });
     },
-    [kind, refId],
+    [kind, refId, t],
   );
 
   return { enabled: Boolean(kind && refId) && !unavailable, votes, tags, cast, tag, error };

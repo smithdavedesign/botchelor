@@ -13,6 +13,7 @@ import ShowcaseBrowser from "@/app/showcase/ShowcaseBrowser";
 import { pageViewer } from "@/app/showcase/viewer";
 import { knownCreatorOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getT, getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -24,17 +25,19 @@ async function creator(handle: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { handle } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCreatorOnce(handle));
   const c = await creator(handle);
-  if (!c) return { title: "Creator not found · Botchelor", robots: { index: false, follow: false } };
+  if (!c) return { title: t("Creator not found · Botchelor"), robots: { index: false, follow: false } };
   // The show's own profile is named Botchelor: "Botchelor (@botchelor) on Botchelor" said it twice (2026-11-22 audit).
-  return { title: /botchelor/i.test(c.display_name) ? `${c.display_name} (@${c.handle}): pictures and clips` : `${c.display_name} (@${c.handle}) on Botchelor`, description: fitDescription(c.bio ?? `Pictures and clips by @${c.handle}.`), alternates: { canonical: `/creators/${c.handle}` } };
+  return { title: /botchelor/i.test(c.display_name) ? t("{display_name} (@{handle}): pictures and clips", { display_name: c.display_name, handle: c.handle }) : t("{display_name} (@{handle}) on Botchelor", { display_name: c.display_name, handle: c.handle }), description: fitDescription(c.bio ?? `Pictures and clips by @${c.handle}.`), alternates: { canonical: `/creators/${c.handle}` } };
 }
 
 /** A creator's page (lib/showcase.ts): their handle, name and bio, and what they published, with the showcase's filters. */
 export default async function CreatorPage({ params, searchParams }: Props) {
+  const t = await getT();
   const c = await creator((await params).handle);
   if (!c) notFound();
   const db = await getDb();
@@ -61,13 +64,13 @@ export default async function CreatorPage({ params, searchParams }: Props) {
         {c.bio && <p>{c.bio}</p>}
         <FollowButton handle={c.handle} {...(await followState(db, viewer.id, c.handle))} />{" "}
         <Link href={`/showcase/reels?creator=${encodeURIComponent(c.handle)}`} className="button small showcase-reels-link">
-          ▶ Watch full screen
+          {t("▶ Watch full screen")}
         </Link>
       </header>
       {made.length > 0 && (
         <section className="creator-characters" aria-labelledby="creator-characters-title">
           <h2 id="creator-characters-title" className="section">
-            Their characters
+            {t("Their characters")}
           </h2>
           <ul className="creator-characters-row">
             {made.map((m) => {

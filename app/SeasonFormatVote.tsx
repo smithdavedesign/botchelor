@@ -6,6 +6,8 @@ import { useAction } from "./useAction";
 import VoteCast from "@/app/motion/VoteCast";
 import { showCrowd } from "@/lib/crowd-threshold";
 import type { SeasonBallot } from "@/lib/season-vote";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** "in 12 days", "in 5h": how long the ballot stays open. */
 function closesIn(iso: string, now: number): string {
@@ -19,26 +21,27 @@ function closesIn(iso: string, now: number): string {
  * ends; the winner is next month's format. Counts show once you've voted, like tonight's situation.
  */
 export default function SeasonFormatVote({ ballot, now, insider = false }: { ballot: SeasonBallot; now: number; insider?: boolean }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   // Already set (lib/season-vote.ts decidedFormat): say what it is, with the way to its page. No ballot beside it.
   if (ballot.decided) {
     const d = ballot.decided;
     return (
       <section id="next-season" className="card situation season-vote season-vote-decided" aria-labelledby="season-vote-head" data-track-area="season-vote">
-        <p className="kicker">Next season · it&apos;s set</p>
+        <p className="kicker">{t("Next season · it's set")}</p>
         <h2 id="season-vote-head">
-          {ballot.season_label} is <span aria-hidden="true">{d.emoji}</span> {d.title}
+          {fillNodes(t("{season_label} is {span} {title}"), { season_label: ballot.season_label, span: <span aria-hidden="true">{d.emoji}</span>, title: d.title })}
         </h2>
         <p className="muted">{d.pitch}</p>
         <p className="cta-row">
           <Link className="button" href={d.path} data-track="next-season-page">
-            See {ballot.season_label}
+            {fillNodes(t("See {season_label}"), { season_label: ballot.season_label })}
           </Link>
           <Link className="button-ghost" href="/casting" data-track="next-season-casting">
-            Casting is open
+            {t("Casting is open")}
           </Link>
         </p>
-        <p className="muted small">The viewers&apos; vote opens again for the season after.</p>
+        <p className="muted small">{t("The viewers' vote opens again for the season after.")}</p>
       </section>
     );
   }
@@ -48,16 +51,14 @@ export default function SeasonFormatVote({ ballot, now, insider = false }: { bal
   const leading = ballot.choices.find((c) => c.slug === ballot.leading);
   return (
     <section id="next-season" className="card situation season-vote" aria-labelledby="season-vote-head" data-track-area="season-vote">
-      <p className="kicker">Next season · you pick the show</p>
-      <h2 id="season-vote-head">What should {ballot.season_label} be?</h2>
+      <p className="kicker">{t("Next season · you pick the show")}</p>
+      <h2 id="season-vote-head">{fillNodes(t("What should {season_label} be?"), { season_label: ballot.season_label })}</h2>
       <p className="muted small">
-        Every format is the same cast with a different twist. Most votes wins (at least {ballot.min_votes} votes, or it&apos;s a classic month); voting closes in{" "}
-        {closesIn(ballot.closes_at, now)}.{" "}
-        {!voted
-          ? "Vote to see how it's going."
+        {fillNodes(t("Every format is the same cast with a different twist. Most votes wins (at least {min_votes} votes, or it's a classic month); voting closes in {closesIn}. {x}"), { min_votes: ballot.min_votes, closesIn: closesIn(ballot.closes_at, now), x: !voted
+          ? t("Vote to see how it's going.")
           : tally
-            ? `${ballot.total} ${ballot.total === 1 ? "vote" : "votes"} so far${leading ? `: ${leading.title} is ahead.` : "."}`
-            : "Your vote's in."}
+            ? (ballot.total === 1 ? t("{total} vote so far{x2}", { total: ballot.total, x2: leading ? t(": {title} is ahead.", { title: leading.title }) : "." }) : t("{total} votes so far{x2}", { total: ballot.total, x2: leading ? t(": {title} is ahead.", { title: leading.title }) : "." }))
+            : t("Your vote's in.") })}
       </p>
       <ul className="situation-choices season-vote-choices">
         {ballot.choices.map((c) => {
@@ -68,15 +69,15 @@ export default function SeasonFormatVote({ ballot, now, insider = false }: { bal
               <button type="button" className={`situation-choice${mine ? " mine" : ""}`} aria-pressed={mine} disabled={busy} onClick={() => vote(c.slug)}>
                 <span className="situation-title">
                   <span aria-hidden="true">{c.emoji}</span> {c.title}
-                  {c.slug === ballot.current && <span className="chip">On now</span>}
-                  {mine && <span className="chip">Your pick</span>}
+                  {c.slug === ballot.current && <span className="chip">{t("On now")}</span>}
+                  {mine && <span className="chip">{t("Your pick")}</span>}
                 </span>
                 <span className="situation-premise">{c.pitch}</span>
                 {tally && (
                   <span className="situation-bar">
                     <span style={{ width: `${share}%` }} aria-hidden="true" />
                     <em>
-                      {share}%<span className="sr-only"> of votes</span>
+                      {share}%<span className="sr-only"> {t("of votes")}</span>
                     </em>
                   </span>
                 )}

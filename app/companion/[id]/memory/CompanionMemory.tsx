@@ -6,6 +6,8 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { requestJson } from "@/app/request";
 import type { CompanionCharacterRef, CompanionFactView } from "@/lib/companion-shared";
 import type { CrisisResources } from "@/lib/crisis";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 const KIND_LABELS: Record<string, string> = {
   name: "Your name",
@@ -25,6 +27,7 @@ const KIND_LABELS: Record<string, string> = {
  * added. Edit one and it's yours (never written over); pin one and it's always in mind; delete one, or forget everything.
  */
 export default function CompanionMemory({ threadId, character, initial }: { threadId: string; character: CompanionCharacterRef; initial: CompanionFactView[] }) {
+  const t = useT();
   const [facts, setFacts] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -51,7 +54,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
       }
       setError(message);
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     } finally {
       setBusy(false);
     }
@@ -61,12 +64,11 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
   return (
     <article className="companion-memory">
       <p>
-        <Link href={`/companion/${threadId}`}>← Back to {first}</Link>
+        <Link href={`/companion/${threadId}`}>{fillNodes(t("← Back to {first}"), { first })}</Link>
       </p>
-      <h1>What {first} knows about you</h1>
+      <h1>{fillNodes(t("What {first} knows about you"), { first })}</h1>
       <p className="muted">
-        {first} picks these up from what you say, a few messages at a time. Only you and {first} see them, and they never go anywhere else on the show. Edit one and{" "}
-        {first} keeps your words; pin one and {first} always has it in mind.
+        {fillNodes(t("{first} picks these up from what you say, a few messages at a time. Only you and {first2} see them, and they never go anywhere else on the show. Edit one and {first3} keeps your words; pin one and {first4} always has it in mind."), { first, first2: first, first3: first, first4: first })}
       </p>
 
       <form
@@ -76,11 +78,11 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
           if (adding.trim() && (await edit({ op: "add", text: adding }))) setAdding("");
         }}
       >
-        <label htmlFor="memory-add">Tell {first} something to remember</label>
+        <label htmlFor="memory-add">{fillNodes(t("Tell {first} something to remember"), { first })}</label>
         <div className="row">
-          <input id="memory-add" value={adding} onChange={(e) => setAdding(e.target.value)} maxLength={160} placeholder="My sister Maya is getting married in June." />
+          <input id="memory-add" value={adding} onChange={(e) => setAdding(e.target.value)} maxLength={160} placeholder={t("My sister Maya is getting married in June.")} />
           <button type="submit" className="button secondary" disabled={busy || !adding.trim()}>
-            Add
+            {t("Add")}
           </button>
         </div>
       </form>
@@ -89,14 +91,14 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
         <div className="crisis-pause">
           <CrisisNotice resources={crisis} />
           <p className="small">
-            Nothing you wrote was kept, and your conversation with {first} is paused until you choose to carry on. <Link href={`/companion/${threadId}`}>Back to {first}</Link>
+            {fillNodes(t("Nothing you wrote was kept, and your conversation with {first} is paused until you choose to carry on. {link}"), { first, link: <Link href={`/companion/${threadId}`}>{fillNodes(t("Back to {first}"), { first })}</Link> })}
           </p>
         </div>
       )}
       {error && <p className="error">{error}</p>}
 
       {facts.length === 0 ? (
-        <p className="muted">Nothing yet. Talk a little and {first} will start remembering.</p>
+        <p className="muted">{fillNodes(t("Nothing yet. Talk a little and {first} will start remembering."), { first })}</p>
       ) : (
         <ul className="companion-facts">
           {facts.map((f) => (
@@ -110,12 +112,12 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
                     if (await edit({ op: "edit", id: f.id, text })) setEditing(null);
                   }}
                 >
-                  <input value={text} onChange={(e) => setText(e.target.value)} maxLength={160} aria-label="The fact" autoFocus />
+                  <input value={text} onChange={(e) => setText(e.target.value)} maxLength={160} aria-label={t("The fact")} autoFocus />
                   <button type="submit" className="button secondary small" disabled={busy}>
-                    Save
+                    {t("Save")}
                   </button>
                   <button type="button" className="button-ghost small" onClick={() => setEditing(null)}>
-                    Cancel
+                    {t("Cancel")}
                   </button>
                 </form>
               ) : (
@@ -123,7 +125,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
                   <span className="companion-fact-text">{f.text}</span>
                   <span className="companion-fact-tools">
                     <button type="button" className="button-ghost small" onClick={() => void edit({ op: "pin", id: f.id, pinned: !f.pinned })} disabled={busy} aria-pressed={f.pinned}>
-                      {f.pinned ? "📌 Pinned" : "Pin"}
+                      {f.pinned ? t("📌 Pinned") : t("Pin")}
                     </button>
                     <button
                       type="button"
@@ -134,10 +136,10 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
                       }}
                       disabled={busy}
                     >
-                      Edit
+                      {t("Edit")}
                     </button>
-                    <button type="button" className="button-ghost small" onClick={() => void edit({ op: "delete", id: f.id })} disabled={busy} aria-label={`Forget: ${f.text}`}>
-                      Forget
+                    <button type="button" className="button-ghost small" onClick={() => void edit({ op: "delete", id: f.id })} disabled={busy} aria-label={t("Forget: {text}", { text: f.text })}>
+                      {t("Forget")}
                     </button>
                   </span>
                 </>
@@ -158,7 +160,7 @@ export default function CompanionMemory({ threadId, character, initial }: { thre
                 void edit({ op: "forget_all" }).then((ok) => ok && window.location.reload());
             }}
           >
-            Forget everything
+            {t("Forget everything")}
           </button>
         </p>
       )}

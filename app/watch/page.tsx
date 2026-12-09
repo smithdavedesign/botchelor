@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getT, urlLocale } from "@/lib/i18n/server";
+import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -64,6 +64,7 @@ const DESCRIPTION =
 const pagePath = (page: number) => (page <= 1 ? "/watch" : `/watch?page=${page}`);
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const t = await getMetaT();
   const search = await searchParams;
   const page = parsePage(search.page);
   // A shared ceremony result (CeremonyReveal's "Share the result"): the night's result card as the preview, canonical /watch.
@@ -75,16 +76,16 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
     if (result) {
       const headline = resultHeadline(result);
       return pageMetadata({
-        title: `${headline} · ${result.title} · Botchelor`,
-        description: `${result.finale ? "The finale" : `Week ${result.week}`}'s rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.`,
+        title: t("{headline} · {title} · Botchelor", { headline, title: result.title }),
+        description: result.finale ? t("The finale's rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.") : t("Week {week}'s rose ceremony on Botchelor, the AI dating show. Watch it back and vote on next Sunday's.", { week: result.week }),
         path: "/watch",
         lang: await urlLocale(),
-        image: { url: `/api/og/ceremony/${day}`, width: 1200, height: 630, alt: `${headline}: the rose ceremony's result card` },
+        image: { url: `/api/og/ceremony/${day}`, width: 1200, height: 630, alt: t("{headline}: the rose ceremony's result card", { headline }) },
       });
     }
   }
   return pageMetadata({
-    title: page > 1 ? `${TITLE.replace(" · Botchelor", "")} (page ${page}) · Botchelor` : TITLE,
+    title: page > 1 ? t("{replace} (page {page}) · Botchelor", { replace: TITLE.replace(" · Botchelor", ""), page }) : TITLE,
     description: DESCRIPTION,
     path: pagePath(page),
     lang: await urlLocale(),
@@ -233,7 +234,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         )}
         </div>
         {/* The season, as one line under the date. */}
-        <SeasonLine
+        <SeasonLine t={t}
           def={seasonDef}
           card={seasonDef ? thisWeekOn(seasonDef, new Date(now)) : null}
           picked={seasonDef && ballot?.winner && ballot.winner === seasonDef.slug ? { title: seasonDef.title, votes: ballot.votes, total: ballot.total } : null}
@@ -248,9 +249,9 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
             season's weekly premiere is on the Botchelor card all week. */}
         {premiere?.kind === "pilot" && premiere.state === "scheduled" && premiere.sunday === new Date(now).toISOString().slice(0, 10) && (
           <p className="muted small" data-premiere="pilot">
-            <span aria-hidden="true">📺</span> <strong>Tonight&apos;s pilot:</strong> meet {premiere.lead.name},{" "}
-            {new Date(`${premiere.season_id}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}&apos;s lead, on a first date at{" "}
-            {premiere.time_words}, {startsIn(premiere.at, now)}, live in one room for everyone. Its room opens here about 40 minutes before.
+            <span aria-hidden="true">📺</span> <strong>{t("Tonight's pilot:")}</strong>{" "}{t("meet")}{" "}{premiere.lead.name},{" "}
+            {new Date(`${premiere.season_id}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}{t("'s lead, on a first date at")}{" "}
+            {premiere.time_words}, {startsIn(premiere.at, now)}{t(", live in one room for everyone. Its room opens here about 40 minutes before.")}
           </p>
         )}
         {/* Tonight's listings (docs/show-style.md). */}
@@ -330,7 +331,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         {listed.length ? (
           <ul className="list watch-latest-list">
             {listed.map((item) => (
-              <FeedEntry key={item.kind === "mixer" ? `night-${item.night_id}` : item.episode.id} item={item} />
+              <FeedEntry key={item.kind === "mixer" ? `night-${item.night_id}` : item.episode.id} item={item} t={t} />
             ))}
           </ul>
         ) : featured ? (

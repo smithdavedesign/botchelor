@@ -21,17 +21,20 @@ import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { characterPortrait, portraitAt } from "@/lib/portraits";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 
-export const metadata: Metadata = pageMetadata({
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
   // The paid product first (2026-12-09 site audit, item 4: the title only named dates and packs).
   title: PLANS.companion.trialDays > 0
-    ? `Botchelor pricing: AI companions, ${PLANS.companion.trialDays}-day free trial, free dates`
-    : `Botchelor pricing: ${FREE_EPISODES_PER_SEASON} free AI dates a week, packs from ${formatPrice(PACK_5.price_cents)}`,
-  description: `Every price on Botchelor on one page: ${FREE_EPISODES_PER_SEASON} free dates a week for everyone, a pack of ${PACK_5.episodes} more dates paid once, the Companion Plan, and your own model key at no charge from us.`,
+    ? t("Botchelor pricing: AI companions, {trialDays}-day free trial, free dates", { trialDays: PLANS.companion.trialDays })
+    : t("Botchelor pricing: {n} free AI dates a week, packs from {price}", { n: FREE_EPISODES_PER_SEASON, price: formatPrice(PACK_5.price_cents) }),
+  description: t("Every price on Botchelor on one page: {n} free dates a week for everyone, a pack of {episodes} more dates paid once, the Companion Plan, and your own model key at no charge from us.", { n: FREE_EPISODES_PER_SEASON, episodes: PACK_5.episodes ?? "" }),
   path: "/pricing",
 });
+}
 // Per request: what's on sale (the Payment Links) and whether companions are open are read from the environment.
 export const dynamic = "force-dynamic";
 

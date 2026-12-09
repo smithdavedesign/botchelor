@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { requestJson } from "./request";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * A waitlist for something not open yet (After Dark, for now: its subscribe page tags it `after-dark`). The page around
@@ -9,6 +10,7 @@ import { requestJson } from "./request";
  * 2026-10-21: seasons have run monthly since launch, with no sign-up, so the home page dropped it.
  */
 export default function WaitlistForm({ refSlug }: { refSlug: string | null }) {
+  const t = useT();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +34,7 @@ export default function WaitlistForm({ refSlug }: { refSlug: string | null }) {
       }
       setError(message);
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     }
     setState("idle");
   }
@@ -40,7 +42,7 @@ export default function WaitlistForm({ refSlug }: { refSlug: string | null }) {
   if (state === "done") {
     return (
       <section className="card">
-        <p className="notice notice-ok">You&apos;re on the list. We&apos;ll email you once, when it opens.</p>
+        <p className="notice notice-ok">{t("You're on the list. We'll email you once, when it opens.")}</p>
       </section>
     );
   }
@@ -48,22 +50,22 @@ export default function WaitlistForm({ refSlug }: { refSlug: string | null }) {
   return (
     <form className="card" onSubmit={submit}>
       {/* No heading of its own: the page folds it under "Email me when it opens" (app/after-dark/subscribe/page.tsx). */}
-      <p className="muted">One email when it opens, and nothing else. We never share it.</p>
+      <p className="muted">{t("One email when it opens, and nothing else. We never share it.")}</p>
       <label>
-        Email
+        {t("Email")}
         <input type="email" name="email" required maxLength={254} autoComplete="email" />
       </label>
       <label>
-        Where do you roleplay? (optional)
-        <input type="text" name="community" maxLength={80} placeholder="A Discord server, a subreddit, an app…" />
+        {t("Where do you roleplay? (optional)")}
+        <input type="text" name="community" maxLength={80} placeholder={t("A Discord server, a subreddit, an app…")} />
       </label>
       <input type="hidden" name="ref" defaultValue={refSlug ?? ""} />
       <label className="check">
         <input type="checkbox" name="attest" required />
-        <span>I&apos;m 18 or older.</span>
+        <span>{t("I'm 18 or older.")}</span>
       </label>
       <button type="submit" disabled={state === "busy"}>
-        {state === "busy" ? "Joining…" : "Join the waitlist"}
+        {state === "busy" ? t("Joining…") : t("Join the waitlist")}
       </button>
       {error && <p className="error">{error}</p>}
     </form>

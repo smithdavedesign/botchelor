@@ -13,6 +13,8 @@ import {
 } from "react";
 import { CATEGORY_LABELS, FEEDBACK_CATEGORIES, FEEDBACK_EMAIL_MAX, FEEDBACK_MESSAGE_MAX, RATING_MAX, RATING_MIN, type FeedbackCategory } from "@/lib/user-feedback-shared";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 const SCALE = Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => RATING_MIN + i);
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -31,6 +33,7 @@ type Props = {
  * a failed send; only a note that went through starts a fresh one.
  */
 export default function FeedbackModal({ open, onClose, page }: Props) {
+  const t = useT();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -126,7 +129,7 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
     setError(null);
     const words = message.trim();
     if (!words && rating === null) {
-      setError("Write a few words, or pick a number from 0 to 10.");
+      setError(t("Write a few words, or pick a number from 0 to 10."));
       messageBox.current?.focus();
       return;
     }
@@ -147,9 +150,9 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string; issues?: { message: string }[] };
       if (res.ok) setSent(true);
-      else setError(body.issues?.[0]?.message ?? body.message ?? "That didn't send. Try again in a moment.");
+      else setError(body.issues?.[0]?.message ?? body.message ?? t("That didn't send. Try again in a moment."));
     } catch {
-      setError("That didn't send: check your connection and try again.");
+      setError(t("That didn't send: check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -174,28 +177,27 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
       <div className="feedback-sheet">
         <div className="feedback-head">
           <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>
-            Give us feedback
+            {t("Give us feedback")}
           </h2>
-          <button type="button" className="feedback-x" aria-label="Close" onClick={onClose}>
+          <button type="button" className="feedback-x" aria-label={t("Close")} onClick={onClose}>
             ×
           </button>
         </div>
         {sent ? (
           <div className="feedback-thanks">
             <h3 ref={thanks} tabIndex={-1}>
-              Thank you!
+              {t("Thank you!")}
             </h3>
-            <p>We read every note. Botchelor is in beta, and what you tell us decides what we fix and build next.</p>
+            <p>{t("We read every note. Botchelor is in beta, and what you tell us decides what we fix and build next.")}</p>
             <button type="button" onClick={onClose}>
-              Close
+              {t("Close")}
             </button>
           </div>
         ) : (
           <form className="feedback-form" onSubmit={send}>
             <fieldset className="feedback-field">
               <legend>
-                How likely are you to recommend Botchelor to a friend? <span className="feedback-optional">Optional</span>
-                <span className="sr-only"> 0 is not at all likely, 10 is very likely.</span>
+                {fillNodes(t("How likely are you to recommend Botchelor to a friend? {span}{span2}"), { span: <span className="feedback-optional">{t("Optional")}</span>, span2: <span className="sr-only"> {t("0 is not at all likely, 10 is very likely.")}</span> })}
               </legend>
               <div className="feedback-scale">
                 {SCALE.map((n) => (
@@ -206,19 +208,19 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
                 ))}
               </div>
               <p className="feedback-scale-ends" aria-hidden="true">
-                <span>Not likely</span>
-                <span>Very likely</span>
+                <span>{t("Not likely")}</span>
+                <span>{t("Very likely")}</span>
               </p>
               {rating !== null && (
                 <button type="button" className="link-button" onClick={() => setRating(null)}>
-                  Clear the number
+                  {t("Clear the number")}
                 </button>
               )}
             </fieldset>
 
             <fieldset className="feedback-field">
               <legend>
-                What&apos;s it about? <span className="feedback-optional">Optional</span>
+                {fillNodes(t("What's it about? {span}"), { span: <span className="feedback-optional">{t("Optional")}</span> })}
               </legend>
               <div className="feedback-categories">
                 {FEEDBACK_CATEGORIES.map((c) => (
@@ -231,8 +233,7 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
             </fieldset>
 
             <label htmlFor={`${id}-message`}>
-              What&apos;s on your mind?{" "}
-              <span className="feedback-optional">{rating === null ? "Needed unless you pick a number" : "Optional"}</span>
+              {fillNodes(t("What's on your mind? {span}"), { span: <span className="feedback-optional">{rating === null ? t("Needed unless you pick a number") : t("Optional")}</span> })}
             </label>
             <textarea
               id={`${id}-message`}
@@ -242,30 +243,27 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               aria-describedby={`${id}-count`}
-              placeholder="What worked, what didn't, what you'd love to see"
+              placeholder={t("What worked, what didn't, what you'd love to see")}
             />
             <p id={`${id}-count`} className="feedback-count">
-              {message.length} / {FEEDBACK_MESSAGE_MAX} characters
+              {fillNodes(t("{length} / {n} characters"), { length: message.length, n: FEEDBACK_MESSAGE_MAX })}
             </p>
 
             <label htmlFor={`${id}-email`}>
-              Your email, if you&apos;d like a reply <span className="feedback-optional">Optional</span>
+              {fillNodes(t("Your email, if you'd like a reply {span}"), { span: <span className="feedback-optional">{t("Optional")}</span> })}
             </label>
             <input id={`${id}-email`} type="email" autoComplete="email" inputMode="email" maxLength={FEEDBACK_EMAIL_MAX} value={email} onChange={(e) => setEmail(e.target.value)} />
 
             {/* The honeypot: hidden from people and screen readers, so only a script filling every box fills it. */}
             <div className="feedback-hp" aria-hidden="true">
-              <label htmlFor={`${id}-website`}>Website</label>
+              <label htmlFor={`${id}-website`}>{t("Website")}</label>
               <input id={`${id}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
             </div>
 
             <p className="feedback-privacy">
-              We keep what you send, the page you&apos;re on, your screen size, the app version and your browser, linked to this
-              browser&apos;s anonymous ID or your account. Your email only if you add it, and only to reply. Only the Botchelor
-              team reads it.{" "}
-              <Link href="/privacy" target="_blank" rel="noopener">
-                Privacy<span className="sr-only"> (opens in a new tab)</span>
-              </Link>
+              {fillNodes(t("We keep what you send, the page you're on, your screen size, the app version and your browser, linked to this browser's anonymous ID or your account. Your email only if you add it, and only to reply. Only the Botchelor team reads it. {link}"), { link: <Link href="/privacy" target="_blank" rel="noopener">
+                {fillNodes(t("Privacy{span}"), { span: <span className="sr-only"> {t("(opens in a new tab)")}</span> })}
+              </Link> })}
             </p>
 
             {error && (
@@ -275,10 +273,10 @@ export default function FeedbackModal({ open, onClose, page }: Props) {
             )}
             <div className="feedback-actions">
               <button type="submit" disabled={busy}>
-                {busy ? "Sending…" : "Send"}
+                {busy ? t("Sending…") : t("Send")}
               </button>
               <button type="button" className="secondary" onClick={onClose}>
-                Close
+                {t("Close")}
               </button>
             </div>
           </form>

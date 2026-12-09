@@ -228,7 +228,7 @@ export default async function ShowcaseBrowser({
           {/* An empty gallery isn't an empty room (2026-11-28 design review): the show's own cast, while creators' work
               comes in. Not under a filter: that's an empty search, and naming the cast there could name a picked
               character this viewer isn't told about. */}
-          {place !== "after_dark" && !filtered && <FaceRibbon title="While it fills up: the house cast" />}
+          {place !== "after_dark" && !filtered && <FaceRibbon t={t} title="While it fills up: the house cast" />}
         </>
       )}
       {more && (

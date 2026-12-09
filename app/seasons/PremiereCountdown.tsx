@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useT } from "@/app/I18nProvider";
 
 const SECOND = 1000;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -44,6 +45,7 @@ type Props = {
  * hydration mismatch), then tick once a second. Complete at rest: the words carry the time without the numbers.
  */
 export default function PremiereCountdown({ at, until, live: liveAtFirst, label, words, href }: Props) {
+  const t = useT();
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
@@ -60,12 +62,12 @@ export default function PremiereCountdown({ at, until, live: liveAtFirst, label,
       <p className="premiere-head">
         <span className="premiere-light">
           <span className="premiere-light-dot" aria-hidden="true" />
-          {state === "live" ? "On air" : state === "aired" ? "Aired" : "Next"}
+          {state === "live" ? t("On air") : state === "aired" ? t("Aired") : t("Next")}
         </span>{" "}
         <strong className="premiere-label">{label}</strong>
       </p>
       {state === "soon" && (
-        <p className="premiere-clock" role="timer" aria-label={`Starts ${words}`}>
+        <p className="premiere-clock" role="timer" aria-label={t("Starts {words}", { words })}>
           {UNITS.map(([k, unit]) => (
             <span key={k}>
               <b>{left ? (k === "d" ? String(left[k]) : pad(left[k])) : "--"}</b>
