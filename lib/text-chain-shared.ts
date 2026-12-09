@@ -34,8 +34,8 @@ export type ChainText = {
   /** A photo sent with it (a Studio picture, lib/adult/shares.ts): the show asset's path, /api/assets/<id>. */
   photo?: string;
   /**
-   * A morning-after text whose date has aired: when the airing let it out (it was held until then). Its `id` and `at`
-   * stay the booking's, so it keeps its place right behind its date; a reader's cursor goes by this instead
+   * A morning-after text whose date has aired: when the airing let it out (it was held until then). Its `id` stays the
+   * booking's, so it keeps its place right behind its date; its `at` is this (#2844), and a reader's cursor goes by it
    * (lib/text-chain.ts chainSince).
    */
   released?: string;

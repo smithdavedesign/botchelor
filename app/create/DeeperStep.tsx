@@ -17,6 +17,7 @@ import {
 import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import DepthMeter from "./DepthMeter";
+import DialsField from "./DialsField";
 
 /**
  * "Go deeper" (optional, David 2026-11-01): what makes a date with them more than small talk. Each one is used on their
@@ -144,6 +145,8 @@ export default function DeeperStep({
         field="wins_them_over"
         placeholder="e.g. Someone who's kind to the waiter."
       />
+
+      <DialsField extras={extras} setExtras={setExtras} who={who} />
 
       <fieldset className="deeper-group drawn-to">
         <legend>🎲 Here for fun, or taking it seriously?</legend>

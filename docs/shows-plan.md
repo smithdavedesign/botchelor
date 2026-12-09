@@ -70,6 +70,18 @@ Step 3: the seasons index is `/shows/botchelor` and each season `/shows/botchelo
 and poster; `/seasons…` redirects for good. `/house`, `/reunion`, `/confessionals`, `/week`, `/letters` and `/calendar`
 keep their addresses (they're linked and indexed) and are gathered on the show's page.
 
+Step 4: `/watch` has a "More shows" row (app/watch/ShowRows.tsx, lib/show-rows.ts): a card for each second show on now or
+coming up, with its cast, its story so far and its latest date. `/shows/<id>` is that show's own page. Both are empty
+while Botchelor is the only show. A character page's other shows are still to come.
+
+Step 5 (David, 2026-12-09): Bot Island is set up behind `BOT_ISLAND=1` (lib/bot-island-config.ts, lib/bot-island.ts).
+Sunday 3 to Saturday 30 January 2027, recouplings on Saturdays (9, 16, 23, 30), never on Botchelor's Sundays. Cast:
+Greta Harlow, Genevieve Tiercel, Brig Ransom, Marlo Sable, Callan Skye, Felix DeVere, Carson Vallis and Dax Veer, all
+house-run crowd characters (so the house keeps its own for Botchelor), with four reserves. Its day is $0.25 (about $2
+for the season, $7 at most; `SHOW_DAY_USD` overrides it, 0 stops it). Off, nothing is written and nothing runs. On, the
+hourly job opens and casts the season once; turned off again, it stops running and leaves the site. It goes on only
+when David says go.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.

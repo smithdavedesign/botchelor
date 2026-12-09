@@ -52,6 +52,13 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11, twelve: 12, a: 1, an: 1,
 };
 
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const TEENS: Record<string, number> = { thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const COMPOUND = new RegExp(
+  String.raw`\b(?:(${Object.keys(TENS).join("|")})(?:[- ](one|two|three|four|five|six|seven|eight|nine))?|(${Object.keys(TEENS).join("|")}))\b`,
+  "g",
+);
+
 const first = (n: string): string => firstNameOf(n);
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const named = (text: string, name: string): boolean => name.length > 1 && new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").test(text);
@@ -60,7 +67,12 @@ const named = (text: string, name: string): boolean => name.length > 1 && new Re
 function numbersIn(sentence: string, cues: readonly string[]): number[] {
   const out: number[] = [];
   for (const m of sentence.matchAll(/\b(\d{1,3})(?:st|nd|rd|th)?\b/g)) out.push(Number(m[1]));
-  const lower = sentence.toLowerCase();
+  // "forty-one", "nineteen": read whole and taken out, so "forty-one" is never read as "one".
+  let lower = sentence.toLowerCase().replace(COMPOUND, (m: string, tens?: string, unit?: string, teen?: string) => {
+    out.push(teen ? TEENS[teen] : TENS[tens!] + (unit ? NUMBER_WORDS[unit] : 0));
+    return " ";
+  });
+  lower = lower.replace(/\s+/g, " ");
   for (const [w, n] of Object.entries(NUMBER_WORDS)) {
     if (w === "a" || w === "an") {
       // "a proposal" is one; "a man who…" is no number at all.
@@ -94,12 +106,21 @@ const DATE_WORDS = String.raw`(?:dates?|dated|dating|dinner|went out|night out|o
  * Someone of the show's cast the reply says it went on a date with, who it never dated, and whom the person didn't
  * bring up first (then the reply may be answering a question about them), or null.
  */
+/** A reply saying there was no date: "never", "we haven't", "no date", "not yet", "you're thinking of"... */
+const DENIAL = /\b(?:never|haven't|hasn't|didn't|wasn't|weren't|no date|not (?:yet|been|really|a date)|you'?re thinking of|mix(?:ing|ed) (?:me|us) up|wrong (?:guy|girl|person|one))\b/i;
+
 export function inventedDate(reply: string, ctx: Pick<GuardContext, "asked" | "dated" | "cast">): string | null {
   const dated = new Set((ctx.dated ?? []).map((n) => first(n).toLowerCase()));
   for (const full of ctx.cast ?? []) {
     const name = first(full);
-    if (!name || dated.has(name.toLowerCase()) || named(ctx.asked, name)) continue;
+    if (!name || dated.has(name.toLowerCase())) continue;
     const n = escapeRegExp(name);
+    // Asked about a date with them ("how was your date with Sable?"): the reply has to say there wasn't one. Telling the
+    // story is the invention, even when the name and "date" sit in different sentences (sim, 2026-12-09).
+    if (named(ctx.asked, name)) {
+      if (new RegExp(String.raw`\b${DATE_WORDS}\b`, "i").test(ctx.asked ?? "") && !DENIAL.test(reply)) return full;
+      continue;
+    }
     const near = new RegExp(String.raw`\b${DATE_WORDS}\b[^.!?\n]{0,40}\b${n}\b|\b${n}\b[^.!?\n]{0,40}\b${DATE_WORDS}\b`, "i");
     if (sentences(reply).some((s) => near.test(s))) return full;
   }

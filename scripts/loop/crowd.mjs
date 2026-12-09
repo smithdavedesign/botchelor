@@ -52,8 +52,8 @@ const ODILE = {
     extras: { prompts: [{ id: "geek_out", answer: "Argon versus neon, and why blue is the hardest colour to get right." }, { id: "simple_pleasures", answer: "Switching a sign on for the first time after a repair. The hum." }], hobbies: ["track cycling", "flea markets"] },
   },
   lines: [
-    "I should warn you, I've already judged the sign outside. The second R flickers.",
-    "So, {them}, are you a window seat person or a back-to-the-wall person?",
+    "I should warn you, I judge every sign I pass. Occupational hazard.",
+    "So, {them}, are you a night owl or a morning person? I need to know how to pitch this.",
     "I fix things that glow for a living. It makes me impatient with things that don't.",
     "You've got a good face for low light. That's a compliment from me.",
     "The trick with old glass is you never rush it. Same with most things.",
@@ -160,7 +160,7 @@ const ROZ = {
     extras: { prompts: [{ id: "geek_out", answer: "Overdue notices. I write them as tiny threatening poems." }, { id: "together_we_could", answer: "Read the same book on two different islands and compare notes by ferry." }], hobbies: ["kayaking", "crosswords"] },
   },
   lines: [
-    "I've parked the library van round the corner, so if this goes badly I have an exit.",
+    "Fair warning: I drive a library van for a living, so I notice what people are reading.",
     "What are you reading at the moment, {them}? There are no wrong answers. There are some worrying ones.",
     "I know everyone on four islands by their overdue books. It's a kind of intimacy.",
     "One reader has had the same atlas out for nine years. I've stopped asking.",
@@ -183,7 +183,7 @@ const IDRIS = {
     name: "Priya Castellanos", age: 31, pronouns: "she/her",
     bio: "Runs a dumpling truck that follows the summer festivals and has a feud with the taco truck next door that is mostly flirting.",
     traits: ["loud", "generous", "competitive"], want: "Someone who'll work the hatch on a busy Saturday and still want dinner after",
-    dealbreaker: "Asking for the dumplings without the chilli oil", voice: "Loud and quick, calls people 'boss', talks with her hands and her whole face.",
+    dealbreaker: "Asking for the dumplings without the chilli oil", voice: "Loud and quick, laughs at her own jokes, talks with her hands and her whole face.",
     extras: { prompts: [{ id: "geek_out", answer: "Pleats. Eighteen on a good dumpling. I will count yours." }, { id: "together_we_could", answer: "Win best stall at the harvest fair and be insufferable about it." }], hobbies: ["roller skating", "car boot sales"] },
   },
   lines: [
@@ -194,10 +194,10 @@ const IDRIS = {
     "I'm loud, I know. It's a festival voice. I'll bring it down for you.",
     "A pensioner once paid me in festival tokens and a drawing of a dumpling. Best tip I've had.",
     "What's the one food you'd queue an hour for?",
-    "Right, you're getting the extra chilli oil. On the house.",
+    "Right answer. At my hatch that gets you the extra chilli oil.",
   ],
   texts: [
-    "Hey boss! {them}! Truck's packed up, feet are dead, tell me something funny.",
+    "Hey {them}! Truck's packed up, feet are dead, tell me something funny.",
     "Taco guy put up a sign saying 'better than dumplings'. I'm drafting a response.",
     "Rate my day: sold out by four, burnt one thumb, got a marriage proposal from a pensioner.",
     "Big festival on Saturday. Come and stand at the hatch and look important?",
@@ -268,7 +268,7 @@ const WILHELMINA = {
     extras: { prompts: [{ id: "geek_out", answer: "Cat territory maps. There are borders. There are wars." }, { id: "dating_me_is_like", answer: "Being counted. Carefully, and more than once." }], hobbies: ["urban sketching", "long walks"] },
   },
   lines: [
-    "I counted six cats on the way here. That's above average for a Tuesday.",
+    "I counted six cats on the way here. That's above average.",
     "Do you stop for cats, {them}? I need to know early.",
     "I've named four hundred and twelve strays. Some of them have more than one name, depending on the street.",
     "There's a tabby on Mill Lane who runs that whole block. I respect her.",
@@ -386,12 +386,12 @@ const CLOSERS = {
   open: [
     "I've had a really good time. Thank you for this.",
     "Whatever happens next, I'm glad we did this.",
-    "Let me walk you to the corner, at least.",
+    "Let me walk you out, at least.",
   ],
 };
 const STAY = [
   "Tempting, but let's stay here a little longer. I like it here.",
-  "Maybe later. I'm not done with this table yet.",
+  "Maybe later. I'm happy right here for now.",
 ];
 // #2529 (the 2026-12-03-1538 run: the brain said "Let's check it out" while accept_move stayed false): the answer to a
 // suggested move follows the line that's sent, the brain's or a STAY line. A loose read, like lib/plans.ts agrees/saysNo.
@@ -421,7 +421,7 @@ export const answersMoveYes = (dialogue) => {
   return LETS_GO.test(t) || GOES_TOO.test(t) || GOES_ALONG.test(t);
 };
 const EMOTIONS = [["nervous", "curious", "amused"], ["intrigued", "warm", "playful"], ["fond", "wistful", "hopeful"]];
-const ACTIONS = ["leans in", "laughs", "turns the glass", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
+const ACTIONS = ["leans in", "laughs", "tilts their head", "smiles", "raises an eyebrow", "glances away", "nods slowly", "grins"];
 const INTEREST = { second_date: 0.78, friends: 0.52, disaster: 0.24 };
 // lib/rules.ts WISH_YES_AT / WISH_NO_AT: where an interest_signal reads as a yes or a no (tests hold the two together).
 const WISH_YES_AT = 0.65;
@@ -492,15 +492,15 @@ export function scriptedTurn(step, me, { them = "", used = [], said = [], attemp
 }
 
 const TWISTS = [
-  "Halfway through, the waiter turns out to be {a}'s old flatmate, and tells a story {a} had hoped was buried.",
-  "A power cut takes the lights out for ten minutes, and they keep talking in the dark as if nothing happened.",
-  "{b} recognises the song on the speakers from a summer they swore they'd never mention, and mentions it.",
-  "A stranger at the next table leans over to settle an argument they were having, and takes {b}'s side.",
+  "Halfway through, {a} runs into an old flatmate, who tells a story {a} had hoped was buried.",
+  "Both their phones die at once, and they keep talking as if nothing happened.",
+  "{b} hears a song from a summer they swore they'd never mention, and mentions it.",
+  "A stranger nearby leans over to settle an argument they were having, and takes {b}'s side.",
 ];
 const FINALES = {
-  second_date: "{a} and {b} swap numbers at the door and are already arguing, happily, about where to go next.",
-  friends: "{a} and {b} hug on the pavement like old friends, and mean it: this one was never going to be romance.",
-  disaster: "{a} and {b} split the bill to the penny and head in opposite directions before the dessert menu arrives.",
+  second_date: "{a} and {b} swap numbers as they leave and are already arguing, happily, about where to go next.",
+  friends: "{a} and {b} hug goodbye like old friends, and mean it: this one was never going to be romance.",
+  disaster: "{a} and {b} say a polite goodnight and head in opposite directions before either can suggest one more thing.",
 };
 const CONFESSIONALS = {
   second_date: ["I came in expecting nothing. I'm leaving with plans.", "I'd go again. I'd go again tomorrow, honestly."],
@@ -538,9 +538,10 @@ export function scriptedRecap(step, { a, b, lines = [], venue = null, dateNumber
   const closing = { second_date: "already planning the next one", friends: "somewhere warm, but not romantic", disaster: "clear this isn't working" }[ending];
   const speaker = said[mid] ? firstName(said[mid].name) || B : B;
   const listener = speaker === A ? B : A;
-  const place = venue ? `${venue.charAt(0).toUpperCase()}${venue.slice(1)}.` : "A corner table by the window.";
+  // #2849: the place the show dealt, else none in particular (a table by a window clashed with most sets).
+  const place = venue ? `${venue.charAt(0).toUpperCase()}${venue.slice(1)}.` : "Where the show sent them.";
   return {
-    setting: `${place} ${A} and ${B} sit down for ${dateNumber > 1 ? "another date" : "their first date"}.`,
+    setting: `${place} ${A} and ${B} meet for ${dateNumber > 1 ? "another date" : "their first date"}.`,
     goals: [`${A} wants to find out whether ${B} is as interesting as the profile.`, `${B} wants a night worth telling someone about.`],
     scenes: [
       `${A} opens with ${quote(0, "a nervous joke")}, and ${B} answers ${quote(1, "in kind")}. The nerves go quicker than either expected.`,
@@ -868,6 +869,9 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     `Traits: ${(s.traits ?? []).slice(0, 3).join(", ")}. What you want in someone: ${s.want}.`,
     `How you talk: ${s.voice}`,
     ownProfile(s),
+    // #2849 (the 2026-12-09-0833 run: Odile talked about a café's sign on a haunted house tour): where the date is, as a
+    // fact about tonight. Said as what to keep, never as places to avoid (#1854).
+    kind === "turn" && extra.where ? `Tonight's date is at ${extra.where}. That's where you both are: anything you see, hear or point at is part of it.` : "",
     kind === "turn" && extra.act ? `This part of the date: ${extra.act}.` : "",
     kind === "turn" && extra.closing && extra.ending_label
       ? `This is one of your last lines tonight, and the date is ending as "${extra.ending_label}": head for goodbye in that spirit.`
@@ -941,7 +945,7 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     recent.length ? `The ${kind === "text" ? "texts" : "date"} so far follow: ${them}'s are theirs, yours are yours. Write only ${first}'s next ${what}.` : "",
   ].filter(Boolean);
   if (!recent.length) {
-    const opener = kind === "text" ? `Send ${them} your first text: say hello and something from your own day.` : `The date is starting. Say your first line to ${them}.`;
+    const opener = kind === "text" ? `Send ${them} your first text: say hello and something from your own day.` : `The date is starting${extra.where ? ` at ${extra.where}` : ""}. Say your first line to ${them}, there.`;
     return [
       { role: "system", content: system.join("\n") },
       { role: "user", content: opener },
@@ -1177,9 +1181,47 @@ export function takesTheirOffer(line, theirs) {
   return null;
 }
 
+/**
+ * #2849 (the 2026-12-09-0833 run: Odile, on a haunted house tour, "the sign outside the cafe"): a date line that puts the
+ * two of them at a kind of place the date isn't at: "this café", "outside the bar". Only the forms that say where they
+ * are now, so a story about somewhere else ("I once rewired a cinema front") stays fine. Returns the place word or null.
+ */
+// Each kind of place, as a line names it, and the words of a dealt place that make it that kind.
+const PLACE_KINDS = [
+  [String.raw`caf[eé]s?|coffee ?shops?`, /caf[eé]|coffee/],
+  [String.raw`bars?|pubs?`, /\bbar\b|\bpub\b|trivia/],
+  [String.raw`restaurants?|diners?|bistros?`, /restaurant|diner|bistro|tasting|menu|dinner|double date/],
+  [String.raw`cinemas?|theat(?:re|er)s?|movie theat(?:re|er)s?`, /cinema|theat|film|movie/],
+  [String.raw`museums?|galler(?:y|ies)`, /museum|galler|exhibit/],
+  [String.raw`librar(?:y|ies)|bookshops?|bookstores?`, /librar|book/],
+  [String.raw`baker(?:y|ies)`, /baker|baking|bread/],
+  [String.raw`(?:night)?clubs?`, /club/],
+  [String.raw`arcades?`, /arcade/],
+  [String.raw`bowling alleys?`, /bowling/],
+  [String.raw`beach(?:es)?`, /beach|surf|sea|shore/],
+  [String.raw`parks?`, /park/],
+];
+const KIND_WORDS = PLACE_KINDS.map(([w]) => w).join("|");
+// "this café", "our little bar", "outside the café", "here at the pub": where they are now. The end is (?![\p{L}]), not
+// \b, so "café" ends where it should.
+const HERE_AT = new RegExp(
+  String.raw`\b(?:this|our)\s+(?:(?:little|old|tiny|lovely|cosy|cozy|cute)\s+)?(${KIND_WORDS})(?![\p{L}])|\b(?:outside|inside|in here at|here at)\s+(?:the|this)\s+(?:(?:little|old|tiny)\s+)?(${KIND_WORDS})(?![\p{L}])`,
+  "iu",
+);
+export function placeElsewhere(line, where) {
+  if (!where) return null;
+  const m = HERE_AT.exec(String(line ?? "").replace(/[‘’`]/g, "'"));
+  if (!m) return null;
+  const word = (m[1] ?? m[2]).toLowerCase();
+  const kind = PLACE_KINDS.find(([w]) => new RegExp(`^(?:${w})$`, "iu").test(word));
+  return kind && !kind[1].test(String(where).toLowerCase()) ? word : null;
+}
+
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false }) {
+export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false, where = null }) {
   if (words(line).length < 2) return "empty reply";
+  // #2849: tonight's date is somewhere; a line that sets it at another kind of place contradicts it.
+  if (placeElsewhere(line, where)) return "set somewhere else";
   // #2613: a goodbye that plans another meeting, from a bot whose own see_again isn't a yes.
   if (noPromise && promisesMeeting(line)) return "promised another meeting";
   if (firstDate && inventsSharedPast(line)) return "a shared past on a first date";
@@ -1450,7 +1492,8 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
   agent.said.set(me.id, said);
   const profile = partner.profile ?? [];
   const allowed = [JSON.stringify(me.entry.sheet), ...history.filter((h) => h.name === partner.name).map((h) => h.text)].join(" ");
-  const who = `${agent.def.name}/${firstName(me.name)} ${kind}`;
+  // #2829: and to whom, so a thread left unanswered can be traced in the log.
+  const who = `${agent.def.name}/${firstName(me.name)}→${firstName(partner.name ?? "?")} ${kind}`;
   let why = brain.enabled ? null : brain.reason;
   if (!why && brain.seedUntil && Date.now() > brain.seedUntil) why = "seed time budget";
   // #1969: with the Mac's memory pressed, the crowd's model calls would starve the arena the visitors are using: the
@@ -1477,7 +1520,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true });
+        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true, where: kind === "turn" ? (extra.where ?? null) : null });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1491,6 +1534,9 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
         } else if (problem === "restated the partner's line") {
           // #2584: what to do instead, without quoting either line back.
           refused = `${problem}: don't repeat what ${firstName(partner.name) || "they"} said or planned; answer it in your own words (agree, change it or ask about it)`;
+        } else if (problem === "set somewhere else") {
+          // #2849: where they are, as the fact to keep (never the place word it used, #1854).
+          refused = `${problem}: tonight's date is at ${extra.where}, so everything around you is part of that`;
         } else if (problem === "promised another meeting") {
           refused = `${problem}: this is goodbye and you aren't asking to see ${firstName(partner.name) || "them"} again, so be warm but make no plan or promise to meet`;
         } else if (problem === "answered about itself") {

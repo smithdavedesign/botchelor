@@ -18,7 +18,6 @@ import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { sameCharacterProof } from "@/lib/showcase";
 import ShowCastPicker from "./ShowCastPicker";
-import StudioTabs from "./StudioTabs";
 import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -61,7 +60,6 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   if (!r?.ok) {
     return (
       <article className="pg-studio-page my-studio-page">
-        <StudioTabs t={t} current="studio" />
         <h1>{t("My studio")}</h1>
         <section className="card">
           {mine.length === 0 ? (
@@ -120,7 +118,6 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   const first = c.name.split(/\s+/)[0] || c.name;
   return (
     <article className="pg-studio-page my-studio-page">
-      <StudioTabs t={t} current="studio" />
       {mine.some((m) => m.id === c.id) && <RememberCharacter id={c.id} />}
       <p className="kicker">
         {fillNodes(t("{link} · Studio"), { link: <Link href={`/characters/${c.id}`}>← {c.name}</Link> })}
@@ -139,6 +136,13 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
         {fillNodes(t("Photo shoots for the show: pick a shot, a place, what they wear and the details, and get {shoot_size} pictures that keep their face. Everything here is safe for everyone: every picture is checked before it's kept."), { shoot_size: r.state.shoot_size })}
       </p>
       {/* Keyed by the character, so picking another starts its own Studio rather than keeping the last one's picks. */}
+      {/* The other way (2026-12-09, Dave: "just have a cta on each page"): what everyone shares, now the Studio and the
+          Showcase are separate doors. */}
+      <p className="studio-showcase-link">
+        <Link className="button-ghost small" href="/showcase" data-track="studio-showcase-top">
+          {t("See what others made in the Showcase")} →
+        </Link>
+      </p>
       <PgStudio key={c.id} initial={r.state} />
       <ShowCastPicker cast={showCast} current={c.id} open={!c.own} />
       {adDoor && (

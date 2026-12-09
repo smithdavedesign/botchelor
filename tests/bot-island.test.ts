@@ -1,0 +1,110 @@
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { ensureBotIsland } from "@/lib/bot-island";
+import { BOT_ISLAND, botIslandOn, showDefaultDayUsd } from "@/lib/bot-island-config";
+import type { Db } from "@/lib/db";
+import { recouplingNightDays, seasonFormat } from "@/lib/season-format";
+import { holdShowBudget, openShowSeason, secondShows, showDayUsd } from "@/lib/show-run";
+import { showRows } from "@/lib/show-rows";
+import { startTestDb } from "./helpers";
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+const ON = { BOT_ISLAND: "1" };
+const DEC = new Date(Date.UTC(2026, 11, 10, 12));
+const JAN = (d: number) => new Date(Date.UTC(2027, 0, d, 12));
+
+beforeAll(async () => {
+  t = await startTestDb();
+});
+afterAll(async () => {
+  await t.close();
+});
+beforeEach(async () => {
+  await t.reset();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+/** The island's cast and reserves as house characters (in production they're the house-run crowd), copied from one. */
+async function seedCast(db: Db, skip: string[] = []) {
+  for (const p of [...BOT_ISLAND.cast, ...BOT_ISLAND.reserves]) {
+    if (skip.includes(p.id)) continue;
+    await db.query(`create temp table if not exists island_seed as select * from characters where false`);
+    await db.query(`truncate island_seed`);
+    await db.query(`insert into island_seed select * from characters where id = 'house-rafe'`);
+    await db.query(`update island_seed set id = $1, name = $2`, [p.id, p.name]);
+    await db.query(`insert into characters select * from island_seed`);
+  }
+}
+
+it("is off unless BOT_ISLAND=1, and off it writes nothing and spends nothing", async () => {
+  expect(botIslandOn({})).toBe(false);
+  expect(botIslandOn({ BOT_ISLAND: "0" })).toBe(false);
+  expect(botIslandOn(ON)).toBe(true);
+  await seedCast(t.db);
+  expect(await ensureBotIsland(t.db, DEC, {})).toEqual({ state: "off" });
+  expect((await t.db.query(`select 1 from show_seasons where show_id = 'bot-island'`)).rows).toEqual([]);
+  expect(showDayUsd({}, "bot-island")).toBe(0);
+  expect(showDefaultDayUsd("bot-island", {})).toBe(0);
+  expect(await holdShowBudget(t.db, "bot-island", 0.05, JAN(3), {})).toBe(false);
+});
+
+it("on, opens Sunday 3 to Saturday 30 January, casts the eight once, and holds $0.25 a day", async () => {
+  await seedCast(t.db);
+  const first = await ensureBotIsland(t.db, DEC, ON);
+  expect(first).toEqual({ state: "ready", season: "bot-island-s1", cast: BOT_ISLAND.cast.map((p) => p.id) });
+  expect(await ensureBotIsland(t.db, DEC, ON)).toEqual(first);
+  const { rows } = await t.db.query<{ starts_at: Date; ends_at: Date; format: string }>(`select starts_at, ends_at, format from show_seasons where id = 'bot-island-s1'`);
+  expect(rows[0].format).toBe("island");
+  expect(new Date(rows[0].starts_at).toISOString()).toBe("2027-01-03T00:00:00.000Z");
+  // The recouplings fall on the season's Saturdays, never on Botchelor's Sunday ceremonies.
+  const nights = recouplingNightDays(seasonFormat("island"), JAN(5), { start: BOT_ISLAND.starts, end: BOT_ISLAND.ends });
+  expect(nights).toEqual(["2027-01-09", "2027-01-16", "2027-01-23", "2027-01-30"]);
+  expect(nights.every((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 6)).toBe(true);
+  // Its day: SHOW_DAY_USD unset, $0.25 while on (a date and a night fit; a third night wouldn't).
+  expect(showDayUsd(ON, "bot-island")).toBe(0.25);
+  expect(await holdShowBudget(t.db, "bot-island", 0.05, JAN(9), ON)).toBe(true);
+  expect(await holdShowBudget(t.db, "bot-island", 0.15, JAN(9), ON)).toBe(true);
+  expect(await holdShowBudget(t.db, "bot-island", 0.15, JAN(9), ON)).toBe(false);
+  // Before it starts it isn't running, and it's listed as coming up; once it starts, running.
+  expect(await secondShows(t.db, DEC, ON)).toEqual([]);
+  expect((await showRows(t.db, DEC, ON)).map((r) => [r.id, r.state, r.cast.length])).toEqual([["bot-island", "next", 8]]);
+  expect((await secondShows(t.db, JAN(4), ON)).map((r) => r.show.id)).toEqual(["bot-island"]);
+});
+
+it("turned off again, it stops running and leaves the site", async () => {
+  await seedCast(t.db);
+  await ensureBotIsland(t.db, DEC, ON);
+  expect(await secondShows(t.db, JAN(4), {})).toEqual([]);
+  expect(await showRows(t.db, JAN(4), {})).toEqual([]);
+});
+
+it("a reserve on the same side stands in for someone who isn't free", async () => {
+  const [greta] = BOT_ISLAND.cast;
+  const felix = BOT_ISLAND.cast.find((p) => p.name === "Felix DeVere")!;
+  await seedCast(t.db, [greta.id]);
+  await t.db.query(`update characters set visibility = 'private' where id = $1`, [felix.id]);
+  const done = await ensureBotIsland(t.db, DEC, ON);
+  expect(done.state).toBe("ready");
+  const cast = done.state === "ready" ? done.cast : [];
+  expect(cast).toHaveLength(8);
+  expect(cast).not.toContain(greta.id);
+  expect(cast).not.toContain(felix.id);
+  expect(cast).toContain(BOT_ISLAND.reserves[0].id);
+  expect(cast).toContain(BOT_ISLAND.reserves.find((r) => r.side === "men")!.id);
+});
+
+it("never casts someone on another show's overlapping season", async () => {
+  await seedCast(t.db);
+  const [greta] = BOT_ISLAND.cast;
+  await openShowSeason(t.db, { show: "other", title: "Other", format: "island", starts: JAN(1), ends: JAN(20) }, DEC);
+  await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ('other-s1', $1, 0, 'new')`, [greta.id]);
+  // Two shows at most: the other one's season holds the second place, so Bot Island is refused, not doubled up.
+  expect(await ensureBotIsland(t.db, DEC, ON)).toMatchObject({ state: "refused" });
+});
+
+it("is over once the season has ended", async () => {
+  expect(await ensureBotIsland(t.db, new Date(Date.UTC(2027, 0, 31, 1)), ON)).toEqual({ state: "over" });
+});

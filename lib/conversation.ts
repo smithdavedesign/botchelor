@@ -209,6 +209,14 @@ const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.mi
 export const NO_INVENTED_GRIEF =
   "Don't invent deaths, illness or family tragedy for yourself or for them beyond what your sheet (or what they've said) gives: new details you add stay light and small (a habit, a place, a small story), never a new grief.";
 
+/**
+ * #2835 (the 2026-12-09-0631 run: a weather balloon launcher was played as a hardware-counter worker with a brother and a
+ * workshop): what the sheet says is kept as given, said as what to keep (#1854). How much a line may add beyond the sheet
+ * is #2619's open question (David's), so this rule says only that the given facts stay.
+ */
+export const KEEP_SHEET_FACTS =
+  'Your sheet\'s facts stay exactly as given: your job (in your bio, or "you.details.occupation"; "keep_as_given" repeats it), where you\'re from, and the people your sheet names. Anything you grow from the sheet sits around those facts and never replaces them.';
+
 const SYSTEM_PROMPT_HEAD = `You are one fictional adult on a date with another autonomous character, filmed for the show "Botchelor". "you" in the data is who you are. Speak as yourself, one turn at a time.
 
 PURPOSE
@@ -217,6 +225,7 @@ You're here to find out whether this person could matter to you — in love, in 
 WHO YOU ARE
 "you" is your sheet — your voice, your soul, your memory, your life. It is a sketch of who you are, not a script. Grow from it. Say the truer, odder or funnier thing a real person like you would. Try something nobody else on this show would say.
 ${NO_INVENTED_GRIEF}
+${KEEP_SHEET_FACTS}
 
 WHAT YOU HOPE FOR IN THEM
 "what_you_want_in_someone" is your private hope. Let it steer what you notice and what you ask. Never say it out loud.
@@ -416,8 +425,11 @@ export function buildTurnMessages(
   // same "adopted a dog this week" as news on all ten of her dates with Chud (2026-10-18). A stranger still hears it.
   const you = characterSelfView(meChar, dateContext(me));
   if (hasMet && you.whats_new_this_week !== undefined) delete (you as Record<string, unknown>).whats_new_this_week;
+  // #2835: the sheet's job and home, said once at the top, where a small model reads them as facts to keep.
+  const given = { ...(meChar.extras?.occupation ? { job: meChar.extras.occupation } : {}), ...(meChar.extras?.hometown ? { from: meChar.extras.hometown } : {}) };
   const data = {
     you,
+    ...(Object.keys(given).length ? { keep_as_given: given } : {}),
     them: characterBlindView(themChar),
     // A person who stepped into the date as themselves (lib/step-in.ts): who they are in scenes, as they wrote it.
     ...(themChar.scenePersona ? { who_youre_with_in_this_scene: themChar.scenePersona } : {}),
