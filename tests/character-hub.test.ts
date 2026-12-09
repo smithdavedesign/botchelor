@@ -53,3 +53,12 @@ describe("the Companions door's tabs", () => {
     expect(readFileSync("app/account/AccountPanel.tsx", "utf8")).toContain("\\?text=1$");
   });
 });
+describe("Play and paying, one place each", () => {
+  it("calls and records share the Play strip; the shop points to every price", () => {
+    expect(readFileSync("app/calls/page.tsx", "utf8")).toContain('<PlayTabs current="calls"');
+    expect(readFileSync("app/hall-of-fame/page.tsx", "utf8")).toContain('<PlayTabs current="records"');
+    const play = readFileSync("app/calls/PlayTabs.tsx", "utf8");
+    for (const href of ['"/calls"', '"/watch#situation"', '"/calls#leagues"', '"/hall-of-fame"']) expect(play).toContain(href);
+    expect(readFileSync("app/shop/page.tsx", "utf8")).toContain('href="/pricing" data-track="shop-to-pricing"');
+  });
+});
