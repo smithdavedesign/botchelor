@@ -128,7 +128,8 @@ describe("#2372: the thread itself doesn't move (lib/text-chain.ts)", () => {
     ]);
     expect(chainPage(chain).items).toEqual(chain);
     const texts = chain.filter(isText);
-    expect(texts.slice(0, 4).map((x) => ({ text: x.text, at: x.at, released: x.released }))).toEqual(WROTE.map((text) => ({ text, at: BOOKED, released: AIRED })));
+    // #2844: their at is the airing, when they reached the thread (the id keeps the booking's place).
+    expect(texts.slice(0, 4).map((x) => ({ text: x.text, at: x.at, released: x.released }))).toEqual(WROTE.map((text) => ({ text, at: AIRED, released: AIRED })));
     expect(chain.filter((i) => "released" in i)).toHaveLength(4);
     // The show's own read (what the characters remember) had them all along: nothing was let out.
     expect(JSON.stringify(await loadChain(t.db, A.id, HOUSE_PARTNER_ID, { usableBy: A.agentId }))).not.toContain("released");
@@ -162,7 +163,7 @@ describe("#2372: the thread itself doesn't move (lib/text-chain.ts)", () => {
 describe("#2372: read_texts cursors across an airing", () => {
   it("a cursor taken while the texts were held returns them once the date has aired, once; before it airs, none of them", async () => {
     const A = await agent("Perpetua Lark");
-    await book(A);
+    const ep = await book(A);
     clock(STILL_HELD);
     const thread = { character_id: A.id, with: HOUSE_PARTNER_ID };
     const held = await read("read_texts", thread, A.ctx);
@@ -201,10 +202,11 @@ describe("#2372: read_texts cursors across an airing", () => {
     clock("2026-11-30T14:53:10.000Z");
     const then = await read("read_texts", { ...thread, after: last }, A.ctx);
     expect(then.items.map((i: Any) => i.text)).toEqual(["Thursday is a long way off."]);
-    // The page keeps the thread's order: the date, then its morning after, under the time they've always had.
+    // The page: the date, then its morning after, stamped (#2844) when the airing let it out.
     const page = await read("read_texts", thread, A.ctx);
     expect(page.items.map((i: Any) => i.kind)).toEqual(["date", "morning_after", "morning_after", "morning_after", "morning_after", "between_dates"]);
-    expect(page.items.slice(1, 5).map((i: Any) => i.at)).toEqual([BOOKED, BOOKED, BOOKED, BOOKED]);
+    const airedAt = new Date((await t.db.query<{ at: Date }>(`select revealed_at as at from episodes where id = $1`, [ep])).rows[0].at).toISOString();
+    expect(page.items.slice(1, 5).map((i: Any) => i.at)).toEqual([airedAt, airedAt, airedAt, airedAt]);
   }, 60_000);
 
   it("a wait on the thread that is running when the date comes due airs it and returns them, and no later wait hands them back", async () => {

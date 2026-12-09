@@ -104,6 +104,7 @@ Rules:
 - Each character has a PRIVATE soul and a SECRET agenda. Let them shape behaviour, but NEVER state or quote them in the episode.
 - Keep the shown episode (setting, goals, scenes, twist, finale) under ${PROMPT_WORD_TARGET} words.
 - Keep the two characters apart: never give one the other's job, story or line. They may share a first name; use full names wherever it could be unclear.
+- Keep each character's own facts as their sheet gives them: their job (in the bio, or "details.occupation"), where they're from and the people the sheet names. Scenes, goals and confessionals build on those facts and never replace them.
 - If they have dated before, this is not a blind or first date: never call it one, and on a second date nobody "agrees to a second date" (they can plan another). Their goals grow with them: never the same goal as a first date.
 - Never put a day of the week or a clock time on a plan for another date, and never choose a line about scheduling as "best_line".
 - The date starts at the place given in "date_location", and your "setting" names only that place (it's shown before the date airs, so it never gives away where they end up). If "the_date_as_it_happened" shows them going somewhere else ("— They go to … —"), the scenes follow them there; otherwise never move them.

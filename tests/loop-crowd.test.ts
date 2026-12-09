@@ -545,8 +545,8 @@ describe("the crowd's brain", () => {
     ]);
     // Its own line last: a cue to carry on, so the chat still ends on the side the model answers.
     expect(date([{ name: "Ottoline Brack", text: "Hello." }, { name: "Rosalind Achterberg", text: "Evening." }]).at(-1)).toEqual({ role: "user", content: "(Ottoline is listening. Carry on.)" });
-    // No lines yet: the opener ask, as before.
-    expect(date([]).slice(1)).toEqual([{ role: "user", content: "The date is starting. Say your first line to Ottoline." }]);
+    // No lines yet: the opener ask, with where the date is (#2849).
+    expect(date([]).slice(1)).toEqual([{ role: "user", content: "The date is starting at the ferry café. Say your first line to Ottoline, there." }]);
     // The labels are lib/extras.ts's, word for word.
     expect(PROMPT_LABELS).toEqual(Object.fromEntries(PROFILE_PROMPTS.map((q) => [q.id, q.label])));
   });

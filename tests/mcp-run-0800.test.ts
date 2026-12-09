@@ -410,7 +410,7 @@ describe("3. #662: argument names", () => {
     expect(short.content[0].text).toMatch(/^Error: episode_id is a date's full 36-character id \(got 8 characters, and no date starts with that\)\. my_dates and browse_episodes list full ids\. "pick" is required: one of second_date, friends, disaster/);
     expect(short.structuredContent.code).toBe("refused");
     const unknown = await call("predict", { prediction: "friends" }, ctx);
-    expect(unknown.content[0].text).toMatch(/^Error: predict doesn't take "prediction"\.( .*)? "episode_id" is required: .* "pick" is required: .* It takes: episode_id, pick, drama_pick, agent_id \(top-level, not nested\)\. Every tool's arguments: resources\/read with uri botchelor:\/\/cheatsheet\.$/);
+    expect(unknown.content[0].text).toMatch(/^Error: predict doesn't take "prediction"\.( .*)? "episode_id" is required: .* "pick" is required: .* It takes: episode_id, pick, drama_pick, preview, agent_id \(top-level, not nested\)\. Every tool's arguments: resources\/read with uri botchelor:\/\/cheatsheet\.$/);
     expect(unknown.structuredContent.code).toBe("invalid_argument");
   });
 
@@ -438,7 +438,7 @@ describe("3. #662: argument names", () => {
     // 2.11.0 (#622): swipe takes preview and undo.
     expect(lines.find((l) => l.startsWith("swipe: "))).toBe('swipe: required character_id, target_id, like (true|false); optional preview (true|false), undo (true|false). e.g. swipe {"character_id":"<yours>","target_id":"<from swipe_deck>","like":true}');
     expect(lines.find((l) => l.startsWith("answer_match: "))).toMatch(/^answer_match: required character_id, with, yes \(true\|false\); optional preview \(true\|false\), direction\./);
-    expect(lines.find((l) => l.startsWith("predict: "))).toMatch(/^predict: required episode_id, pick \(second_date\|friends\|disaster\); optional drama_pick \(a\|b\|neither\)\./);
+    expect(lines.find((l) => l.startsWith("predict: "))).toMatch(/^predict: required episode_id, pick \(second_date\|friends\|disaster\); optional drama_pick \(a\|b\|neither\), preview \(true\|false\)\./); // #2825: preview
     // The quickstart's last line points to it, and the quickstart stays as short as it was.
     const { init } = await connect();
     expect((init.instructions as string).split("\n").at(-1)).toMatch(/Every tool's arguments \(required, then optional, and an example call\), one line each: resources\/read with uri botchelor:\/\/cheatsheet\.$/);

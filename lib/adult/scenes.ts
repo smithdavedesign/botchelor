@@ -733,7 +733,6 @@ const sheetOf = (c: Character | null, side: "a" | "b", catchphraseUsed = false) 
         `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
         c.voice ? `Voice: ${c.voice}` : "",
         tellsOf(c).length ? `Tells: ${tellsOf(c).join("; ")}` : "",
-        dialSheetLine(c.id, "they"),
         catchphraseLine(c, catchphraseUsed),
         c.look.appearance ? `Looks: ${c.look.appearance}` : "",
       ]
@@ -765,7 +764,7 @@ const sheetV2 = (c: Character | null, side: "a" | "b", catchphraseUsed = false, 
         `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
         voice ? `Voice: ${voice}` : "",
         ...kit,
-        dialSheetLine(c.id, "they"),
+        dialSheetLine(c, "they"),
         catchphraseLine(c, catchphraseUsed),
         // v2.1: Dolphin copied these word for word (the A/B of 2026-10-21 dropped three): they show the voice, nothing more.
         shown.length
