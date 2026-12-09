@@ -47,6 +47,8 @@ export function clipSource(s: string | null | undefined): string {
 export function textLanding(id: string | null, { who, source, season }: { who: string | null; source: string; season: string }): string {
   const q = new URLSearchParams({ utm_source: source, utm_medium: "video", utm_campaign: `season-${season}` });
   if (who) q.set("utm_content", who);
+  // ?text=1: their page opens on the text they've already sent (lib/companion-preview.ts firstTextLines).
+  if (id) q.set("text", "1");
   return `${id ? `/characters/${encodeURIComponent(id)}` : "/characters"}?${q.toString()}`;
 }
 

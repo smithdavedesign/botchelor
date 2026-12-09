@@ -2789,6 +2789,7 @@ const catalog: Catalog = {
     "Calls": "Pronósticos",
     "Records": "Récords",
     "Plans and every price": "Planes y todos los precios",
+    "Texted you": "Te escribió",
     "Or text {name} now": "O escríbele a {name} ahora",
     "First replies free, then a {n}-day free trial": "Primeras respuestas gratis, luego una prueba gratis de {n} día",
     "Date them": "Tener una cita",

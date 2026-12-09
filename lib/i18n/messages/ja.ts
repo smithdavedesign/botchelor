@@ -2789,6 +2789,7 @@ const catalog: Catalog = {
     "Calls": "予想",
     "Records": "記録",
     "Plans and every price": "プランと料金一覧",
+    "Texted you": "あなたにメッセージ",
     "Or text {name} now": "または今すぐ{name}にメッセージ",
     "First replies free, then a {n}-day free trial": "最初の返信は無料、その後{n}日間の無料トライアル",
     "Date them": "デートする",
