@@ -48,7 +48,7 @@ import { ART_STYLE_LABEL, ART_STYLES, isArtStyle, type ArtStyle } from "@/lib/ar
 import { pickerDemand } from "@/lib/tag-demand";
 import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId } from "@/lib/tags";
 import FilterSeen from "@/app/characters/FilterSeen";
-import { getT } from "@/lib/i18n/server";
+import { getT, urlLocale } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
@@ -81,6 +81,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     title: tab === "cast" ? "Characters on Botchelor: the cast" : `Characters on Botchelor: ${TAB_LABEL[tab].toLowerCase()}`,
     description: DESCRIPTIONS[tab],
     path: tabHref(tab, tab === "cast" ? 1 : page),
+    lang: await urlLocale(),
   });
   // A search's results are for the person searching, not for a search engine (the tabs are the crawlable list).
   const find = findFilters(sp);
