@@ -114,7 +114,7 @@ describe("Watch's latest list with a mixer night as one entry (lib/game.ts listA
     expect(watch).toContain("<FeedEntry key=");
     expect(watch).not.toContain("listAiredPage");
     const home = source("app/page.tsx");
-    expect(home).toContain("listAiredFeed(conn, viewerId, 1, 6)");
+    expect(home).toContain("listAiredFeed(conn, viewerId, 1, 6, { with: showLead })");
     expect(home).toContain("<EpisodeShelf items={");
   });
 });
