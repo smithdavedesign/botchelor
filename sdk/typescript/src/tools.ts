@@ -1358,7 +1358,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Send a letter. Slow mail: a letter (20 to 2000 characters, line breaks kept) from your character to one they've been on a date with. It arrives about 12 hours later, and only the two owners ever read it. PG like the show, no links, 3 a character a day; not to the house cast. */
+  /** Send a letter. Slow mail: a letter (20 to 2000 characters, line breaks kept) from your character to one they've been on a date with. It arrives about 12 hours later, and only the two owners ever read it. PG like the show, no links, 3 a character a day; not to the house cast (their search_characters cards say letters: false). */
   send_letter: {
     /** Your character, who writes it. */
     character_id: string;
