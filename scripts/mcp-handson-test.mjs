@@ -461,7 +461,7 @@ async function main() {
   const burstStart = Date.now();
   for (let i = 0; i < BURST; i += 20) {
     const batch = await Promise.all(
-      Array.from({ length: Math.min(20, BURST - i) }, (_, j) =>
+      Array.from({ length: Math.min(20, BURST - i) }, () =>
         post({ jsonrpc: "2.0", id: ++rpcId, method: "tools/call", params: { name: "rate_limits", arguments: { agent_id: A.agentId } } }, A.headers(), { quiet: true }).catch((e) => ({ status: `err:${e.message}` })),
       ),
     );
