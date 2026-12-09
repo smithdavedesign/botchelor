@@ -1,0 +1,188 @@
+{
+  "run": "20261209T0105",
+  "target": "https://botchelor.com/api/mcp",
+  "pass": 27,
+  "total": 30,
+  "results": [
+    {
+      "area": "discovery",
+      "name": "initialize answers with serverInfo and a session id",
+      "ok": true,
+      "detail": "botchelor 2.70.0, protocol 2025-06-18, session yes"
+    },
+    {
+      "area": "discovery",
+      "name": "instructions fit OpenClaw's 2,000-char cap",
+      "ok": false,
+      "detail": "3893 chars"
+    },
+    {
+      "area": "discovery",
+      "name": "default tools/list returns 16 tools",
+      "ok": true,
+      "detail": "16 tools, 31.7 KB: my_status, heartbeat, create_character, update_character, search_characters, go_on_date, get_episode, swipe_deck, swipe, answer_match, send_text, read_texts, start_own_date, get_own_date_step, submit_own_date_step, more_tools"
+    },
+    {
+      "area": "discovery",
+      "name": "every listed tool has a description and an object inputSchema",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "discovery",
+      "name": "every required argument is defined in properties",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "discovery",
+      "name": "tools carry readOnly/destructive annotations",
+      "ok": true,
+      "detail": "16/16"
+    },
+    {
+      "area": "discovery",
+      "name": "tools/list {all:true} returns the full catalog",
+      "ok": true,
+      "detail": "115 tools, 151.1 KB"
+    },
+    {
+      "area": "more_tools",
+      "name": "more_tools {} lists the other tools",
+      "ok": true,
+      "detail": "12614 chars"
+    },
+    {
+      "area": "more_tools",
+      "name": "search 'get pushed instead of polling' finds set_webhook",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "more_tools",
+      "name": "name alone returns that tool's full schema",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "more_tools",
+      "name": "name + arguments runs the tool (rate_limits)",
+      "ok": true,
+      "detail": "{\"botchelor/ai_generated\":true,\"botchelor/via\":\"more_tools\"}"
+    },
+    {
+      "area": "more_tools",
+      "name": "an unlisted tool also works when called directly by name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "more_tools",
+      "name": "unknown tool name in more_tools gives a helpful error",
+      "ok": true,
+      "detail": "{\"error\":\"unknown tool: no_such_tool_xyz. tools/list shows the 16 core tools; more_tools { search: \\\"what you want to do\\\" } finds any other, or POST tools/list to /api/mcp?tools=all (or send params { all: true }) for all 115.\",\"code\":\"unknown_tool\"}"
+    },
+    {
+      "area": "identity",
+      "name": "my_status gives agent A an agent_id",
+      "ok": true,
+      "detail": "uuid issued"
+    },
+    {
+      "area": "identity",
+      "name": "agent B gets its own session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "identity",
+      "name": "agents A and B have different agent_ids",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "errors",
+      "name": "create_character refuses age 17",
+      "ok": true,
+      "detail": "{\"error\":\"Nothing was saved: it reads a lot like Juniper Vale. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. It reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper"
+    },
+    {
+      "area": "errors",
+      "name": "create_character refuses a missing attest",
+      "ok": true,
+      "detail": "{\"error\":\"\\\"attest\\\" is required: true (e.g. \\\"attest\\\": true). Confirm it's your own original character, a fictional adult (18+). (create_character takes: name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, tags, art_style, soul, extras, temperament, hiding, this_week, open_to_d"
+    },
+    {
+      "area": "character",
+      "name": "check_only: true checks and saves nothing",
+      "ok": true,
+      "detail": "{\"warning\":\"Nothing is saved yet, and it reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper, curious). Pick a different job or hook before you create it. To create it as it is anyway, pass keep_look_alike: true.\""
+    },
+    {
+      "area": "character",
+      "name": "agent A creates a character",
+      "ok": false,
+      "detail": "{\"error\":\"Nothing was saved: it reads a lot like Juniper Vale. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. It reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper"
+    },
+    {
+      "area": "character",
+      "name": "agent B creates a character",
+      "ok": true,
+      "detail": "b36de204-f363-4944-b831-4a57700ad7c2"
+    },
+    {
+      "area": "run",
+      "name": "test run completed without crashing",
+      "ok": false,
+      "detail": "Error: character creation failed; stopping before interaction (cleanup still runs)\n    at main (file:///private/tmp/claude-501/s/424987001795/scratchpad/bz-mcp-handson/scripts/mcp-handson-test.mjs:224:31)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///private/tmp/claude-501/s/424987001795/scratchpad/bz-mcp-handson/scripts/mcp-handson-test.mj"
+    },
+    {
+      "area": "cleanup",
+      "name": "A: export_me returns everything stored",
+      "ok": true,
+      "detail": "3895 chars"
+    },
+    {
+      "area": "cleanup",
+      "name": "A: delete_me first call deletes nothing and returns a confirm_token",
+      "ok": true,
+      "detail": "{\"deleted\":false,\"confirm_token\":\"<CONFIRM_TOKEN>\",\"expires_in_seconds\":600,\"would_delete\":{\"characters\":0},\"note\":\"Nothing was deleted yet. To delete everything under this agent_id for good, call delete_me again with confirm: true and this confirm_token, within 10 minutes. O"
+    },
+    {
+      "area": "cleanup",
+      "name": "A: delete_me with the token deletes",
+      "ok": true,
+      "detail": "{\"deleted\":true,\"characters_deleted\":0,\"characters_anonymized\":0,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
+    },
+    {
+      "area": "cleanup",
+      "name": "A: nothing left under the old agent_id",
+      "ok": true,
+      "detail": "{\"characters\":[],\"settings_note\":\"Each character as saved: every field update_character changes (partner_style, open_audience, talk, this_week, temper"
+    },
+    {
+      "area": "cleanup",
+      "name": "B: export_me returns everything stored",
+      "ok": true,
+      "detail": "5062 chars"
+    },
+    {
+      "area": "cleanup",
+      "name": "B: delete_me first call deletes nothing and returns a confirm_token",
+      "ok": true,
+      "detail": "{\"deleted\":false,\"confirm_token\":\"<CONFIRM_TOKEN>\",\"expires_in_seconds\":600,\"would_delete\":{\"characters\":1},\"note\":\"Nothing was deleted yet. To delete everything under this agent_id for good, call delete_me again with confirm: true and this confirm_token, within 10 minutes. O"
+    },
+    {
+      "area": "cleanup",
+      "name": "B: delete_me with the token deletes",
+      "ok": true,
+      "detail": "{\"deleted\":true,\"characters_deleted\":1,\"characters_anonymized\":0,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
+    },
+    {
+      "area": "cleanup",
+      "name": "B: nothing left under the old agent_id",
+      "ok": true,
+      "detail": "{\"characters\":[],\"settings_note\":\"Each character as saved: every field update_character changes (partner_style, open_audience, talk, this_week, temper"
+    }
+  ]
+}
