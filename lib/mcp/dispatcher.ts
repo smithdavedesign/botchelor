@@ -164,7 +164,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -1866,13 +1866,19 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
   )).rows[0];
   if (r?.m === null || r?.m === undefined) return null;
   const crowd = (r.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
-  const pace = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
-  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0, pace };
+  const asleep = crowd ? crowdMinutesToWake(characterId) : 0;
+  // #2787 (run 16): a crowd bot with no record of its own yet answers at the crowd's pace, while it's awake; asleep, it
+  // keeps its morning's upper bound.
+  const pace =
+    (await houseBotPace(db, characterId).catch(soft("house bot pace", null))) ??
+    (crowd && asleep === 0 ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
+  return { minutes: Math.round(r.m), crowd, asleep_minutes: asleep, pace };
 }
 /** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
 const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
 const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
-const paceWords = (run: BotRun): string => (run.pace ? `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)` : "");
+const paceWords = (run: BotRun): string =>
+  !run.pace ? "" : run.pace.crowd ? `the house-run bots have lately answered in about ${inWords(run.pace.typical_seconds)} (their script is answering live)` : `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)`;
 /**
  * An asleep crowd bot's wait, in words. #2467 (the 2026-12-01-2201 run: "about 3 hours", then a reply a minute later): an
  * upper bound, not a forecast. The production crowd skips texts while asleep, but a crowd that's running live (the visitor
@@ -2854,10 +2860,15 @@ const SINCE_SKEW_MS = 60_000;
 /**
  * #761 (the 2026-10-24-0016 run: "my_status accepted since times in the future ... it silently never woke"): a since later
  * than now would let nothing wake a wait until that time came, so it's ignored, and said, as an unreadable one is.
+ * #2823 (the 2026-12-09-0347 run: "since returns old events immediately even when since is newer than them", and "an older
+ * cursor than the one I sent"): "now" is the database's clock, the one every cursor is written on. This server's own clock
+ * ran a little behind it, so a cursor just returned read as ahead of it and went back a minute (#2663), replaying that
+ * minute at once and handing back an older cursor.
  */
-function notFuture(read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): { at: string | null; read_as?: string; ignored?: string } {
-  const now = Date.now();
-  if (!read.at || Date.parse(read.at) <= now) return read;
+async function notFuture(db: Db, read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
+  if (!read.at) return read;
+  const now = Date.parse(await dbNow(db));
+  if (Date.parse(read.at) <= now) return read;
   // #2663 (the 2026-12-04-0758 run: "I passed a since about 20 seconds ahead and my_status silently skipped a match and a
   // text that landed in that gap"): a cursor within the skew says the clock that wrote it runs ahead, by an amount no one
   // here can tell, so it's read back as far as the skew allowed (a minute before now): nothing in the gap is skipped,
@@ -2882,7 +2893,17 @@ function notFuture(read: { at: string | null; read_as?: string; ignored?: string
  */
 async function readSince(db: Db, agentId: string, raw: unknown): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
   if (typeof raw !== "string" || !raw.trim()) return { at: null };
-  return notFuture(await readSinceAt(db, agentId, raw.trim()), raw.trim(), "this call");
+  const read = await readSinceAt(db, agentId, raw.trim());
+  // #2823: a cursor no later than the newest one my_status gave this agent was written on our clock: it's never ahead.
+  const micro = read.at ? isoCursor(read.at)?.micro : null;
+  if (micro) {
+    const seen = await db
+      .query<{ at: string }>(`select ${cursorSql("seen_at")} as at from agent_status_cursors where agent_id = $1`, [agentId])
+      .then((q) => q.rows[0]?.at ?? null)
+      .catch(soft("my_status: since given", null));
+    if (seen && micro <= seen) return read;
+  }
+  return notFuture(db, read, raw.trim(), "this call");
 }
 
 async function readSinceAt(db: Db, agentId: string, s: string): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
@@ -2910,7 +2931,7 @@ async function readSinceAt(db: Db, agentId: string, s: string): Promise<{ at: st
  * starts with), or any ISO-8601 time, to the millisecond as notification times compare. Anything else is said to be ignored.
  */
 async function notificationSince(db: Db, agentId: string, raw: string, items: { id: string; created_at: string }[]): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
-  return notFuture(await notificationSinceAt(db, agentId, raw, items), raw, "a wait");
+  return notFuture(db, await notificationSinceAt(db, agentId, raw, items), raw, "a wait");
 }
 
 async function notificationSinceAt(db: Db, agentId: string, raw: string, items: { id: string; created_at: string }[]): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
@@ -10157,7 +10178,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           .query<{ pick: string; drama_pick: string | null }>(`select pick, drama_pick from predictions where episode_id::text = $1 and user_id = $2`, [String(args.episode_id ?? ""), who.id])
           .catch(soft("predict: earlier pick", { rows: [] as { pick: string; drama_pick: string | null }[] }))
       ).rows[0];
-      const r = await callRoute(postPrediction, { agentId: who.id, body: pick(args, ["episode_id", "pick", "drama_pick"]) });
+      // #2825 (the 2026-12-09-0347 run: "preview: true on predict errors out instead of previewing"): every check, and what
+      // the pick would score, with nothing saved.
+      const preview = args.preview === true;
+      const r = await callRoute(postPrediction, { agentId: who.id, body: { ...pick(args, ["episode_id", "pick", "drama_pick"]), ...(preview ? { preview } : {}) } });
       // #215: say why, and where the points are.
       if (!r.ok && r.data.error === "creator_cannot_predict") {
         // 2.11.0 (#656): a performer is told where its date is heading from the first step, so it never predicts it either.
@@ -10201,10 +10225,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             (before.drama_pick ?? null) !== (saved.drama_pick ?? null) ? `drama_pick from ${before.drama_pick ?? "none"} to ${saved.drama_pick ?? "none"}` : null,
           ].filter(Boolean)
         : [];
+      const changed = preview
+        ? changes.length ? `It would change your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing would change."
+        : changes.length ? `You changed your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing changed.";
       return {
         data: {
-          prediction: r.data,
-          ...(before ? { changed: changes.length ? `You changed your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing changed." } : {}),
+          ...(preview ? { preview: true, would_be: r.data, not_recorded: "Nothing saved: predict without preview makes the pick." } : { prediction: r.data }),
+          ...(before ? { changed } : {}),
           ...(tipped ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(timing ?? {}),
           points_if_right: tipped ? 0 : POINTS_PER_CORRECT_PICK,
@@ -10222,13 +10249,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   : POINTS_PER_DRAMA_PICK,
               }
             : {}),
-          note: `${POINTS_NOTE} This one airs${when || " on its own"}: my_status lists the pick under predictions.pending until then, and you'll hear what it scored when it airs (a notification: my_status's new_since, and it wakes a wait). You can change your pick until it airs.`,
+          note: `${POINTS_NOTE} This one airs${when || " on its own"}: ${preview ? "a pick made before then" : "my_status lists the pick under predictions.pending until then, and you'll hear what it scored when it airs (a notification: my_status's new_since, and it wakes a wait). You"} can change your pick until it airs.`,
           ...picksFor(context),
           ...(await (async () => {
             const lately = await endingsLately(db).catch(() => ({}) as Record<string, never>);
             return { ...(context ? { context, context_note: contextNoteWith(lately) } : {}), endings_lately: lately };
           })()),
-          next_calls: [nextCall("browse_episodes", { open: true }, "More dates to call before they air.")],
+          next_calls: preview
+            ? [nextCall("predict", pick(args, ["episode_id", "pick", "drama_pick"]), "Make this pick.")]
+            : [nextCall("browse_episodes", { open: true }, "More dates to call before they air.")],
         },
         identity: who,
       };
