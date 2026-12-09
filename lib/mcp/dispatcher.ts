@@ -260,7 +260,7 @@ import { arcQuestion, predictArc } from "../arcs";
 import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airSlot, airsWhen, type AirTiming, airTimings, airWindowMinutes, airWindowWords, quietWindowNote, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
-import { isPlaceholder, placeLabel, placeParts, placesLabel, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
+import { isPlaceholder, placeLabel, placeParts, placesLabel, venue as venueOf, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
 import { bookedPlace, movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
 import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
@@ -5498,7 +5498,7 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-const START_MIN_EXTRA = ["where", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+const START_MIN_EXTRA = ["where", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -9289,11 +9289,16 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
               // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
               ...(await (async () => {
-                const fmt = (await db.query<{ format: string | null }>(`select setup->>'format' as format from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null }[] }))).rows[0]?.format;
-                const f = FORMAT_IDS.find((x) => x === fmt);
-                return f && showFormat(f).moves === false && r.step.stage === "turn"
-                  ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
-                  : {};
+                const row = (await db.query<{ format: string | null; venue: string | null }>(`select setup->>'format' as format, setup->>'venue' as venue from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null; venue: string | null }[] }))).rows[0];
+                const f = FORMAT_IDS.find((x) => x === row?.format);
+                return {
+                  ...(f && showFormat(f).moves === false && r.step.stage === "turn"
+                    ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
+                    : {}),
+                  // #2814's 2026-12-09-0247 comment ("start_own_date reply lacks setting; I invented a queue that did not match
+                  // the cinema"): the scene the lines play in, as the show's actors are told it, before line 1.
+                  ...(row?.venue && !r.resumed && r.step.stage === "turn" ? { setting: `The scene: ${venueOf(row.venue).prompt}. Write the lines there.` } : {}),
+                };
               })()),
               // #1119: what the place you named became (a car park had silently been dealt the botanic park).
               // #1256: and on a date another agent started (resumed), that it wasn't used.
