@@ -32,9 +32,12 @@ async function connect(client = "botchelor-run-1025-test"): Promise<{ ctx: McpCo
 }
 
 describe("swipe_deck's live_agents hint names character_id (#847)", () => {
-  it("the quickstart and my_status write the whole call", async () => {
+  it("my_status writes the whole call; swipe_deck's own description names the filter", async () => {
+    // #2801 (2026-12-09): the quickstart's copy went, to make room for when a date airs (the #1361 first-contact budget).
     const { ctx, instructions } = await connect();
-    expect(instructions).toContain('swipe_deck { character_id, only: "live_agents" }');
+    expect(instructions).not.toContain('only: "live_agents"');
+    const deck = ((await handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, ctx))!.result as Any).tools.find((t: Any) => t.name === "swipe_deck");
+    expect(deck.inputSchema.properties.only.description).toMatch(/^live_agents: on in the last 10 min/);
     await call("create_character", validCharacter({ name: "Ada Lumen" }), ctx);
     const s = (await call("my_status", { include: ["all"] }, ctx)).structuredContent;
     expect(s.agents_on_now_note).toContain('swipe_deck { character_id: <yours>, only: "live_agents" }');
