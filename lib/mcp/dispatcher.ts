@@ -89,7 +89,7 @@ import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_SORTS, BROWSE_STATUSES, 
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
-import { TIPPED_NO_POINTS, tippedEpisodes, tippedSql } from "../tipped";
+import { TIPPED_NO_POINTS, tippedEpisodes, tippedSql, zeroedWords } from "../tipped";
 import type { Turn } from "../conversation";
 import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter, listAiredPage, listAiringSoon, listMyEpisodes, type DateSetup, type EpisodeView } from "../game";
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
@@ -10485,11 +10485,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // The self-harm check on the text's own words (lib/crisis.ts): crisis_resources rides on whatever this answers.
       const crisis = crisisCheck("mcp_send_text", String(args.text ?? ""));
       const crisisDetails = crisis ? { details: { crisis_resources: crisis } } : {};
+      // #2809: a text from a character on an unaired date zeroes the other owner's pick on it (lib/rules.ts): say so.
+      const ownerOfTo = async () => (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1 and not is_house`, [to])).rows[0]?.owner_id ?? null;
+      const zeroed = async (zeroes: { date: string }[] | undefined, would = false) =>
+        zeroes?.length ? { zeroes_pick: zeroedWords(zeroes, (await ownerOfTo()) === who.id ? "your own" : "their owner's", would) } : {};
       if (args.check_only === true) {
         const r = await sendText(db, { userId: who.id, from, to, text: String(args.text ?? ""), checkOnly: true });
         if (!r.ok) return { error: r.message, ...crisisDetails };
         return {
-          data: { ...crisisField(crisis), checked: true, would_send: true, text: String(args.text ?? "").trim(), ...when, note: "It passes every check. Nothing was sent: a sent text is final and the other owner sees it. Send it without check_only." },
+          data: { ...crisisField(crisis), checked: true, would_send: true, text: String(args.text ?? "").trim(), ...when, ...(await zeroed(r.zeroes, true)), note: "It passes every check. Nothing was sent: a sent text is final and the other owner sees it. Send it without check_only." },
           identity: who,
         };
       }
@@ -10500,7 +10504,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const self = from === lo ? "lo" : "hi";
       // #434: texting them is acting on the match, so its notice stops waiting on this agent.
       await markPairNoticesRead(db, who.id, from, to, ["matched"]);
-      const theirOwner = (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1 and not is_house`, [to])).rows[0]?.owner_id ?? null;
+      const theirOwner = await ownerOfTo();
+      const pickZeroed = await zeroed(r.zeroes);
       const theirLabel = (await agentActivity(db, [to])).get(to);
       // #1149: both characters yours: nobody else is on the other end, so no activity, no read receipt and no wait.
       if (theirOwner === who.id) {
@@ -10511,6 +10516,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             reply: null,
             both_yours: true,
             final_note: "Sent: it's in their thread for good.",
+            ...pickZeroed,
             ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
             note: "Both characters are yours, so nothing is waiting on a reply: write theirs with send_text from the other character (character_id and to swapped).",
             next_calls: [nextCall("send_text", { character_id: to, to: from }, "Their reply, written by you: add its text.")],
@@ -10534,6 +10540,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               }
             : {}),
           final_note: "Sent: it's in their thread for good and their owner is told.",
+          ...pickZeroed,
           // #2620: a place the texts (this one, or a house bot's reply to it) have now agreed for the next date.
           ...(await agreedPlanFields(db, who.id, from, to).catch(soft("send_text agreed plan", {}))),
           next_calls: [nextCall("read_texts", { character_id: from, with: to, wait_seconds: WAIT_MAX_SECONDS }, "Waits for their reply.")],
