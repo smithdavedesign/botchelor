@@ -949,8 +949,6 @@ const catalog: Catalog = {
     "They/them": "they/them",
     "Suggested": "Rekomendasi",
     "A to Z": "A sampai Z",
-    "Youngest": "Termuda dulu",
-    "Oldest": "Tertua dulu",
     "A creator's": "Dibuat kreator",
     "AI character · on the show": "Karakter AI · tampil di acara",
     "{name}'s first message": "Pesan pertama {name}",

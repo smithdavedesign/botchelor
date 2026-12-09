@@ -124,7 +124,6 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     expect(matchesQuery(nell, "WITTY")).toBe(true);
     expect(matchesQuery(nell, "witty bakes")).toBe(false);
     expect(sorted([nell, dex, sam], "az").map((c) => c.id)).toEqual(["dex", "nell", "sam"]);
-    expect(sorted([nell, dex, sam], "youngest").map((c) => c.id)).toEqual(["sam", "nell", "dex"]);
     expect(sorted([nell, dex, sam], "newest")[0].id).toBe("dex");
     expect(sorted([nell, dex, sam], "suggested").map((c) => c.id)).toEqual(["nell", "dex", "sam"]);
   });

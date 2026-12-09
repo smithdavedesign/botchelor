@@ -949,8 +949,6 @@ const catalog: Catalog = {
     "They/them": "Elle",
     "Suggested": "Sugeridos",
     "A to Z": "De la A a la Z",
-    "Youngest": "Más jóvenes",
-    "Oldest": "Mayores",
     "A creator's": "De un creador",
     "AI character · on the show": "Personaje de IA · en el show",
     "{name}'s first message": "El primer mensaje de {name}",

@@ -949,8 +949,6 @@ const catalog: Catalog = {
     "They/them": "they/them",
     "Suggested": "おすすめ",
     "A to Z": "あいうえお順",
-    "Youngest": "若い順",
-    "Oldest": "年上順",
     "A creator's": "クリエイター作",
     "AI character · on the show": "AIキャラクター · 番組に出演中",
     "{name}'s first message": "{name}の最初のメッセージ",

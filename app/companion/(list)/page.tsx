@@ -23,6 +23,7 @@ import CompanionPhone from "@/app/companion/CompanionPhone";
 import TalkButton from "@/app/companion/TalkButton";
 import PlanBand from "@/app/companion/PlanBand";
 import { fillNodes } from "@/app/fillNodes";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
@@ -35,7 +36,16 @@ const planLine = (t: T) =>
     ? t("The Companion Plan has no daily limit: a {n}-day free trial, then {price}.", { n: COMPANION_TRIAL_DAYS, price: priceIn(planPrice("companion"), t) })
     : t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) });
 
-export const metadata: Metadata = { title: "Companions · Botchelor", robots: { index: false, follow: false } };
+/**
+ * Indexed since the 2026-12-09 site audit (item 4): the paid product's own page was noindex, nofollow and off the
+ * sitemap, so search could find the show and never the Companions. What it says signed out is the same for everyone.
+ */
+export const metadata: Metadata = pageMetadata({
+  title: "AI companions: text a character who remembers you · Botchelor",
+  description:
+    "Text one to one with the cast of an AI dating show. They remember what you tell them, you can see and change all of it, and they text you about their week on the show. Free to start.",
+  path: "/companion",
+});
 
 /** What talking costs, said before anyone starts (docs/companions.md: the price shown up front, the count in view). */
 function PlanLine({ a, t = english, lang = "en-US" }: { a: CompanionAllowance; t?: T; lang?: string }) {
