@@ -40,6 +40,12 @@ always did. After the take, the hold is settled to what it really cost; a take t
 that's never settled (a deploy mid-take) stays counted, so the ceilings can be undershot and never passed. Two requests
 can't both take the last of a day, and can't both film the same line (`claim`). Every item is tried at most twice.
 
+**The rose ceremony** (`lib/ceremony-film.ts`, 2026-12-08, Dave: "Yes on show extras"): once a lead season's Sunday is
+held, the hourly job draws it (free) and films up to four lines to camera: the goodbyes in the limo, then the lead's. A
+ceremony Sunday has its own ceiling, `CEREMONY_FILM_USD`, default **$1** for everything filmed that day; a take made after
+midnight counts to its Sunday. The month's ceiling doesn't move: the daily dates leave a ceremony's dollar for each Sunday
+still to come, so late in a month they may stop sooner. `CEREMONY_FILM=0` turns it off.
+
 A month of two confessionals a day is about **$7.50**. `DATE_FILM=0` turns all of it off; `0` in either ceiling stops
 the paid half and keeps the free pictures. `GET /api/admin/date-film` (admin) says what's spent today and this month
 against the ceilings, and lists the newest dates on film.

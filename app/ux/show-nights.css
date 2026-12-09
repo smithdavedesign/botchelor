@@ -720,3 +720,71 @@
     animation: stamp-in 0.5s var(--ease-out) backwards;
   }
 }
+
+/* ---------------- The week's episode and the Tell All (app/seasons/[slug]/week, /tell-all) ---------------- */
+
+.week-screen {
+  display: grid;
+  place-items: center;
+  gap: var(--space-3);
+  /* Never taller than half the window: the buttons under it stay on the same screen. */
+  width: min(100%, 26rem, 40svh);
+  aspect-ratio: 4 / 5;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--card) center / cover;
+}
+.week-screen.is-cover {
+  align-content: center;
+  padding: var(--space-4);
+  color: var(--on-photo);
+  text-align: center;
+}
+.week-screen > img,
+.week-screen > video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.week-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.week-words,
+.week-controls {
+  width: min(100%, 26rem);
+  margin-inline: auto;
+}
+.week-words {
+  min-height: 8rem;
+  margin-top: var(--space-3);
+}
+.week-controls {
+  align-items: center;
+  margin-top: var(--space-3);
+}
+.tell-all-seats {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.tell-all-seat {
+  margin: 0;
+}
+.tell-all-seats .botchelor-ballot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tell-all-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tell-all-seat blockquote {
+  margin: 0;
+}
