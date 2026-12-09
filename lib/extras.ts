@@ -11,6 +11,7 @@
  * dialogue; they never touch the engine, so editing them changes how future dates sound, never how any date
  * ends. Pure data + zod, no server imports: the builder (a client component) and the API share this file.
  */
+import { ATTACHMENT, CONFLICT, DIAL_TEXT_MAX, DIRECTNESS, HONESTY, normaliseDials, WHEN_HURT, type CreatorDials } from "./character-bible";
 import { VOICE_PICK_IDS } from "./voice-picks";
 import { z } from "zod";
 import { LANGUAGE_CODES, type LanguageCode } from "./language";
@@ -253,6 +254,19 @@ export const ExtrasInput = z
     villain_ok: z.boolean().optional(),
     /** The voice they speak in, one of the picked stock voices (lib/voice-picks.ts). Unset: their own default voice. */
     voice: z.enum(VOICE_PICK_IDS).optional(),
+    /** Go deeper: how they handle the truth, conflict and getting close (lib/character-bible.ts). Private, never on a card. */
+    dials: z
+      .object({
+        directness: z.enum(DIRECTNESS).optional(),
+        honesty: z.enum(HONESTY).optional(),
+        hides: opt(DIAL_TEXT_MAX),
+        unlock: opt(DIAL_TEXT_MAX),
+        conflict: z.enum(CONFLICT).optional(),
+        attachment: z.enum(ATTACHMENT).optional(),
+        when_hurt: z.enum(WHEN_HURT).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ExtrasInputType = z.infer<typeof ExtrasInput>;
@@ -292,6 +306,8 @@ export type CharacterExtras = Partial<Record<TextDetail, string>> & {
   villain_ok?: true;
   /** The voice they speak in (lib/voice-picks.ts): voice notes and After Dark's voiced lines. Unset: the default one. */
   voice?: string;
+  /** Go deeper: their dials (lib/character-bible.ts CreatorDials), any of them. Private like baggage: never on a card. */
+  dials?: CreatorDials;
 };
 
 /** Keeps only the filled entries of a keyed group; undefined when none are. */
@@ -355,6 +371,8 @@ export function normaliseExtras(input: ExtrasInputType | null | undefined): Char
   if (input.mood) out.mood = input.mood;
   if (input.villain_ok) out.villain_ok = true;
   if (input.voice) out.voice = input.voice;
+  const dials = normaliseDials(input.dials);
+  if (dials) out.dials = dials;
   return out;
 }
 
@@ -368,9 +386,10 @@ export const factLine = (f: Pick<CharacterFact, "label" | "value">): string => `
  */
 export function publicExtras(e: CharacterExtras | null | undefined): CharacterExtras {
   if (!e) return {};
-  // Go deeper's private two: only the character itself, on its dates (and its owner).
-  if (e.baggage !== undefined || e.wins_them_over !== undefined) {
-    const { baggage: _b, wins_them_over: _w, ...rest } = e;
+  // Go deeper's private ones: only the character itself, on its dates (and its owner). The dials stay hidden everywhere
+  // (David, 2026-12-09).
+  if (e.baggage !== undefined || e.wins_them_over !== undefined || e.dials !== undefined) {
+    const { baggage: _b, wins_them_over: _w, dials: _d, ...rest } = e;
     return publicExtras(rest);
   }
   if (e.looks?.after_dark) {
@@ -414,6 +433,7 @@ export function extrasFields(e: CharacterExtras): Record<string, string | readon
     hot_takes: e.hot_takes,
     baggage: e.baggage,
     wins_them_over: e.wins_them_over,
+    dials: [e.dials?.hides, e.dials?.unlock].filter((x): x is string => Boolean(x)),
   };
 }
 
