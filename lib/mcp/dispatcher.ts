@@ -6354,8 +6354,12 @@ export type McpContext = {
   issuedSessionId?: string;
   /** The x-frontier-key header: the admin key opens after dark's tools (lib/adult/mcp.ts) and nothing else. */
   adminKey?: string | null;
-  /** Which tools tools/list shows: the core (default), or all (the endpoint's ?tools=all). Every tool is callable either way. */
-  toolset?: "core" | "all" | "classic";
+  /**
+   * Which tools tools/list shows: the core (default), or all (the endpoint's ?tools=all). Every tool is callable either way,
+   * except on ?tools=directory (the core, for Claude's Connectors Directory): there nothing makes audio, video or pictures
+   * (DIRECTORY_RULE below).
+   */
+  toolset?: "core" | "all" | "classic" | "directory";
   /** logging/setLevel sets this; the server records it per connection (notifications/message isn't pushed on this transport). */
   logLevel?: string;
   /** The client's declared capabilities from initialize (sampling, elicitation, roots, …). Spec: ClientCapabilities. */
@@ -9669,7 +9673,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     }
     case "more_tools": {
       // A call ({ name, arguments }) never gets here: handleMcpMessage runs it as that tool's own call.
-      const out = moreToolsLookup(args);
+      const out = moreToolsLookup(args, directoryOnly(ctx));
       return out.error ? { error: out.error, code: out.code } : { data: out.data ?? {} };
     }
     case "rate_limits": {
@@ -11165,7 +11169,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       if ("error" in out && out.code === "adults_only" && session) {
         await db.query(`update mcp_sessions set minor_declared_at = coalesce(minor_declared_at, now()) where id = $1`, [session.id]);
       }
-      return "error" in out ? out : { data: out.data, identity: who };
+      if ("error" in out) return out;
+      // ?tools=directory: read's messages without their voice-note links (directoryTool above).
+      return { data: directoryOnly(ctx) ? (withoutVoiceLinks(out.data) as typeof out.data) : out.data, identity: who };
     }
     case "character_life": {
       // A character's life record and long memory (lib/life-mcp.ts, 2.56.0): its owner's agent only.
@@ -12610,14 +12616,16 @@ const MAX_FOUND = 4;
  * more_tools without a call: name alone shows that tool in full; search finds the best matches by the words in their names,
  * titles and descriptions; nothing lists every other tool, one line each, by what it's for.
  */
-export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<string, unknown>; error?: string; code?: string } {
-  const pool = moreToolsPool();
+export function moreToolsLookup(args: Record<string, unknown>, directory = false): { data?: Record<string, unknown>; error?: string; code?: string } {
+  // ?tools=directory: the tools it refuses aren't offered, and companion is shown without voice (directoryTool).
+  const pool = directory ? moreToolsPool().filter((t) => !DIRECTORY_REFUSED_TOOLS.has(t.name)).map(directoryTool) : moreToolsPool();
   const key = MORE_NAME_KEYS.find((k) => typeof args[k] === "string" && (args[k] as string).trim());
   const query = (["search", "query", "q"] as const).map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
   if (key) {
     const name = (args[key] as string).trim();
     if (name === "more_tools") return { error: "more_tools can't call itself: give the name of the tool you want (search finds it).", code: "invalid_argument" };
-    const t = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)));
+    const found = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)) && !(directory && DIRECTORY_REFUSED_TOOLS.has(x.name)));
+    const t = found && directory ? directoryTool(found) : found;
     if (!t) {
       // #2818 (the 2026-12-09-0317 run: two agents sent { name: "search" }): no tool has that name, so its words are
       // searched for, unless a search came with it; the did-you-mean only when that finds nothing.
@@ -12690,6 +12698,47 @@ function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: str
 const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);
 
 /**
+ * ?tools=directory (2026-12-09, David submitting to Claude's Connectors Directory): its policy (4B) takes no software that
+ * uses AI models to make images, video or audio. The one tool action that makes any is companion's voice (a voice note,
+ * text-to-speech, lib/companion-voice.ts); read's messages carry a link to one already made. On this address voice isn't
+ * listed or callable, read's links are left out, and request_after_dark is refused (After Dark is 18+, with pictures and
+ * voice). Every other tool works as on the default address. Pictures the site already shows (portraits, date photos) are
+ * links to existing files, drawn by nothing a call starts.
+ */
+const DIRECTORY_REFUSED_TOOLS: ReadonlySet<string> = new Set(["request_after_dark"]);
+const DIRECTORY_RULE = "Not on this address (Claude's Connectors Directory): it makes no audio, video or pictures, and After Dark isn't offered. The same tools on https://botchelor.com/api/mcp have it.";
+export const directoryOnly = (ctx: McpContext): boolean => ctx.toolset === "directory";
+
+/** Why a call is refused on ?tools=directory, or null when it runs as anywhere else. */
+export function directoryRefusal(name: string, args: Record<string, unknown>): { error: string; code: string } | null {
+  if (DIRECTORY_REFUSED_TOOLS.has(name)) return { error: DIRECTORY_RULE, code: "not_on_this_address" };
+  if (name === "companion" && String(args.action ?? "").trim().toLowerCase() === "voice") return { error: DIRECTORY_RULE, code: "not_on_this_address" };
+  return null;
+}
+
+/** A tool as ?tools=directory shows it: companion without its voice action (its enum, its description, message_id's note). */
+export function directoryTool<T extends { name: string; description?: unknown; inputSchema?: unknown }>(t: T): T {
+  if (t.name !== "companion") return t;
+  const schema = t.inputSchema as { properties?: Record<string, Record<string, unknown>> };
+  const props = { ...(schema.properties ?? {}) };
+  const action = props.action as { enum?: string[] } | undefined;
+  if (action?.enum) props.action = { ...props.action, enum: action.enum.filter((a) => a !== "voice") };
+  if (props.message_id) props.message_id = { ...props.message_id, description: String(props.message_id.description ?? "").replace("report / voice:", "report:") };
+  return { ...t, description: String(t.description ?? "").replace(/`?voice \{message_id\} \([^)]*\), /, ""), inputSchema: { ...schema, properties: props } };
+}
+
+/** A companion result on ?tools=directory: no voice-note links (a message's voice field). */
+function withoutVoiceLinks(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutVoiceLinks);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([k, v]) => !(k === "voice" && typeof v === "string" && /^https?:\/\//.test(v)))
+      .map(([k, v]) => [k, withoutVoiceLinks(v)]),
+  );
+}
+
+/**
  * The tools/list result, also what GET /api/mcp?tools=all answers (#412). After dark's tools are listed only to the admin's
  * own agents (lib/adult/mcp.ts); request_after_dark too, until After Dark opens to people (2026-10-19: directories read
  * the list). Anyone can still call it by name.
@@ -12704,11 +12753,16 @@ export function toolsListResult(params: Record<string, unknown> | undefined, ctx
   // MCP_HOUSE=0 (lib/mcp/house.ts) takes the house tools out of every list, the admin's and names: [...] too.
   const houseOff = !mcpHouseOn();
   const shown = <T extends { name: string }>(list: readonly T[]): readonly T[] => (houseOff ? list.filter((t) => !isHouseTool(t.name)) : list);
-  const tools = admin ? shown([...MCP_TOOLS, ...ADULT_TOOLS]) : classic ? CLASSIC_MCP_TOOLS : core ? CORE_MCP_TOOLS : shown(PUBLIC_MCP_TOOLS);
+  // ?tools=directory is the core list, the admin's too: After Dark's tools are never listed there.
+  const tools = admin && ctx.toolset !== "directory" ? shown([...MCP_TOOLS, ...ADULT_TOOLS]) : classic ? CLASSIC_MCP_TOOLS : core ? CORE_MCP_TOOLS : shown(PUBLIC_MCP_TOOLS);
   // #373: lean: true lists each tool's name and first sentence only (the full schemas stay the default).
   // #376: names: [...] returns just those tools in full: any tool that can be called, listed or not.
   const names = Array.isArray(params?.names) ? (params.names as unknown[]).map(String) : null;
-  if (names) return { tools: (admin ? tools : shown(MCP_TOOLS)).filter((t) => names.includes(t.name)) };
+  const directory = directoryOnly(ctx);
+  if (names) {
+    const named = (admin && !directory ? tools : shown(MCP_TOOLS)).filter((t) => names.includes(t.name));
+    return { tools: directory ? named.filter((t) => !DIRECTORY_REFUSED_TOOLS.has(t.name)).map(directoryTool) : named };
+  }
   // #447: the core list says it's part of the list, and names the rest (clients that don't show the instructions miss it).
   const more = tools === CORE_MCP_TOOLS ? { more_tools: houseOff ? { ...MORE_TOOLS, total: shown(PUBLIC_MCP_TOOLS).length, not_listed: MORE_TOOLS.not_listed.filter((n) => !isHouseTool(n)) } : MORE_TOOLS } : {};
   if (params?.lean === true) {
@@ -13077,6 +13131,11 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       };
       const name = typeof msg.params?.name === "string" ? msg.params.name : "";
       // After dark's tools, for the admin's own agents only: to anyone else they don't exist.
+      // ?tools=directory: nothing that makes audio, video or pictures, and no After Dark (directoryRefusal above).
+      if (directoryOnly(ctx)) {
+        const no = ADULT_TOOL_NAMES.has(name) ? { error: DIRECTORY_RULE, code: "not_on_this_address" } : directoryRefusal(name, (msg.params?.arguments ?? {}) as Record<string, unknown>);
+        if (no) return isNotification ? null : refuse(no);
+      }
       if (ADULT_TOOL_NAMES.has(name) && mcpAdmin(ctx)) {
         const out = await runAdultTool(await getDb(), name, (msg.params?.arguments ?? {}) as Record<string, unknown>);
         return reply(toToolResult(out, null));
