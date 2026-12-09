@@ -106,10 +106,10 @@ async function main() {
   };
   try {
     await each(async (page, open, shot) => {
-      await open("/seasons/december-2026");
+      await open("/shows/botchelor/december-2026");
       await page.locator(".season-episodes").scrollIntoViewIfNeeded();
       await shot("season");
-      await open("/seasons/december-2026/week/1");
+      await open("/shows/botchelor/december-2026/week/1");
       if (/Elin/.test(await page.locator("main").innerText())) problems.push("the cover says who went home");
       await shot("cover");
       await page.getByRole("button", { name: "Play the episode" }).click();
@@ -128,7 +128,7 @@ async function main() {
       }
       if (!(await page.getByRole("link", { name: "Back to the season" }).count())) problems.push("the episode doesn't end on a way on");
       // Left alone it plays itself.
-      await open("/seasons/december-2026/week/1");
+      await open("/shows/botchelor/december-2026/week/1");
       await page.getByRole("button", { name: "Play the episode" }).click();
       await page.waitForTimeout(6500);
       if (/^1 \//.test(await page.locator(".week-controls .muted").innerText())) problems.push("the episode doesn't move on by itself");
@@ -137,7 +137,7 @@ async function main() {
     await withDb(seedFinale);
     app = await startApp(port, env);
     await each(async (page, open, shot) => {
-      await open("/seasons/december-2026/tell-all");
+      await open("/shows/botchelor/december-2026/tell-all");
       if (/Bea|Ansel/.test(await page.locator("main").innerText())) problems.push("the Tell All's cover names someone");
       await page.getByRole("button", { name: "I've seen the finale" }).click();
       await page.getByRole("button", { name: "Would you take Rafe back?" }).first().click();
@@ -150,7 +150,7 @@ async function main() {
     );
     app = await startApp(port, env);
     await each(async (page, open, shot) => {
-      await open("/seasons/december-2026/tell-all");
+      await open("/shows/botchelor/december-2026/tell-all");
       await page.getByRole("button", { name: "I've seen the finale" }).click();
       await shot("tell-all-aired");
     });

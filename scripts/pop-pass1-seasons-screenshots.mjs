@@ -26,8 +26,8 @@ const SIZES = [
   ["phone", { width: 390, height: 844 }],
 ];
 const PAGES = [
-  ["/seasons", "index"],
-  ["/seasons/december-2026", "december"],
+  ["/shows/botchelor", "index"],
+  ["/shows/botchelor/december-2026", "december"],
 ];
 
 async function settle(page) {
@@ -108,7 +108,7 @@ async function main() {
     await air.addCookies([{ name: "bz_adult", value: "1", url: app.base }]);
     const ap = await air.newPage();
     await ap.clock.install({ time: new Date("2026-11-29T23:01:00Z") });
-    await ap.goto(`${app.base}/seasons/december-2026`);
+    await ap.goto(`${app.base}/shows/botchelor/december-2026`);
     await settle(ap);
     const onAir = await ap.evaluate(() => ({
       cls: document.querySelector(".premiere-countdown")?.className,
