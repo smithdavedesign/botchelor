@@ -81,8 +81,12 @@ function tooManyCalls(body: unknown, visitor: string | null): Response | null {
   return null;
 }
 
-/** Which list tools/list shows on this endpoint: ?tools=all, ?tools=classic, or the core. */
-const toolsetOf = (q: string | null): "all" | "classic" | "core" => (q === "all" ? "all" : q === "classic" ? "classic" : "core");
+/**
+ * Which list tools/list shows on this endpoint: ?tools=all, ?tools=classic, or the core. ?tools=directory is the core for
+ * Claude's Connectors Directory: nothing that makes audio, video or pictures (lib/mcp/dispatcher.ts directoryRefusal).
+ */
+const toolsetOf = (q: string | null): "all" | "classic" | "core" | "directory" =>
+  q === "all" ? "all" : q === "classic" ? "classic" : q === "directory" ? "directory" : "core";
 
 export async function POST(req: Request): Promise<Response> {
   // The platform's own address answers only on the real domain, as handle()'s routes do (lib/http.ts).
@@ -233,7 +237,7 @@ export async function GET(req: Request): Promise<Response> {
       },
     });
   }
-  if (toolset === "all" || toolset === "core" || toolset === "classic") {
+  if (toolset === "all" || toolset === "core" || toolset === "classic" || toolset === "directory") {
     return new Response(JSON.stringify(toolsListResult({}, { toolset })), { status: 200, headers: JSON_HEADERS });
   }
   return new Response(

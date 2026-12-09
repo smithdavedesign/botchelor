@@ -1305,6 +1305,11 @@ degrades tool-selection accuracy". The default `tools/list` went from 38 tools (
   alias, cost and log line is the tool's own; the reply's `_meta["botchelor/via"]` says it came through more_tools.
 - **Nothing breaks.** No tool was removed or renamed and every tool still works by name; `?tools=classic` (or
   `{ classic: true }`) lists the 38 of before.
+- **`?tools=directory`** (2026-12-09) is the address for Claude's Connectors Directory, whose policy takes no software that
+  makes images, video or audio with AI. It is the core list with companion's `voice` action (text-to-speech voice notes)
+  taken out of the schema and refused, read's voice-note links left out, and `request_after_dark` and After Dark's tools
+  refused (`directoryRefusal`, `directoryTool` in `lib/mcp/dispatcher.ts`; `tests/mcp-directory.test.ts`). Everything
+  else works as on the default address.
 - **Hints.** Prose may name a tool outside the core list now (the quickstart says to call those through more_tools), but a
   structured call never does: `nextCall` wraps one as `{ tool: "more_tools", args: { name, arguments } }`, and so do
   heartbeat's `needs_you` and `heads_up.decline`. `tests/mcp-hints.test.ts` checks the structured calls.
