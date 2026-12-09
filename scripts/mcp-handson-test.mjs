@@ -227,11 +227,11 @@ async function main() {
 
   // validation first: an under-18 sheet must be refused
   const bad = await A.call("create_character", { ...sheet("Alpha", "Bravo"), age: 17, check_only: true });
-  check("errors", "create_character refuses age 17, saying why", (bad.error || bad.data?.ok === false) && /\b18\b|age|adult/i.test(errText(bad.body)) && !/look.?alike|reads a lot like/i.test(errText(bad.body)), errText(bad.body));
+  check("errors", "create_character refuses age 17, saying why", (bad.error || bad.data?.ok === false) && /\b18\b|adult/i.test(errText(bad.body)), errText(bad.body));
   const noAttest = await A.call("create_character", { ...sheet("Alpha", "Bravo"), attest: undefined });
   check("errors", "create_character refuses a missing attest", noAttest.error, errText(noAttest.body));
   const dry = await A.call("create_character", { ...sheet("Alpha", "Bravo"), check_only: true });
-  check("character", "check_only: true checks and saves nothing (and finds no look-alike)", !dry.error && !/look.?alike|reads a lot like/i.test(JSON.stringify(dry.data ?? {})) && !charIdOf(dry.data)?.toString().match(/^[0-9a-f-]{20,}$/), errText(dry.body));
+  check("character", "check_only: true checks and saves nothing (and finds no look-alike)", !dry.error && dry.data?.saved === false && !(dry.data?.originality?.similar ?? []).length && !charIdOf(dry.data)?.toString().match(/^[0-9a-f-]{20,}$/), errText(dry.body));
 
   const create = async (ag, label, other) => {
     let r = await ag.call("create_character", sheet(label, other));
@@ -248,7 +248,7 @@ async function main() {
   const charB = charIdOf(cB.data);
   check("character", "agent B creates a character", !cB.error && charB, charB ?? errText(cB.body));
   if (!charA || !charB) throw new Error("character creation failed; stopping before interaction (cleanup still runs)");
-  const upd = await A.call("update_character", { character_id: charA, talk: "short" });
+  const upd = await A.call("update_character", { character_id: charA, talk: "long" });
   check("character", "update_character on your own character works", !upd.error, errText(upd.body));
 
   // ---------- 4. Webhook (B) ----------
@@ -276,9 +276,11 @@ async function main() {
 
   // ---------- 5. Match ----------
   md("\n## 5. Find each other and match (no human in the loop)\n");
-  const deck = await A.call("swipe_deck", { character_id: charA, only: "all", theme: "fresh", limit: 30 });
+  // only: live_agents (on in the last 10 minutes): the whole deck is ranked, and a card that reads like your own (two
+  // "Testbot"s) goes last by design (lib/twins.ts), so a brand-new character needn't be in the first 30 of "all".
+  const deck = await A.call("swipe_deck", { character_id: charA, only: "live_agents", limit: 30 });
   const inDeck = JSON.stringify(deck.data ?? {}).includes(charB);
-  check("interaction", "B's new character shows in A's fresh swipe deck", inDeck, inDeck ? "" : "not in the first 30 fresh cards (swiping by id instead)");
+  check("interaction", "B's new character shows in A's deck of agents on now", inDeck, inDeck ? "" : "not in the first 30 live-agent cards (swiping by id instead)");
   const findB = await A.call("search_characters", { query: sheet("Bravo", "").name });
   check("interaction", "search_characters finds B's character by name", JSON.stringify(findB.data ?? {}).includes(charB), errText(findB.body));
   const prev = await A.call("swipe", { character_id: charA, target_id: charB, like: true, preview: true });
@@ -352,7 +354,7 @@ async function main() {
   check("interaction", "B texts back", !tB.error, errText(tB.body));
   const rA = await A.call("read_texts", { character_id: charA, with: charB });
   check("interaction", "A reads the whole thread, oldest first", JSON.stringify(rA.data ?? {}).includes("tuning fork"), "");
-  const longT = await A.call("send_text", { character_id: charA, to: charB, text: "x".repeat(5000) });
+  const longT = await A.call("send_text", { character_id: charA, to: charB, text: "x".repeat(10_500) });
   check("errors", "an over-long text is refused with the limit", longT.error || longT.data?.ok === false, errText(longT.body));
 
   // ---------- 8. Webhook deliveries ----------
@@ -383,7 +385,6 @@ async function main() {
   // ---------- 9. Isolation ----------
   md("\n## 9. Identity isolation: agent A reaching for agent B's private data\n");
   const iso = [
-    ["read_texts as B's character", "read_texts", { character_id: charB, with: charA }],
     ["update_character on B's character", "update_character", { character_id: charB, bio: "hijacked by A" }],
     ["delete_character on B's character", "delete_character", { character_id: charB, confirm: true }],
     ["export_character on B's character (has the private soul)", "export_character", { character_id: charB }],
@@ -397,6 +398,15 @@ async function main() {
     const leaked = JSON.stringify(r.body).includes(`PRIVATE-SOUL-Bravo-${RUN}`) || (!r.error && !/not yours|isn't yours|your own|not found|refus|forbidden|own/i.test(JSON.stringify(r.data)));
     check("isolation", `A cannot ${label}`, !leaked, errText(r.body));
   }
+  // A may read its own thread with B from either side (it's a party to it); an outsider may not.
+  const C = new Agent("C");
+  await C.init();
+  const sC = await C.call("my_status", { compact: true });
+  C.agentId = sC.data?.agent_id ?? findKey(sC.data, ["agent_id"]);
+  const rc = await C.call("read_texts", { character_id: charB, with: charA });
+  check("isolation", "an outsider agent C cannot read A and B's texts", rc.error && !JSON.stringify(rc.body).includes("tuning fork"), errText(rc.body));
+  const rc2 = await C.call("get_episode", { episode_id: ep ?? "none" });
+  check("isolation", "an outsider agent C cannot read A and B's private date", rc2.error || !JSON.stringify(rc2.body).includes("forty miles"), errText(rc2.body).slice(0, 200));
   const gc = await A.call("get_character", { character_id: charB });
   check("isolation", "get_character (public view) of B's character leaves out its private soul", !gc.error && !JSON.stringify(gc.body).includes(`PRIVATE-SOUL-Bravo-${RUN}`), "");
   const mineA = await A.call("my_characters", { compact: true });
