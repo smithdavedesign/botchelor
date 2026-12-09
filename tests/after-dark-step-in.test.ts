@@ -77,7 +77,7 @@ import {
   STEP_IN_PACE,
   STEP_IN_PARAGRAPHS,
   STEP_IN_RATING,
-  STEP_IN_ALWAYS_YOU,
+  STEP_IN_ALWAYS_YOU, STEP_IN_PROPS,
   STEP_IN_ROLEPLAY_RULE,
   STEP_IN_TELLS,
   STEP_IN_WILL,
@@ -574,6 +574,7 @@ describe("the prompt", () => {
     expect(craft.some((rule) => rule.includes("Third person and past tense for yourself"))).toBe(true);
     expect(craft.some((rule) => rule.includes('the person you\'re with is always "you"'))).toBe(true);
     expect(craft).toContain(STEP_IN_ALWAYS_YOU);
+    expect(craft).toContain(STEP_IN_PROPS);
     expect(craft.some((rule) => rule.includes("goes in double quotes"))).toBe(true);
     // The viewer's line is the turn it answers; the sheet is the character's.
     expect(lastUser(m)).toBe("I pull out the chair across from you.");

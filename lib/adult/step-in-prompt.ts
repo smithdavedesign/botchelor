@@ -147,9 +147,17 @@ export function stepInCraft(name: string, pronouns: string | null): string[] {
       rule === NEVER_WRITE_THE_PERSON ? STEP_IN_NEVER_WRITE : / short paragraphs, a few sentences each\./.test(rule) ? STEP_IN_PARAGRAPHS : rule,
     ),
     STEP_IN_ALWAYS_YOU,
+    STEP_IN_PROPS,
     "What you say is in your own voice; the prose around it stays plain. Write in English.",
   ];
 }
+
+/**
+ * Props and gestures fade once the moment has moved on: the Dorian hotel scene (2026-12-09) had her thermos, crackers and
+ * tote bag in every one of 40 replies, through the sex too, with "knuckles white" a dozen times; the pictures drew them.
+ */
+export const STEP_IN_PROPS =
+  "Something you carry or brought (a bag, a drink, a snack) comes up when it matters to the moment, not in every reply: once the scene has moved past it, leave it out. Never the same gesture or detail (a grip, white knuckles, a held cup) in two replies running.";
 
 /** Story mode's "you", said for the length of a scene: the first Step in test drifted to "he" halfway (2026-11-19). */
 export const STEP_IN_ALWAYS_YOU =

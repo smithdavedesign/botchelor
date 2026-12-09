@@ -279,6 +279,9 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
         `You read a private, adults-only scene between two consenting adults and describe one moment of it for a photographer who will take a single photograph of ONE of them, ${name}, alone, exactly as the other one sees them at that moment. You say what is true at that moment, plainly, as facts.`,
         'Only what the lines say or plainly imply, and only what you\'re sure of: never "likely", "maybe" or "probably". Add nothing: no new act, nothing more explicit than the lines are.',
         `The photograph shows only ${name}. The other person ("You" in the lines) is where the camera is and is never in the photograph: never describe them, their body, their hands, their clothes or anything they do, never name them, and never write "you". Where the lines have the two of them touching, say only how ${name} is posed and where ${name} is looking ("leaning in close to the camera", "looking up into the camera"). But where what ${name} is doing is with the other one's body (their hand or mouth on it), say that plainly too, as the camera sees it, with no word for whose it is ("her lips around a cock, seen from above", "her hand flat on a bare chest"), and nothing else about them.`,
+        // The Dorian hotel scene (2026-12-09): the viewer played two more people, and the photograph gave her the other
+        // woman's whipped cream and strawberries, her pose and what was done to her.
+        `The lines may bring in other people too (someone "You" plays or speaks for, or a name). They are never in the photograph either: never give ${name} their clothes, their body, their pose or anything done to them. Where the moment is about one of them, say only what ${name} is doing then.`,
         `${name} is an adult. Never write anything that makes them seem under 18.`,
         'Reply with JSON only, nothing else: {"place": "...", "wearing": "...", "kept_on": "...", "happening": "...", "mood": "...", "state": "dressed" | "half" | "naked"}',
       ].join("\n"),
@@ -297,10 +300,10 @@ export function stepInBriefMessages(input: StepInBriefInput): { role: "system" |
         ...turns.map(line),
         "",
         `Write each field about ${name} at the moment, line ${last}:`,
-        `- place: where ${name} is at that moment and what's around them that the photograph should show, in one sentence, without names (the sofa in her living room), and not what they're doing.`,
+        `- place: where ${name} is at that moment and what's around them that the photograph should show, in one sentence, without names (the sofa in her living room), and not what they're doing. The room and the furniture, not small things lying about (cups, snacks, bags, pens).`,
         `- wearing: what ${name} has on at that moment, piece by piece, as the lines have it: a costume or an outfit exactly (its pieces, its colours), what has come off and what is still on. Their usual clothes only where the lines say nothing else. Read the narration of every line, not only the last: a piece that came off earlier stays off unless a line puts it back on, and a piece put back on (a cap, a pair of glasses) is on.`,
         `- kept_on: once ${name} is undressed, the pieces still on (stockings, a necklace); "" when nothing is, or they aren't undressed.`,
-        `- happening: ${name} at that moment, concrete and physical, in one or two sentences: how they're posed, where their own hands are, the look on their face and where they're looking. Only ${name}.`,
+        `- happening: ${name} at that moment, concrete and physical, in one or two sentences: how they're posed, where their own hands are, the look on their face and where they're looking. Only ${name}, and no object in their hands that the moment isn't about.`,
         "- mood: a few words: the feeling of the moment.",
         `- state: how ${name} is at that moment: "dressed", "half" (some clothes off or open) or "naked".`,
       ].join("\n"),
@@ -347,7 +350,7 @@ const briefKey = (input: StepInBriefInput) =>
   createHash("sha256")
     // (The sheet's lines only when there are any, so a brief kept before the sheet existed is still found. "step_in_2":
     // read again since the narration is read whole, 2026-11-30, so a brief that missed clothes coming off isn't kept.)
-    .update(JSON.stringify(["step_in_3", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
+    .update(JSON.stringify(["step_in_4", input.owner, input.scene, input.message, input.name, input.usual, input.place, input.roleplay, input.turns.slice(-BRIEF_TURNS), ...(input.noted ? [input.noted] : [])]))
     .digest("hex")
     .slice(0, 40);
 
