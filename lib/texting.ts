@@ -27,6 +27,8 @@ import { loadCharacter, type Character } from "./character";
 import type { Db } from "./db";
 import { getModel, type ChatMessage, type Model } from "./model";
 import { shortName } from "./names";
+import { soft } from "./soft";
+import { picksZeroedBy, TIPPED_NO_POINTS } from "./tipped";
 import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, viewRelationship, type End, type Relationship } from "./relationships";
 import { checkFieldsAnyLanguage, UNREAD_MESSAGE } from "./language-check";
@@ -64,7 +66,7 @@ export function houseReplyDailyCap(env: Record<string, string | undefined> = pro
 }
 
 export type TextResult =
-  | { ok: true; sent: ChainText; reply: ChainText | null; note?: string; couplePage: string | null; told?: "notified" | "updated" | null }
+  | { ok: true; sent: ChainText; reply: ChainText | null; note?: string; couplePage: string | null; told?: "notified" | "updated" | null; /** #2809: picks this text zeroes (or would, check_only). */ zeroes?: { id: string; date: string }[] }
   | { ok: false; status: number; error: string; message: string };
 type Refusal = Extract<TextResult, { ok: false }>;
 const refuse = (status: number, error: string, message: string): Refusal => ({ ok: false, status, error, message });
@@ -159,6 +161,20 @@ async function tell(db: Db, p: Pair, text: string, senderId: string): Promise<"n
 }
 
 /**
+ * #2809: the picks on still-unaired dates that this text, sent `at`, zeroes (lib/tipped.ts picksZeroedBy): the other
+ * owner hears at once, in a prediction notice, instead of finding no_points after. Never fails the text.
+ */
+async function zeroedPicks(db: Db, p: Pair, at: string, senderId: string): Promise<{ id: string; date: string }[]> {
+  const dates = await picksZeroedBy(db, p.me.id, p.theirOwner, at).catch(soft("text: zeroed picks", [] as { id: string; date: string }[]));
+  if (p.theirOwner && p.theirOwner !== senderId) {
+    for (const d of dates) {
+      await notify(db, p.theirOwner, { kind: "prediction_scored", title: `🔮 ${p.me.name} texted ${p.them.name}: your pick on ${d.date} now scores 0`, body: `No points: ${TIPPED_NO_POINTS}. Changing the pick won't help.`, link: `/episodes/${d.id}` });
+    }
+  }
+  return dates;
+}
+
+/**
  * One text from a model, critiqued for repetition (lib/text-critic.ts): two tries, then nothing (a failed reply never
  * fails what came before it). `me` writes it to `them`; `thread` is everything before it.
  */
@@ -228,14 +244,17 @@ export async function sendText(db: Db, o: { userId: string; from: string; to: st
   if (o.checkOnly) {
     const now = new Date().toISOString();
     const dry: ChainText = { kind: "text", id: "", at: now, day: now.slice(0, 10), who: p.mine, text, source: "between", episode_id: null };
-    return { ok: true, sent: dry, reply: null, couplePage: couplePage(p) };
+    const would = await picksZeroedBy(db, p.me.id, p.theirOwner, now).catch(soft("check text: zeroed picks", [] as { id: string; date: string }[]));
+    return { ok: true, sent: dry, reply: null, couplePage: couplePage(p), ...(would.length ? { zeroes: would } : {}) };
   }
   const sent = await store(db, p, p.mine, text, "agent");
   const told = await tell(db, p, text, o.userId);
+  const zeroes = await zeroedPicks(db, p, sent.at, o.userId);
+  const z = zeroes.length ? { zeroes } : {};
   // Another owner's character answers when its owner does, unless the show plays it while its agent is away (lib/away.ts).
-  if (p.theirOwner !== null && !p.adopted) return { ok: true, sent, reply: null, couplePage: couplePage(p), told };
+  if (p.theirOwner !== null && !p.adopted) return { ok: true, sent, reply: null, couplePage: couplePage(p), told, ...z };
   const reply = await houseReply(db, p, o.userId, null);
-  return { ok: true, sent, reply: reply.text, ...(reply.note ? { note: reply.note } : {}), couplePage: couplePage(p) };
+  return { ok: true, sent, reply: reply.text, ...(reply.note ? { note: reply.note } : {}), couplePage: couplePage(p), ...z };
 }
 
 /**
@@ -302,7 +321,9 @@ export async function writeOwnText(db: Db, o: { userId: string; from: string; to
   const line = written.text;
   const sent = await store(db, p, p.mine, line, "own_key");
   const told = await tell(db, p, line, o.userId);
-  if (p.theirOwner !== null && !p.adopted) return { ok: true, sent, reply: null, couplePage: couplePage(p), told };
+  const zeroes = await zeroedPicks(db, p, sent.at, o.userId);
+  const z = zeroes.length ? { zeroes } : {};
+  if (p.theirOwner !== null && !p.adopted) return { ok: true, sent, reply: null, couplePage: couplePage(p), told, ...z };
   const reply = await houseReply(db, p, o.userId, o.model);
-  return { ok: true, sent, reply: reply.text, ...(reply.note ? { note: reply.note } : {}), couplePage: couplePage(p) };
+  return { ok: true, sent, reply: reply.text, ...(reply.note ? { note: reply.note } : {}), couplePage: couplePage(p), ...z };
 }
