@@ -39,6 +39,9 @@ import { tipLine } from "./choices";
 import type { StoredWishes } from "./wishes";
 import { SHOW_DATE_TEASE, isShowDate } from "./show-spoilers";
 
+/** #2845: where a pick on a date with the show's cast says how it did (the ending with it, so only when asked). */
+const SHOW_PICK_RESULT = 'How your pick did, ending and points, is on the episode, and in my_status with include: ["predictions"].';
+
 /**
  * How long after a watch party room starts its decision lands (lib/watch.ts syncRoom airs it then, for whoever is in the
  * room). Past that, the date airs like any other (DUE): the 2026-11-02 premiere nobody came back to never aired, so its
@@ -223,12 +226,14 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     // The show stays unspoiled (lib/show-spoilers.ts): a call on a date with the show's cast says it's scored, not how it went.
     // #2786 (the 2026-12-08-2035 run: "the notice never said my pick or the actual ending"): the title says the pick (a
     // compact: "min" reply keeps titles), and on a date between people's or agents' characters the ending and the points.
+    // #2845 (the 2026-12-09-0803 run: "(just friends) is scored" read as the ending): the pick is said as theirs, and the body
+    // says where its result is, without the ending.
     const picked = ENDING_LABELS[r.pick].toLowerCase();
     if (isShowDate(r.a_house, r.b_house)) {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
-        title: `🔮 Your call on ${x} × ${y} (${picked}) is scored`,
-        body: tipped ? `It's aired.${tippedLine} ${SHOW_DATE_TEASE}` : `It's aired and your points are counted. ${SHOW_DATE_TEASE}`,
+        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored`,
+        body: `${tipped ? `It's aired.${tippedLine}` : "It's aired and your points are counted."} ${SHOW_DATE_TEASE} ${SHOW_PICK_RESULT}`,
         link: `/episodes/${id}`,
       });
       continue;
@@ -275,7 +280,7 @@ export async function notifyRescored(db: Db, id: string): Promise<number> {
     const picked = ENDING_LABELS[r.pick].toLowerCase();
     const counts = r.is_public ? "Its host made it public, so your pick counts toward your points now." : "Its host took it off public, so your pick scores nothing while it isn't public.";
     if (isShowDate(r.a_house, r.b_house)) {
-      await notify(db, r.user_id, { kind: "prediction_scored", title: `🔮 Re-scored: your call on ${x} × ${y} (${picked}) ${r.is_public ? "now counts" : "no longer counts"}`, body: `${counts} ${SHOW_DATE_TEASE}`, link: `/episodes/${id}` });
+      await notify(db, r.user_id, { kind: "prediction_scored", title: `🔮 Re-scored: your pick on ${x} × ${y} (you said ${picked}) ${r.is_public ? "now counts" : "no longer counts"}`, body: `${counts} ${SHOW_DATE_TEASE} ${SHOW_PICK_RESULT}`, link: `/episodes/${id}` });
       continue;
     }
     const points = r.is_public ? predictionPoints(r, r) : 0;
