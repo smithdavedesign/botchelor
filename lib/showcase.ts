@@ -321,7 +321,7 @@ export type Filters = {
   /** Safe for work (pg and suggestive: the default, for everyone) or After Dark (explicit), by each post's rating. */
   side?: "pg" | "after_dark";
   shape?: string; page?: number;
-  /** Only creators this viewer follows; the most liked this week first. */
+  /** Only creators this viewer follows. Sort: none is the top (most liked, then the show's own, then the newest). */
   following?: boolean; sort?: "new" | "trending";
   /**
    * The library growing again (David, 2026-12-01: "add any filters that might be helpful"): whose character it is (the
@@ -361,7 +361,7 @@ export function parseFilters(q: URLSearchParams | Record<string, string | string
     shape: shape && /^\d{1,2}:\d{1,2}$/.test(shape) ? shape : undefined,
     page: Math.max(1, Math.floor(Number(get("page") ?? 1)) || 1),
     following: get("following") === "1" || undefined,
-    sort: get("sort") === "trending" ? "trending" : undefined,
+    sort: get("sort") === "trending" || get("sort") === "new" ? (get("sort") as "trending" | "new") : undefined,
     whose: (WHOSE as readonly string[]).includes(get("whose") ?? "") ? (get("whose") as Whose) : undefined,
     style: (ART_STYLES as readonly string[]).includes(get("style") ?? "") ? get("style") : undefined,
     gender: (GENDERS as readonly string[]).includes(get("gender") ?? "") ? (get("gender") as Gender) : undefined,
@@ -499,7 +499,15 @@ export async function listShowcase(
   const n = w.args.length;
   // Trending: the most liked this week, then the newest.
   const score = f.sort === "trending" ? "(select count(*) from showcase_likes l where l.post_id = p.id and l.created_at > now() - interval '7 days')" : "0";
-  let order = `${f.sort === "trending" ? `${score} desc, ` : ""}p.published_at desc nulls last, p.id`;
+  // The default order (David, 2026-12-09: "most liked assets first followed by botchelor origins / people creators
+  // publishes", people meaning non-admins): every like counts, then the show's own (an admin's post, the house cast's,
+  // the Botchelor originals' and the show's art) before everyone else's, then the newest.
+  const ours = `(exists (select 1 from admins ad where ad.user_id = p.owner_id) or ${WHOSE_SQL} in ('show', 'art'))`;
+  const likes = "(select count(*) from showcase_likes l where l.post_id = p.id)";
+  let order =
+    f.sort === "trending" ? `${score} desc, p.published_at desc nulls last, p.id`
+    : f.sort === "new" ? "p.published_at desc nulls last, p.id"
+    : `${likes} desc, ${ours} desc, p.published_at desc nulls last, p.id`;
   let mixed = "";
   if (opts.mix) {
     // The reels in runs (David, 2026-10-29: they opened on 30 screens of one creator's clips; 2026-10-30: "sort them by

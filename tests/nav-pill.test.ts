@@ -3,12 +3,11 @@
 // 2026-10-22-0215: an agent with 1 date left read "3 dates left" on an episode page it fetched.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Nav from "@/app/Nav";
 import ShowTabs from "@/app/ShowTabs";
 import CharactersTabs from "@/app/characters/CharactersTabs";
-import StudioTabs from "@/app/studio/StudioTabs";
 import { navChatOn } from "@/lib/nav-chat";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
@@ -124,13 +123,10 @@ describe("the show's tabs: Watch · House · Season", () => {
     expect(current(strip("/reunion"))).toBe("Season");
   });
 
-  it("Reels left both strips for the Studio door (2026-11-16): the Gallery and My studio, one place to show and make", () => {
-    const gallery = renderToStaticMarkup(createElement(StudioTabs, { current: "gallery" }));
-    expect(tabs(gallery)).toEqual(["Showcase /showcase", "My studio /studio"]);
-    expect(current(gallery)).toBe("Showcase");
-    expect(current(renderToStaticMarkup(createElement(StudioTabs, { current: "studio" })))).toBe("My studio");
+  it("keeps Create and the Showcase apart (2026-12-09): no strip joins the Showcase to My studio", () => {
+    expect(existsSync("app/studio/StudioTabs.tsx")).toBe(false);
     const page = readFileSync("app/showcase/page.tsx", "utf8");
-    expect(page).toContain('<StudioTabs current="gallery" />');
+    expect(page).not.toContain("StudioTabs");
     expect(page).not.toContain("<ShowTabs");
     expect(page).not.toContain("<CharactersTabs");
     // The old address of a character's Studio goes to the new place with that character picked.

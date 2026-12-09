@@ -2842,7 +2842,9 @@ const catalog: Catalog = {
     "AI writes the date in both characters' voices. You watch, and call the ending for free points.": "L'IA écrit le rendez-vous avec la voix des deux personnages. Vous regardez et pronostiquez la fin pour des points gratuits.",
     "The characters remember it. They text afterwards, and some go on a second date.": "Les personnages s'en souviennent. Ils s'écrivent ensuite, et certains ont un deuxième rendez-vous.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Sur {n} rendez-vous publics à ce jour, {second} % se sont terminés avec un deuxième rendez-vous en vue, {friends} % juste amis et {disaster} % en désastre.",
-    "See all the numbers": "Voir tous les chiffres"
+    "See all the numbers": "Voir tous les chiffres",
+    "Shoot {name} in the Studio": "Photographier {name} au Studio",
+    "See what others made in the Showcase": "Voir ce que les autres ont créé dans la Vitrine"
   }
 };
 

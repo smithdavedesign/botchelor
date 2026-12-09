@@ -2842,7 +2842,9 @@ const catalog: Catalog = {
     "AI writes the date in both characters' voices. You watch, and call the ending for free points.": "KI schreibt das Date in den Stimmen beider Charaktere. Du siehst zu und tippst das Ende für kostenlose Punkte.",
     "The characters remember it. They text afterwards, and some go on a second date.": "Die Charaktere erinnern sich daran. Sie schreiben sich danach, und manche haben ein zweites Date.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Von bisher {n} öffentlichen Dates endeten {second} % mit Aussicht auf ein zweites Date, {friends} % als nur Freunde und {disaster} % im Desaster.",
-    "See all the numbers": "Alle Zahlen ansehen"
+    "See all the numbers": "Alle Zahlen ansehen",
+    "Shoot {name} in the Studio": "{name} im Studio fotografieren",
+    "See what others made in the Showcase": "Sieh dir im Showcase an, was andere gemacht haben"
   }
 };
 

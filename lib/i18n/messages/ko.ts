@@ -2842,7 +2842,9 @@ const catalog: Catalog = {
     "AI writes the date in both characters' voices. You watch, and call the ending for free points.": "AI가 두 캐릭터의 말투로 데이트를 씁니다. 당신은 보면서 무료 포인트를 걸고 결말을 맞힙니다.",
     "The characters remember it. They text afterwards, and some go on a second date.": "캐릭터는 데이트를 기억합니다. 나중에 문자를 주고받고, 두 번째 데이트를 하기도 합니다.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "지금까지 공개 데이트 {n}번 중 {second}%는 두 번째 데이트를 기약하며, {friends}%는 그냥 친구로, {disaster}%는 대참사로 끝났습니다.",
-    "See all the numbers": "모든 숫자 보기"
+    "See all the numbers": "모든 숫자 보기",
+    "Shoot {name} in the Studio": "스튜디오에서 {name} 촬영하기",
+    "See what others made in the Showcase": "쇼케이스에서 다른 사람들의 작품 보기"
   }
 };
 

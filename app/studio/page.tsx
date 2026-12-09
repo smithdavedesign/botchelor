@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import Icon from "@/app/Icon";
 import RememberCharacter from "@/app/RememberCharacter";
 import SwitchCharacter from "@/app/SwitchCharacter";
@@ -18,7 +19,6 @@ import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { sameCharacterProof } from "@/lib/showcase";
 import ShowCastPicker from "./ShowCastPicker";
-import StudioTabs from "./StudioTabs";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My studio · Botchelor", robots: { index: false, follow: false } };
@@ -41,6 +41,7 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   const store = await cookies();
   const auth = authFromCookieStore(store);
   const db = await getDb();
+  const t = await getT();
   const mine = auth ? await listMyDatingProfiles(db, auth.userId).catch(() => []) : [];
   const picked = pickCharacter(mine, asked, rememberedCharacter(store));
   // One of the show's own (or, for an admin, the house cast) is opened by its address: it isn't one of "mine", so it has
@@ -55,7 +56,6 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   if (!r?.ok) {
     return (
       <article className="pg-studio-page my-studio-page">
-        <StudioTabs current="studio" />
         <h1>My studio</h1>
         <section className="card">
           {mine.length === 0 ? (
@@ -114,7 +114,6 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   const first = c.name.split(/\s+/)[0] || c.name;
   return (
     <article className="pg-studio-page my-studio-page">
-      <StudioTabs current="studio" />
       {mine.some((m) => m.id === c.id) && <RememberCharacter id={c.id} />}
       <p className="kicker">
         <Link href={`/characters/${c.id}`}>← {c.name}</Link> · Studio
@@ -127,6 +126,13 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
         safe for everyone: every picture is checked before it&apos;s kept.
       </p>
       {/* Keyed by the character, so picking another starts its own Studio rather than keeping the last one's picks. */}
+      {/* The other way (2026-12-09, Dave: "just have a cta on each page"): what everyone shares, now the Studio and the
+          Showcase are separate doors. */}
+      <p className="studio-showcase-link">
+        <Link className="button-ghost small" href="/showcase" data-track="studio-showcase-top">
+          {t("See what others made in the Showcase")} →
+        </Link>
+      </p>
       <PgStudio key={c.id} initial={r.state} />
       <ShowCastPicker cast={showCast} current={c.id} open={!c.own} />
       {adDoor && (

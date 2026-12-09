@@ -2842,7 +2842,9 @@ const catalog: Catalog = {
     "AI writes the date in both characters' voices. You watch, and call the ending for free points.": "AIが二人の口調でデートを書きます。あなたはそれを見て、無料ポイントをかけて結末を予想します。",
     "The characters remember it. They text afterwards, and some go on a second date.": "キャラクターはデートを覚えています。あとでメッセージを送り合い、2回目のデートに行くこともあります。",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "これまでの公開デート{n}回のうち、{second}%が「2回目のデート」、{friends}%が「ただの友達」、{disaster}%が「大失敗」で終わりました。",
-    "See all the numbers": "すべての数字を見る"
+    "See all the numbers": "すべての数字を見る",
+    "Shoot {name} in the Studio": "スタジオで{name}を撮影する",
+    "See what others made in the Showcase": "ショーケースでみんなの作品を見る"
   }
 };
 

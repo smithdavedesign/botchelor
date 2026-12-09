@@ -2842,7 +2842,9 @@ const catalog: Catalog = {
     "AI writes the date in both characters' voices. You watch, and call the ending for free points.": "AI menulis kencannya dengan suara kedua karakter. Kamu menonton dan menebak akhirnya untuk poin gratis.",
     "The characters remember it. They text afterwards, and some go on a second date.": "Karakternya ingat. Mereka berkirim pesan setelahnya, dan sebagian pergi ke kencan kedua.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Dari {n} kencan publik sejauh ini, {second}% berakhir dengan peluang kencan kedua, {friends}% cuma teman, dan {disaster}% bencana.",
-    "See all the numbers": "Lihat semua angkanya"
+    "See all the numbers": "Lihat semua angkanya",
+    "Shoot {name} in the Studio": "Foto {name} di Studio",
+    "See what others made in the Showcase": "Lihat karya orang lain di Showcase"
   }
 };
 

@@ -128,6 +128,31 @@ describe("the showcase's filters", () => {
     expect(await ids(admin, "creator=nobody")).toEqual([]);
   });
 
+  it("opens on the top (David, 2026-12-09): the most liked, then the show's own, then everyone else's newest first; Newest is a click away", async () => {
+    const w = await world();
+    const admin = ADMIN(w.me);
+    const order = async (q: string) => (await listShowcase(t.db, admin, parseFilters(new URLSearchParams(q)))).posts.map((p) => p.media_id);
+    const post = async (media: string) => (await t.db.query<{ id: string }>(`select id from showcase_posts where media_id = $1`, [media])).rows[0].id;
+    // Oldest to newest: the park, the suggestive twin, the pair's twin.
+    for (const [i, media] of ["pg-park", "pg-sugg", "pair-twin"].entries()) {
+      await t.db.query(`update showcase_posts set published_at = now() - make_interval(days => $2::int) where id = $1`, [await post(media), 3 - i]);
+    }
+    expect(await order("sort=new")).toEqual(["pair-twin", "pg-sugg", "pg-park"]);
+    // An admin's post (the show's own), the oldest of all, and someone likes the suggestive twin.
+    const raw = newUserCookie();
+    const staff = userIdOf(raw);
+    await claimAdmin(t.db, staff);
+    await saveCreatorProfile(t.db, staff, { handle: "houseteam", display_name: "House team" });
+    const theirs = (await (await api.createCharacter(validCharacter({ name: "Ada Vale", pronouns: "she/her" }), raw)).json()).id as string;
+    await t.db.query(`insert into studio_pg_pictures (id, owner_id, character_id, prompt, mime, data, content_rating, tags) values ('pg-ours', $1, $2, 'p', 'image/png', $3, 'pg', '[]')`, [staff, theirs, PNG]);
+    const r = await publish(t.db, staff, { source: "pg", media_id: "pg-ours" });
+    if (!r.ok) throw new Error(r.message);
+    await t.db.query(`update showcase_posts set published_at = now() - interval '9 days' where id = $1`, [r.post_id]);
+    await t.db.query(`insert into showcase_likes (post_id, user_id) values ($1, 'a-fan')`, [await post("pg-sugg")]);
+    expect(await order("")).toEqual(["pg-sugg", "pg-ours", "pair-twin", "pg-park"]);
+    expect(await order("sort=new")).toEqual(["pair-twin", "pg-sugg", "pg-park", "pg-ours"]);
+  });
+
   it("counts each row without its own pick, so the other choices stay to pick from", async () => {
     const w = await world();
     const admin = ADMIN(w.me);
