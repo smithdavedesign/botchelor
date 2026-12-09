@@ -4,6 +4,8 @@ import { rightSide } from "./chat-sides";
 import ReportScene from "./house/ReportScene";
 import type { HouseSceneView } from "@/lib/house-scenes";
 import { houseCamTime, houseRoomBackground } from "@/lib/house-rooms";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 const dayWords = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -14,7 +16,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * a challenge (lib/house-conflict.ts) is headed by who is in it and closes on its result. `lead`: today's
  * scene on /house, with the page's h1 above it, so its heading is an h2 either way; an earlier scene is quieter.
  */
-export default function HouseScene({ scene, lead = false, report = true }: { scene: HouseSceneView; lead?: boolean; report?: boolean }) {
+export default function HouseScene({ scene, lead = false, report = true, t = english }: { scene: HouseSceneView; lead?: boolean; report?: boolean; t?: T }) {
   const headId = `scene-head-${scene.id}`;
   // A back-and-forth, each voice on its own side (app/chat-sides.ts).
   const right = rightSide(scene.lines.map((l) => l.id));
@@ -26,7 +28,7 @@ export default function HouseScene({ scene, lead = false, report = true }: { sce
       </p>
       <h2 id={headId}>
         {scene.result?.kind === "confrontation"
-          ? `${scene.result.a} and ${scene.result.b} have it out`
+          ? t("{a} and {b} have it out", { a: scene.result.a, b: scene.result.b })
           : scene.result?.kind === "challenge"
             ? scene.result.title
             : capital(scene.place.label)}
@@ -35,12 +37,12 @@ export default function HouseScene({ scene, lead = false, report = true }: { sce
         {scene.result ? `${capital(scene.place.at)}, ${scene.place.when}.` : `${capital(scene.place.when)}.`}{" "}
         {scene.about.length > 0 && (
           <>
-            On the table:{" "}
+            {t("On the table:")}{" "}
             {scene.about.map((d, i) => (
               <span key={d.episode_id}>
-                {i > 0 && " and "}
+                {i > 0 && t(" and ")}
                 <Link href={`/episodes/${d.episode_id}`} data-track="house-scene" data-track-where="date">
-                  {d.a.split(/\s+/)[0]} and {d.b.split(/\s+/)[0]}&apos;s date
+                  {fillNodes(t("{x} and {x2}'s date"), { x: d.a.split(/\s+/)[0], x2: d.b.split(/\s+/)[0] })}
                 </Link>
               </span>
             ))}
@@ -69,12 +71,12 @@ export default function HouseScene({ scene, lead = false, report = true }: { sce
       {/* How it came out (lib/house-conflict.ts): decided by the show's rules before a line was written, never by a vote. */}
       {scene.result?.kind === "confrontation" && (
         <p className="house-result">
-          <strong>How it ended:</strong> {scene.result.label.charAt(0).toLowerCase() + scene.result.label.slice(1)}.
+          <strong>{t("How it ended:")}</strong> {scene.result.label.charAt(0).toLowerCase() + scene.result.label.slice(1)}.
         </p>
       )}
       {scene.result?.kind === "challenge" && (
         <p className="house-result">
-          <span aria-hidden="true">🏆</span> <Link href={`/characters/${scene.result.winner.id}`}>{scene.result.winner.name}</Link> won. <strong>The prize:</strong> {scene.result.prize}.
+          {fillNodes(t("{span} {link} won. {b} {prize}."), { span: <span aria-hidden="true">🏆</span>, link: <Link href={`/characters/${scene.result.winner.id}`}>{scene.result.winner.name}</Link>, b: <strong>{t("The prize:")}</strong>, prize: scene.result.prize })}
         </p>
       )}
       {report && <ReportScene sceneId={scene.id} lines={scene.lines.map((l) => ({ n: l.n, name: l.name, text: l.text }))} />}

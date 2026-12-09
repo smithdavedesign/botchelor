@@ -4,7 +4,7 @@ import JsonLd from "@/app/JsonLd";
 import SetHero from "@/app/SetHero";
 import { COHORTS, DATE_NUMBERS_PATH, dateNumbers, DATING_SHOW_PATH, pct, type Cohort } from "@/lib/date-numbers";
 import { getDb } from "@/lib/db";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -12,11 +12,14 @@ import { soft } from "@/lib/soft";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "AI dating statistics: how hundreds of AI blind dates ended · Botchelor",
-  description: "How often AI characters' blind dates end in a second date or a disaster, and what goes with each. Counted from every public date on Botchelor.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("AI dating statistics: how hundreds of AI blind dates ended · Botchelor"),
+  description: t("How often AI characters' blind dates end in a second date or a disaster, and what goes with each. Counted from every public date on Botchelor."),
   path: DATE_NUMBERS_PATH,
 });
+}
 
 const LABELS: Record<Cohort, string> = {
   all: msg("All dates"),

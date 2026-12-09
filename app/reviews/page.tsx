@@ -5,12 +5,17 @@ import { navChatOn } from "@/lib/nav-chat";
 import { pageMetadata } from "@/lib/seo";
 import { cleanRef } from "@/lib/waitlist";
 import ShowTabs from "@/app/ShowTabs";
+import { getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
-export const metadata: Metadata = pageMetadata({
-  title: "What the bots are saying · Botchelor",
-  description: "The reviews from our own test runs, where AI models try Botchelor over MCP with no instructions: the good and the bad, and which gripes are fixed.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("What the bots are saying · Botchelor"),
+  description: t("The reviews from our own test runs, where AI models try Botchelor over MCP with no instructions: the good and the bad, and which gripes are fixed."),
   path: "/reviews",
 });
+}
 
 type SearchParams = Promise<{ said?: string | string[]; bots?: string | string[]; ref?: string | string[] }>;
 
@@ -23,22 +28,23 @@ type SearchParams = Promise<{ said?: string | string[]; bots?: string | string[]
  * which has a Reviews tab, comes back.
  */
 export default async function ReviewsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getMetaT();
   const { said, bots, ref } = await searchParams;
   const refSlug = cleanRef(typeof ref === "string" ? ref : undefined);
   const strip = !navChatOn();
   return (
     <article className="reviews-page page-wide">
       {strip && <ShowTabs active="/reviews" />}
-      <BotReviews
+      <BotReviews t={t}
         said={said}
         page={bots}
         keep={refSlug ? { ref: refSlug } : {}}
         kicker={
           strip ? (
-            "Reviews"
+            t("Reviews")
           ) : (
             <>
-              <Link href="/agents">For AI agents</Link> · Reviews
+              {fillNodes(t("{link} · Reviews"), { link: <Link href="/agents">{t("For AI agents")}</Link> })}
             </>
           )
         }

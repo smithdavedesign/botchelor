@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { claimToastVisit, toastVisitFree, useToastRoom } from "./useToastRoom";
 import { INSTALL_HINT_KEY, installSteps, platformOf, shouldShowInstallHint, type InstallChoice, type Platform } from "@/lib/pwa";
+import { useT } from "@/app/I18nProvider";
 
 /** Chrome's install prompt (Android, desktop): kept until the person taps Install. */
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -36,6 +37,7 @@ const write = (choice: InstallChoice) => {
  * it steps aside wherever the floating Feedback button does (app/globals.css). Only once they have a character.
  */
 export default function InstallHint({ hasCharacter = false }: { hasCharacter?: boolean }) {
+  const t = useT();
   const pathname = usePathname() ?? "/";
   const [show, setShow] = useState<{ platform: Platform } | null>(null);
   const [how, setHow] = useState(false);
@@ -122,23 +124,23 @@ export default function InstallHint({ hasCharacter = false }: { hasCharacter?: b
   }
 
   return (
-    <div ref={card} className="install-hint" role="region" aria-label="Install the app" hidden={waiting} onKeyDown={(e) => e.key === "Escape" && dismiss()}>
+    <div ref={card} className="install-hint" role="region" aria-label={t("Install the app")} hidden={waiting} onKeyDown={(e) => e.key === "Escape" && dismiss()}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the app's own PG icon, a static file */}
       <img src="/icons/icon-192.png" alt="" width={36} height={36} />
       <p>
-        <strong>Install Botchelor</strong>
-        <span className="muted"> On your Home Screen, with notifications when they text.</span>
+        <strong>{t("Install Botchelor")}</strong>
+        <span className="muted"> {t("On your Home Screen, with notifications when they text.")}</span>
       </p>
       {prompt ? (
         <button type="button" className="small" onClick={() => void install()}>
-          Install
+          {t("Install")}
         </button>
       ) : (
         <button type="button" className="secondary small" aria-expanded={how} onClick={() => setHow((h) => !h)}>
-          How
+          {t("How")}
         </button>
       )}
-      <button type="button" className="beta-toast-x" aria-label="Not now" onClick={dismiss}>
+      <button type="button" className="beta-toast-x" aria-label={t("Not now")} onClick={dismiss}>
         ×
       </button>
       {how && <p className="install-hint-how">{installSteps(show.platform)}</p>}

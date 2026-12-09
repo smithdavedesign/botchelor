@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useState, type ReactNode } from "react";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * A row of room cards. On a phone it's the swipeable strip it always was, every card in it. On desktop it's a grid with
@@ -9,6 +10,7 @@ import { Children, useState, type ReactNode } from "react";
  * beside the episodes' own (2026-11-08 UI audit, item 12).
  */
 export default function StripPager({ children, per = 3, label }: { children: ReactNode; per?: number; label: string }) {
+  const t = useT();
   const items = Children.toArray(children);
   const [all, setAll] = useState(false);
   return (
@@ -22,7 +24,7 @@ export default function StripPager({ children, per = 3, label }: { children: Rea
       </div>
       {items.length > per && (
         <button type="button" className="link-button strip-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? "Show fewer" : `Show all ${items.length}`}
+          {all ? t("Show fewer") : t("Show all {length}", { length: items.length })}
         </button>
       )}
     </>

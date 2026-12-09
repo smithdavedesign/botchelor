@@ -11,8 +11,12 @@ import CompanionMemory from "./CompanionMemory";
 import LedgerMemory from "./LedgerMemory";
 import { firstNameOf } from "@/lib/filmed-as";
 import HeldImport from "./HeldImport";
+import { getMetaT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "What they know · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("What they know · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /** What a companion knows about you (lib/companion-memory.ts): every fact, yours to edit, pin, delete or wipe. */
 export default async function CompanionMemoryPage({ params }: { params: Promise<{ id: string }> }) {

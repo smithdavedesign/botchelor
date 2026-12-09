@@ -11,22 +11,25 @@ import type { RevealBoard, RevealResult } from "@/lib/weekly-reveal";
 import Icon from "@/app/Icon";
 import { WeeklyAt } from "./WeeklyTime";
 import { useWeeklyWordsAt } from "./weekly-time";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 
 /** The result line: whose secret came out, by how many votes (or that the producers picked), and their date. */
 export function RevealResultLine({ last, insider = false }: { last: RevealResult; insider?: boolean }) {
+  const t = useT();
   return (
     <p className="situation-last small weekly-reveal-result">
-      <Icon name="unlock" /> <strong>{last.name}&apos;s secret is out:</strong> “{last.secret}”{" "}
+      <Icon name="unlock" /> <strong>{fillNodes(t("{name}'s secret is out:"), { name: last.name })}</strong> “{last.secret}”{" "}
       <span className="muted">
-        {last.producers_pick ? "Nobody voted, so the producers picked." : showCrowd(last.total, { insider }) ? `${last.votes} of ${last.total} ${last.total === 1 ? "vote" : "votes"}.` : "The audience voted it out."}
+        {last.producers_pick ? t("Nobody voted, so the producers picked.") : showCrowd(last.total, { insider }) ? last.total === 1 ? t("{votes} of {total} vote.", { votes: last.votes, total: last.total }) : t("{votes} of {total} votes.", { votes: last.votes, total: last.total }) : t("The audience voted it out.")}
       </span>{" "}
       {last.room_path ? (
         <Link href={last.room_path} data-track="reveal-room">
-          {last.partner ? `${last.partner} has heard it: watch their date →` : "Watch their date →"}
+          {last.partner ? t("{partner} has heard it: watch their date →", { partner: last.partner }) : t("Watch their date →")}
         </Link>
       ) : (
-        <Link href={`/characters/${last.character_id}#secrets`}>See their secrets →</Link>
+        <Link href={`/characters/${last.character_id}#secrets`}>{t("See their secrets →")}</Link>
       )}
     </p>
   );
@@ -38,6 +41,7 @@ export function RevealResultLine({ last, insider = false }: { last: RevealResult
  * counts show once you've voted. /watch shows the card; home's tonight band links to it while the vote is open.
  */
 export default function WeeklyReveal({ board, now, insider = false }: { board: RevealBoard; now: number; insider?: boolean }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const voted = board.my_pick !== null;
   // The reveal in the viewer's own clock (2026-11-28 design audit: it read in UTC).
@@ -57,21 +61,18 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
     <section id="sunday-reveal" className="card situation weekly-reveal" aria-labelledby="sunday-reveal-head" data-track-area="sunday-reveal">
       <div className="situation-head">
         <div>
-          <p className="kicker">Every Sunday · the audience decides</p>
+          <p className="kicker">{t("Every Sunday · the audience decides")}</p>
           <h2 id="sunday-reveal-head">
-            <Icon name="unlock" /> Sunday&apos;s reveal{board.state === "open" ? ": whose secret comes out?" : ""}
+            {fillNodes(t("{icon} Sunday's reveal{x}"), { icon: <Icon name="unlock" />, x: board.state === "open" ? t(": whose secret comes out?") : "" })}
           </h2>
           {when && <p className="chip weekly-reveal-when">{when}</p>}
           {board.state === "open" ? (
             <p className="muted small">
-              Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member
-              they&apos;ve dated most, who has heard it. Watch it live: the characters still decide how it ends.{" "}
-              {voted ? tallyLine(board.total, { insider }) : "Vote to see how it's going."}
+              {fillNodes(t("Most votes wins. On {airsWords}, their next secret comes out, and they go on a date with the cast member they've dated most, who has heard it. Watch it live: the characters still decide how it ends. {x}"), { airsWords, x: voted ? tallyLine(board.total, { insider }) : t("Vote to see how it's going.") })}
             </p>
           ) : board.state === "soon" ? (
             <p className="muted small">
-              Once a week the audience votes one cast member&apos;s secret out. The vote runs for 24 hours from <WeeklyAt iso={board.opens_at} />, and the
-              secret airs on {airsWords}.
+              {fillNodes(t("Once a week the audience votes one cast member's secret out. The vote runs for 24 hours from {weeklyAt}, and the secret airs on {airsWords}."), { weeklyAt: <WeeklyAt iso={board.opens_at} />, airsWords })}
             </p>
           ) : null}
         </div>
@@ -93,16 +94,16 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
                 >
                   <span className="situation-title">
                     <Avatar seed={c.id} name={c.name} hue={c.hue} house portraitSrc={c.portrait} size={32} decorative /> {c.name}
-                    {mine && <span className="chip">Your pick</span>}
+                    {mine && <span className="chip">{t("Your pick")}</span>}
                   </span>
                   <span className="situation-premise">
-                    {c.out} of {c.total} secrets out
+                    {fillNodes(t("{out} of {total} secrets out"), { out: c.out, total: c.total })}
                   </span>
                   {tally && (
                     <span className="situation-bar">
                       <span style={{ width: `${share}%` }} aria-hidden="true" />
                       <em>
-                        {share}%<span className="sr-only"> of votes</span>
+                        {share}%<span className="sr-only"> {t("of votes")}</span>
                       </em>
                     </span>
                   )}
@@ -119,7 +120,7 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
         <Reveal
           id={`${board.week_id}-sealed`}
           sealed
-          kicker="This week's envelope"
+          kicker={t("This week's envelope")}
           sealedTitle={`Sealed until ${airsWords}`}
           sealedNote={voted ? "Your vote's in. The envelope opens for everyone at once." : "The vote is in. The envelope opens for everyone at once."}
         />
@@ -127,9 +128,9 @@ export default function WeeklyReveal({ board, now, insider = false }: { board: R
       {board.last && board.state !== "closed" && board.state !== "open" && (
         <Reveal
           id={board.last.week_id}
-          kicker="This week's envelope"
+          kicker={t("This week's envelope")}
           who={<Avatar seed={board.last.character_id} name={board.last.name} hue={null} house size={56} decorative />}
-          line={`${board.last.name.split(" ")[0]}'s secret is out`}
+          line={t("{x}'s secret is out", { x: board.last.name.split(" ")[0] })}
           detail={`“${board.last.secret}”`}
         >
           <RevealResultLine last={board.last} insider={insider} />

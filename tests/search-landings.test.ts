@@ -301,7 +301,7 @@ describe("the /alternatives lists", () => {
     const says = (file: string) => readFileSync(file, "utf8");
     expect(says("app/pricing/page.tsx")).toContain('"{n} dates a week for your characters, back every {time}", { n: FREE_EPISODES_PER_SEASON }');
     expect(says("app/pricing/page.tsx")).toContain("companion replies a day with a free account");
-    expect(says("app/pricing/page.tsx")).toContain("packs from ${formatPrice(PACK_5.price_cents)}");
+    expect(says("app/pricing/page.tsx")).toContain('packs from {price}", { n: FREE_EPISODES_PER_SEASON, price: formatPrice(PACK_5.price_cents) }');
     expect(says("app/import/page.tsx")).toContain("The show is PG");
     expect(says("app/import/page.tsx")).toContain("V1, V2 or V3");
     expect(says("app/legal/sections.tsx")).toContain("Botchelor is for adults (18+)");

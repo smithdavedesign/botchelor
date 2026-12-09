@@ -22,8 +22,12 @@ import { CRISIS_RESOURCES } from "@/lib/crisis";
 import type { CharacterExtras } from "@/lib/extras";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
 import CompanionChat, { type CompanionAbout } from "./CompanionChat";
+import { getMetaT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Companion · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Companion · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /** Who they are, beside the thread (2026-11-13 design lift): their job, the first line of their bio, and their week on the show. */
 async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId: string): Promise<CompanionAbout> {

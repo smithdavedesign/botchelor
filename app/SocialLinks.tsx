@@ -1,4 +1,6 @@
 import type { Social, SocialId } from "@/lib/company";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * The show's own accounts as a row of marks (lib/company.ts): the footer, /contact and /press. Each mark is the
@@ -35,20 +37,20 @@ export function SocialMark({ id }: { id: SocialId }) {
  * The row of accounts. `labels` shows each account's handle beside its mark (/contact, /press); the footer shows marks
  * alone, with the words for screen readers and a tooltip.
  */
-export default function SocialLinks({ links, labels = false, area }: { links: Social[]; labels?: boolean; area: string }) {
+export default function SocialLinks({ links, labels = false, area, t = english }: { links: Social[]; labels?: boolean; area: string; t?: T }) {
   if (links.length === 0) return null;
   return (
-    <ul className={labels ? "social-links social-links-labelled" : "social-links"} aria-label="Botchelor elsewhere">
+    <ul className={labels ? "social-links social-links-labelled" : "social-links"} aria-label={t("Botchelor elsewhere")}>
       {links.map((s) => (
         <li key={s.id}>
-          <a href={s.url} target="_blank" rel="noopener me" title={`Botchelor on ${s.name}`} data-track={`${area}-social-${s.id}`}>
+          <a href={s.url} target="_blank" rel="noopener me" title={t("Botchelor on {name}", { name: s.name })} data-track={`${area}-social-${s.id}`}>
             <SocialMark id={s.id} />
             {labels ? (
               <span>
                 <strong>{s.name}</strong> <span className="muted">{s.handle}</span>
               </span>
             ) : (
-              <span className="sr-only">Botchelor on {s.name}</span>
+              <span className="sr-only">{fillNodes(t("Botchelor on {name}"), { name: s.name })}</span>
             )}
           </a>
         </li>

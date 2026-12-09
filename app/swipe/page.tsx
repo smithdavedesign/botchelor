@@ -22,16 +22,19 @@ import { deckFilterQuery, deckFiltersFromSearch, deckFiltersSaid, hasDeckFilters
 import { tagById } from "@/lib/tags";
 import { pushKeys } from "@/lib/push";
 import Avatar from "@/app/Avatar";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Swipe · Botchelor",
-  description: "Swipe for your character: match first, and if both characters want a date, it's on.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("Swipe · Botchelor"),
+  description: t("Swipe for your character: match first, and if both characters want a date, it's on."),
   robots: { index: false, follow: true },
 };
+}
 
 type Props = { searchParams: Promise<{ character?: string; made_by?: string; style?: string; kind?: string; type?: string }> };
 

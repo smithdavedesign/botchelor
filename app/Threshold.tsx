@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The crossing between the show and After Dark (the design kit's Threshold): a full-screen, opaque beat so the move reads
@@ -10,6 +11,7 @@ import Icon from "./Icon";
  * itself after a moment; Continue, Escape or a tap end it sooner. Shown per the rollout switch (lib/adult/door.ts).
  */
 export default function Threshold({ side, from }: { side: "after-dark" | "show"; from?: string | null }) {
+  const t = useT();
   const [up, setUp] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -46,15 +48,15 @@ export default function Threshold({ side, from }: { side: "after-dark" | "show";
   if (!up) return null;
   const ad = side === "after-dark";
   return (
-    <div className={`threshold threshold--${side}`} role="dialog" aria-modal="true" aria-label={ad ? "After Dark" : "Back to the show"} data-threshold={side} onClick={() => setUp(false)}>
+    <div className={`threshold threshold--${side}`} role="dialog" aria-modal="true" aria-label={ad ? t("After Dark") : t("Back to the show")} data-threshold={side} onClick={() => setUp(false)}>
       <span className="threshold-mark" aria-hidden="true">
         <Icon name={ad ? "moon" : "tv"} />
       </span>
-      <p className="kicker">{ad ? "You've left the show" : "You've left After Dark"}</p>
-      <p className="threshold-title">{ad ? "After Dark" : "Back to the show"}</p>
-      <p className="threshold-note">{ad ? "Lights low. Doors locked." : "Everything here is PG again."}</p>
+      <p className="kicker">{ad ? t("You've left the show") : t("You've left After Dark")}</p>
+      <p className="threshold-title">{ad ? t("After Dark") : t("Back to the show")}</p>
+      <p className="threshold-note">{ad ? t("Lights low. Doors locked.") : t("Everything here is PG again.")}</p>
       <button ref={button} type="button" className={ad ? "button primary" : "button"} onClick={() => setUp(false)}>
-        Continue
+        {t("Continue")}
       </button>
     </div>
   );

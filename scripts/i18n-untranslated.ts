@@ -68,7 +68,8 @@ export function untranslated(file: string, src = readFileSync(file, "utf8")): Un
     if (ts.isPropertyAssignment(node) && TEXT_FIELDS.has(node.name.getText(sf).replace(/^["']|["']$/g, ""))) addProse(literals(node.initializer));
     else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && SHOWN_CALL.test(node.expression.text) && node.arguments[0]) addProse(literals(node.arguments[0]));
     if (ts.isJsxText(node)) add(node, node.getText(sf));
-    else if (ts.isJsxAttribute(node) && TEXT_PROPS.has(node.name.getText(sf)) && node.initializer) {
+    // The text props a person reads, and a component's own text props (`<SetHero kicker="…" lede="…">`).
+    else if (ts.isJsxAttribute(node) && (TEXT_PROPS.has(node.name.getText(sf)) || TEXT_FIELDS.has(node.name.getText(sf))) && node.initializer) {
       const init = node.initializer;
       if (ts.isStringLiteral(init)) add(init, init.text);
       else if (ts.isJsxExpression(init) && init.expression && ts.isTemplateExpression(init.expression)) add(init, [init.expression.head.text, ...init.expression.templateSpans.map((s) => s.literal.text)].join(" … "));
@@ -108,6 +109,7 @@ export const ENGLISH_ONLY = [
   /^app\/casting\/rules\//,
   /^app\/email\//,
   /opengraph-image\.tsx$/,
+  /^app\/site-card\.tsx$/,
   /twitter-image\.tsx$/,
   // Routes answer machines (llms.txt, feeds); the sitemap, robots and the web app manifest have one language.
   /\/route\.tsx?$/,

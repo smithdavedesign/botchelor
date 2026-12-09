@@ -29,6 +29,8 @@ import { hasTellAll } from "@/lib/tell-all";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
 import { flairById, type Flair } from "@/lib/show-flair";
 import { soft } from "@/lib/soft";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,7 @@ async function queryOf(searchParams: Props["searchParams"]): Promise<string> {
 
 // From the slug and the season's format alone, so the metadata never races the page to freeze the season (lib/season-recap.ts).
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const id = seasonIdFromSlug((await params).slug);
   // Not a season: the not-found page's title and robots, as the page itself turns it away (app/not-found.tsx).
   if (!id) notFound();
@@ -55,11 +58,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // The poster beside this page (opengraph-image.tsx) is its share card, not the site's, linked with the phase in its
     // address (posterCard) so a kept preview is asked for again when the season starts.
     if (live) return pageMetadata({ ...seasonLiveMeta(s, live.def, live.phase), path: s.path, image: posterCard(s.path, live.phase) });
-    return { title: `Season ${s.number}, ${s.label} · Botchelor`, robots: { index: false, follow: true } };
+    return { title: t("Season {number}, {label} · Botchelor", { number: s.number, label: s.label }), robots: { index: false, follow: true } };
   }
   return pageMetadata({
-    title: `Season ${s.number}, ${s.label}: the finale · Botchelor`,
-    description: `Previously on Botchelor: how ${s.label} went. Every couple's season in a line, the dates to rewatch, the awards, and who stayed and who left.`,
+    title: t("Season {number}, {label}: the finale · Botchelor", { number: s.number, label: s.label }),
+    description: t("Previously on Botchelor: how {label} went. Every couple's season in a line, the dates to rewatch, the awards, and who stayed and who left.", { label: s.label }),
     path: s.path,
     image: posterCard(s.path, "finale"),
   });
@@ -77,6 +80,7 @@ const pairKey = (p: RecapPair) => (p.a.id < p.b.id ? `${p.a.id}/${p.b.id}` : `${
  * sends to /casting (with the query, so the clips' /december keeps its utm tags) rather than a dead end.
  */
 export default async function SeasonPage({ params, searchParams }: Props) {
+  const t = await getT();
   const id = seasonIdFromSlug((await params).slug);
   if (!id) notFound();
   const db = await getDb();
@@ -93,7 +97,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       // Who's back from an earlier season, and what they won there (lib/show-flair.ts): closed seasons only, never this one.
       const ids = [data.lead?.id, ...(data.suitors ?? []).map((s) => s.id), ...(data.casting?.cast ?? []).map((s) => s.id)].filter((x): x is string => !!x);
       const flair = ids.length && characterCreditsOn() ? flairById(await characterCredits(db, ids).catch(soft("season-page:flair", new Map()))) : new Map<string, Flair[]>();
-      return <SeasonLive data={data} flair={flair} episodes={episodes} />;
+      return <SeasonLive t={t} data={data} flair={flair} episodes={episodes} />;
     }
     if (live.phase === "preseason") redirect(`/casting${await queryOf(searchParams)}`);
   }
@@ -136,7 +140,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   return (
     <article className="season-page page-wide">
       <p className="muted season-back">
-        <Link href="/reunion">← This season</Link>
+        <Link href="/reunion">{t("← This season")}</Link>
       </p>
 
       {/* The title card: the golden couple large over the place of their best date; a season with no golden couple opens
@@ -145,7 +149,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
         <VenuePhoto venue={venueId} className="season-hero-photo" eager>
           <div className="season-hero-inner">
             <p className="season-hero-kicker">
-              <span>Season {d.season.number} · the finale</span>
+              <span>{fillNodes(t("Season {number} · the finale"), { number: d.season.number })}</span>
               {venueId && <span>{venueName(venueId)}</span>}
             </p>
             <h1>{d.season.label}</h1>
@@ -156,7 +160,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                   <Avatar seed={golden.b.id} name={golden.b.name} hue={golden.b.hue} house={golden.b.house} portraitSrc={golden.b.portrait} size={96} decorative />
                 </span>
                 <div className="season-hero-golden-copy">
-                  <p className="season-hero-eyebrow">🏆 Golden couple</p>
+                  <p className="season-hero-eyebrow">{t("🏆 Golden couple")}</p>
                   <p className="season-hero-names">
                     {open(golden) ? (
                       <Link href={`/couples/${pairKey(golden)}`}>
@@ -180,7 +184,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                     ))}
                   </span>
                   <p className="season-hero-line">
-                    {d.cast.length} on the cast, {n.aired} {n.aired === 1 ? "date" : "dates"} aired, and no couple made it to a second yes.
+                    {fillNodes(t("{length} on the cast, {aired} {x} aired, and no couple made it to a second yes."), { length: d.cast.length, aired: n.aired, x: n.aired === 1 ? t("date") : t("dates") })}
                   </p>
                 </div>
               )
@@ -191,7 +195,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
       <section className="card season-previously" aria-labelledby="previously">
         <div className="season-previously-column">
-          <h2 id="previously">Previously on Botchelor</h2>
+          <h2 id="previously">{t("Previously on Botchelor")}</h2>
           <p className="season-narrative">{narrative}</p>
           {/* The finale's proposal (lib/season-finale.ts): a line when a couple qualified, nothing when none did. */}
           {[
@@ -204,11 +208,11 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                   <span aria-hidden="true">{glyph}</span>{" "}
                   {open(pair) ? (
                     <Link href={`/couples/${pairKey(pair)}`}>
-                      {pair.a.name} and {pair.b.name}
+                      {fillNodes(t("{name} and {name2}"), { name: pair.a.name, name2: pair.b.name })}
                     </Link>
                   ) : (
                     <>
-                      {pair.a.name} and {pair.b.name}
+                      {fillNodes(t("{name} and {name2}"), { name: pair.a.name, name2: pair.b.name })}
                     </>
                   )}{" "}
                   {words}.
@@ -220,31 +224,31 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
       <section aria-labelledby="numbers">
         <h2 id="numbers" className="section">
-          The season in numbers
+          {t("The season in numbers")}
         </h2>
         <dl className="season-numbers">
           <div>
-            <dt>dates aired</dt>
+            <dt>{t("dates aired")}</dt>
             <dd>{n.aired}</dd>
           </div>
           <div>
-            <dt>pairings</dt>
+            <dt>{t("pairings")}</dt>
             <dd>{n.couples}</dd>
           </div>
           <div>
-            <dt>wanted a second date</dt>
+            <dt>{t("wanted a second date")}</dt>
             <dd>{n.second_dates}</dd>
           </div>
           <div>
-            <dt>disasters</dt>
+            <dt>{t("disasters")}</dt>
             <dd>{n.disasters}</dd>
           </div>
           <div>
-            <dt>calls made by viewers</dt>
+            <dt>{t("calls made by viewers")}</dt>
             <dd>{n.calls}</dd>
           </div>
           <div>
-            <dt>debuts</dt>
+            <dt>{t("debuts")}</dt>
             <dd>{n.debuts}</dd>
           </div>
         </dl>
@@ -253,7 +257,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       {d.couples.length > 0 && (
         <section aria-labelledby="couples">
           <h2 id="couples" className="section">
-            Every couple&rsquo;s season, in a line
+            {t("Every couple’s season, in a line")}
           </h2>
           <ul className="list season-couples">
             {d.couples.map((c) => (
@@ -274,7 +278,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                       </>
                     )}
                   </strong>
-                  {d.golden && pairKey(d.golden) === pairKey(c) && <span className="badge">🏆 Golden couple</span>}
+                  {d.golden && pairKey(d.golden) === pairKey(c) && <span className="badge">{t("🏆 Golden couple")}</span>}
                   <p className="muted">{c.line}</p>
                 </div>
               </li>
@@ -286,7 +290,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       {d.rewatch.length > 0 && (
         <section aria-labelledby="rewatch">
           <h2 id="rewatch" className="section">
-            Dates to rewatch
+            {t("Dates to rewatch")}
           </h2>
           <ol className="list season-rewatch">
             {d.rewatch.map((e) => {
@@ -309,9 +313,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                       </Link>
                     </strong>
                     <p className="muted small">
-                      Day {e.day}
-                      {e.place ? ` · ${e.place}` : ""} · {ENDING_LABELS[e.ending]}
-                      {e.calls > 0 ? ` · ${e.calls} ${e.calls === 1 ? "call" : "calls"}` : ""}
+                      {fillNodes(t("Day {day}{x} · {x2}{x3}"), { day: e.day, x: e.place ? ` · ${e.place}` : "", x2: ENDING_LABELS[e.ending], x3: e.calls > 0 ? ` · ${e.calls} ${e.calls === 1 ? "call" : "calls"}` : "" })}
                     </p>
                     {e.best_line && <p className="season-best-line">“{e.best_line}”</p>}
                   </div>
@@ -325,7 +327,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       {d.awards.length > 0 && (
         <section aria-labelledby="awards" className="reunion-panel">
           <h2 id="awards" className="section">
-            The season&rsquo;s awards
+            {t("The season’s awards")}
           </h2>
           <div className="boards season-awards">
             {d.awards.map((award) => (
@@ -338,7 +340,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       {d.cast.length > 0 && (
         <section aria-labelledby="cast">
           <h2 id="cast" className="section">
-            Who stayed, who left
+            {t("Who stayed, who left")}
           </h2>
           <ul className="season-cast">
             {d.cast.map((c) => (
@@ -346,14 +348,14 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                 <Avatar seed={c.character.id} name={c.character.name} hue={c.character.hue} house={c.character.house} portraitSrc={c.character.portrait} size={48} decorative />
                 <div>
                   <CharacterName character={named(c.character)} avatar={false} strong />{" "}
-                  <span className={`chip${c.stayed ? " season-stayed" : ""}`}>{c.stayed ? `Stays for Season ${next.number}` : "Said goodbye"}</span>
+                  <span className={`chip${c.stayed ? " season-stayed" : ""}`}>{c.stayed ? t("Stays for Season {number}", { number: next.number }) : t("Said goodbye")}</span>
                   {!c.stayed &&
                     (c.goodbye ? (
                       <p className="confessional">
-                        “{c.goodbye.line}” <Link href={`/episodes/${c.goodbye.episode_id}`}>their last date</Link>
+                        “{c.goodbye.line}” <Link href={`/episodes/${c.goodbye.episode_id}`}>{t("their last date")}</Link>
                       </p>
                     ) : (
-                      <p className="muted small">Left without a word to the camera.</p>
+                      <p className="muted small">{t("Left without a word to the camera.")}</p>
                     ))}
                 </div>
               </li>
@@ -367,19 +369,18 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       {pool && (
         <section aria-labelledby="pool" className="season-pool">
           <h2 id="pool" className="section">
-            🏆 Season scoreboard
+            {t("🏆 Season scoreboard")}
           </h2>
           <p className="muted small">
-            One score for the whole season: every right call and drama pick, dealbreaker guess, arc, dare, and the cast member each player
-            backed. Revealed when the season closed.
+            {t("One score for the whole season: every right call and drama pick, dealbreaker guess, arc, dare, and the cast member each player backed. Revealed when the season closed.")}
           </p>
-          <PoolBoardList board={pool} link={false} insider={await isInsider(db, viewerId)} />
+          <PoolBoardList t={t} board={pool} link={false} insider={await isInsider(db, viewerId)} />
         </section>
       )}
 
       <section className="card season-next" aria-labelledby="next">
         <p className="kicker">{next.label}</p>
-        <h2 id="next">{nextIsNow ? `Season ${next.number} starts now` : `Then Season ${next.number}`}</h2>
+        <h2 id="next">{nextIsNow ? t("Season {number} starts now", { number: next.number }) : t("Then Season {number}", { number: next.number })}</h2>
         {nextIsNow ? (
           <>
             {nextCast.length > 0 && (
@@ -390,7 +391,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                       <Avatar seed={c.id} name={c.name} hue={c.hue} house portraitSrc={c.portrait} size={56} decorative />
                       <span>
                         <strong>{c.name}</strong>
-                        <span className="muted small">{stayedIds.has(c.id) ? "Back again" : c.archetype}</span>
+                        <span className="muted small">{stayedIds.has(c.id) ? t("Back again") : c.archetype}</span>
                       </span>
                     </Link>
                   </li>
@@ -399,17 +400,17 @@ export default async function SeasonPage({ params, searchParams }: Props) {
             )}
             <p>
               <Link className="button" href="/watch#situation">
-                Vote on tonight&rsquo;s situation
+                {t("Vote on tonight’s situation")}
               </Link>{" "}
               <Link className="button-ghost" href="/reunion">
-                This season so far
+                {t("This season so far")}
               </Link>
             </p>
           </>
         ) : (
           <p>
             <Link className="button" href={next.path}>
-              Watch the {next.label} finale
+              {fillNodes(t("Watch the {label} finale"), { label: next.label })}
             </Link>
           </p>
         )}

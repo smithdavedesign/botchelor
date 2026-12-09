@@ -38,7 +38,7 @@ export default async function EverythingPage() {
       <h1>Everything on Botchelor</h1>
       <p className="lede">Every page that isn&apos;t in the header, in one place.</p>
       {/* Who the pages are about (the visual pop audit, 2026-11-20). */}
-      <FaceRibbon title="Who's on the show" />
+      <FaceRibbon t={t} title="Who's on the show" />
 
       <div className="everything-groups">
         <section aria-labelledby="the-show">

@@ -363,7 +363,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
                 width={PROMO.homeLoop.width}
                 height={PROMO.homeLoop.height}
                 watchHref="/watch"
-                caption={`Juniper Vale × Nell Abiodun · ${t("How does it end?")}`}
+                caption={t("Juniper Vale × Nell Abiodun · {x}", { x: t("How does it end?") })}
                 kicker={t("From the show")}
                 watchLabel={t("Watch episodes")}
                 home={{ stage: open.stage }}
@@ -456,7 +456,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               width={PROMO.homeLoop.width}
               height={PROMO.homeLoop.height}
               watchHref="/watch"
-              caption={`Juniper Vale × Nell Abiodun · ${t("How does it end?")}`}
+              caption={t("Juniper Vale × Nell Abiodun · {x}", { x: t("How does it end?") })}
               kicker={t("From the show")}
               watchLabel={t("Watch episodes")}
             />

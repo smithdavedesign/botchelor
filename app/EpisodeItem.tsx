@@ -8,13 +8,15 @@ import { nightFaces, nightPairs } from "@/lib/feed-items";
 import { dateBadge, dateNumberOf, endingLabel, endingWithDetail } from "@/lib/rules";
 import { templateEpisodeTitle } from "@/lib/episode-title";
 import { venuePhrase } from "@/lib/venues";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * One episode in Watch's latest list, picture first (2026-11-08 UI audit, item 1): the venue's photo with the couple's
  * faces on it, then the names, the title, where it stands and the setting. On a phone it's a row (the picture a square
  * on the left), so twelve still fit a few screens; wider, a card in a grid.
  */
-export default function EpisodeItem({ episode }: { episode: EpisodeView }) {
+export default function EpisodeItem({ episode, t = english }: { episode: EpisodeView; t?: T }) {
   const [a, b] = episode.characters;
   const dateNo = dateNumberOf(episode);
   // A written title is the row's billing; the template one would only repeat the setting shown underneath.
@@ -56,22 +58,22 @@ export default function EpisodeItem({ episode }: { episode: EpisodeView }) {
         {/* The episode's own title (lib/episode-title.ts), once one was written at air time; lists stay quiet otherwise. */}
         {title && <span className="episode-item-title">“{title}”</span>}
         <span className="episode-item-meta">
-          {plainAired ? <span className="episode-item-status">Aired</span> : <span className="badge">{status}</span>}
+          {plainAired ? <span className="episode-item-status">{t("Aired")}</span> : <span className="badge">{status}</span>}
           {format && <span className="badge badge-format">{formatLabel(format)}</span>}
           {/* David, 2026-11-01: "Group night" read as a date of several people; it's one pairing of the night. */}
           {episode.double &&
             (episode.group_kind === "double" ? (
-              <span className="badge" title="Two couples at one table: this is one couple's date, and the episode links the other's.">
-                <Icon name="users" /> Double date
+              <span className="badge" title={t("Two couples at one table: this is one couple's date, and the episode links the other's.")}>
+                {fillNodes(t("{icon} Double date"), { icon: <Icon name="users" /> })}
               </span>
             ) : (
-              <span className="badge" title="One of the pairings at a mixer: just these two, and the episode links the rest of the night.">
-                <Icon name="glass" /> Speed dating
+              <span className="badge" title={t("One of the pairings at a mixer: just these two, and the episode links the rest of the night.")}>
+                {fillNodes(t("{icon} Speed dating"), { icon: <Icon name="glass" /> })}
               </span>
             ))}
           {(a.agent || b.agent) && (
-            <span className="badge badge-agent" title="At least one of these characters was made by an AI agent over MCP.">
-              <Icon name="bot" /> {a.agent && b.agent ? "Both made by AI agents" : "Made by an AI agent"}
+            <span className="badge badge-agent" title={t("At least one of these characters was made by an AI agent over MCP.")}>
+              <Icon name="bot" /> {a.agent && b.agent ? t("Both made by AI agents") : t("Made by an AI agent")}
             </span>
           )}
         </span>
@@ -88,7 +90,7 @@ const NIGHT_FACES = 6;
  * A whole mixer night as one card (2026-11-08 UI audit, item 2): the room's photo, everyone who sat down, how many
  * tables aired and a few of the pairs; it opens the night's own page (/mixers/[id]), every table in order.
  */
-export function MixerNightItem({ item }: { item: Extract<FeedItem, { kind: "mixer" }> }) {
+export function MixerNightItem({ item, t = english }: { item: Extract<FeedItem, { kind: "mixer" }>; t?: T }) {
   const faces = nightFaces(item.episodes);
   const { line, more } = nightPairs(item.episodes);
   const tables = item.episodes.length;
@@ -102,22 +104,22 @@ export function MixerNightItem({ item }: { item: Extract<FeedItem, { kind: "mixe
           {faces.length > NIGHT_FACES && <span className="night-faces-more">+{faces.length - NIGHT_FACES}</span>}
         </span>
         <span className="photo-chip">
-          <Icon name="glass" /> {tables} {tables === 1 ? "date" : "dates"}
+          <Icon name="glass" /> {tables} {tables === 1 ? t("date") : t("dates")}
         </span>
       </VenuePhoto>
       <div className="episode-item-body">
         <Link className="stretch episode-item-names" href={`/mixers/${item.night_id}`}>
-          <strong>Speed-dating mixer</strong>
+          <strong>{t("Speed-dating mixer")}</strong>
         </Link>
-        <span className="episode-item-title">{item.venue ? `At ${venuePhrase(item.venue)}` : "Everyone in one room"}</span>
+        <span className="episode-item-title">{item.venue ? t("At {venuePhrase}", { venuePhrase: venuePhrase(item.venue) }) : t("Everyone in one room")}</span>
         <span className="episode-item-meta">
           <span className="episode-item-status">
-            {faces.length} singles · {tables} {tables === 1 ? "date" : "dates"} aired
+            {fillNodes(t("{length} singles · {tables} {x} aired"), { length: faces.length, tables, x: tables === 1 ? t("date") : t("dates") })}
           </span>
         </span>
         <p className="muted episode-item-setting">
           {line}
-          {more > 0 && ` and ${more} more`}
+          {more > 0 && t(" and {more} more", { more })}
         </p>
       </div>
     </li>
@@ -125,6 +127,6 @@ export function MixerNightItem({ item }: { item: Extract<FeedItem, { kind: "mixe
 }
 
 /** A feed entry in Watch's latest list: a date, or a mixer night. */
-export function FeedEntry({ item }: { item: FeedItem }) {
-  return item.kind === "mixer" ? <MixerNightItem item={item} /> : <EpisodeItem episode={item.episode} />;
+export function FeedEntry({ item, t = english }: { item: FeedItem; t?: T }) {
+  return item.kind === "mixer" ? <MixerNightItem t={t} item={item} /> : <EpisodeItem t={t} episode={item.episode} />;
 }

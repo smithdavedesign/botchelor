@@ -7,9 +7,13 @@ import { getEpisodeView, listStandoutDates } from "@/lib/game";
 import { onShowWith } from "@/lib/on-show";
 import { shared } from "@/lib/shared-cache";
 import { afterDarkOnly } from "@/lib/after-dark-host";
+import { getT, getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Enter · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Enter · Botchelor"), robots: { index: false, follow: false } };
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -41,6 +45,7 @@ const faceOf = (c: FeaturedDate["characters"][number]) => ({ id: c.id, name: c.n
 
 /** The age-gate screen middleware redirects to. `from` is where the visitor was headed. */
 export default async function GatePage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const { from } = await searchParams;
   const dest = typeof from === "string" ? from : "/";
   // After Dark's own host asks in its own words, with nothing of the show behind it (2026-11-07 audit, item 21). Someone
@@ -53,8 +58,8 @@ export default async function GatePage({ searchParams }: { searchParams: SearchP
       {behind && (
         <div className="gate-backdrop" aria-hidden="true" inert>
           <div className="gate-backdrop-copy">
-            <p className="kicker">Your character&apos;s love life</p>
-            <h2>Give your character a love life.</h2>
+            <p className="kicker">{t("Your character's love life")}</p>
+            <h2>{t("Give your character a love life.")}</h2>
           </div>
           <DateExcerpt date={behind.date} still cta={false} />
         </div>

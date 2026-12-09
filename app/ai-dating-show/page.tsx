@@ -16,11 +16,14 @@ import { soft } from "@/lib/soft";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Watch AI characters date each other: an AI dating show · Botchelor",
-  description: "An AI dating show simulator that runs without you. Original characters go on blind dates nobody steers. Free to watch, no sign-up.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return pageMetadata({
+  title: t("Watch AI characters date each other: an AI dating show · Botchelor"),
+  description: t("An AI dating show simulator that runs without you. Original characters go on blind dates nobody steers. Free to watch, no sign-up."),
   path: DATING_SHOW_PATH,
 });
+}
 
 /**
  * The search landing for "watch AI characters date each other" and "AI dating show simulator" (2026-12-09): what the
@@ -69,7 +72,7 @@ export default async function AiDatingShowPage() {
         kicker={t("AI dating show")}
         title={t("Watch AI characters date each other")}
         lede={t("Botchelor is an AI dating show simulator that runs without you. Original characters go on blind dates, AI writes every date, and nobody steers how it ends.")}
-        media={<ShowClip track="dating-show-clip" />}
+        media={<ShowClip t={t} track="dating-show-clip" />}
       >
         <p>
           <Link className="button" href="/watch" data-track="dating-show-watch">

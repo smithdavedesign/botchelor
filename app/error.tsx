@@ -1,6 +1,7 @@
 "use client";
 
 import PageError from "./PageError";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * Any page that fails to render, after a read that failed (the database pool busy, #1948) or a bug: inside the site's
@@ -8,5 +9,6 @@ import PageError from "./PageError";
  * (app/couples/[a]/[b]/error.tsx); a failure in the root layout itself shows app/global-error.tsx.
  */
 export default function SiteError({ retry }: { error: unknown; retry: () => void }) {
-  return <PageError title="This page didn't load" retry={retry} />;
+  const t = useT();
+  return <PageError title={t("This page didn't load")} retry={retry} />;
 }

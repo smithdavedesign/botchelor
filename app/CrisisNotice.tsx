@@ -1,6 +1,8 @@
 "use client";
 
 import type { CrisisResources } from "@/lib/crisis";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The resources from a reply (lib/crisis.ts `crisis_resources`), or null when there are none or they aren't shaped right. */
 export function crisisFrom(data: unknown): CrisisResources | null {
@@ -13,8 +15,9 @@ export function crisisFrom(data: unknown): CrisisResources | null {
  * who to call or text, and that the characters are AI. Calm and dismissible; nothing else on the page changes.
  */
 export default function CrisisNotice({ resources, onClose }: { resources: CrisisResources; onClose?: () => void }) {
+  const t = useT();
   return (
-    <aside className="crisis-notice" role="alert" aria-label="Help is available">
+    <aside className="crisis-notice" role="alert" aria-label={t("Help is available")}>
       <p>{resources.message}</p>
       <ul>
         {resources.lines.map((l) => (
@@ -27,15 +30,14 @@ export default function CrisisNotice({ resources, onClose }: { resources: Crisis
         ))}
       </ul>
       <p className="muted small">
-        If you&apos;re in danger right now, call your local emergency number. <a href={resources.protocol}>How we handle this</a>
-        {onClose && (
+        {fillNodes(t("If you're in danger right now, call your local emergency number. {link}{x}"), { link: <a href={resources.protocol}>{t("How we handle this")}</a>, x: onClose && (
           <>
             {" · "}
             <button type="button" className="button-ghost small" onClick={onClose}>
-              Close
+              {t("Close")}
             </button>
           </>
-        )}
+        ) })}
       </p>
     </aside>
   );

@@ -21,21 +21,24 @@ import { planLink, planPrice, PLANS } from "@/lib/paid-plans";
 import BuyButton from "./BuyButton";
 import PlusInterest from "./PlusInterest";
 import SignInToBuy from "./SignInToBuy";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 import { english, msg, type T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 // Behind the 18+ gate, so a search result here landed people on the gate: /pricing is the open page with these prices
 // (2026-11-22 audit). Out of the sitemap too (lib/site.ts).
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
   ...pageMetadata({
-    title: "Shop · Botchelor",
-    description: `Top up when your free dates run out: "${PACK_5.name}" for ${formatPrice(PACK_5.price_cents)}, or "${PACK_15.name}" for ${formatPrice(PACK_15.price_cents)}, paid once on Stripe's own page. Everyone gets ${FREE_EPISODES_PER_SEASON} free dates a week, and nothing you buy changes points or rank.`,
+    title: t("Shop · Botchelor"),
+    description: t("Top up when your free dates run out: \"{name}\" for {price}, or \"{name2}\" for {price2}, paid once on Stripe's own page. Everyone gets {n} free dates a week, and nothing you buy changes points or rank.", { name: PACK_5.name, price: formatPrice(PACK_5.price_cents), name2: PACK_15.name, price2: formatPrice(PACK_15.price_cents), n: FREE_EPISODES_PER_SEASON }),
     path: "/shop",
   }),
   robots: { index: false, follow: true },
 };
+}
 
 const KIND_LABELS: Record<ItemKind, string> = {
   house_character: msg("Premium house character"),
@@ -148,11 +151,12 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           }
         />
       ) : (
+        // After Dark's host (tokens): English, like the rest of After Dark (docs/i18n.md). i18n-ok
         <header>
-          <p className="kicker">The shop</p>
-          <h1>Tokens</h1>
+          <p className="kicker">The shop</p>{/* i18n-ok */}
+          <h1>Tokens</h1>{/* i18n-ok */}
           <p className="lede">
-            Top up when your free {units} run out. <strong>Each one sends a character on one date.</strong>
+            {/* i18n-ok */}Top up when your free {units} run out. <strong>Each one sends a character on one date.</strong>
           </p>
           {/* One place to buy anything (2026-12-08 site frame): the plans live on /pricing, the shop is top-ups. */}
           <p className="small">

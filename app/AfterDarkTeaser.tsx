@@ -10,6 +10,8 @@ import { authFromCookieStore } from "@/lib/http";
 import { shortName } from "@/lib/names";
 import CharacterName from "@/app/CharacterName";
 import type { Db } from "@/lib/db";
+import { getT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * After Dark's small door on home (app/ThreeWays.tsx): only to a person, never a bot, and nowhere it isn't offered
@@ -28,6 +30,7 @@ export async function afterDarkDoor(db: Db): Promise<boolean> {
  * blurred text is filler, never the scene.
  */
 export default async function AfterDarkTeaser({ pair, character }: { pair?: [string, string]; character?: string }) {
+  const t = await getT();
   const h = await headers();
   if (detectBot(h.get("user-agent"), h.get("signature-agent"))) return null;
   const db = await getDb();
@@ -38,23 +41,22 @@ export default async function AfterDarkTeaser({ pair, character }: { pair?: [str
   if (here.mode === "blocked") return null;
   const open = here.entitled.ok;
   return (
-    <section className="card ad-teaser" aria-label="After Dark">
+    <section className="card ad-teaser" aria-label={t("After Dark")}>
       <h2>
-        <Icon name="moon" /> After Dark
+        {fillNodes(t("{icon} After Dark"), { icon: <Icon name="moon" /> })}
       </h2>
-      {teasers.map((t) => (
-        <div key={t.path} className="ad-teaser-scene">
+      {teasers.map((s) => (
+        <div key={s.path} className="ad-teaser-scene">
           <p className="ad-teaser-title">
-            <CharacterName character={t.a} label={shortName(t.a.name)} /> × <CharacterName character={t.b} label={shortName(t.b.name)} /> · {t.lines} lines, after
-            the cameras stop
+            <CharacterName character={s.a} label={shortName(s.a.name)} /> × <CharacterName character={s.b} label={shortName(s.b.name)} /> · {t("{n} lines, after the cameras stop", { n: s.lines })}
           </p>
           {open ? (
-            <Link className="button small" href={afterDarkHref(t.path)}>
-              Open in After Dark
+            <Link className="button small" href={afterDarkHref(s.path)}>
+              {t("Open in After Dark")}
             </Link>
           ) : (
             <div className="ad-blur" aria-hidden="true">
-              {fillerLines(3, t.path).map((l, i) => (
+              {fillerLines(3, s.path).map((l, i) => (
                 <p key={i}>{l}</p>
               ))}
             </div>
@@ -64,7 +66,7 @@ export default async function AfterDarkTeaser({ pair, character }: { pair?: [str
       {!open && (
         <p>
           {/* David, 2026-10-22: no way to subscribe yet (no adult processor), so no button that leads nowhere. Plain "Coming soon" since 2026-11-16 (his call: the pun sat on public PG pages). */}
-          <span className="badge ad-teaser-soon">Coming soon</span> <span className="muted small">Adults only: the private side of this season.</span>
+          <span className="badge ad-teaser-soon">{t("Coming soon")}</span> <span className="muted small">{t("Adults only: the private side of this season.")}</span>
         </p>
       )}
     </section>

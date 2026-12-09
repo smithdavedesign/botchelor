@@ -5,6 +5,7 @@ import SetHero from "@/app/SetHero";
 import NewsletterForm from "../NewsletterForm";
 import { newsletterState } from "@/lib/newsletter";
 import { pageMetadata } from "@/lib/seo";
+import { english } from "@/lib/i18n/translate";
 
 // Read per request: whether the letter is open depends on the server's settings, not the build's.
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default function NewsletterPage() {
             : "It hasn't started yet: sign up and you'll get an email when it does. Then it's one a week, on Sunday evening once the reveal is out. Free."
         }
       />
-      <FaceRibbon title="Who you'll read about" />
+      <FaceRibbon t={english} title="Who you'll read about" />
       <ul>
         <li>Whose secret the audience voted out, and the date that came of it.</li>
         <li>The week&apos;s best dates: the season cast&apos;s first, then the most called and watched.</li>

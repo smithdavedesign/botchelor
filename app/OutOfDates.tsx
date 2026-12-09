@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** One pack on sale, as the 429 lists it (lib/catalog.ts onSale). */
 export type WallPack = { sku: string; name: string; price_cents: number; episodes: number };
@@ -57,6 +59,7 @@ function resetDay(iso: string): string {
  * Nothing here changes points, pairings or endings.
  */
 export default function OutOfDates({ data, first }: { data: OutOfDatesData; first: string }) {
+  const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signin, setSignin] = useState<string | null>(null);
@@ -86,7 +89,7 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
       // Sign in, then straight back to the date they were on (not the shop).
       if (status === 401 && typeof res.signin === "string") setSignin(signinHere());
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     }
     setBusy(null);
   }
@@ -94,19 +97,19 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
   return (
     <div className="out-of-dates card" role="alert" data-out-of-dates>
       <p className="out-of-dates-head">
-        <strong>Out of free dates until {resetDay(data.resets_at)}.</strong>
+        <strong>{fillNodes(t("Out of free dates until {resetDay}."), { resetDay: resetDay(data.resets_at) })}</strong>
       </p>
       <p className="out-of-dates-offer">
         {offer && <span>{offer}</span>}
         {offer && data.thread && " · "}
         {data.thread && (
           <>
-            or <Link href={data.thread}>let {first} text you</Link> when the week resets
+            {fillNodes(t("or {link} when the week resets"), { link: <Link href={data.thread}>{fillNodes(t("let {first} text you"), { first })}</Link> })}
           </>
         )}
         {!offer && !data.thread && (
           <>
-            Free dates come back {resetDay(data.resets_at)}. <Link href={data.shop}>The shop</Link>
+            {fillNodes(t("Free dates come back {resetDay}. {link}"), { resetDay: resetDay(data.resets_at), link: <Link href={data.shop}>{t("The shop")}</Link> })}
           </>
         )}
       </p>
@@ -116,17 +119,17 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
           <label className="check">
             <input type="checkbox" name="attest" required />
             <span>
-              I&apos;m 18 or older and agree to the <Link href="/terms">terms and refund policy</Link>.
+              {fillNodes(t("I'm 18 or older and agree to the {link}."), { link: <Link href="/terms">{t("terms and refund policy")}</Link> })}
             </span>
           </label>
           <div className="out-of-dates-packs">
             {packs.map((p, i) => (
               <button key={p.sku} type="submit" name="sku" value={p.sku} className={i === 0 ? "primary" : "secondary"} disabled={busy !== null} data-wall-sku={p.sku}>
-                {busy === p.sku ? "Opening Stripe…" : `${p.name} · ${price(p.price_cents)}`}
+                {busy === p.sku ? t("Opening Stripe…") : `${p.name} · ${price(p.price_cents)}`}
               </button>
             ))}
           </div>
-          <p className="muted small">Paid once on Stripe&apos;s own page. Dates add up and never expire; they never change points or endings.</p>
+          <p className="muted small">{t("Paid once on Stripe's own page. Dates add up and never expire; they never change points or endings.")}</p>
         </form>
       )}
       {error && (
@@ -135,14 +138,14 @@ export default function OutOfDates({ data, first }: { data: OutOfDatesData; firs
           {signin && (
             <>
               {" "}
-              <Link href={signin}>Sign in</Link>
+              <Link href={signin}>{t("Sign in")}</Link>
             </>
           )}
         </p>
       )}
       {data.plan && (
         <p className="muted small">
-          Talk with {first} as much as you like meanwhile: <Link href={data.plan}>the Companion Plan</Link>.
+          {fillNodes(t("Talk with {first} as much as you like meanwhile: {link}."), { first, link: <Link href={data.plan}>{t("the Companion Plan")}</Link> })}
         </p>
       )}
     </div>
