@@ -59,7 +59,7 @@ describe("what a character has been in", () => {
 
     const house = await credits(partner);
     expect(house.map((c) => c.season_id)).toEqual([NOV, OCT]);
-    expect(house[0]).toMatchObject({ number: 2, label: "November 2026", path: "/seasons/november-2026", format: "classic", format_title: "Open Season", role: "cast", dates: 1, second_dates: 1, when: "now", show_id: "botchelor" });
+    expect(house[0]).toMatchObject({ number: 2, label: "November 2026", path: "/shows/botchelor/november-2026", format: "classic", format_title: "Open Season", role: "cast", dates: 1, second_dates: 1, when: "now", show_id: "botchelor" });
     expect(house[0].honours).toEqual([{ key: "the-golden-couple", label: "🏆 The golden couple" }]);
     expect(house[1]).toMatchObject({ number: 1, role: "cast", when: "past" });
 
@@ -186,14 +186,14 @@ describe("a season's awards as rows", () => {
 
 describe("where it shows", () => {
   const credit = (over: Partial<CharacterCredit>): CharacterCredit => ({
-    season_id: NOV, show_id: "botchelor", number: 2, label: "November 2026", path: "/seasons/november-2026", format: "classic", format_title: "Open Season",
+    season_id: NOV, show_id: "botchelor", number: 2, label: "November 2026", path: "/shows/botchelor/november-2026", format: "classic", format_title: "Open Season",
     role: "cast", withdrawn: false, dates: 14, second_dates: 6, honours: [{ key: "the-golden-couple", label: "🏆 The golden couple" }], when: "now", ...over,
   });
 
   it("the character page lists each season, linked, with the part and what came of it", () => {
-    const html = renderToStaticMarkup(createElement(Credits, { first: "Nell", credits: [credit({}), credit({ season_id: OCT, number: 1, label: "October 2026", path: "/seasons/october-2026", when: "past", dates: 1, second_dates: 0, honours: [], role: "guest" })] }));
+    const html = renderToStaticMarkup(createElement(Credits, { first: "Nell", credits: [credit({}), credit({ season_id: OCT, number: 1, label: "October 2026", path: "/shows/botchelor/october-2026", when: "past", dates: 1, second_dates: 0, honours: [], role: "guest" })] }));
     expect(html).toContain('<h2 id="credits-title">On the show</h2>');
-    expect(html).toContain('href="/seasons/november-2026"');
+    expect(html).toContain('href="/shows/botchelor/november-2026"');
     expect(html).toContain("Season 2 · November 2026");
     expect(html).toContain("<strong>On the cast</strong>");
     expect(html).toContain("14 dates, 6 ending in a yes to another · 🏆 The golden couple");

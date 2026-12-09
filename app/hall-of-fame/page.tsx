@@ -241,7 +241,7 @@ export default async function HallOfFamePage() {
             <Link className="button" href="/watch">
               {t("Call tonight's endings")}
             </Link>
-            <Link className="button-ghost" href="/seasons">
+            <Link className="button-ghost" href="/shows/botchelor">
               {t("Every season")}
             </Link>
           </p>

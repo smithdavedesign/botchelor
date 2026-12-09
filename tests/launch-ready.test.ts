@@ -74,7 +74,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/house": meta(() => import("@/app/house/page")),
   "/graph": meta(() => import("@/app/graph/page")),
   "/casting": meta(() => import("@/app/casting/page")),
-  "/seasons": meta(() => import("@/app/seasons/page")),
+  "/shows/botchelor": meta(() => import("@/app/shows/botchelor/page")),
   "/shows": meta(() => import("@/app/shows/page")),
   "/characters": meta(() => import("@/app/characters/(list)/page")),
   "/characters?tab=people": meta(() => import("@/app/characters/(list)/page"), { tab: "people" }),
@@ -275,7 +275,7 @@ describe("robots.txt and sitemap.xml", () => {
       // Not the model league until a family has its rates (lib/model-league.ts leagueShown): with the database down
       // that can't be counted, so it stays out.
       const listed = PUBLIC_PATHS.filter((path) => path !== LEAGUE_PATH && !FOLDED_PATHS.has(path)); // folded rooms redirect (lib/site-redirects.ts)
-      expect(urls).toEqual([...listed, "/shows/botchelor", ...landingPaths()].map((path) => `https://botchelor.com${path}`));
+      expect(urls).toEqual([...listed, ...landingPaths()].map((path) => `https://botchelor.com${path}`));
       expect(urls).toEqual(expect.arrayContaining(["https://botchelor.com/privacy", "https://botchelor.com/terms", "https://botchelor.com/pricing"]));
       for (const path of ["/feed.xml", "/shop", "/prompts", LEAGUE_PATH]) expect(urls, path).not.toContain(`https://botchelor.com${path}`);
     } finally {

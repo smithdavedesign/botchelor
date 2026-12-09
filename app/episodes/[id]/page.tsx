@@ -734,7 +734,7 @@ export default async function EpisodePage({
             // has any (the voiced cut, the confessionals on film), follow as VideoObjects of their own.
             "@type": ["CreativeWork", "TVEpisode"],
             partOfSeries: { "@type": "TVSeries", name: "Botchelor", url: `${base}/watch` },
-            // A running season's address moves on to the reunion or casting (app/seasons/[slug]): its url only once it closed.
+            // A running season's address moves on to the reunion or casting (app/shows/botchelor/[slug]): its url only once it closed.
             ...(season
               ? { partOfSeason: { "@type": "TVSeason", name: season.label, seasonNumber: season.number, ...(season.closed ? { url: `${base}${season.path}` } : {}) } }
               : {}),

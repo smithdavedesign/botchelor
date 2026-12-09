@@ -213,7 +213,7 @@ describe("the phone's tab bar", () => {
       expect(here(), path).toBe("Companions");
     }
     // The show's own tabs and a season's page are the Watch door (app/ShowTabs.tsx).
-    for (const path of ["/house", "/reunion", "/shows", "/shows/botchelor", "/seasons/october-2026"]) {
+    for (const path of ["/house", "/reunion", "/shows", "/shows/botchelor", "/shows/botchelor/october-2026"]) {
       nav.path = path;
       expect(here(), path).toBe("Watch");
     }

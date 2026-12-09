@@ -116,7 +116,7 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
         "/share-card.png": fonts,
         "/**/opengraph-image": fonts,
         "/characters/[id]/moment.png": fonts,
-        "/seasons/[slug]/poster.png": fonts,
+        "/shows/botchelor/[slug]/poster.png": fonts,
         "/api/og/**": fonts,
       },
       headers: expect.any(Function),
@@ -129,10 +129,13 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
       redirects: expect.any(Function),
     });
     expect(await config.redirects!()).toEqual([
+      // The seasons, under their show (2026-12-09).
+      { source: "/seasons", destination: "/shows/botchelor", permanent: true },
+      { source: "/seasons/:path+", destination: "/shows/botchelor/:path+", permanent: true },
       { source: "/reels", destination: "/showcase/reels", permanent: false },
       { source: "/messages", destination: "/chat", permanent: false },
-      { source: "/december", destination: "/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december", permanent: false, missing: [{ type: "query", key: "utm_source" }] },
-      { source: "/december", destination: "/seasons/december-2026", permanent: false },
+      { source: "/december", destination: "/shows/botchelor/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december", permanent: false, missing: [{ type: "query", key: "utm_source" }] },
+      { source: "/december", destination: "/shows/botchelor/december-2026", permanent: false },
       { source: "/tournaments", destination: "/calls#brackets", permanent: false },
       { source: "/clubs", destination: "/characters?tab=people#clubs", permanent: false },
     ]);

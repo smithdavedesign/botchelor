@@ -153,11 +153,10 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/security",
         "/accessibility",
         "/newsletter",
-        "/seasons",
+        "/shows/botchelor",
         "/shows",
         "/everything",
         // The show's own page beside /shows (lib/seo.ts staticSitemap, while SHOW_IDEAS is on).
-        "/shows/botchelor",
         // Plus the search landings (lib/seo.ts landingPaths). Not the RSS feed: a feed, not a page (2026-11-22 audit).
         ...landingPaths(),
       ].map(

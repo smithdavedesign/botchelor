@@ -41,13 +41,13 @@ describe("season names (lib/season-ref.ts)", () => {
     expect(seasonIdFromSlug("november-2026")).toBe("2026-11-01");
     expect(seasonIdFromSlug("september-2026")).toBeNull();
     expect(seasonIdFromSlug("smarch-2026")).toBeNull();
-    expect(seasonPath(OCTOBER)).toBe("/seasons/october-2026");
+    expect(seasonPath(OCTOBER)).toBe("/shows/botchelor/october-2026");
   });
 
   it("lists the closed seasons, shows the banner for a month's first week, and says when one closed since a visit", () => {
     expect(closedSeasons(new Date("2026-10-25T00:00:00Z"))).toEqual([]);
     expect(closedSeasons(new Date("2026-12-03T00:00:00Z")).map((s) => s.id)).toEqual(["2026-11-01", OCTOBER]);
-    expect(seasonBanner(new Date("2026-11-01T18:00:00Z"))).toMatchObject({ number: 1, label: "October 2026", path: "/seasons/october-2026" });
+    expect(seasonBanner(new Date("2026-11-01T18:00:00Z"))).toMatchObject({ number: 1, label: "October 2026", path: "/shows/botchelor/october-2026" });
     expect(seasonBanner(new Date("2026-11-07T23:59:00Z"))?.number).toBe(1);
     expect(seasonBanner(new Date("2026-11-08T00:00:00Z"))).toBeNull();
     expect(seasonBanner(new Date("2026-10-20T00:00:00Z"))).toBeNull(); // the week before was a weekly season
@@ -110,7 +110,7 @@ describe("a season's finale (lib/season-recap.ts)", () => {
     expect(first.recap.narrative_by).toBe("model");
     expect(first.recap.narrative).toContain(a);
     expect(writer.calls).toBe(1);
-    expect(d.season).toMatchObject({ number: 1, label: "October 2026", path: "/seasons/october-2026" });
+    expect(d.season).toMatchObject({ number: 1, label: "October 2026", path: "/shows/botchelor/october-2026" });
     expect(d.numbers).toMatchObject({ aired: 2, couples: 2, second_dates: 1, disasters: 1 });
     expect(d.golden?.a.id === one.episode.characters[0].id || d.golden?.b.id === one.episode.characters[0].id).toBe(true);
     expect(d.couples[0].line).toMatch(/^Met on day 3 at .*jazz/i);
@@ -182,7 +182,7 @@ describe("the Reunion is this season's", () => {
 describe("Since you were here: a season closed", () => {
   it("names the season that closed since your last visit, and nothing else when nothing else happened", async () => {
     await t.db.query(`insert into owner_activity (user_id, last_seen) values ('away', '2026-10-30T12:00:00Z'), ('recent', '2026-11-01T06:00:00Z')`);
-    expect((await showSince(t.db, "away", AFTER))?.season).toMatchObject({ number: 1, path: "/seasons/october-2026" });
+    expect((await showSince(t.db, "away", AFTER))?.season).toMatchObject({ number: 1, path: "/shows/botchelor/october-2026" });
     expect(await showSince(t.db, "recent", AFTER)).toBeNull();
   });
 });

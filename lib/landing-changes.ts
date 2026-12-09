@@ -16,7 +16,7 @@ export const LANDING_CHANGES: readonly LandingChange[] = [
   { path: "/import", changedAt: "2026-11-15T00:00:00Z" },
   { path: "/alternatives/character-ai", changedAt: "2026-11-15T00:00:00Z" },
   // New titles that say "AI" (2026-11-22 audit), and the landings search engines had listed but never fetched.
-  ...["/", "/create", "/pricing", "/faq", "/seasons", "/contact", "/press", "/security", "/import", "/reviews"].map((path) => ({ path, changedAt: "2026-11-23T00:00:00Z" })),
+  ...["/", "/create", "/pricing", "/faq", "/shows/botchelor", "/contact", "/press", "/security", "/import", "/reviews"].map((path) => ({ path, changedAt: "2026-11-23T00:00:00Z" })),
   ...["character-ai", "janitor-ai", "spicychat", "chai"].map((slug) => ({ path: `/alternatives/${slug}`, changedAt: "2026-11-23T00:00:00Z" })),
   // The ship tools (2026-11-23): the new random ship generator, and the chemistry test re-aimed as the ship
   // compatibility test. A day after they ship, so the job never sends a search engine to a page not yet deployed.

@@ -18,7 +18,7 @@ const credit = (over: Partial<CharacterCredit>): CharacterCredit => ({
   show_id: "botchelor",
   number: 2,
   label: "November 2026",
-  path: "/seasons/november-2026",
+  path: "/shows/botchelor/november-2026",
   format: null,
   format_title: null,
   role: "suitor",
@@ -33,7 +33,7 @@ const credit = (over: Partial<CharacterCredit>): CharacterCredit => ({
 describe("flairOf", () => {
   it("names a past winner, and says winner rather than contender", () => {
     const f = flairOf([credit({ honours: [{ key: "final_rose", label: "🌹 The final rose" }] })]);
-    expect(f).toEqual([{ kind: "winner", n: 2, path: "/seasons/november-2026" }]);
+    expect(f).toEqual([{ kind: "winner", n: 2, path: "/shows/botchelor/november-2026" }]);
     expect(flairLabel(f[0], english)).toBe("🌹 Season 2 winner");
   });
 
@@ -79,7 +79,7 @@ describe("flairOf", () => {
   it("renders chips, linked to their season on the character page", () => {
     const f = flairOf([credit({ honours: [{ key: "final_rose", label: "" }] })]);
     expect(renderToStaticMarkup(createElement(CastFlair, { flair: f }))).toContain('data-flair="winner"');
-    expect(renderToStaticMarkup(createElement(CastFlair, { flair: f, links: true }))).toContain('href="/seasons/november-2026"');
+    expect(renderToStaticMarkup(createElement(CastFlair, { flair: f, links: true }))).toContain('href="/shows/botchelor/november-2026"');
     expect(renderToStaticMarkup(createElement(CastFlair, { flair: [] }))).toBe("");
   });
 });

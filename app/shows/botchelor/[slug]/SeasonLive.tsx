@@ -10,10 +10,10 @@ import { premiereTimeWords } from "@/lib/premiere-clock";
 import { countWord } from "@/lib/season-format";
 import { SEASON_PREMISE, type ScheduleLine, type SeasonLiveData, type Starter, type SuitorCard } from "@/lib/season-page";
 import { premiereEndsAt } from "@/lib/sunday-premiere";
-import PremiereCountdown from "../PremiereCountdown";
-import SeasonLeadFace from "../SeasonLeadFace";
+import PremiereCountdown from "@/app/seasons/PremiereCountdown";
+import SeasonLeadFace from "@/app/seasons/SeasonLeadFace";
 import FantasyLeague from "./FantasyLeague";
-import { premiereLabel } from "../season-visuals";
+import { premiereLabel } from "@/app/seasons/season-visuals";
 import CastFlair from "@/app/CastFlair";
 import type { Flair } from "@/lib/show-flair";
 
@@ -351,7 +351,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null }:
       )}
 
       <p className="muted small season-live-more">
-        <Link href="/watch">Watch what&apos;s on →</Link> · <Link href="/reunion">This season so far →</Link> · <Link href="/seasons">Every season →</Link>
+        <Link href="/watch">Watch what&apos;s on →</Link> · <Link href="/reunion">This season so far →</Link> · <Link href="/shows/botchelor">Every season →</Link>
       </p>
     </article>
   );

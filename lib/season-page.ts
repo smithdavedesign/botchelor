@@ -55,7 +55,7 @@ export function seasonPagePhase(seasonId: string, now: Date = new Date()): Seaso
 /**
  * The phase and lead format a season's page runs live in, or null: it is this season or the next, and its format has a
  * lead (lib/season-format.ts, The Botchelor). One read (the season's format, the row or else the ballot, as /casting
- * reads it). The switch is the caller's: off, the page still needs to know it is a lead season (app/seasons/[slug]).
+ * reads it). The switch is the caller's: off, the page still needs to know it is a lead season (app/shows/botchelor/[slug]).
  */
 export async function liveSeasonFormat(db: Db, seasonId: string, now: Date = new Date()): Promise<{ phase: SeasonPagePhase; def: SeasonFormatDef } | null> {
   const phase = seasonPagePhase(seasonId, now);
@@ -532,7 +532,7 @@ export async function startersAdminView(db: Db, now: Date = new Date()): Promise
   };
 }
 
-// ---------------- the season's poster (app/seasons/[slug]/opengraph-image.tsx, poster.png) ----------------
+// ---------------- the season's poster (app/shows/botchelor/[slug]/opengraph-image.tsx, poster.png) ----------------
 
 export type PosterFace = { id: string; name: string; hue: number | null; portrait: string | null; house: boolean };
 

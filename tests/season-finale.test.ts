@@ -187,7 +187,7 @@ describe("a finale with a couple who qualify", () => {
 
 describe("the finale's page", () => {
   it("carries one line for the couple, linked, and none when nobody qualified", async () => {
-    const { default: SeasonPage } = await import("@/app/seasons/[slug]/page");
+    const { default: SeasonPage } = await import("@/app/shows/botchelor/[slug]/page");
     const page = async () => {
       const { prelude } = await prerender(await SeasonPage({ params: Promise.resolve({ slug: "october-2026" }) }));
       return (await new Response(prelude).text()).replace(/<!-- -->/g, "");

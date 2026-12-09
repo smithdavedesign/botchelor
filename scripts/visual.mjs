@@ -783,7 +783,7 @@ async function main() {
       // The show's own page (app/shows/[id]/page.tsx): its season on air, its cast and every season from the registry.
       { name: "show-page", path: "/shows/botchelor" },
       // A lead season's own page, the month before it starts (docs/season-page.md).
-      { name: "season-live", path: `/seasons/${nextSeasonSlug}`, ...leadSeason },
+      { name: "season-live", path: `/shows/botchelor/${nextSeasonSlug}`, ...leadSeason },
       { name: "house", path: "/house" },
       { name: "ship", path: "/ship/juniper/teo" },
       { name: "tool-chemistry", path: "/tools/oc-chemistry-test" },

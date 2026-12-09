@@ -303,7 +303,8 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
           </h2>
           {recoupling && recoupling.choices.length > 0 && <RecouplingCard board={recoupling} now={now} insider={insider} />}
           {/* A Botchelor season (lib/ceremony.ts): the house and Sunday's rose ceremony, where the Recoupling would sit. */}
-          {ceremony && <BotchelorCard board={ceremony} now={now} premiere={premiere} insider={insider} />}
+          {/* The vote below asks tonight's question, so the recap doesn't end on it. */}
+          {ceremony && <BotchelorCard board={situation?.headline ? { ...ceremony, previously: ceremony.previously?.filter((l) => !l.startsWith("Tonight:")) ?? null } : ceremony} now={now} premiere={premiere} insider={insider} />}
           {lead && <WeeklyReveal board={reveal} now={now} insider={insider} />}
           {/* Side by side on a phone, one swipe apart (app/ux/show.css), so the recent episodes aren't four screens down. */}
           <div className="watch-votes">

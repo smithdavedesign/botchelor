@@ -254,7 +254,7 @@ describe("heavy pages' round trips (2026-11-04 audit)", () => {
       null,
       async () => {
         seasonSlug ||= await comingLeadSeason();
-        return (await import("@/app/seasons/[slug]/page")).default({ params: Promise.resolve({ slug: seasonSlug }), searchParams: Promise.resolve({}) });
+        return (await import("@/app/shows/botchelor/[slug]/page")).default({ params: Promise.resolve({ slug: seasonSlug }), searchParams: Promise.resolve({}) });
       },
     ],
   ];

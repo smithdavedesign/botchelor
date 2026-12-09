@@ -121,7 +121,7 @@ describe("the counts on the way in", () => {
     const placed = renderToStaticMarkup(createElement(SeasonPoolPanel, { standing: { ...standing, points: 4, place: 1 }, revealed: null, now: Date.now() }));
     expect(placed).toContain("You: 4 points, 1st so far.");
     expect(placed).not.toContain("of 2");
-    const board: PoolBoard = { season_id: "2026-10", label: "October 2026", path: "/seasons/october-2026", frozen_at: new Date().toISOString(), top: [{ place: 1, name: "Sam", points: 9, calls_right: 3, mine: false, agent: false }], players: 2, me: null };
+    const board: PoolBoard = { season_id: "2026-10", label: "October 2026", path: "/shows/botchelor/october-2026", frozen_at: new Date().toISOString(), top: [{ place: 1, name: "Sam", points: 9, calls_right: 3, mine: false, agent: false }], players: 2, me: null };
     expect(renderToStaticMarkup(createElement(PoolBoardList, { board }))).not.toContain("2 players.");
     expect(renderToStaticMarkup(createElement(PoolBoardList, { board, insider: true }))).toContain("2 players. Names show only");
   });
@@ -251,9 +251,9 @@ const CALL_SITES = [
   "app/casting/page.tsx",
   "app/characters/(list)/page.tsx",
   "app/reunion/page.tsx",
-  "app/seasons/[slug]/FantasyLeague.tsx",
-  "app/seasons/[slug]/page.tsx",
   "app/shows/ShowIdeas.tsx",
+  "app/shows/botchelor/[slug]/FantasyLeague.tsx",
+  "app/shows/botchelor/[slug]/page.tsx",
   "app/shows/page.tsx",
   "app/watch/BotchelorCard.tsx",
   "app/watch/RecouplingCard.tsx",

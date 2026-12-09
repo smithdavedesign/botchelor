@@ -52,7 +52,7 @@ describe("the PG show's pages the gate had missed", () => {
 describe("the indexes", () => {
   it("/everything lists the public pages the footer and the show link to", () => {
     const page = source("app/everything/page.tsx");
-    for (const href of ["/safety", "/seasons", "/casting", "/calls", "/newsletter", "/llms.txt"]) expect(page, href).toContain(`href="${href}"`);
+    for (const href of ["/safety", "/shows/botchelor", "/casting", "/calls", "/newsletter", "/llms.txt"]) expect(page, href).toContain(`href="${href}"`);
   });
 
   it("the admin index links the Gallery's held posts, where creators are told to look", () => {
@@ -65,11 +65,11 @@ describe("the sitemap and switches", () => {
   afterEach(() => vi.unstubAllEnvs());
   const paths = () => staticSitemap("https://botchelor.com").map((e) => e.url.replace("https://botchelor.com", ""));
 
-  it("lists the show's own page with /shows, and drops both when SHOW_IDEAS=0", () => {
+  it("lists the show's own page with /shows, and drops only /shows when SHOW_IDEAS=0", () => {
     expect(paths()).toEqual(expect.arrayContaining(["/shows", "/shows/botchelor", "/step-in"]));
     vi.stubEnv("SHOW_IDEAS", "0");
     expect(paths()).not.toContain("/shows");
-    expect(paths()).not.toContain("/shows/botchelor");
+    expect(paths()).toContain("/shows/botchelor");
   });
 
   it("drops /step-in when STEP_IN_OPEN=0", () => {

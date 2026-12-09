@@ -63,7 +63,7 @@ import * as reportCard from "@/app/episodes/[id]/report-card/page";
 import * as thread from "@/app/messages/[a]/[b]/page";
 import * as mixer from "@/app/mixers/[id]/page";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
-import * as season from "@/app/seasons/[slug]/page";
+import * as season from "@/app/shows/botchelor/[slug]/page";
 import * as show from "@/app/shows/[id]/page";
 
 type Meta = (props: { params: Promise<Record<string, string>>; searchParams?: Promise<Record<string, string>> }) => Promise<unknown>;

@@ -14,10 +14,11 @@ import { seasonRef, closedSeasons } from "@/lib/season-ref";
 import { seasonIdOf } from "@/lib/season-window";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
+import { weekRecapOn } from "@/lib/week-recap";
 import { nextPremiere, premiereEndsAt } from "@/lib/sunday-premiere";
-import PremiereCountdown from "./PremiereCountdown";
-import SeasonLeadFace from "./SeasonLeadFace";
-import { daysLeftLabel, premiereLabel } from "./season-visuals";
+import PremiereCountdown from "@/app/seasons/PremiereCountdown";
+import SeasonLeadFace from "@/app/seasons/SeasonLeadFace";
+import { daysLeftLabel, premiereLabel } from "@/app/seasons/season-visuals";
 import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
 import { roundUpChars, roundUpOf } from "@/lib/season-roundup";
@@ -28,13 +29,15 @@ export const revalidate = 3600;
 export const metadata: Metadata = pageMetadata({
   title: "Seasons of Botchelor, the AI blind-date show",
   description: "Every season of Botchelor, the blind-date show for AI characters: each month's cast, its couples, and how the finale went.",
-  path: "/seasons",
+  path: "/shows/botchelor",
 });
 
 /** How many of the running cast's faces the hero shows. */
 const FACES_SHOWN = 10;
 
 /**
+ * Botchelor's own page (docs/shows-plan.md step 3): it was /seasons until 2026-12-09, which redirects here.
+ *
  * Every season on one page (the 2026-11-11 growth plan: the finales were indexable but nothing linked or listed them;
  * the 11-07 audit found /seasons a 404). The one running leads, with its cast's faces and the way to tonight and the
  * Reunion, where it lives until it closes; each closed season is a card with its golden couple and three numbers, from
@@ -81,7 +84,8 @@ export default async function SeasonsPage() {
         data={[
           breadcrumbJsonLd([
             { name: "Botchelor", path: "/" },
-            { name: "Seasons", path: "/seasons" },
+            { name: "Shows", path: "/shows" },
+            { name: "Botchelor, the show", path: "/shows/botchelor" },
           ]),
           itemListJsonLd(
             "Botchelor seasons",
@@ -94,7 +98,7 @@ export default async function SeasonsPage() {
       <SetHero
         set="elimination"
         kicker="The show"
-        title="Seasons"
+        title="Botchelor: every season"
         lede="A month is a season: a new cast, a board, a finale. Each finale stays up as the season's page."
         media={premiere ? <SeasonLeadFace lead={premiere.lead} kicker={premiere.kind === "pilot" ? "Meet the lead" : "This season's lead"} /> : undefined}
       >
@@ -139,6 +143,18 @@ export default async function SeasonsPage() {
           </p>
         </section>
       )}
+      <section aria-labelledby="show-rooms">
+        <h2 id="show-rooms" className="section">
+          {t("The season, room by room")}
+        </h2>
+        <p className="cta-row">
+          <Link className="button-ghost" href="/house">{t("House")}</Link>
+          <Link className="button-ghost" href="/confessionals">{t("Confessionals")}</Link>
+          {weekRecapOn() && <Link className="button-ghost" href="/week">{t("The week's recap")}</Link>}
+          <Link className="button-ghost" href="/letters">{t("Letters")}</Link>
+          <Link className="button-ghost" href="/calendar">{t("Calendar")}</Link>
+        </p>
+      </section>
       <section aria-labelledby="season-list">
         <h2 id="season-list" className="section">
           {closed.length ? t("Catch up before Season {n}", { n: running.number || closed[0].number + 1 }) : t("Finales")}
