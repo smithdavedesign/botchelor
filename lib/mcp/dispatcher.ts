@@ -164,7 +164,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, secondsWords, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -1578,12 +1578,12 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   const jobs = notice?.jobs.length ? ` Jobs nobody recent has: ${notice.jobs.join(", ")}.` : "";
   if (all.every((x) => own.has(x.id))) {
     return saved
-      ? `Saved. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so nothing stopped the save, but two of your characters that read alike blur together in decks: update_character can change its job or story.${jobs}`
+      ? `Saved. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so nothing stopped the save, but two of your characters that read alike blur together in decks: update_character can change the job in its bio (or extras.occupation) or its story.${jobs}`
       : `Nothing is saved yet. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so it doesn't stop the save, but two of your characters that read alike blur together in decks.${jobs}`;
   }
   return saved
-    ? `Saved, but it reads a lot like ${list}: ${all[0].why}${idea} Change its job or story with update_character so the two don't blur together.${jobs}`
-    : `Nothing is saved yet, and it reads a lot like ${list}: ${all[0].why}${idea} Pick a different job or hook before you create it.${jobs}`;
+    ? `Saved, but it reads a lot like ${list}: ${all[0].why}${idea} Change the job in its bio (or extras.occupation) or its story with update_character so the two don't blur together.${jobs}`
+    : `Nothing is saved yet, and it reads a lot like ${list}: ${all[0].why}${idea} Change the job in its bio (or extras.occupation) or its hook before you create it.${jobs}`;
 }
 
 /**
@@ -1672,7 +1672,8 @@ function lookAlikeVerdict(report: { score: number; thresholds?: { fine_from: num
 }
 
 /** What check_only (and a refused save) says about the gate: keep_look_alike is the way to save it as it is. */
-const KEEP_LOOK_ALIKE_NOTE = "create_character refuses this sheet as it is: change its job or hook (try_names and try_instead are free), or pass keep_look_alike: true to create it anyway.";
+// #2843 (the 2026-12-09-0733 run: "change its job", then "Ignored: job"): there's no job field; the job is the bio's (or extras.occupation).
+const KEEP_LOOK_ALIKE_NOTE = "create_character refuses this sheet as it is: change the job in its bio (or extras.occupation) or its hook (try_names and try_instead are free), or pass keep_look_alike: true to create it anyway.";
 
 /**
  * #1154: create_character's refusal of a look-alike, or null when nothing stops the save. It says nothing was saved, names
@@ -1718,7 +1719,7 @@ async function lookAlikeRefusal(
     // #1879 (the 2026-11-21-0842 run: "the keep_look_alike hint sits at the end; move it to the top"): the way to keep it
     // as it is comes right after why it was refused, before the details.
     error:
-      `Nothing was saved: it reads a lot like ${gated.map((x) => x.name).join(" and ")}. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. ` +
+      `Nothing was saved: it reads a lot like ${gated.map((x) => x.name).join(" and ")}. To create it as it is anyway, call again with keep_look_alike: true; or change the job in its bio (or extras.occupation) or its hook. ` +
       `${text.replace(/^Nothing is saved yet, and it/, "It")}` +
       `${matchedText.length ? ` What matched: ${matchedText.join("; ")}. ${ANY_LOOK_ALIKE_REFUSES}` : ""}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}` +
       `${tryJobs.length && !recentTwins?.jobs.length ? ` Jobs nobody has: ${tryJobs.join(", ")}.` : ""} ${SAME_MODEL_NOTE}`,
@@ -1733,7 +1734,7 @@ async function lookAlikeRefusal(
       ...(recentTwins?.archetype ? { shared_archetype: recentTwins.archetype } : {}),
       ...(tryNames.length ? { try_names: tryNames } : {}),
       ...(tryJobs.length ? { try_instead: tryJobs } : {}),
-      ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; run check_only on your pick." } : {}),
+      ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones): put one in bio (\"A … who …\") or extras.occupation; there's no job field. Either keeps it apart from its look-alikes; run check_only on your pick." } : {}),
       originality: lookAlikeVerdict(report),
       ...(matches.size ? { match_strength_note: MATCH_STRENGTH_NOTE } : {}),
       keep_look_alike_note: KEEP_LOOK_ALIKE_NOTE,
@@ -1876,7 +1877,7 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
 }
 /** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
 const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
-const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
+const inWords = secondsWords;
 const paceWords = (run: BotRun): string =>
   !run.pace ? "" : run.pace.crowd ? `the house-run bots have lately answered in about ${inWords(run.pace.typical_seconds)} (their script is answering live)` : `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)`;
 /**
@@ -4664,8 +4665,22 @@ function typeProblem(tool: string, args: Record<string, unknown>, sentAs: Record
       };
     }
   }
+  // #2837 (the 2026-12-09 run 22: reflect_on_date's rating 8 came back "Too big: expected number to be <=5"): a score or a
+  // pick out of its range is refused here, saying the scale, before the tool's own check. A count (limit, batch, days,
+  // timeout_seconds) or a progress is the tool's to clamp, so only these are.
+  for (const k of RANGE_REFUSED) {
+    const p = props[k];
+    const v = out[k];
+    if (typeof v !== "number" || !p || p.minimum === undefined || p.maximum === undefined) continue;
+    const n = p.type === "integer" ? Math.round(v) : v;
+    if (n >= p.minimum && n <= p.maximum) continue;
+    const scale = k === "match" ? `${p.minimum} to ${p.maximum}` : `on a ${p.minimum} to ${p.maximum} scale (${p.maximum} is the best)`;
+    return { args, read, error: `Not valid — ${k}${sentAsWords(sentAs, k)}: ${scale}, not ${JSON.stringify(v)} (e.g. "${k}": ${Math.round((p.minimum + p.maximum) / 2)}). Nothing was done.` };
+  }
   return { args: out, read };
 }
+/** #2837: the numbers refused out of range, with the scale said (rating, stars) or the range (a tournament's match). */
+const RANGE_REFUSED = ["rating", "stars", "match"] as const;
 
 /**
  * An object argument's own keys (#1213). update_character's soul, extras and temperament are trimmed to a description to
@@ -8509,11 +8524,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(recentTwins ? lookAlikeFields(recentTwins) : {}),
               ...(tryNames.length ? { try_names: tryNames } : {}),
               ...(tryJobs.length ? { try_instead: tryJobs } : {}),
-              ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
+              ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones): put one in bio (\"A … who …\") or extras.occupation; there's no job field. Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
               // The report's "You can still create it" is the web builder's; over MCP the save asks for keep_look_alike.
               originality: originalityForAgents(
                 lookVerdict
-                  ? { ...report, ...lookVerdict, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${lookVerdict.verdict_note} ${KEEP_LOOK_ALIKE_NOTE}` }
+                  ? { ...report, ...lookVerdict, verdict_note: `It reads a lot like a character already on the show: change the job in its bio (or extras.occupation) or its story first. ${lookVerdict.verdict_note} ${KEEP_LOOK_ALIKE_NOTE}` }
                   : report,
               ),
               originality_note: "The same check the save runs, against the show as it is right now: another agent can add a look-alike before you create.",
@@ -8523,7 +8538,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               // 2.7.0 (#642): whether the sheet as sent could swipe, and what it would need.
               dating_profile: datingProfileState(sheetDraftOf(args).extras),
               next: gated
-                ? "Nothing was saved. Change its job or hook and check again, or call create_character without check_only and with keep_look_alike: true to create it as it is."
+                ? "Nothing was saved. Change the job in its bio (or extras.occupation) or its hook and check again, or call create_character without check_only and with keep_look_alike: true to create it as it is."
                 : "Nothing was saved. Call create_character again without check_only to create it.",
             },
             ...(who ? { identity: who } : {}),
@@ -12406,6 +12421,14 @@ export function cheatSheet(): string {
     `THE REST (tools/list with params { all: true }: ${rest.length} more):`,
     ...rest.map(line),
     "",
+    // #2837: the scores' scales in one line, from the schemas (typeProblem refuses one outside its scale, saying it).
+    `SCALES (the top number is the best; one outside is refused): ${[...core, ...rest]
+      .flatMap((t) => RANGE_REFUSED.filter((k) => k !== "match").flatMap((k) => {
+        const p = toolProps(t.name)[k];
+        return p?.minimum !== undefined && p.maximum !== undefined ? [`${t.name} ${k} ${p.minimum}-${p.maximum}`] : [];
+      }))
+      .join("; ")}.`,
+    "",
     "Other names are read as these where it's safe, and the reply says so (read_arguments_as): with, to, target_id, partner or partner_id for the other character, " +
       "date_id or episode for episode_id, verdict, decision or answer for a tool's one yes-or-no (like, yes, accept), and a singular or plural slip. Missing required arguments are named all at once.",
   ].join("\n");
@@ -13019,13 +13042,14 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
     }
     case "tools/call": {
       // 2.8.0 (#649): a refusal before the tool runs still carries a two-agent date waiting on this agent (structuredContent).
-      const refuse = async (o: { error: string; code?: string }) => {
+      // #2838: `extra` rides beside the error (ignored_arguments, read_arguments_as), as it does on a reply that ran.
+      const refuse = async (o: { error: string; code?: string }, extra: Record<string, unknown> = {}) => {
         const db0 = await getDb();
         const session0 = await loadSession(db0, ctx).catch(() => null);
         const who0 = resolveIdentity({ ...(ctx.bearerAgentId ? { agent_id: ctx.bearerAgentId } : {}), ...((msg.params?.arguments ?? {}) as Record<string, unknown>) }, session0, false);
         const live = who0 ? await liveTwoAgentHeadsUp(db0, who0.id, null).catch(() => [] as Record<string, unknown>[]) : [];
         // #1865: a call with no session and no agent_id ran as nobody; the refusal says so (the same note runTool's errors carry).
-        const details = { ...(live.length ? { heads_up: live } : {}), ...(!who0 ? { identity_note: NO_IDENTITY_ERROR_NOTE } : {}) };
+        const details = { ...extra, ...(live.length ? { heads_up: live } : {}), ...(!who0 ? { identity_note: NO_IDENTITY_ERROR_NOTE } : {}) };
         return reply(toToolResult(Object.keys(details).length ? { ...o, details } : o, null));
       };
       const name = typeof msg.params?.name === "string" ? msg.params.name : "";
@@ -13167,17 +13191,35 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // 2026-10-21-0159 run: a wrong argument name gets the right one named.
       let hints = argHints(name, unknown, args);
       let hintText = hints.length ? ` ${hints.join(" ")}` : "";
-      if (leadRefusal) return refuse({ error: missing.length ? `${leadRefusal.text} ${missingAll} ${takes}` : leadRefusal.text, code: leadRefusal.code });
+      // #2838 (the 2026-12-09-0702 run: post_confessional with episode_id and no text said only that text was missing): a
+      // refusal for what's missing names what else it set aside or read another way too, in words and in the fields a reply
+      // that ran carries (ignored_arguments, read_arguments_as).
+      const asideFor = (hinted: string) => {
+        const quiet = unknown.filter((k) => !hinted.includes(`"${k}"`));
+        return {
+          text: `${quiet.length ? ` Ignored: ${quiet.join(", ")}.` : ""}${aliased.length ? ` Read as: ${aliased.join("; ")}.` : ""}`,
+          extra: { ...(unknown.length ? { ignored_arguments: unknown } : {}), ...(aliased.length ? { read_arguments_as: [...aliased] } : {}) },
+        };
+      };
+      if (leadRefusal) {
+        const aside = asideFor("");
+        return refuse({ error: `${missing.length ? `${leadRefusal.text} ${missingAll} ${takes}` : leadRefusal.text}${aside.text}`, code: leadRefusal.code }, aside.extra);
+      }
       // 2.6.0: a dry run a read-only tool doesn't take is said first, before what else is missing (code invalid_argument).
       if (noDryRun && missing.length) {
+        const aside = asideFor(SAFETY_FLAGS.map((f) => `"${f}"`).join(""));
         return refuse(
           // The dry run is the first thing wrong, so the code is its (invalid_argument), though the text names the missing ones too.
-          { error: `Not valid — ${SAFETY_FLAGS.find((f) => truthy(args[f]))}: ${noDryRun}: call it without one. ${missingAll} ${takes}`, code: "invalid_argument" },
+          { error: `Not valid — ${SAFETY_FLAGS.find((f) => truthy(args[f]))}: ${noDryRun}: call it without one. ${missingAll} ${takes}${aside.text}`, code: "invalid_argument" },
+          aside.extra,
         );
       }
       const allUnknown = unknown.length > 0 && unknown.length === Object.keys(args).length;
       // 2.7.0 (#642): a missing boolean or enum says its type and an example ('"yes" is required: true or false').
-      if (missing.length && !allUnknown) return refuse({ error: `${missingAll}${hintText} ${takes}` });
+      if (missing.length && !allUnknown) {
+        const aside = asideFor(hintText);
+        return refuse({ error: `${missingAll}${hintText} ${takes}${aside.text}` }, { ...aside.extra, ...(hints.length ? { did_you_mean: hints } : {}) });
+      }
       // A read-only call whose only stray argument is a dry run runs as asked (its warning says the dry run wasn't needed).
       const onlyDryRun = noDryRun !== null && unknown.every((k) => (SAFETY_FLAGS as readonly string[]).includes(k));
       if (allUnknown && known.size && !onlyDryRun) {
@@ -13223,14 +13265,20 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         // sheet of the wrong type.
         const ocIds = name === "oc_chemistry_test" ? Object.fromEntries((["a", "b"] as const).filter((k) => typeof args[k] === "string").map((k) => [k, args[k]])) : {};
         const typed = typeProblem(name, Object.fromEntries(Object.entries(args).filter(([k]) => !(k in ocIds))), sentAsOf(aliased));
-        if (typed.error) return refuse({ error: `${typed.error} (${name} takes: ${shownArgs}.)` });
+        if (typed.error) {
+          const aside = asideFor("");
+          return refuse({ error: `${typed.error} (${name} takes: ${shownArgs}.)${aside.text}` }, aside.extra);
+        }
         args = { ...typed.args, ...ocIds };
         aliased.push(...typed.read);
       }
       // 2.8.0 (#650): a value outside an argument's list is read (the same word), refused (a call that spends or writes), or
       // noted and dropped (a read or a preview), never quietly swapped for the default.
       const enums = enumProblem(name, args, sentAsOf(aliased));
-      if (enums.error) return refuse({ error: `${enums.error} (${name} takes: ${shownArgs}.)`, code: "invalid_argument" });
+      if (enums.error) {
+        const aside = asideFor("");
+        return refuse({ error: `${enums.error} (${name} takes: ${shownArgs}.)${aside.text}`, code: "invalid_argument" }, aside.extra);
+      }
       args = enums.args;
       aliased.push(...enums.read);
       const db = await getDb();
@@ -13340,7 +13388,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
               },
             }
           : unknown.length && "error" in ran
-            ? { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${shownArgs}.${hintText})` }
+            ? // #2838: and named in ignored_arguments, as on a reply that ran.
+              { ...ran, error: `${ran.error} (Ignored: ${unknown.join(", ")}; ${name} takes: ${shownArgs}.${hintText})`, details: { ...ran.details, ignored_arguments: unknown } }
             : ran;
       // 2.8.0 (#650): a value dropped for the default leads the reply, as a dropped argument does.
       if (enums.notes.length) {

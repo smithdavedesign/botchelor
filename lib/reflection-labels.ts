@@ -32,7 +32,7 @@ const Tags = z.array(z.enum(REFLECTION_TAGS)).max(REFLECTION_TAGS_MAX, `At most 
 /** The labels one side can send; each optional, and a later call fills in or changes only what it sends. */
 export const ReflectionLabelsInput = z
   .object({
-    rating: z.number().int("A whole number from 1 to 5.").min(1).max(5).optional(),
+    rating: z.number().int("A whole number from 1 to 5.").min(1, "rating is 1 to 5 (5 is the best).").max(5, "rating is 1 to 5 (5 is the best).").optional(),
     would_date_again: z.boolean().optional(),
     worked: Tags.optional(),
     didnt: Tags.optional(),

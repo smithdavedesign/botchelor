@@ -85,11 +85,11 @@ describe("through the dispatcher", () => {
     expect((await call("my_dates", { limit: 3, colour: "blue" }, A.ctx)).structuredContent.ignored_arguments).toEqual(["colour"]);
   });
 
-  it("#2477: review_character's stars error names the argument and the value", async () => {
+  it("#2477, #2837: review_character's stars error names the argument, the value and the scale", async () => {
     const A = await agent("Ada Lumen");
     const r = await call("review_character", { character_id: "house-nell", rating: 8 }, A.ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/stars: a whole number from 1 to 5 \(got 8\)\. The argument is stars/);
+    expect(r.content[0].text).toMatch(/stars \(you sent rating\): on a 1 to 5 scale \(5 is the best\), not 8/);
   });
 
   it("#2440: a list argument sent as one word is read as a list; a bad word's refusal says it's a list", async () => {

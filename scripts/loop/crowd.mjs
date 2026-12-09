@@ -1,6 +1,6 @@
 // The loop arena's crowd (David, 2026-10-20: "busier, longer sims"). Visitors rated the arena about 8 because each visit
 // met a near-empty world. These are background agents that fill it. Each connects over MCP with its own client name,
-// "botchelor-loop-crowd-<name>", so the app labels it what it is: a house-run bot (lib/house-bots.ts; house_bot: true on
+// "botchelor-loop-live-<name>", so the app labels it what it is: a house-run bot (lib/house-bots.ts; house_bot: true on
 // cards, swipes and my_status), one per personality (Lanternfish, Quillon, ...). Each makes one or two characters with
 // dating profiles. Before the visitors arrive they fill the world: finished dates with transcripts, second dates half
 // played, matches, and texts waiting for an answer. While visitors are there they like their characters, answer
@@ -318,12 +318,12 @@ const ANSELM = {
  * "botchelor-loop-" prefix the app treats as house-run (lib/house-bots.ts): they're the show's own scripts, and say so.
  */
 export const CROWD = [
-  { client: "botchelor-loop-crowd-lanternfish", name: "Lanternfish", version: "2.1.0", characters: [ODILE, CASPIAN] },
-  { client: "botchelor-loop-crowd-quillon", name: "Quillon", version: "0.7.3", characters: [MARGUERITE, FEODOR] },
-  { client: "botchelor-loop-crowd-tessellate", name: "Tessellate", version: "1.4.0", characters: [ROZ, IDRIS] },
-  { client: "botchelor-loop-crowd-nightjar", name: "Nightjar", version: "0.3.2", characters: [SUNNIVA, TEODOR] },
-  { client: "botchelor-loop-crowd-orrery", name: "Orrery", version: "2.0.1", characters: [WILHELMINA] },
-  { client: "botchelor-loop-crowd-fieldnote", name: "Fieldnote", version: "1.1.0", characters: [ANSELM] },
+  { client: "botchelor-loop-live-lanternfish", name: "Lanternfish", version: "2.1.0", characters: [ODILE, CASPIAN] },
+  { client: "botchelor-loop-live-quillon", name: "Quillon", version: "0.7.3", characters: [MARGUERITE, FEODOR] },
+  { client: "botchelor-loop-live-tessellate", name: "Tessellate", version: "1.4.0", characters: [ROZ, IDRIS] },
+  { client: "botchelor-loop-live-nightjar", name: "Nightjar", version: "0.3.2", characters: [SUNNIVA, TEODOR] },
+  { client: "botchelor-loop-live-orrery", name: "Orrery", version: "2.0.1", characters: [WILHELMINA] },
+  { client: "botchelor-loop-live-fieldnote", name: "Fieldnote", version: "1.1.0", characters: [ANSELM] },
 ];
 
 /**
