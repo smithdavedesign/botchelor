@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { IDENTITY_VIEWS, type IdentityViewId } from "@/lib/studio/identity-views";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Pack = Partial<Record<IdentityViewId, { id: string; stale: boolean }>>;
 
@@ -29,6 +31,7 @@ export default function IdentityPackGrid({
   /** What the pack is for, in this Studio. */
   uses: string;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<IdentityViewId[]>([]);
   const missing = IDENTITY_VIEWS.filter((v) => !pack[v.id] || pack[v.id]!.stale).map((v) => v.id);
   const have = IDENTITY_VIEWS.length - missing.length;
@@ -38,9 +41,9 @@ export default function IdentityPackGrid({
     onDraw(views);
   };
   return (
-    <section className="studio-identity-pack" aria-label={`${name}'s identity pack`}>
+    <section className="studio-identity-pack" aria-label={t("{name}'s identity pack", { name })}>
       <p className="studio-identity-head">
-        <strong>Identity pack</strong> <span className="muted small">{have ? `${have} of ${IDENTITY_VIEWS.length} views` : "Not drawn yet"}</span>
+        <strong>{t("Identity pack")}</strong> <span className="muted small">{have ? t("{have} of {length} views", { have, length: IDENTITY_VIEWS.length }) : t("Not drawn yet")}</span>
       </p>
       <p className="muted small">{uses}</p>
       <ul className="studio-identity-grid">
@@ -49,7 +52,7 @@ export default function IdentityPackGrid({
           const on = picked.includes(v.id);
           return (
             <li key={v.id} className={`studio-identity-view${view?.stale ? " stale" : ""}${on ? " picked" : ""}`}>
-              <button type="button" className="studio-identity-pick" aria-pressed={on} disabled={busy} onClick={() => toggle(v.id)} title={on ? "Not this one" : "Pick it to redraw"}>
+              <button type="button" className="studio-identity-pick" aria-pressed={on} disabled={busy} onClick={() => toggle(v.id)} title={on ? t("Not this one") : t("Pick it to redraw")}>
                 {view ? (
                   // eslint-disable-next-line @next/next/no-img-element -- private, presigned media
                   <img src={src(view.id)} alt={`${name}, ${v.label.toLowerCase()}`} loading="lazy" />
@@ -62,7 +65,7 @@ export default function IdentityPackGrid({
                   {on ? "✓ " : ""}
                   {v.label}
                 </span>
-                {view?.stale && <span className="studio-identity-note small">earlier face</span>}
+                {view?.stale && <span className="studio-identity-note small">{t("earlier face")}</span>}
               </button>
             </li>
           );
@@ -71,20 +74,20 @@ export default function IdentityPackGrid({
       <div className="studio-identity-actions">
         {picked.length > 0 ? (
           <button type="button" className="primary small" disabled={busy} onClick={() => draw(picked)}>
-            Redraw {picked.length} · {price(picked.length)}
+            {fillNodes(t("Redraw {length} · {price}"), { length: picked.length, price: price(picked.length) })}
           </button>
         ) : missing.length === IDENTITY_VIEWS.length ? (
           <button type="button" className="primary small" disabled={busy} onClick={() => draw(missing)}>
-            Draw all {IDENTITY_VIEWS.length} · {price(IDENTITY_VIEWS.length)}
+            {fillNodes(t("Draw all {length} · {price}"), { length: IDENTITY_VIEWS.length, price: price(IDENTITY_VIEWS.length) })}
           </button>
         ) : missing.length > 0 ? (
           <button type="button" className="primary small" disabled={busy} onClick={() => draw(missing)}>
-            Draw the {missing.length === 1 ? "one" : missing.length} still to do · {price(missing.length)}
+            {fillNodes(t("Draw the {x} still to do · {price}"), { x: missing.length === 1 ? t("one") : missing.length, price: price(missing.length) })}
           </button>
         ) : (
-          <span className="muted small">All {IDENTITY_VIEWS.length} drawn. Tap a view to redraw it.</span>
+          <span className="muted small">{fillNodes(t("All {length} drawn. Tap a view to redraw it."), { length: IDENTITY_VIEWS.length })}</span>
         )}
-        {busy && <span className="muted small">Drawing… a minute or two.</span>}
+        {busy && <span className="muted small">{t("Drawing… a minute or two.")}</span>}
       </div>
     </section>
   );

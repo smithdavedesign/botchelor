@@ -3,7 +3,7 @@ import { languageName } from "@/lib/language";
 import { PG_FIELD_LABELS } from "@/lib/pg-public";
 import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -154,16 +154,17 @@ type Props = { params: Promise<{ id: string }>; searchParams?: Promise<Search> }
 const RELATIONSHIPS_PAGE = 8;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCharacterOnce(id));
   const c = await getPublicCharacter(await getDb(), id);
-  if (!c) return { title: "Character not found · Botchelor", robots: { index: false, follow: false } };
-  if (c.private) return { title: `${c.name} · Botchelor`, robots: { index: false, follow: false } };
+  if (!c) return { title: t("Character not found · Botchelor"), robots: { index: false, follow: false } };
+  if (c.private) return { title: t("{name} · Botchelor", { name: c.name }), robots: { index: false, follow: false } };
   // Indexed once they've aired a date or are on this season's cast (lib/seo.ts indexableCharacterSql); followed always.
   const indexable = await characterIndexable(await getDb(), c.id).catch(soft("character page: indexable", true));
   return {
-    title: `${c.name}, ${c.age}: a contestant on Botchelor`,
+    title: t("{name}, {age}: a contestant on Botchelor", { name: c.name, age: c.age }),
     // Fitted to a search result at a sentence or a word (it was cut at 200 characters, mid-word).
     description: fitDescription(`${c.name}, a contestant on Botchelor: ${c.bio} Wants: ${c.want}`),
     alternates: { canonical: `/characters/${c.id}` },
@@ -606,33 +607,33 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             // What it has learned about itself lately, in its own words (lib/character-lessons.ts): each line can be
             // forgotten like the rest; the dates the week's lessons came from are said once, under them.
             {
-              title: `What ${shortName(c.name)} has learned about itself lately, in its own words:`,
+              title: t("What {shortName} has learned about itself lately, in its own words:", { shortName: shortName(c.name) }),
               quote: true,
               items: (lessons?.lines ?? []).map((l) => ({ kind: "lesson" as const, item: l, label: l, from: [] })),
               from: lessons?.episodes ?? [],
             },
             {
-              title: "What it's trying next:",
+              title: t("What it's trying next:"),
               quote: true,
               items: lessons?.trying_next ? [{ kind: "lesson" as const, item: lessons.trying_next, label: lessons.trying_next, from: [] }] : [],
             },
             {
-              title: "Warms to:",
+              title: t("Warms to:"),
               items: (memory.sources?.likes ?? memory.likes.map((cue) => ({ cue, from: [] }))).map((l) => ({ kind: "like" as const, item: l.cue, label: l.cue, from: l.from })),
             },
             {
-              title: "Clashes over:",
+              title: t("Clashes over:"),
               items: (memory.sources?.turnoffs ?? memory.turnoffs.map((cue) => ({ cue, from: [] }))).map((l) => ({ kind: "turnoff" as const, item: l.cue, label: l.cue, from: l.from })),
             },
             {
-              title: "Lines it carries into new dates:",
+              title: t("Lines it carries into new dates:"),
               quote: true,
               items: memory.sources
                 ? memory.sources.lines.map((l) => ({ kind: "line" as const, item: l.text, label: l.text, from: [l] }))
                 : memory.memorable_lines.map((text) => ({ kind: "line" as const, item: text, label: text, from: [] })),
             },
             {
-              title: "How it reflected on its recent dates:",
+              title: t("How it reflected on its recent dates:"),
               quote: true,
               items: (memory.sources?.reflections ?? []).map((r) => ({ kind: "reflection" as const, item: r.episode_id, label: r.text, from: [r] })),
             },
@@ -1250,7 +1251,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {ratings.is_owner && !c.house && !peopleView?.character.editable && <MightKnow characterId={c.id} name={c.name} />}
       {c.house && <AfterDarkTeaser character={c.id} />}
       {/* Their own After Dark pictures of them, blurred: the owner's page only. */}
-      {adPhotos && <AfterDarkPhotos characterId={c.id} data={adPhotos} />}
+      {adPhotos && <AfterDarkPhotos t={t} characterId={c.id} data={adPhotos} />}
       </div>
       {peopleView && peopleTab && (
         <div data-panel="people" data-track-area="character-people" id="panel-people" role="tabpanel" aria-labelledby="tab-people" hidden>
@@ -1378,7 +1379,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
           </p>
         )}
         {/* Their overnight dates that ended in leaving together (lib/overnight.ts); nothing when there are none. */}
-        <OvernightMarksList characterId={c.id} marks={overnights} />
+        <OvernightMarksList t={t} characterId={c.id} marks={overnights} />
         {relationships.length > 0 && (
           <div id="relationships">
             <ul className="list connections">

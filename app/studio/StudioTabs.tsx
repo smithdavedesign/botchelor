@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { english, msg, type T } from "@/lib/i18n/translate";
 
 /**
  * The Studio door's two rooms (David, 2026-11-16: "one place for showcasing assets, reels, shorts ... and have the
@@ -9,18 +10,18 @@ import Link from "next/link";
 // "Showcase", the one word for what creators share (docs/glossary.md: the page, the publish button, After Dark's room);
 // "Gallery" is After Dark's door. The id stays "gallery".
 const TABS = [
-  { id: "gallery", href: "/showcase", label: "Showcase" },
-  { id: "studio", href: "/studio", label: "My studio" },
+  { id: "gallery", href: "/showcase", label: msg("Showcase") },
+  { id: "studio", href: "/studio", label: msg("My studio") },
 ] as const;
 
 export type StudioTab = (typeof TABS)[number]["id"];
 
-export default function StudioTabs({ current }: { current: StudioTab }) {
+export default function StudioTabs({ current, t = english }: { current: StudioTab; t?: T }) {
   return (
-    <nav className="segmented studio-tabs" aria-label="Studio">
-      {TABS.map((t) => (
-        <Link key={t.id} href={t.href} className="segmented-tab" aria-current={t.id === current ? "page" : undefined}>
-          {t.label}
+    <nav className="segmented studio-tabs" aria-label={t("Studio")}>
+      {TABS.map((tab) => (
+        <Link key={tab.id} href={tab.href} className="segmented-tab" aria-current={tab.id === current ? "page" : undefined}>
+          {t(tab.label)}
         </Link>
       ))}
     </nav>

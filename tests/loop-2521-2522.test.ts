@@ -50,7 +50,8 @@ describe("#2521: their_line on every form of an own-date step reply", () => {
     const keys = Object.keys(sent);
     expect(keys.slice(keys.indexOf("their_line"), keys.indexOf("transcript") + 1)).toEqual(["their_line", "waiting_note", "transcript"]);
 
-    const want = { who: "Ada Lumen", said: line.dialogue };
+    // #2827: with who played it.
+    const want = { who: "Ada Lumen", said: line.dialogue, played_by: "agent" };
     const full = (await call("get_own_date_step", { episode_id: ep, compact: false }, B.ctx)).structuredContent;
     const delta = (await call("get_own_date_step", { episode_id: ep, compact: "delta" }, B.ctx)).structuredContent;
     const plain = (await call("get_own_date_step", { episode_id: ep }, B.ctx)).structuredContent;
@@ -62,7 +63,7 @@ describe("#2521: their_line on every form of an own-date step reply", () => {
     await call("submit_own_date_step", { episode_id: ep, output: { ...line, dialogue: "A map of every bench that faces the sea." } }, B.ctx);
     const waited = (await call("wait_for_my_turn", { episode_id: ep, wait_seconds: 0 }, A.ctx)).structuredContent;
     const waitedMin = (await call("wait_for_my_turn", { episode_id: ep, wait_seconds: 0, compact: "min" }, A.ctx)).structuredContent;
-    expect(waited.their_line).toEqual({ who: "Bo Quill", said: "A map of every bench that faces the sea." });
+    expect(waited.their_line).toEqual({ who: "Bo Quill", said: "A map of every bench that faces the sea.", played_by: "agent" });
     expect(waitedMin.their_line).toEqual(waited.their_line);
   });
 });

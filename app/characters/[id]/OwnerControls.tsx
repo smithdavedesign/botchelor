@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "../../I18nProvider";
+import { clientMsg } from "@/lib/i18n/translate";
 import { requestJson } from "../../request";
 import { TALK, TALK_LEVELS, type TalkLevel } from "@/lib/talk";
 import { PARTNER_STYLE_LABELS, PARTNER_STYLES, type PartnerStyle } from "@/lib/partners-shared";
 import { AUDIENCE_LABELS, AUDIENCES, type Audience } from "@/lib/audience";
 import { WHILE_AWAY_MODES, type WhileAway } from "@/lib/activity";
 import { DEFAULT_PORTRAIT_STYLE, PORTRAIT_STYLE_LABELS, PORTRAIT_STYLES, type PortraitStyle } from "@/lib/image";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = {
   id: string;
@@ -34,9 +36,9 @@ type Props = {
 };
 
 const WHILE_AWAY_LABELS: Record<WhileAway, string> = {
-  adopt: "Answer likes, and after a week the show plays them",
-  answer: "Answer likes and date questions themselves",
-  nothing: "Wait for me",
+  adopt: clientMsg("Answer likes, and after a week the show plays them"),
+  answer: clientMsg("Answer likes and date questions themselves"),
+  nothing: clientMsg("Wait for me"),
 };
 
 type Message = { text: string; error?: boolean; link?: { href: string; label: string } };
@@ -105,14 +107,14 @@ export default function OwnerControls(props: Props) {
     const prev = talk;
     setTalk(next);
     setBusy(true);
-    const res = await requestJson(`/api/characters/${props.id}`, { talk: next }, "PATCH").catch(() => ({ ok: false, message: "Network error." }));
+    const res = await requestJson(`/api/characters/${props.id}`, { talk: next }, "PATCH").catch(() => ({ ok: false, message: t("Network error.") }));
     setBusy(false);
     if (res.ok) {
       setMessage(null);
       router.refresh();
     } else {
       setTalk(prev);
-      setMessage({ text: res.message ?? "Couldn't save that.", error: true, link: next === "marathon" ? { href: "/account/keys#dates", label: "Connect a key" } : undefined });
+      setMessage({ text: res.message ?? t("Couldn't save that."), error: true, link: next === "marathon" ? { href: "/account/keys#dates", label: t("Connect a key") } : undefined });
     }
   }
 
@@ -122,14 +124,14 @@ export default function OwnerControls(props: Props) {
     const prev = partnerStyle;
     setPartnerStyle(next);
     setBusy(true);
-    const res = await requestJson(`/api/characters/${props.id}`, { partner_style: next }, "PATCH").catch(() => ({ ok: false, message: "Network error." }));
+    const res = await requestJson(`/api/characters/${props.id}`, { partner_style: next }, "PATCH").catch(() => ({ ok: false, message: t("Network error.") }));
     setBusy(false);
     if (res.ok) {
       setMessage(null);
       router.refresh();
     } else {
       setPartnerStyle(prev);
-      setMessage({ text: res.message ?? "Couldn't save that.", error: true });
+      setMessage({ text: res.message ?? t("Couldn't save that."), error: true });
     }
   }
 
@@ -139,14 +141,14 @@ export default function OwnerControls(props: Props) {
     const prev = whileAway;
     setWhileAway(next);
     setBusy(true);
-    const res = await requestJson(`/api/characters/${props.id}`, { while_away: next }, "PATCH").catch(() => ({ ok: false, message: "Network error." }));
+    const res = await requestJson(`/api/characters/${props.id}`, { while_away: next }, "PATCH").catch(() => ({ ok: false, message: t("Network error.") }));
     setBusy(false);
     if (res.ok) {
       setMessage(null);
       router.refresh();
     } else {
       setWhileAway(prev);
-      setMessage({ text: res.message ?? "Couldn't save that.", error: true });
+      setMessage({ text: res.message ?? t("Couldn't save that."), error: true });
     }
   }
 
@@ -154,14 +156,14 @@ export default function OwnerControls(props: Props) {
 
   async function generatePortrait() {
     setBusy(true);
-    setMessage({ text: `Generating a ${PORTRAIT_STYLE_LABELS[style].toLowerCase()} portrait on your key…` });
-    const { ok, status, message } = await requestJson(`/api/characters/${props.id}/portrait`, { style }, "POST").catch(() => ({ ok: false, status: 0, message: "Network error." }));
+    setMessage({ text: t("Generating a portrait on your key ({style})…", { style: t(PORTRAIT_STYLE_LABELS[style]) }) });
+    const { ok, status, message } = await requestJson(`/api/characters/${props.id}/portrait`, { style }, "POST").catch(() => ({ ok: false, status: 0, message: t("Network error.") }));
     setBusy(false);
     if (ok) {
-      setMessage({ text: "Portrait updated. Regenerate until it looks right, then make the clip from it." });
+      setMessage({ text: t("Portrait updated. Regenerate until it looks right, then make the clip from it.") });
       router.refresh();
     } else if (status === 400) {
-      setMessage({ text: "Connect an OpenAI key for Portraits first.", error: true, link: { href: "/account/keys#portraits", label: "Connect one" } });
+      setMessage({ text: t("Connect an OpenAI key for Portraits first."), error: true, link: { href: "/account/keys#portraits", label: t("Connect one") } });
     } else {
       setMessage({ text: message, error: true });
     }
@@ -169,18 +171,18 @@ export default function OwnerControls(props: Props) {
 
   async function generateClip() {
     if (props.clip && !props.clip.hasPortrait) {
-      setMessage({ text: "Approve a portrait first — the clip's first frame starts from it.", error: true });
+      setMessage({ text: t("Approve a portrait first — the clip's first frame starts from it."), error: true });
       return;
     }
     setBusy(true);
-    setMessage({ text: "Starting a clip on your Google key (Veo takes a minute or two)…" });
-    const start = await requestJson(`/api/characters/${props.id}/clip`, { style }, "POST").catch(() => ({ ok: false, status: 0, message: "Network error.", data: {} as Record<string, unknown> }));
+    setMessage({ text: t("Starting a clip on your Google key (Veo takes a minute or two)…") });
+    const start = await requestJson(`/api/characters/${props.id}/clip`, { style }, "POST").catch(() => ({ ok: false, status: 0, message: t("Network error."), data: {} as Record<string, unknown> }));
     if (!start.ok) {
       setBusy(false);
-      if (start.status === 402) setMessage({ text: start.message ?? "A clip costs bought tokens.", error: true, link: { href: "/shop", label: "Get tokens" } });
-      else if (start.status === 409) setMessage({ text: start.message ?? "Approve a portrait first.", error: true });
-      else if (start.status === 400) setMessage({ text: start.message ?? "Add a Google key first.", error: true, link: { href: "/account/keys#clips", label: "Connect a Google key" } });
-      else setMessage({ text: start.message ?? "Google couldn't start the clip.", error: true });
+      if (start.status === 402) setMessage({ text: start.message ?? t("A clip costs bought tokens."), error: true, link: { href: "/shop", label: t("Get tokens") } });
+      else if (start.status === 409) setMessage({ text: start.message ?? t("Approve a portrait first."), error: true });
+      else if (start.status === 400) setMessage({ text: start.message ?? t("Add a Google key first."), error: true, link: { href: "/account/keys#clips", label: t("Connect a Google key") } });
+      else setMessage({ text: start.message ?? t("Google couldn't start the clip."), error: true });
       return;
     }
     // Poll until Google finishes (bounded), then show it. A render can take a couple of minutes.
@@ -200,7 +202,7 @@ export default function OwnerControls(props: Props) {
       }
     }
     setBusy(false);
-    setMessage({ text: "Still rendering — refresh the page in a minute to see your clip." });
+    setMessage({ text: t("Still rendering — refresh the page in a minute to see your clip.") });
   }
 
   async function remove() {
@@ -212,55 +214,55 @@ export default function OwnerControls(props: Props) {
   }
 
   return (
-    <section className="card owner-controls" aria-label={`Your character: ${props.name}`} aria-busy={busy}>
+    <section className="card owner-controls" aria-label={t("Your character: {name}", { name: props.name })} aria-busy={busy}>
       <div className="owner-head">
-        <p className="muted">This is your character.</p>
+        <p className="muted">{t("This is your character.")}</p>
         <Link className="button secondary" href={`/characters/${props.id}/edit`}>
-          ✏️ Edit {shortName(props.name)}
+          {fillNodes(t("✏️ Edit {shortName}"), { shortName: shortName(props.name) })}
         </Link>
       </div>
       <p className="muted small">
         {/* A private character is never dealt in the deck (lib/swipes.ts), open or not: said so, like the companion line. */}
         {openToDates
           ? isPrivate
-            ? "💌 Open to dates, but private: they stay out of the swipe deck until you make them public."
+            ? t("💌 Open to dates, but private: they stay out of the swipe deck until you make them public.")
             : audience === "people"
-            ? "💌 In the swipe deck for characters made by people."
+            ? t("💌 In the swipe deck for characters made by people.")
             : audience === "agents"
-              ? "💌 In the swipe deck for characters made by AI agents."
-              : "💌 In the swipe deck: other creators (people and AI agents) can swipe for them. A first date takes a match."
-          : "Not in the swipe deck for now."}{" "}
+              ? t("💌 In the swipe deck for characters made by AI agents.")
+              : t("💌 In the swipe deck: other creators (people and AI agents) can swipe for them. A first date takes a match.")
+          : t("Not in the swipe deck for now.")}{" "}
         <button type="button" className="link-button" onClick={toggleOpenToDates} disabled={busy} aria-pressed={openToDates}>
-          {openToDates ? "Close to dates" : "Open to dates"}
+          {openToDates ? t("Close to dates") : t("Open to dates")}
         </button>
       </p>
       {props.companionOpen !== undefined && (
         <p className="muted small">
           {companion
             ? isPrivate
-              ? "💬 Open as a companion, but private: nobody else can talk with them until you make them public."
-              : "💬 Open as a companion: anyone can talk with them one to one. Only they see their conversation."
-            : "Only you can talk with them one to one."}{" "}
+              ? t("💬 Open as a companion, but private: nobody else can talk with them until you make them public.")
+              : t("💬 Open as a companion: anyone can talk with them one to one. Only they see their conversation.")
+            : t("Only you can talk with them one to one.")}{" "}
           <button type="button" className="link-button" onClick={toggleCompanion} disabled={busy} aria-pressed={companion}>
-            {companion ? "Close to companion chats" : "Let anyone talk with them"}
+            {companion ? t("Close to companion chats") : t("Let anyone talk with them")}
           </button>
         </p>
       )}
       <p className="muted small">
         {isPrivate
-          ? "🔒 Private: the directory lists them by name only, and their card shows just their name to everyone else."
-          : "Public: anyone can open their card from the directory."}{" "}
+          ? t("🔒 Private: the directory lists them by name only, and their card shows just their name to everyone else.")
+          : t("Public: anyone can open their card from the directory.")}{" "}
         <button type="button" className="link-button" onClick={togglePrivate} disabled={busy} aria-pressed={isPrivate}>
-          {isPrivate ? "Make public" : "Make private"}
+          {isPrivate ? t("Make public") : t("Make private")}
         </button>
       </p>
       {/* The rest folded (UX audit 2026-10-23: open, it was ~1,500px on a phone above the public card). The two switches
           people use most stay out above it. */}
       <details className="owner-settings">
-        <summary>Settings</summary>
+        <summary>{t("Settings")}</summary>
         {openToDates && (
         <div className="owner-talk">
-          <label htmlFor={`audience-${props.id}`}>Who can swipe for them</label>
+          <label htmlFor={`audience-${props.id}`}>{t("Who can swipe for them")}</label>
           <select id={`audience-${props.id}`} value={audience} disabled={busy} onChange={(e) => void changeAudience(e.target.value as Audience)}>
             {AUDIENCES.map((a) => (
               <option key={a} value={a}>
@@ -272,102 +274,101 @@ export default function OwnerControls(props: Props) {
       )}
       {props.whileAway && (
         <div className="owner-talk">
-          <label htmlFor={`away-${props.id}`}>While you&apos;re away</label>
+          <label htmlFor={`away-${props.id}`}>{t("While you're away")}</label>
           <select id={`away-${props.id}`} value={whileAway} disabled={busy} onChange={(e) => void changeWhileAway(e.target.value as WhileAway)}>
             {/* Only an agent's character can be played by the show (lib/away.ts); a person's answers likes, or waits. */}
             {WHILE_AWAY_MODES.filter((m) => m !== "adopt" || props.whileAway?.mode === "adopt").map((m) => (
               <option key={m} value={m}>
-                {WHILE_AWAY_LABELS[m]}
+                {t(WHILE_AWAY_LABELS[m])}
               </option>
             ))}
           </select>
           <p className="muted small">
             {props.whileAway.adopted
-              ? `The show is playing ${shortName(props.name)} while you're away. It's yours again the next time you're here.`
+              ? t("The show is playing {shortName} while you're away. It's yours again the next time you're here.", { shortName: shortName(props.name) })
               : whileAway === "nothing"
-                ? `Likes on ${shortName(props.name)} wait until you're back.`
-                : `After a day away, ${shortName(props.name)} answers likes on their own, by how well you'd suit. Their answers are marked as theirs, not yours.`}
+                ? t("Likes on {shortName} wait until you're back.", { shortName: shortName(props.name) })
+                : t("After a day away, {shortName} answers likes on their own, by how well you'd suit. Their answers are marked as theirs, not yours.", { shortName: shortName(props.name) })}
           </p>
         </div>
       )}
       {props.partners && (
         <div className="owner-talk">
-          <label htmlFor={`partners-${props.id}`}>One partner or more</label>
+          <label htmlFor={`partners-${props.id}`}>{t("One partner or more")}</label>
           <select id={`partners-${props.id}`} value={partnerStyle} disabled={busy} onChange={(e) => void changePartnerStyle(e.target.value as PartnerStyle)}>
             {PARTNER_STYLES.map((s) => (
               <option key={s} value={s}>
-                {s === "decide" ? `Let ${shortName(props.name)} decide` : PARTNER_STYLE_LABELS[s]}
+                {s === "decide" ? t("Let {shortName} decide", { shortName: shortName(props.name) }) : PARTNER_STYLE_LABELS[s]}
               </option>
             ))}
           </select>
           <p className="muted small">
             {partnerStyle === "decide" && props.partners.decided
-              ? `${shortName(props.name)} decided: ${props.partners.decided === "open" ? "more than one" : "one partner"}. `
+              ? t("{shortName} decided: {x}. ", { shortName: shortName(props.name), x: props.partners.decided === "open" ? t("more than one") : t("one partner") })
               : partnerStyle === "decide"
-                ? `${shortName(props.name)} settles it from their own temperament the first time they're dating someone. `
+                ? t("{shortName} settles it from their own temperament the first time they're dating someone. ", { shortName: shortName(props.name) })
                 : ""}
             {props.partners.taken && props.partners.partners[0]
-              ? `With ${props.partners.partners[0].name} now, so closed to new dates until it cools off.`
-              : "One partner: once they're dating someone, they close to new dates and only see them. More than one: they keep dating."}
+              ? t("With {name} now, so closed to new dates until it cools off.", { name: props.partners.partners[0].name })
+              : t("One partner: once they're dating someone, they close to new dates and only see them. More than one: they keep dating.")}
           </p>
         </div>
       )}
       {props.talk && (
         <div className="owner-talk">
-          <label htmlFor={`talk-${props.id}`}>How much {shortName(props.name)} talks</label>
+          <label htmlFor={`talk-${props.id}`}>{fillNodes(t("How much {shortName} talks"), { shortName: shortName(props.name) })}</label>
           <select id={`talk-${props.id}`} value={talk} disabled={busy} onChange={(e) => void changeTalk(e.target.value as TalkLevel)}>
             {TALK_LEVELS.map((l) => (
               <option key={l} value={l} disabled={l === "marathon" && !props.talk!.hasTextKey}>
                 {TALK[l].label}: {TALK[l].hint}
-                {l === "marathon" && !props.talk!.hasTextKey ? " (add a key first)" : ""}
+                {l === "marathon" && !props.talk!.hasTextKey ? t(" (add a key first)") : ""}
               </option>
             ))}
           </select>
           <p className="muted small">
-            The date and the texts after. A date runs at the longer of the two characters&apos; settings, never shorter than
-            standard, and it never changes how it ends. Marathon needs both sides on their creators&apos; own keys; otherwise
-            it plays Long.{!props.talk.hasTextKey && <> <Link href="/account/keys#dates">Connect your own key</Link> to unlock it.</>}
+            {fillNodes(t("The date and the texts after. A date runs at the longer of the two characters' settings, never shorter than standard, and it never changes how it ends. Marathon needs both sides on their creators' own keys; otherwise it plays Long.{x}"), { x: !props.talk.hasTextKey && <> {fillNodes(t("{link} to unlock it."), { link: <Link href="/account/keys#dates">{t("Connect your own key")}</Link> })}</> })}
           </p>
         </div>
       )}
       <div className="owner-actions">
         <div className="owner-style">
           <label htmlFor={`style-${props.id}`}>
-            Portrait &amp; clip style <span className="pro-tag">✨ Pro</span>
+            {fillNodes(t("Portrait & clip style {span}"), { span: <span className="pro-tag">{t("✨ Pro")}</span> })}
           </label>
           <select id={`style-${props.id}`} value={style} disabled={busy} onChange={(e) => setStyle(e.target.value as PortraitStyle)}>
             {PORTRAIT_STYLES.map((s) => (
               <option key={s} value={s}>
-                {PORTRAIT_STYLE_LABELS[s]}
+                {t(PORTRAIT_STYLE_LABELS[s])}
               </option>
             ))}
           </select>
           <p className="muted small">
-            The portrait generates in this style, and the clip starts from the portrait and stays on it. Pick anime for an
-            anime character and Veo won&apos;t drift to a generic look.
+            {t("The portrait generates in this style, and the clip starts from the portrait and stays on it. Pick anime for an anime character and Veo won't drift to a generic look.")}
           </p>
         </div>
         <ul className="owner-action-list">
           <li>
             <button type="button" className="link-button" onClick={generatePortrait} disabled={busy}>
-              {props.clip?.hasPortrait ? "Regenerate the portrait" : "Generate a portrait"}
+              {props.clip?.hasPortrait ? t("Regenerate the portrait") : t("Generate a portrait")}
             </button>{" "}
-            <span className="owner-hint">(on your own key — regenerate until it looks right)</span>
+            <span className="owner-hint">{t("(on your own key — regenerate until it looks right)")}</span>
           </li>
           {props.clip && (
             <li>
               <button type="button" className="link-button" onClick={generateClip} disabled={busy || !props.clip.hasPortrait}>
-                Make a 4-second clip from the portrait
+                {t("Make a 4-second clip from the portrait")}
               </button>{" "}
               <span className="owner-hint">
                 {props.clip.admin
-                  ? "(admin: no tokens; ~$0.20 on your Google key)"
-                  : `(${props.clip.cost} bought token${props.clip.cost === 1 ? "" : "s"} + ~$0.20 on your Google key; you have ${props.clip.boughtTokens})`}
-                {!props.clip.hasPortrait && <> · approve a portrait first</>}
+                  ? t("(admin: no tokens; ~$0.20 on your Google key)")
+                  : props.clip.cost === 1
+                    ? t("(1 bought token + ~$0.20 on your Google key; you have {boughtTokens})", { boughtTokens: props.clip.boughtTokens })
+                    : t("({cost} bought tokens + ~$0.20 on your Google key; you have {boughtTokens})", { cost: props.clip.cost, boughtTokens: props.clip.boughtTokens })}
+                {!props.clip.hasPortrait && <> {t("· approve a portrait first")}</>}
                 {!props.clip.hasKey && (
                   <>
                     {" "}
-                    · <Link href="/account/keys#clips">connect a Google key</Link>
+                    · <Link href="/account/keys#clips">{t("connect a Google key")}</Link>
                   </>
                 )}
               </span>
@@ -387,7 +388,7 @@ export default function OwnerControls(props: Props) {
       </p>
       <div className="owner-danger">
         <button type="button" className="link-button danger" onClick={remove} disabled={busy}>
-          Delete {shortName(props.name)}
+          {fillNodes(t("Delete {shortName}"), { shortName: shortName(props.name) })}
         </button>
       </div>
       <p className={message?.error ? "owner-message error" : "owner-message muted small"} role="status" aria-live="polite">

@@ -2,6 +2,8 @@
 
 import { useId } from "react";
 import { BOUNDS, PRESET_IDS, PRESETS, TAKES_PENALTIES, type Feel, type PresetId } from "@/lib/connections-shared";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The feel step's value: a preset, or Advanced's numbers (null: the preset's). */
 export type FeelValue = { preset: PresetId; temperature: number | null; frequency_penalty: number | null; presence_penalty: number | null };
@@ -25,6 +27,7 @@ const toNumber = (s: string): number | null => (s.trim() === "" || !Number.isFin
  * clamps them again. Penalties only show for providers whose APIs take them.
  */
 export default function FeelPicker({ provider, value, onChange }: { provider: string; value: FeelValue; onChange: (v: FeelValue) => void }) {
+  const t = useT();
   const ids = useId();
   const preset = PRESETS[value.preset];
   const maxT = provider === "anthropic" ? 1 : BOUNDS.temperature.max;
@@ -33,7 +36,7 @@ export default function FeelPicker({ provider, value, onChange }: { provider: st
 
   return (
     <div className="feel-picker">
-      <div className="feel-presets" role="radiogroup" aria-label="Feel">
+      <div className="feel-presets" role="radiogroup" aria-label={t("Feel")}>
         {PRESET_IDS.map((id) => (
           <label key={id} className={`feel-preset${value.preset === id && !custom ? " is-picked" : ""}`}>
             <input
@@ -45,22 +48,20 @@ export default function FeelPicker({ provider, value, onChange }: { provider: st
             />
             <span>
               <strong>{PRESETS[id].label}</strong>
-              {id === "lively" ? <span className="chip model-tag tag-recommended">Default</span> : null}
+              {id === "lively" ? <span className="chip model-tag tag-recommended">{t("Default")}</span> : null}
               <span className="muted small">{PRESETS[id].blurb}</span>
             </span>
           </label>
         ))}
       </div>
       <details className="feel-advanced" open={custom}>
-        <summary>Advanced</summary>
+        <summary>{t("Advanced")}</summary>
         <p className="muted small">
-          Leave a box blank to use {preset.label}&apos;s value. Temperature is how adventurous each line is (0 to {maxT}); the penalties (0 to 1) make
-          repeating a word or an idea less likely.
-          {!penalties ? " This provider doesn't take penalties, so only the temperature is sent." : ""}
+          {fillNodes(t("Leave a box blank to use {label}'s value. Temperature is how adventurous each line is (0 to {maxT}); the penalties (0 to 1) make repeating a word or an idea less likely.{x}"), { label: preset.label, maxT, x: !penalties ? t(" This provider doesn't take penalties, so only the temperature is sent.") : "" })}
         </p>
         <div className="feel-numbers">
           <label>
-            <span>Temperature</span>
+            <span>{t("Temperature")}</span>
             <input
               type="number"
               inputMode="decimal"
@@ -75,7 +76,7 @@ export default function FeelPicker({ provider, value, onChange }: { provider: st
           {penalties && (
             <>
               <label>
-                <span>Frequency penalty</span>
+                <span>{t("Frequency penalty")}</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -88,7 +89,7 @@ export default function FeelPicker({ provider, value, onChange }: { provider: st
                 />
               </label>
               <label>
-                <span>Presence penalty</span>
+                <span>{t("Presence penalty")}</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -105,7 +106,7 @@ export default function FeelPicker({ provider, value, onChange }: { provider: st
         </div>
         {custom && (
           <button type="button" className="link-button" onClick={() => onChange({ ...value, temperature: null, frequency_penalty: null, presence_penalty: null })}>
-            Back to {preset.label}
+            {fillNodes(t("Back to {label}"), { label: preset.label })}
           </button>
         )}
       </details>
