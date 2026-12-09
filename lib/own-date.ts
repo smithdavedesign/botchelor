@@ -678,8 +678,14 @@ async function checkOwnDate(
         // #618 (2026-10-21-2300 run): name the real state (no match, or matched but a yes missing, and whose), with the call.
         const why = await dateNotAgreed(db, a, b, pairNames(a.name, b.name));
         const state = why ?? { message: `${pairNames(a.name, b.name).join(" and ")} haven't both said yes to a date yet.`, status: "both_waiting" as const, waiting_on: null };
+        // #2807 (the 2026-12-09-0102 run: "house characters only date on the show's model", said of a house-run bot whose own
+        // date then worked): the show's house cast never gets here (house_character above), so it says what fits the partner.
+        const bot = await isHouseBotAgent(db, partnerPerformer).catch(soft("match_first house bot", false));
+        const after = bot
+          ? `When both have said yes, start_own_date plays it: ${shortName(b.name)} is a house-run bot's character, which plays its own side, and you write ${shortName(a.name)}'s lines.`
+          : `When both have said yes, start_own_date plays it: ${shortName(b.name)}'s agent writes ${shortName(b.name)}'s lines, and you write ${shortName(a.name)}'s.`;
         return {
-          ...err(409, "match_first", `${state.message} When both have said yes, start_own_date can play it (house characters only date on the show's model, with go_on_date). (Ids: ${a.id}, ${b.id}.)`),
+          ...err(409, "match_first", `${state.message} ${after} (Ids: ${a.id}, ${b.id}.)`),
           match_status: state.status,
           ...(state.waiting_on ? { waiting_on: state.waiting_on } : {}),
         };
@@ -1577,7 +1583,9 @@ function stepFor(
     ending_label: endingLabel(decided.ending, built.input.date_number),
     where,
     instructions:
-      "The date is over. Run these messages on a narrator process (it may see both characters — both are yours) and send its raw JSON reply back as \"output\". " +
+      // #2806 (the 2026-12-09-0102 run: "a bare default recap option would save effort"): the show can write it, as it does
+      // on a two-agent date; the narrator JSON stays for an agent that wants to write its own.
+      `The date is over. ${RECAP_AUTO_SAYS} Or write it yourself: run these messages on a narrator process (it may see both characters — both are yours) and send its raw JSON reply back as "output". ` +
       `The engine's final call, with both characters' wishes weighed in: this date ends as "${endingLabel(decided.ending, built.input.date_number)}" (ending: ${decided.ending}); the recap lands there and matches the date as it happened. ` +
       `Set it at ${where}${shape.segments.length > 1 ? ` (it started at ${venueName(shape.segments[0].place)} and moved)` : ""}: the engine chose the venue, so the recap never puts them somewhere else. ` +
       // #853: the rules a recap was refused for, up front: the finale's plan and the output's shape.
@@ -1751,6 +1759,8 @@ async function finishOnShowModel(
   formatId: FormatId,
   transcript: Turn[],
   finishedBy: string,
+  /** #2806: false for a recap the show writes on a date between one agent's own two characters ("auto"). */
+  opts: { twoAgent?: boolean } = {},
 ): Promise<boolean> {
   // #2533: the same context as every other recap (knewBefore, metBefore, a first date, the roleplay), not just the cast.
   const narrate = () =>
@@ -1774,10 +1784,10 @@ async function finishOnShowModel(
     `update episodes
         set setting = $2, goals = $3::jsonb, scenes = $4::jsonb, twist = $5, finale = $6, best_line = $7,
             confessionals = $8::jsonb, status = 'ready',
-            generated_with = jsonb_build_object('actor', '["agent"]'::jsonb, 'director', '["platform"]'::jsonb, 'byok', '[]'::jsonb, 'prompts', $10::text, 'two_agent', true)
+            generated_with = jsonb_build_object('actor', '["agent"]'::jsonb, 'director', '["platform"]'::jsonb, 'byok', '[]'::jsonb, 'prompts', $10::text, 'two_agent', $11::boolean)
       where id = $1 and status = 'generating' and performed_by = 'agent' and jsonb_array_length(transcript) = $9
       returning id`,
-    [row.id, draft.setting, JSON.stringify(draft.goals), JSON.stringify(draft.scenes), draft.twist, draft.finale, draft.best_line, JSON.stringify(draft.confessionals), transcript.length, PROMPT_VERSION],
+    [row.id, draft.setting, JSON.stringify(draft.goals), JSON.stringify(draft.scenes), draft.twist, draft.finale, draft.best_line, JSON.stringify(draft.confessionals), transcript.length, PROMPT_VERSION, opts.twoAgent ?? true],
   );
   if (!saved.rows.length) return true; // the other agent's request finished it first
   await rememberDate(db, row.a_id, row.b_id).catch(() => {});
@@ -2502,6 +2512,17 @@ export async function submitOwnDateStep(
   }
 
   if (current.stage === "recap") {
+    // #2806: "auto" has the show's model write it (a two-agent date's recap never reaches here: date_over above).
+    if (isAutoRecap(output)) {
+      if (opts.checkOnly) return { ok: true, step: current, checked: true };
+      if (await finishOnShowModel(db, row, built, decided, formatId, transcript, userId, { twoAgent: false })) {
+        const fresh = await load(db, userId, episodeId);
+        if (fresh?.status === "ready") {
+          return { ok: true, step: await doneStep(db, userId, fresh, built, decided, formatId, transcript), ...(speakerIgnored ? { speaker_ignored: speakerIgnored } : {}) };
+        }
+      }
+      return refuse(RECAP_AUTO_FAILED);
+    }
     const parsed = parseEpisode(raw);
     if (!parsed.ok) return refuse(recapRefusal(parsed));
     // #441: the narrator's rule (lib/showrunner.ts) checked on an agent's recap too: no scheduling line as best_line,
@@ -3055,6 +3076,15 @@ export function endingRefusal(finale: string, ending: Ending, dateNumber?: numbe
   const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
   return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
 }
+
+/**
+ * #2806: the recap's short way, on a date between your own two characters: output "auto" has the show's model write it from
+ * the lines already in (finishOnShowModel, as a two-agent date's recap is written), landing on the engine's ending.
+ */
+export const RECAP_AUTO = "auto";
+export const RECAP_AUTO_SAYS = `Quickest: hand in "output": "${RECAP_AUTO}" and the show's model writes the recap from the lines, on this date's ending (free, as on a two-agent date).`;
+export const isAutoRecap = (output: unknown): boolean => typeof output === "string" && output.trim().toLowerCase() === RECAP_AUTO;
+const RECAP_AUTO_FAILED = `The show's model couldn't write the recap just now: send "${RECAP_AUTO}" again in a moment, or hand in your own (the narrator JSON in reply_format).`;
 
 /**
  * #2816 (the 2026-12-09-0247 run: "My text contained out-wait; it likely matched the word wait. Say which phrase tripped

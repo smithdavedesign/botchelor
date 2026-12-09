@@ -121,7 +121,7 @@ import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
-import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, plannedLines, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
+import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, plannedLines, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
@@ -5428,7 +5428,8 @@ export function stepTop(step: OwnDateStep): Record<string, unknown> {
     };
   }
   if (step.stage === "recap") {
-    return { ...base, your_move: true, whose_move: "the narrator (you)", summary: "Your move: the recap. Run step.messages as the narrator and hand the JSON to submit_own_date_step (no character_id: it's the narrator's)." };
+    // #2806: the short way first ("auto": the show writes it), then the narrator's JSON for an agent that writes its own.
+    return { ...base, your_move: true, whose_move: "the narrator (you)", summary: `Your move: the recap. Hand submit_own_date_step "output": "${RECAP_AUTO}" and the show writes it (free), or run step.messages as the narrator and hand in its JSON (no character_id: it's the narrator's).` };
   }
   if (step.stage === "waiting") {
     const who = step.waiting_for === "recap" ? "the show (writing the recap)" : step.waiting_for.name;
@@ -5673,7 +5674,12 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
     out.summary = out.summary.replace(/ or run step\.messages in (.+?)'s own process, and hand it to submit_own_date_step\./, " and hand it to submit_own_date_step (compact: true carries step.messages, to run $1 in its own process).");
   }
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
-  if (step?.stage === "recap") out.step = step;
+  // #2806 (the 2026-12-09-0102 run: "compact: min doesn't shorten the recap prompt"): the recap step without the narrator's
+  // prompt; "auto" needs none, and compact: true or false carries it for an agent that writes its own.
+  if (step?.stage === "recap") {
+    const { messages: _m, instructions: _i, ...lean } = step;
+    out.step = { ...lean, instructions: `${RECAP_AUTO_SAYS} Writing it yourself? compact: true carries the narrator's prompt (messages); reply_format is its shape.`, prompt_left_out: true };
+  }
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
   // #2568: what's waiting on you stays in the short reply, now that it's the default.
   // Its counts only: the legend (hint) is what compact: false is for.
@@ -5767,7 +5773,11 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
           ),
         ]
       : step.stage === "recap"
-        ? [nextCall("submit_own_date_step", { episode_id: id, output: "<the narrator's recap: a JSON object with exactly reply_format's keys, not a bare string>" }, "The recap: run step.messages as the narrator (no character_id).")]
+        ? [
+            // #2806: the show writes it; or the narrator's JSON, for an agent that writes its own.
+            nextCall("submit_own_date_step", { episode_id: id, output: RECAP_AUTO }, "The recap, written by the show's model from the lines (free)."),
+            nextCall("submit_own_date_step", { episode_id: id, output: "<the narrator's recap: a JSON object with exactly reply_format's keys, not a bare string>" }, "Or write it yourself: run step.messages as the narrator (no character_id)."),
+          ]
         : step.stage === "waiting"
           ? [nextCall("get_own_date_step", { episode_id: id, wait_seconds: WAIT_MAX_SECONDS }, "Their move: this waits for yours.")]
           : doneCalls(step, id);

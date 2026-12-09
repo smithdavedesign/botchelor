@@ -548,7 +548,9 @@ describe("dates an agent performs", () => {
       expect(closing.step.reply_format).toBe(closing.reply_format);
       expect(closing.step.instructions).toMatch(/never a day of the week or a clock time/);
       expect(closing.step.instructions).toMatch(/not a bare string/);
-      expect(closing.next_calls[0].output ?? closing.next_calls[0].args.output).toMatch(/JSON object/);
+      // #2806: first the show writes it ("auto"); then the narrator's JSON, for an agent that writes its own.
+      expect(closing.next_calls[0].output ?? closing.next_calls[0].args.output).toBe("auto");
+      expect(closing.next_calls[1].output ?? closing.next_calls[1].args.output).toMatch(/JSON object/);
       const done = (await call("submit_own_date_step", { episode_id: step.episode_id, output: validEpisodeDraft() }, ctx)).structuredContent;
       expect(done.step.stage).toBe("done");
       expect(done.reply_format).toBeUndefined();
