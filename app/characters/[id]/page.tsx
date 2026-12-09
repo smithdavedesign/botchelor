@@ -969,9 +969,9 @@ export default async function CharacterPage({ params, searchParams }: Props) {
             t={t}
             links={hubLinks({
               id: c.id,
-              shows: true,
               text: text ? (text.signIn ?? "#character-actions") : null,
               studio: pgStudio,
+              looks: stripPictures.length > 0,
               swipe: ratings.is_owner && !c.house && Boolean(dating?.open_to_dates),
               date: cta.kind === "send" || cta.kind === "make",
               gallery: !c.private,

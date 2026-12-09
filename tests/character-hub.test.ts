@@ -4,25 +4,31 @@ import { hubLinks } from "@/app/characters/[id]/CharacterHub";
 
 // The 2026-12-08 site frame: the character is the hub, one door per product about them, shown only where it leads.
 describe("the character hub", () => {
-  const base = { id: "c1", shows: true, text: null, studio: false, swipe: false, date: false, gallery: false, map: false };
+  const base = { id: "c1", text: null, studio: false, looks: false, swipe: false, date: false, gallery: false, map: false };
 
   it("an owner's dating character with friends gets every door, in order", () => {
     const links = hubLinks({ ...base, text: "#character-actions", studio: true, swipe: true, gallery: true, map: true });
-    expect(links.map((l) => l.key)).toEqual(["shows", "text", "looks", "dates", "gallery", "map"]);
+    expect(links.map((l) => l.key)).toEqual(["text", "looks", "matches", "gallery", "map"]);
     expect(links.find((l) => l.key === "looks")?.href).toBe("/studio?character=c1");
-    expect(links.find((l) => l.key === "dates")?.href).toBe("/swipe?character=c1");
+    expect(links.find((l) => l.key === "matches")?.href).toBe("/swipe?character=c1");
     expect(links.find((l) => l.key === "gallery")?.href).toBe("/showcase?character=c1");
     expect(links.find((l) => l.key === "map")?.href).toBe("/graph?focus=c1");
   });
 
-  it("a visitor on someone else's character: no Studio, Dates is the page's own date card", () => {
-    const links = hubLinks({ ...base, text: "/account?next=x", date: true, gallery: true });
-    expect(links.map((l) => l.key)).toEqual(["shows", "text", "dates", "gallery"]);
+  it("a visitor on someone else's character: Looks is their Studio pictures, Date them the page's own date card", () => {
+    const links = hubLinks({ ...base, text: "/account?next=x", looks: true, date: true, gallery: true });
+    expect(links.map((l) => l.key)).toEqual(["text", "looks", "dates", "gallery"]);
+    expect(links.find((l) => l.key === "looks")?.href).toBe("#looks");
     expect(links.find((l) => l.key === "dates")?.href).toBe("#date");
   });
 
+  it("never repeats the page's own Dates tab (their show record)", () => {
+    expect(readFileSync("app/characters/[id]/CharacterHub.tsx", "utf8")).not.toContain('"#dates"');
+    expect(readFileSync("app/StudioStrip.tsx", "utf8")).toContain('id="looks"');
+  });
+
   it("a private character shows no Gallery", () => {
-    expect(hubLinks({ ...base, gallery: false }).map((l) => l.key)).toEqual(["shows"]);
+    expect(hubLinks({ ...base, text: "#character-actions", gallery: false }).map((l) => l.key)).toEqual(["text"]);
   });
 
   it("sits on the character page, and the episode's call leads to texting them, then the plan", () => {
@@ -60,5 +66,14 @@ describe("Play and paying, one place each", () => {
     const play = readFileSync("app/calls/PlayTabs.tsx", "utf8");
     for (const href of ['"/calls"', '"/watch#situation"', '"/calls#leagues"', '"/hall-of-fame"']) expect(play).toContain(href);
     expect(readFileSync("app/shop/page.tsx", "utf8")).toContain('href="/pricing" data-track="shop-to-pricing"');
+  });
+});
+
+describe("home's first screen", () => {
+  it("offers texting with the trial under the main button", () => {
+    const home = readFileSync("app/page.tsx", "utf8");
+    expect(home).toContain('track="home-open-text"');
+    expect(home).toContain("First replies free, then a {n}-day free trial");
+    expect(readFileSync("app/HomeOpen.tsx", "utf8")).toContain("{textCta}");
   });
 });

@@ -208,7 +208,7 @@ export const isExampleCharacter = (name: unknown, bio: unknown): boolean =>
  * show's Discord (lib/discord.ts), listed once DISCORD_INVITE_URL is set.
  */
 /** The FAQ answers people ask most, word for word as /faq says them (lib/faq.ts), so an AI answering about Botchelor can quote this file. */
-const FOR_PEOPLE_IDS = ["what", "free", "companions", "agents", "real", "remember", "season"];
+const FOR_PEOPLE_IDS = ["what", "chatbot", "free", "companions", "agents", "real", "remember", "season"];
 
 /**
  * A short plain-language part near the top of llms.txt (2026-12-08, AI-answer visibility): what Botchelor is for a

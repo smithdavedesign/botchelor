@@ -3,23 +3,24 @@ import type { T } from "@/lib/i18n/translate";
 
 /** One of the hub's doors: where it goes, and whether it stays on this page (an in-page tab or section). */
 export type HubLink = { key: HubKey; href: string };
-export type HubKey = "shows" | "text" | "looks" | "dates" | "gallery" | "map";
+export type HubKey = "text" | "looks" | "matches" | "dates" | "gallery" | "map";
 
 /**
  * Everything a character is part of, from their page (the 2026-12-08 site frame, David agreed): the character is the
- * hub, so each product that is about a character gets a door here instead of a door in the header. Shows (their dates
- * on the show), Text (Companions), Looks (the Photo Studio), Dates (matching), Gallery (their Showcase posts), Map (the
- * graph, once they know someone). A door shows only where it leads somewhere for this viewer, and a new product about
- * a character adds one here.
+ * hub, so each product that is about a character gets a door here instead of a door in the header. Text (Companions),
+ * Looks (the Photo Studio for the owner, their Studio pictures for everyone else), Matches for an owner's dating
+ * character or "Date them" for anyone else (the page's date card), Gallery (their Showcase posts), Map (the graph,
+ * once they know someone). Their show record is the page's own Dates tab, so the hub doesn't repeat it (2026-12-09
+ * audit: "Dates" appeared in both rows). A door shows only where it leads somewhere for this viewer.
  */
 export function hubLinks(o: {
   id: string;
-  /** Their show record, an in-page tab. */
-  shows: boolean;
   /** Where Text goes for this viewer, or null where texting isn't open to them. */
   text: string | null;
   /** The owner's (or an admin's) Photo Studio. */
   studio: boolean;
+  /** Their published Studio pictures on this page (app/StudioStrip.tsx, #looks). */
+  looks: boolean;
   /** Their own matching deck: the owner's, for a character dating. */
   swipe: boolean;
   /** "Date {name}": the page's own date card. */
@@ -31,10 +32,9 @@ export function hubLinks(o: {
 }): HubLink[] {
   const id = encodeURIComponent(o.id);
   const links: (HubLink | null)[] = [
-    o.shows ? { key: "shows", href: "#dates" } : null,
     o.text ? { key: "text", href: o.text } : null,
-    o.studio ? { key: "looks", href: `/studio?character=${id}` } : null,
-    o.swipe ? { key: "dates", href: `/swipe?character=${id}` } : o.date ? { key: "dates", href: "#date" } : null,
+    o.studio ? { key: "looks", href: `/studio?character=${id}` } : o.looks ? { key: "looks", href: "#looks" } : null,
+    o.swipe ? { key: "matches", href: `/swipe?character=${id}` } : o.date ? { key: "dates", href: "#date" } : null,
     o.gallery ? { key: "gallery", href: `/showcase?character=${id}` } : null,
     o.map ? { key: "map", href: `/graph?focus=${id}` } : null,
   ];
@@ -42,10 +42,10 @@ export function hubLinks(o: {
 }
 
 const LABELS: Record<HubKey, (t: T) => string> = {
-  shows: (t) => t("Shows"),
   text: (t) => t("Text"),
   looks: (t) => t("Looks"),
-  dates: (t) => t("Dates"),
+  matches: (t) => t("Matches"),
+  dates: (t) => t("Date them"),
   gallery: (t) => t("Gallery"),
   map: (t) => t("Map"),
 };

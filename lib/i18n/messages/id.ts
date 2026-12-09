@@ -2786,7 +2786,10 @@ const catalog: Catalog = {
     "Calls": "Tebakan",
     "Records": "Rekor",
     "Plans and every price": "Paket dan semua harga",
-    "Texted you": "Mengirimimu pesan"
+    "Texted you": "Mengirimimu pesan",
+    "Or text {name} now": "Atau kirim pesan ke {name} sekarang",
+    "First replies free, then a {n}-day free trial": "Balasan pertama gratis, lalu uji coba gratis {n} hari",
+    "Date them": "Kencan dengannya"
   }
 };
 

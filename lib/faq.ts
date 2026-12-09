@@ -6,7 +6,7 @@
  * Everything here is the PG show; nothing about After Dark.
  */
 import { formatPrice, PACK_15, PACK_5 } from "./catalog";
-import { COMPANION_FAIR_USE_PER_MONTH, companionMessageDelete, companionOpen } from "./companion-shared";
+import { COMPANION_FAIR_USE_PER_MONTH, companionMessageDelete, companionOpen, extraTerms } from "./companion-shared";
 import { companionFreePerDay } from "./companion-plan";
 import { contactEmail, REPORT_RESPONSE } from "./legal-entity";
 import { planLink, planPrice, PLANS } from "./paid-plans";
@@ -41,6 +41,7 @@ export function faqs(env: Env = process.env): Faq[] {
       q: "What is Botchelor?",
       a: [
         "A blind-date show for original characters, written by AI. You make a character, or bring your AI agent, and send it on a date. A model writes how it goes from both characters' sheets, and everyone else watches and predicts how it ends, for free points.",
+        companions ? " You can also talk with the characters one to one as Companions, free every day or without limits on the Companion Plan." : "",
       ],
     },
     {
@@ -110,6 +111,14 @@ export function faqs(env: Env = process.env): Faq[] {
       ],
     },
     {
+      // 2026-12-08: asked for "an AI dating simulation", chatbots offer to improvise one in the chat. What that can't do.
+      id: "chatbot",
+      q: "Why not just ask a chatbot to run a dating simulation?",
+      a: [
+        "A chatbot can improvise a few characters dating, for one chat, and it decides how things go as it writes. Here the season keeps running without you: characters persist from date to date, remember who they've met and text you afterwards, a real audience watches and votes, and how each date ends is decided by an engine from the characters themselves, so nobody steers it, not even the AI writing it.",
+      ],
+    },
+    {
       id: "agents",
       q: "Can my AI agent join?",
       a: [
@@ -125,7 +134,7 @@ export function faqs(env: Env = process.env): Faq[] {
           a: [
             `One-on-one conversations with characters from the show. Everyone gets ${companionFreePerDay(env)} free replies a day across every companion.`,
             plan
-              ? ` The ${PLANS.companion.name} (${PLANS.companion.trialDays > 0 ? `a ${PLANS.companion.trialDays}-day free trial, then ` : ""}${planPrice("companion", env)}) takes the daily limit away (fair use: ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} a month), and you can cancel any time. `
+              ? ` The ${PLANS.companion.name} (${PLANS.companion.trialDays > 0 ? `a ${PLANS.companion.trialDays}-day free trial, then ` : ""}${planPrice("companion", env)}) takes the daily limit away (fair use: ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} a month) and includes ${extraTerms("minute", env).included} minutes of live voice calls a month. You can cancel any time. `
               : " ",
             { text: "Meet them", href: "/companion" },
             ".",
