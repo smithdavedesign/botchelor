@@ -163,7 +163,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, secondsWords, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -1868,7 +1868,7 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
 }
 /** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
 const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
-const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
+const inWords = secondsWords;
 const paceWords = (run: BotRun): string =>
   !run.pace ? "" : run.pace.crowd ? `the house-run bots have lately answered in about ${inWords(run.pace.typical_seconds)} (their script is answering live)` : `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)`;
 /**

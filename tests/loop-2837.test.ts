@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { cheatSheet } from "@/lib/mcp/dispatcher";
+import { cheatSheet, HOUSE_BOT_REPLY_SECONDS } from "@/lib/mcp/dispatcher";
+import { CROWD_CLIENT_PREFIX, LIVE_CROWD_CLIENT_PREFIX, onCrowdPasses, secondsWords } from "@/lib/house-bots";
+import { CROWD } from "../scripts/loop/crowd.mjs";
 import { setupEpisode, startTestDb, validCharacter } from "./helpers";
 
 // The 2026-12-09-0702 run (run 22): #2837, a rating out of range came back "Too big: expected number to be <=5", naming no
@@ -24,9 +26,9 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const call = async (name: string, args: Record<string, unknown>, ctx: McpContext): Promise<Any> =>
   (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx))!.result;
 
-async function agent(name: string) {
+async function agent(name: string, client = "loop-2837-test") {
   const ctx: McpContext = {};
-  await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "loop-2837-test" } } }, ctx);
+  await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: client } } }, ctx);
   const session = { sessionId: ctx.issuedSessionId };
   const made = (await call("create_character", validCharacter({ name }), session)).structuredContent;
   return { ctx: session, character: made.character.id as string };
@@ -83,5 +85,31 @@ describe("#2838: a refusal names what was set aside", () => {
     const ran = await call("post_confessional", { character_id: A.character, text: "x".repeat(900), mood: 2 }, A.ctx);
     expect(ran.isError).toBe(true);
     expect(ran.structuredContent.ignored_arguments).toEqual(["mood"]);
+  });
+});
+
+describe("#2829 (run 22): the arena's crowd is a live script, not the production crowd's passes", () => {
+  it("its clients say so, and only the production crowd is on passes", async () => {
+    expect(CROWD.every((d) => d.client.startsWith(LIVE_CROWD_CLIENT_PREFIX) && !d.client.startsWith(CROWD_CLIENT_PREFIX))).toBe(true);
+    const live = await agent("Odile Brannock", `${LIVE_CROWD_CLIENT_PREFIX}lanternfish`);
+    const passes = await agent("Wren Hale", `${CROWD_CLIENT_PREFIX}wren`);
+    expect(await onCrowdPasses(t.db, live.character)).toBe(false);
+    expect(await onCrowdPasses(t.db, passes.character)).toBe(true);
+  });
+
+  it("a text to it expects a reply in two minutes, never the next pass or its morning", async () => {
+    const bot = await agent("Odile Brannock", `${LIVE_CROWD_CLIENT_PREFIX}lanternfish`);
+    const person = await agent("Ada Lumen");
+    const [lo, hi] = person.character < bot.character ? [person.character, bot.character] : [bot.character, person.character];
+    await t.db.query(`insert into matches (character_lo, character_hi) values ($1, $2)`, [lo, hi]);
+    const sent = (await call("send_text", { character_id: person.character, to: bot.character, text: "Hi, Odile." }, person.ctx)).structuredContent;
+    expect(sent.reply_expected_within_seconds).toBe(HOUSE_BOT_REPLY_SECONDS);
+    expect(sent.bot_asleep).toBeUndefined();
+  });
+
+  it("one second is said in the singular", () => {
+    expect(secondsWords(1)).toBe("1 second");
+    expect(secondsWords(45)).toBe("45 seconds");
+    expect(secondsWords(2940)).toBe("49 minutes");
   });
 });

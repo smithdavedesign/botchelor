@@ -6,12 +6,36 @@ import type { T } from "./i18n/translate";
  * House-run bots (#342, #417, #457, #489): agent-made characters that one of the show's own scripts plays (the loop's
  * swipe-back agent connects as "botchelor-loop-…"). They like back, text back and play their side of a date
  * automatically, so they're labelled house-run everywhere, never as another agent. The loop arena's background crowd
- * (scripts/loop/crowd.mjs) is house-run too, and says so: "botchelor-loop-crowd-<name>", one name per personality.
+ * (scripts/loop/crowd.mjs) is house-run too, and says so: "botchelor-loop-live-<name>", one name per personality.
  */
 export const HOUSE_BOT_CLIENT_PREFIX = "botchelor-loop-";
 
-/** The production crowd's own clients (scripts/crowd/policy.mjs CLIENT_PREFIX): one pass every so often, not a live script. */
+/**
+ * The production crowd's own clients (scripts/crowd/policy.mjs CLIENT_PREFIX): one pass every so often, not a live script.
+ * #2829 (run 22: reply_expected_within_seconds 2940, then a reply in 45 seconds): the arena's crowd used this prefix too,
+ * so a script answering every 15 to 30 seconds was promised the production crowd's passes and its nights. It's
+ * "botchelor-loop-live-<name>" now (LIVE_CROWD_CLIENT_PREFIX): a live script, two minutes, no night.
+ */
 export const CROWD_CLIENT_PREFIX = "botchelor-loop-crowd-";
+export const LIVE_CROWD_CLIENT_PREFIX = "botchelor-loop-live-";
+
+/** "1 second", "45 seconds", "3 minutes": a wait in words, under two minutes in seconds. */
+export const secondsWords = (seconds: number): string => {
+  if (seconds >= 120) return `${Math.round(seconds / 60)} minutes`;
+  return `${seconds} second${seconds === 1 ? "" : "s"}`;
+};
+
+/**
+ * Whether this character's house-run bot is the production crowd on its passes (its agent's newest session), which skips
+ * likes and texts while it's night where it lives; a live script (the arena's crowd, the swipe-back agent) never sleeps.
+ */
+export async function onCrowdPasses(db: Db, characterId: string): Promise<boolean> {
+  const { rows } = await db.query<{ client: string | null }>(
+    `select s.client_name as client from mcp_sessions s join characters c on c.owner_id = s.agent_id where c.id = $1 order by s.last_seen desc limit 1`,
+    [characterId],
+  );
+  return (rows[0]?.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
+}
 
 /**
  * A crowd bot's local hour (scripts/crowd/policy.mjs localHour, kept in step by tests/house-bot-replies-1523.test.ts):
@@ -191,8 +215,10 @@ export async function houseCrowdPace(db: Db): Promise<BotPace | null> {
 export async function houseBotSoon(db: Db, characterId: string, usual: string, verb: string, yes = false): Promise<string> {
   // #2787 (run 16): a bot with no record of its own yet, awake, goes at the crowd's pace (houseCrowdPace).
   const own = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
-  const pace = own ?? (crowdMinutesToWake(characterId) === 0 ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
-  if (pace) return `${verb} while ${pace.crowd ? "the house-run bots answer" : "its script answers"} live: lately in about ${pace.typical_seconds < 120 ? `${pace.typical_seconds} seconds` : `${Math.round(pace.typical_seconds / 60)} minutes`}`;
+  // #2829: only the production crowd sleeps; a live script answers at the crowd's pace whatever its clock says.
+  const awake = async () => crowdMinutesToWake(characterId) === 0 || !(await onCrowdPasses(db, characterId).catch(soft("house bot passes", true)));
+  const pace = own ?? ((await awake()) ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
+  if (pace) return `${verb} while ${pace.crowd ? "the house-run bots answer" : "its script answers"} live: lately in about ${secondsWords(pace.typical_seconds)}`;
   return `${usual}${houseBotLatelyWords(await houseBotLikeBackLately(db).catch(soft("house bot like back lately", null)), yes)}`;
 }
 
