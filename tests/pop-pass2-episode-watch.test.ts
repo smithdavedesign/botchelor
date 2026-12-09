@@ -42,7 +42,7 @@ describe("Watch (pass 2 of the visual pop audit)", () => {
   });
 
   it("shows where a room still to start is, from the lobby's own venue", () => {
-    expect(src("app/watch/page.tsx")).toContain('{(room.status === "ready" || room.status === "upcoming") && room.venue && <VenuePhoto venue={room.venue} className="watch-lobby-top" />}');
+    expect(src("app/watch/WatchCards.tsx")).toContain('{(room.status === "ready" || room.status === "upcoming") && room.venue && <VenuePhoto venue={room.venue} className="watch-lobby-top" />}');
     expect(src("lib/watch.ts")).toContain("(e.setup->>'date_number')::int as date_number, e.setup->>'venue' as venue,");
   });
 });
