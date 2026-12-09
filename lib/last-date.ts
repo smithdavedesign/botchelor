@@ -1,3 +1,4 @@
+import type { StoredInner } from "./inner-life";
 import { isShowDate } from "./show-spoilers";
 import type { Db } from "./db";
 import type { Reflections } from "./reflection";
@@ -29,7 +30,49 @@ export type LastDate = {
   names: [string, string];
   /** A date with the show's own cast (lib/show-spoilers.ts): how it ended is the episode's to tell. */
   show?: boolean;
+  /** Which side of the date the character was. */
+  side?: "a" | "b";
 };
+
+/** How many of its private thoughts from a date its private take carries, and whether it wanted to see them again. */
+export const PRIVATE_TAKE_THOUGHTS = 3;
+
+/**
+ * Its private take on a date (docs/PRDs/lifelike-characters.md, "A private side"): the last few thoughts it had on its
+ * own side that the other never heard (episodes.inner_life, already written as the date was filmed) and its own answer to
+ * "see them again?" with its reason. No model call. Only its own side is read, never the other's. Null when the date
+ * kept none. For the character's own prompt only: the person hears it through the character, in its own words.
+ */
+export type PrivateTake = { thoughts: string[]; seeAgain: string | null; reason: string | null };
+
+export async function privateTakeOf(db: Db, episodeId: string, side: "a" | "b"): Promise<PrivateTake | null> {
+  const r = (
+    await db
+      .query<{ inner_life: StoredInner | null; transcript: { side: "a" | "b" }[] | null }>(`select inner_life, transcript from episodes where id = $1`, [episodeId])
+      .catch(soft("companion: private take", { rows: [] as { inner_life: StoredInner | null; transcript: { side: "a" | "b" }[] | null }[] }))
+  ).rows[0];
+  if (!r?.inner_life || !Array.isArray(r.inner_life.lines) || !Array.isArray(r.transcript)) return null;
+  const own = r.transcript.map((t, i) => (t?.side === side ? r.inner_life!.lines[i]?.thought : null)).filter((t): t is string => typeof t === "string" && t.trim().length > 0);
+  const fresh = [...new Set(own.map((t) => t.trim()))].slice(-PRIVATE_TAKE_THOUGHTS);
+  const choice = r.inner_life.choices?.[side] ?? null;
+  if (!fresh.length && !choice) return null;
+  return { thoughts: fresh, seeAgain: choice && !choice.read ? choice.see_again : null, reason: choice && !choice.read ? choice.reason?.trim() || null : null };
+}
+
+/**
+ * Whether this signed-in person watched this date to its end (the date_watched beacon, web_events). Since 2026-12-09
+ * (David: "Yes, after they've watched"), a house character may tell someone who has how a show date really went; anyone
+ * else is still told to watch it. False on any failure: the show stays unspoiled when we can't tell.
+ */
+export async function hasWatched(db: Db, userId: string, episodeId: string): Promise<boolean> {
+  const { rows } = await db
+    .query(
+      `select 1 from web_events where event = 'date_watched' and user_id = $1 and coalesce(episode_id, props->>'episode_id') = $2 limit 1`,
+      [userId, episodeId],
+    )
+    .catch(soft("companion: watched", { rows: [] as unknown[] }));
+  return rows.length > 0;
+}
 
 type Row = { id: string; ending: Ending; venue: string | null; reflections: Reflections | null; side: "a" | "b"; partner: string; partner_id: string; a_name: string; b_name: string; a_house: boolean; b_house: boolean; date_number: number | null; created_at: Date | string };
 
@@ -61,6 +104,7 @@ function toLastDate(r: Row | undefined): LastDate | null {
     venueId: r.venue,
     names: [r.a_name, r.b_name],
     show: isShowDate(r.a_house, r.b_house),
+    side: r.side,
   };
 }
 

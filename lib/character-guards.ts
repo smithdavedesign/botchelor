@@ -1,0 +1,153 @@
+/**
+ * Cheap checks on every companion reply for the three ways a character makes things up (docs/PRDs/lifelike-characters.md,
+ * "Guards, hallucinations and observability"). Pure, no model call, no database: each one reads the reply, what the
+ * person just said, and what the prompt already knew.
+ *
+ *  - canon: a number the character's canon fixes ("proposed to four times") said as another number;
+ *  - invented_date: a date or a night with someone of the show it never dated (the prompt's NO_RECORD_RULE, checked);
+ *  - spoiler: how one of the show's own dates ended, told in a stranger's thread (David, 2026-11-28: the show is never
+ *    spoiled; lib/show-spoilers.ts). A date between two people's characters isn't the show, so it's never flagged.
+ *
+ * A hit redraws the reply once with a note, like the PG redraw (lib/companion.ts speak), and fails open: if the second
+ * draw is no better, the first one stands. Every hit is recorded on the reply (companion_messages.prompt_meta.guards),
+ * so how often each fires is the hallucination number we watch, per character.
+ */
+import { bibleFor } from "./character-bible";
+import type { Character } from "./character";
+import type { PromptLastDate } from "./companion-prompt";
+import { ALL_HOUSE_CHARACTERS } from "./house";
+import { escapeRegExp } from "./text";
+
+/** A fact of a character's canon that a reply can be checked against: a count it never changes. */
+export type CanonCount = {
+  /** What it counts, in words for the redraw note ("times you've been proposed to"). */
+  what: string;
+  /** The words that say a sentence is about it ("proposed", "proposal"). Whole words, any case. */
+  cues: readonly string[];
+  /** The true number. */
+  value: number;
+};
+
+export type GuardHit = "canon" | "invented_date" | "spoiler";
+
+export type GuardContext = {
+  /** What the person just said: a name or a number they brought up first is theirs to ask about. */
+  asked: string;
+  /** The character's canon counts (lib/character-bible.ts). */
+  canon?: readonly CanonCount[];
+  /** First or full names of everyone it has really dated on the show, the last date's partner included. */
+  dated?: readonly string[];
+  /** First or full names of the show's cast it could invent a date with (the house cast, less itself). */
+  cast?: readonly string[];
+  /**
+   * Names whose dates with it are the show's own and whose endings it may not tell in this thread: a stranger's thread
+   * with a house character, or with anyone who dated one. Empty in its maker's thread.
+   */
+  guarded?: readonly string[];
+};
+
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0, none: 0, once: 1, one: 1, twice: 2, two: 2, three: 3, thrice: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, a: 1, an: 1,
+};
+
+const first = (n: string): string => n.trim().split(/\s+/)[0] ?? "";
+const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+const named = (text: string, name: string): boolean => name.length > 1 && new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").test(text);
+
+/** The numbers a sentence says, in digits or words ("four times", "5 proposals", "twice"). "a"/"an" count only before a cue. */
+function numbersIn(sentence: string, cues: readonly string[]): number[] {
+  const out: number[] = [];
+  for (const m of sentence.matchAll(/\b(\d{1,3})(?:st|nd|rd|th)?\b/g)) out.push(Number(m[1]));
+  const lower = sentence.toLowerCase();
+  for (const [w, n] of Object.entries(NUMBER_WORDS)) {
+    if (w === "a" || w === "an") {
+      // "a proposal" is one; "a man who…" is no number at all.
+      if (cues.some((c) => new RegExp(`\\b${w}\\s+${escapeRegExp(c)}\\b`, "i").test(lower))) out.push(n);
+      continue;
+    }
+    if (new RegExp(`\\b${w}\\b`).test(lower)) out.push(n);
+  }
+  return out;
+}
+
+/** A canon count the reply says differently, or null. Only a sentence that names the cue and a number is read. */
+export function canonClash(reply: string, canon: readonly CanonCount[] = [], asked = ""): CanonCount | null {
+  for (const c of canon) {
+    const cue = new RegExp(`\\b(?:${c.cues.map(escapeRegExp).join("|")})\\b`, "i");
+    // They said the number first ("was it five?"): the reply answering it is checked all the same, since canon is canon.
+    void asked;
+    for (const s of sentences(reply)) {
+      if (!cue.test(s)) continue;
+      const nums = numbersIn(s, c.cues);
+      if (nums.length && !nums.includes(c.value)) return c;
+    }
+  }
+  return null;
+}
+
+/** Words that tell of a date or a night out with someone. */
+const DATE_WORDS = String.raw`(?:dates?|dated|dating|dinner|went out|night out|our night|kissed|took (?:me|her|him|them) to)`;
+
+/**
+ * Someone of the show's cast the reply says it went on a date with, who it never dated, and whom the person didn't
+ * bring up first (then the reply may be answering a question about them), or null.
+ */
+export function inventedDate(reply: string, ctx: Pick<GuardContext, "asked" | "dated" | "cast">): string | null {
+  const dated = new Set((ctx.dated ?? []).map((n) => first(n).toLowerCase()));
+  for (const full of ctx.cast ?? []) {
+    const name = first(full);
+    if (!name || dated.has(name.toLowerCase()) || named(ctx.asked, name)) continue;
+    const n = escapeRegExp(name);
+    const near = new RegExp(String.raw`\b${DATE_WORDS}\b[^.!?\n]{0,40}\b${n}\b|\b${n}\b[^.!?\n]{0,40}\b${DATE_WORDS}\b`, "i");
+    if (sentences(reply).some((s) => near.test(s))) return full;
+  }
+  return null;
+}
+
+/** What tells how a date ended: a yes to another, friends, a disaster, who left, a rose or going home. */
+const ENDING_WORDS = String.raw`(?:second date|third date|another date|said yes|said no|turned (?:me|her|him|them) down|turned down|just friends|friend-?zoned|as friends|disaster|walked out|left early|we're seeing each other|seeing each other|we're together|broke up|dumped|got the rose|gave (?:her|him|them) the rose|sent home|went home)`;
+
+/** A show partner the reply tells the ending with, in a thread where that's a spoiler, or null. */
+export function spoils(reply: string, ctx: Pick<GuardContext, "guarded">): string | null {
+  const ending = new RegExp(String.raw`\b${ENDING_WORDS}\b`, "i");
+  for (const full of ctx.guarded ?? []) {
+    const name = first(full);
+    if (!name) continue;
+    // A sentence and the one after it: "Inés and I? A second date, of course."
+    const ss = sentences(reply);
+    if (ss.some((s, i) => named(s, name) && (ending.test(s) || ending.test(ss[i + 1] ?? "")))) return full;
+  }
+  return null;
+}
+
+/** The first check a reply fails, with the note its redraw carries, or null when it passes all three. */
+export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; note: string } | null {
+  const clash = canonClash(reply, ctx.canon, ctx.asked);
+  if (clash) return { hit: "canon", note: `that gets a fact about you wrong: the number of ${clash.what} is ${clash.value}. Keep your story straight` };
+  const spoiled = spoils(reply, ctx);
+  if (spoiled) return { hit: "spoiler", note: `that gives away how your date with ${first(spoiled)} ended, and the show is never spoiled: say how you felt going in, and tell them to watch it` };
+  const invented = inventedDate(reply, ctx);
+  if (invented) return { hit: "invented_date", note: `you've never been on a date with ${first(invented)}: don't make one up` };
+  return null;
+}
+
+/**
+ * What a companion reply in this thread is checked against: its canon, who it really dated, the show's cast it could
+ * invent a date with, and whose endings this thread must keep (a stranger's thread: every date of a house character, and
+ * a person's character's dates with one; nothing in its maker's thread).
+ */
+export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string): GuardContext {
+  const people = c.memory?.people ?? [];
+  const dated = [...people.map((p) => p.name), ...(lastDate ? [lastDate.partner] : [])];
+  const self = first(c.name).toLowerCase();
+  const cast = ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self);
+  const guarded = yours
+    ? []
+    : [
+        ...people.filter((p) => (c.house || p.house) && !(lastDate?.watched && p.name === lastDate.partner)).map((p) => p.name),
+        // A show date they watched to the end is theirs to hear about (David, 2026-12-09).
+        ...(lastDate && (lastDate.show || c.house) && !lastDate.watched ? [lastDate.partner] : []),
+      ];
+  return { asked, canon: bibleFor(c.id)?.canon ?? [], dated, cast, guarded };
+}

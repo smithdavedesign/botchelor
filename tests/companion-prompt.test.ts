@@ -139,13 +139,27 @@ describe("the companion's prompt", () => {
       chapters: [{ season: "2026-10", label: "October", dates: 3, line: "a second date with Otto" }],
       people: [{ id: "o", name: "Otto Fenn", house: true, dates: 2, status: "seeing", last_ending: "second_date", last_venue: null, last_at: "2026-11-02T20:00:00Z", turned_down: null, wanted_more: true, they_said: "You steer like a pirate.", you_said: null }],
     } as unknown as Character["memory"];
-    const s = companionMessages({ ...base, character: character({ memory }) })[0].content;
+    const s = companionMessages({ ...base, yours: true, character: character({ memory }) })[0].content;
     expect(s).toContain("Your life on the show lately");
     expect(s).toContain("braver about saying what she wants");
     // A chapter names each date by how it ended: "a second date with Otto" is a yes to one, not which one it was.
     expect(s).toContain("October, by how each date ended: a yes to a second date with Otto");
     expect(s).toContain('Otto Fenn: 2 dates, seeing (last date November 2). They said: "You steer like a pirate."');
     expect(companionMessages({ ...base, character: character() })[0].content).not.toContain("Your life on the show lately");
+
+    // Anyone else's thread: the show's own dates keep their endings (David, 2026-11-28): no chapters, no arc, no standing.
+    const theirs = companionMessages({ ...base, character: character({ memory }) })[0].content;
+    expect(theirs).toContain("Otto Fenn: 2 dates (last date November 2)");
+    expect(theirs).not.toContain("by how each date ended");
+    expect(theirs).not.toContain("a second date with Otto");
+    expect(theirs).not.toContain("seeing");
+    expect(theirs).not.toContain("braver about saying what she wants");
+    expect(theirs).not.toContain("You steer like a pirate");
+    // Two people's characters: not the show, so a stranger's thread reads it all.
+    const ownDates = { ...memory!, people: memory!.people!.map((p) => ({ ...p, house: false })) } as Character["memory"];
+    const open = companionMessages({ ...base, character: character({ house: false, memory: ownDates }) })[0].content;
+    expect(open).toContain("by how each date ended");
+    expect(open).toContain("Otto Fenn: 2 dates, seeing");
   });
 
   it("carries the owner's standing note for the next date as data it may acknowledge, never recite, and only with a last date", () => {

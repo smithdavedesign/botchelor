@@ -17,7 +17,9 @@ import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
-import { asksAboutLastDate, AVOID_LINES, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
+import { bibleFor, offCameraLines } from "./character-bible";
+import { guardContextFor, replyGuard, type GuardHit } from "./character-guards";
+import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, updateFacts, updateSummary } from "./companion-memory";
@@ -58,7 +60,7 @@ import { castOpenerLines, castOpenerTag } from "./cast-opener";
 import { threadDates } from "./chat-date-links";
 import { openQuestion, type StoredQuestion } from "./character-question-fields";
 import { textPhoto, type TextPhoto } from "./date-photo";
-import { airedDatesOf, lastAiredDateOf, lastDateOf } from "./last-date";
+import { airedDatesOf, hasWatched, lastAiredDateOf, lastDateOf, privateTakeOf, type LastDate, type PrivateTake } from "./last-date";
 import { lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
@@ -254,6 +256,23 @@ async function ownThread(db: Db, userId: string, threadId: string): Promise<Thre
   return rows[0] ?? null;
 }
 
+/**
+ * What a model-written reply records about how it was made (docs/PRDs/lifelike-characters.md, "What every reply logs"):
+ * the provider's token counts summed over its draws, the estimated size of each layer of the last prompt, and the
+ * guards that sent a draw back. Numbers and guard names only, never a word of the prompt or the reply.
+ */
+export type ReplyMeta = { in: number; cached: number; out: number; draws: number; layers: PromptLayers | null; guards: GuardHit[] };
+export function replyMeta(usage: readonly Usage[], layers: PromptLayers | null, guards: readonly GuardHit[]): ReplyMeta {
+  return {
+    in: usage.reduce((n, u) => n + (u.input || 0), 0),
+    cached: usage.reduce((n, u) => n + (u.cachedInput || 0), 0),
+    out: usage.reduce((n, u) => n + (u.output || 0) + (u.thinking || 0), 0),
+    draws: usage.length,
+    layers,
+    guards: [...guards],
+  };
+}
+
 async function addMessage(
   db: Db,
   threadId: string,
@@ -279,12 +298,14 @@ async function addMessage(
     id?: string;
     /** The draw it belongs to (companion_messages.draw): the id of the reply's first message. Only a model-written reply has one. */
     draw?: string | null;
+    /** A model-written reply's numbers (companion_messages.prompt_meta, replyMeta): tokens, layer sizes, guards. Never words. */
+    promptMeta?: ReplyMeta | null;
   } = {},
 ): Promise<string> {
   const id = extra.id ?? randomUUID();
   await db.query(
-    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18)`,
-    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null],
+    `insert into companion_messages (id, thread_id, role, text, model, cost, created_at, scene, action, marker, roleplay, on_call, offers, via, media_url, episode_id, form, draw, prompt_meta) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19::jsonb)`,
+    [id, threadId, role, text, extra.model ?? null, extra.cost ?? null, at.toISOString(), extra.scene ?? null, extra.action ?? null, extra.marker ?? null, extra.roleplay ?? null, extra.onCall === true, extra.offers ? JSON.stringify(extra.offers) : null, extra.photoUrl ? "photo" : "text", extra.photoUrl ?? null, extra.episodeId ?? null, extra.form ?? null, extra.draw ?? null, extra.promptMeta ? JSON.stringify(extra.promptMeta) : null],
   );
   return id;
 }
@@ -938,6 +959,19 @@ const lastDateFor = (db: Db, characterId: string, yours: boolean) =>
   (yours ? lastDateOf(db, characterId) : companionDateOpener() ? lastAiredDateOf(db, characterId) : Promise.resolve(null)).catch(() => null);
 
 /**
+ * The last date with what only the character knows of it (docs/PRDs/lifelike-characters.md, "A private side"): its
+ * private take, for its maker, and for anyone else once they've watched a show date to the end (David, 2026-12-09:
+ * "Yes, after they've watched"). Someone who hasn't watched a show date gets it as before: no ending, no take.
+ */
+async function withTake(db: Db, d: LastDate | null, yours: boolean, userId: string): Promise<(LastDate & { watched?: boolean; take?: PrivateTake | null }) | null> {
+  if (!d) return null;
+  const watched = !yours && d.show ? await hasWatched(db, userId, d.episodeId) : false;
+  if (!yours && d.show && !watched) return d;
+  const take = d.side ? await privateTakeOf(db, d.episodeId, d.side) : null;
+  return { ...d, watched, take };
+}
+
+/**
  * The scene's continuity sheet as it stands before a reply (lib/companion-sheet.ts showSheetFor): the one kept for this
  * scene (its 🎭 line), good as of a turn that still stands, with `replacing` (the reply being drawn again) set aside.
  */
@@ -1008,7 +1042,7 @@ async function speak(
   // Their own character (lib/companion-prompt.ts, the "yours" branch): talking with the person who made them, who may
   // hear how their last date really went (a private date included: it's this owner's).
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
-  const lastDate = await lastDateFor(db, character.id, yours);
+  const lastDate = await withTake(db, await lastDateFor(db, character.id, yours), yours, t.user_id);
   // The owner's standing note for the next date with that partner (a nudge): the character may acknowledge it here.
   const nudge = yours && lastDate ? await activeNudge(db, character.id, lastDate.partnerId).catch(() => null) : null;
   // What it has learned about itself lately (lib/character-lessons.ts): its maker's thread only.
@@ -1045,6 +1079,17 @@ async function speak(
   // Asked about its last date, a reply that gives it someone else it has dated is drawn once more, told which it was.
   const dated = (character.memory?.people ?? []).map((p) => p.name);
   const otherDate = (x: string) => lastDate !== null && asksAboutLastDate(lastUser) && namesAnotherDate(x, lastDate.partner, dated, lastUser);
+  // The free checks on every reply (lib/character-guards.ts): its canon, a date it never had, a show date's ending in a
+  // stranger's thread. A hit is drawn once more with a note, and kept on the reply (prompt_meta.guards) to be counted.
+  const guardCtx = guardContextFor(character, yours, lastDate, lastUser);
+  const guardsFired: GuardHit[] = [];
+  const guardOf = (x: string, attempt: number): string | null => {
+    if (attempt > 0) return null;
+    const g = replyGuard(x, guardCtx);
+    if (!g) return null;
+    guardsFired.push(g.hit);
+    return `${x.slice(0, 300)} (${g.note})`;
+  };
   const elsewhere = (x: string) =>
     `${x.slice(0, 300)} (that wasn't your last date: it was with ${lastDate?.partner}${lastDate?.venue ? `, at ${lastDate.venue}` : ""}. Tell them about that one)`;
   const temperature = passedOn.length ? REGENERATE_TEMPERATURE : 0.9;
@@ -1058,8 +1103,18 @@ async function speak(
     attempt === 0 && !call && worldList.length > 0 && rest.reached.length > 0 ? reachedFor(x, rest.world, rest.topic) : [];
   const leanedAgain = (x: string, words: readonly string[]) =>
     `${x.slice(0, 300)} (that leaned on your own world again: ${words.slice(0, 4).map((w) => `"${w}"`).join(", ")}. Say it without your work, your hobbies or your sayings: plain words, in your own voice)`;
-  const prompt = (o: { insteadOf: string | null; told?: boolean }) =>
-    companionMessages({ character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+  // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
+  const bible = bibleFor(character.id);
+  const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
+    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+  // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
+  let layers: PromptLayers | null = null;
+  const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
+    const args = promptArgs(o);
+    const messages = companionMessages(args);
+    layers = promptLayers(args, messages);
+    return messages;
+  };
 
   // Story mode (lib/narration.ts): in a scene, for someone on the narrated style (the Companion Plan's, and admins':
   // lib/writing-style.ts), or someone without it while today's taste lasts (lib/narrated-taste.ts), the reply is written
@@ -1144,12 +1199,19 @@ async function speak(
           insteadOf = elsewhere(line.say);
           continue;
         }
+        const guarded = guardOf(line.say, attempt);
+        if (guarded) {
+          safeRepeat ??= { bubbles: [line.say], action: line.action };
+          insteadOf = guarded;
+          continue;
+        }
         bubbles = [line.say];
         action = line.action;
       } else insteadOf = `${line ? `${line.action ? `(${line.action}) ` : ""}${line.say}` : raw}`.slice(0, 300) + " (keep it PG and kind)";
       continue;
     }
     // On a call it's said in one go: whatever came back as separate messages is one spoken reply.
+    let guardNote: string | null = null;
     const split = replyBubbles(raw, character.name);
     const drawn = call && split.length > 1 ? [split.join(" ")] : split;
     if (drawn.length && drawn.every((b) => checkFamilyTalk(b).ok && !crisisIntent(b))) {
@@ -1159,6 +1221,9 @@ async function speak(
       if (fresh.length === drawn.length && !passed(drawn.join(" ")) && otherDate(drawn.join(" "))) {
         safeRepeat ??= { bubbles: drawn, action: null };
         insteadOf = elsewhere(drawn.join(" "));
+      } else if (fresh.length === drawn.length && !passed(drawn.join(" ")) && (guardNote = guardOf(drawn.join(" "), attempt))) {
+        safeRepeat ??= { bubbles: drawn, action: null };
+        insteadOf = guardNote;
       } else if (leans.length) {
         // The first draw stands if the second can't be used or doesn't come (the model down, the time up): fails open.
         safeRepeat ??= { bubbles: drawn, action: null };
@@ -1184,7 +1249,7 @@ async function speak(
   for (const [i, text] of texts.entries()) {
     ids.push(
       await addMessage(db, t.id, "character", text, tick(now, i), {
-        ...(i === 0 ? { id: draw, model: modelId, cost: cost || null } : {}),
+        ...(i === 0 ? { id: draw, model: modelId, cost: cost || null, promptMeta: replyMeta(usage, layers, guardsFired) } : {}),
         draw,
         scene: t.scene,
         action: bubbles && !told ? action : null,
@@ -1369,10 +1434,11 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
     ledgerForPrompt(db, t.id, lastUser, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
   ]);
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
-  const lastDate = await lastDateFor(db, character.id, yours);
+  const lastDate = await withTake(db, await lastDateFor(db, character.id, yours), yours, t.user_id);
   const nudge = yours && lastDate ? await activeNudge(db, character.id, lastDate.partnerId).catch(() => null) : null;
   // What it has learned about itself lately (lib/character-lessons.ts): its maker's thread only.
   const lessons = yours ? await lessonsForPrompt(db, character.id) : null;
+  const liveBible = bibleFor(character.id);
   // What it remembers from its life across the show (lib/character-memories.ts, the SFW room only): its reflections,
   // the PG note a night in After Dark left. Its maker's thread only; this thread's own notes and its lessons come their own way.
   const remembered = yours ? await recallSfw(db, character.id, { may: "maker", about: lastUser, skip: ["companion_talk", "lesson", "after_dark_note"] }).catch(() => []) : [];
@@ -1417,7 +1483,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {
