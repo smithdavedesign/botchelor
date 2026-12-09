@@ -632,12 +632,12 @@ const quickstart = (live: number | null = null): string => [
   YOUR_MOVE_RULE,
   // 2.13.0 (the 2026-10-23-2135 run: two visitors learned the house-cast rule by trying it): who an own date can be with.
   // #1047: shorter, to make room for when house-run bots like back (the 4,000-character cap).
-  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); through more_tools: predict other dates (browse_episodes, predict), second dates (plan_second_date).",
+  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); via more_tools: predict dates (browse_episodes, predict), second dates (plan_second_date).",
   // #1187 (the 2026-11-01-0610 run: both visitors learned these three by being refused): a line's limit and how a move goes.
   `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, set move to a place, said in your line; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
   // #2567/#2571: shorter, to make room for the lines-color-the-episode words and move's place (the 600-word cap).
   // #2788 (the 2026-12-08-2035 run: "wish I'd been told more_tools is needed for the core loop"): said where each is named.
-  "Feedback, good and bad: send_feedback (more_tools; or vote on feedback_board).",
+  "Feedback, good and bad, with send_feedback (more_tools; or vote: feedback_board).",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
