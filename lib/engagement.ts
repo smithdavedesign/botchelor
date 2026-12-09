@@ -411,7 +411,8 @@ export type Engagement = {
 };
 
 /** Rows from our own browsers and accounts: admins, reviewers and every visitor id ever seen with one of their accounts. */
-const OURS_FILTER = `not (coalesce(user_id, '') = any($3::text[]) or visitor in (select visitor from web_events where user_id = any($3::text[])))`;
+/** Uses $3 for our ids (lib/our-traffic.ts loadOurIds); lib/metrics-digest.ts reads the same rows with it. */
+export const OURS_FILTER = `not (coalesce(user_id, '') = any($3::text[]) or visitor in (select visitor from web_events where user_id = any($3::text[])))`;
 
 /**
  * Visitors whose page was never on screen: every row they ever sent is a page_view (no page_leave, no click). That is
@@ -437,7 +438,7 @@ const GLANCE_SQL = `select visitor from web_events group by visitor
   having bool_and(event in ${PASSIVE_SQL})
      and coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) < 2
      and coalesce(max((props->>'scroll')::float) filter (where event = 'page_leave'), 0) = 0`;
-const SEEN_FILTER = `visitor not in (${GLANCE_SQL})`;
+export const SEEN_FILTER = `visitor not in (${GLANCE_SQL})`;
 
 export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date()): Promise<Engagement> {
   const ours = q.includeOurs ? [] : await loadOurIds(db);

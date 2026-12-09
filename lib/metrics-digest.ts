@@ -1,5 +1,5 @@
 import type { Db } from "./db";
-import { loadEngagement, type Engagement } from "./engagement";
+import { loadEngagement, OURS_FILTER, SEEN_FILTER, type Engagement } from "./engagement";
 import { loadOurIds } from "./our-traffic";
 
 /**
@@ -44,7 +44,35 @@ export type Digest = {
   money: MoneyDay;
   sources: { source: string; visitors: number; created: number }[];
   top_pages: { path: string; visitors: number }[];
+  health: Health;
 };
+
+/** A share: how many of how many. The rate is left to the message, which says "too few" under MIN_COHORT. */
+export type Share = { of: number; n: number };
+
+/**
+ * The product-health numbers (2026-12-09, Dave: "Yeah do it", after an outside review asked for activation, engagement,
+ * retention, conversion): what the day's counts can't say on their own.
+ * - activation: of the last 7 days' new visitors, how many have made a character so far;
+ * - engaged: the day's visitors who did anything beyond loading a page, and people's Companion messages that day;
+ * - d7 / d30: of the visitors first seen in the 7 (30) days whose window has fully passed, how many came back on a later
+ *   UTC day within 7 (30) days of their first;
+ * - trials: Companion Plan free trials started that day, trials that turned into a first paid month that day, and plans
+ *   paid straight away (plan_events outcomes 'trial', a first 'rebill' after a trial, 'initial'), plus the last 30
+ *   days' trial conversion: of trials started 30 to 2 days ago (old enough to have been charged), how many paid.
+ * Our own browsers and accounts are left out, as everywhere else here. Visitors are the show's host only.
+ */
+export type Health = {
+  activation_7d: Share;
+  engaged_visitors: number;
+  companion: { messages: number; people: number };
+  d7: Share;
+  d30: Share;
+  trials: { started: number; converted: number; paid_direct: number; conversion_30d: Share };
+};
+
+/** Below this, a rate says nothing worth reading at Botchelor's traffic: the message gives the counts only. */
+export const MIN_COHORT = 10;
 
 /** The UTC day before `now`, YYYY-MM-DD: the last whole day there is. */
 export function digestDay(now: Date): string {
@@ -91,8 +119,77 @@ export async function moneyOn(db: Db, day: string, ours: string[]): Promise<Mone
   };
 }
 
+const dayStart = (day: string, plus = 0) => new Date(Date.parse(`${day}T00:00:00.000Z`) + plus * 86_400_000).toISOString();
+
+/** The product-health numbers for `day` (see Health). A handful of reads over web_events and the plan tables. */
+export async function loadHealth(db: Db, day: string, ours: string[], engagedVisitors: number): Promise<Health> {
+  const scope = `${OURS_FILTER} and ${SEEN_FILTER} and host = 'show'`;
+  const q = async <T,>(sql: string, args: unknown[]) => (await db.query<T & Record<string, unknown>>(sql, args)).rows[0] as T | undefined;
+  const n = (v: unknown) => Number(v ?? 0);
+  // New visitors in [$1, $2), and how many have a row on a later UTC day within $4 days of their first.
+  const cohort = async (from: string, to: string, days: number): Promise<Share> => {
+    const r = await q<{ of: number; n: number }>(
+      `select count(*)::int as of,
+              count(*) filter (where exists (
+                select 1 from web_events w where w.visitor = f.visitor
+                  and w.at >= date_trunc('day', f.first) + interval '1 day'
+                  and w.at < date_trunc('day', f.first) + make_interval(days => $4::int + 1)
+              ))::int as n
+       from (select visitor, min(at) as first from web_events where ${scope} group by visitor) f
+       where f.first >= $1 and f.first < $2`,
+      [from, to, ours, days],
+    );
+    return { of: n(r?.of), n: n(r?.n) };
+  };
+  const end = dayStart(day, 1);
+  const [activation, d7, d30, companion, trials, conversion] = await Promise.all([
+    q<{ of: number; n: number }>(
+      `select count(*)::int as of,
+              count(*) filter (where exists (select 1 from web_events w where w.visitor = f.visitor and w.event = 'character_created'))::int as n
+       from (select visitor, min(at) as first from web_events where ${scope} group by visitor) f
+       where f.first >= $1 and f.first < $2`,
+      [dayStart(day, -6), end, ours],
+    ),
+    // Day D's 7-day number: first seen D-13 .. D-7, so every one has had its full 7 days by the end of D.
+    cohort(dayStart(day, -13), dayStart(day, -6), 7),
+    cohort(dayStart(day, -59), dayStart(day, -29), 30),
+    q<{ messages: number; people: number }>(
+      `select count(*)::int as messages, count(distinct t.user_id)::int as people
+         from companion_messages m join companion_threads t on t.id = m.thread_id
+        where m.role = 'user' and m.created_at >= $1 and m.created_at < $2 and not (t.user_id = any($3::text[]))`,
+      [dayStart(day), end, ours],
+    ),
+    q<{ started: number; converted: number; paid_direct: number }>(
+      `select count(*) filter (where e.outcome = 'trial')::int as started,
+              count(*) filter (where e.outcome = 'rebill'
+                and exists (select 1 from plan_events t where t.stripe_subscription_id = e.stripe_subscription_id and t.outcome = 'trial')
+                and not exists (select 1 from plan_events r where r.stripe_subscription_id = e.stripe_subscription_id
+                                  and r.outcome = 'rebill' and r.received_at < e.received_at))::int as converted,
+              count(*) filter (where e.outcome = 'initial')::int as paid_direct
+         from plan_events e
+        where e.received_at >= $1 and e.received_at < $2 and not (coalesce(e.user_id, '') = any($3::text[]))`,
+      [dayStart(day), end, ours],
+    ),
+    q<{ of: number; n: number }>(
+      `select count(*)::int as of,
+              count(*) filter (where exists (select 1 from plan_events r where r.stripe_subscription_id = t.stripe_subscription_id and r.outcome = 'rebill'))::int as n
+         from plan_events t
+        where t.outcome = 'trial' and t.received_at >= $1 and t.received_at < $2 and not (coalesce(t.user_id, '') = any($3::text[]))`,
+      [dayStart(day, -29), dayStart(day, -1), ours],
+    ),
+  ]);
+  return {
+    activation_7d: { of: n(activation?.of), n: n(activation?.n) },
+    engaged_visitors: engagedVisitors,
+    companion: { messages: n(companion?.messages), people: n(companion?.people) },
+    d7,
+    d30,
+    trials: { started: n(trials?.started), converted: n(trials?.converted), paid_direct: n(trials?.paid_direct), conversion_30d: { of: n(conversion?.of), n: n(conversion?.n) } },
+  };
+}
+
 /** The digest's numbers from the engagement report the admin page reads (lib/engagement.ts), so the two always agree. */
-export function digestFrom(e: Engagement, money: MoneyDay): Digest {
+export function digestFrom(e: Engagement, money: MoneyDay, health: Health): Digest {
   const step = (key: string) => e.funnel.find((f) => f.key === key)?.visitors ?? 0;
   return {
     day: e.query.from,
@@ -112,6 +209,7 @@ export function digestFrom(e: Engagement, money: MoneyDay): Digest {
       .slice(0, 3)
       .map((s) => ({ source: s.source, visitors: s.visitors, created: s.created })),
     top_pages: e.pages.slice(0, 3).map((p) => ({ path: p.path, visitors: p.visitors })),
+    health,
   };
 }
 
@@ -120,7 +218,8 @@ export async function loadDigest(db: Db, day: string, now = new Date()): Promise
     loadEngagement(db, { from: day, to: day, includeOurs: false, host: "show" }, now),
     loadOurIds(db),
   ]);
-  return digestFrom(engagement, await moneyOn(db, day, ours));
+  const [money, health] = await Promise.all([moneyOn(db, day, ours), loadHealth(db, day, ours, engagement.totals.engaged_visitors)]);
+  return digestFrom(engagement, money, health);
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -129,6 +228,12 @@ function change(now: number, before: number): string {
   if (!before) return now ? "new" : "same as the day before";
   const pct = Math.round(((now - before) / before) * 100);
   return pct === 0 ? "same as the day before" : `${pct > 0 ? "+" : ""}${pct}% on the day before`;
+}
+
+/** "3 of 12 (25%)", the rate only from MIN_COHORT up: below it a percentage reads as a trend it isn't. */
+export function shareText(s: Share): string {
+  if (!s.of) return "none yet";
+  return s.of >= MIN_COHORT ? `${s.n} of ${s.of} (${Math.round((s.n / s.of) * 100)}%)` : `${s.n} of ${s.of} (too few for a rate)`;
 }
 
 /** The message, as plain lines: Slack shows *bold*, and an email reads fine with the stars. */
@@ -149,6 +254,10 @@ export function formatDigest(d: Digest, site: string): string {
     `*Visitors:* ${d.visitors} (${change(d.visitors, d.previous_visitors)}). ${d.new_visitors} new, ${d.returned} of them came back on a later day so far.`,
     `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout`,
     `*Money in:* ${money}`,
+    `*Activation:* ${shareText(d.health.activation_7d)} of the last 7 days' new visitors made a character`,
+    `*Engagement:* ${d.health.engaged_visitors} of ${d.visitors} visitors did something beyond reading · ${d.health.companion.messages} Companion message${d.health.companion.messages === 1 ? "" : "s"} from ${d.health.companion.people} ${d.health.companion.people === 1 ? "person" : "people"}`,
+    `*Came back:* within 7 days ${shareText(d.health.d7)} · within 30 days ${shareText(d.health.d30)}`,
+    `*Trials:* ${d.health.trials.started} started · ${d.health.trials.converted} became paid · ${d.health.trials.paid_direct} paid without a trial · last 30 days ${shareText(d.health.trials.conversion_30d)} trials paid`,
     `*Top sources:* ${sources}`,
     `*Top pages:* ${pages}`,
     `Our own browsers and accounts are left out. More: ${site}/admin/analytics`,
