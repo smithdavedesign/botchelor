@@ -119,7 +119,7 @@ Reply with only a JSON object (no markdown) with exactly these keys:
   "goals": ["what character_a is after on this date, as the audience sees it (never their secret agenda); on a later date, where they are now, deeper than last time", "what character_b is after, the same way"],
   "scenes": ["act 1: ${DATE_ACTS[0]}", "act 2: ${DATE_ACTS[1]}", "act 3: ${DATE_ACTS[2]}"],
   "twist": "one surprising turn, 1-2 sentences",
-  "finale": "how the date ends, 1-3 sentences, matching the decided ending and who leaves/rejects whom",
+  "finale": "how the date ends, 1-3 sentences, matching the decided ending and who leaves/rejects whom, shown in what they do and say (never name the ending as a verdict)",
   "best_line": "the single most memorable line from the date, under 20 words",
   "confessionals": ["character_a's one-sentence private reflection, first person", "character_b's one-sentence private reflection, first person"]
 }`;
@@ -406,6 +406,44 @@ export function plainConfessional(ending: Outcome["ending"], otherName: string):
   return `${o} and I didn't click tonight, and I think we both knew it.`;
 }
 
+/** #2593: a finale in plain words for the ending, for a show recap that twice said the opposite (checkEnding agrees with each). */
+export function plainFinale(ending: Outcome["ending"], names: readonly [string, string]): string {
+  const [a, b] = names.map(shortName);
+  if (ending === "second_date") return `${a} and ${b} say goodnight wanting to see each other again.`;
+  if (ending === "friends") return `${a} and ${b} part warmly, as friends, and leave it there.`;
+  return `${a} and ${b} go their separate ways, and the night is over.`;
+}
+
+/**
+ * #2776 (the 2026-12-08-1923 run: a finale closed "…, but this date ends as just friends."): words about the narrator's
+ * brief rather than the date: the ending named as a verdict, or the outcome it was handed.
+ */
+const BRIEF_TALK =
+  /\b(?:(?:this|the) date (?:ends|is ending|will end|is going to end) as (?:just friends|friends|an? (?:second|third|fourth|fifth|sixth|next) date|a disaster)\b|(?:the |this )?(?:decided|predetermined|pre-decided) (?:ending|outcome)\b|the ending is\b)/i;
+/** Where a clause starts, looking back from a match: a comma or a dash, with the joining word after it. */
+const CLAUSE_START = /(?:\s*[,;:—–]\s*|\s+-\s+)(?:(?:but|and|so|yet|though|although|because|as|while)\s+)?(?=[^,;:—–]*$)/i;
+
+/**
+ * #2776: the text with each sentence's talk about the brief taken out: from the clause it opens in to the sentence's end,
+ * or the whole sentence when that clause is all there is. "" when nothing is left (the caller then writes a plain one).
+ */
+export function stripBriefTalk(text: string): string {
+  if (!BRIEF_TALK.test(text)) return text;
+  const kept: string[] = [];
+  for (const sentence of text.trim().split(/(?<=[.!?…])\s+/)) {
+    const m = BRIEF_TALK.exec(sentence);
+    if (!m) {
+      kept.push(sentence);
+      continue;
+    }
+    const before = sentence.slice(0, m.index);
+    const cut = CLAUSE_START.exec(before);
+    const head = cut ? before.slice(0, cut.index).trim() : "";
+    if (head.split(/\s+/).filter(Boolean).length >= 3) kept.push(`${head.replace(/[,;:—–-]+$/, "")}${/[!?…]$/.test(sentence) ? sentence.slice(-1) : "."}`);
+  }
+  return kept.join(" ").trim();
+}
+
 /** What only the narrator is told: each character's soul (the one it's given), dealbreaker, and the creator's note. */
 export function privateTexts(input: DateInput, characters: readonly [Character, Character]): string[] {
   const out: string[] = [];
@@ -444,7 +482,9 @@ export async function narrateEpisode(
   const secret = privateTexts(input, characters);
   const open = publicTexts(characters, story);
   const leaks = (e: EpisodeDraft) => quotedPrivate(shownTexts(e), secret, open) !== null;
-  const finished = (e: EpisodeDraft) => orderConfessionals(anchorBestLine(e, story?.transcript ?? []), characters);
+  // #2776: a finale that talks about its brief loses that clause (a plain one stands in when nothing's left).
+  const finished = (e: EpisodeDraft) =>
+    orderConfessionals(anchorBestLine({ ...e, finale: stripBriefTalk(e.finale) || plainFinale(outcome.ending, [characters[0].name, characters[1].name]) }, story?.transcript ?? []), characters);
   const reasons: string[] = [];
   // #2606: a confessional that gives one character the other's own detail goes back once with a note saying whose it is;
   // on the last try it's replaced with a plain one rather than airing the wrong person's trait.
