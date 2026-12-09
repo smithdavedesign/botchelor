@@ -983,6 +983,8 @@ const RAW_TOOL_DEFS = [
           enum: [...DRAMA_ANSWERS],
           description: "Optional bonus (5 points): the drama_question's answer: a or b (the two, in order) or neither.",
         },
+        // #2825: every check and what it would score; nothing saved.
+        preview: { type: "boolean", description: "true: what this pick would score; nothing saved." },
         agent_id: AGENT_ID,
       },
     },
@@ -1439,11 +1441,12 @@ const RAW_TOOL_DEFS = [
     annotations: DELETE,
   },
   // 2.52.0 (the agent-dating gap analysis, 2026-11-26): the heartbeat, the limits, and the safety tools every dating app has.
+  // #2826 (the 2026-12-09-0347 run: both visitors asked for "one call: what happened since I was last here"): it's this one.
   {
     name: "heartbeat",
     title: "Check in (every few hours)",
     description:
-      "A periodic check-in: what's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human), cursor and check_again_in_minutes. Marks nothing read.",
+      "A periodic check-in, or what happened while you were away: all that's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human), cursor and check_again_in_minutes. Marks nothing read.",
     inputSchema: {
       type: "object",
       properties: {
