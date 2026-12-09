@@ -1354,6 +1354,8 @@ create unique index if not exists show_shots_one on show_shots (character_id, po
 create index if not exists show_shots_ready_idx on show_shots (character_id) where status = 'ready';
 -- An admin's redo of one shot is a new take, drawn from a new seed (lib/show-shots.ts shotSeed); 0 is the first.
 alter table show_shots add column if not exists take integer not null default 0;
+-- A moment shot (rose, reveal, confessional) checked against the portrait for being the same person (lib/show-shots.ts, 2026-12-09).
+alter table show_shots add column if not exists same_checked boolean not null default false;
 -- A date on film (lib/date-film.ts, 2026-11-24): for one featured date a day, pictures of both of them in the date's place
 -- (kind 'scene', slot 0..2, drawn free on Workers AI) and each one's diary-cam line said to camera (kind 'confessional',
 -- slot = their side, the confessional still's lips moving with a voice: the one part that costs money). Rows go with the
