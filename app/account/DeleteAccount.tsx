@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useT } from "@/app/I18nProvider";
 import { requestJson } from "../request";
+import { fillNodes } from "@/app/fillNodes";
 
 /** Where the Signed-in card's line and /contact point (#delete-account), which opens the fold. */
 export const DELETE_ACCOUNT_ID = "delete-account";
@@ -90,49 +91,38 @@ export default function DeleteAccount({
   const planWarning = renews !== null || plan === "active";
   return (
     <details ref={fold} className="ux-fold account-delete" id={DELETE_ACCOUNT_ID}>
-      <summary>{anonymous ? t("Delete everything") : "Delete my account"}</summary>
+      <summary>{anonymous ? t("Delete everything") : t("Delete my account")}</summary>
       <div className="account-delete-body">
         {anonymous ? (
           <p>{t("This deletes everything kept under this browser without an account (your characters, conversations and the rest), for good. There's no undo.")}</p>
         ) : (
-          <p>This deletes your account and what&apos;s kept under it, for good. There&apos;s no undo.</p>
+          <p>{t("This deletes your account and what's kept under it, for good. There's no undo.")}</p>
         )}
         <ul>
           <li>
-            <strong>Goes:</strong> your sign-in, the characters that never went on a date (with their pictures), your companion
-            conversations with what each companion remembers and your call records, the endings you called, your votes, points
-            and badges, and your settings.
+            {fillNodes(t("{b} your sign-in, the characters that never went on a date (with their pictures), your companion conversations with what each companion remembers and your call records, the endings you called, your votes, points and badges, and your settings."), { b: <strong>{t("Goes:")}</strong> })}
           </li>
           <li>
-            <strong>Stays, without you:</strong> the dates your characters went on, since they belong to the other side too. Your
-            characters&apos; names stay on those dates, with no owner, closed to new dates; everything private about them goes.
-            {" "}
-            {t("Payment records are kept, without your name, as tax rules require.")}
-            {plan !== "none" && " Your Companion Plan's billing record (the plan and the address you paid with, nothing you said) is kept while Stripe may still charge it."}
+            {fillNodes(t("{b} the dates your characters went on, since they belong to the other side too. Your characters' names stay on those dates, with no owner, closed to new dates; everything private about them goes. {x}{x2}"), { b: <strong>{t("Stays, without you:")}</strong>, x: t("Payment records are kept, without your name, as tax rules require."), x2: plan !== "none" && t(" Your Companion Plan's billing record (the plan and the address you paid with, nothing you said) is kept while Stripe may still charge it.") })}
           </li>
           <li>
-            <strong>Not refunded:</strong> dates you bought and haven&apos;t used go with the account. For a refund, ask us first (
-            <Link href="/terms#refunds">refunds</Link>).
+            {fillNodes(t("{b} dates you bought and haven't used go with the account. For a refund, ask us first ({link})."), { b: <strong>{t("Not refunded:")}</strong>, link: <Link href="/terms#refunds">{t("refunds")}</Link> })}
           </li>
         </ul>
         <p className="muted small">
-          Want a copy first? <a href="/api/me/export">Download your data</a>.
+          {fillNodes(t("Want a copy first? {link}."), { link: <a href="/api/me/export">{t("Download your data")}</a> })}
         </p>
         {planWarning && (
           <p className="notice" role={renews ? "alert" : undefined} data-plan-renews>
-            Your Companion Plan still renews, and deleting your account doesn&apos;t stop Stripe&apos;s charges. Cancel it first
-            {cancelAt ? (
+            {fillNodes(t("Your Companion Plan still renews, and deleting your account doesn't stop Stripe's charges. Cancel it first{x}{x2}"), { x: cancelAt ? (
               <>
-                {" "}
-                in{" "}
-                <a href={cancelAt} rel="noopener">
-                  Stripe&apos;s billing portal
-                </a>
+                {fillNodes(t("in {link}"), { link: <a href={cancelAt} rel="noopener">
+                  {t("Stripe's billing portal")}
+                </a> })}
               </>
             ) : (
-              <>, with the link in Stripe&apos;s receipt email</>
-            )}
-            {renews ? ", or delete anyway below." : "."}
+              <>{t(", with the link in Stripe's receipt email")}</>
+            ), x2: renews ? t(", or delete anyway below.") : "." })}
           </p>
         )}
         <form onSubmit={remove}>
@@ -143,7 +133,7 @@ export default function DeleteAccount({
             </label>
           )}
           <label>
-            Type {DELETE_WORD} to confirm
+            {t("Type")}{" "}{DELETE_WORD}{" "}{t("to confirm")}
             <input
               type="text"
               name="confirm"
@@ -156,7 +146,7 @@ export default function DeleteAccount({
             />
           </label>
           <button type="submit" className="button-danger" disabled={!deleteWordTyped(typed) || busy || done}>
-            {done ? "Deleted. Going home…" : busy ? "Deleting…" : renews ? "Delete anyway" : anonymous ? t("Delete everything for good") : "Delete my account for good"}
+            {done ? t("Deleted. Going home…") : busy ? t("Deleting…") : renews ? t("Delete anyway") : anonymous ? t("Delete everything for good") : t("Delete my account for good")}
           </button>
         </form>
         {error && (

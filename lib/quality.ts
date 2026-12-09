@@ -826,16 +826,40 @@ const SELF_TALK_ANYWHERE = [
  * Asides that are also ordinary speech ("Wait, you like jazz?"), so they count only in a narrator-only field (the
  * setting, the goals, the twist), never in scenes or confessionals, which carry the characters' voices.
  */
-const SELF_TALK_NARRATOR = [/(?:\.\.\.|…|[;,.—–-])\s*(?:wait|hmm+|oops|scratch that)\b[,.!:]?/i, /\bactually,?\s+no\b/i];
+// #2816 (the 2026-12-09-0247 run: "out-wait" in a recap was refused as self-talk): a hyphen is a break only with a space
+// before it ("paused - wait"); joined, it's one word.
+const SELF_TALK_NARRATOR = [/(?:\.\.\.|…|[;,.—–]|\s-)\s*(?:wait|hmm+|oops|scratch that)\b[,.!:]?/i, /\bactually,?\s+no\b/i];
+
+/** The first self-talk marker in `text` (where it starts, and the words it matched), or null. */
+function firstSelfTalk(text: string, narrator: boolean): { index: number; length: number } | null {
+  let first: { index: number; length: number } | null = null;
+  for (const re of narrator ? [...SELF_TALK_ANYWHERE, ...SELF_TALK_NARRATOR] : SELF_TALK_ANYWHERE) {
+    const m = re.exec(text);
+    if (m && (!first || m.index < first.index)) first = { index: m.index, length: m[0].length };
+  }
+  return first;
+}
 
 /** The first self-talk marker's position in `text`, or -1. `narrator`: also the asides that could be speech. */
 export function selfTalkAt(text: string, narrator = false): number {
-  let at = -1;
-  for (const re of narrator ? [...SELF_TALK_ANYWHERE, ...SELF_TALK_NARRATOR] : SELF_TALK_ANYWHERE) {
-    const m = re.exec(text);
-    if (m && (at < 0 || m.index < at)) at = m.index;
-  }
-  return at;
+  return firstSelfTalk(text, narrator)?.index ?? -1;
+}
+
+/**
+ * #2816: the words around the first self-talk marker, quoted back in a refusal so the writer sees what tripped it (the
+ * writer's own text, from a few words before the marker to a few after), or null.
+ */
+export function selfTalkQuote(text: string, narrator = false): string | null {
+  const hit = firstSelfTalk(text, narrator);
+  if (!hit) return null;
+  // A few words either side, cut at a word, not inside one (the text's own start and end stay whole).
+  const from = Math.max(0, hit.index - 30);
+  const to = hit.index + hit.length + 30;
+  const before = from > 0 ? text.slice(from, hit.index).replace(/^\S*\s/, "") : text.slice(0, hit.index);
+  const after = to < text.length ? text.slice(hit.index + hit.length, to).replace(/\s\S*$/, "") : text.slice(hit.index + hit.length);
+  const start = hit.index - before.length;
+  const end = hit.index + hit.length + after.length;
+  return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`.replace(/\s+/g, " ");
 }
 
 export const hasSelfTalk = (text: string, narrator = false): boolean => selfTalkAt(text, narrator) >= 0;

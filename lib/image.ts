@@ -9,6 +9,7 @@
  * the assets route, so the heavy bytes never sit inline in a page or an API body.
  */
 import { NO_FRANCHISE_WORDS } from "./franchise-words";
+import { clientMsg } from "./i18n/translate";
 import { assertGenerating } from "./compute";
 
 export const PROMPT_VERSION = "portrait-v1";
@@ -62,10 +63,10 @@ export const PORTRAIT_STYLES = ["illustrated", "anime", "semi_real", "photoreal"
 export type PortraitStyle = (typeof PORTRAIT_STYLES)[number];
 export const DEFAULT_PORTRAIT_STYLE: PortraitStyle = "illustrated";
 export const PORTRAIT_STYLE_LABELS: Record<PortraitStyle, string> = {
-  illustrated: "Illustrated",
-  anime: "Anime / manga",
-  semi_real: "Semi-realistic",
-  photoreal: "Photorealistic",
+  illustrated: clientMsg("Illustrated"),
+  anime: clientMsg("Anime / manga"),
+  semi_real: clientMsg("Semi-realistic"),
+  photoreal: clientMsg("Photorealistic"),
 };
 export const isPortraitStyle = (s: unknown): s is PortraitStyle =>
   typeof s === "string" && (PORTRAIT_STYLES as readonly string[]).includes(s);
