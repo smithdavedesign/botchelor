@@ -52,6 +52,13 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11, twelve: 12, a: 1, an: 1,
 };
 
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const TEENS: Record<string, number> = { thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const COMPOUND = new RegExp(
+  String.raw`\b(?:(${Object.keys(TENS).join("|")})(?:[- ](one|two|three|four|five|six|seven|eight|nine))?|(${Object.keys(TEENS).join("|")}))\b`,
+  "g",
+);
+
 const first = (n: string): string => firstNameOf(n);
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const named = (text: string, name: string): boolean => name.length > 1 && new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").test(text);
@@ -60,7 +67,12 @@ const named = (text: string, name: string): boolean => name.length > 1 && new Re
 function numbersIn(sentence: string, cues: readonly string[]): number[] {
   const out: number[] = [];
   for (const m of sentence.matchAll(/\b(\d{1,3})(?:st|nd|rd|th)?\b/g)) out.push(Number(m[1]));
-  const lower = sentence.toLowerCase();
+  // "forty-one", "nineteen": read whole and taken out, so "forty-one" is never read as "one".
+  let lower = sentence.toLowerCase().replace(COMPOUND, (m: string, tens?: string, unit?: string, teen?: string) => {
+    out.push(teen ? TEENS[teen] : TENS[tens!] + (unit ? NUMBER_WORDS[unit] : 0));
+    return " ";
+  });
+  lower = lower.replace(/\s+/g, " ");
   for (const [w, n] of Object.entries(NUMBER_WORDS)) {
     if (w === "a" || w === "an") {
       // "a proposal" is one; "a man who…" is no number at all.
