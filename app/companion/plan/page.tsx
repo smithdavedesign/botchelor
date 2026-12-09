@@ -16,6 +16,7 @@ import { DEEP_TURNS, RECENT_TURNS } from "@/lib/companion-prompt";
 import { planLink, planPrice, planPriceCents, PLANS, yearSaving } from "@/lib/paid-plans";
 import { getPublicCharacter } from "@/lib/game";
 import { shortName } from "@/lib/names";
+import { soft } from "@/lib/soft";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -120,7 +121,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const priceWords = per ? `${amount} ${per}` : amount;
   const onSale = planLink("companion") !== null;
   // Who sent them here (?with=, the out-of-replies card): the pitch names them. A public character only, else "they".
-  const withName = typeof withId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(withId) ? await getPublicCharacter(db, withId).then((c) => (c && !c.private ? shortName(c.name) : null)).catch(() => null) : null;
+  const withName = typeof withId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(withId) ? await getPublicCharacter(db, withId).then((c) => (c && !c.private ? shortName(c.name) : null)).catch(soft("plan page: who sent them", null)) : null;
   // The same plan paid once a year (lib/paid-plans.ts PlanSpec.year), with what it saves on twelve months.
   const yearPrice = onSale && planLink("companion", process.env, "year") ? planPrice("companion", process.env, "year") : null;
   const yearParts = yearPrice ? priceParts(yearPrice) : null;
