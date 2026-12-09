@@ -1229,3 +1229,18 @@ button.voice-note-play {
   color: var(--pass-ink);
   font-family: var(--font-display);
 }
+
+/* The plan's monthly / yearly choice (app/companion/plan/PlanCheckout.tsx, 2026-12-09). */
+.plan-terms {
+  border: 0;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.plan-save {
+  color: var(--accent-text);
+}
+.money-year {
+  margin-top: 0;
+}

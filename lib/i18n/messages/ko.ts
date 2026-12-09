@@ -1430,7 +1430,11 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "가장 힘들었던 작별은?",
     "When did you know who you'd pick?": "누구를 고를지 언제 알았나요?",
     "Is there anyone you regret sending home?": "집으로 보낸 걸 후회하는 사람이 있나요?",
-    "Ask {name} how it went": "{name}에게 어땠는지 물어보기"
+    "Ask {name} how it went": "{name}에게 어땠는지 물어보기",
+    "How often to pay": "결제 주기",
+    "Monthly: {price}": "월간: {price}",
+    "Yearly: {price}": "연간: {price}",
+    "save {n}%": "{n}% 절약"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan은 하루 제한이 없습니다: {n}일 무료 체험 후 {price}.",
@@ -2792,7 +2796,10 @@ const catalog: Catalog = {
     "Texted you": "메시지를 보냈어요",
     "Or text {name} now": "아니면 지금 {name}에게 문자하기",
     "First replies free, then a {n}-day free trial": "첫 답장은 무료, 그다음 {n}일 무료 체험",
-    "Date them": "데이트하기"
+    "Date them": "데이트하기",
+    "a year": "/년",
+    "or {price}: save {n}%": "또는 {price}: {n}% 절약",
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "연간 결제는 {price}이며, 체험 후 해지할 때까지 1년에 한 번 청구됩니다. 결제한 해의 끝까지 이용할 수 있고 부분 환불은 없습니다."
   }
 };
 

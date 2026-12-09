@@ -1430,7 +1430,11 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Qual despedida foi a mais difícil?",
     "When did you know who you'd pick?": "Quando você soube quem escolheria?",
     "Is there anyone you regret sending home?": "Você se arrepende de ter mandado alguém para casa?",
-    "Ask {name} how it went": "Pergunte a {name} como foi"
+    "Ask {name} how it went": "Pergunte a {name} como foi",
+    "How often to pay": "Com que frequência pagar",
+    "Monthly: {price}": "Mensal: {price}",
+    "Yearly: {price}": "Anual: {price}",
+    "save {n}%": "economize {n}%"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "O Companion Plan não tem limite diário: um teste grátis de {n} dia, depois {price}.",
@@ -2792,7 +2796,10 @@ const catalog: Catalog = {
     "Texted you": "Te mandou mensagem",
     "Or text {name} now": "Ou mande mensagem para {name} agora",
     "First replies free, then a {n}-day free trial": "Primeiras respostas grátis, depois um teste grátis de {n} dia",
-    "Date them": "Marcar um encontro"
+    "Date them": "Marcar um encontro",
+    "a year": "por ano",
+    "or {price}: save {n}%": "ou {price}: economize {n}%",
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "No anual, são {price}, cobrados uma vez por ano após o teste, até você cancelar; vale até o fim do ano pago, sem reembolsos parciais."
   }
 };
 

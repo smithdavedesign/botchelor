@@ -498,7 +498,7 @@ model-written hello. It is now written from that character's **last aired date**
 ## The plan (P2, built 2026-11-04)
 
 David, 2026-11-04: "open it up to the public and add the paywall with stripe".
-- **Free:** 30 replies a day across every companion (`COMPANION_FREE_PER_DAY`), counted per UTC day in
+- **Free:** 15 replies a day (30 until 2026-12-09) across every companion (`COMPANION_FREE_PER_DAY`), counted per UTC day in
   `companion_usage`. A send, an edit and another reply each take one before the reply is drawn; one that never came
   (the model down, a PG refusal, the crisis pause) is given back; the opener a new conversation starts with is free (so
   opens are rate-limited: 30 an hour, 100 a day). The free tier as a whole stops at 3,000 replies a day

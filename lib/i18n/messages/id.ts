@@ -1430,7 +1430,11 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Perpisahan mana yang paling berat?",
     "When did you know who you'd pick?": "Kapan kamu tahu siapa yang akan kamu pilih?",
     "Is there anyone you regret sending home?": "Apa ada yang kamu sesali karena dipulangkan?",
-    "Ask {name} how it went": "Tanya {name} bagaimana kencannya"
+    "Ask {name} how it went": "Tanya {name} bagaimana kencannya",
+    "How often to pay": "Seberapa sering membayar",
+    "Monthly: {price}": "Bulanan: {price}",
+    "Yearly: {price}": "Tahunan: {price}",
+    "save {n}%": "hemat {n}%"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
@@ -2792,7 +2796,10 @@ const catalog: Catalog = {
     "Texted you": "Mengirimimu pesan",
     "Or text {name} now": "Atau kirim pesan ke {name} sekarang",
     "First replies free, then a {n}-day free trial": "Balasan pertama gratis, lalu uji coba gratis {n} hari",
-    "Date them": "Kencan dengannya"
+    "Date them": "Kencan dengannya",
+    "a year": "per tahun",
+    "or {price}: save {n}%": "atau {price}: hemat {n}%",
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Dibayar tahunan, harganya {price}, ditagih setahun sekali setelah masa uji coba sampai kamu membatalkan; berlaku sampai akhir tahun yang kamu bayar, tanpa pengembalian sebagian."
   }
 };
 

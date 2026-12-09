@@ -1430,7 +1430,11 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Quel adieu a été le plus dur ?",
     "When did you know who you'd pick?": "Quand avez-vous su qui vous choisiriez ?",
     "Is there anyone you regret sending home?": "Regrettez-vous d'avoir renvoyé quelqu'un ?",
-    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé"
+    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé",
+    "How often to pay": "Fréquence de paiement",
+    "Monthly: {price}": "Mensuel : {price}",
+    "Yearly: {price}": "Annuel : {price}",
+    "save {n}%": "économisez {n} %"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",
@@ -2792,7 +2796,10 @@ const catalog: Catalog = {
     "Texted you": "T'a écrit",
     "Or text {name} now": "Ou écrivez à {name} maintenant",
     "First replies free, then a {n}-day free trial": "Premières réponses gratuites, puis un essai gratuit de {n} jour",
-    "Date them": "Un rendez-vous"
+    "Date them": "Un rendez-vous",
+    "a year": "par an",
+    "or {price}: save {n}%": "ou {price} : économisez {n} %",
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "En annuel, c'est {price}, prélevé une fois par an après l'essai, jusqu'à ce que vous résiliiez ; il court jusqu'à la fin de l'année payée, sans remboursement partiel."
   }
 };
 

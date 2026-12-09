@@ -1430,7 +1430,11 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "一番つらかった別れは？",
     "When did you know who you'd pick?": "誰を選ぶか、いつ決めた？",
     "Is there anyone you regret sending home?": "帰したことを後悔している人はいる？",
-    "Ask {name} how it went": "{name}にどうだったか聞く"
+    "Ask {name} how it went": "{name}にどうだったか聞く",
+    "How often to pay": "支払いの頻度",
+    "Monthly: {price}": "月額：{price}",
+    "Yearly: {price}": "年額：{price}",
+    "save {n}%": "{n}%お得"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
@@ -2792,7 +2796,10 @@ const catalog: Catalog = {
     "Texted you": "あなたにメッセージ",
     "Or text {name} now": "または今すぐ{name}にメッセージ",
     "First replies free, then a {n}-day free trial": "最初の返信は無料、その後{n}日間の無料トライアル",
-    "Date them": "デートする"
+    "Date them": "デートする",
+    "a year": "／年",
+    "or {price}: save {n}%": "または{price}：{n}%お得",
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "年払いは{price}で、無料体験の後、解約するまで年に一度請求されます。支払った年の終わりまで使え、日割りの返金はありません。"
   }
 };
 

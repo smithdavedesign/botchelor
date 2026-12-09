@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/paid-plans";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
 import { AFTER_DARK_ABOUT } from "@/lib/after-dark-public";
@@ -34,7 +35,7 @@ import MemoryMap from "../MemoryMap";
 /** The other policy pages' date (content policy, 2257, cancelling). */
 export const LAST_UPDATED = "Last updated 19 November 2026.";
 /** The terms' date (and, until 1 December, the privacy notice's): they changed after the rest. */
-export const TERMS_PRIVACY_UPDATED = "Last updated 8 December 2026.";
+export const TERMS_PRIVACY_UPDATED = "Last updated 9 December 2026.";
 /** The privacy notice's date: it changed after the terms (1 December: what a character remembers, mapped). */
 export const PRIVACY_UPDATED = "Last updated 8 December 2026.";
 /** What changed last time, in a line. */
@@ -483,6 +484,11 @@ export function TermsSections() {
         <li>
           <strong>It renews every month until you cancel.</strong> The price you agreed to is charged to the same card each month. If the price ever changes,
           we tell you first and the new price applies only from the next renewal after that notice; you can cancel before it does.
+        </li>
+        <li>
+          <strong>Or once a year.</strong> You can pick the yearly plan instead ({PLANS.companion.year?.price ?? "a yearly price"}, shown on the plan page before you
+          pay). The same rules apply with a year in place of a month: it&apos;s charged once a year until you cancel, and cancelling takes effect at the end of the
+          year you&apos;ve paid for, with no partial refunds.
         </li>
         <li>
           <strong>Cancel any time, online,</strong> in Stripe&apos;s billing portal (linked on the plan page and in your receipt) or by emailing us.

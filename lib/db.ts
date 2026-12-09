@@ -1591,6 +1591,8 @@ create table if not exists plan_entitlements (
   primary key (user_id, plan)
 );
 create index if not exists plan_entitlements_sub_idx on plan_entitlements (stripe_subscription_id);
+-- 'month' or 'year' (lib/paid-plans.ts PLAN_TERMS): what the receipt and the reminder say it renews every.
+alter table plan_entitlements add column if not exists term text not null default 'month';
 -- A Subscribe click: its random id goes to Stripe as client_reference_id, never the person's id.
 create table if not exists plan_checkouts (
   id text primary key,
@@ -1598,6 +1600,8 @@ create table if not exists plan_checkouts (
   plan text not null,
   created_at timestamptz not null default now()
 );
+-- What the click bought: 'month', or 'year' for a yearly link (lib/paid-plans.ts PLAN_TERMS, 2026-12-09).
+alter table plan_checkouts add column if not exists term text not null default 'month';
 -- Each Stripe event, applied once.
 create table if not exists plan_events (
   event_id text primary key,
