@@ -491,6 +491,13 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           {/* A shelf of small title cards, not rows (docs/show-style.md: faces first). Three: the hero already plays the
               latest and /watch has the rest (the audit, 2026-11-11, 2.1: six cards, two of them the same mixer). */}
           <EpisodeShelf items={aired.items.slice(0, 3)} t={t} prefetch={false} />
+          {lead ? (
+            <p className="muted small">
+              <IntentLink href="/dates" data-track="every-date" data-track-where="home">
+                {t("Every other date: mixers and people's own")} →
+              </IntentLink>
+            </p>
+          ) : null}
         </section>
       )}
 

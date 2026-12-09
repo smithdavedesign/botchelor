@@ -2770,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name} vai para casa.",
     "In the limo: {name}": "Na limusine: {name}",
     "Next week": "Na próxima semana",
-    "Previously on {show}": "Anteriormente em {show}"
+    "Previously on {show}": "Anteriormente em {show}",
+    "Every other date: mixers and people's own": "Todos os outros encontros: mixers e os das pessoas"
   }
 };
 

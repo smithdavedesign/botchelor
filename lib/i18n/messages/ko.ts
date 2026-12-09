@@ -2770,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name}, 집으로 돌아가요.",
     "In the limo: {name}": "리무진 안: {name}",
     "Next week": "다음 주",
-    "Previously on {show}": "지난 {show}"
+    "Previously on {show}": "지난 {show}",
+    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트"
   }
 };
 
