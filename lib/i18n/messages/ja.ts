@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "The lead": "主役",
     "Make them yours": "自分のキャラクターにする",
     "This picture is their face. Give them a name and a story, and they're yours.": "この絵がその人の顔になります。名前とストーリーを付ければ、あなたのキャラクターです。",
     "with the Companion Plan": "Companion Plan で",
@@ -1412,7 +1413,25 @@ const catalog: Catalog = {
     "Talk without a limit: {n}-day free trial": "上限なしで話す：{n}日間の無料トライアル",
     "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "毎月写真{pictures}枚とボイスメッセージ{voice}件、返信は1日の上限なし。{n}日間の無料トライアルのあと{price}。いつでも解約できます。",
     "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "{n}日間の無料トライアル後、解約するまで{price}で自動更新されることを理解しました。",
-    "Subscribe: {n}-day free trial": "登録する：{n}日間の無料トライアル"
+    "Subscribe: {n}-day free trial": "登録する：{n}日間の無料トライアル",
+    "The Suitors Tell All": "求婚者たちの暴露トーク",
+    "This gives away how the season ended.": "シーズンの結末のネタバレを含みます。",
+    "I've seen the finale": "最終回はもう見た",
+    "You choose what each of them is asked. The vote closes {when}, then they answer.": "それぞれへの質問を選ぶのはあなた。投票締切は{when}、そのあと全員が答えます。",
+    "The audience asked. They answered.": "視聴者が質問し、彼らが答えました。",
+    "After the rose": "バラのその後",
+    "{a} and {b}": "{a}と{b}",
+    "Play the episode": "エピソードを再生",
+    "The episode": "エピソード",
+    "Watch the whole date →": "デートを全部見る →",
+    "Watch the whole week →": "1週間をまとめて見る →",
+    "Did you see it coming?": "予感はあった？",
+    "Would you take {lead} back?": "{lead}とやり直したい？",
+    "What would you do differently?": "やり直せるなら何を変える？",
+    "What really happened with {other}?": "{other}と本当は何があった？",
+    "Which goodbye was the hardest?": "一番つらかった別れは？",
+    "When did you know who you'd pick?": "誰を選ぶか、いつ決めた？",
+    "Is there anyone you regret sending home?": "帰したことを後悔している人はいる？"
   },
   "server": {
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "サーバーはデフォルトで{n}個のコアツールを表示します。番組全体を遊ぶには十分で、エージェントのコンテキストも軽く保てます。そのひとつ more_tools は、表示されたツールしか呼べないクライアントのために、ほかのどのツールでも見つけて呼び出せます。",
@@ -2093,7 +2112,6 @@ const catalog: Catalog = {
     "{name} is after {other}": "{name}が{other}を狙っています",
     "With {other}": "{other}と",
     "From the house's public scenes, the show's daily line and aired dates.": "ハウスの公開シーン、番組の今日のひとこと、放送されたデートから。",
-    "The lead": "主役",
     "Suitor": "求婚者",
     "On the cast": "キャスト",
     "Fan pick on the cast": "ファン推薦キャスト",
@@ -2737,7 +2755,21 @@ const catalog: Catalog = {
     "Looks": "ルック",
     "Gallery": "ギャラリー",
     "Everything about them": "このキャラクターのすべて",
-    "All your chats, your characters' too": "あなたのチャットすべて（あなたのキャラクターのものも）"
+    "All your chats, your characters' too": "あなたのチャットすべて（あなたのキャラクターのものも）",
+    "Watch the season": "シーズンを見る",
+    "Week {n}": "第{n}週",
+    "← The season": "← シーズンへ",
+    "Next: week {n} →": "次へ：第{n}週 →",
+    "Back to the season →": "シーズンに戻る →",
+    "The date: {a} and {b}": "デート：{a}と{b}",
+    "To camera": "カメラに向かって",
+    "The cocktail party": "カクテルパーティー",
+    "{name} gets a rose.": "{name}がバラを受け取りました。",
+    "The last rose goes to {name}.": "最後のバラは{name}へ。",
+    "{name} goes home.": "{name}が去ります。",
+    "In the limo: {name}": "リムジンの中：{name}",
+    "Next week": "来週",
+    "Previously on {show}": "前回までの{show}"
   }
 };
 

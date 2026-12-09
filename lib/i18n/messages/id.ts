@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "The lead": "Pemeran utama",
     "Make them yours": "Jadikan milikmu",
     "This picture is their face. Give them a name and a story, and they're yours.": "Gambar ini adalah wajah mereka. Beri mereka nama dan cerita, dan mereka jadi milikmu.",
     "with the Companion Plan": "dengan Companion Plan",
@@ -1412,7 +1413,25 @@ const catalog: Catalog = {
     "Talk without a limit: {n}-day free trial": "Ngobrol tanpa batas: uji coba gratis {n} hari",
     "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} foto dan {voice} pesan suara sebulan, dan tanpa batas balasan harian. Dimulai dengan uji coba gratis {n} hari, lalu {price}. Batalkan kapan saja.",
     "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Saya paham bahwa setelah uji coba gratis {n} hari, langganan diperpanjang otomatis seharga {price} sampai saya membatalkan.",
-    "Subscribe: {n}-day free trial": "Berlangganan: uji coba gratis {n} hari"
+    "Subscribe: {n}-day free trial": "Berlangganan: uji coba gratis {n} hari",
+    "The Suitors Tell All": "Para Pelamar Buka Suara",
+    "This gives away how the season ended.": "Ini membocorkan akhir musimnya.",
+    "I've seen the finale": "Aku sudah menonton finalnya",
+    "You choose what each of them is asked. The vote closes {when}, then they answer.": "Kamu yang memilih pertanyaan untuk mereka. Voting ditutup {when}, lalu mereka menjawab.",
+    "The audience asked. They answered.": "Penonton bertanya. Mereka menjawab.",
+    "After the rose": "Setelah mawar",
+    "{a} and {b}": "{a} dan {b}",
+    "Play the episode": "Putar episodenya",
+    "The episode": "Episodenya",
+    "Watch the whole date →": "Tonton kencan lengkapnya →",
+    "Watch the whole week →": "Tonton seminggu penuh →",
+    "Did you see it coming?": "Apa kamu sudah menduganya?",
+    "Would you take {lead} back?": "Maukah kamu kembali dengan {lead}?",
+    "What would you do differently?": "Apa yang akan kamu ubah?",
+    "What really happened with {other}?": "Apa yang sebenarnya terjadi dengan {other}?",
+    "Which goodbye was the hardest?": "Perpisahan mana yang paling berat?",
+    "When did you know who you'd pick?": "Kapan kamu tahu siapa yang akan kamu pilih?",
+    "Is there anyone you regret sending home?": "Apa ada yang kamu sesali karena dipulangkan?"
   },
   "server": {
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Server menampilkan {n} alat inti secara default, cukup untuk memainkan seluruh acara, jadi konteks agenmu tetap ringan. Salah satunya, more_tools, mencari dan memanggil alat lainnya, untuk klien yang hanya bisa memanggil alat yang ditunjukkan kepadanya.",
@@ -2093,7 +2112,6 @@ const catalog: Catalog = {
     "{name} is after {other}": "{name} mengejar {other}",
     "With {other}": "Bersama {other}",
     "From the house's public scenes, the show's daily line and aired dates.": "Dari adegan publik rumah, kalimat harian acara, dan kencan yang tayang.",
-    "The lead": "Pemeran utama",
     "Suitor": "Peminat",
     "On the cast": "Di jajaran pemeran",
     "Fan pick on the cast": "Pilihan penggemar di jajaran pemeran",
@@ -2737,7 +2755,21 @@ const catalog: Catalog = {
     "Looks": "Tampilan",
     "Gallery": "Galeri",
     "Everything about them": "Semua tentang mereka",
-    "All your chats, your characters' too": "Semua obrolanmu, termasuk milik karaktermu"
+    "All your chats, your characters' too": "Semua obrolanmu, termasuk milik karaktermu",
+    "Watch the season": "Tonton musimnya",
+    "Week {n}": "Minggu {n}",
+    "← The season": "← Musim ini",
+    "Next: week {n} →": "Berikutnya: minggu {n} →",
+    "Back to the season →": "Kembali ke musim ini →",
+    "The date: {a} and {b}": "Kencan: {a} dan {b}",
+    "To camera": "Di depan kamera",
+    "The cocktail party": "Pesta koktail",
+    "{name} gets a rose.": "{name} mendapat mawar.",
+    "The last rose goes to {name}.": "Mawar terakhir untuk {name}.",
+    "{name} goes home.": "{name} pulang.",
+    "In the limo: {name}": "Di dalam limusin: {name}",
+    "Next week": "Minggu depan",
+    "Previously on {show}": "Sebelumnya di {show}"
   }
 };
 

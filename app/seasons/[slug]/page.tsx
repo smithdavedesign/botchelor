@@ -22,7 +22,10 @@ import { PoolBoardList } from "@/app/SeasonPool";
 import { freezeSeasonPool, poolBoard } from "@/lib/season-pool";
 import { posterCard } from "../season-poster";
 import { heroVenue, venueIdForPlace } from "../season-visuals";
+import SeasonEpisodes from "./SeasonEpisodes";
 import SeasonLive from "./SeasonLive";
+import { episodeWeeks } from "@/lib/season-episode";
+import { hasTellAll } from "@/lib/tell-all";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
 import { flairById, type Flair } from "@/lib/show-flair";
 import { soft } from "@/lib/soft";
@@ -77,14 +80,20 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   const id = seasonIdFromSlug((await params).slug);
   if (!id) notFound();
   const db = await getDb();
-  const live = await liveSeasonFormat(db, id).catch(() => null);
+  // With it, a lead season's episodes and its Tell All, while it runs and once it's closed.
+  const [live, weeks, tellAll] = await Promise.all([
+    liveSeasonFormat(db, id).catch(() => null),
+    episodeWeeks(db, id).catch(soft("season-page:episodes", [])),
+    hasTellAll(db, id).catch(soft("season-page:tell-all", false)),
+  ]);
+  const episodes = <SeasonEpisodes path={seasonRef(id).path} weeks={weeks} tellAll={tellAll} />;
   if (live) {
     if (seasonPageLiveOn()) {
       const data = await loadSeasonLive(db, id, live.phase, live.def);
       // Who's back from an earlier season, and what they won there (lib/show-flair.ts): closed seasons only, never this one.
       const ids = [data.lead?.id, ...(data.suitors ?? []).map((s) => s.id), ...(data.casting?.cast ?? []).map((s) => s.id)].filter((x): x is string => !!x);
       const flair = ids.length && characterCreditsOn() ? flairById(await characterCredits(db, ids).catch(soft("season-page:flair", new Map()))) : new Map<string, Flair[]>();
-      return <SeasonLive data={data} flair={flair} />;
+      return <SeasonLive data={data} flair={flair} episodes={episodes} />;
     }
     if (live.phase === "preseason") redirect(`/casting${await queryOf(searchParams)}`);
   }
@@ -352,6 +361,8 @@ export default async function SeasonPage({ params, searchParams }: Props) {
           </ul>
         </section>
       )}
+
+      {episodes}
 
       {pool && (
         <section aria-labelledby="pool" className="season-pool">

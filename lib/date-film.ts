@@ -45,6 +45,9 @@ import { keepBytes } from "./object-store";
 import { venueBackdrop } from "./portraits";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { checkPgPictureText } from "./safety";
+import { ceremonySundays } from "./season-format";
+import { seasonFormatNow } from "./season-format-store";
+import { soft } from "./soft";
 import { shotFile, shotSource } from "./show-shots";
 import { pgSubject } from "./studio/pg";
 import { resizedWebp } from "./thumbs";
@@ -110,8 +113,17 @@ export type FilmHold = { day: string; held: number };
  * Holds `usd` of the day's and the month's ceilings, atomically: null when either would be passed (nothing is held).
  * One statement: two requests can't both take the last of a day.
  */
-export async function holdFilmBudget(db: Db, usd: number, now: Date = new Date(), env: Env = process.env): Promise<FilmHold | null> {
-  const { day: dayCap, month: monthCap } = filmBudgets(env);
+export async function holdFilmBudget(
+  db: Db,
+  usd: number,
+  now: Date = new Date(),
+  env: Env = process.env,
+  /** `dayCap`: a ceremony Sunday's own ceiling; `reserve`: what the month keeps back for the ceremonies still to come (lib/ceremony-film.ts). */
+  o: { dayCap?: number; reserve?: number } = {},
+): Promise<FilmHold | null> {
+  const caps = filmBudgets(env);
+  const dayCap = o.dayCap ?? caps.day;
+  const monthCap = Math.max(0, caps.month - (o.reserve ?? 0));
   const held = round6(usd);
   if (!(held > 0) || held > dayCap || held > monthCap) return null;
   const day = dayOf(now);
@@ -134,6 +146,21 @@ export async function settleFilmBudget(db: Db, hold: FilmHold, spent: number): P
       where day = $1`,
     [hold.day, hold.held, round6(Math.max(0, spent))],
   );
+}
+
+/** A ceremony Sunday's own ceiling, in dollars (Dave, 2026-12-08: "$1 on ceremony Sundays"): CEREMONY_FILM_USD, 0 for none. Nothing while DATE_FILM_DAY_USD is 0. */
+export const CEREMONY_USD = 1;
+export const ceremonyFilmUsd = (env: Env = process.env): number => (!dateFilmOn(env) || env.CEREMONY_FILM?.trim() === "0" || filmBudgets(env).day === 0 ? 0 : dollars(env.CEREMONY_FILM_USD, CEREMONY_USD));
+
+/**
+ * What the month's ceiling keeps back from the daily dates for the rose ceremonies it still holds, so the finale is never
+ * the night with nothing left. The month's ceiling itself doesn't move. 0 on a season without a lead.
+ */
+async function ceremonyReserve(db: Db, now: Date, env: Env): Promise<number> {
+  const each = ceremonyFilmUsd(env);
+  const def = each > 0 ? await seasonFormatNow(db, now).catch(soft("film: the season's format", null)) : null;
+  const today = dayOf(now);
+  return def?.lead ? each * ceremonySundays(def, now).filter((d) => d >= today).length : 0;
 }
 
 /* ------------------------------------------------- the prompts ------------------------------------------------- */
@@ -235,7 +262,7 @@ async function claim(db: Db, episodeId: string, kind: Row["kind"], slot: number,
 const fail = (db: Db, id: string, status: "failed" | "refused", error: string) =>
   db.query(`update date_film set status = $2, error = $3, updated_at = now() where id = $1`, [id, status, error.slice(0, 300)]);
 
-async function bytesAt(url: string, doFetch: typeof fetch): Promise<Buffer | null> {
+export async function bytesAt(url: string, doFetch: typeof fetch): Promise<Buffer | null> {
   try {
     if (url.startsWith("data:")) return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
     const res = await doFetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -319,6 +346,34 @@ async function drawScenes(db: Db, view: EpisodeView, pair: readonly [Character, 
 /** The id inside a shot's address (/api/shots/<id>.webp). */
 const shotIdOf = (src: string | null | undefined): string | null => /\/api\/shots\/([\w-]{1,64})\.webp/.exec(src ?? "")?.[1] ?? null;
 
+/** What one line to camera holds of a ceiling before it's made: a full take and every voice it might take to fit one. */
+export const takeHoldUsd = (cuts: readonly string[]): number => FILM_CLIP_MAX_USD + cuts.reduce((sum, cut) => sum + cut.length * VOICE_USD_PER_CHAR, 0);
+
+/** Whether a take's failure may still be billed (it ran out of time): its hold stays. */
+export const maybeBilled = (why: string): boolean => /timed? ?out|didn't finish|canceled/i.test(why);
+
+/**
+ * One line said to camera by a still: its voice, at its longest cut first (one that runs past a take is said again,
+ * shorter), then the talking model. `spend` hears each cost as it lands, so a take that throws is still counted.
+ */
+export async function talkingTake(still: Buffer, cuts: readonly string[], voice: string, token: string, env: Env, spend: (usd: number) => void, prompt: string = FILM_PROMPT): Promise<{ words: string; seconds: number; file: { bytes: Buffer } }> {
+  let take: ReturnType<typeof voiceForTake> = null;
+  let words = cuts[0] ?? "";
+  for (const cut of cuts) {
+    words = cut;
+    const wav = await streamBytes(await speakAura(cut, voice, { container: "wav", env }));
+    spend(cut.length * VOICE_USD_PER_CHAR);
+    take = voiceForTake(wav);
+    if (take) break;
+  }
+  if (!take) throw new Error(`the voice ran too long for one take (${words.length} characters)`);
+  const image = `data:image/jpeg;base64,${(await sharp(still).jpeg({ quality: 92 }).toBuffer()).toString("base64")}`;
+  const audio = `data:audio/wav;base64,${take.wav.toString("base64")}`;
+  const file = await runModel(token, FILM_MODEL, { image, audio, prompt, num_frames_per_chunk: take.frames }, { maxBytes: MAX_MP4, timeoutMs: 600_000, cancelAfter: "10m" });
+  spend(filmCost(take.frames));
+  return { words, seconds: take.seconds, file };
+}
+
 /** One confessional: the voice, then the take. What it spent, and whether it's kept. */
 async function filmConfessional(
   db: Db,
@@ -339,8 +394,7 @@ async function filmConfessional(
 
   // Held before anything is made: a full take and every voice it might take to fit one. Past the day's or the month's
   // ceiling, nothing is.
-  const voicesUsd = cuts.reduce((sum, cut) => sum + cut.length * VOICE_USD_PER_CHAR, 0);
-  const hold = await holdFilmBudget(db, FILM_CLIP_MAX_USD + voicesUsd, opts.now, opts.env);
+  const hold = await holdFilmBudget(db, takeHoldUsd(cuts), opts.now, opts.env, { reserve: await ceremonyReserve(db, opts.now, opts.env) });
   if (!hold) return { ok: false, tried: false, spent: 0, note: "the day's or the month's film budget is spent" };
 
   const voice = auraVoiceFor(who);
@@ -352,21 +406,10 @@ async function filmConfessional(
   }
   let spent = 0;
   try {
-    // Said at its longest first; a voice that runs past one take is said again, shorter.
-    let take: ReturnType<typeof voiceForTake> = null;
-    for (const cut of cuts) {
-      words = cut;
-      const wav = await streamBytes(await speakAura(cut, voice, { container: "wav", env: opts.env }));
-      spent += cut.length * VOICE_USD_PER_CHAR;
-      take = voiceForTake(wav);
-      if (take) break;
-    }
-    if (!take) throw new Error(`the voice ran too long for one take (${words.length} characters)`);
+    const take = await talkingTake(still.bytes, cuts, voice, token, opts.env, (usd) => (spent += usd));
+    words = take.words;
     if (words !== cuts[0]) await db.query(`update date_film set line = $2 where id = $1`, [id, words]);
-    const image = `data:image/jpeg;base64,${(await sharp(still.bytes).jpeg({ quality: 92 }).toBuffer()).toString("base64")}`;
-    const audio = `data:audio/wav;base64,${take.wav.toString("base64")}`;
-    const file = await runModel(token, FILM_MODEL, { image, audio, prompt: FILM_PROMPT, num_frames_per_chunk: take.frames }, { maxBytes: MAX_MP4, timeoutMs: 600_000, cancelAfter: "10m" });
-    spent += filmCost(take.frames);
+    const file = take.file;
     const kept = await keepBytes("clips", `film-${id}`, file.bytes, "video/mp4");
     await db.query(
       `update date_film set status = 'ready', error = null, mime = 'video/mp4', data = $2, object_key = $3, seconds = $4, voice = $5, poster_src = $6, cost_usd = $7, updated_at = now() where id = $1`,
@@ -378,7 +421,7 @@ async function filmConfessional(
     const why = err instanceof Error ? err.message : "the clip couldn't be made";
     await fail(db, id, "failed", why).catch(() => null);
     // A take that ran out of time may still be billed: its hold stays. Anything else settles to what was really spent.
-    if (!/timed? ?out|didn't finish|canceled/i.test(why)) await settleFilmBudget(db, hold, spent).catch(() => null);
+    if (!maybeBilled(why)) await settleFilmBudget(db, hold, spent).catch(() => null);
     else spent = hold.held;
     await db.query(`update date_film set cost_usd = $2 where id = $1`, [id, round6(spent)]).catch(() => null);
     return { ok: false, tried: true, spent, note: why.slice(0, 200) };

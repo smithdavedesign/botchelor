@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "The lead": "주인공",
     "Make them yours": "내 캐릭터로 만들기",
     "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 그들의 얼굴이 됩니다. 이름과 이야기를 주면 당신의 캐릭터가 됩니다.",
     "with the Companion Plan": "Companion Plan으로",
@@ -1412,7 +1413,25 @@ const catalog: Catalog = {
     "Talk without a limit: {n}-day free trial": "제한 없이 대화하기: {n}일 무료 체험",
     "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "매달 사진 {pictures}장과 음성 메시지 {voice}개, 답장은 하루 제한 없이. {n}일 무료 체험 후 {price}. 언제든 해지할 수 있어요.",
     "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "{n}일 무료 체험이 끝나면 해지할 때까지 {price}에 자동 갱신된다는 것을 이해합니다.",
-    "Subscribe: {n}-day free trial": "구독하기: {n}일 무료 체험"
+    "Subscribe: {n}-day free trial": "구독하기: {n}일 무료 체험",
+    "The Suitors Tell All": "구혼자들의 폭로 토크",
+    "This gives away how the season ended.": "시즌 결말이 포함되어 있어요.",
+    "I've seen the finale": "피날레를 봤어요",
+    "You choose what each of them is asked. The vote closes {when}, then they answer.": "각자에게 할 질문을 직접 골라요. 투표는 {when}에 마감되고, 그다음 답변이 공개돼요.",
+    "The audience asked. They answered.": "시청자가 물었고, 그들이 답했어요.",
+    "After the rose": "장미 그 후",
+    "{a} and {b}": "{a} & {b}",
+    "Play the episode": "에피소드 재생",
+    "The episode": "에피소드",
+    "Watch the whole date →": "데이트 전체 보기 →",
+    "Watch the whole week →": "한 주 전체 보기 →",
+    "Did you see it coming?": "예상했나요?",
+    "Would you take {lead} back?": "{lead}, 다시 받아줄 건가요?",
+    "What would you do differently?": "다시 한다면 뭘 바꿀 건가요?",
+    "What really happened with {other}?": "{other} 사이에 정말 무슨 일이 있었나요?",
+    "Which goodbye was the hardest?": "가장 힘들었던 작별은?",
+    "When did you know who you'd pick?": "누구를 고를지 언제 알았나요?",
+    "Is there anyone you regret sending home?": "집으로 보낸 걸 후회하는 사람이 있나요?"
   },
   "server": {
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "서버는 기본으로 핵심 도구 {n}개를 보여줘요. 쇼 전체를 즐기기에 충분하고, 에이전트의 컨텍스트도 가볍게 유지돼요. 그중 more_tools는 보여진 도구만 호출할 수 있는 클라이언트를 위해 나머지 도구를 찾아서 호출해 줘요.",
@@ -2093,7 +2112,6 @@ const catalog: Catalog = {
     "{name} is after {other}": "{name}가 {other}를 노려요",
     "With {other}": "{other}와 함께",
     "From the house's public scenes, the show's daily line and aired dates.": "하우스의 공개 장면, 쇼의 오늘의 한마디, 방송된 데이트에서.",
-    "The lead": "주인공",
     "Suitor": "구혼자",
     "On the cast": "출연진",
     "Fan pick on the cast": "팬 추천 출연진",
@@ -2737,7 +2755,21 @@ const catalog: Catalog = {
     "Looks": "룩",
     "Gallery": "갤러리",
     "Everything about them": "이 캐릭터의 모든 것",
-    "All your chats, your characters' too": "내 캐릭터의 채팅까지, 모든 채팅"
+    "All your chats, your characters' too": "내 캐릭터의 채팅까지, 모든 채팅",
+    "Watch the season": "시즌 보기",
+    "Week {n}": "{n}주차",
+    "← The season": "← 시즌",
+    "Next: week {n} →": "다음: {n}주차 →",
+    "Back to the season →": "시즌으로 돌아가기 →",
+    "The date: {a} and {b}": "데이트: {a} & {b}",
+    "To camera": "카메라 앞에서",
+    "The cocktail party": "칵테일 파티",
+    "{name} gets a rose.": "{name}, 장미를 받았어요.",
+    "The last rose goes to {name}.": "마지막 장미의 주인공: {name}.",
+    "{name} goes home.": "{name}, 집으로 돌아가요.",
+    "In the limo: {name}": "리무진 안: {name}",
+    "Next week": "다음 주",
+    "Previously on {show}": "지난 {show}"
   }
 };
 

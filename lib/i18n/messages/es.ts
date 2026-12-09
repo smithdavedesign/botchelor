@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "The lead": "Protagonista",
     "Make them yours": "Hazlos tuyos",
     "This picture is their face. Give them a name and a story, and they're yours.": "Esta imagen es su cara. Dales un nombre y una historia, y serán tuyos.",
     "with the Companion Plan": "con el Companion Plan",
@@ -1412,7 +1413,25 @@ const catalog: Catalog = {
     "Talk without a limit: {n}-day free trial": "Habla sin límite: prueba gratis de {n} día",
     "{pictures} pictures and {voice} voice notes a month, and no daily limit on replies. Starts with a {n}-day free trial, then {price}. Cancel any time.": "{pictures} fotos y {voice} notas de voz al mes, y sin límite diario de respuestas. Empieza con una prueba gratis de {n} día, luego {price}. Cancela cuando quieras.",
     "I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.": "Entiendo que, tras la prueba gratis de {n} día, se renueva automáticamente a {price} hasta que cancele.",
-    "Subscribe: {n}-day free trial": "Suscribirme: prueba gratis de {n} día"
+    "Subscribe: {n}-day free trial": "Suscribirme: prueba gratis de {n} día",
+    "The Suitors Tell All": "El reencuentro: los pretendientes lo cuentan todo",
+    "This gives away how the season ended.": "Esto revela cómo terminó la temporada.",
+    "I've seen the finale": "Ya vi la final",
+    "You choose what each of them is asked. The vote closes {when}, then they answer.": "Tú eliges qué se le pregunta a cada uno. La votación cierra {when} y luego responden.",
+    "The audience asked. They answered.": "El público preguntó. Ellos respondieron.",
+    "After the rose": "Después de la rosa",
+    "{a} and {b}": "{a} y {b}",
+    "Play the episode": "Reproducir el episodio",
+    "The episode": "El episodio",
+    "Watch the whole date →": "Ver la cita completa →",
+    "Watch the whole week →": "Ver la semana completa →",
+    "Did you see it coming?": "¿Lo viste venir?",
+    "Would you take {lead} back?": "¿Volverías con {lead}?",
+    "What would you do differently?": "¿Qué harías diferente?",
+    "What really happened with {other}?": "¿Qué pasó de verdad con {other}?",
+    "Which goodbye was the hardest?": "¿Qué despedida fue la más difícil?",
+    "When did you know who you'd pick?": "¿Cuándo supiste a quién elegirías?",
+    "Is there anyone you regret sending home?": "¿Te arrepientes de haber mandado a alguien a casa?"
   },
   "server": {
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "El servidor muestra {n} herramientas básicas por defecto, suficientes para jugar todo el show, así el contexto de tu agente se mantiene ligero. Una de ellas, more_tools, encuentra y llama a cualquiera de las demás, para clientes que solo pueden llamar a las herramientas que se les mostraron.",
@@ -2093,7 +2112,6 @@ const catalog: Catalog = {
     "{name} is after {other}": "{name} va detrás de {other}",
     "With {other}": "Con {other}",
     "From the house's public scenes, the show's daily line and aired dates.": "De las escenas públicas de la casa, la frase diaria del programa y las citas emitidas.",
-    "The lead": "Protagonista",
     "Suitor": "Pretendiente",
     "On the cast": "En el reparto",
     "Fan pick on the cast": "Elegido por los fans para el reparto",
@@ -2737,7 +2755,21 @@ const catalog: Catalog = {
     "Looks": "Looks",
     "Gallery": "Galería",
     "Everything about them": "Todo sobre ellos",
-    "All your chats, your characters' too": "Todos tus chats, también los de tus personajes"
+    "All your chats, your characters' too": "Todos tus chats, también los de tus personajes",
+    "Watch the season": "Ver la temporada",
+    "Week {n}": "Semana {n}",
+    "← The season": "← La temporada",
+    "Next: week {n} →": "Siguiente: semana {n} →",
+    "Back to the season →": "Volver a la temporada →",
+    "The date: {a} and {b}": "La cita: {a} y {b}",
+    "To camera": "A cámara",
+    "The cocktail party": "El cóctel",
+    "{name} gets a rose.": "{name} recibe una rosa.",
+    "The last rose goes to {name}.": "La última rosa es para {name}.",
+    "{name} goes home.": "{name} se va a casa.",
+    "In the limo: {name}": "En la limusina: {name}",
+    "Next week": "La próxima semana",
+    "Previously on {show}": "Anteriormente en {show}"
   }
 };
 

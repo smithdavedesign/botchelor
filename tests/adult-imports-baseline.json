@@ -143,6 +143,10 @@
   "lib/cast-intros.ts": [
     "settings"
   ],
+  "lib/ceremony-film.ts": [
+    "moderation",
+    "settings"
+  ],
   "lib/companion.ts": [
     "memory",
     "mode",
