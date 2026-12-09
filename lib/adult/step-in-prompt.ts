@@ -9,6 +9,7 @@
  * No explicit word is in any of it: how frank a scene gets is the viewer's lead and their intensity setting, never the
  * prompt's. Pure: no database, no model.
  */
+import { dialSheetLine } from "../character-bible";
 import type { Character } from "../character";
 import type { ChatMessage } from "../model";
 import { NEVER_WRITE_THE_PERSON, STORY_MODE_ANSWER, storyModeRules, storyModeTokens } from "../narration";
@@ -325,6 +326,7 @@ function sheetLines(c: Character): string[] {
     `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
     c.voice ? `Voice: ${c.voice}` : "",
     ...voiceKitLines(c),
+    dialSheetLine(c.id, "you"),
     c.extras.catchphrase ? `Catchphrase (once in a scene at most): ${c.extras.catchphrase}` : "",
     c.look.appearance ? `Looks: ${c.look.appearance}` : "",
   ].filter(Boolean);
