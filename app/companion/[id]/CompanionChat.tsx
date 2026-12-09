@@ -1665,7 +1665,7 @@ export default function CompanionChat({
 function ExtraPlanOffer({ kind, name, price, onClose }: { kind: "picture" | "voice"; name: string; price: string; onClose: () => void }) {
   const t = useT();
   return (
-    <div className="companion-plan-offer" role="status" data-companion-plan-offer={kind}>
+    <div className="companion-plan-offer" role="status" data-companion-plan-offer={kind} data-track-area="companion-plan-offer">
       <p>
         <strong>
           {kind === "picture"

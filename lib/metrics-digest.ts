@@ -1,6 +1,9 @@
 import type { Db } from "./db";
 import { loadEngagement, OURS_FILTER, SEEN_FILTER, type Engagement } from "./engagement";
 import { loadOurIds } from "./our-traffic";
+import { companionFreePerDay } from "./companion-plan";
+import { planPriceCents } from "./paid-plans";
+import { companionGuestReplies } from "./companion-shared";
 
 /**
  * The morning numbers (2026-11-27 product audit, David: "do 3"). Once a day the daily job's upkeep part sends the last UTC
@@ -45,6 +48,28 @@ export type Digest = {
   sources: { source: string; visitors: number; created: number }[];
   top_pages: { path: string; visitors: number }[];
   health: Health;
+  business: Business;
+};
+
+/**
+ * Where the money is made or lost (2026-12-09, Dave: "Do all four and the mcp work"), beside Health:
+ * - paywall: people who used up their free Companion replies that day (accounts at the daily cap, guests at their last
+ *   reply), visitors who had a plan offer on screen (section_seen on the plan bands and the pricing card), checkouts
+ *   opened, and plans started (trials and paid);
+ * - cancels: plans cancelled that day, split into trials cancelled before their first charge and paid plans, and plans
+ *   that ended;
+ * - cost: the fixed bills (money_entries, monthly ones over the month's days, yearly over 365) and the metered API spend
+ *   the daily balance readings saw (spend_snapshots: used_total's rise, else a prepaid balance's drop; Gemini has no
+ *   reading), against money in: paid orders plus the plan charges that day (first payments and renewals, at the price);
+ * - sources: the last 7 days' sign-ups and plan starts (trial or paid) by the source of each one's first visit;
+ * - agents: outside agents' MCP calls that day: agents, new agents (first call ever), calls and the share that failed.
+ */
+export type Business = {
+  paywall: { limit_hit: number; guests: number; offer_seen: number; checkouts: number; started: number };
+  cancels: { trial: number; paid: number; ended: number };
+  cost: { fixed_usd: number; metered_usd: number; providers: string[]; plan_charges: number; plan_usd: number };
+  sources: { signups: { source: string; n: number }[]; plans: { source: string; n: number }[] };
+  agents: { agents: number; new_agents: number; calls: number; failed: number };
 };
 
 /** A share: how many of how many. The rate is left to the message, which says "too few" under MIN_COHORT. */
@@ -188,8 +213,112 @@ export async function loadHealth(db: Db, day: string, ours: string[], engagedVis
   };
 }
 
+/** The plan offers: the bands under a companion and on /companion, and the plan's card on /pricing. */
+const OFFER_AREAS = ["companion-plan-band", "plan-companion", "companion-plan-offer"];
+
+export async function loadBusiness(db: Db, day: string, ours: string[], env: Env = process.env): Promise<Business> {
+  const start = dayStart(day);
+  const end = dayStart(day, 1);
+  const q = async <T,>(sql: string, args: unknown[]) => (await db.query<T & Record<string, unknown>>(sql, args)).rows as T[];
+  const n = (v: unknown) => Number(v ?? 0);
+  const firstSource = `(select coalesce(nullif(w.source, ''), 'direct') from web_events w where w.visitor = v.visitor order by w.at limit 1)`;
+  const month = day.slice(0, 7);
+  const [y, m] = month.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const [limits, guests, offers, checkouts, started, cancels, bills, meters, signups, plans, agents] = await Promise.all([
+    // Accounts at the free daily cap that day, no plan running.
+    q<{ n: number }>(
+      `select count(*)::int as n from companion_usage u join accounts a on a.user_id = u.user_id
+        where u.day = $1::date and u.replies >= $2 and not (u.user_id = any($3::text[]))
+          and not exists (select 1 from plan_entitlements p where p.user_id = u.user_id and p.status in ('active', 'cancelled') and (p.period_end is null or p.period_end > $4))`,
+      [day, companionFreePerDay(env), ours, start],
+    ),
+    // Guests whose replies in all reached their allowance on that day.
+    q<{ n: number }>(
+      `select count(*)::int as n from (
+         select u.user_id, sum(u.replies) filter (where u.day <= $1::date) as upto, sum(u.replies) filter (where u.day < $1::date) as before
+           from companion_usage u
+          where not exists (select 1 from accounts a where a.user_id = u.user_id) and not (u.user_id = any($3::text[]))
+          group by u.user_id
+       ) g where g.upto >= $2 and coalesce(g.before, 0) < $2`,
+      [day, companionGuestReplies(env), ours],
+    ),
+    q<{ n: number }>(
+      `select count(distinct visitor)::int as n from web_events
+        where event = 'section_seen' and props->>'area' = any($4::text[]) and at >= $1 and at < $2 and ${OURS_FILTER}`,
+      [start, end, ours, OFFER_AREAS],
+    ),
+    q<{ n: number }>(`select count(*)::int as n from plan_checkouts where created_at >= $1 and created_at < $2 and not (user_id = any($3::text[]))`, [start, end, ours]),
+    q<{ n: number }>(
+      `select count(*)::int as n from plan_events where outcome in ('trial', 'initial') and received_at >= $1 and received_at < $2 and not (coalesce(user_id, '') = any($3::text[]))`,
+      [start, end, ours],
+    ),
+    q<{ trial: number; cancels: number; ended: number; charges: number }>(
+      `select count(*) filter (where e.outcome in ('initial', 'rebill'))::int as charges,
+              count(*) filter (where e.outcome = 'cancel' and exists (select 1 from plan_events t where t.stripe_subscription_id = e.stripe_subscription_id and t.outcome = 'trial')
+                                 and not exists (select 1 from plan_events r where r.stripe_subscription_id = e.stripe_subscription_id and r.outcome = 'rebill'))::int as trial,
+              count(*) filter (where e.outcome = 'cancel')::int as cancels,
+              count(*) filter (where e.outcome = 'expiry')::int as ended
+         from plan_events e where e.received_at >= $1 and e.received_at < $2 and not (coalesce(e.user_id, '') = any($3::text[]))`,
+      [start, end, ours],
+    ),
+    q<{ usd: number | null }>(
+      `select sum(case when every = 'month' then usd / $2 else usd / 365 end)::float as usd from money_entries
+        where kind = 'cost' and every in ('month', 'year') and starts_on <= $1::date and (ends_on is null or ends_on >= $1::date)`,
+      [day, daysInMonth],
+    ),
+    // The readings on the day and the one before it: what each provider's usage rose by, or its prepaid balance fell by.
+    q<{ provider: string; usd: number | null }>(
+      `select c.provider,
+              (case when c.used_total_usd is not null and p.used_total_usd is not null then greatest(c.used_total_usd - p.used_total_usd, 0)
+                    when c.balance_usd is not null and p.balance_usd is not null then greatest(p.balance_usd - c.balance_usd, 0) end)::float as usd
+         from spend_snapshots c join spend_snapshots p on p.provider = c.provider and p.day = c.day - 1
+        where c.day = $1::date`,
+      [day],
+    ),
+    q<{ source: string; n: number }>(
+      `select ${firstSource} as source, count(*)::int as n
+         from (select distinct visitor from web_events where event = 'sign_up' and at >= $1 and at < $2 and ${OURS_FILTER}) v
+        group by 1 order by 2 desc limit 3`,
+      [dayStart(day, -6), end, ours],
+    ),
+    q<{ source: string; n: number }>(
+      `select coalesce(${firstSource}, 'unknown') as source, count(*)::int as n
+         from (select e.user_id, (select w.visitor from web_events w where w.user_id = e.user_id order by w.at limit 1) as visitor
+                 from plan_events e
+                where e.outcome in ('trial', 'initial') and e.received_at >= $1 and e.received_at < $2 and not (coalesce(e.user_id, '') = any($3::text[]))) v
+        group by 1 order by 2 desc limit 3`,
+      [dayStart(day, -6), end, ours],
+    ),
+    q<{ agents: number; new_agents: number; calls: number; failed: number }>(
+      `select count(distinct agent_id)::int as agents,
+              count(distinct agent_id) filter (where not exists (select 1 from mcp_calls o where o.agent_id = c.agent_id and o.created_at < $1))::int as new_agents,
+              count(*)::int as calls, count(*) filter (where not ok)::int as failed
+         from mcp_calls c
+        where c.created_at >= $1 and c.created_at < $2 and c.agent_id is not null and not (c.agent_id = any($3::text[]))`,
+      [start, end, ours],
+    ),
+  ]);
+  const c = cancels[0];
+  const metered = meters.filter((r) => r.usd !== null);
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return {
+    paywall: { limit_hit: n(limits[0]?.n) + n(guests[0]?.n), guests: n(guests[0]?.n), offer_seen: n(offers[0]?.n), checkouts: n(checkouts[0]?.n), started: n(started[0]?.n) },
+    cancels: { trial: n(c?.trial), paid: n(c?.cancels) - n(c?.trial), ended: n(c?.ended) },
+    cost: {
+      fixed_usd: round(n(bills[0]?.usd)),
+      metered_usd: round(metered.reduce((sum, r) => sum + n(r.usd), 0)),
+      providers: metered.map((r) => r.provider).sort(),
+      plan_charges: n(c?.charges),
+      plan_usd: round((n(c?.charges) * planPriceCents("companion", env)) / 100),
+    },
+    sources: { signups: signups.map((r) => ({ source: r.source, n: n(r.n) })), plans: plans.map((r) => ({ source: r.source, n: n(r.n) })) },
+    agents: { agents: n(agents[0]?.agents), new_agents: n(agents[0]?.new_agents), calls: n(agents[0]?.calls), failed: n(agents[0]?.failed) },
+  };
+}
+
 /** The digest's numbers from the engagement report the admin page reads (lib/engagement.ts), so the two always agree. */
-export function digestFrom(e: Engagement, money: MoneyDay, health: Health): Digest {
+export function digestFrom(e: Engagement, money: MoneyDay, health: Health, business: Business): Digest {
   const step = (key: string) => e.funnel.find((f) => f.key === key)?.visitors ?? 0;
   return {
     day: e.query.from,
@@ -210,6 +339,7 @@ export function digestFrom(e: Engagement, money: MoneyDay, health: Health): Dige
       .map((s) => ({ source: s.source, visitors: s.visitors, created: s.created })),
     top_pages: e.pages.slice(0, 3).map((p) => ({ path: p.path, visitors: p.visitors })),
     health,
+    business,
   };
 }
 
@@ -218,8 +348,8 @@ export async function loadDigest(db: Db, day: string, now = new Date()): Promise
     loadEngagement(db, { from: day, to: day, includeOurs: false, host: "show" }, now),
     loadOurIds(db),
   ]);
-  const [money, health] = await Promise.all([moneyOn(db, day, ours), loadHealth(db, day, ours, engagement.totals.engaged_visitors)]);
-  return digestFrom(engagement, money, health);
+  const [money, health, business] = await Promise.all([moneyOn(db, day, ours), loadHealth(db, day, ours, engagement.totals.engaged_visitors), loadBusiness(db, day, ours)]);
+  return digestFrom(engagement, money, health, business);
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -234,6 +364,22 @@ function change(now: number, before: number): string {
 export function shareText(s: Share): string {
   if (!s.of) return "none yet";
   return s.of >= MIN_COHORT ? `${s.n} of ${s.of} (${Math.round((s.n / s.of) * 100)}%)` : `${s.n} of ${s.of} (too few for a rate)`;
+}
+
+const usd = (v: number) => `$${v.toFixed(2)}`;
+const bySource = (rows: { source: string; n: number }[]) => (rows.length ? rows.map((r) => `${r.source} ${r.n}`).join(", ") : "none");
+
+/** The money lines: the paywall, cancels, cost against money in, who buys by source, and the agents. */
+export function businessLines(d: Digest): string[] {
+  const b = d.business;
+  const metered = b.cost.providers.length ? `${usd(b.cost.metered_usd)} metered (${b.cost.providers.join(", ")})` : "metered not read";
+  return [
+    `*Paywall:* ${b.paywall.limit_hit} used up their free replies${b.paywall.guests ? ` (${b.paywall.guests} without an account)` : ""} · ${b.paywall.offer_seen} saw a plan offer · ${b.paywall.checkouts} opened checkout · ${b.paywall.started} started a plan`,
+    `*Cancels:* ${b.cancels.trial} trial${b.cancels.trial === 1 ? "" : "s"} cancelled before paying · ${b.cancels.paid} paid plan${b.cancels.paid === 1 ? "" : "s"} cancelled · ${b.cancels.ended} ended`,
+    `*Cost vs money in:* ${usd(b.cost.fixed_usd)} fixed + ${metered} against ${usd(d.money.order_cents / 100 + b.cost.plan_usd)} in (${d.money.orders} order${d.money.orders === 1 ? "" : "s"}, ${b.cost.plan_charges} plan charge${b.cost.plan_charges === 1 ? "" : "s"})`,
+    `*Who buys (7 days), by first source:* sign-ups ${bySource(b.sources.signups)} · plans ${bySource(b.sources.plans)}`,
+    `*Agents (MCP):* ${b.agents.agents} outside agent${b.agents.agents === 1 ? "" : "s"} (${b.agents.new_agents} new) · ${b.agents.calls} tool call${b.agents.calls === 1 ? "" : "s"}${b.agents.calls ? `, ${Math.round((b.agents.failed / b.agents.calls) * 100)}% failed` : ""}`,
+  ];
 }
 
 /** The message, as plain lines: Slack shows *bold*, and an email reads fine with the stars. */
@@ -257,6 +403,7 @@ export function formatDigest(d: Digest, site: string): string {
     `*Activation:* ${shareText(d.health.activation_7d)} of the last 7 days' new visitors made a character`,
     `*Engagement:* ${d.health.engaged_visitors} of ${d.visitors} visitors did something beyond reading · ${d.health.companion.messages} Companion message${d.health.companion.messages === 1 ? "" : "s"} from ${d.health.companion.people} ${d.health.companion.people === 1 ? "person" : "people"}`,
     `*Came back:* within 7 days ${shareText(d.health.d7)} · within 30 days ${shareText(d.health.d30)}`,
+    ...businessLines(d),
     `*Trials:* ${d.health.trials.started} started · ${d.health.trials.converted} became paid · ${d.health.trials.paid_direct} paid without a trial · last 30 days ${shareText(d.health.trials.conversion_30d)} trials paid`,
     `*Top sources:* ${sources}`,
     `*Top pages:* ${pages}`,
