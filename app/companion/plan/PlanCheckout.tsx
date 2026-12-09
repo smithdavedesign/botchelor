@@ -12,8 +12,11 @@ import { requestJson } from "@/app/request";
  * Subscribe (app/api/plans/checkout): both boxes ticked, then off to Stripe's page. The renewal terms are said above the
  * boxes and agreed to here, before paying (California's auto-renewal law).
  */
-export function PlanCheckout({ price, trialDays = 0 }: { price: string; trialDays?: number }) {
+export function PlanCheckout({ price, trialDays = 0, year }: { price: string; trialDays?: number; year?: { price: string; save: number } | null }) {
   const t = useT();
+  // Monthly or yearly (lib/paid-plans.ts PlanSpec.year), when the year is on sale; the boxes and the button say the one picked.
+  const [term, setTerm] = useState<"month" | "year">("month");
+  const shown = term === "year" && year ? year.price : price;
   const [adult, setAdult] = useState(false);
   const [renews, setRenews] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,7 +30,7 @@ export function PlanCheckout({ price, trialDays = 0 }: { price: string; trialDay
     setError(null);
     setSignin(null);
     try {
-      const { ok, status, data, message } = await requestJson("/api/plans/checkout", { plan: "companion", attest: adult, renews });
+      const { ok, status, data, message } = await requestJson("/api/plans/checkout", { plan: "companion", term: year ? term : "month", attest: adult, renews });
       // The plan in the funnel (app/conversion.ts): begin_checkout once Stripe's page is opening, or the account wall.
       trackCheckoutAnswer(status, data, { sku: "companion_plan", place: "companion_plan" });
       if (ok && typeof data.url === "string") {
@@ -44,6 +47,21 @@ export function PlanCheckout({ price, trialDays = 0 }: { price: string; trialDay
   }
   return (
     <form className="plan-checkout" onSubmit={go}>
+      {year && (
+        <fieldset className="plan-terms">
+          <legend className="sr-only">{t("How often to pay")}</legend>
+          <label className="check">
+            <input type="radio" name="plan-term" value="month" checked={term === "month"} onChange={() => setTerm("month")} />
+            <span>{t("Monthly: {price}", { price })}</span>
+          </label>
+          <label className="check">
+            <input type="radio" name="plan-term" value="year" checked={term === "year"} onChange={() => setTerm("year")} data-track="companion-plan-year" />
+            <span>
+              {t("Yearly: {price}", { price: year.price })} <strong className="plan-save">{t("save {n}%", { n: year.save })}</strong>
+            </span>
+          </label>
+        </fieldset>
+      )}
       <label className="check">
         <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
         <span>{t("I'm 18 or older.")}</span>
@@ -52,13 +70,13 @@ export function PlanCheckout({ price, trialDays = 0 }: { price: string; trialDay
         <input type="checkbox" checked={renews} onChange={(e) => setRenews(e.target.checked)} />
         <span>
           {trialDays > 0
-            ? t("I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.", { n: trialDays, price })
-            : t("I understand it renews automatically at {price} until I cancel.", { price })}
+            ? t("I understand that after the {n}-day free trial it renews automatically at {price} until I cancel.", { n: trialDays, price: shown })
+            : t("I understand it renews automatically at {price} until I cancel.", { price: shown })}
         </span>
       </label>
       <p className="cta-row">
         <button type="submit" className="button" disabled={busy || !adult || !renews} data-track="companion-plan-subscribe">
-          {busy ? t("Opening Stripe…") : trialDays > 0 ? t("Subscribe: {n}-day free trial", { n: trialDays }) : t("Subscribe: {price}", { price })}
+          {busy ? t("Opening Stripe…") : trialDays > 0 ? t("Subscribe: {n}-day free trial", { n: trialDays }) : t("Subscribe: {price}", { price: shown })}
         </button>
       </p>
       {error && (

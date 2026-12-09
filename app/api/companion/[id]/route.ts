@@ -25,6 +25,7 @@ import {
   SCENE_PLACES,
   sendMessage,
   setReplyLength,
+  setQuoteOk,
   setTexts,
   setScene,
   swipeReply,
@@ -85,6 +86,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("carry_on") }),
   // The thread's switch for texts the character starts (a date aired, the house talked about them); never on silence.
   z.object({ action: z.literal("texts"), on: z.boolean() }),
+  z.object({ action: z.literal("quote"), on: z.boolean() }),
   z.object({ action: z.literal("report"), message_id: z.string().min(1).max(64), reason: z.enum(COMPANION_REPORT_REASONS) }),
   // A reply as a voice note (lib/companion-voice.ts); `buy`: the button showed the price, so a token may buy a bundle.
   z.object({ action: z.literal("voice"), message_id: z.string().min(1).max(64), buy: z.boolean().optional() }),
@@ -253,6 +255,9 @@ const post = async (req: Request, ctx: Ctx): Promise<Response> => {
       break;
     case "texts":
       r = await setTexts(db, sess.userId, id, input.on);
+      break;
+    case "quote":
+      r = await setQuoteOk(db, sess.userId, id, input.on);
       break;
     case "report":
       r = await reportMessage(db, sess.userId, id, input.message_id, input.reason);

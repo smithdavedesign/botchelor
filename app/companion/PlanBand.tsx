@@ -17,6 +17,7 @@ export default function PlanBand({ t, lang }: { t: T; lang: string }) {
       <div>
         <p className="kicker">{onSale ? price : t("Not on sale yet.")}</p>
         <h2 id="companion-plan-band-head">{t("The Companion Plan")}</h2>
+        <p className="money-pitch">{t("Be the one they text back.")}</p>
         {/* The free trial, said where the plan is (2026-12-09 site audit, item 1). */}
         {onSale && COMPANION_TRIAL_DAYS > 0 && <p className="money-trial">{t("Starts with a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</p>}
         <ul>

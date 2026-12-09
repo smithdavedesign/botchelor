@@ -90,7 +90,7 @@ export const POST = handle(async (req) => {
       const days = owner ? PLANS[owner.plan].trialDays : 0;
       if (owner && days > 0) {
         const email = str((o.customer_details as Record<string, unknown> | undefined)?.email);
-        await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, periodEnd: new Date(Date.now() + days * 86_400_000) });
+        await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, periodEnd: new Date(Date.now() + days * 86_400_000), term: owner.term });
         track("trial_started", { product: `${owner.plan}_plan` });
         outcome = "trial";
         await sendPlanEmail(db, owner.userId, owner.plan, "confirmation", process.env, true).catch((err) => console.error(`[plans] trial confirmation failed: ${err instanceof Error ? err.message : err}`));
@@ -102,13 +102,13 @@ export const POST = handle(async (req) => {
     } else if (o.mode === "subscription" && o.payment_status === "paid" && checkout) {
       owner = await checkoutOwner(db, checkout);
       subId = str(o.subscription);
-      if (owner && !paidAtLeast(o, planPriceCents(owner.plan))) {
+      if (owner && !paidAtLeast(o, planPriceCents(owner.plan, process.env, owner.term))) {
         // Another Payment Link (a cheaper one) carrying this checkout id: what it paid isn't the plan's price.
         console.error(`[plans] checkout ${str(o.id) ?? "?"} paid less than the ${owner.plan} plan's price: not granted (event ${event.data.id})`);
         outcome = "underpaid";
       } else if (owner) {
         const email = str((o.customer_details as Record<string, unknown> | undefined)?.email);
-        await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email });
+        await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, term: owner.term });
         track("purchase_completed", { product: `${owner.plan}_plan` });
         outcome = "initial";
         await sendPlanEmail(db, owner.userId, owner.plan, "confirmation").catch((err) => console.error(`[plans] confirmation failed: ${err instanceof Error ? err.message : err}`));

@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
-import { PLAN_IDS, startPlanCheckout } from "@/lib/paid-plans";
+import { PLAN_IDS, PLAN_TERMS, startPlanCheckout } from "@/lib/paid-plans";
 import { PAYMENT_HELD, paymentsHeld } from "@/lib/payment-disputes";
 import { passedAgeGate } from "../../step-in/access";
 
 const CheckoutInput = z.object({
   plan: z.enum(PLAN_IDS, "Pick a plan."),
+  // Monthly unless they picked the year (lib/paid-plans.ts PlanSpec.year).
+  term: z.enum(PLAN_TERMS).default("month"),
   attest: z.literal(true, "Confirm you are 18 or older."),
   // The auto-renewal terms, agreed to before paying (California's auto-renewal law): the price, monthly until cancelled.
   renews: z.literal(true, "Confirm you understand the plan renews automatically until you cancel."),
@@ -27,7 +29,7 @@ export const POST = handle(async (req) => {
   const db = await getDb();
   // A dispute open on one of their payments: new purchases wait until Stripe closes it (lib/payment-disputes.ts).
   if (await paymentsHeld(db, sess.userId)) return json(PAYMENT_HELD, 403, sess);
-  const url = await startPlanCheckout(db, sess.userId, input.plan);
+  const url = await startPlanCheckout(db, sess.userId, input.plan, process.env, input.term);
   // 409, not 503: App Platform and Cloudflare swap a 503 for a bare 504, so these words never arrived (docs/hosting.md).
   if (!url) return json({ error: "payments_unavailable", message: "The plan isn't on sale right now. Nothing was charged." }, 409, sess);
   return json({ url }, 200, sess);
