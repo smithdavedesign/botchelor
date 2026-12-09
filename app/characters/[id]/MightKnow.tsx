@@ -6,6 +6,8 @@ import Avatar from "@/app/Avatar";
 import { shortName } from "@/lib/names";
 import { requestJson } from "@/app/request";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** `mine`: one of the viewer's own characters (a tie to it is live at once, any kind; to anyone else's it's asked). */
 export type Suggestion = { id: string; name: string; portrait: string | null; hue: number | null; words: string; mine?: boolean };
@@ -20,6 +22,7 @@ export type Suggestion = { id: string; name: string; portrait: string | null; hu
  * `onKnow` opens the tie form with them picked ("Know them?").
  */
 export default function MightKnow({ characterId, name, embedded = false, onKnow }: { characterId: string; name: string; embedded?: boolean; onKnow?: (s: Suggestion) => void }) {
+  const t = useT();
   const [list, setList] = useState<Suggestion[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const first = shortName(name);
@@ -60,12 +63,12 @@ export default function MightKnow({ characterId, name, embedded = false, onKnow 
           </Link>
           <span className="might-know-actions">
             {onKnow && (
-              <button type="button" className="link-button might-know-dismiss" disabled={busy !== null} aria-label={`Know them? ${s.name}`} onClick={() => onKnow(s)}>
-                Know them?
+              <button type="button" className="link-button might-know-dismiss" disabled={busy !== null} aria-label={t("Know them? {name}", { name: s.name })} onClick={() => onKnow(s)}>
+                {t("Know them?")}
               </button>
             )}
-            <button type="button" className="link-button might-know-dismiss" disabled={busy !== null} aria-label={`Not now: ${s.name}`} onClick={() => void notNow(s.id)}>
-              {busy === s.id ? "…" : "Not now"}
+            <button type="button" className="link-button might-know-dismiss" disabled={busy !== null} aria-label={t("Not now: {name}", { name: s.name })} onClick={() => void notNow(s.id)}>
+              {busy === s.id ? "…" : t("Not now")}
             </button>
           </span>
         </li>
@@ -74,13 +77,13 @@ export default function MightKnow({ characterId, name, embedded = false, onKnow 
   );
   const intro = (
     <p className="muted small">
-      People {first} might know, from who they know, where they go and what aired. Only you see this, and it doesn&apos;t change who {first} knows.
+      {fillNodes(t("People {first} might know, from who they know, where they go and what aired. Only you see this, and it doesn't change who {first2} knows."), { first, first2: first })}
     </p>
   );
   if (embedded) {
     return (
       <div className="people-group might-know" aria-labelledby="might-know-title" data-track-area="might-know">
-        <h3 id="might-know-title">Might know</h3>
+        <h3 id="might-know-title">{t("Might know")}</h3>
         {intro}
         {items}
       </div>
@@ -88,7 +91,7 @@ export default function MightKnow({ characterId, name, embedded = false, onKnow 
   }
   return (
     <section className="card might-know" aria-labelledby="might-know-title" data-track-area="might-know">
-      <h2 id="might-know-title">Might know</h2>
+      <h2 id="might-know-title">{t("Might know")}</h2>
       {intro}
       {items}
     </section>

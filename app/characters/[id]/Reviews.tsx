@@ -21,7 +21,7 @@ export default function Reviews({ characterId, name, initial, isOwner, house, op
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!stars) return setNote({ text: "Pick 1 to 5 stars first.", error: true });
+    if (!stars) return setNote({ text: t("Pick 1 to 5 stars first."), error: true });
     setBusy(true);
     setNote(null);
     const res = await requestJson(`/api/characters/${characterId}/reviews`, { stars, ...(body.trim() ? { body: body.trim() } : {}) });

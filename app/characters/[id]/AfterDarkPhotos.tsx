@@ -5,6 +5,7 @@ import { afterDarkHref } from "@/lib/after-dark-host";
 import { detectBot } from "@/lib/bots";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** How many teasers the row shows. */
 const SHOWN = 4;
@@ -34,27 +35,27 @@ export async function afterDarkPhotosOf(characterId: string, owner: string): Pro
   return { ids: rows.map((r) => r.id), n: rows[0].n, open: here.entitled.ok };
 }
 
-export default function AfterDarkPhotos({ characterId, data: { ids, n, open } }: { characterId: string; data: AfterDarkPhotosData }) {
+export default function AfterDarkPhotos({ characterId, data: { ids, n, open }, t = english }: { characterId: string; data: AfterDarkPhotosData; t?: T }) {
   return (
-    <section className="card ad-photos" aria-label="After Dark photos">
+    <section className="card ad-photos" aria-label={t("After Dark photos")}>
       <h2>
-        🌙 {n} After Dark photo{n === 1 ? "" : "s"}
+        {n === 1 ? t("🌙 1 After Dark photo") : t("🌙 {n} After Dark photos", { n })}
       </h2>
       <ul className="profile-photos-grid">
         {ids.map((id) => (
           <li key={id}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a blurred teaser from its own route */}
-            <img src={`/api/teasers/${id}`} alt="A blurred After Dark picture" loading="lazy" />
+            <img src={`/api/teasers/${id}`} alt={t("A blurred After Dark picture")} loading="lazy" />
           </li>
         ))}
       </ul>
       {open ? (
         <Link className="button small" href={afterDarkHref(`/after-dark/studio/${characterId}`)}>
-          Open in After Dark
+          {t("Open in After Dark")}
         </Link>
       ) : (
         <Link className="button small" href={afterDarkHref("/after-dark/subscribe")}>
-          Subscribe to see them
+          {t("Subscribe to see them")}
         </Link>
       )}
     </section>
