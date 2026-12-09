@@ -261,16 +261,16 @@ describe("a picture of both of them", () => {
     setCheckSleepForTests(async () => {});
     fakeHive(() => new Response("slow down", { status: 429 }));
     const blip = await picture(cookie, { act: "kiss", outfit: "tonight" });
-    expect(blip.status).toBe(503);
+    expect(blip.status).toBe(409);
     expect((await blip.json()).message).toBe("The safety check couldn't look at it just now, so it wasn't kept. Try again in a few minutes.");
     const out = await picture(cookie, { act: "kiss", outfit: "tonight" });
-    expect(out.status).toBe(503);
+    expect(out.status).toBe(409);
     expect((await out.json()).message).toMatch(/^Hive \(the safety check\) has hit its limit, so this one couldn't be checked and wasn't kept, and nothing more is drawn until it answers again \(about 5 minutes\)\.$/);
     // While it lasts, the next one is refused before anything is drawn or spent.
     const drawn = fakeVenice();
     const seen = fakeHive();
     const paused = await picture(cookie, { act: "kiss", outfit: "tonight" });
-    expect(paused.status).toBe(503);
+    expect(paused.status).toBe(409);
     expect((await paused.json()).error).toBe("hive_paused");
     expect(drawn).toEqual([]);
     expect(seen).toEqual([]);
@@ -279,7 +279,7 @@ describe("a picture of both of them", () => {
     fakeHive();
     fakeVenice(() => new Response(JSON.stringify({ error: "Insufficient USD or Diem balance" }), { status: 402 }));
     const broke = await picture(cookie, { act: "kiss", outfit: "tonight" });
-    expect(broke.status).toBe(502);
+    expect(broke.status).toBe(409);
     expect((await broke.json()).message).toMatch(/^The picture couldn't be made \(Venice 402/);
     expect(await used()).toBe(0);
     expect(await pictures(sub)).toBe(0);

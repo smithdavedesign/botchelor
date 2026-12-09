@@ -344,7 +344,7 @@ describe("a picture of the moment", () => {
     await saveAdultSettings(t.db, { venice_key: "" });
     const v = await view(me.cookie, s.id);
     expect(v.pictures).toMatchObject({ can: false, pictures: { [s.reply]: r.body.picture.id } });
-    expect((await picture(me.cookie, s.id, s.reply)).status).toBe(503);
+    expect((await picture(me.cookie, s.id, s.reply)).status).toBe(409);
   });
 });
 

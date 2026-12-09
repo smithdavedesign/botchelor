@@ -191,7 +191,7 @@ describe("the weekly free allowance", () => {
     const creator = await newCreator();
     await sendOnDates(creator, FREE - 1);
     scriptedModel(["not json", "still not json"]);
-    expect((await dateRequest(creator)).status).toBe(502);
+    expect((await dateRequest(creator)).status).toBe(409);
     expect(await allowanceOf(creator.cookie)).toMatchObject({ free_left: 1 });
     expect(await sendOnDates(creator, 2)).toEqual([200, 429]);
   });
@@ -217,7 +217,7 @@ describe("the weekly free allowance", () => {
         return episodeJson();
       },
     });
-    expect((await dateRequest(creator)).status).toBe(502);
+    expect((await dateRequest(creator)).status).toBe(409);
     expect(await t.count("episodes")).toBe(0);
     expect(await allowanceOf(creator.cookie)).toMatchObject({ free_left: FREE });
   });

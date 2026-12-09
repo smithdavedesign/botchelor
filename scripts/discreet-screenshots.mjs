@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { chromium } from "playwright-core";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const DATA_DIR = join(ROOT, ".data", "discreet-shots");
 const SHOTS = process.env.SHOTS_DIR || null;
@@ -73,7 +74,7 @@ async function main() {
   if (!process.env.SKIP_BUILD) build();
   const showrunner = await startShowrunner();
   const env = appEnv(showrunner.address().port, DATA_DIR);
-  const ADMIN_PASSWORD = ["shots", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["shots", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, { FRONTIER_PASSWORD: ADMIN_PASSWORD, ADULT_MODE: "1", BOTCHELOR_SEASON_CAST_SIZE: "4" });
   const port = await freePort();
   let app = await startApp(port, env);

@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Avatar, { tapePoster } from "@/app/Avatar";
+import Avatar, { sized, tapePoster } from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { AiFiction, AiTag } from "@/app/AiLabel";
 import CharacterName from "@/app/CharacterName";
@@ -1120,9 +1120,10 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               <source src={`/api/assets/${c.clip_asset_id}/video`} type="video/mp4" />
             </video>
           ) : (
-            // A clip from the retired Sora era: its MP4 lived with OpenAI and is gone; the still was stored with us.
+            // A clip from the retired Sora era: its MP4 lived with OpenAI and is gone; the still was stored with us. Drawn at
+            // 320px at most (.character-clip), so a small copy: the original read the whole image from the database.
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="character-clip" src={`/api/assets/${c.clip_asset_id}`} alt={t("A still from {name}'s intro clip", { name: c.name })} />
+            <img className="character-clip" src={sized(`/api/assets/${c.clip_asset_id}`, 320) ?? undefined} alt={t("A still from {name}'s intro clip", { name: c.name })} />
           )}
           <AiTag label={t("AI-generated clip")} />
         </section>

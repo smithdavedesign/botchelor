@@ -372,7 +372,7 @@ describe("while Hive is paused", () => {
       await call(clipsPost, "/api/admin/after-dark/clips", { a: RAFE, b: JUNIPER, act: "kiss" }, sub.cookie),
     ];
     for (const res of tries) {
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(409);
       const body = await res.json();
       expect(body.error).toBe("hive_paused");
       expect(body.message).toMatch(UP_FRONT);

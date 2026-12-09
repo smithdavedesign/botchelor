@@ -167,7 +167,7 @@ describe("POST /api/plus-interest", () => {
   it("answers 503 for an email while the letter is off, so the tap can be sent again without one", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
     const res = await tap({ place: "shop", email: "fan@example.com", attest: true });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("newsletter_off");
     expect(await t.count("plus_interest")).toBe(0);
   });

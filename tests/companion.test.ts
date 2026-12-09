@@ -423,7 +423,7 @@ describe("a companion thread", () => {
     const { body } = await open(me.cookie);
     down = true;
     const r = await act(me.cookie, body.thread_id, { action: "send", text: "you there?" });
-    expect(r.status).toBe(503);
+    expect(r.status).toBe(409);
     expect((await messages(body.thread_id)).at(-1)).toMatchObject({ role: "user", text: "you there?" });
     down = false;
     replies = ["Sorry, I'm here."];

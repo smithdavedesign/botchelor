@@ -67,7 +67,7 @@ describe("POST /api/characters/import (free text, the show's free model)", () =>
     const paid = vi.fn(async () => '{"name":"Paid"}');
     setFrontierModelForTests({ complete: paid });
     const res = await read("A grumpy wizard who sells umbrellas in the rain.");
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(paid).not.toHaveBeenCalled();
   });
 

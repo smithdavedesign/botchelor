@@ -26,6 +26,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-companion");
 const SHOTS_DIR = process.env.SHOTS ? join(ROOT, "docs", "screenshots") : DATA_DIR;
@@ -367,7 +368,7 @@ async function main() {
   const stub = await startCompanionStub();
   const deepgram = await startDeepgramStub();
   const env = appEnv(showrunner.address().port, DATA_DIR);
-  const ADMIN_PASSWORD = ["e2e", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["e2e", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     // The companion falls back to the show's model; here that's the stub above.

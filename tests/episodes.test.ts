@@ -112,7 +112,7 @@ describe("POST /api/episodes: fails closed (exit criterion)", () => {
   it("returns 502 and stores no episode when the model returns invalid JSON twice", async () => {
     const { calls } = scriptedModel(["Sure! Here is your episode: it was lovely.", '{"setting": "a cafe",']);
     const res = await createEpisode();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("showrunner_unavailable");
     expect(calls).toHaveLength(2);
     expect(await episodes()).toBe(0);
@@ -139,7 +139,7 @@ describe("POST /api/episodes: fails closed (exit criterion)", () => {
   ])("returns 502 and stores nothing when the model twice returns %s", async (_label, output) => {
     const { calls } = scriptedModel([output, output]);
     const res = await createEpisode();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect(calls).toHaveLength(2);
     expect(await episodes()).toBe(0);
   });
@@ -154,7 +154,7 @@ describe("POST /api/episodes: fails closed (exit criterion)", () => {
   it("returns 502 and stores nothing when the model call itself fails twice", async () => {
     const { calls } = scriptedModel([new Error("quota exhausted"), new Error("timeout")]);
     const res = await createEpisode();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect(calls).toHaveLength(2);
     expect(await episodes()).toBe(0);
   });

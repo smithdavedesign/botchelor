@@ -310,7 +310,7 @@ describe("🩹 Fix on a Studio animation", () => {
     // The queue fails: nothing spent, nothing counted, still free.
     venice.video.fail = true;
     const down = await fix(me, { media_id: fix1, problems: ["blurry"] });
-    expect(down.status).toBe(502);
+    expect(down.status).toBe(409);
     expect(down.body.message).not.toMatch(/tokens are back/);
     expect((await fixState(me, fix1)).state).toMatchObject({ free: true, left: VIDEO_FIXES_MAX - 1, making: false });
     venice.video.fail = false;

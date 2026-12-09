@@ -22,7 +22,7 @@
  * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; HEADED=1 shows the browser.
  */
 import { spawnSync } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -219,7 +219,7 @@ async function main() {
   const showrunner = await startShowrunner();
   const providers = await startProviderStub(media, seen);
   const env = appEnv(showrunner.address().port, DB_DIR);
-  const ADMIN_PASSWORD = ["e2e", "theater", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["e2e", "theater", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     ADULT_MODE: "1",

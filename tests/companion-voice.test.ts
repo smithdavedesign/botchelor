@@ -185,7 +185,7 @@ describe("voice notes", () => {
     const { id, reply } = await thread(me.cookie);
     voiceDown = true;
     const r = await voice(me.cookie, id, reply, true);
-    expect(r.status).toBe(502);
+    expect(r.status).toBe(409);
     expect(r.body.message).toMatch(/Nothing was taken/);
     expect(await spent(me.id)).toBe(0);
     expect(await credits(me.id)).toBe(0);
@@ -307,7 +307,7 @@ describe("picked voices", () => {
     expect(asked).toEqual([{ model: "tts-inworld-1-5-max", input: VOICE_SAMPLE_LINE, voice: "Olivia", response_format: "wav" }]);
     expect((await play("olivia")).status).toBe(200);
     expect(asked).toHaveLength(1);
-    expect((await play("pixie")).status).toBe(503);
+    expect((await play("pixie")).status).toBe(404);
     await forgetUnusedVoices(t.db);
     expect((await t.db.query(`select 1 from companion_voice where key like 'sample:%'`)).rows).toHaveLength(1);
   });

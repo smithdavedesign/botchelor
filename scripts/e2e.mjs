@@ -17,6 +17,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, devices } from "playwright-core";
+import { randomBytes } from "node:crypto";
 import {
   appEnv,
   build,
@@ -127,7 +128,7 @@ async function main() {
   const env = appEnv(showrunner.address().port, DATA_DIR);
   env.BYOK_STUB_ORIGIN = `http://127.0.0.1:${providerStub.address().port}`;
   // An admin password for this run only, so the admin pages can be signed in to (built from parts, never a real secret).
-  const ADMIN_PASSWORD = ["e2e", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["e2e", "admin", randomBytes(6).toString("hex")].join("-");
   env.FRONTIER_PASSWORD = ADMIN_PASSWORD;
   const app = await startApp(port, env);
   const base = app.base;
@@ -822,7 +823,7 @@ async function main() {
       try {
         // An admin is a signed-in account: no second password, and the browser keeps no admin key (2026-11-22). Sign up,
         // then make the account an admin with the key once, as /admin's door does (app/admin/AdminClaim.tsx).
-        const password = ["e2e", "pw", Math.random().toString(36).slice(2)].join("-");
+        const password = ["e2e", "pw", randomBytes(6).toString("hex")].join("-");
         const signUp = await admin.request.post(`${base}/api/auth/register`, { data: { handle: `fbadmin${Date.now() % 100000}`, password, attest: true }, headers: { origin: base } });
         assert(signUp.status() === 201, `sign-up failed: ${signUp.status()}`);
         const claimed = await admin.request.post(`${base}/api/admin/claim`, { headers: { origin: base, "x-frontier-key": ADMIN_PASSWORD } });

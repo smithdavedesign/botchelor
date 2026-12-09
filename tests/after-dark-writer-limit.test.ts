@@ -87,6 +87,6 @@ describe("a writer that is rate-limited or down", () => {
     // Every call throws a 429, including the fallback's: nothing to fall back to, so the step fails rather than hang.
     writer(99, () => new ModelError("model returned HTTP 429 (rate limited)", 429));
     const res = await step();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
   });
 });

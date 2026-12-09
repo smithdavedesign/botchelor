@@ -24,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
 const DATA_DIR = join(ROOT, ".data", "keep-going-screenshots");
@@ -382,7 +383,7 @@ async function main() {
   const adult = await startAdultStub();
   const providers = await startProviderStub(media);
   const env = appEnv(showrunner.address().port, DB_DIR);
-  const ADMIN_PASSWORD = ["shots", "keep", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["shots", "keep", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     ADULT_MODE: "1",

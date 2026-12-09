@@ -368,7 +368,7 @@ describe("three to pick a face from", () => {
     expect(r.failed).toHaveLength(1);
     expect(asked).toHaveLength(1);
     const res = await call(baselinesPost, "/api/admin/after-dark/baselines", { character_id: JUNIPER }, sub.cookie);
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect((await res.json()).message).toMatch(/^None of the three came through: You've used this month's 1 pictures/);
   });
 

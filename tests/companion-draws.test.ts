@@ -254,7 +254,7 @@ describe("Continue: they carry on without you", () => {
     const written = (await all(id)).length;
     down = true;
     const failed = await act(me.cookie, id, { action: "continue" });
-    expect(failed.status).toBe(503);
+    expect(failed.status).toBe(409);
     expect(await usage(me.id)).toBe(counted);
     expect((await all(id)).length).toBe(written);
     down = false;

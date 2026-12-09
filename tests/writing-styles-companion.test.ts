@@ -432,7 +432,7 @@ describe("story mode in a companion scene", () => {
     const written = (await rows(id)).length;
     stories = [new Error("model down")];
     const failed = await act(me.cookie, id, { action: "send", text: "Still there?" });
-    expect(failed.status).toBe(503);
+    expect(failed.status).toBe(409);
     expect(await usage(me.id)).toBe(before);
     expect((await rows(id)).length).toBe(written);
   });

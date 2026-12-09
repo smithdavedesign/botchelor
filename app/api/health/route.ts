@@ -89,4 +89,4 @@ export const GET = handle(async (req: Request) => {
     daily_job: daily,
     crisis_referrals_30d: crisis,
   });
-});
+}, { keep5xx: true });

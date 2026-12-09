@@ -18,13 +18,13 @@ export async function GET(_req: Request, ctx: Ctx) {
     console.error(`[voice] sample ${id.slice(0, 20)} failed: ${err instanceof Error ? err.message.slice(0, 200) : "error"}`);
     return null;
   });
-  if (!file) return new Response("Not available", { status: 503 });
+  if (!file) return new Response("Not available", { status: 404 });
   const store = file.object_key ? objectStore() : null;
   if (store && file.object_key) {
     const link = await store.presign(file.object_key).catch(() => null);
     if (link) return new Response(null, { status: 302, headers: { location: link.url, "cache-control": `public, max-age=${link.maxAge}`, "x-robots-tag": "noindex" } });
   }
   const bytes = await readBytes(file);
-  if (!bytes) return new Response("Not available", { status: 503 });
+  if (!bytes) return new Response("Not available", { status: 404 });
   return new Response(new Uint8Array(bytes), { headers: { "content-type": file.mime, "cache-control": "public, max-age=86400", "x-robots-tag": "noindex", ...AI_HEADERS } });
 }

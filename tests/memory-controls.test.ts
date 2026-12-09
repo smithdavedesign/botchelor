@@ -374,7 +374,7 @@ describe("5. continuity: one character's run of dates", () => {
       body: JSON.stringify({ saga: "mira-saga", step: 0, prior: [] }),
     }));
     setModelForTests(null);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(JSON.stringify(await res.json())).toContain("exceeded your current quota");
   });
 

@@ -461,10 +461,10 @@ describe("POST /api/characters/import/history", () => {
     expect((await read({ text: PASTE, name: "Marisol Vane" }, cookie)).status).toBe(200);
     // The model failed, then answered something unreadable: said plainly, and still nothing kept.
     const failed = await read({ text: PASTE }, cookie);
-    expect(failed.status).toBe(503);
+    expect(failed.status).toBe(409);
     expect(await failed.json()).toMatchObject({ reason: "model" });
     const unreadable = await read({ text: PASTE }, cookie);
-    expect(unreadable.status).toBe(503);
+    expect(unreadable.status).toBe(409);
     expect(JSON.stringify(await unreadable.clone().json())).not.toContain(MARKER);
     // A line that quotes the paste goes back to the person's own page, and to no table.
     expect((await read({ text: PASTE }, cookie)).status).toBe(200);
@@ -522,7 +522,7 @@ describe("POST /api/characters/import/history", () => {
       throw new ModelError("model returned HTTP 402", 402);
     });
     setFrontierModelForTests({ complete: refused });
-    expect((await read({ text: PASTE })).status).toBe(503);
+    expect((await read({ text: PASTE })).status).toBe(409);
     expect(refused).toHaveBeenCalledTimes(1);
   });
 
@@ -544,7 +544,7 @@ describe("POST /api/characters/import/history", () => {
   it("with no paid model it fails like an outage, without falling back to the free one", async () => {
     const free = scriptedModel([GOOD_REPLY]);
     const res = await read({ text: PASTE });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ reason: "model" });
     expect(free.calls).toHaveLength(0);
   });
