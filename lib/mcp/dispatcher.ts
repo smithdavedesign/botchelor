@@ -4813,6 +4813,26 @@ async function sameConnectionDates(db: Db, ids: readonly string[], visitor: stri
   return new Set(rows.map((r) => r.id));
 }
 
+/**
+ * #2784: of these unread "texted" notices, the ones whose pair has had a date booked since (being filmed or ready), with
+ * one of this viewer's characters on it: the text was answered by a date. Links name the pair either way round.
+ */
+async function textsDatedSince(db: Db, userId: string, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { rows } = await db.query<{ id: string }>(
+    `select n.id::text as id from notifications n
+      where n.id::text = any($2::text[]) and n.user_id = $1 and n.link is not null
+        and exists (
+          select 1 from episodes e
+            join characters c on c.owner_id = $1 and c.id in (e.character_a, e.character_b)
+           where e.created_at > n.created_at and e.status in ('generating', 'ready')
+             and split_part(n.link, '#', 1) in ('/messages/' || e.character_a || '/' || e.character_b, '/messages/' || e.character_b || '/' || e.character_a,
+                                                '/couples/' || e.character_a || '/' || e.character_b, '/couples/' || e.character_b || '/' || e.character_a))`,
+    [userId, [...ids]],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** A character's deck state as fields (2.8.0): in_decks, and why not. */
 const deckFields = (s: ReturnType<typeof deckState> | undefined): Record<string, unknown> => (s ? { in_decks: s.in_decks, ...(s.not_in_decks ? { not_in_decks: s.not_in_decks } : {}) } : {});
 
@@ -9437,12 +9457,18 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "heartbeat": {
       const who = resolveIdentity(args, session, false);
       if (!who) return { error: NEEDS_IDENTITY };
+      // #2784 (the 2026-12-08-2000 run: "heartbeat still listed Barnaby's text as needing me after I had dated the sender"):
+      // a text answered by a text is read first, as my_status does (#619).
+      await sweepAnsweredTexts(db, who.id);
       const all = await listNotifications(db, who.id);
       const sinceRaw = typeof args.since === "string" && args.since.trim() ? args.since.trim() : null;
       const sinceRead = sinceRaw ? await notificationSince(db, who.id, sinceRaw, all) : null;
       // No cursor (or one it can't read): the unread ones. A cursor: everything after it, read or not.
       const fresh = sinceRead?.at ? all.filter((n) => n.created_at > sinceRead.at! && n.id !== sinceRaw) : all.filter((n) => !n.read);
-      const items = await dropStaleMoves(db, who.id, fresh);
+      // #2784: and one whose sender you've since dated (a date booked with them after it) asks nothing more: it stays in
+      // events, without a need. It isn't marked read, so the thread's unread count is left as it is.
+      const datedSince = await textsDatedSince(db, who.id, fresh.filter((n) => n.kind === "texted" && !n.read).map((n) => n.id)).catch(soft("heartbeat: dated since", new Set<string>()));
+      const items = (await dropStaleMoves(db, who.id, fresh)).map((n) => (datedSince.has(n.id) ? { ...n, read: true } : n));
       const mine = new Set((await db.query<{ id: string }>(`select id::text as id from characters where owner_id = $1`, [who.id])).rows.map((r) => r.id));
       const root = base ?? siteUrl();
       const absolute = (p: string | null) => (p ? (p.startsWith("http") ? p : `${root}${p}`) : null);
