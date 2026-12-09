@@ -42,13 +42,35 @@ async function cast() {
 }
 
 describe("sending", () => {
-  it("goes only to a character yours has dated, owned by someone else, not the house", async () => {
+  it("goes only to a character yours has dated, not the house", async () => {
     await cast();
     expect((await penPals(t.db, "alice", "ada")).map((p) => p.id)).toEqual(["bo"]);
     expect(await sendLetter(t.db, "alice", { from_character: "ada", to_character: "cy", body: BODY }, NOW)).toMatchObject({ ok: false, code: "not_met" });
     expect(await sendLetter(t.db, "alice", { from_character: "ada", to_character: "house1", body: BODY }, NOW)).toMatchObject({ ok: false, code: "house" });
     expect(await sendLetter(t.db, "bob", { from_character: "ada", to_character: "bo", body: BODY }, NOW)).toMatchObject({ ok: false, code: "not_your_character" });
     expect(await sendLetter(t.db, "alice", { from_character: "ada", to_character: "bo", body: BODY }, NOW)).toMatchObject({ ok: true });
+  });
+
+  // #2848 (the 2026-12-09-0833 run: "Both characters are yours: there's no one to deliver it to", a dead end): two of your own
+  // characters who've been on a date write to each other, as they can text.
+  it("goes between two of your own characters once they've met, and reads as in or out by side", async () => {
+    await character("ada", "alice");
+    await character("ash", "alice");
+    expect(await sendLetter(t.db, "alice", { from_character: "ada", to_character: "ash", body: BODY }, NOW)).toMatchObject({ ok: false, code: "not_met" });
+    await met("ada", "ash");
+    expect((await penPals(t.db, "alice", "ada")).map((p) => p.id)).toEqual(["ash"]);
+    const sent = await sendLetter(t.db, "alice", { from_character: "ada", to_character: "ash", body: BODY }, NOW);
+    expect(sent).toMatchObject({ ok: true });
+    expect((await listLetters(t.db, "alice", {}, later(1))).letters).toEqual([expect.objectContaining({ box: "out", delivered: false })]);
+    expect((await listLetters(t.db, "alice", { box: "in" }, later(1))).letters).toEqual([]);
+    const arrived = await listLetters(t.db, "alice", {}, later(POST_HOURS));
+    expect(arrived.unread).toBe(1);
+    expect(arrived.letters).toEqual([expect.objectContaining({ box: "in", from: { id: "ada", name: "Char ada" }, read: false })]);
+    expect((await listLetters(t.db, "alice", { box: "out" }, later(POST_HOURS))).letters[0]).toMatchObject({ box: "out" });
+    expect((await listLetters(t.db, "alice", { characterId: "ada" }, later(POST_HOURS))).letters[0]).toMatchObject({ box: "out" });
+    if (!sent.ok) throw new Error(sent.error);
+    const reply = await sendLetter(t.db, "alice", { from_character: "ash", to_character: "ada", body: "Dear Ada, same pier, same tide. Friday?", reply_to: sent.letter.id }, later(POST_HOURS + 1));
+    expect(reply).toMatchObject({ ok: true, letter: { reply_to: sent.letter.id } });
   });
 
   it("is checked: long enough, no links, PG", () => {
