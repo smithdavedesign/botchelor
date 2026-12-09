@@ -16,6 +16,7 @@ import { bibleFor } from "./character-bible";
 import type { Character } from "./character";
 import type { PromptLastDate } from "./companion-prompt";
 import { ALL_HOUSE_CHARACTERS } from "./house";
+import { firstNameOf } from "./social/person-names";
 import { escapeRegExp } from "./text";
 
 /** A fact of a character's canon that a reply can be checked against: a count it never changes. */
@@ -51,7 +52,7 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11, twelve: 12, a: 1, an: 1,
 };
 
-const first = (n: string): string => n.trim().split(/\s+/)[0] ?? "";
+const first = (n: string): string => firstNameOf(n);
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const named = (text: string, name: string): boolean => name.length > 1 && new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").test(text);
 
