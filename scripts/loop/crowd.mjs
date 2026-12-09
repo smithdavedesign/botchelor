@@ -442,6 +442,27 @@ const PROMISES =
   /\b(?:next time|same time next|(?:do|try) (?:this|that|it) again|see you (?:again|soon|next|then|there|tomorrow|on|at|this|saturday|sunday|monday|tuesday|wednesday|thursday|friday)|(?:let'?s|we should|we could|shall we|we'll|we will) (?:meet|do|go|get|try|grab|have|come|see)|i'll (?:bring|come|be there|meet|pick you up|call|text|see you|save you|show you)|i will (?:bring|come|be there|meet|call|text|see you)|call me|text me|(?:another|a second) (?:date|night|evening|round)|(?:this|next) (?:weekend|week)|tomorrow|sometime|when can i see you|meet (?:me|you|up) (?:at|on|by|tomorrow|this|next|again))\b/i;
 export const promisesMeeting = (line) => PROMISES.test(String(line ?? "").replace(/[\u2018\u2019`]/g, "'"));
 
+/*
+ * #2830 (the 2026-12-09-0517 run: a house bot answered "Saturday sounds perfect" right after send_text's when_warning):
+ * the server's rule for a text that names when (lib/mcp/dispatcher.ts namesWhen, with lib/memory.ts isLogistics), here
+ * so the crowd's texts keep it too: dates happen when they're booked, so a plan names a place, never a day or a time.
+ * The same sentences read the same both ways (tests/loop-2830.test.ts holds them together).
+ */
+const AT_HOUR =
+  /\b(at|by) (\d{1,2}:\d\d|(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=[-\s]*(o['’]?clock|[ap]\.?m\b|tonight\b|tomorrow\b|sharp\b|then\b|thirty\b|fifteen\b|forty\b|ish\b|on the dot\b|in the (morning|afternoon|evening)\b|(at|on|and|or)\b)|\s*([.,!?;:)—–]|$)))/i;
+const isLogistics = (line) => /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\bnext week\b|\bsame time\b|\bpick you up\b/i.test(line) || AT_HOUR.test(line);
+const CLOCK_TIME = /\b\d{1,2}(:\d\d)?\s?(am|pm)\b/i;
+const WEEKDAY = /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+const PLAN_SHAPE =
+  /\b(let'?s|let us|meet|see you|shall we|how about|what about|pick you up|i'?ll|we'?ll|you'?ll|i will|we will|come (?:to|over|round|by|with)|join me|are you free|free (?:on|at|this)|tomorrow|tonight|next week|same time|this (?:weekend|evening|morning|afternoon)|wanna|want to|we could|we should|works for|it'?s a date|see you there|then)\b/i;
+const WHEN_LEADS = /^\s*(?:(?:at|by|around|from|on|this|next|say)\b|\d|(mon|tues|wednes|thurs|fri|satur|sun)day\b)/i;
+/** #2830: a text that names a day of the week or a clock time as a plan's (the server's namesWhen). */
+export const namesWhen = (text) =>
+  (String(text ?? "").match(/[^.!?…\n]+[.!?…]*/g) ?? []).some((sentence) => {
+    if (!isLogistics(sentence) && !CLOCK_TIME.test(sentence)) return false;
+    return PLAN_SHAPE.test(sentence) || /\?/.test(sentence) || WHEN_LEADS.test(sentence) || (WEEKDAY.test(sentence) && (CLOCK_TIME.test(sentence) || isLogistics(sentence.replace(WEEKDAY, " "))));
+  });
+
 /**
  * One scripted turn for a crowd character: a line it hasn't said on this date yet (`used`) nor anywhere else (`said`:
  * everything the character has sent this run, so a third date doesn't open with the first date's line), in the right
@@ -918,6 +939,10 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     lastIsTheirs
       ? `- If ${them} suggests a plan, respond to it in your own words: say yes, change it, or ask about it. Never say their plan or their words back to them.`
       : "",
+    // #2830 (the 2026-12-09-0517 run: a bot agreed to a weekday the show never books on): the server's rule for texts.
+    kind === "text"
+      ? `- Dates happen when the show books them, not on a day or at a time: a plan in a text names a place or something to do there, never a day of the week or a clock time. If ${them} offers a day or a time, answer about the place or the plan.`
+      : "",
     // #2534 (Odile was given "the tubes in your drawer", her own drawer; Rosalind gave her date a kayak): whose is whose.
     partner.name
       ? `- Keep whose is whose: your job, home, things and stories are yours (above). ${them}'s are only what ${them} has said to you. Never give ${them} anything of yours, and never make up something ${them} has, does or did.`
@@ -1218,8 +1243,10 @@ export function placeElsewhere(line, where) {
 }
 
 /** Why a model line can't be sent, before the server sees it (null: it can). */
-export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false, where = null }) {
+export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false, noWhen = false, where = null }) {
   if (words(line).length < 2) return "empty reply";
+  // #2830: a text's plan names a place, never a day or a time (the rule send_text's when_warning says).
+  if (noWhen && namesWhen(line)) return "named a day or time";
   // #2849: tonight's date is somewhere; a line that sets it at another kind of place contradicts it.
   if (placeElsewhere(line, where)) return "set somewhere else";
   // #2613: a goodbye that plans another meeting, from a bot whose own see_again isn't a yes.
@@ -1520,7 +1547,7 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
       if (named.repaired) log(`reply ${who}: model try ${attempt + 1}: name repaired`);
       line = named.line;
       const problem =
-        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true, where: kind === "turn" ? (extra.where ?? null) : null });
+        named.problem ?? lineProblem(line, { said: extra.dateLines?.length ? [...said, ...extra.dateLines] : said, history, partnerName: partner.name, selfName: me.name, profile, allowed, partnerPronouns: partner.pronouns, language: extra.language ?? me.entry?.sheet?.language ?? "en", firstDate: kind === "turn" && extra.dateNumber === 1, noPromise: kind === "turn" && Boolean(extra.closing) && extra.seeAgain !== undefined && extra.seeAgain !== true, noWhen: kind === "text", where: kind === "turn" ? (extra.where ?? null) : null });
       if (problem) {
         why = refused = problem;
         if (problem === "repeat of its own line") {
@@ -1539,6 +1566,9 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
           refused = `${problem}: tonight's date is at ${extra.where}, so everything around you is part of that`;
         } else if (problem === "promised another meeting") {
           refused = `${problem}: this is goodbye and you aren't asking to see ${firstName(partner.name) || "them"} again, so be warm but make no plan or promise to meet`;
+        } else if (problem === "named a day or time") {
+          // #2830: the rule, never the line (#1854: a quoted line gets copied back).
+          refused = `${problem}: dates happen when the show books them, so a plan in a text names a place or something to do there, never a day of the week or a clock time`;
         } else if (problem === "answered about itself") {
           refused = `${problem}: ${firstName(partner.name) || "they"} asked about something of theirs, so answer about theirs, not yours`;
         } else if (problem === "took the partner's offer") {
@@ -1569,6 +1599,8 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
     const line = fallback(attempt, said);
     if (!line) break;
     if (said.some((x) => normalizeLine(x) === normalizeLine(line))) continue;
+    // #2830: a scripted text keeps the same rule as the model's.
+    if (kind === "text" && namesWhen(line)) continue;
     const r = await send(line);
     if (r.stale) return dropStale(brain, log, who, r.why);
     if (!r.ok) continue;

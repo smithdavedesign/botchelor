@@ -105,6 +105,8 @@ export function lineProblem(
     firstDate?: boolean;
     /** #2613: a closing line from a bot whose see_again isn't a yes: a promise of another meeting is a problem. */
     noPromise?: boolean;
+    /** #2830: a text: one that names a day or a clock time as a plan's is a problem (the server's namesWhen). */
+    noWhen?: boolean;
     /** #2849: where tonight's date is (a step's `where`): a line set at another kind of place is a problem. */
     where?: string | null;
   },
@@ -115,6 +117,8 @@ export function placeElsewhere(line: string, where: string | null | undefined): 
 export function botSeeAgain(step: { ending?: string } | null | undefined): boolean | null;
 /** #2613: whether a line promises or plans another meeting. */
 export function promisesMeeting(line: string): boolean;
+/** #2830: a text that names a day of the week or a clock time as a plan's (the server's namesWhen, ported). */
+export function namesWhen(text: string): boolean;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
 export function crowdNames(): string[];
 export function fixNames(
