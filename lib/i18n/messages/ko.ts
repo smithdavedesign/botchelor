@@ -2775,7 +2775,10 @@ const catalog: Catalog = {
     "In the limo: {name}": "리무진 안: {name}",
     "Next week": "다음 주",
     "Previously on {show}": "지난 {show}",
-    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트"
+    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트",
+    "Calls": "예측",
+    "Records": "기록",
+    "Plans and every price": "요금제와 모든 가격"
   }
 };
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PlayTabs from "@/app/calls/PlayTabs";
 import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import JsonLd from "@/app/JsonLd";
@@ -73,6 +74,7 @@ export default async function HallOfFamePage() {
 
   return (
     <article className="page-wide hof-page">
+      <PlayTabs current="records" t={t} />
       <JsonLd
         data={[
           breadcrumbJsonLd([
