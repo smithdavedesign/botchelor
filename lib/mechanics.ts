@@ -40,6 +40,23 @@ export type DealbreakerQuiz = {
 };
 
 /**
+ * #2780 (the 2026-12-08-1923 run: "the real one named the character's trade, the others were short generic ones"): the
+ * decoys are the ones closest to the real dealbreaker in length, from a wider seeded pool, so the real one doesn't stand
+ * out by its size. Word count first, then characters; the pool's seeded order breaks ties, so it stays deterministic.
+ * Dates booked before DECOYS_LOOK_ALIKE_FROM keep their old options, so a guess already made never loses its option.
+ */
+const DECOYS_LOOK_ALIKE_FROM = new Date("2026-12-09T00:00:00Z");
+const DECOY_POOL = 40;
+export function closestInLength(real: string, pool: readonly string[]): string[] {
+  const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+  const [w, n] = [words(real), real.trim().length];
+  return pool
+    .map((d, i) => ({ d, i, dw: Math.abs(words(d) - w), dn: Math.abs(d.trim().length - n) }))
+    .sort((x, y) => x.dw - y.dw || x.dn - y.dn || x.i - y.i)
+    .map((x) => x.d);
+}
+
+/**
  * The four dealbreaker options for an episode: character_a's real one plus three distinct decoys drawn
  * from the rest of the cast, ordered by a per-episode seed so the real one isn't always in one place.
  * Fully deterministic, so the options never shuffle between page loads.
@@ -49,8 +66,8 @@ export async function getDealbreakerQuiz(
   episodeId: string,
   viewerId: string | null,
 ): Promise<DealbreakerQuiz | null> {
-  const { rows } = await db.query<{ seed: string | null; real: string; revealed: boolean; is_creator: boolean }>(
-    `select e.seed::text as seed, a.dealbreaker as real, e.revealed_at is not null as revealed,
+  const { rows } = await db.query<{ seed: string | null; real: string; revealed: boolean; is_creator: boolean; created_at: Date | string }>(
+    `select e.seed::text as seed, a.dealbreaker as real, e.revealed_at is not null as revealed, e.created_at,
             coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator
        from episodes e
        join characters a on a.id = e.character_a
@@ -63,20 +80,21 @@ export async function getDealbreakerQuiz(
   // A dealbreaker that doesn't fit the PG show (saved before the sheet check, lib/pg-public.ts) isn't quizzed on.
   if (!quizzable(real)) return null;
   const seed = Number(rows[0].seed ?? seedFrom(episodeId));
-  const decoys = (
+  const lookAlike = new Date(rows[0].created_at).getTime() >= DECOYS_LOOK_ALIKE_FROM.getTime();
+  const pool = (
     await db.query<{ d: string }>(
       // #258: never one of the guesser's own characters' dealbreakers: they'd know it's a decoy.
       // 2026-11-28: and only from the house cast or a public character, never a private sheet's words on someone else's date.
       `select d from (select distinct dealbreaker as d from characters
                        where dealbreaker <> $1 and ($3::text is null or owner_id is distinct from $3) and (is_house or visibility = 'public')) s
-        order by md5(d || $2) limit 12`,
-      [real, String(seed), viewerId ?? null],
+        order by md5(d || $2) limit $4`,
+      [real, String(seed), viewerId ?? null, lookAlike ? DECOY_POOL : 12],
     )
   ).rows
     .map((r) => r.d)
     // Nor is one offered as a decoy: any character's dealbreaker can be one, on anyone's date.
-    .filter((d) => quizzable(d))
-    .slice(0, 3);
+    .filter((d) => quizzable(d));
+  const decoys = (lookAlike ? closestInLength(real, pool) : pool).slice(0, 3);
   // Stable, seed-dependent order independent of how the rows arrived.
   const options = [real, ...decoys].sort((x, y) => seedFrom(x, seed) - seedFrom(y, seed));
   const mine = viewerId

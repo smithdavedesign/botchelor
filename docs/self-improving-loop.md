@@ -44,8 +44,8 @@ reinstall with `LOOP_HOUR` and `LOOP_MINUTE`.
    - the real date model, Claude Haiku through OpenRouter (`OPENROUTER_LOOP_KEY` from the keychain, else `OPENROUTER_SHOW_KEY`), capped at 12 dates on our
      model a run;
    - 18 people-made characters open to dates;
-   - five public blind dates written before the visitors arrive, one aired at once and the rest airing at 4, 10 and
-     18 minutes (`LOOP_SEED_DATES`, `LOOP_REVEAL_MINUTES`);
+   - five public blind dates written before the visitors arrive, one aired at once and the rest airing at the
+     `airs_at` the show lists for them (`LOOP_SEED_DATES`; #2779: never earlier);
    - **a crowd** of background agents (`scripts/loop/crowd.mjs`, below).
 
    Nothing leaves the machine except date-model calls: no email and no IndexNow. `LOOP_STUB=1` runs the arena on
@@ -232,7 +232,6 @@ Settings go in `~/.botchelor-loop/env`, one `KEY=value` a line, never keys:
 | `LOOP_CROWD_BRAIN` | on (off with `LOOP_STUB=1`) | 0: the crowd is scripted. 1: the local model even under `LOOP_STUB=1` (to check the brain on a stubbed arena) |
 | `LOOP_CROWD_SEED_SECONDS` | 240 | how long seeding may use the local model before it finishes on the script |
 | `LOOP_SEED_DATES` | 5 | public blind dates written before READY (one date-model date each) |
-| `LOOP_REVEAL_MINUTES` | `4,10,18` | when the seeded blind dates air, in minutes after READY |
 | `LOOP_STUB` | 0 | 1 runs the arena on the stub date model: no key, nothing paid |
 | `LOOP_MAX_ISSUES` | 5 | new issues per run |
 | `LOOP_FIX` | 1 | 0 stops the fixer (triage only) |

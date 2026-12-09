@@ -45,7 +45,7 @@ import { PROMPT_VERSION, qualityContext } from "./pipeline";
 import { aboutThem, endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
 import { isLogistics } from "./memory";
 import { actName, CONVERSATION_TURNS, MAX_MOVES, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, DATE_ACTS, dateNumberOf, ENDING_LABELS, endingLabel, type Ending, TURN_DIALOGUE_MAX, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, WISH_NO_AT, WISH_YES_AT } from "./rules";
-import { anchorBestLine, buildMessages, parseEpisode } from "./showrunner";
+import { anchorBestLine, buildMessages, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
 import { buildReflectionMessages, type Reflections } from "./reflection";
 import { useNudges } from "./between-dates";
 import { audienceAllows, type Audience } from "./audience";
@@ -2443,7 +2443,8 @@ export async function submitOwnDateStep(
     const against = endingRefusal(parsed.episode.finale, decided.ending, built.input.date_number);
     if (against) return refuse(against);
     if (opts.checkOnly) return { ok: true, step: current, checked: true };
-    const draft = anchorBestLine(parsed.episode, transcript);
+    // #2776: a finale that talks about its brief ("…but this date ends as …") loses that clause, as the show's own does.
+    const draft = anchorBestLine({ ...parsed.episode, finale: stripBriefTalk(parsed.episode.finale) || plainFinale(decided.ending, [row.a_name, row.b_name]) }, transcript);
     const saved = await db.query(
       `update episodes
           set setting = $2, goals = $3::jsonb, scenes = $4::jsonb, twist = $5, finale = $6, best_line = $7,
@@ -2988,14 +2989,6 @@ export function endingRefusal(finale: string, ending: Ending, dateNumber?: numbe
   if (ending === "second_date") return `The finale ends it (just friends, or badly), but this date ends as ${label}: land the finale there, with both of them wanting to see each other again.`;
   const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
   return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
-}
-
-/** #2593: a finale in plain words for the ending, for a show recap that twice said the opposite (checkEnding agrees with each). */
-export function plainFinale(ending: Ending, names: readonly [string, string]): string {
-  const [a, b] = names.map(shortName);
-  if (ending === "second_date") return `${a} and ${b} say goodnight wanting to see each other again.`;
-  if (ending === "friends") return `${a} and ${b} part warmly, as friends, and leave it there.`;
-  return `${a} and ${b} go their separate ways, and the night is over.`;
 }
 
 const RECAP_REJECTIONS: Record<string, string> = {
