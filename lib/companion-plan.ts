@@ -125,7 +125,8 @@ const unbump = (db: Db, userId: string, day: string) =>
 
 /**
  * Takes one reply before it's drawn: counted for the plan's fair use, or out of today's free ones (and the free tier's
- * ceiling). Refused before anything is sent, never in the middle of a reply.
+ * ceiling). Refused before anything is sent, never in the middle of a reply. Refusals are 4xx (402 used up, 429 busy or
+ * fair use): a 503 reached people as Cloudflare's bare 504, offer and all (docs/hosting.md, 2026-12-09 site audit).
  */
 export async function takeReply(db: Db, userId: string, now: Date = new Date(), env: Env = process.env, opts: { guest?: boolean } = {}): Promise<ReplyTicket> {
   const day = dayOf(now);
@@ -143,7 +144,7 @@ export async function takeReply(db: Db, userId: string, now: Date = new Date(), 
     await bump(db, userId, day, null);
     if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
       await unbump(db, userId, day);
-      return { ok: false, status: 503, error: "free_busy", allowance, message: "Free replies are used up across Botchelor for today. They come back at midnight UTC." };
+      return { ok: false, status: 429, error: "free_busy", allowance, message: "Free replies are used up across Botchelor for today. They come back at midnight UTC." };
     }
     return { ok: true, free: true, day, counted: true };
   }
@@ -164,7 +165,7 @@ export async function takeReply(db: Db, userId: string, now: Date = new Date(), 
   }
   if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
     await unbump(db, userId, day);
-    return { ok: false, status: 503, error: "free_busy", allowance, message: `Free replies are used up across Botchelor for today. They come back at midnight UTC.${offer}` };
+    return { ok: false, status: 429, error: "free_busy", allowance, message: `Free replies are used up across Botchelor for today. They come back at midnight UTC.${offer}` };
   }
   return { ok: true, free: true, day, counted: true };
 }

@@ -28,6 +28,7 @@ export const POST = handle(async (req) => {
   // A dispute open on one of their payments: new purchases wait until Stripe closes it (lib/payment-disputes.ts).
   if (await paymentsHeld(db, sess.userId)) return json(PAYMENT_HELD, 403, sess);
   const url = await startPlanCheckout(db, sess.userId, input.plan);
-  if (!url) return json({ error: "payments_unavailable", message: "The plan isn't on sale right now. Nothing was charged." }, 503, sess);
+  // 409, not 503: App Platform and Cloudflare swap a 503 for a bare 504, so these words never arrived (docs/hosting.md).
+  if (!url) return json({ error: "payments_unavailable", message: "The plan isn't on sale right now. Nothing was charged." }, 409, sess);
   return json({ url }, 200, sess);
 });

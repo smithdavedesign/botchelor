@@ -128,7 +128,8 @@ describe("the free tier", () => {
     expect((await say(a.cookie, ida)).status).toBe(200);
     expect((await say(b.cookie, idb)).status).toBe(200);
     const busy = await say(b.cookie, idb);
-    expect(busy.status).toBe(503);
+    // A 4xx, so its words (and the plan's offer) arrive: a 503 reached people as Cloudflare's bare 504 (docs/hosting.md).
+    expect(busy.status).toBe(429);
     expect(busy.body.error).toBe("free_busy");
     expect(await usage(b.id)).toBe(1);
   });
@@ -209,7 +210,7 @@ describe("subscribing", () => {
 
   it("is refused while the plan isn't on sale", async () => {
     const me = await person();
-    expect((await checkout(ok, me.cookie)).status).toBe(503);
+    expect((await checkout(ok, me.cookie)).status).toBe(409);
   });
 });
 
