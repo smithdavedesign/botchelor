@@ -1272,6 +1272,19 @@ export const LAST_LINE_EXAMPLE = '{"dialogue":"Same time next storm?","action":"
 const totalTurns = (formatId: FormatId): number => showFormat(formatId).turns ?? CONVERSATION_TURNS;
 
 /**
+ * #2839: how many lines a date is planned for as it stands: its format's length, grown by each move it took (lib/moves.ts,
+ * when its setup allows moves) and held to its end_by. A date the show's model writes grows the same way, so its
+ * lines_so_far can pass the format's 12.
+ */
+export function plannedLines(setup: Partial<Pick<DateSetup, "format" | "venue" | "moves" | "end_by">> | null | undefined, transcript: readonly Turn[]): number {
+  const formatId = (setup?.format ?? DEFAULT_FORMAT) as FormatId;
+  return dateShape(transcript, (setup?.venue ?? "elsewhere") as PlaceId, totalTurns(formatId), {
+    moves: setup?.moves === true && showFormat(formatId).moves !== false,
+    ...(setup?.end_by ? { endBy: setup.end_by } : {}),
+  }).total;
+}
+
+/**
  * A date's line count against its plan, and why they differ (the 2026-10-21-2300 run: a speed date "promises 6 lines",
  * the finished one said lines_in_all: 5, and the visitor "never learned whether the show took over a turn"). A move adds
  * lines; a side's goodbye ("done") in the goodbye stretch ends the date on that line; the show's model may play a side.
@@ -2724,11 +2737,7 @@ export async function twoAgentDatesFor(db: Db, userId: string): Promise<OpenOwnD
   );
   return rows.map((r) => {
     const transcript = r.transcript ?? [];
-    const formatId = (r.setup?.format ?? DEFAULT_FORMAT) as FormatId;
-    const of = dateShape(transcript, (r.setup?.venue ?? "elsewhere") as PlaceId, totalTurns(formatId), {
-      moves: r.setup?.moves === true && showFormat(formatId).moves !== false,
-      ...(r.setup?.end_by ? { endBy: r.setup.end_by } : {}),
-    }).total;
+    const of = plannedLines(r.setup, transcript);
     const performers = performersOf(r);
     const mineSide: "a" | "b" = r.creator_id === userId ? "a" : "b";
     const other = mineSide === "a" ? "b" : "a";
