@@ -1260,7 +1260,7 @@ export function scoreSheet(sheet: SheetDraft, cliches: Cliche[], similar: Lookal
     verdict_note:
       verdict === "consider changing"
         ? twin
-          ? `It reads a lot like a character already on the show: change its job or story first. A look-alike decides this, not the score: fine_from (${ORIGINALITY_FINE_FROM}) is where a sheet with no look-alike reads as fine, and a look-alike makes it "consider changing" at any score${final >= ORIGINALITY_FINE_FROM ? `, ${final} included` : ""}. You can still create it.`
+          ? `It reads a lot like a character already on the show: change the job in its bio (or extras.occupation) or its story first. A look-alike decides this, not the score: fine_from (${ORIGINALITY_FINE_FROM}) is where a sheet with no look-alike reads as fine, and a look-alike makes it "consider changing" at any score${final >= ORIGINALITY_FINE_FROM ? `, ${final} included` : ""}. You can still create it.`
           : `Under ${ORIGINALITY_FINE_FROM}: the tips say what's missing. Nothing stops you creating it as it is.`
         : verdict === "stands out"
           ? `${ORIGINALITY_STANDS_OUT_FROM} or more: specific and its own. Go ahead.`

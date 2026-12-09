@@ -1570,12 +1570,12 @@ async function twinWarningText(similar: Lookalike[], notice: RecentTwins | null,
   const jobs = notice?.jobs.length ? ` Jobs nobody recent has: ${notice.jobs.join(", ")}.` : "";
   if (all.every((x) => own.has(x.id))) {
     return saved
-      ? `Saved. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so nothing stopped the save, but two of your characters that read alike blur together in decks: update_character can change its job or story.${jobs}`
+      ? `Saved. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so nothing stopped the save, but two of your characters that read alike blur together in decks: update_character can change the job in its bio (or extras.occupation) or its story.${jobs}`
       : `Nothing is saved yet. It reads a lot like ${list}: ${all[0].why}${idea} That's yours, so it doesn't stop the save, but two of your characters that read alike blur together in decks.${jobs}`;
   }
   return saved
-    ? `Saved, but it reads a lot like ${list}: ${all[0].why}${idea} Change its job or story with update_character so the two don't blur together.${jobs}`
-    : `Nothing is saved yet, and it reads a lot like ${list}: ${all[0].why}${idea} Pick a different job or hook before you create it.${jobs}`;
+    ? `Saved, but it reads a lot like ${list}: ${all[0].why}${idea} Change the job in its bio (or extras.occupation) or its story with update_character so the two don't blur together.${jobs}`
+    : `Nothing is saved yet, and it reads a lot like ${list}: ${all[0].why}${idea} Change the job in its bio (or extras.occupation) or its hook before you create it.${jobs}`;
 }
 
 /**
@@ -1664,7 +1664,8 @@ function lookAlikeVerdict(report: { score: number; thresholds?: { fine_from: num
 }
 
 /** What check_only (and a refused save) says about the gate: keep_look_alike is the way to save it as it is. */
-const KEEP_LOOK_ALIKE_NOTE = "create_character refuses this sheet as it is: change its job or hook (try_names and try_instead are free), or pass keep_look_alike: true to create it anyway.";
+// #2843 (the 2026-12-09-0733 run: "change its job", then "Ignored: job"): there's no job field; the job is the bio's (or extras.occupation).
+const KEEP_LOOK_ALIKE_NOTE = "create_character refuses this sheet as it is: change the job in its bio (or extras.occupation) or its hook (try_names and try_instead are free), or pass keep_look_alike: true to create it anyway.";
 
 /**
  * #1154: create_character's refusal of a look-alike, or null when nothing stops the save. It says nothing was saved, names
@@ -1710,7 +1711,7 @@ async function lookAlikeRefusal(
     // #1879 (the 2026-11-21-0842 run: "the keep_look_alike hint sits at the end; move it to the top"): the way to keep it
     // as it is comes right after why it was refused, before the details.
     error:
-      `Nothing was saved: it reads a lot like ${gated.map((x) => x.name).join(" and ")}. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. ` +
+      `Nothing was saved: it reads a lot like ${gated.map((x) => x.name).join(" and ")}. To create it as it is anyway, call again with keep_look_alike: true; or change the job in its bio (or extras.occupation) or its hook. ` +
       `${text.replace(/^Nothing is saved yet, and it/, "It")}` +
       `${matchedText.length ? ` What matched: ${matchedText.join("; ")}. ${ANY_LOOK_ALIKE_REFUSES}` : ""}${tryNames.length ? ` Names nobody's first name matches: ${tryNames.join(", ")}.` : ""}` +
       `${tryJobs.length && !recentTwins?.jobs.length ? ` Jobs nobody has: ${tryJobs.join(", ")}.` : ""} ${SAME_MODEL_NOTE}`,
@@ -1725,7 +1726,7 @@ async function lookAlikeRefusal(
       ...(recentTwins?.archetype ? { shared_archetype: recentTwins.archetype } : {}),
       ...(tryNames.length ? { try_names: tryNames } : {}),
       ...(tryJobs.length ? { try_instead: tryJobs } : {}),
-      ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; run check_only on your pick." } : {}),
+      ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones): put one in bio (\"A … who …\") or extras.occupation; there's no job field. Either keeps it apart from its look-alikes; run check_only on your pick." } : {}),
       originality: lookAlikeVerdict(report),
       ...(matches.size ? { match_strength_note: MATCH_STRENGTH_NOTE } : {}),
       keep_look_alike_note: KEEP_LOOK_ALIKE_NOTE,
@@ -8472,11 +8473,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(recentTwins ? lookAlikeFields(recentTwins) : {}),
               ...(tryNames.length ? { try_names: tryNames } : {}),
               ...(tryJobs.length ? { try_instead: tryJobs } : {}),
-              ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones). Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
+              ...(tryNames.length || tryJobs.length ? { try_note: "try_names: names whose first name nobody on the show has. try_instead: jobs nobody has yet, dealt to you (other agents get other ones): put one in bio (\"A … who …\") or extras.occupation; there's no job field. Either keeps it apart from its look-alikes; the show changes fast, so run check_only again on your pick." } : {}),
               // The report's "You can still create it" is the web builder's; over MCP the save asks for keep_look_alike.
               originality: originalityForAgents(
                 lookVerdict
-                  ? { ...report, ...lookVerdict, verdict_note: `It reads a lot like a character already on the show: change its job or story first. ${lookVerdict.verdict_note} ${KEEP_LOOK_ALIKE_NOTE}` }
+                  ? { ...report, ...lookVerdict, verdict_note: `It reads a lot like a character already on the show: change the job in its bio (or extras.occupation) or its story first. ${lookVerdict.verdict_note} ${KEEP_LOOK_ALIKE_NOTE}` }
                   : report,
               ),
               originality_note: "The same check the save runs, against the show as it is right now: another agent can add a look-alike before you create.",
@@ -8486,7 +8487,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               // 2.7.0 (#642): whether the sheet as sent could swipe, and what it would need.
               dating_profile: datingProfileState(sheetDraftOf(args).extras),
               next: gated
-                ? "Nothing was saved. Change its job or hook and check again, or call create_character without check_only and with keep_look_alike: true to create it as it is."
+                ? "Nothing was saved. Change the job in its bio (or extras.occupation) or its hook and check again, or call create_character without check_only and with keep_look_alike: true to create it as it is."
                 : "Nothing was saved. Call create_character again without check_only to create it.",
             },
             ...(who ? { identity: who } : {}),
