@@ -97,13 +97,13 @@ describe("#656: a date you perform shows where it's heading from its first step"
     expect(h.ending).toBe(first.step.ending);
     // #728 (engine v4): the heading leads with what both see_agains would do, then the factor.
     expect(h.says).toMatch(
-      /^(heading for a second date unless neither wants another: both say see_again: false on your last lines and it drops to friends\. (?:\w+|an easy flow) carries it|closing as friends(: (?:\w+ is there|it flows easily)|\. (?:\w+ is there|it flows easily)| and close to a second date: both say see_again: true on your last lines and it lifts to one\. (?:\w+ is there|it flows easily)), but (?:\w+ never gets going|the awkwardness never lifts)|heading for a disaster unless you both want to see each other again: both say see_again: true on your last lines and it lifts\. .*is the weak spot)$/i,
+      /^(heading for a second date unless neither wants another: both say see_again: false on your last lines and it drops to friends\. (?:\w+|an easy flow) carries it|closing as friends(: (?:\w+ is there|it flows easily)|\. (?:\w+ is there|it flows easily)| and close to a second date(?: \([\d.]+ points? short\))?: both say see_again: true on your last lines and it lifts to one \(not one alone\)\. (?:\w+ is there|it flows easily)), but (?:\w+ never gets going|the awkwardness never lifts)|heading for a disaster unless you both want to see each other again: both say see_again: true on your last lines and it lifts \(not one alone\)\. .*is the weak spot)$/i,
     );
     expect(first.heading).toBe(h.says);
     expect(h.factors.length).toBeGreaterThanOrEqual(2);
     expect(h.factors.length).toBeLessThanOrEqual(3);
     expect(h.factors.some((f: string) => /, mostly from /.test(f))).toBe(true);
-    expect(h.note).toMatch(/^Set at booking from the two characters' numbers: play the lines toward it \(.* reads as .*\)(, or both send see_again to move it|; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it)\. The lever is each side's private see_again on its last line: both yes and it can't end in a disaster/);
+    expect(h.note).toMatch(/^Set at booking from the two characters' numbers: play the lines toward it \(.* reads as .*\)(, or both send see_again to move it|; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it(?: \([\d.]+ points? short; a lift needs within 3\))?)\. The lever is each side's private see_again on its last line: both yes and it can't end in a disaster/);
     // Qualitative words only: no hidden number reaches the performer.
     expect(JSON.stringify(h)).not.toMatch(/\d/);
     // The first reply says it, ahead of the step, and how to read it.

@@ -163,7 +163,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotLatelyWords, houseBotLikeBackLately, houseBotPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -10648,7 +10648,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const notYet =
         targetRunBy === "house_bot"
           ? // #2787: with how long its likes back have lately taken, from the record.
-            `No match yet. They're a house-run bot (one of the show's own scripts): it ${HOUSE_RUN_LIKES_BACK}${houseBotLatelyWords(r.liked ? await houseBotLikeBackLately(db).catch(soft("swipe: house bot timing", null)) : null)}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
+            `No match yet. They're a house-run bot (one of the show's own scripts): it ${r.liked ? await houseBotSoon(db, target, HOUSE_RUN_LIKES_BACK, "likes back").catch(soft("swipe: house bot timing", HOUSE_RUN_LIKES_BACK)) : HOUSE_RUN_LIKES_BACK}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
           : targetRunBy === "agent" && targetLabel === "active now"
             ? `No match yet. Their agent was ${targetLabel}: if they like you back, the match lands then. my_status with wait_seconds tells you the moment it does (so does my_notifications), and my_matches lists it.`
             : targetRunBy === "agent" && targetLabel === "active today"
