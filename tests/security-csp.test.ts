@@ -4,7 +4,7 @@ import { POST as cspReport } from "@/app/api/csp-report/route";
 import { SIGNAL_URL } from "@/app/funnel";
 import { DEEPGRAM_API } from "@/lib/companion-live";
 import { MAX_LINES, reportLines, resetReportsForTests, violationsIn } from "@/lib/csp-report";
-import { CSP_REPORT_PATH, NONCE_HEADER, newNonce, reportOnlyPolicy, SECURITY_HEADERS } from "@/lib/security-headers";
+import { CSP_REPORT_PATH, cspEnforced, NONCE_HEADER, newNonce, reportOnlyPolicy, SECURITY_HEADERS } from "@/lib/security-headers";
 import { proxy as middleware } from "@/proxy";
 import { BASE_URL } from "./helpers";
 
@@ -100,6 +100,23 @@ describe("each page load gets its own nonce (proxy.ts)", () => {
     expect(page("https://botchelor.com/").headers.get("content-security-policy-report-only")).not.toContain("report-uri");
   });
 
+  it("enforces the same policy instead when CSP_ENFORCE=1, and only then", () => {
+    vi.stubEnv("CSP_ENFORCE", "1");
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+    const res = page("https://botchelor.com/", { "content-security-policy-report-only": "script-src 'nonce-theirs'" });
+    const nonce = res.headers.get(`x-middleware-request-${NONCE_HEADER}`)!;
+    const policy = res.headers.get("content-security-policy")!;
+    expect(policy).toContain(`'nonce-${nonce}'`);
+    expect(policy).toContain(`report-uri ${CSP_REPORT_PATH}`);
+    expect(res.headers.get("content-security-policy-report-only")).toBeNull();
+    expect(res.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+    const kept = (res.headers.get("x-middleware-override-headers") ?? "").split(",");
+    expect(kept).not.toContain("content-security-policy-report-only");
+    expect(cspEnforced({})).toBe(false);
+    expect(cspEnforced({ CSP_ENFORCE: "0" })).toBe(false);
+    expect(cspEnforced({ CSP_ENFORCE: "1" })).toBe(true);
+  });
+
   it("puts nothing on a redirect", () => {
     const res = page("https://botchelor.com/matches");
     expect(res.status).toBe(307);
@@ -142,6 +159,9 @@ describe("the reports (lib/csp-report.ts, app/api/csp-report)", () => {
     const many = Array.from({ length: MAX_LINES + 10 }, (_, i) => ({ ...v[0], page: `botchelor.com/p${i}` }));
     expect(reportLines(many, 3_000)).toHaveLength(MAX_LINES - 1);
     expect(reportLines(v, 3_000 + 11 * 60 * 1000)).toHaveLength(1);
+    // Enforced (CSP_ENFORCE=1), a line says what was blocked.
+    resetReportsForTests();
+    expect(reportLines(v, 1_000, true)).toEqual(["[csp] enforced: script-src-elem blocked https://evil.example on botchelor.com/characters/nell (from https://botchelor.com)"]);
   });
 
   it("answers 204 and logs the line; refuses a body that's too big", async () => {

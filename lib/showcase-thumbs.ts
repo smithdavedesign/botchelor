@@ -7,10 +7,14 @@
 import type { Db } from "./db";
 import { markAiImage } from "./ai-mark";
 
-/** The sizes, by their longest useful width: a grid tile (two or three a row, sharp at 2×), and a phone's screen. */
-export const THUMB_WIDTHS = { tile: 640, screen: 1080 } as const;
+/**
+ * The sizes, by their longest useful width: a Studio strip's picture (home and a character's page, at most about 180px
+ * wide, sharp at 2×; 2026-12-08 PageSpeed: the strip loaded the 640 tile for a 157px slot), a grid tile (two or three a
+ * row, sharp at 2×), and a phone's screen.
+ */
+export const THUMB_WIDTHS = { strip: 360, tile: 640, screen: 1080 } as const;
 export type ThumbSize = keyof typeof THUMB_WIDTHS;
-export const thumbSizeOf = (v: string | null): ThumbSize | null => (v === "tile" || v === "screen" ? v : null);
+export const thumbSizeOf = (v: string | null): ThumbSize | null => (v !== null && Object.hasOwn(THUMB_WIDTHS, v) ? (v as ThumbSize) : null);
 
 /** A smaller copy of a picture, never wider than the original. Null when sharp can't read it. */
 export async function shrink(bytes: Buffer, width: number): Promise<Buffer | null> {

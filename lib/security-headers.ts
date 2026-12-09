@@ -5,7 +5,10 @@ import { afterDarkOrigin } from "./after-dark-host";
  * safe for every route here:
  *  - HSTS: browsers that have been here once never try plain http again, on any of the site's addresses
  *    (includeSubDomains since 2026-11-22: www, ad, staging and media all serve https, and the mail records under it,
- *    Resend's, serve no pages at all). No preload: that list is hard to leave.
+ *    Resend's, serve no pages at all). preload since 2026-12-08 (David: "tackle all issues"): this header only makes the
+ *    domain eligible for the browsers' built-in HTTPS-only list. Getting on it is a separate, manual submission at
+ *    hstspreload.org, and that list is hard to leave (months to come off it), so every subdomain must serve https for
+ *    good before anyone submits.
  *  - nosniff: a file is only ever read as the type we sent.
  *  - The Content-Security-Policy's three rules that can't break a page here: frame-ancestors 'self' (and X-Frame-Options
  *    for older browsers), so another site can't put the show in a frame and trick a click; object-src 'none', as no page
@@ -19,7 +22,7 @@ import { afterDarkOrigin } from "./after-dark-host";
  *  - Referrer-Policy: another site learns only that a visitor came from botchelor.com, never the page.
  */
 export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
-  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
@@ -87,9 +90,27 @@ const LIVE_CALLS = ["wss://api.deepgram.com", "https://api.simli.ai", "wss://api
  * other kind of file from the hosts the pages really use: the media stores (Bunny's pull zone, the show's bucket), both
  * of the site's hosts, the Google tag, the funnel beacon and the live calls. Nothing is blocked: each browser lists what
  * would be in its console, and one load in CSP_REPORT_SAMPLE sends it to CSP_REPORT_PATH, logged there. Once those
- * logs are quiet the policy can be enforced. The nonce goes on Next's own scripts by itself (it reads it from this
+ * logs are quiet the policy can be enforced (cspEnforced above: the same policy, sent as Content-Security-Policy). The nonce goes on Next's own scripts by itself (it reads it from this
  * header on the request: proxy.ts) and on the layout's inline ones by hand (app/layout.tsx).
  */
+/**
+ * Whether the full policy is enforced instead of Report-Only (CSP_ENFORCE, off unless "1"; 2026-12-08, David: "tackle
+ * all issues"). Off, the browser only says what it would block; on, it blocks it, and the same sample of loads still
+ * reports. Turn it on per app once the [csp] lines in that app's run log are quiet, and back to unset if a page breaks:
+ * no deploy of code either way. Read name by name, like policyEnv, so it works in the proxy.
+ */
+export function cspEnforced(env: Env = enforceEnv()): boolean {
+  return env.CSP_ENFORCE === "1";
+}
+
+function enforceEnv(): Env {
+  try {
+    return { CSP_ENFORCE: process.env.CSP_ENFORCE };
+  } catch {
+    return {};
+  }
+}
+
 export function reportOnlyPolicy(nonce: string, opts: { report?: boolean } = {}, env: Env = policyEnv()): string {
   const sites = [httpsOrigin(env.SITE_URL), httpsOrigin(afterDarkOrigin(env) ?? undefined)];
   const media = [...new Set([httpsOrigin(env.MEDIA_BUNNY_CDN_HOST), httpsOrigin(env.MEDIA_S3_ENDPOINT), ...sites].filter((o): o is string => o !== null))];

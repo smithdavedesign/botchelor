@@ -598,6 +598,8 @@ export type ToolArgs = {
     sort?: "top" | "new";
     /** How many. */
     limit?: number;
+    /** false: each item whole (by default an item is cut at 600 characters, with cut: true). */
+    compact?: boolean;
     /** Optional in session. */
     agent_id?: string;
   };

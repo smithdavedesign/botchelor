@@ -1,6 +1,6 @@
 /**
- * The page's language on the server (docs/i18n.md): the nav's pick (the `bz_lang` cookie), else the browser's
- * Accept-Language, else English. Read once a request.
+ * The page's language on the server (docs/i18n.md): the address's own (/es/…, lib/i18n/paths.ts), else the nav's pick
+ * (the `bz_lang` cookie), else the browser's Accept-Language, else English. Read once a request.
  *
  * Reading the cookie makes a page dynamic, as the root layout's cookies() already does for every page of the show.
  */
@@ -8,7 +8,8 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { afterDarkOnly } from "@/lib/after-dark-host";
 import { catalogFor } from "./catalogs";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
+import { LOCALE_HEADER } from "./paths";
 import { english, translator, type Messages, type T } from "./translate";
 
 /**
@@ -18,7 +19,25 @@ import { english, translator, type Messages, type T } from "./translate";
 export const getLocale = cache(async (): Promise<Locale> => {
   if (afterDarkOnly()) return DEFAULT_LOCALE;
   const [cookieStore, h] = await Promise.all([cookies(), headers()]);
+  // A page at its own language's address (/es/watch: lib/i18n/paths.ts) is in that language, whatever else is picked.
+  const fromUrl = h.get(LOCALE_HEADER);
+  if (isLocale(fromUrl)) return fromUrl;
   return pickLocale(cookieStore.get(LOCALE_COOKIE)?.value, h.get("accept-language"));
+});
+
+/**
+ * The language of this page's address (lib/i18n/paths.ts): Spanish at /es/watch, English at /watch whatever the visitor
+ * reads it in. For the page's canonical and hreflang (lib/seo.ts pageMetadata), which name addresses, not readers.
+ */
+export const urlLocale = cache(async (): Promise<Locale> => {
+  if (afterDarkOnly()) return DEFAULT_LOCALE;
+  try {
+    const fromUrl = (await headers()).get(LOCALE_HEADER);
+    return isLocale(fromUrl) ? fromUrl : DEFAULT_LOCALE;
+  } catch {
+    // Outside a request (a build, a test reading a page's metadata): the plain address.
+    return DEFAULT_LOCALE;
+  }
 });
 
 /** A translator for this request's language, over both halves of its catalog. */

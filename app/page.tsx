@@ -76,7 +76,7 @@ import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
 import { companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getT, urlLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
 import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
@@ -90,7 +90,7 @@ export const dynamic = "force-dynamic";
  */
 export async function generateMetadata(): Promise<Metadata> {
   const card = await shared("home:share-card", async () => runningSeasonCard(await getDb())).catch(soft("home share card", null));
-  return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", ...(card ? { image: card } : {}) });
+  return pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/", lang: await urlLocale(), ...(card ? { image: card } : {}) });
 }
 
 /** The house cast on the landing page: a taste (three rows of two); the directory has them all. */

@@ -90,7 +90,7 @@ describe("the Studio strip", () => {
   });
 
   it("links each picture to its tile and to the reels at it", () => {
-    expect(stripSrc("p 1")).toBe("/api/showcase/p%201/media?size=tile");
+    expect(stripSrc("p 1")).toBe("/api/showcase/p%201/media?size=strip");
     expect(stripHref("p1")).toBe("/showcase/reels?start=p1");
   });
 });

@@ -74,8 +74,10 @@ describe("the lobby only offers rooms that play line by line", () => {
 });
 
 describe("a Botchelor season's lobby (2026-12-02: Season 3 offered only suitors dating each other)", () => {
+  // Back to the whole roster (tests/helpers.ts), not the real rotation: the suites below date HOUSE_PARTNER_ID, who isn't
+  // on every month's real cast (#2720: they failed with the clock 45 and 90 days ahead).
   afterEach(() => {
-    setSeasonCastForTests(null);
+    setSeasonCastForTests(HOUSE_CHARACTERS.map((c) => c.id));
     setSeasonFormatForTests(null);
   });
   const withLines = async (roomId: string) =>

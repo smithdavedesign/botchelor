@@ -21,6 +21,7 @@ import ShopPage from "@/app/shop/page";
 import sitemap from "@/app/sitemap";
 import TermsPage from "@/app/terms/page";
 import { setDbForTests, type Db } from "@/lib/db";
+import { splitLocalePath } from "@/lib/i18n/paths";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { DESCRIPTION_MAX, landingPaths, SHARE_IMAGE, siteJsonLd, siteOffers } from "@/lib/seo";
 import { PUBLIC_PATHS } from "@/lib/site";
@@ -261,7 +262,10 @@ describe("robots.txt and sitemap.xml", () => {
     vi.stubEnv("SITE_URL", "https://botchelor.com");
     setDbForTests(DOWN);
     try {
-      const urls = (await sitemap()).map((entry) => entry.url);
+      const all = (await sitemap()).map((entry) => entry.url);
+      // The plain addresses; a translated page's other languages (lib/i18n/paths.ts) come after it.
+      const urls = all.filter((u) => !splitLocalePath(new URL(u).pathname));
+      expect(all).toEqual(expect.arrayContaining(["https://botchelor.com/es/watch", "https://botchelor.com/pt", "https://botchelor.com/ja/create"]));
       // Plus the show's own page beside /shows and the search landings (lib/seo.ts landingPaths). Not the RSS feed: a
       // feed, not a page (every page's head names it). Not the pages behind the 18+ gate (/shop, the prompts library).
       // Not the model league until a family has its rates (lib/model-league.ts leagueShown): with the database down

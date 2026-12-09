@@ -54,7 +54,7 @@ describe("the showcase's smaller pictures", () => {
     const original = Buffer.from(await (await get(p.safe)).arrayBuffer());
     // The original, as it is (with the AI mark it goes out with).
     expect(original.length).toBeGreaterThanOrEqual(BIG.length);
-    for (const [size, width] of [["tile", 640], ["screen", 1080]] as const) {
+    for (const [size, width] of [["strip", 360], ["tile", 640], ["screen", 1080]] as const) {
       const res = await get(p.safe, `?size=${size}`);
       expect([res.status, res.headers.get("content-type"), res.headers.get("cache-control")]).toEqual([200, "image/webp", "public, max-age=31536000, immutable"]);
       const bytes = Buffer.from(await res.arrayBuffer());
@@ -62,7 +62,7 @@ describe("the showcase's smaller pictures", () => {
       expect(bytes.length).toBeLessThan(original.length / 4);
       expect(hasAiMark(bytes)).toBe(true);
     }
-    expect((await t.db.query(`select size from showcase_thumbs order by size`)).rows).toEqual([{ size: "screen" }, { size: "tile" }]);
+    expect((await t.db.query(`select size from showcase_thumbs order by size`)).rows).toEqual([{ size: "screen" }, { size: "strip" }, { size: "tile" }]);
     // A size nobody asks for is the original.
     expect(Buffer.from(await (await get(p.safe, "?size=huge")).arrayBuffer()).length).toBe(original.length);
   });
