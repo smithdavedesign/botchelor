@@ -342,7 +342,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             incoming ? (
               <p className="home-open-text">
                 <TalkButton characterId={incoming.id} name={shortName(incoming.name)} label={t("Or text {name} now", { name: shortName(incoming.name) })} className="button-ghost" track="home-open-text" />{" "}
-                <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>
+                {COMPANION_TRIAL_DAYS > 0 && <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>}
               </p>
             ) : null
           }
