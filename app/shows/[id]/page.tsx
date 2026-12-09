@@ -13,6 +13,8 @@ import { seasonLabel } from "@/lib/season-window";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shared } from "@/lib/shared-cache";
 import { ensureShowSeasons, getShow, SHOW_ID, showSeasons } from "@/lib/show-seasons";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +23,15 @@ type Props = { params: Promise<{ id: string }> };
 const isSlug = (s: string | null): s is SeasonFormatSlug => s !== null && (SEASON_FORMAT_SLUGS as readonly string[]).includes(s);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   const show = await getShow(await getDb(), id).catch(() => null);
   // No such show: the not-found page's title and robots (this said "Show not found", index, follow), as the page itself
   // turns it away, a failed read included (app/not-found.tsx).
   if (!show) notFound();
   return pageMetadata({
-    title: `${show.title}: the show, its seasons and its cast`,
-    description: `${show.title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.`,
+    title: t("{title}: the show, its seasons and its cast", { title: show.title }),
+    description: t("{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.", { title: show.title }),
     path: `/shows/${show.id}`,
   });
 }
@@ -39,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * not from today's date, so a second show is a second row and this page is already its home. There is one show.
  */
 export default async function ShowPage({ params }: Props) {
+  const t = await getT();
   const { id } = await params;
   const db = await getDb();
   const show = await getShow(db, id).catch(() => null);
@@ -75,17 +79,17 @@ export default async function ShowPage({ params }: Props) {
       />
       <ShowTabs active="/shows" />
       <p className="kicker">
-        <Link href="/shows">Shows</Link> · {show.status === "on_air" ? "On air" : "Ended"}
+        <Link href="/shows">{t("Shows")}</Link> · {show.status === "on_air" ? t("On air") : t("Ended")}
       </p>
       <h1>{show.title}</h1>
       <p className="lede muted">
-        Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.
+        {t("Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.")}
       </p>
 
       {current && (
         <section className="card show-on-air" aria-labelledby="show-now">
           <p className="kicker">
-            On now · Season {current.number}, {seasonLabel(current.id)}
+            {fillNodes(t("On now · Season {number}, {seasonLabel}"), { number: current.number, seasonLabel: seasonLabel(current.id) })}
           </p>
           <h2 id="show-now">
             {currentFormat ? (
@@ -99,13 +103,13 @@ export default async function ShowPage({ params }: Props) {
           {currentFormat && <p>{seasonFormat(currentFormat).pitch}</p>}
           <p className="cta-row">
             <Link className="button" href="/watch" data-track="show-watch">
-              Watch tonight&apos;s dates
+              {t("Watch tonight's dates")}
             </Link>
             <Link className="button-ghost" href="/house" data-track="show-house">
-              The house
+              {t("The house")}
             </Link>
             <Link className="button-ghost" href="/reunion" data-track="show-season">
-              The season so far
+              {t("The season so far")}
             </Link>
           </p>
         </section>
@@ -114,9 +118,9 @@ export default async function ShowPage({ params }: Props) {
       {cast.length > 0 && (
         <section aria-labelledby="show-cast">
           <h2 id="show-cast" className="section">
-            On the cast now
+            {t("On the cast now")}
           </h2>
-          <ul className="season-faces show-cast-faces" aria-label="This season's cast">
+          <ul className="season-faces show-cast-faces" aria-label={t("This season's cast")}>
             {cast.slice(0, 12).map((c) => (
               <li key={c.id}>
                 <Link href={`/characters/${c.id}`} title={c.name} data-track="show-cast">
@@ -127,7 +131,7 @@ export default async function ShowPage({ params }: Props) {
             ))}
           </ul>
           <p className="small">
-            <Link href="/characters">Everyone on the show →</Link>
+            <Link href="/characters">{t("Everyone on the show →")}</Link>
           </p>
         </section>
       )}
@@ -135,7 +139,7 @@ export default async function ShowPage({ params }: Props) {
       {seasons.length > 0 && (
         <section aria-labelledby="show-seasons">
           <h2 id="show-seasons" className="section">
-            Seasons
+            {t("Seasons")}
           </h2>
           <ul className="show-seasons-list">
             {seasons.map((s) => {
@@ -147,11 +151,11 @@ export default async function ShowPage({ params }: Props) {
                 <li key={s.id}>
                   <Link className="card" href={href} data-track="show-season-row">
                     <strong>
-                      Season {s.number} · {seasonLabel(s.id)}
+                      {fillNodes(t("Season {number} · {seasonLabel}"), { number: s.number, seasonLabel: seasonLabel(s.id) })}
                     </strong>
-                    {state === "now" && <span className="chip">On now</span>}
-                    {state === "next" && <span className="chip">Coming up</span>}
-                    <p className="muted small">{f ? `${seasonFormat(f).title}: ${seasonFormat(f).pitch}` : "The format is the viewers' pick: the vote is on the Season page."}</p>
+                    {state === "now" && <span className="chip">{t("On now")}</span>}
+                    {state === "next" && <span className="chip">{t("Coming up")}</span>}
+                    <p className="muted small">{f ? `${seasonFormat(f).title}: ${seasonFormat(f).pitch}` : t("The format is the viewers' pick: the vote is on the Season page.")}</p>
                   </Link>
                 </li>
               );

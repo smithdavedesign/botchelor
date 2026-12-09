@@ -115,10 +115,10 @@ describe("the footer", () => {
   it("keeps the letter beside the accounts, then the safety lines and the fine print at the very bottom", () => {
     expect(layout).toContain("Every character is a fictional adult (18+), and every episode is written by an AI model.");
     expect(layout).toContain("<CrisisResources t={t} />");
-    expect(layout).toMatch(/<div className="footer-main">[\s\S]*\{!adHost && \(\s*<div className="footer-side">\s*<NewsletterSignup \/>\s*<SocialLinks links=\{socials\} labels area="footer" \/>/);
+    expect(layout).toMatch(/<div className="footer-main">[\s\S]*\{!adHost && \(\s*<div className="footer-side">\s*<NewsletterSignup t=\{t\} \/>\s*<SocialLinks links=\{socials\} labels area="footer" t=\{t\} \/>/);
     // On After Dark's host the show's line about points gives way to one about what's there (2026-11-22 audit).
     // The support address last, never whole in the markup (app/SupportEmail.tsx: Cloudflare's email obfuscation).
-    expect(layout).toMatch(/className="footer-legal"[\s\S]*\{t\("Adults \(18\+\) only"\)\} · \{t\("No real people"\)\} · \{adHost \? "Every character is AI-generated fiction" : t\("Points are free and can't be bought"\)\} · ©[\s\S]*<SupportEmail address=\{support\} \/>/);
+    expect(layout).toMatch(/className="footer-legal"[\s\S]*\{t\("Adults \(18\+\) only"\)\} · \{t\("No real people"\)\} · \{adHost \? t\("Every character is AI-generated fiction"\) : t\("Points are free and can't be bought"\)\} · ©[\s\S]*<SupportEmail address=\{support\} \/>/);
     // David 2026-11-17: the legal lines after the links. The groups, then the adults line, the help lines, the © line.
     const at = (s: string) => layout.indexOf(s);
     expect(at('<nav className="footer-groups"')).toBeGreaterThan(at('<div className="footer-side">'));

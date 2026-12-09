@@ -10,6 +10,7 @@ import FaceRibbon from "@/app/FaceRibbon";
 import SetHero from "@/app/SetHero";
 import CaiGuideLine from "./CaiGuideLine";
 import ImportForm from "./ImportForm";
+import { getMetaT } from "@/lib/i18n/server";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -46,6 +47,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
  * read Character.AI's labelled fields (Name, Tagline, Description, Greeting, Definition) since the page opened.
  */
 export default async function ImportPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getMetaT();
   const from = importDoor((await searchParams).from);
   const cai = from === CAI_SOURCE;
   const history = importMemoriesOn();
@@ -102,7 +104,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         <ImportForm from={from} history={history} />
       </section>
       {/* The cast they'll date, after the tool rather than before it: the paste box stays as near the top as it was. */}
-      <FaceRibbon title="Who they'll meet" />
+      <FaceRibbon t={t} title="Who they'll meet" />
 
       <section className="card">
         <h2>What to paste</h2>

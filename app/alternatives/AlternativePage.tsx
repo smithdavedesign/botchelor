@@ -13,6 +13,7 @@ import { IMPORT_PATH } from "@/lib/import-character";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
+import { english } from "@/lib/i18n/translate";
 
 /** Both routes' metadata (app/alternatives/character-ai, app/alternatives/[slug]): the words the list makes, or the earlier ones. */
 export function alternativeMetadata(alt: Alternative, now: Date = new Date()): Metadata {
@@ -60,7 +61,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
         kicker="Moving your characters?"
         title={heading}
         lede={<>{alt.lede} Paste them in, and they get a life here: dates on a show, and one-to-one talks.</>}
-        media={<ShowClip track="alternative-clip" />}
+        media={<ShowClip t={english} track="alternative-clip" />}
       >
         {alt.now && <p>{alt.now}</p>}
         <p>
@@ -74,7 +75,7 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
           "<app> alternatives" came for. */}
       {note && <AlternativeNote note={note} importHref={importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
       {list && <AlternativeApps alt={alt} apps={list} now={now} />}
-      <FaceRibbon title="Who your character could meet" />
+      <FaceRibbon t={english} title="Who your character could meet" />
 
       <section className="card">
         <h2>What your character does here</h2>

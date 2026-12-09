@@ -1,5 +1,6 @@
 import HomeClip from "@/app/HomeClip";
 import { PROMO } from "@/lib/promo-videos";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * The show's own ad in the home clip's phone (app/HomeClip.tsx, lib/promo-videos.ts PROMO.homeLoop): what home plays to a
@@ -13,12 +14,14 @@ export default function ShowClip({
   kicker = "From the show",
   watchHref = "/watch",
   watchLabel = "Watch episodes",
+  t = english,
 }: {
   /** The data-track prefix of its play and watch buttons, the page's own ("press-clip" sends press-clip-watch). */
   track: string;
   kicker?: string;
   watchHref?: string;
   watchLabel?: string;
+  t?: T;
 }) {
   const v = PROMO.homeLoop;
   return (
@@ -28,7 +31,7 @@ export default function ShowClip({
       width={v.width}
       height={v.height}
       watchHref={watchHref}
-      caption="Juniper Vale × Nell Abiodun · How does it end?"
+      caption={t("Juniper Vale × Nell Abiodun · How does it end?")}
       kicker={kicker}
       watchLabel={watchLabel}
       track={track}

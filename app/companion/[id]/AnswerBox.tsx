@@ -53,10 +53,10 @@ export default function AnswerBox({
       const data = (await res.json().catch(() => null)) as ({ view?: CompanionThreadView; message?: string } & Record<string, unknown>) | null;
       const help = crisisFrom(data);
       if (help) setCrisis(help);
-      if (!res.ok) setNote(typeof data?.message === "string" ? data.message : "That didn't save. Try again in a moment.");
+      if (!res.ok) setNote(typeof data?.message === "string" ? data.message : t("That didn't save. Try again in a moment."));
       if (data?.view) onThread(data.view);
     } catch {
-      setNote("Network error. Try again.");
+      setNote(t("Network error. Try again."));
     } finally {
       setBusy(false);
     }

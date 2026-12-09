@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { hasFace, type FaceKit } from "@/lib/face-kit-shared";
 import { audioPieces, FRAG_CODECS, FRAG_STALL_MS, isClipProvider, loopTimeAtCycleFrame, type ReactionKind, secondsOfFaceAudio, type LiveFaceSession } from "@/lib/live-face-shared";
+import { useT } from "@/app/I18nProvider";
 
 /** How long before the loop's end it fades back into the portrait (the loop starts from the portrait, so the restart can't show). */
 const FADE_S = 0.45;
@@ -78,6 +79,7 @@ type SimliModule = typeof import("simli-client");
  */
 const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePhase; name: string; size: number | string; fallback: ReactNode; session?: LiveFaceSession | null; onLive?: (live: boolean) => void }>(
   function LiveFace({ kit, phase, name, size, fallback, session = null, onLive }, ref) {
+  const t = useT();
     const [fading, setFading] = useState(false);
     const [still, setStill] = useState(true);
     const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
@@ -669,7 +671,7 @@ const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePh
 
     if (!hasFace(kit) || broken.has(kit.stills.portrait!)) {
       return (
-        <span className={`companion-live-face is-${phase}${streaming ? " streaming" : " bare"}`} style={{ width: size, height: size }} role="img" aria-label={`${name}'s face`}>
+        <span className={`companion-live-face is-${phase}${streaming ? " streaming" : " bare"}`} style={{ width: size, height: size }} role="img" aria-label={t("{name}'s face", { name })}>
           <span className="companion-live-fallback">{fallback}</span>
           {live}
         </span>
@@ -677,7 +679,7 @@ const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePh
     }
     const portrait = kit.stills.portrait!;
     return (
-      <span className={`companion-live-face is-${phase}${streaming ? " streaming" : ""}`} style={{ width: size, height: size }} role="img" aria-label={`${name}'s face`}>
+      <span className={`companion-live-face is-${phase}${streaming ? " streaming" : ""}`} style={{ width: size, height: size }} role="img" aria-label={t("{name}'s face", { name })}>
         {/* The kit is the show's own PG picture of them (lib/face-kit.ts: checked, public), so it's marked .avatar like
             every show portrait: on an After Dark call (app/after-dark/step-in/[id]/StepInCall.tsx) the discreet blur
             leaves it alone, as it does their portrait beside the scene. */}

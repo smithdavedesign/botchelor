@@ -3,12 +3,15 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { authFromCookieStore } from "@/lib/http";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { earningsOf, PAYOUT_MINIMUM_CENTS, type Earnings } from "@/lib/money/earnings";
 import PayoutMethodForm from "./PayoutMethodForm";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Your earnings · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Your earnings · Botchelor"), robots: { index: false, follow: false } };
+}
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

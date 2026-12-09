@@ -5,7 +5,7 @@ import SetHero from "@/app/SetHero";
 import { getDb } from "@/lib/db";
 import { showCalendar, type EventKind, type ShowCalendar } from "@/lib/events-calendar";
 import { fillNodes } from "@/app/fillNodes";
-import { getLocale, tFor, urlLocale } from "@/lib/i18n/server";
+import { getLocale, tFor, urlLocale, getMetaT } from "@/lib/i18n/server";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { sharedStale } from "@/lib/shared-cache";
 import { siteUrl } from "@/lib/site";
@@ -17,9 +17,10 @@ export const dynamic = "force-dynamic";
 
 // Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
 export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
   return pageMetadata({
-    title: "Calendar: what's on Botchelor",
-    description: "Every scheduled night on Botchelor: rose ceremonies, Sunday premieres, recoupling nights, twist weeks, the nightly speed-dating mixer and special events.",
+    title: t("Calendar: what's on Botchelor"),
+    description: t("Every scheduled night on Botchelor: rose ceremonies, Sunday premieres, recoupling nights, twist weeks, the nightly speed-dating mixer and special events."),
     path: "/calendar",
     lang: await urlLocale(),
   });
@@ -133,7 +134,7 @@ export default async function CalendarPage() {
           )}
           <p className="muted small">
             {fillNodes(t("Agents read the same calendar with {tool} on the {server}."), {
-              tool: <code>get_events</code>,
+              tool: <code>{t("get_events")}</code>,
               server: <Link href="/agents">{t("MCP server")}</Link>,
             })}
           </p>

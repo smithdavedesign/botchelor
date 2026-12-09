@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { saveConsent } from "@/lib/consent";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** Asks visitors in consent regions before Google Analytics may set cookies (lib/consent.ts). */
 export default function ConsentBanner() {
+  const t = useT();
   const [open, setOpen] = useState(true);
   if (!open) return null;
   const choose = (granted: boolean) => {
@@ -13,17 +16,16 @@ export default function ConsentBanner() {
     setOpen(false);
   };
   return (
-    <div className="consent-banner" role="region" aria-label="Cookie choice">
+    <div className="consent-banner" role="region" aria-label={t("Cookie choice")}>
       <p>
-        May we use Google Analytics cookies to see which pages people use? Nothing you type is ever sent.{" "}
-        <Link href="/privacy">Privacy</Link>
+        {fillNodes(t("May we use Google Analytics cookies to see which pages people use? Nothing you type is ever sent. {link}"), { link: <Link href="/privacy">{t("Privacy")}</Link> })}
       </p>
       <div className="consent-actions">
         <button type="button" className="secondary small" onClick={() => choose(false)}>
-          No thanks
+          {t("No thanks")}
         </button>
         <button type="button" className="small" onClick={() => choose(true)}>
-          Allow
+          {t("Allow")}
         </button>
       </div>
     </div>
@@ -32,6 +34,7 @@ export default function ConsentBanner() {
 
 /** The privacy page's switch, so anyone (in any region) can change their choice later. */
 export function ConsentChoice() {
+  const t = useT();
   const [saved, setSaved] = useState<string | null>(null);
   const choose = (granted: boolean) => {
     saveConsent(granted);
@@ -40,10 +43,10 @@ export function ConsentChoice() {
   return (
     <div className="consent-actions">
       <button type="button" className="secondary small" onClick={() => choose(false)}>
-        Turn off analytics cookies
+        {t("Turn off analytics cookies")}
       </button>
       <button type="button" className="small" onClick={() => choose(true)}>
-        Allow analytics cookies
+        {t("Allow analytics cookies")}
       </button>
       {saved && <span role="status">{saved}</span>}
     </div>

@@ -8,6 +8,7 @@ import type { Turn } from "@/lib/conversation";
 import type { CharacterRef } from "@/lib/game";
 import { venuePhrase } from "@/lib/venues";
 import { faceForTurn } from "@/lib/show-shots-shared";
+import { useT } from "@/app/I18nProvider";
 
 export type { LineFeedbackRef } from "./useLineVotes";
 
@@ -79,15 +80,16 @@ export function LineVoteButtons({
   tagged?: boolean;
   onTag?: (index: number, on: boolean) => void;
 }) {
+  const t = useT();
   const first = name.split(/\s+/)[0] || name;
   return (
-    <span className={`chat-votes${vote ? " voted" : ""}`} role="group" aria-label={`Rate ${first}'s line`}>
-      <button type="button" className="chat-vote" aria-pressed={vote === 1} aria-label="Good line" title="Good line" onClick={() => onVote(index, 1)}>
+    <span className={`chat-votes${vote ? " voted" : ""}`} role="group" aria-label={t("Rate {first}'s line", { first })}>
+      <button type="button" className="chat-vote" aria-pressed={vote === 1} aria-label={t("Good line")} title={t("Good line")} onClick={() => onVote(index, 1)}>
         <span className="chat-vote-face" aria-hidden>
           👍
         </span>
       </button>
-      <button type="button" className="chat-vote" aria-pressed={vote === -1} aria-label="Not a good line" title="Not a good line" onClick={() => onVote(index, -1)}>
+      <button type="button" className="chat-vote" aria-pressed={vote === -1} aria-label={t("Not a good line")} title={t("Not a good line")} onClick={() => onVote(index, -1)}>
         <span className="chat-vote-face" aria-hidden>
           👎
         </span>
@@ -97,11 +99,11 @@ export function LineVoteButtons({
           type="button"
           className="chat-vote-tag"
           aria-pressed={tagged}
-          aria-label={`Not them: this didn't sound like ${first}`}
-          title={`This didn't sound like ${first}`}
+          aria-label={t("Not them: this didn't sound like {first}", { first })}
+          title={t("This didn't sound like {first}", { first })}
           onClick={() => onTag(index, !tagged)}
         >
-          <span className="chat-vote-tag-face">Not them</span>
+          <span className="chat-vote-tag-face">{t("Not them")}</span>
         </button>
       )}
     </span>
@@ -117,6 +119,9 @@ export function LineVoteButtons({
  * (David, 2026-10-21: real-user signals) beside its caption.
  */
 export default function ChatThread({ characters, turns, typing = null, challenge, tone = "light", follow = false, meta = true, empty, feedback = null, dividers = [], nameEvery = false, thoughts = null, pictures }: Props) {
+  const t = useT();
+  // The turns below are `t` too (a line of the date), so the translator is `tr` inside them.
+  const tr = t;
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const lineVotes = useLineVotes(feedback);
@@ -150,7 +155,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
       ));
 
   return (
-    <div ref={box} className={`chat-thread chat-${tone}${follow ? " chat-follow" : ""}`} role="log" aria-live="polite" aria-label="The date, line by line">
+    <div ref={box} className={`chat-thread chat-${tone}${follow ? " chat-follow" : ""}`} role="log" aria-live="polite" aria-label={t("The date, line by line")}>
       {turns.length === 0 && !typing && empty && !dividers.some((d) => d.at === 0) && <p className="chat-empty">{empty}</p>}
       {turns.map((t, i) => {
         const prev = turns[i - 1];
@@ -167,7 +172,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
         return (
           <div key={i} className="chat-item">
             {dividerAt(i)}
-            {newAct && <p className="chat-act">{DATE_ACTS[t.act] ?? `Act ${t.act + 1}`}</p>}
+            {newAct && <p className="chat-act">{DATE_ACTS[t.act] ? tr(DATE_ACTS[t.act]) : tr("Act {n}", { n: t.act + 1 })}</p>}
             {newAct && t.act === 1 && challenge && <p className="chat-note">🎬 {challenge}</p>}
             <div className={`chat-row chat-row-${t.side}`}>
               {/* The face for the line (lib/show-shots-shared.ts): their expression once it's drawn, else their portrait. */}
@@ -194,7 +199,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
                 )}
                 {thoughts?.[i] && (
                   <details className="chat-thought">
-                    <summary aria-label={`What ${c.name.split(/\s+/)[0]} was thinking`} title="What they were thinking">
+                    <summary aria-label={tr("What {name} was thinking", { name: c.name.split(/\s+/)[0] })} title={tr("What they were thinking")}>
                       💭
                     </summary>
                     <p>{thoughts[i]}</p>
@@ -203,15 +208,15 @@ export default function ChatThread({ characters, turns, typing = null, challenge
               </div>
             </div>
             {/* Both said yes to going somewhere else (lib/moves.ts): the date moves there after this line. */}
-            {t.moved_to && <p className="chat-note chat-move">📍 They head to {venuePhrase(t.moved_to)}</p>}
+            {t.moved_to && <p className="chat-note chat-move">{tr("📍 They head to {place}", { place: venuePhrase(t.moved_to) })}</p>}
             {/* More endings (lib/ending-detail.ts): the speaker walked out, and the date ended on this line. */}
-            {t.walked_out && <p className="chat-note chat-move chat-walkout">🚪 {c.name.split(/\s+/)[0]} walks out</p>}
+            {t.walked_out && <p className="chat-note chat-move chat-walkout">{tr("🚪 {name} walks out", { name: c.name.split(/\s+/)[0] })}</p>}
             {pictures
               ?.filter((p) => p.at === i)
               .map((p) => (
                 <figure key={`p${i}:${p.src}`} className="chat-picture">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private, presigned media */}
-                  <img src={p.src} alt={p.alt ?? "A picture of this moment"} loading="lazy" decoding="async" />
+                  <img src={p.src} alt={p.alt ?? tr("A picture of this moment")} loading="lazy" decoding="async" />
                 </figure>
               ))}
           </div>
@@ -219,7 +224,7 @@ export default function ChatThread({ characters, turns, typing = null, challenge
       })}
       {dividerAt(turns.length)}
       {typing && (
-        <div className={`chat-row chat-row-${typing} chat-typing-row`} aria-label={`${who(typing).name} is typing`}>
+        <div className={`chat-row chat-row-${typing} chat-typing-row`} aria-label={t("{name} is typing", { name: who(typing).name })}>
           <Avatar seed={who(typing).id} name={who(typing).name} hue={who(typing).hue} house={who(typing).house} portraitSrc={who(typing).portrait} photoSrc={who(typing).photo} size={30} />
           <div className="chat-col">
             <p className="chat-bubble chat-typing" aria-hidden>

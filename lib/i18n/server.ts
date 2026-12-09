@@ -5,6 +5,7 @@
  * Reading the cookie makes a page dynamic, as the root layout's cookies() already does for every page of the show.
  */
 import { cookies, headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { afterDarkOnly } from "@/lib/after-dark-host";
 import { catalogFor } from "./catalogs";
@@ -51,4 +52,18 @@ export function tFor(locale: Locale): T {
 /** The browser's half, for app/I18nProvider.tsx. */
 export function clientMessages(locale: Locale): Messages {
   return catalogFor(locale)?.client ?? {};
+}
+
+/**
+ * A translator that is English outside a request: for a page's metadata (its title and description), and for pages that
+ * tests render directly or a build reads, where there is no cookie or header to read. Next's own signals still pass
+ * through.
+ */
+export async function getMetaT(): Promise<T> {
+  try {
+    return await getT();
+  } catch (e) {
+    unstable_rethrow(e);
+    return english;
+  }
 }

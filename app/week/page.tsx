@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { weekRecapOn } from "@/lib/week-recap";
@@ -9,11 +9,12 @@ import WeekRecapView from "./WeekRecapView";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
   if (!weekRecapOn()) notFound();
   const found = await loadLatestWeek();
   // Nothing to show yet: the page says so, and stays out of search until there is.
-  if (!found) return { title: "The week in review · Botchelor", robots: { index: false, follow: true } };
-  return weekMetadata(found.recap, "/week", found.dates.map((d) => `${d.date.names[0]} × ${d.date.names[1]}`));
+  if (!found) return { title: t("The week in review · Botchelor"), robots: { index: false, follow: true } };
+  return weekMetadata(found.recap, "/week", found.dates.map((d) => `${d.date.names[0]} × ${d.date.names[1]}`), await getMetaT());
 }
 
 /** The newest week in review (lib/week-recap.ts), or, before the first one, where to watch in the meantime. */

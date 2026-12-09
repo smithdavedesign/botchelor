@@ -13,6 +13,8 @@ import type { MyRoleplay } from "@/lib/studio/library-limits";
 import { useTagDemand } from "@/app/useTagDemand";
 import { okJson } from "@/lib/ok-json";
 import { choiceReady, type RoleplayChoice } from "@/app/roleplay-choice";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The roleplays that fit where a pair stands (lib/tags.ts SETUPS_FOR_STAGE): the "For these two" shelf. */
 export function forStage(stage: Stage | null | undefined): typeof DATE_ROLEPLAYS {
@@ -95,6 +97,7 @@ export default function RoleplayPicker({
   /** Each tag's demand on Botchelor (lib/tag-demand.ts), which orders the chips; the census orders the rest. */
   demand?: Readonly<Record<string, number>>;
 }) {
+  const t = useT();
   const id = useId();
   // Our own demand orders the chips once it's here (lib/tag-demand.ts); the census until then.
   const fetched = useTagDemand();
@@ -164,16 +167,16 @@ export default function RoleplayPicker({
     setKept(null);
     const roles = custom.roles && custom.roles[0].trim() && custom.roles[1].trim() ? custom.roles : null;
     const res = await requestJson("/api/library", { action: "save_roleplay", title: custom.title, premise: custom.premise, roles, mode: "safe" }).catch(() => null);
-    if (!res) return setKept({ text: "That didn't reach the server. Try again.", error: true });
+    if (!res) return setKept({ text: t("That didn't reach the server. Try again."), error: true });
     if (!res.ok) return setKept({ text: res.message, error: true });
     setYours((list) => [res.data.item as MyRoleplay, ...(list ?? [])]);
-    setKept({ text: "Kept: it's under ✨ Yours from now on." });
+    setKept({ text: t("Kept: it's under ✨ Yours from now on.") });
   }
 
   const setups = [
-    { id: "all" as const, label: "All", icon: "✨", about: "Every roleplay" },
-    ...(yours?.length ? [{ id: "yours" as const, label: "Yours", icon: "✨", about: "The ones in your Create library" }] : []),
-    ...(pairShown.length ? [{ id: "pair" as const, label: "For these two", icon: "💞", about: "The ones that fit where the two of them stand" }] : []),
+    { id: "all" as const, label: t("All"), icon: "✨", about: "Every roleplay" },
+    ...(yours?.length ? [{ id: "yours" as const, label: t("Yours"), icon: "✨", about: "The ones in your Create library" }] : []),
+    ...(pairShown.length ? [{ id: "pair" as const, label: t("For these two"), icon: "💞", about: "The ones that fit where the two of them stand" }] : []),
     ...shelfTags("setup", order),
   ];
   const chip = (t: { id: TagId | "all" | "yours" | "pair"; label: string; icon: string; about: string }) => (
@@ -183,20 +186,20 @@ export default function RoleplayPicker({
   );
   return (
     <div className="rp-picker">
-      <div className="rp-tags" role="group" aria-label="Who they are to each other">
+      <div className="rp-tags" role="group" aria-label={t("Who they are to each other")}>
         {setups.map(chip)}
       </div>
-      <div className="rp-tags rp-tags-themes" role="group" aria-label="Kind of story">
+      <div className="rp-tags rp-tags-themes" role="group" aria-label={t("Kind of story")}>
         {shelfTags("theme", order).map(chip)}
       </div>
-      <ul className="rp-grid" aria-label="Roleplays">
+      <ul className="rp-grid" aria-label={t("Roleplays")}>
         {ownShown.map((x) => {
           const on = saved?.id === x.id;
           return (
             <li key={x.id}>
               <button type="button" className="rp-tile rp-tile-yours" aria-pressed={on} onClick={() => pickSaved(x)}>
                 <span className="rp-tile-title">
-                  <span aria-hidden="true">✨</span> {x.title} <span className="badge">Yours</span>
+                  <span aria-hidden="true">✨</span> {x.title} <span className="badge">{t("Yours")}</span>
                 </span>
                 <span className="rp-tile-premise">{shownPremise(x.premise, on)}</span>
               </button>
@@ -220,45 +223,45 @@ export default function RoleplayPicker({
         <li>
           <button type="button" className="rp-tile rp-tile-own" aria-pressed={Boolean(custom) && !saved} onClick={() => pick(custom && !saved ? null : { custom: { title: "", premise: "" }, my_role: myRole })}>
             <span className="rp-tile-title">
-              <span aria-hidden="true">✍️</span> One of your own
+              {fillNodes(t("{span} One of your own"), { span: <span aria-hidden="true">✍️</span> })}
             </span>
-            <span className="rp-tile-premise">{asYou ? `Write who you and ${theirs} are to each other in the scene. PG, and both adults.` : "Write who the two of them are to each other tonight. PG, and both adults."}</span>
+            <span className="rp-tile-premise">{asYou ? t("Write who you and {theirs} are to each other in the scene. PG, and both adults.", { theirs }) : t("Write who the two of them are to each other tonight. PG, and both adults.")}</span>
           </button>
         </li>
       </ul>
 
       {custom && !saved && (
         <fieldset className="rp-own">
-          <legend>Your roleplay</legend>
-          <label htmlFor={`${id}-title`}>Title</label>
-          <input id={`${id}-title`} type="text" maxLength={ROLEPLAY_TITLE_MAX} value={custom.title} placeholder="The last lighthouse keepers" onChange={(e) => setCustom({ title: e.target.value })} />
+          <legend>{t("Your roleplay")}</legend>
+          <label htmlFor={`${id}-title`}>{t("Title")}</label>
+          <input id={`${id}-title`} type="text" maxLength={ROLEPLAY_TITLE_MAX} value={custom.title} placeholder={t("The last lighthouse keepers")} onChange={(e) => setCustom({ title: e.target.value })} />
           <label htmlFor={`${id}-premise`}>
-            Premise <span className="muted small">(write {"{a}"} and {"{b}"} for the two of them)</span>
+            {fillNodes(t("Premise {span}"), { span: <span className="muted small">{t("(write {a} and {b} for the two of them)")}</span> })}
           </label>
           <textarea
             id={`${id}-premise`}
             rows={3}
             maxLength={ROLEPLAY_PREMISE_MAX}
             value={custom.premise}
-            placeholder="{a} and {b} keep the last lighthouse on the coast, and tonight the ships have stopped coming."
+            placeholder={t("{a} and {b} keep the last lighthouse on the coast, and tonight the ships have stopped coming.")}
             onChange={(e) => setCustom({ premise: e.target.value })}
           />
           <div className="rp-own-roles">
             <label>
-              <span className="muted small">First role (optional)</span>
-              <input type="text" maxLength={ROLEPLAY_ROLE_MAX} value={custom.roles?.[0] ?? ""} placeholder="the keeper" onChange={(e) => setCustom({ roles: [e.target.value, custom.roles?.[1] ?? ""] })} />
+              <span className="muted small">{t("First role (optional)")}</span>
+              <input type="text" maxLength={ROLEPLAY_ROLE_MAX} value={custom.roles?.[0] ?? ""} placeholder={t("the keeper")} onChange={(e) => setCustom({ roles: [e.target.value, custom.roles?.[1] ?? ""] })} />
             </label>
             <label>
-              <span className="muted small">Second role</span>
-              <input type="text" maxLength={ROLEPLAY_ROLE_MAX} value={custom.roles?.[1] ?? ""} placeholder="the apprentice" onChange={(e) => setCustom({ roles: [custom.roles?.[0] ?? "", e.target.value] })} />
+              <span className="muted small">{t("Second role")}</span>
+              <input type="text" maxLength={ROLEPLAY_ROLE_MAX} value={custom.roles?.[1] ?? ""} placeholder={t("the apprentice")} onChange={(e) => setCustom({ roles: [custom.roles?.[0] ?? "", e.target.value] })} />
             </label>
           </div>
           {yours !== null && (
             <p className="rp-keep">
               <button type="button" className="link-button" disabled={!choiceReady(value)} onClick={() => void keep()}>
-                Keep it in your library
+                {t("Keep it in your library")}
               </button>{" "}
-              <span className="muted small">(your Create library: under ✨ Yours next time)</span>
+              <span className="muted small">{t("(your Create library: under ✨ Yours next time)")}</span>
             </p>
           )}
         </fieldset>
@@ -272,11 +275,11 @@ export default function RoleplayPicker({
 
       {roles && value && (
         <fieldset className="rp-roles">
-          <legend>Who plays whom?</legend>
+          <legend>{t("Who plays whom?")}</legend>
           {([0, 1] as const).map((i) => (
             <label key={i} className="rp-role">
               <input type="radio" name={`${id}-role`} checked={myRole === i} onChange={() => onChange({ ...value, my_role: i })} />
-              {asYou ? `You're ${roles[i]}, ${theirs} is ${roles[1 - i]}` : `${mine} is ${roles[i]}, ${theirs} ${roles[1 - i]}`}
+              {asYou ? t("You're {x}, {theirs} is {x2}", { x: roles[i], theirs, x2: roles[1 - i] }) : t("{mine} is {x}, {theirs} {x2}", { mine, x: roles[i], theirs, x2: roles[1 - i] })}
             </label>
           ))}
         </fieldset>
@@ -287,18 +290,18 @@ export default function RoleplayPicker({
         <p className="muted small rp-persona" data-rp-persona>
           {persona ? (
             <>
-              Playing as <strong>{persona.name}</strong> · <Link href="/account#persona">edit</Link>
+              {fillNodes(t("Playing as {b} · {link}"), { b: <strong>{persona.name}</strong>, link: <Link href="/account#persona">{t("edit")}</Link> })}
             </>
           ) : (
-            <Link href="/account#persona">Add who you are</Link>
+            <Link href="/account#persona">{t("Add who you are")}</Link>
           )}
         </p>
       )}
 
       {onOpening && (value || asYou) && (
         <fieldset className="rp-roles rp-opens">
-          <legend>How it opens</legend>
-          <p className="muted small rp-opens-about">Pick how it starts, or leave this and it opens its own way.</p>
+          <legend>{t("How it opens")}</legend>
+          <p className="muted small rp-opens-about">{t("Pick how it starts, or leave this and it opens its own way.")}</p>
           {openings.map((text, i) => (
             <label key={i} className="rp-role">
               <input type="radio" name={`${id}-opening`} checked={Boolean(opening && "pick" in opening && opening.pick === i)} onChange={() => onOpening({ pick: i as 0 | 1 | 2 })} />
@@ -308,35 +311,35 @@ export default function RoleplayPicker({
           {openings.length > 0 && (
             <label className="rp-role">
               <input type="radio" name={`${id}-opening`} checked={Boolean(opening && "surprise" in opening)} onChange={() => onOpening({ surprise: true })} />
-              Surprise me
+              {t("Surprise me")}
             </label>
           )}
           <label className="rp-role">
             <input type="radio" name={`${id}-opening`} checked={written !== null} onChange={() => onOpening({ written: written ?? "" })} />
-            Write your own
+            {t("Write your own")}
           </label>
           {written !== null && (
             <div className="rp-opens-own">
               <label className="sr-only" htmlFor={`${id}-opening-own`}>
-                Your opening, one sentence
+                {t("Your opening, one sentence")}
               </label>
               <input
                 id={`${id}-opening-own`}
                 type="text"
                 maxLength={CARD_OPENING_MAX}
                 value={written}
-                placeholder={asYou ? `I'm halfway through a crossword when ${theirs} sits down across from me.` : `${mine} is early and nervous; ${theirs} is late and pretending not to be.`}
+                placeholder={asYou ? t("I'm halfway through a crossword when {theirs} sits down across from me.", { theirs }) : t("{mine} is early and nervous; {theirs} is late and pretending not to be.", { mine, theirs })}
                 onChange={(e) => onOpening({ written: e.target.value })}
               />
               <span className="muted small">
-                {written.length}/{CARD_OPENING_MAX} · one sentence, PG{asYou ? ", from where you stand" : ""}
+                {fillNodes(t("{length}/{n} · one sentence, PG{x}"), { length: written.length, n: CARD_OPENING_MAX, x: asYou ? t(", from where you stand") : "" })}
               </span>
             </div>
           )}
           {opening && (
             <p className="rp-keep">
               <button type="button" className="link-button" onClick={() => onOpening(null)}>
-                Let it open its own way
+                {t("Let it open its own way")}
               </button>
             </p>
           )}

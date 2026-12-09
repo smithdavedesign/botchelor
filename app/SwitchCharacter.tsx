@@ -1,6 +1,7 @@
 "use client";
 
 import { PICKER_OPEN_EVENT } from "@/lib/current-character";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * A character's name in a page's heading ("Who should Ambrose meet?", "Ambrose Fenn's Studio") that opens the header's
@@ -20,6 +21,7 @@ export default function SwitchCharacter({
    * "'s matches" on a line of its own (2026-11-20 mobile audit, B2). */
   suffix?: string;
 }) {
+  const t = useT();
   const open = () => window.dispatchEvent(new Event(PICKER_OPEN_EVENT));
   if (label) {
     return (
@@ -31,7 +33,7 @@ export default function SwitchCharacter({
   // No ▾ after it (2026-11-18 visual pass: in display type it read as a stray mark before "'s"): the dotted underline
   // and the pointer say it opens something.
   const button = (
-    <button type="button" className="heading-switch" aria-haspopup="dialog" title={`${name}: switch character`} onClick={open}>
+    <button type="button" className="heading-switch" aria-haspopup="dialog" title={t("{name}: switch character", { name })} onClick={open}>
       {name}
     </button>
   );

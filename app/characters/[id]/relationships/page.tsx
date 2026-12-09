@@ -24,6 +24,7 @@ import { DELETED_OWNER } from "@/lib/rules";
 import StageLegend from "@/app/StageLegend";
 import { knownCharacterOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ type Person = { id: string; name: string; house: boolean; hue: number | null; po
  * to the thread (lib/text-chain.ts); everyone else sees where each pair stands in the public record.
  */
 export default async function RelationshipBoard({ params, searchParams }: Props) {
+  const t = await getMetaT();
   const { id } = await params;
   const sp = (await searchParams) ?? {};
   const db = await getDb();
@@ -220,7 +222,7 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
       </PhoneFrame>
       </div>
       <Pager page={shown.page} pages={shown.pages} label="Relationship board pages" href={(n) => pageHref(`/characters/${c.id}/relationships`, {}, "page", n)} prev="Newer" next="Older" />
-      {rows.length > 0 && <StageLegend />}
+      {rows.length > 0 && <StageLegend t={t} />}
       {met.length > 0 && (
         <section className="met-at-nights" aria-labelledby="met-title">
           <h2 id="met-title">Met at a group night</h2>

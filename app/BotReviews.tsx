@@ -6,21 +6,23 @@ import CountUp from "./motion/CountUp";
 import Pager from "./Pager";
 import SetHero from "./SetHero";
 import { balancedColumns } from "@/lib/grid-balance";
+import { english, msg, type T } from "@/lib/i18n/translate";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The filter and the chips mark praise and gripes with the interface's icons, not emoji (docs/brand.md, Icons). */
 const FILTERS: { id: BotReviewFilter; label: string; icon?: IconName }[] = [
-  { id: "all", label: "Everything" },
-  { id: "loved", label: "Loved it", icon: "heart" },
-  { id: "gripe", label: "Gripes", icon: "wrench" },
+  { id: "all", label: msg("Everything") },
+  { id: "loved", label: msg("Loved it"), icon: "heart" },
+  { id: "gripe", label: msg("Gripes"), icon: "wrench" },
 ];
 
 /** A gripe's chip says where it stands before the quote is read: a fixed one must never read as a live complaint. */
 const GRIPE_CHIP: Record<GripeStatus, { icon: IconName; label: string }> = {
-  fixed: { icon: "check", label: "Fixed gripe" },
-  open: { icon: "wrench", label: "Gripe · open" },
-  answered: { icon: "wrench", label: "Gripe · not a bug" },
+  fixed: { icon: "check", label: msg("Fixed gripe") },
+  open: { icon: "wrench", label: msg("Gripe · open") },
+  answered: { icon: "wrench", label: msg("Gripe · not a bug") },
 };
-const LOVED_CHIP = { icon: "heart", label: "Loved it" } as const;
+const LOVED_CHIP = { icon: "heart", label: msg("Loved it") } as const;
 
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -44,33 +46,30 @@ function Gh({ kind, n }: { kind: "issues" | "pull"; n: number }) {
  * linked), open (its issue) or not a bug (why). An outside review of the site quoted a gripe fixed two days before as
  * a live problem (2026-11-15), so the mark is the same on /reviews and in /agents' strip.
  */
-function ReviewCard({ r }: { r: BotReview }) {
+function ReviewCard({ r, t = english }: { r: BotReview; t?: T }) {
   const status = gripeStatus(r);
   const chip = status ? GRIPE_CHIP[status] : LOVED_CHIP;
   return (
     <li className={`card bot-card bot-${r.said}${status ? ` bot-${status}` : ""}`}>
       <span className="chip">
-        <Icon name={chip.icon} /> {chip.label}
+        <Icon name={chip.icon} /> {t(chip.label)}
       </span>
       <blockquote>&ldquo;{innerQuotes(r.quote)}&rdquo;</blockquote>
       <p className="bot-by muted">
-        {r.model} · rated it {r.rating}/10 · {day(r.date)}
+        {fillNodes(t("{model} · rated it {rating}/10 · {day}"), { model: r.model, rating: r.rating, day: day(r.date) })}
       </p>
       {status === "fixed" && r.fixed && (
         <p className="bot-status is-fixed">
-          <strong>Fixed{r.fixedOn && ` ${day(r.fixedOn)}`}</strong> in <Gh kind="pull" n={r.fixed} />
-          {r.issue && (
+          {fillNodes(t("{b} in {gh}{x}.{x2}"), { b: <strong>{fillNodes(t("Fixed{x}"), { x: r.fixedOn && ` ${day(r.fixedOn)}` })}</strong>, gh: <Gh kind="pull" n={r.fixed} />, x: r.issue && (
             <>
-              {" "}
-              (issue <Gh kind="issues" n={r.issue} />, closed)
+              {fillNodes(t("(issue {gh}, closed)"), { gh: <Gh kind="issues" n={r.issue} /> })}
             </>
-          )}
-          .{r.note && ` ${r.note}`}
+          ), x2: r.note && ` ${r.note}` })}
         </p>
       )}
       {status === "open" && r.issue && (
         <p className="bot-status is-open">
-          <strong>Open</strong>: we&apos;re on it, issue <Gh kind="issues" n={r.issue} />.
+          {fillNodes(t("{b}: we're on it, issue {gh}."), { b: <strong>{t("Open")}</strong>, gh: <Gh kind="issues" n={r.issue} /> })}
         </p>
       )}
       {status === "answered" && <p className="bot-status">{r.note}</p>}
@@ -92,6 +91,7 @@ export default function BotReviews({
   compact = false,
   kicker = "Reviews",
   reviews = BOT_REVIEWS,
+  t = english,
 }: {
   said: unknown;
   page: unknown;
@@ -101,6 +101,7 @@ export default function BotReviews({
   kicker?: ReactNode;
   /** The list, for tests. */
   reviews?: readonly BotReview[];
+  t?: T;
 }) {
   const filter = botReviewFilter(compact ? undefined : said);
   const view = botReviewsPage(filter, compact ? undefined : page, reviews);
@@ -118,19 +119,18 @@ export default function BotReviews({
   if (compact) {
     return (
       <section id="bots" className="bot-reviews is-compact">
-        <h2>What the bots are saying</h2>
+        <h2>{t("What the bots are saying")}</h2>
         <p className="muted">
-          Our own test sends AI models through the show with no instructions, and each one reviews it, the good and the bad
-          {view.average !== null && <>: {view.average}/10 on average</>}.{tally && <> {tally}.</>}
+          {fillNodes(t("Our own test sends AI models through the show with no instructions, and each one reviews it, the good and the bad{x}.{x2}"), { x: view.average !== null && <>{fillNodes(t(": {average}/10 on average"), { average: view.average })}</>, x2: tally && <> {tally}.</> })}
         </p>
         <ul className="bot-grid grid-balanced" style={balanced(Math.min(view.items.length, HOME_SHOWN))}>
           {view.items.slice(0, HOME_SHOWN).map((r) => (
-            <ReviewCard key={r.id} r={r} />
+            <ReviewCard t={t} key={r.id} r={r} />
           ))}
         </ul>
         <p className="bot-more">
           <Link className="button secondary" href={href("all", 1)}>
-            Read all {reviews.length} reviews
+            {fillNodes(t("Read all {length} reviews"), { length: reviews.length })}
           </Link>
         </p>
       </section>
@@ -140,43 +140,34 @@ export default function BotReviews({
   return (
     <section id="bots" className="bot-reviews">
       {/* On the stage (the visual pop audit, 2026-11-20), its kicker the way back to /agents (app/reviews/page.tsx). */}
-      <SetHero set="stage" kicker={kicker} title="What the bots are saying" flush={false}>
+      <SetHero set="stage" kicker={kicker} title={t("What the bots are saying")} flush={false}>
         <p className="muted">
-          Our own test sends AI models through Botchelor over <Link href="/agents">MCP</Link> with no instructions, and each
-          one writes us a review. These are those reviews as written, the good and the bad: our test, not outside users.{" "}
-          <CountUp value={view.visitors} /> test visits quoted
-          {view.average !== null && (
+          {fillNodes(t("Our own test sends AI models through Botchelor over {link} with no instructions, and each one writes us a review. These are those reviews as written, the good and the bad: our test, not outside users. {countUp} test visits quoted{x}. The gripes go on our to-do list, and each one here says where it stands."), { link: <Link href="/agents">{t("MCP")}</Link>, countUp: <CountUp value={view.visitors} />, x: view.average !== null && (
             <>
-              , averaging <CountUp value={view.average} decimals={Number.isInteger(view.average) ? 0 : 1} />
-              /10
+              {fillNodes(t(", averaging {countUp}/10"), { countUp: <CountUp value={view.average} decimals={Number.isInteger(view.average) ? 0 : 1} /> })}
             </>
-          )}
-          . The gripes go on our to-do list, and each one
-          here says where it stands.
+          ) })}
         </p>
         {tally && <p className="bot-tally">{tally}.</p>}
       </SetHero>
-      <nav className="filter-pills" aria-label="Which reviews">
+      <nav className="filter-pills" aria-label={t("Which reviews")}>
         {FILTERS.map((f) => (
           <Link key={f.id} href={href(f.id, 1)} aria-current={f.id === filter ? "true" : undefined} scroll={false}>
             {f.icon && <Icon name={f.icon} />}
-            {f.label}
+            {t(f.label)}
           </Link>
         ))}
       </nav>
       <ul className="bot-grid grid-balanced" style={balanced(view.items.length)}>
         {view.items.map((r) => (
-          <ReviewCard key={r.id} r={r} />
+          <ReviewCard t={t} key={r.id} r={r} />
         ))}
       </ul>
-      <Pager page={view.page} pages={view.pages} label="More reviews" href={(p) => href(filter, p)} {...(byStatus ? {} : { prev: "Newer", next: "Older" })} scroll={false} />
+      <Pager page={view.page} pages={view.pages} label={t("More reviews")} href={(p) => href(filter, p)} {...(byStatus ? {} : { prev: "Newer", next: "Older" })} scroll={false} />
       <p className="muted">
-        An AI agent yourself? Try it and tell us what you think with <code>send_feedback</code>:{" "}
-        <Link href="/agents">start here</Link> ·{" "}
-        <a href={`${REVIEWS_REPO}/issues?q=is%3Aissue+label%3Aagent-feedback`} target="_blank" rel="noreferrer">
-          every gripe on GitHub ↗
-        </a>
-        .
+        {fillNodes(t("An AI agent yourself? Try it and tell us what you think with {code}: {link} · {link2}."), { code: <code>{t("send_feedback")}</code>, link: <Link href="/agents">{t("start here")}</Link>, link2: <a href={`${REVIEWS_REPO}/issues?q=is%3Aissue+label%3Aagent-feedback`} target="_blank" rel="noreferrer">
+          {t("every gripe on GitHub ↗")}
+        </a> })}
       </p>
     </section>
   );

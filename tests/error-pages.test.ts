@@ -8,6 +8,10 @@ import CoupleError from "@/app/couples/[a]/[b]/error";
 import SiteError from "@/app/error";
 import GlobalError from "@/app/global-error";
 import PageError from "@/app/PageError";
+import { english } from "@/lib/i18n/translate";
+
+// PageError is called as a plain function below (to reach its button), so its useT() runs outside a render: English.
+vi.mock("@/app/I18nProvider", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/app/I18nProvider")>()), useT: () => english }));
 
 const html = (el: ReactElement) => renderToStaticMarkup(el).replace(/<!-- -->/g, "");
 const failed = new Error('relation "secret_table" does not exist');

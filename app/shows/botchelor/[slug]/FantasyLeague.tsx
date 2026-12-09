@@ -8,12 +8,15 @@ import { requestJson } from "@/app/request";
 import { countdown } from "@/lib/countdown";
 import { showCrowd } from "@/lib/crowd-threshold";
 import type { FantasyBoard } from "@/lib/fantasy";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * The fantasy league (lib/fantasy.ts): draft three suitors before the first rose ceremony's vote opens, then watch the
  * points come in every Sunday. Loaded for this viewer from /api/fantasy (the season page itself is the same for everyone).
  */
 export default function FantasyLeague() {
+  const t = useT();
   const [board, setBoard] = useState<FantasyBoard | null | undefined>(undefined);
   const [picks, setPicks] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -36,25 +39,23 @@ export default function FantasyLeague() {
     setError(null);
     const r = await requestJson("/api/fantasy", { picks }).catch(() => null);
     setBusy(false);
-    if (!r?.ok) setError(r?.message ?? "Network error. Try again.");
+    if (!r?.ok) setError(r?.message ?? t("Network error. Try again."));
     else await load();
   };
   const crowd = showCrowd(board.players);
   return (
     <section id="fantasy" className="card fantasy-league" aria-labelledby="fantasy-head" data-track-area="fantasy">
-      <p className="kicker">Fantasy league</p>
-      <h2 id="fantasy-head">{board.open ? "Draft three suitors" : "Your three"}</h2>
+      <p className="kicker">{t("Fantasy league")}</p>
+      <h2 id="fantasy-head">{board.open ? t("Draft three suitors") : t("Your three")}</h2>
       <p className="muted small">
-        {board.points.rose} point for every rose they keep, {board.points.final_two} for the final two, {board.points.final_rose} for the final rose.{" "}
-        {board.open ? `The draft closes ${countdown(board.locks_at, now)}, when the first ceremony's vote opens.` : "The draft is closed."}
-        {crowd ? ` ${board.players} playing.` : ""}
+        {fillNodes(t("{rose} point for every rose they keep, {final_two} for the final two, {final_rose} for the final rose. {x}{x2}"), { rose: board.points.rose, final_two: board.points.final_two, final_rose: board.points.final_rose, x: board.open ? t("The draft closes {countdown}, when the first ceremony's vote opens.", { countdown: countdown(board.locks_at, now) }) : t("The draft is closed."), x2: crowd ? t(" {players} playing.", { players: board.players }) : "" })}
       </p>
       {board.mine && (
         <p className="small" data-fantasy-score>
           <strong>
-            {board.mine.points} {board.mine.points === 1 ? "point" : "points"}
+            {board.mine.points} {board.mine.points === 1 ? t("point") : t("points")}
           </strong>
-          {crowd ? ` · #${board.mine.rank} of ${board.players}` : ""}
+          {crowd ? t(" · #{rank} of {players}", { rank: board.mine.rank, players: board.players }) : ""}
         </p>
       )}
       <ul className="casting-slots season-live-faces fantasy-suitors">
@@ -69,12 +70,12 @@ export default function FantasyLeague() {
                   <strong>{s.name}</strong>
                 </Link>
                 <span className="muted small">
-                  {s.points} {s.points === 1 ? "point" : "points"}
-                  {crowd && s.drafted ? ` · in ${s.drafted} ${s.drafted === 1 ? "draft" : "drafts"}` : ""}
+                  {s.points} {s.points === 1 ? t("point") : t("points")}
+                  {crowd && s.drafted ? (s.drafted === 1 ? t(" · in {drafted} draft", { drafted: s.drafted }) : t(" · in {drafted} drafts", { drafted: s.drafted })) : ""}
                 </span>
                 {board.open && !s.out && (
                   <button type="button" className={mine ? "primary small" : "button-ghost small"} aria-pressed={mine} onClick={() => toggle(s.id)} data-track="fantasy-pick">
-                    {mine ? "Drafted" : "Draft"}
+                    {mine ? t("Drafted") : t("Draft")}
                   </button>
                 )}
               </span>
@@ -85,7 +86,7 @@ export default function FantasyLeague() {
       {board.open && (
         <p className="cta-row">
           <button type="button" className="primary" disabled={busy || picks.length !== want} onClick={save} data-track="fantasy-save">
-            {board.mine ? "Change my draft" : `Lock in my ${want}`}
+            {board.mine ? t("Change my draft") : t("Lock in my {want}", { want })}
           </button>
         </p>
       )}

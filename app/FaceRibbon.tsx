@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
+import { english, type T } from "@/lib/i18n/translate";
 
 export type RibbonFace = { id: string; name: string; src: string };
 
@@ -39,13 +40,13 @@ function Faces({ faces, copy }: { faces: readonly RibbonFace[]; copy?: boolean }
  * pointer is on it or a face has focus, and for good with its Pause switch (a checkbox: no script); under reduced motion
  * it's a still, wrapped row. PG portraits only, never After Dark's. Complete at rest: nothing waits to be seen.
  */
-export default function FaceRibbon({ title = "The house cast", faces = HOUSE_RIBBON }: { title?: string; faces?: readonly RibbonFace[] }) {
+export default function FaceRibbon({ title = "The house cast", faces = HOUSE_RIBBON, t = english }: { title?: string; faces?: readonly RibbonFace[]; t?: T }) {
   return (
     <section className="face-ribbon" aria-label={title}>
       <div className="face-ribbon-head">
         <p className="kicker">{title}</p>
         <label className="face-ribbon-pause">
-          <input type="checkbox" /> Pause
+          <input type="checkbox" />{" "}{t("Pause")}
         </label>
       </div>
       <div className="face-ribbon-window">
