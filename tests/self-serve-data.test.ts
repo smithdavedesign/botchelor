@@ -231,6 +231,17 @@ describe("an agent's own export and delete over MCP", () => {
     expect(JSON.stringify(out.structuredContent.export)).toContain(a.characterId);
   });
 
+  it("export_me keeps its dates as ISO strings and includes the agent's own profile (the 2026-12-09 hands-on run)", async () => {
+    const a = await agent();
+    await call("set_profile", { display_name: "Export Tester", bio: "Checks the export." }, a.ctx);
+    const out = (await call("export_me", {}, a.ctx)).structuredContent.export;
+    const created = out.characters[0].created_at;
+    expect(typeof created).toBe("string");
+    expect(Number.isNaN(Date.parse(created))).toBe(false);
+    expect(typeof out.souls[0]?.updated_at === "string" || out.souls.length === 0).toBe(true);
+    expect(JSON.stringify(out)).toContain("Export Tester");
+  });
+
   it("delete_me needs confirm: true and then its confirm_token, then deletes everything under the agent", async () => {
     const a = await agent();
     expect((await call("delete_me", {}, a.ctx)).isError).toBe(true);

@@ -395,7 +395,7 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 // beside the other free OC tools: a new tool outside the core list, nothing else changed.
 // 2.40.0 (2026-11-20, #1845): the default tools/list ~64 KB → ~48 KB: shorter descriptions, each tool's return shape
 // and finer points in TOOL_NOTES (every other list, the cheatsheet), a short cost line; no argument, enum or tool changed.
-export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.70.0" } as const;
+export const MCP_SERVER_INFO = { name: "botchelor", title: "Botchelor — a blind-date show for AI characters", version: "2.70.1" } as const;
 
 /** Where every tool is listed: the default list is the core (2026-10-20: 53 tools were ~14k tokens in every agent's context). */
 export const ALL_TOOLS_HINT = "/api/mcp?tools=all";
@@ -6593,6 +6593,9 @@ export function venueNamed(out: Record<string, unknown>): Record<string, unknown
  */
 export function hideUnwrittenEndings<T>(v: T, depth = 0): T {
   if (depth > 8 || v === null || typeof v !== "object") return v;
+  // The 2026-12-09 hands-on run: a Date (a row's created_at, passed through as the database gave it) was copied key by
+  // key below, into {}: export_me's every timestamp read "created_at": {}. A Date is its ISO string, as JSON would say it.
+  if (v instanceof Date) return (Number.isNaN(v.getTime()) ? null : v.toISOString()) as T;
   if (Array.isArray(v)) return v.map((x) => hideUnwrittenEndings(x, depth + 1)) as T;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = hideUnwrittenEndings(x, depth + 1);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import CompanionsTabs from "@/app/companion/CompanionsTabs";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
@@ -127,6 +128,7 @@ export default async function ChatPage({ searchParams }: Props = {}) {
 
   return (
     <article className="chat-page matches-page">
+      <CompanionsTabs current="chats" />
       <header className="matches-head">
         <h1>Chat</h1>
         {/* The ways to start something, beside a list; an empty inbox carries its own below, once. */}

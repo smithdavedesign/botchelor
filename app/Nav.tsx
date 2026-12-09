@@ -29,13 +29,19 @@ import LanguagePicker from "@/app/LanguagePicker";
 export type NavLink = { href: string; label: string; also?: readonly string[] };
 /** The show's own tabs (app/ShowTabs.tsx: Watch · House · Season · Shows) and a season's page: all the Watch door. */
 export const SHOW_PAGES: readonly string[] = ["/house", "/reunion", "/shows", "/seasons"];
+/**
+ * The four doors, one per reason to visit (2026-12-08, Dave: "surface the showcase and studio as well as the chat/matching";
+ * docs/navigation.md "Doors, tabs and rows"): Watch (the shows), Companions (text a character: every thread, the paid
+ * product's door), Characters (everyone, the Gallery a view of it) and Create (make one; an owner's Studio). Everything
+ * else you do with a character is a tab on its page; the Account is the last link.
+ */
 const LINKS: readonly NavLink[] = [
-  { href: "/watch", label: msg("Watch"), also: SHOW_PAGES },
-  { href: "/chat", label: msg("Chat"), also: ["/matches", "/swipe", "/messages", "/companion"] },
-  // The Constellation is Characters as a map (2026-11-21, app/characters/ViewSwitch.tsx), so it's this door's.
-  { href: "/characters", label: msg("Characters"), also: ["/graph"] },
-  // The fifth door (2026-11-16): the Gallery (/showcase, what everyone made) and My studio (/studio), one place to show and make.
-  { href: "/studio", label: msg("Studio"), also: ["/showcase", "/reels"] },
+  { href: "/watch", label: msg("Watch"), also: [...SHOW_PAGES, "/dates"] },
+  { href: "/companion", label: msg("Companions"), also: ["/chat", "/matches", "/swipe", "/messages"] },
+  // The Constellation is Characters as a map (2026-11-21, app/characters/ViewSwitch.tsx), and the Gallery (/showcase,
+  // what everyone made) is Characters as pictures: both this door's.
+  { href: "/characters", label: msg("Characters"), also: ["/graph", "/showcase", "/reels"] },
+  { href: "/create", label: msg("Create"), also: ["/studio"] },
   { href: "/account", label: msg("Account") },
 ];
 
@@ -90,9 +96,8 @@ const AD_PAGES = ["/after-dark/studio", "/after-dark/characters", "/after-dark/g
 /** The links for this viewer: After Dark's on its own host, else the show's (the same for everyone while `chat` is on). */
 function navLinks(hasCharacter: boolean, adHost = false, chat = true, doors: AdDoors = NO_AD_DOORS): readonly NavLink[] {
   if (adHost) return adLinks(doors);
-  // The Studio door opens on what's theirs: an owner's own Studio; for everyone else the Gallery, which is open to all
-  // since 2026-11-16 (a visitor's door is never an empty room).
-  if (chat) return hasCharacter ? LINKS : LINKS.map((l) => (l.href === "/studio" ? { ...l, href: "/showcase", also: ["/studio", "/reels"] } : l));
+  // Create opens on what's theirs: an owner's own Studio, a newcomer's builder.
+  if (chat) return hasCharacter ? LINKS.map((l) => (l.href === "/create" ? { ...l, href: "/studio", also: ["/create"] } : l)) : LINKS;
   return hasCharacter ? OWNER_LINKS : NEWCOMER_LINKS;
 }
 
@@ -305,7 +310,7 @@ export default function Nav({
             {/* After Dark's own links are on its own host, so they prefetch; the show's there only hop back. */}
             <Door prefetch={adHost ? undefined : pf} href={l.href} aria-current={atLink(l, pathname) ? "page" : undefined}>
               {t(l.label)}
-              {l.href === (chat ? "/chat" : "/matches") && texts > 0 && (
+              {l.href === (chat ? "/companion" : "/matches") && texts > 0 && (
                 <span className="nav-count" aria-label={t("{n} unread texts", { n: texts })}>
                   {texts > 99 ? "99+" : texts}
                 </span>

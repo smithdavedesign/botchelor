@@ -162,8 +162,8 @@ async function main() {
         assert((await p.locator("#companion-cta").getByRole("button", { name: /^Talk to / }).count()) === 1, "a Talk to … button to try it now");
         await p.locator(".companion-plan-band").getByRole("link", { name: "See the plan" }).waitFor();
         assert((await p.locator(".companion-tile").count()) > 0, "the cast is shown");
-        // The companions are Chat's door in the header (app/Nav.tsx), current on their page.
-        assert((await p.locator('nav a[href="/chat"][aria-current="page"]').count()) > 0, "the Chat door is current on the companions' page");
+        // Companions is the header's door (app/Nav.tsx, the 2026-12-08 site frame), current on its own page.
+        assert((await p.locator('nav a[href="/companion"][aria-current="page"]').count()) > 0, "the Companions door is current on the companions' page");
         await shot(p, "companion-signed-out-desktop");
       } finally {
         await ctx.close();

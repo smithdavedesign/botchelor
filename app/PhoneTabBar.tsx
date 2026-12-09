@@ -11,8 +11,8 @@ type Tab = NavLink & { icon: IconName };
 
 /**
  * The phone's tab bar (the 2026-11-14 design audit: "on mobile everything hides behind a hamburger; a four-item bottom
- * bar would cut taps on the phone-first surfaces"): Watch · Chat · Characters · Studio · You, the header's own
- * doors (app/Nav.tsx; lib/nav-chat.ts). Chat is current on every thread list (/chat, /matches, /companion). The
+ * bar would cut taps on the phone-first surfaces"): Watch · Companions · Characters · Create · You, the header's own
+ * doors (app/Nav.tsx; since 2026-12-08). Companions is current on every thread list (/companion, /chat, /matches). The
  * hamburger keeps everything else.
  *
  * `chat: false` (NAV_CHAT=0) is the bar before 2026-11-15: Watch · Characters · Companions · You, Companions a tab only
@@ -24,13 +24,12 @@ export function tabBarTabs(companions: boolean, chat = true, hasCharacter = true
   const you: Tab = { href: "/account", label: msg("You"), icon: "user" };
   if (chat) {
     return [
-      watch,
-      { href: "/chat", label: msg("Chat"), icon: "chat", also: ["/matches", "/swipe", "/messages", "/companion"] },
-      // The Constellation (/graph) is Characters as a map (app/characters/ViewSwitch.tsx).
-      { href: "/characters", label: msg("Characters"), icon: "users", also: ["/graph"] },
-      // The fifth (2026-11-16): the Gallery and My studio (app/studio/StudioTabs.tsx).
-      // An owner's own Studio; for anyone else the Gallery (app/Nav.tsx navLinks: the same rule).
-      hasCharacter ? { href: "/studio", label: msg("Studio"), icon: "sparkles", also: ["/showcase", "/reels"] } : { href: "/showcase", label: msg("Studio"), icon: "sparkles", also: ["/studio", "/reels"] },
+      { ...watch, also: [...SHOW_PAGES, "/dates"] },
+      { href: "/companion", label: msg("Companions"), icon: "chat", also: ["/chat", "/matches", "/swipe", "/messages"] },
+      // The Constellation (/graph) and the Gallery (/showcase) are Characters as a map and as pictures.
+      { href: "/characters", label: msg("Characters"), icon: "users", also: ["/graph", "/showcase", "/reels"] },
+      // Create: an owner's own Studio, a newcomer's builder (app/Nav.tsx navLinks: the same rule).
+      hasCharacter ? { href: "/studio", label: msg("Create"), icon: "sparkles", also: ["/create"] } : { href: "/create", label: msg("Create"), icon: "sparkles", also: ["/studio"] },
       you,
     ];
   }
@@ -68,7 +67,7 @@ export function tabBarShowsOn(path: string): boolean {
  * so the foot of every page scrolls clear of it, and wherever the bar is hidden that room goes with it. Its tabs are
  * prefetched on intent only (app/IntentLink.tsx), which on a phone means never: the bar is on screen on every page.
  */
-export default function PhoneTabBar({ companions = false, chat = true, unread = 0, hasCharacter = true }: { companions?: boolean; chat?: boolean; /** Unread texts of both kinds: a dot on Chat. */ unread?: number; /** The viewer has a character: Studio opens on their own. */ hasCharacter?: boolean }) {
+export default function PhoneTabBar({ companions = false, chat = true, unread = 0, hasCharacter = true }: { companions?: boolean; chat?: boolean; /** Unread texts of both kinds: a dot on Companions. */ unread?: number; /** The viewer has a character: Create opens on their own Studio. */ hasCharacter?: boolean }) {
   const pathname = usePathname() ?? "/";
   const tr = useT();
   if (!tabBarShowsOn(pathname)) return null;
@@ -81,7 +80,7 @@ export default function PhoneTabBar({ companions = false, chat = true, unread = 
             <IntentLink key={t.href} href={t.href} className="tabbar-tab" aria-current={here ? "page" : undefined}>
               <span className="tabbar-icon-wrap">
                 <Icon name={t.icon} className="tabbar-icon" />
-                {t.href === "/chat" && unread > 0 && <span className="tabbar-dot" aria-label={tr("{n} unread", { n: unread })} />}
+                {t.href === "/companion" && unread > 0 && <span className="tabbar-dot" aria-label={tr("{n} unread", { n: unread })} />}
               </span>
               <span className="tabbar-label">{tr(t.label)}</span>
             </IntentLink>

@@ -31,6 +31,14 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.70.1",
+    date: "2026-12-09",
+    title: "Timestamps in replies are ISO strings again",
+    changes: [
+      "A date or time read straight from the database (export_me's created_at and updated_at among them) came back as {}; it's an ISO-8601 string now.",
+    ],
+  },
+  {
     version: "2.70.0",
     date: "2026-12-08",
     title: "A 16-tool default list, and more_tools for the rest",
