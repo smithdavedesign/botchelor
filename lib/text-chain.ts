@@ -28,9 +28,9 @@
  * sides of their morning after, so anyone reads it once the date has aired (`publicHouseThread`; HOUSE_ROOM_TEXTS).
  *
  * A reader's cursor (2026-11-30, #2372): a morning after is held until its date airs and then appears behind the date,
- * under the booking's id and time. A reader who took a cursor in between would never be given it by id alone, so each
- * such text also says when it was let out (`released`), and `chainSince` goes by that: what has reached the reader since
- * the cursor, in that order. The agent tools read new texts this way; the phone still asks by id (`chainAfter`).
+ * under the booking's id (its `at` is the airing, #2844). A reader who took a cursor in between would never be given it
+ * by id alone, so each such text also says when it was let out (`released`), and `chainSince` goes by that: what has
+ * reached the reader since the cursor, in that order. The agent tools read new texts this way; the phone still asks by id (`chainAfter`).
  */
 import type { AfterglowLine } from "./afterglow";
 import type { Db } from "./db";
@@ -267,22 +267,26 @@ function buildChain(lo: string, eps: ChainEpisode[], texts: ChainTextRow[], m: C
     }
     // #2372 (a visitor: "held until airing but stamped at booking time, so my later read_texts with after never returned
     // them"): a date that aired let its morning after out then, not when it was booked. The texts keep the booking's id
-    // and time, so they stay right behind their date and nothing a page, a person's read mark or a stored id goes by
+    // and day, so they stay right behind their date and nothing a page, a person's read mark or a stored id goes by
     // moves; `released` says when they came out, for a reader whose cursor is older than that (chainSince). Never on the
     // show's own reads, which had them all along, nor on a date that hasn't aired: a private one's were never held.
+    // #2844 (the 2026-12-09-0803 run: "morning-after texts carry the booking timestamp, not the airing time"): and their
+    // `at` is that airing too, the time they reached the thread, so they never read as sent before the texts the two
+    // traded while the date was being written. Readers in time order go by it (byArrival).
     const aired = !("usableBy" in layer) && e.revealed_at !== null ? iso(e.revealed_at) : null;
     const out = aired && aired > at ? { released: aired } : {};
+    const sentAt = out.released ?? at;
     const sides = new Set<End>();
     lines.forEach((line, n) => {
       const who: End = (line.side === "a") === (e.character_a === lo) ? "lo" : "hi";
       sides.add(who);
-      items.push({ kind: "text", id: chainId(at, n + 1, `a:${e.id}`), at, day, who, text: line.text, source: "afterglow", episode_id: e.id, ...out });
+      items.push({ kind: "text", id: chainId(at, n + 1, `a:${e.id}`), at: sentAt, day, who, text: line.text, source: "afterglow", episode_id: e.id, ...out });
     });
     // "I know she ghosted her but we should at least see the texts and then maybe a label saying ghosted": one of them
     // texted the morning after and the other never answered (the ghosted ending, lib/ending-detail.ts, or a run of 2+).
     if (sides.size === 1 && (e.ending_detail === "ghosted" || lines.length >= 2)) {
       const quiet: End = sides.has("lo") ? "hi" : "lo";
-      items.push({ kind: "event", id: chainId(at, lines.length + 1, `g:${e.id}`), at, day, event: "ghosted", who: quiet, episode_id: e.id, ...out });
+      items.push({ kind: "event", id: chainId(at, lines.length + 1, `g:${e.id}`), at: sentAt, day, event: "ghosted", who: quiet, episode_id: e.id, ...out });
     }
   });
   for (const t of texts) if (!(t.via === "photo" && t.photo && shownAssets.has(t.photo))) items.push(betweenText(t));
@@ -329,6 +333,17 @@ export const cursorOf = (item: ChainItem): string => {
   const released = item.kind === "text" || item.kind === "event" ? item.released : undefined;
   return released ? `${released}${item.id.slice(item.id.indexOf("#"))}` : item.id;
 };
+
+/**
+ * #2844: items in the order they reached the thread (cursorOf), for a reader that shows times beside them: a morning
+ * after an airing let out stands at the airing, after the texts sent while it was held. Stable, so the rest keep the
+ * thread's own order.
+ */
+export const byArrival = <T extends ChainItem>(items: readonly T[]): T[] =>
+  items
+    .map((item, i) => ({ item, i, at: cursorOf(item) }))
+    .sort((p, q) => (p.at < q.at ? -1 : p.at > q.at ? 1 : p.i - q.i))
+    .map((x) => x.item);
 
 /**
  * A cursor a reader passes back, as a place in that order. One that is an item's own id stands where that item does:
