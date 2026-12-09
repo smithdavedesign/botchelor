@@ -14,13 +14,15 @@ import { loadSoul } from "@/lib/souls";
 import { ownSecrets } from "@/lib/cast-secrets";
 import { knownCharacterOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCharacterOnce(id));
-  return { title: "Edit character · Botchelor", robots: { index: false, follow: false } };
+  return { title: t("Edit character · Botchelor"), robots: { index: false, follow: false } };
 }
 
 type Row = {

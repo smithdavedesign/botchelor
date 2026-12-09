@@ -31,8 +31,9 @@ import type { Db } from "@/lib/db";
 import CharacterName from "@/app/CharacterName";
 import { companionOpen } from "@/lib/companion-shared";
 import { planState, portalLink } from "@/lib/paid-plans";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { moneyOn } from "@/lib/money/switches";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,10 @@ async function anonymousHolds(db: Db, userId: string): Promise<boolean> {
   return rows[0]?.holds === true;
 }
 
-export const metadata: Metadata = { title: "Account · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Account · Botchelor"), robots: { index: false, follow: false } };
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -142,26 +146,26 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       {afterDark && (
         <section className="card" data-after-dark-card>
           <h2>
-            <Icon name="moon" /> After Dark
+            {fillNodes(t("{icon} After Dark"), { icon: <Icon name="moon" /> })}
           </h2>
-          <p className="muted">The private adult season. Switch your characters in and out there.</p>
+          <p className="muted">{t("The private adult season. Switch your characters in and out there.")}</p>
           {afterDark.sub.status === "active" && (
-            <p data-subscription="active">Subscribed: renews monthly{afterDark.sub.periodEnd ? `, next on ${day(afterDark.sub.periodEnd)}` : ""}.</p>
+            <p data-subscription="active">{fillNodes(t("Subscribed: renews monthly{x}."), { x: afterDark.sub.periodEnd ? t(", next on {day}", { day: day(afterDark.sub.periodEnd) }) : "" })}</p>
           )}
           {afterDark.sub.status === "cancelled" && (
             <p data-subscription="cancelled">
-              Cancelled: no more charges. Open until {afterDark.sub.periodEnd ? day(afterDark.sub.periodEnd) : "the end of the month"}.
+              {fillNodes(t("Cancelled: no more charges. Open until {x}."), { x: afterDark.sub.periodEnd ? day(afterDark.sub.periodEnd) : t("the end of the month") })}
             </p>
           )}
-          {afterDark.sub.status === "lapsed" && <p data-subscription="lapsed">Your subscription has ended.</p>}
+          {afterDark.sub.status === "lapsed" && <p data-subscription="lapsed">{t("Your subscription has ended.")}</p>}
           {afterDark.open ? (
             <Link className="button" href={afterDarkHref("/after-dark")}>
-              Open After Dark
+              {t("Open After Dark")}
             </Link>
           ) : (
             afterDark.billing && (
               <Link className="button" href={afterDarkHref("/after-dark/subscribe")}>
-                Subscribe again
+                {t("Subscribe again")}
               </Link>
             )
           )}
@@ -170,12 +174,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
               {afterDark.sub.cancelUrl && (
                 <>
                   <a href={afterDark.sub.cancelUrl} rel="noopener noreferrer" target="_blank" data-cancel-processor>
-                    Cancel with {afterDark.sub.processor === "ccbill" ? "CCBill" : afterDark.sub.processor === "segpay" ? "Segpay" : "Verotel"}
+                    {fillNodes(t("Cancel with {x}"), { x: afterDark.sub.processor === "ccbill" ? t("CCBill") : afterDark.sub.processor === "segpay" ? t("Segpay") : t("Verotel") })}
                   </a>
                   {" · "}
                 </>
               )}
-              <Link href="/cancel">How to cancel</Link>
+              <Link href="/cancel">{t("How to cancel")}</Link>
             </p>
           )}
         </section>
@@ -184,7 +188,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       {companionPlan && companionPlan.status !== "none" && (
         <section className="card" data-companion-plan-card>
           <h2>
-            <Icon name="chat" /> Companion Plan
+            {fillNodes(t("{icon} Companion Plan"), { icon: <Icon name="chat" /> })}
           </h2>
           {companionPlan.status === "active" && <p>{companionPlan.period_end ? t("On: renews monthly, next on {day}.", { day: day(companionPlan.period_end) }) : t("On: renews monthly.")}</p>}
           {companionPlan.status === "cancelled" && <p>{companionPlan.period_end ? t("Cancelled: no more charges. It runs until {day}.", { day: day(companionPlan.period_end) }) : t("Cancelled: no more charges. It runs until the end of the month.")}</p>}
@@ -213,8 +217,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
             <ul className="list">
               {backingWins.map((w) => (
                 <li key={w.season_id} className="card">
-                  <span aria-hidden="true">🏅</span> You backed <Link href={`/characters/${w.character_id}`}><strong>{w.name}</strong></Link>, and they ended{" "}
-                  {w.label} coupled.
+                  {fillNodes(t("{span} You backed {link}, and they ended {label} coupled."), { span: <span aria-hidden="true">🏅</span>, link: <Link href={`/characters/${w.character_id}`}><strong>{w.name}</strong></Link>, label: w.label })}
                 </li>
               ))}
             </ul>

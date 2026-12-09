@@ -1,14 +1,16 @@
 "use client";
 
 import { FORMATS, ratioValue, type FormatId } from "@/lib/studio/formats";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The shape a shoot is drawn in (native sizes, lib/studio/formats.ts), the same in both Studios: a chip per format with
  * a small outline of its shape, so a phone shows at a glance what Story or Feed means.
  */
 export default function FormatChips({ value, onChange, disabled = false }: { value: FormatId; onChange: (f: FormatId) => void; disabled?: boolean }) {
+  const t = useT();
   return (
-    <div className="studio-formats" role="radiogroup" aria-label="Shape">
+    <div className="studio-formats" role="radiogroup" aria-label={t("Shape")}>
       {FORMATS.map((f) => {
         const r = ratioValue(f.ratio);
         // The outline fits a 22px box: the long side 22, the other in proportion.

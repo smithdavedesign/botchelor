@@ -35,7 +35,7 @@ export default function MlConsent() {
     setError(null);
     const res = await requestJson(path, {}, granted ? "POST" : "DELETE").catch(() => null);
     setBusy(false);
-    if (!res?.ok) return setError(res?.message ?? "Network error. Try again.");
+    if (!res?.ok) return setError(res?.message ?? t("Network error. Try again."));
     setC(res.data as Consent);
   }
 

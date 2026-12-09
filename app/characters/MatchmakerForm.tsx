@@ -6,6 +6,8 @@ import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import type { CastMember } from "@/lib/mechanics";
 import { POINTS_PER_MATCHMAKER } from "@/lib/rules";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Matchmakers (PRD): propose a pairing; earn points if a later date between them ends in a second date. A row on the
@@ -13,6 +15,7 @@ import { POINTS_PER_MATCHMAKER } from "@/lib/rules";
  * screen on a phone).
  */
 export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
+  const t = useT();
   const { busy, error, setError, run } = useAction();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
@@ -22,8 +25,8 @@ export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
     const form = new FormData(event.currentTarget);
     const character_a = String(form.get("a") ?? "");
     const character_b = String(form.get("b") ?? "");
-    if (!character_a || !character_b) return setError("Pick two characters.");
-    if (character_a === character_b) return setError("Pick two different characters.");
+    if (!character_a || !character_b) return setError(t("Pick two characters."));
+    if (character_a === character_b) return setError(t("Pick two different characters."));
     void run(async () => {
       const result = await requestJson("/api/matchmakers", { character_a, character_b });
       if (result.ok) setDone(true);
@@ -32,13 +35,13 @@ export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
   }
 
   return (
-    <section className="card invite-row matchmaker" aria-label="Play matchmaker">
+    <section className="card invite-row matchmaker" aria-label={t("Play matchmaker")}>
       <span className="invite-row-icon" aria-hidden="true">
         💘
       </span>
       <div className="invite-row-text">
-        <strong>Play matchmaker</strong>
-        <span className="muted small">Pair two of the cast. If a date between them ends in a second date, you earn {POINTS_PER_MATCHMAKER} points.</span>
+        <strong>{t("Play matchmaker")}</strong>
+        <span className="muted small">{fillNodes(t("Pair two of the cast. If a date between them ends in a second date, you earn {n} points."), { n: POINTS_PER_MATCHMAKER })}</span>
       </div>
       <button
         type="button"
@@ -50,18 +53,17 @@ export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
           setOpen(true);
         }}
       >
-        Pick a pair
+        {t("Pick a pair")}
       </button>
-      <Sheet open={open} onClose={() => !busy && setOpen(false)} title="Play matchmaker">
+      <Sheet open={open} onClose={() => !busy && setOpen(false)} title={t("Play matchmaker")}>
         <form className="matchmaker-form" onSubmit={propose}>
           <p className="muted">
-            Think two of the cast belong together? Propose the pairing. If a date between them ends in a second date, you
-            earn {POINTS_PER_MATCHMAKER} points.
+            {fillNodes(t("Think two of the cast belong together? Propose the pairing. If a date between them ends in a second date, you earn {n} points."), { n: POINTS_PER_MATCHMAKER })}
           </p>
           <div className="traits">
-            <select name="a" aria-label="First character" defaultValue="">
+            <select name="a" aria-label={t("First character")} defaultValue="">
               <option value="" disabled>
-                First character
+                {t("First character")}
               </option>
               {cast.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -69,9 +71,9 @@ export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
                 </option>
               ))}
             </select>
-            <select name="b" aria-label="Second character" defaultValue="">
+            <select name="b" aria-label={t("Second character")} defaultValue="">
               <option value="" disabled>
-                Second character
+                {t("Second character")}
               </option>
               {cast.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -82,12 +84,12 @@ export default function MatchmakerForm({ cast }: { cast: CastMember[] }) {
           </div>
           <div className="sheet-actions">
             <button type="submit" disabled={busy}>
-              Propose the match
+              {t("Propose the match")}
             </button>
           </div>
           {done && (
             <p className="notice" role="status">
-              Proposed. Watch for a date between them.
+              {t("Proposed. Watch for a date between them.")}
             </p>
           )}
           {error && (

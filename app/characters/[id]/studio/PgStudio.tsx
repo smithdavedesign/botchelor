@@ -18,6 +18,8 @@ import { FORMATS, type FormatId } from "@/lib/studio/formats";
 import PgFilterBar from "@/app/studio/PgFilterBar";
 import { DEFAULT_PG_FILTER, filterPg, type PgFilter } from "@/lib/media-filter";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 const pictureUrl = (id: string) => `/api/studio/pictures/${id}`;
 
@@ -27,6 +29,7 @@ const pictureUrl = (id: string) => `/api/studio/pictures/${id}`;
  * open group at a time keeps a phone's page short.
  */
 export default function PgStudio({ initial }: { initial: PgState }) {
+  const t = useT();
   const [state, setState] = useState(initial);
   const [tab, setTab] = useState<"shoot" | "gallery" | "identity" | "create">("shoot");
   // One of their own venues (Create), standing in for the menu's place.
@@ -77,13 +80,13 @@ export default function PgStudio({ initial }: { initial: PgState }) {
     if (!beach && body.wardrobe === "swim") delete body.wardrobe;
     const res = await requestJson(`/api/characters/${c.id}/studio`, { action: "shoot", choices: body, format }).catch(() => null);
     setBusy(false);
-    if (!res) return setNote({ text: "That didn't reach the server. Check your connection and try again.", error: true });
+    if (!res) return setNote({ text: t("That didn't reach the server. Check your connection and try again."), error: true });
     if (!res.ok) return setNote({ text: res.message, error: true });
     const pics = (res.data.pictures as PgPicture[]) ?? [];
     setFresh(pics);
     const refresh = await fetch(`/api/characters/${c.id}/studio`).then(okJson).catch(() => null);
     if (refresh) setState(refresh as PgState);
-    setNote(res.data.message ? { text: String(res.data.message), error: pics.length === 0 } : { text: `${pics.length} new picture${pics.length === 1 ? "" : "s"}: they're in the gallery too.` });
+    setNote(res.data.message ? { text: String(res.data.message), error: pics.length === 0 } : { text: (pics.length === 1 ? t("1 new picture: it's in the gallery too.") : t("{length} new pictures: they're in the gallery too.", { length: pics.length })) });
   }
 
   // The identity pack (the creator suite): all eight views, or the ones picked to redraw.
@@ -92,28 +95,28 @@ export default function PgStudio({ initial }: { initial: PgState }) {
     setNote(null);
     const res = await requestJson(`/api/characters/${c.id}/studio`, { action: "identity_pack", views }, "POST", { timeoutMs: 290_000 }).catch(() => null);
     setBusy(false);
-    if (!res) return setNote({ text: "That didn't reach the server. Check your connection and try again.", error: true });
+    if (!res) return setNote({ text: t("That didn't reach the server. Check your connection and try again."), error: true });
     if (!res.ok) return setNote({ text: res.message, error: true });
     const refresh = await fetch(`/api/characters/${c.id}/studio`).then(okJson).catch(() => null);
     if (refresh) setState(refresh as PgState);
     const n = ((res.data.pictures as PgPicture[]) ?? []).length;
-    setNote(res.data.message ? { text: String(res.data.message), error: n === 0 } : { text: `${n} view${n === 1 ? "" : "s"} drawn: they're in the gallery too.` });
+    setNote(res.data.message ? { text: String(res.data.message), error: n === 0 } : { text: (n === 1 ? t("1 view drawn: it's in the gallery too.") : t("{n} views drawn: they're in the gallery too.", { n })) });
   }
   const tokenWord = (n: number) => (n === 0 ? "free" : `${n} token${n === 1 ? "" : "s"}`);
 
   // A carousel (the creator suite): one picture's very moment from six angles, in the feed's 4:5 unless another shape is picked.
   async function carousel(id: string) {
     setBusy(true);
-    setNote({ text: "Drawing six angles of that moment… about a minute." });
+    setNote({ text: t("Drawing six angles of that moment… about a minute.") });
     const res = await requestJson(`/api/characters/${c.id}/studio`, { action: "carousel", picture_id: id, format: format === "portrait" ? "feed" : format }, "POST", { timeoutMs: 290_000 }).catch(() => null);
     setBusy(false);
-    if (!res) return setNote({ text: "That didn't reach the server. Check your connection and try again.", error: true });
+    if (!res) return setNote({ text: t("That didn't reach the server. Check your connection and try again."), error: true });
     if (!res.ok) return setNote({ text: res.message, error: true });
     const pics = (res.data.pictures as PgPicture[]) ?? [];
     setFresh(pics);
     const refresh = await fetch(`/api/characters/${c.id}/studio`).then(okJson).catch(() => null);
     if (refresh) setState(refresh as PgState);
-    setNote(res.data.message ? { text: String(res.data.message), error: pics.length === 0 } : { text: `A carousel of ${pics.length}: they're in the gallery, in order.` });
+    setNote(res.data.message ? { text: String(res.data.message), error: pics.length === 0 } : { text: t("A carousel of {length}: they're in the gallery, in order.", { length: pics.length }) });
   }
   const carouselPrice = state.admin ? "free for admins" : tokenWord(state.carousel_price);
 
@@ -129,7 +132,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
         const ids = new Set((state.groups as readonly PgGroup[]).map((g) => g.id as string));
         setChoices(Object.fromEntries(Object.entries(r.choices).filter(([k]) => ids.has(k))) as Partial<Record<PgGroupId, string | string[]>>);
         if (r.format && FORMATS.some((f) => f.id === r.format)) setFormat(r.format as FormatId);
-        setNote({ text: `Shooting like @${r.creator}'s post: their picks, your character.` });
+        setNote({ text: t("Shooting like @{creator}'s post: their picks, your character.", { creator: r.creator }) });
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
@@ -148,25 +151,25 @@ export default function PgStudio({ initial }: { initial: PgState }) {
   }, [c.id]);
   async function usePicture(id: string, as: "portrait" | "face") {
     const res = await requestJson(`/api/characters/${c.id}/pictures`, { source: "studio", id, as }).catch(() => null);
-    if (!res || !res.ok) return setNote({ text: res ? res.message : "That didn't reach the server.", error: true });
-    setNote({ text: as === "portrait" ? `That's ${c.name.split(/\s+/)[0]}'s profile picture now.` : `That's ${c.name.split(/\s+/)[0]}'s After Dark face now.` });
+    if (!res || !res.ok) return setNote({ text: res ? res.message : t("That didn't reach the server."), error: true });
+    setNote({ text: as === "portrait" ? t("That's {first}'s profile picture now.", { first: c.name.split(/\s+/)[0] }) : t("That's {first}'s After Dark face now.", { first: c.name.split(/\s+/)[0] }) });
   }
 
   // 📌 In the Photos on their page, or out of them (lib/studio/profile-photos.ts): pg pictures only.
   async function pin(id: string, on: boolean) {
     const res = await requestJson(`/api/characters/${c.id}/photos`, { action: on ? "pin" : "unpin", picture_id: id }).catch(() => null);
-    if (!res || !res.ok) return setNote({ text: res ? res.message : "That didn't reach the server.", error: true });
+    if (!res || !res.ok) return setNote({ text: res ? res.message : t("That didn't reach the server."), error: true });
     const mark = (p: PgPicture) => (p.id === id ? { ...p, pinned: on } : p);
     setState((s) => ({ ...s, pictures: s.pictures.map(mark) }));
     setFresh((f) => f.map(mark));
-    setNote({ text: on ? `It's in the Photos on ${c.name.split(/\s+/)[0]}'s page.` : "It's out of their Photos." });
+    setNote({ text: on ? t("It's in the Photos on {x}'s page.", { x: c.name.split(/\s+/)[0] }) : t("It's out of their Photos.") });
   }
   // 💬 A photo in the texts with someone they've dated.
   async function send(id: string, to: string) {
     const res = await requestJson(`/api/characters/${c.id}/photos`, { action: "send", picture_id: id, to_character: to }).catch(() => null);
-    if (!res || !res.ok) return setNote({ text: res ? res.message : "That didn't reach the server.", error: true });
+    if (!res || !res.ok) return setNote({ text: res ? res.message : t("That didn't reach the server."), error: true });
     const name = state.partners.find((p) => p.character_id === to)?.name ?? "them";
-    setNote({ text: `📷 Sent to ${name}, in their texts.` });
+    setNote({ text: t("📷 Sent to {name}, in their texts.", { name }) });
   }
 
   // What changes the character itself (its profile picture, its Photos, its texts) is its owner's: one of the show's own
@@ -176,7 +179,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
   // Asked first, in the tile (Pictures below): a picture paid for in tokens is gone for good once deleted.
   async function remove(id: string) {
     const res = await requestJson(`/api/characters/${c.id}/studio`, { action: "delete", picture_id: id }).catch(() => null);
-    if (!res?.ok) return setNote({ text: res ? res.message : "That didn't reach the server.", error: true });
+    if (!res?.ok) return setNote({ text: res ? res.message : t("That didn't reach the server."), error: true });
     setState((s) => ({ ...s, pictures: s.pictures.filter((p) => p.id !== id) }));
     setFresh((f) => f.filter((p) => p.id !== id));
   }
@@ -186,7 +189,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
 
   return (
     <section className="pg-studio">
-      <div className="segmented" role="tablist" aria-label="Studio">
+      <div className="segmented" role="tablist" aria-label={t("Studio")}>
         {(
           [
             ["shoot", "📸 Shoot"],
@@ -204,13 +207,13 @@ export default function PgStudio({ initial }: { initial: PgState }) {
 
       {tab === "shoot" ? (
         <>
-          {!c.face && <p className="muted small">They have no portrait yet, so this shoot draws them from their look. Give them a portrait first to keep one face across every shoot.</p>}
+          {!c.face && <p className="muted small">{t("They have no portrait yet, so this shoot draws them from their look. Give them a portrait first to keep one face across every shoot.")}</p>}
           <div className="pg-groups">
             {groups.map((g) => (
               <div key={g.id} className={`pg-group card${open === g.id ? " open" : ""}`}>
                 <button type="button" className="pg-group-head" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
                   <strong>{g.title}</strong>
-                  <span className="muted small">{(g.id === "place" && ownPlace ? `✨ ${state.library.places.find((p) => p.id === ownPlace)?.name ?? ""}` : summary(g)) || (g.pick === "many" ? `up to ${g.max}` : "any")}</span>
+                  <span className="muted small">{(g.id === "place" && ownPlace ? `✨ ${state.library.places.find((p) => p.id === ownPlace)?.name ?? ""}` : summary(g)) || (g.pick === "many" ? t("up to {max}", { max: g.max ?? "" }) : t("any"))}</span>
                 </button>
                 {open === g.id && (
                   <div className="chips pg-chips" role="group" aria-label={g.title}>
@@ -252,11 +255,11 @@ export default function PgStudio({ initial }: { initial: PgState }) {
               </div>
             ))}
           </div>
-          <label htmlFor="pg-custom">Your own words (optional)</label>
-          <textarea id="pg-custom" rows={2} maxLength={PG_CUSTOM_MAX} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Holding a red umbrella, laughing at something off camera…" />
+          <label htmlFor="pg-custom">{t("Your own words (optional)")}</label>
+          <textarea id="pg-custom" rows={2} maxLength={PG_CUSTOM_MAX} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("Holding a red umbrella, laughing at something off camera…")} />
           {state.library.prompts.length > 0 && (
             <p className="create-ideas pg-my-prompts">
-              <span className="muted small">✨ Your prompts:</span>
+              <span className="muted small">{t("✨ Your prompts:")}</span>
               {state.library.prompts.map((p) => (
                 <button key={p.id} type="button" className="chip" title={p.text} onClick={() => setCustom(p.text.slice(0, PG_CUSTOM_MAX))}>
                   {p.title ?? (p.text.length > 30 ? `${p.text.slice(0, 28)}…` : p.text)}
@@ -266,17 +269,16 @@ export default function PgStudio({ initial }: { initial: PgState }) {
           )}
           <FormatChips value={format} onChange={setFormat} disabled={busy} />
           <p className="muted small pg-go-fine">
-            Every picture is checked; one that doesn&apos;t pass isn&apos;t kept, and a shoot that keeps none gives the token back.
+            {t("Every picture is checked; one that doesn't pass isn't kept, and a shoot that keeps none gives the token back.")}
           </p>
           {/* Shoot stays in reach while the choices above scroll (2026-11-20 mobile audit, B9): a bar stuck to the foot of
               the screen, with what it leaves under it. */}
           <p className="pg-go">
             <button type="button" className="primary" disabled={busy || !canPay || state.left_this_month < state.shoot_size} onClick={() => void shoot()}>
-              {busy ? "Shooting… (about a minute)" : `Shoot ${state.shoot_size} · ${price}`}
+              {busy ? t("Shooting… (about a minute)") : t("Shoot {shoot_size} · {price}", { shoot_size: state.shoot_size, price })}
             </button>
             <span className="muted small">
-              {state.admin ? "" : `${state.tokens} token${state.tokens === 1 ? "" : "s"} · `}
-              {state.left_this_month} pictures left this month
+              {fillNodes(t("{x}{left_this_month} pictures left this month"), { x: state.admin ? "" : (state.tokens === 1 ? t("1 token · ") : t("{tokens} tokens · ", { tokens: state.tokens })), left_this_month: state.left_this_month })}
             </span>
           </p>
           {note && (
@@ -306,7 +308,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
               onDraw={(views) => void drawPack(views)}
             />
           ) : (
-            <p className="muted">The identity pack is drawn from their portrait: give {c.name.split(/\s+/)[0]} one first.</p>
+            <p className="muted">{fillNodes(t("The identity pack is drawn from their portrait: give {first} one first."), { first: c.name.split(/\s+/)[0] })}</p>
           )}
         </>
       ) : state.pictures.length ? (
@@ -318,8 +320,8 @@ export default function PgStudio({ initial }: { initial: PgState }) {
           )}
           {!sel.selecting && (
             <p className="studio-gallery-head">
-              <button type="button" className="button-ghost small" onClick={sel.start} title="Pick pictures to download together: sizes for stories and feeds, captions, a contact sheet">
-                ⬇ Pick to export
+              <button type="button" className="button-ghost small" onClick={sel.start} title={t("Pick pictures to download together: sizes for stories and feeds, captions, a contact sheet")}>
+                {t("⬇ Pick to export")}
               </button>
             </p>
           )}
@@ -331,7 +333,7 @@ export default function PgStudio({ initial }: { initial: PgState }) {
           {exporting && <ExportDialog ids={exporting} api={PG_API} onClose={() => setExporting(null)} />}
         </>
       ) : (
-        <p className="muted">No pictures yet: a shoot puts its pictures here.</p>
+        <p className="muted">{t("No pictures yet: a shoot puts its pictures here.")}</p>
       )}
     </section>
   );
@@ -366,6 +368,7 @@ function Pictures({
   /** A private character: only its owner sees it, so a picture of it isn't offered for the showcase. */
   hidden?: boolean;
 }) {
+  const t = useT();
   // The picture whose Delete was pressed: it asks in place before anything goes (2026-11-22 audit: one press deleted a
   // paid picture, with no way back).
   const [asking, setAsking] = useState<string | null>(null);
@@ -377,11 +380,11 @@ function Pictures({
         return (
           <li key={p.id} className={`card${sel?.has(p.id) ? " picked" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the owner's private picture, from its own route */}
-            <img src={pictureUrl(p.id)} alt="A Studio picture" loading="lazy" style={{ aspectRatio: tileRatio(p.aspect) }} />
+            <img src={pictureUrl(p.id)} alt={t("A Studio picture")} loading="lazy" style={{ aspectRatio: tileRatio(p.aspect) }} />
             <span className="pg-picture-meta">
               <AiTag />
-              {p.rating === "suggestive" && <span className="badge" title="Signed-in people only">Suggestive</span>}
-              {p.pinned && <span className="badge">📌 In their Photos</span>}
+              {p.rating === "suggestive" && <span className="badge" title={t("Signed-in people only")}>{t("Suggestive")}</span>}
+              {p.pinned && <span className="badge">{t("📌 In their Photos")}</span>}
             </span>
             {/* Picking pictures to export: only the tick on the tile (app/studio/TileTools.tsx). */}
             {sel?.selecting ? (
@@ -390,51 +393,51 @@ function Pictures({
               // Everything else in one ⋯, in labelled rows (the After Dark Studio's way): seven buttons under every picture
               // were taller than it, and Delete looked like the rest. Delete sits apart, in the danger colour.
               <details className="studio-tile-more">
-                <summary title="Use it, share it, make more, or delete it">⋯</summary>
+                <summary title={t("Use it, share it, make more, or delete it")}>⋯</summary>
                 <div className="studio-tile-groups">
                   {useIt && (
-                    <div className="studio-tile-group" role="group" aria-label="Use it">
-                      <span className="muted small">Use it</span>
+                    <div className="studio-tile-group" role="group" aria-label={t("Use it")}>
+                      <span className="muted small">{t("Use it")}</span>
                       <div className="studio-tile-menu">
                         {/* Their profile picture (pg only) or their After Dark face (lib/studio/picture-choice.ts). */}
                         {onUse && pg && (
                           <button type="button" className="button-ghost small" onClick={() => onUse(p.id, "portrait")}>
-                            Use as profile picture
+                            {t("Use as profile picture")}
                           </button>
                         )}
                         {onUse && afterDark && (
                           <button type="button" className="button-ghost small" onClick={() => onUse(p.id, "face")}>
-                            🌙 Use as After Dark face
+                            {t("🌙 Use as After Dark face")}
                           </button>
                         )}
                         {/* The Photos on their page (lib/studio/profile-photos.ts): pg only. */}
                         {onPin && pg && (
-                          <button type="button" className="button-ghost small" aria-pressed={Boolean(p.pinned)} onClick={() => onPin(p.id, !p.pinned)} title="The Photos on their page: what other people and agents see">
-                            {p.pinned ? "📌 In their Photos ✓" : "📌 Add to their Photos"}
+                          <button type="button" className="button-ghost small" aria-pressed={Boolean(p.pinned)} onClick={() => onPin(p.id, !p.pinned)} title={t("The Photos on their page: what other people and agents see")}>
+                            {p.pinned ? t("📌 In their Photos ✓") : t("📌 Add to their Photos")}
                           </button>
                         )}
                       </div>
                     </div>
                   )}
-                  <div className="studio-tile-group" role="group" aria-label="Share it">
-                    <span className="muted small">Share it</span>
+                  <div className="studio-tile-group" role="group" aria-label={t("Share it")}>
+                    <span className="muted small">{t("Share it")}</span>
                     <div className="studio-tile-menu">
                       {/* 📣 On the creator showcase (lib/showcase.ts), under their handle; a post already up can still be taken down. */}
                       {hidden && !p.post ? (
-                        <span className="muted small">Private character: make them public to publish their pictures.</span>
+                        <span className="muted small">{t("Private character: make them public to publish their pictures.")}</span>
                       ) : (
                         <PublishButton source="pg" mediaId={p.id} post={p.post ?? null} />
                       )}
                       {onSend && pg && partners.length > 0 && (
                         <select
                           className="small"
-                          aria-label="Send in texts"
+                          aria-label={t("Send in texts")}
                           value=""
                           onChange={(e) => {
                             if (e.target.value) onSend(p.id, e.target.value);
                           }}
                         >
-                          <option value="">💬 Send to…</option>
+                          <option value="">{t("💬 Send to…")}</option>
                           {partners.map((m) => (
                             <option key={m.character_id} value={m.character_id}>
                               {m.name}
@@ -446,18 +449,18 @@ function Pictures({
                     {/* ⬇ Download and ✍️ captions in their voice (app/studio/TileTools.tsx). */}
                     <TileTools id={p.id} api={PG_API} selecting={false} selected={false} onToggle={() => sel?.toggle(p.id)} />
                   </div>
-                  <div className="studio-tile-group" role="group" aria-label="Make more">
-                    <span className="muted small">Make more</span>
+                  <div className="studio-tile-group" role="group" aria-label={t("Make more")}>
+                    <span className="muted small">{t("Make more")}</span>
                     <div className="studio-tile-menu">
-                      <button type="button" className="button-ghost small" disabled={!onCarousel} onClick={() => onCarousel?.(p.id)} title={`This very moment from six angles, a set to post together: ${carouselPrice}`}>
-                        🎠 Carousel · {carouselPrice}
+                      <button type="button" className="button-ghost small" disabled={!onCarousel} onClick={() => onCarousel?.(p.id)} title={t("This very moment from six angles, a set to post together: {carouselPrice}", { carouselPrice })}>
+                        {fillNodes(t("🎠 Carousel · {carouselPrice}"), { carouselPrice })}
                       </button>
                     </div>
                   </div>
                   <p className="studio-tile-delete">
                     {asking === p.id ? (
-                      <span className="pg-picture-confirm" role="group" aria-label="Delete this picture for good?">
-                        <span className="small">Delete for good?{p.pinned ? " It comes out of their Photos too." : ""}</span>
+                      <span className="pg-picture-confirm" role="group" aria-label={t("Delete this picture for good?")}>
+                        <span className="small">{p.pinned ? t("Delete for good? It comes out of their Photos too.") : t("Delete for good?")}</span>
                         <button
                           type="button"
                           className="button-ghost small danger"
@@ -467,15 +470,15 @@ function Pictures({
                           }}
                           data-track="studio-delete"
                         >
-                          Yes, delete
+                          {t("Yes, delete")}
                         </button>
                         <button type="button" className="button-ghost small" onClick={() => setAsking(null)}>
-                          Keep
+                          {t("Keep")}
                         </button>
                       </span>
                     ) : (
                       <button type="button" className="button-ghost small danger" onClick={() => setAsking(p.id)}>
-                        Delete
+                        {t("Delete")}
                       </button>
                     )}
                   </p>

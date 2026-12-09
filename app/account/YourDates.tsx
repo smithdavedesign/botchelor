@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Avatar from "../Avatar";
 import { requestJson } from "../request";
+import { useT } from "@/app/I18nProvider";
+import { clientMsg } from "@/lib/i18n/translate";
+import { fillNodes } from "@/app/fillNodes";
 
 type Visibility = "public" | "private" | "unlisted";
 type Side = { id: string; name: string; hue: number | null; house: boolean; portrait: string | null };
@@ -19,17 +22,24 @@ type EpisodeCard = {
 type DatesPage = { episodes: EpisodeCard[]; page: number; pages: number; total: number; counts: Record<Visibility, number> };
 
 const FILTERS: { id: Visibility | null; label: string }[] = [
-  { id: null, label: "All" },
-  { id: "public", label: "Public" },
-  { id: "unlisted", label: "Unlisted" },
-  { id: "private", label: "Private" },
+  { id: null, label: clientMsg("All") },
+  { id: "public", label: clientMsg("Public") },
+  { id: "unlisted", label: clientMsg("Unlisted") },
+  { id: "private", label: clientMsg("Private") },
 ];
+
+/** A filter with nothing in it. */
+const EMPTY: Record<Visibility, string> = {
+  public: clientMsg("No public dates."),
+  unlisted: clientMsg("No unlisted dates."),
+  private: clientMsg("No private dates."),
+};
 
 /** What each choice means, said once over the list (the chips themselves say one word). */
 const VISIBILITY: { id: Visibility; label: string; means: string }[] = [
-  { id: "public", label: "Public", means: "in the feed" },
-  { id: "unlisted", label: "Unlisted", means: "link only" },
-  { id: "private", label: "Private", means: "only you" },
+  { id: "public", label: clientMsg("Public"), means: clientMsg("in the feed") },
+  { id: "unlisted", label: clientMsg("Unlisted"), means: clientMsg("link only") },
+  { id: "private", label: clientMsg("Private"), means: clientMsg("only you") },
 ];
 
 /**
@@ -37,6 +47,7 @@ const VISIBILITY: { id: Visibility; label: string; means: string }[] = [
  * ran to four lines on a phone): the two faces, the title, and who sees it as a small chip, a select when you host it.
  */
 export function DateRow({ e, onVisibility }: { e: EpisodeCard; onVisibility: (episodeId: string, visibility: string) => void }) {
+  const t = useT();
   return (
     <li className="account-date">
       <span className="pair-faces" aria-hidden="true">
@@ -47,10 +58,10 @@ export function DateRow({ e, onVisibility }: { e: EpisodeCard; onVisibility: (ep
         {e.title}
       </Link>
       {e.is_host ? (
-        <select className="visibility-chip" aria-label={`Who sees ${e.title}`} value={e.visibility} onChange={(ev) => onVisibility(e.episode_id, ev.target.value)}>
+        <select className="visibility-chip" aria-label={t("Who sees {title}", { title: e.title })} value={e.visibility} onChange={(ev) => onVisibility(e.episode_id, ev.target.value)}>
           {VISIBILITY.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.label}
+              {t(v.label)}
             </option>
           ))}
         </select>
@@ -66,6 +77,7 @@ export function DateRow({ e, onVisibility }: { e: EpisodeCard; onVisibility: (ep
  * who sees it. Each row carries both characters' faces, the title and who sees it (DateRow).
  */
 export default function YourDates() {
+  const t = useT();
   const [filter, setFilter] = useState<Visibility | null>(null);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<DatesPage | null>(null);
@@ -85,7 +97,7 @@ export default function YourDates() {
 
   async function setVisibility(episodeId: string, visibility: string) {
     setData((d) => d && { ...d, episodes: d.episodes.map((e) => (e.episode_id === episodeId ? { ...e, visibility: visibility as Visibility } : e)) });
-    const { ok, message } = await requestJson(`/api/episodes/${episodeId}/visibility`, { visibility }, "PATCH").catch(() => ({ ok: false, message: "Network error." }));
+    const { ok, message } = await requestJson(`/api/episodes/${episodeId}/visibility`, { visibility }, "PATCH").catch(() => ({ ok: false, message: t("Network error.") }));
     setError(ok ? null : message);
     // Refresh either way: the counts move, and under a filter the date may no longer belong on this list.
     await load();
@@ -96,14 +108,14 @@ export default function YourDates() {
 
   return (
     <section className="card" id="your-dates">
-      <h2>Your dates</h2>
+      <h2>{t("Your dates")}</h2>
       {data && all > 0 && (
         <p className="muted small account-dates-legend">
-          Who sees each one: {VISIBILITY.map((v, i) => `${i ? " · " : ""}${v.label}, ${v.means}`).join("")}.
+          {fillNodes(t("Who sees each one: {join}."), { join: VISIBILITY.map((v, i) => `${i ? " · " : ""}${t(v.label)}, ${t(v.means)}`).join("") })}
         </p>
       )}
       {data && all > 0 && (
-        <div className="segmented" role="group" aria-label="Filter by who sees it">
+        <div className="segmented" role="group" aria-label={t("Filter by who sees it")}>
           {FILTERS.map((f) => (
             <button
               key={f.label}
@@ -115,17 +127,17 @@ export default function YourDates() {
                 setPage(1);
               }}
             >
-              {f.label} <span className="segmented-count">{f.id ? counts![f.id] : all}</span>
+              {t(f.label)} <span className="segmented-count">{f.id ? counts![f.id] : all}</span>
             </button>
           ))}
         </div>
       )}
       {!data ? (
-        <p className="muted" aria-busy="true">Loading…</p>
+        <p className="muted" aria-busy="true">{t("Loading…")}</p>
       ) : data.episodes.length === 0 ? (
         // #1042 (the 2026-10-30 prod loop: "says No dates yet, although After Dark had six scenes"): these are the show's
         // dates; After Dark's scenes are kept apart, and never named here.
-        <p className="muted">{all === 0 ? "No dates on the show yet." : `No ${filter} dates.`}</p>
+        <p className="muted">{all === 0 || !filter ? t("No dates on the show yet.") : t(EMPTY[filter])}</p>
       ) : (
         <ul className="account-dates">
           {data.episodes.map((e) => (
@@ -135,20 +147,20 @@ export default function YourDates() {
       )}
       {error && <p className="error">{error}</p>}
       {data && data.pages > 1 && (
-        <nav className="pager" aria-label="Your dates pages">
+        <nav className="pager" aria-label={t("Your dates pages")}>
           {data.page > 1 ? (
             <button type="button" className="link-button" onClick={() => setPage(data.page - 1)}>
-              ← Newer
+              {t("← Newer")}
             </button>
           ) : (
             <span />
           )}
           <span className="muted">
-            Page {data.page} of {data.pages}
+            {fillNodes(t("Page {page} of {pages}"), { page: data.page, pages: data.pages })}
           </span>
           {data.page < data.pages ? (
             <button type="button" className="link-button" onClick={() => setPage(data.page + 1)}>
-              Older →
+              {t("Older →")}
             </button>
           ) : (
             <span />

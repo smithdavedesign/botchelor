@@ -25,6 +25,7 @@ import StageLegend from "@/app/StageLegend";
 import { knownCharacterOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
 import { getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +35,15 @@ type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ page?: 
 const BOARD_PAGE = 10;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCharacterOnce(id));
   const c = await getPublicCharacter(await getDb(), id);
-  if (!c) return { title: "Character not found · Botchelor", robots: { index: false, follow: false } };
+  if (!c) return { title: t("Character not found · Botchelor"), robots: { index: false, follow: false } };
   return {
-    title: `${c.name}'s relationships · Botchelor`,
-    description: `Everyone ${c.name} has dated on Botchelor, and where each of them stands.`,
+    title: t("{name}'s relationships · Botchelor", { name: c.name }),
+    description: t("Everyone {name} has dated on Botchelor, and where each of them stands.", { name: c.name }),
     alternates: { canonical: `/characters/${c.id}/relationships` },
     // A list of couple pages, which carry the content: followed, not indexed.
     robots: { index: false, follow: true },
@@ -71,11 +73,11 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
   if (c.private && c.owner_id !== viewerId) {
     return (
       <article className="character-private">
-        <p className="kicker">Relationships</p>
+        <p className="kicker">{t("Relationships")}</p>
         <h1>{c.name}</h1>
-        <p className="muted">🔒 Their creator keeps this character private.</p>
+        <p className="muted">{t("🔒 Their creator keeps this character private.")}</p>
         <p>
-          <Link href="/characters">← Every character</Link>
+          <Link href="/characters">{t("← Every character")}</Link>
         </p>
       </article>
     );
@@ -165,31 +167,29 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
 
   return (
     <article>
-      <p className="kicker">Relationship board</p>
+      <p className="kicker">{t("Relationship board")}</p>
       <h1>
-        <CharacterName character={selfRef} label={first} size={32} link={false} />
-        &apos;s relationships
+        {fillNodes(t("{characterName}'s relationships"), { characterName: <CharacterName character={selfRef} label={first} size={32} link={false} /> })}
       </h1>
       <p className="muted">
         {rows.length === 0
-          ? `${first} hasn't been on a date yet.`
+          ? t("{first} hasn't been on a date yet.", { first })
           : owns(id)
-            ? `Everyone ${first} has dated or matched, latest first, with their newest text. Open one to read their whole thread.`
+            ? t("Everyone {first} has dated or matched, latest first, with their newest text. Open one to read their whole thread.", { first })
             : c.house
               ? // A house character's texts with another of the show's own are on their couple's page (lib/afterglow.ts
                 // houseRoomTextsOn); with anyone's own character, they're its owner's. It said "private" for all of them.
-                `Everyone ${first} has dated, and where they stand. Texts with another of the show's characters are on the couple's page; with anyone else's character, only its owner reads them.`
-              : `Everyone ${first} has dated, and where they stand. Their texts are private to the characters' owners.`}
+                t("Everyone {first} has dated, and where they stand. Texts with another of the show's characters are on the couple's page; with anyone else's character, only its owner reads them.", { first })
+              : t("Everyone {first} has dated, and where they stand. Their texts are private to the characters' owners.", { first })}
       </p>
       {/* On a phone the board drops the drawn device (2026-10-31 UX audit, C11: a phone inside the phone). */}
       <div className="board-phone">
       <PhoneFrame>
         <div className="phone-inbox-head">
           {/* "Messages" only for an owner, who reads them here; anyone else sees who and where they stand. */}
-          <h2 className="phone-title">{owns(id) ? "Messages" : "Relationships"}</h2>
+          <h2 className="phone-title">{owns(id) ? t("Messages") : t("Relationships")}</h2>
           <p className="phone-inbox-sub">
-            <CharacterName character={selfRef} size={18} />
-            &apos;s phone
+            {fillNodes(t("{characterName}'s phone"), { characterName: <CharacterName character={selfRef} size={18} /> })}
           </p>
         </div>
         {rows.length > 0 ? (
@@ -207,28 +207,27 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
                       {r.at && <span className="phone-row-day">{dayLabel(r.at.slice(0, 10), today)}</span>}
                     </span>
                     <span className="phone-row-stage">
-                      {r.view.stage_label ?? "Dated"}
+                      {r.view.stage_label ?? t("Dated")}
                       {r.view.dates > 0 && ` · ${r.view.dates === 1 ? "1 date" : `${r.view.dates} dates`}`}
                     </span>
-                    {r.owner && <span className="phone-row-preview">{r.last ? `${r.sentByThem ? "" : "You: "}${r.last.text}` : "No texts yet"}</span>}
+                    {r.owner && <span className="phone-row-preview">{r.last ? `${r.sentByThem ? "" : "You: "}${r.last.text}` : t("No texts yet")}</span>}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="phone-inbox-empty">No one yet. After {first}&apos;s first date, the people they&apos;ve met show up here.</p>
+          <p className="phone-inbox-empty">{fillNodes(t("No one yet. After {first}'s first date, the people they've met show up here."), { first })}</p>
         )}
       </PhoneFrame>
       </div>
-      <Pager page={shown.page} pages={shown.pages} label="Relationship board pages" href={(n) => pageHref(`/characters/${c.id}/relationships`, {}, "page", n)} prev="Newer" next="Older" />
+      <Pager page={shown.page} pages={shown.pages} label={t("Relationship board pages")} href={(n) => pageHref(`/characters/${c.id}/relationships`, {}, "page", n)} prev="Newer" next="Older" />
       {rows.length > 0 && <StageLegend t={t} />}
       {met.length > 0 && (
         <section className="met-at-nights" aria-labelledby="met-title">
-          <h2 id="met-title">Met at a group night</h2>
+          <h2 id="met-title">{t("Met at a group night")}</h2>
           <p className="muted small">
-            People {first} shared a double date&apos;s table or a mixer with, without dating them.{" "}
-            {owns(id) ? "Your take on each rides into a first date with them; nobody else sees it." : "They'd know each other if they met again."}
+            {fillNodes(t("People {first} shared a double date's table or a mixer with, without dating them. {x}"), { first, x: owns(id) ? t("Your take on each rides into a first date with them; nobody else sees it.") : t("They'd know each other if they met again.") })}
           </p>
           <ul className="met-list">
             {met.map((m) => {
@@ -240,8 +239,7 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
                     <span>
                       <strong>{face.name}</strong>
                       <span className="muted small">
-                        {" "}
-                        · at {venuePhrase(m.venue)}, with {shortName(m.with_name)}
+                        {fillNodes(t("· at {venuePhrase}, with {shortName}"), { venuePhrase: venuePhrase(m.venue), shortName: shortName(m.with_name) })}
                       </span>
                     </span>
                   </Link>
@@ -253,7 +251,7 @@ export default async function RelationshipBoard({ params, searchParams }: Props)
         </section>
       )}
       <p className="small">
-        <Link href={`/characters/${c.id}`}>← Back to {first}&apos;s card</Link>
+        <Link href={`/characters/${c.id}`}>{fillNodes(t("← Back to {first}'s card"), { first })}</Link>
       </p>
     </article>
   );
