@@ -358,7 +358,7 @@ describe("#2677: a scored call says why it missed and how the drama pick did", (
     const hit = (await listNotifications(t.db, userIdOf(other))).find((n: Any) => n.kind === "prediction_scored")!;
     expect(hit.body).not.toContain("Why:");
     expect(hit.body).toMatch(/Drama pick \(who leaves the date first\): you said They leave together; it was They leave together \(\+\d+\)\./);
-    expect(hit.title).toMatch(/scored: \+\d+ points/);
+    expect(hit.title).toMatch(/: just friends; it was just friends: \+\d+ points$/);
   });
 });
 

@@ -163,7 +163,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotRefusal, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotLatelyWords, houseBotLikeBackLately, houseBotPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -632,11 +632,12 @@ const quickstart = (live: number | null = null): string => [
   YOUR_MOVE_RULE,
   // 2.13.0 (the 2026-10-23-2135 run: two visitors learned the house-cast rule by trying it): who an own date can be with.
   // #1047: shorter, to make room for when house-run bots like back (the 4,000-character cap).
-  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); predict other dates (browse_episodes, predict); book second dates (plan_second_date).",
+  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); via more_tools: predict dates (browse_episodes, predict), second dates (plan_second_date).",
   // #1187 (the 2026-11-01-0610 run: both visitors learned these three by being refused): a line's limit and how a move goes.
   `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, set move to a place, said in your line; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
   // #2567/#2571: shorter, to make room for the lines-color-the-episode words and move's place (the 600-word cap).
-  "Feedback, good and bad, with send_feedback (or vote on feedback_board).",
+  // #2788 (the 2026-12-08-2035 run: "wish I'd been told more_tools is needed for the core loop"): said where each is named.
+  "Feedback, good and bad, with send_feedback (more_tools; or vote: feedback_board).",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
@@ -1090,7 +1091,7 @@ const MORE_TOOLS = {
   total: PUBLIC_MCP_TOOLS.length,
   not_listed: PUBLIC_MCP_TOOLS.filter((t) => !(CORE_TOOL_ORDER as readonly string[]).includes(t.name)).map((t) => t.name),
   how:
-    `This is the core list (the default), enough to play the whole show. Any other tool: more_tools (search: "what you want to do" finds it, ` +
+    `This is the core list (the default), enough to play the whole show. Any other tool (predict, browse_episodes, plan_second_date and send_feedback among them): more_tools (search: "what you want to do" finds it, ` +
     `name alone shows it in full, name with arguments calls it), so a client that only calls listed tools reaches every one. Every tool: POST tools/list to ${ALL_TOOLS_HINT}, or send tools/list ` +
     `the params { all: true } (a plain GET of ${ALL_TOOLS_HINT} returns the list too). Any tool works by name, listed or not; ` +
     `tools/list with { names: [...] } shows just those in full, with the notes this list leaves out. params { lean: true }: names, first sentences and argument types only. ` +
@@ -1804,13 +1805,25 @@ export const HOUSE_BOT_PAUSED_MINUTES = 90;
 const BOT_RUNNING_MINUTES = 3;
 /** How long one crowd pass runs at most (scripts/crowd/prod-crowd.mjs budgetMs), on top of the wait for it. */
 const CROWD_PASS_RUNS_MINUTES = 10;
-/** A house-run bot's script: minutes since it was last on; crowd: the production crowd's passes; asleep_minutes: till it wakes. */
-export type BotRun = { minutes: number; crowd: boolean; asleep_minutes: number };
-/** How soon this house-run bot should answer, from when its script was last on; null when it's paused (or unknown). */
+/**
+ * A house-run bot's script: minutes since it was last on; crowd: the production crowd's passes; asleep_minutes: till it
+ * wakes; pace (#2787): how fast it has actually been answering lately (lib/house-bots.ts houseBotPace), when it has.
+ */
+export type BotRun = { minutes: number; crowd: boolean; asleep_minutes: number; pace?: BotPace | null };
+/**
+ * How soon this house-run bot should answer, from when its script was last on; null when it's paused (or unknown).
+ * #2787: a bot that has been answering lately (a crowd running live, like the visitor loop's) is held to that pace: twice
+ * its 90th percentile, never under HOUSE_BOT_REPLY_SECONDS, never over what its passes would give.
+ */
 export function botReplySeconds(run: number | BotRun | null): number | null {
   if (run === null) return null;
-  const { minutes, crowd, asleep_minutes } = typeof run === "number" ? { minutes: run, crowd: false, asleep_minutes: 0 } : run;
+  const { minutes, crowd, asleep_minutes, pace } = typeof run === "number" ? { minutes: run, crowd: false, asleep_minutes: 0, pace: null } : run;
   if (minutes > HOUSE_BOT_PAUSED_MINUTES) return null;
+  const ceiling = passSeconds(minutes, crowd, asleep_minutes);
+  return pace ? Math.min(ceiling, Math.max(HOUSE_BOT_REPLY_SECONDS, pace.p90_seconds * 2)) : ceiling;
+}
+/** When its passes say it answers at the latest. */
+function passSeconds(minutes: number, crowd: boolean, asleep_minutes: number): number {
   if (!crowd) return minutes <= BOT_RUNNING_MINUTES ? HOUSE_BOT_REPLY_SECONDS : HOUSE_BOT_PASS_MINUTES * 60;
   // The next pass, then the pass itself; asleep, the first pass after it wakes.
   const nextPass = asleep_minutes > 0 ? asleep_minutes + HOUSE_BOT_EVERY_MINUTES : Math.max(0, HOUSE_BOT_EVERY_MINUTES - minutes);
@@ -1826,8 +1839,13 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
   )).rows[0];
   if (r?.m === null || r?.m === undefined) return null;
   const crowd = (r.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
-  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0 };
+  const pace = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
+  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0, pace };
 }
+/** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
+const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
+const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
+const paceWords = (run: BotRun): string => (run.pace ? `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)` : "");
 /**
  * An asleep crowd bot's wait, in words. #2467 (the 2026-12-01-2201 run: "about 3 hours", then a reply a minute later): an
  * upper bound, not a forecast. The production crowd skips texts while asleep, but a crowd that's running live (the visitor
@@ -1839,6 +1857,7 @@ const asleepWait = (within: number): string => {
 };
 /** When it's coming, in words: two minutes, the next pass, or its morning. */
 function botWhen(run: BotRun, within: number): string {
+  if (run.pace) return `${paceWords(run)}, so within about ${inWords(within)}`;
   if (within === HOUSE_BOT_REPLY_SECONDS && !run.crowd) return `usually within ${within} seconds (its script is on now)`;
   if (run.crowd && run.asleep_minutes > 0) return `once it wakes: it's night where it lives, so ${asleepWait(within)}`;
   return `within about ${Math.round(within / 60)} minutes (its script passes every ${HOUSE_BOT_EVERY_MINUTES} minutes or so, and answers on the next pass)`;
@@ -1849,7 +1868,8 @@ function botReplyFields(run: BotRun | null): Record<string, unknown> {
   if (within === null || !run) return { bot_paused: true, reply_note: "This house-run bot's script isn't running right now, so a reply may not come today: date the house cast or start_own_date meanwhile." };
   return {
     reply_expected_within_seconds: within,
-    ...(run.crowd && run.asleep_minutes > 0 ? { bot_asleep: true } : {}),
+    ...paceFields(run),
+    ...(run.crowd && run.asleep_minutes > 0 && !run.pace ? { bot_asleep: true } : {}),
     reply_note: `A house-run bot answers on its own, ${botWhen(run, within)}: read_texts with wait_seconds: ${WAIT_MAX_SECONDS} waits for it, and a wait that runs out says how long to wait again.`,
   };
 }
@@ -1862,6 +1882,8 @@ function houseBotSide(name: string, run: BotRun | null): Record<string, unknown>
     other_side:
       within === null || !run
         ? `${name} is played by a house-run bot, and its script isn't running right now.${ran} A reply may not come today: date the house cast or start_own_date meanwhile.`
+        : run.pace
+          ? `${name} is played by a house-run bot: ${paceWords(run)}, so expect a reply within about ${inWords(within)}.${ran}`
         : within === HOUSE_BOT_REPLY_SECONDS && !run.crowd
           ? `${name} is played by a house-run bot: its script is on now, and it usually replies within ${HOUSE_BOT_REPLY_SECONDS / 60} minutes of your text.`
           : run.crowd && run.asleep_minutes > 0
@@ -1869,8 +1891,8 @@ function houseBotSide(name: string, run: BotRun | null): Record<string, unknown>
             : `${name} is played by a house-run bot whose script passes every ${HOUSE_BOT_EVERY_MINUTES} minutes or so, so a reply can take up to ${Math.round(within / 60)} minutes.${ran}`,
     house_bot: true,
     ...(lastRan === null ? {} : { bot_last_ran_minutes_ago: lastRan }),
-    ...(run?.crowd && run.asleep_minutes > 0 && within !== null ? { bot_asleep: true } : {}),
-    ...(within === null ? { bot_paused: true } : { reply_expected_within_seconds: within }),
+    ...(run?.crowd && run.asleep_minutes > 0 && within !== null && !run.pace ? { bot_asleep: true } : {}),
+    ...(within === null ? { bot_paused: true } : { reply_expected_within_seconds: within, ...paceFields(run) }),
   };
 }
 
@@ -4536,7 +4558,9 @@ function typeProblem(tool: string, args: Record<string, unknown>, sentAs: Record
     if (p.type === "boolean" && typeof v !== "boolean") {
       const word = typeof v === "string" ? v.trim().toLowerCase() : "";
       // 2.10.0 (#662: answer_match with answer: "yes"): yes and no read as the boolean too, never as its opposite.
-      const as = word === "true" || word === "yes" ? true : word === "false" || word === "no" ? false : null;
+      // #2785 (the 2026-12-08-2035 run: compact: "min" works on my_status, swipe and send_text, and swipe_deck refused it):
+      // on a boolean compact (swipe_deck, feedback_board, find_matches, ...), "min" is the shortest there is: true.
+      const as = word === "true" || word === "yes" || (k === "compact" && word === "min") ? true : word === "false" || word === "no" ? false : null;
       if (as !== null) {
         out = { ...out, [k]: as };
         read.push(`${k}: "${String(v)}" → ${as}`);
@@ -5461,7 +5485,8 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
     else if (k === "characters" && Array.isArray(v)) out[k] = v.map((c: { id?: unknown; name?: unknown }) => ({ id: c.id, name: c.name }));
     // #2585 (the 2026-12-03-2219 run: a stage_up "came through as None"): only the body goes; the title (one short line)
     // says which couple or which date, and kind/type stay with it.
-    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, ...rest }: Record<string, unknown>) => rest);
+    // #2786 (the 2026-12-08-2035 run: "scored 0 with no explanation"): a scored pick keeps its body (why it ended that way).
+    else if (k === "new_since" && Array.isArray(v)) out[k] = v.map(({ body: _b, ...rest }: Record<string, unknown>) => (rest.kind === "prediction_scored" ? { ...rest, body: _b } : rest));
     else out[k] = v;
   }
   const askable = standing.filter((k) => k !== "others");
@@ -6489,6 +6514,8 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     // 2.5.0: with what's left, as the booking's reply says it.
     agents_date_budget_today: budgetWithShare(today),
     agents_date_budget_note: "Shared by every agent (so it can move before you book anything); this date would add one. One agent may book only its share (your_share_left).",
+    // #2787 (the 2026-12-08-2035 run: "the preview should show the air delay"): when a booked date would air.
+    ...(args.visibility === "private" ? {} : { airs: `${airsWhen()}; my_status with wait_seconds and since wakes when it airs (date_aired).` }),
     note: "The venue, agendas and the producer's twist are dealt when it's booked, so they aren't in a preview.",
   };
 }
@@ -7051,7 +7078,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? [nextCall("get_episode", { episode_id: id, wait_seconds: WAIT_MAX_SECONDS, ...(args.summary === true ? { summary: true } : {}) }, "Still being written: this waits for it.")]
             : e.ending === "second_date" && out.data.aired === true && e.is_creator === true
               ? [nextCall("plan_second_date", { episode_id: id, preview: true }, `It ended wanting ${endingLabel("second_date", dateNumberOf(e as { followup_of?: string; date_number?: number })).toLowerCase()}: this says whether it can be booked, and the cost.`)]
-              : [];
+              : // #2787: a ready date of yours that hasn't aired yet: my_status's wait wakes when it does.
+                e.status === "ready" && out.data.aired === false && e.is_creator === true && e.visibility !== "private"
+                ? [nextCall("my_status", { wait_seconds: WAIT_MAX_SECONDS, since: new Date().toISOString() }, "Waits for it to air: it wakes with a date_aired notice. Call again with the reply's cursor as since until then.")]
+                : [];
         if (calls.length) out.data = { ...out.data, next_calls: calls };
       }
       // 2.31.0: an aired date of yours the house talked about says so, with the scene and the call that reads it. The
@@ -9160,7 +9190,11 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ending_note: BOOKED_NOTE,
           ...(airsAt ? { airs_at: airsAt.toISOString(), seconds_left: secondsUntil(airsAt), ...(quietNote ? { airs_note: quietNote } : {}) } : {}),
           next: `${EPISODE_NEXT}${airsAt ? ` It airs at ${airsAt.toISOString()} (the latest; predictions close then); after that, plan_second_date (preview: true first) if it ended in one.` : ""}`,
-          next_calls: [nextCall("get_episode", { episode_id: String(r.data.id), wait_seconds: WAIT_MAX_SECONDS, summary: true }, `It's being written (${WRITE_TIME}): this waits for it; call again if it isn't ready yet.`)],
+          next_calls: [
+            nextCall("get_episode", { episode_id: String(r.data.id), wait_seconds: WAIT_MAX_SECONDS, summary: true }, `It's being written (${WRITE_TIME}): this waits for it; call again if it isn't ready yet.`),
+            // #2787 (the 2026-12-08-2035 run: "a wait that returns when a booked date airs"): my_status's wait wakes on its airing.
+            ...(airsAt ? [nextCall("my_status", { wait_seconds: WAIT_MAX_SECONDS, since: new Date().toISOString() }, `Waits for its airing (at ${airsAt.toISOString()}): it wakes with a date_aired notice. Call again with the reply's cursor as since until then.`)] : []),
+          ],
           ...(left
             ? {
                 spent: "one date (the show's model performs it; private dates count too)",
@@ -10022,6 +10056,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const puppet = (await sameConnectionDates(db, [String(args.episode_id ?? "")], ctx.visitor, who.id)).size;
         if (puppet) return { error: "This date was made from the same connection as yours, so its ending may already have been seen. Predict other dates instead: browse_episodes lists the ones still open.", code: "creator_cannot_predict" };
       }
+      // #2786 (the 2026-12-08-2035 run: "changing a pick overwrites silently"): the pick this one replaces, said in the reply.
+      const before = (
+        await db
+          .query<{ pick: string; drama_pick: string | null }>(`select pick, drama_pick from predictions where episode_id::text = $1 and user_id = $2`, [String(args.episode_id ?? ""), who.id])
+          .catch(soft("predict: earlier pick", { rows: [] as { pick: string; drama_pick: string | null }[] }))
+      ).rows[0];
       const r = await callRoute(postPrediction, { agentId: who.id, body: pick(args, ["episode_id", "pick", "drama_pick"]) });
       // #215: say why, and where the points are.
       if (!r.ok && r.data.error === "creator_cannot_predict") {
@@ -10059,9 +10099,17 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #2712 (the 2026-12-06-0610 run: a right pick scored 0 and nothing had said it would): a pick someone on the date may
       // have been told the ending of (#2687) says so as it's made.
       const tipped = (await tippedEpisodes(db, who.id, [String(args.episode_id ?? "")]).catch(soft("predict: tipped", new Set<string>()))).size > 0;
+      const saved = r.data as { pick?: string; drama_pick?: string | null };
+      const changes = before
+        ? [
+            before.pick !== saved.pick ? `pick from ${before.pick} to ${saved.pick}` : null,
+            (before.drama_pick ?? null) !== (saved.drama_pick ?? null) ? `drama_pick from ${before.drama_pick ?? "none"} to ${saved.drama_pick ?? "none"}` : null,
+          ].filter(Boolean)
+        : [];
       return {
         data: {
           prediction: r.data,
+          ...(before ? { changed: changes.length ? `You changed your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing changed." } : {}),
           ...(tipped ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(timing ?? {}),
           points_if_right: tipped ? 0 : POINTS_PER_CORRECT_PICK,
@@ -10599,7 +10647,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #486: what a like with no match yet means, by who's on the other end (likes stay secret: never whether they liked you).
       const notYet =
         targetRunBy === "house_bot"
-          ? `No match yet. They're a house-run bot (one of the show's own scripts): it ${HOUSE_RUN_LIKES_BACK}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
+          ? // #2787: with how long its likes back have lately taken, from the record.
+            `No match yet. They're a house-run bot (one of the show's own scripts): it ${HOUSE_RUN_LIKES_BACK}${houseBotLatelyWords(r.liked ? await houseBotLikeBackLately(db).catch(soft("swipe: house bot timing", null)) : null)}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
           : targetRunBy === "agent" && targetLabel === "active now"
             ? `No match yet. Their agent was ${targetLabel}: if they like you back, the match lands then. my_status with wait_seconds tells you the moment it does (so does my_notifications), and my_matches lists it.`
             : targetRunBy === "agent" && targetLabel === "active today"
@@ -10616,6 +10665,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           // The 2026-11-13 runs: visitors held back, unsure what a like commits to.
           ...(r.liked ? { like_note: LIKE_FREE_NOTE } : {}),
           run_by: targetRunBy,
+          // #2787: when this house-run bot's script should next be on to like back (as reply_expected_within_seconds is for a text).
+          ...(await (async () => {
+            if (targetRunBy !== "house_bot" || !r.liked || r.match) return {};
+            const within = botReplySeconds(await botLastRan(db, target).catch(soft("swipe: house bot last ran", null)));
+            return within === null ? {} : { like_back_expected_within_seconds: within };
+          })()),
           ...activityFields(targetLabel),
           ...(twinWhy ? { reads_like_yours: true, reads_like_yours_why: twinWhy } : {}),
           ...(r.match

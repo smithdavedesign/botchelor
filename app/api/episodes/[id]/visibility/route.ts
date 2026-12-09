@@ -9,6 +9,8 @@ import { updateCharacterMemory } from "@/lib/memory";
 import { afterAired } from "@/lib/story-state";
 import { refreshEpisodePair } from "@/lib/relationships";
 import { warnWhenSparksOut } from "@/lib/partners";
+import { notifyRescored } from "@/lib/air";
+import { soft } from "@/lib/soft";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -36,6 +38,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     }
   }
 
+  // #2786: whether it was public and aired before, so a change that scores its picks again tells the predictors.
+  const was = (await db.query<{ pub: boolean; aired: boolean }>(`select visibility = 'public' as pub, revealed_at is not null as aired from episodes where id = $1`, [id])).rows[0];
   // A private date whose characters were told about its host's "only you" people or ties (lib/social/people-lines.ts:
   // the worker sets setup.people_only_you, only while the date is private) may have said them: it stays private, so what
   // its owner kept off the page never airs. In the update itself, so a mark saved a moment ago still counts.
@@ -71,5 +75,6 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   await afterAired(db, id).catch(() => null);
   // 2.9.0: a date that made its couple Sparks and went private never airs, so its exclusive_soon goes out now (once).
   if (pair && visibility === "private") await warnWhenSparksOut(db, pair.a, pair.b).catch(() => 0);
+  if (was?.aired && was.pub !== (visibility === "public")) await notifyRescored(db, id).catch(soft("visibility: rescored picks", 0));
   return json({ id, visibility }, 200, sess);
 });

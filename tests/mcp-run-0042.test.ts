@@ -627,7 +627,11 @@ describe("next_calls: the calls that fit next, ids filled in", () => {
     const status = (await call("my_status", {}, A.ctx)).structuredContent;
     expect(unwrapCall(status.next_calls[0])).toMatchObject({ tool: expect.any(String), args: expect.any(Object), why: expect.any(String) });
     const booked = await houseDate(A.ctx, A.id, "friends");
-    expect(booked.next_calls.map(unwrapCall)).toEqual([{ tool: "get_episode", args: { episode_id: booked.episode.id, wait_seconds: 30, summary: true }, why: expect.any(String) }]);
+    // #2787: then the my_status wait that wakes on its airing.
+    expect(booked.next_calls.map(unwrapCall)).toEqual([
+      { tool: "get_episode", args: { episode_id: booked.episode.id, wait_seconds: 30, summary: true }, why: expect.any(String) },
+      { tool: "my_status", args: { wait_seconds: 30, since: expect.any(String) }, why: expect.stringMatching(/date_aired/) },
+    ]);
     const B = await agentWith("Bo Quill");
     await call("swipe", { character_id: B.id, target_id: A.id, like: true }, B.ctx);
     const matched = (await call("swipe", { character_id: A.id, target_id: B.id, like: true }, A.ctx)).structuredContent;
