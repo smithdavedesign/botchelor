@@ -225,7 +225,8 @@ describe("#632: own dates carry the conversation so far, and a bare line works",
     const id = (await call("start_own_date", { character_id: A.id, partner_id: B.id }, A.ctx)).structuredContent.step.episode_id;
     await call("submit_own_date_step", { episode_id: id, output: "Do you always arrive early?" }, A.ctx);
     const theirs = (await call("get_own_date_step", { episode_id: id }, B.ctx)).structuredContent;
-    expect(theirs.transcript).toEqual([{ who: "Thaddeus Quill", said: "Do you always arrive early?" }]);
+    // #2827: with who played it, on a two-agent date.
+    expect(theirs.transcript).toEqual([{ who: "Thaddeus Quill", said: "Do you always arrive early?", played_by: "agent" }]);
     expect(unwrapCall(theirs.next_calls[0])).toMatchObject({ tool: "submit_own_date_step", args: { episode_id: id, wait_seconds: 30 } });
   });
 

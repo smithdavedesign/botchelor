@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { english, type T } from "@/lib/i18n/translate";
 import type { PlainError } from "@/lib/connections-shared";
 import ProviderMark from "./ProviderMark";
 
@@ -28,6 +29,7 @@ export default function ConnectionCard({
   glyph = null,
   level = 2,
   children,
+  t = english,
 }: {
   id: string;
   /** What the tile shows while there's no provider: the job's glyph (lib/connections-shared JOB_GLYPH). */
@@ -46,6 +48,8 @@ export default function ConnectionCard({
   /** M3: this month's spend against the cap ("$8.10 of $10 this month"), drawn as a bar; amber past 80%, full at the cap. */
   meter?: { spent: number; cap: number; level: "ok" | "warn" | "over"; label: string } | null;
   children?: ReactNode;
+  /** The page's translator (lib/i18n): English unless the page passes its own. */
+  t?: T;
 }) {
   return (
     <section className={`card connection-card tone-${tone}`} id={id} aria-labelledby={`${id}-title`}>
@@ -63,7 +67,7 @@ export default function ConnectionCard({
         <div
           className={`usage-meter level-${meter.level}`}
           role="meter"
-          aria-label="This month's spend against the cap"
+          aria-label={t("This month's spend against the cap")}
           aria-valuemin={0}
           aria-valuemax={meter.cap}
           aria-valuenow={Math.min(meter.spent, meter.cap)}

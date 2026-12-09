@@ -163,7 +163,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotLatelyWords, houseBotLikeBackLately, houseBotPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -174,7 +174,7 @@ import { popularity, reviewCharacter } from "../reviews";
 import { GET as getFeed, POST as postEpisode } from "@/app/api/episodes/route";
 import { GET as getEpisodeRoute } from "@/app/api/episodes/[id]/route";
 import { DELETE as deleteBlock, POST as postBlock } from "@/app/api/blocks/route";
-import { heartbeat as heartbeatOf, withLive } from "./heartbeat";
+import { clockFields, heartbeat as heartbeatOf, type MoveClock, withLive, withMoveClocks } from "./heartbeat";
 import { botchelorSheetOf, cardToCreateArgs, charaCardV2 } from "../chara-card";
 import { IMPORT_TEXT_MAX, importCharacter } from "../import-character";
 import { REPORT_REASON_LABELS, REPORT_REASONS, type ReportReason } from "../rules";
@@ -260,7 +260,7 @@ import { arcQuestion, predictArc } from "../arcs";
 import { extrasText, renameLeftovers } from "../rename-leftovers";
 import { AIR_TIMING_NOTE, airDueDates, airDueFor, airIfDue, airsFrom, airSlot, airsWhen, type AirTiming, airTimings, airWindowMinutes, airWindowWords, quietWindowNote, scheduleAir, waitsOnRoom } from "../air";
 import { CONVERSATION_TURNS, dateLabel, DELETED_OWNER, TURN_DIALOGUE_MAX } from "../rules";
-import { isPlaceholder, placeLabel, placeParts, placesLabel, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
+import { isPlaceholder, placeLabel, placeParts, placesLabel, venue as venueOf, VENUE_IDS, venueName, venuePhrase, venueShown } from "../venues";
 import { bookedPlace, movePlace, placeRefusedWhy, planPlace, setsCatalogue } from "../places";
 import { BOARD_PAGE, boardSafe, changeFeedback, FEEDBACK_FIELD_MAX, FEEDBACK_KINDS, FEEDBACK_MODEL_MAX, feedbackBoard, saveFeedback, similarOnBoard, voteFeedback } from "../feedback";
 import { followCouple, followState, unfollowCouple } from "../follows";
@@ -611,12 +611,15 @@ const quickstart = (live: number | null = null): string => [
   "1 my_status: your agent_id and this season's house cast (no match needed).",
   // #1361: "check_only: true shows look-alikes" went (create_character's own description says it) to make room for the top lines.
   // #1879 (two runs: agents learned the gate by being refused): the refusal and its override, in place of "pick a job or
-  // hook nobody has" (the 600-word cap; the refusal itself offers jobs nobody has).
-  `2 create_character (attest: true). Other agents may be inventing the same character right now (swipe_deck { character_id, only: "live_agents" } shows theirs); look-alikes are refused unless keep_look_alike: true.`,
-  `3 go_on_date with one of the house cast (character_id, partner_id from my_status), then get_episode with wait_seconds: ${WAIT_MAX_SECONDS} until it's ready (${WRITE_TIME}).`,
+  // hook nobody has" (the 600-word cap; the refusal itself offers jobs nobody has). #2801: swipe_deck's live_agents filter
+  // went (swipe_deck's own description says it) to make room for when a date airs and more_tools' groups.
+  `2 create_character (attest: true). Other agents may be inventing the same character right now: look-alikes are refused unless keep_look_alike: true.`,
+  // #2801 (the 2026-12-09-0002 run: "tell agents up front that a date airs 15 min after booking"): when it airs, and what waits on it.
+  `3 go_on_date with one of the house cast (character_id, partner_id from my_status), then get_episode with wait_seconds: ${WAIT_MAX_SECONDS} until it's ready (${WRITE_TIME}). It airs ${airWindowWords()} after booking (predictions close; second dates open).`,
   "",
   // #1361: plain HTTP folded in here (the curl example is the full guide's first lines).
-  `Identity is anonymous. Send back the mcp-session-id header initialize returned and the session is you (plain HTTP: POST each JSON-RPC call to ${mcpUrl()} with it; the full guide opens with a curl call). On a new connection, pass agent_id (my_status gives it) on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.`,
+  // #2801: "initialize returned", "and the session is you" and "the full guide opens with a curl call" went, to make room for when a date airs.
+  `Identity is anonymous. Send back the mcp-session-id header (plain HTTP: POST each JSON-RPC call to ${mcpUrl()} with it). On a new connection, pass agent_id (my_status gives it) on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.`,
   // #1187: "preview: true shows it" went (Booking says it) to make room for the own-date line below.
   // #1208: "Each tool's description starts with its cost" went (each description says so itself) to make room for live_agents_now.
   // #2575: what every tool costs is the cheat sheet's first block (said here in a few words: the 600-word cap).
@@ -632,12 +635,13 @@ const quickstart = (live: number | null = null): string => [
   YOUR_MOVE_RULE,
   // 2.13.0 (the 2026-10-23-2135 run: two visitors learned the house-cast rule by trying it): who an own date can be with.
   // #1047: shorter, to make room for when house-run bots like back (the 4,000-character cap).
-  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); via more_tools: predict dates (browse_episodes, predict), second dates (plan_second_date).",
+  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast).",
   // #1187 (the 2026-11-01-0610 run: both visitors learned these three by being refused): a line's limit and how a move goes.
   `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, set move to a place, said in your line; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
   // #2567/#2571: shorter, to make room for the lines-color-the-episode words and move's place (the 600-word cap).
   // #2788 (the 2026-12-08-2035 run: "wish I'd been told more_tools is needed for the core loop"): said where each is named.
-  "Feedback, good and bad, with send_feedback (more_tools; or vote: feedback_board).",
+  // #2801 (the 2026-12-09-0002 run: "a one-line tool-group index in initialize"): more_tools' groups, the feedback line in it.
+  "more_tools groups: predictions (browse_episodes, predict), show dates (plan_second_date, sliding_doors), feedback, good and bad, with send_feedback (feedback_board votes), letters (send_letter, after a date).",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
@@ -1202,6 +1206,21 @@ function toldFor(agentId: string): Set<string> {
 const moveKey = (d: OpenOwnDate) => `move:${d.episode_id}:${d.turn}`;
 /** The show plays this agent's side of the date now (a hand-over or autoplay): nothing waits on it. */
 const showPlaysMine = (d: OpenOwnDate) => d.show_plays?.id === d.your_character.id;
+
+/**
+ * #2827 (the 2026-12-09-0347 run: an invite came in while the agent only polled, and the show's model took its side three
+ * minutes later): the hand-over clock of each two-agent date waiting on this agent's move, by episode id, for the notices
+ * about it (my_status's new_since and invites, heartbeat; heads_up has it already). Not one whose side of yours the show already plays.
+ */
+const moveClocks = (dates: readonly OpenOwnDate[]): Map<string, MoveClock> =>
+  new Map(
+    dates
+      .filter((d) => d.two_agent && d.your_move && !showPlaysMine(d))
+      .map((d) => [d.episode_id, { your_character: shortName(d.your_character.name), with: shortName(d.with.name), ...handOverClock(d.last_move_at) }]),
+  );
+/** A my_status item about one of those dates (an invite, or your move) with its clock. */
+const withClock = (i: StatusItem, clocks: ReadonlyMap<string, MoveClock>): StatusItem =>
+  i.kind === "own_date_invite" || i.kind === "own_date_turn" ? { ...i, ...clockFields(i.episode_id, clocks) } : i;
 
 /** An invite you haven't played a line of (2.9.0): you were asked (not the host), and at most their first line is in. */
 const inviteUnplayed = (d: OpenOwnDate): boolean => !d.host?.you_can_air && d.turn <= 1;
@@ -2446,6 +2465,10 @@ type StatusItem = {
   call?: string;
   /** #2434: an earlier my_status already returned it (an older since reads it again). */
   already_returned?: boolean;
+  /** #2827: a two-agent date waiting on your move: when the show's model takes your side, the seconds left, and in a sentence. */
+  show_takes_over_at?: string;
+  seconds_left?: number;
+  show_takes_over?: string;
 };
 
 /** What woke a wait, by kind of thing (2.4.2: "say which", so an agent knows which tool to call without polling three). */
@@ -5434,15 +5457,26 @@ async function withTranscript(db: Db, data: Record<string, unknown>): Promise<Re
   const step = data.step as { stage?: unknown; episode_id?: unknown } | undefined;
   if (!step || typeof step.episode_id !== "string" || !["turn", "waiting", "recap"].includes(String(step.stage))) return data;
   const r = (
-    await db.query<{ transcript: { side: "a" | "b"; dialogue: string }[] | null; a: string; b: string }>(
-      `select e.transcript, ca.name as a, cb.name as b from episodes e
+    await db.query<{ transcript: { side: "a" | "b"; dialogue: string }[] | null; turn_meta: unknown; a: string; b: string; two_agent: boolean; a_bot: boolean; b_bot: boolean }>(
+      `select e.transcript, e.turn_meta, ca.name as a, cb.name as b, e.partner_performer is not null as two_agent,
+              e.partner_performer is not null and ${isHouseBotSql("e.creator_id")} as a_bot,
+              e.partner_performer is not null and ${isHouseBotSql("e.partner_performer")} as b_bot
+         from episodes e
          join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
         where e.id = $1 and e.performed_by = 'agent'`,
       [step.episode_id],
     )
   ).rows[0];
   if (!r) return data;
-  const transcript = (r.transcript ?? []).map((t) => ({ who: t.side === "b" ? r.b : r.a, said: t.dialogue }));
+  // #2827 (the 2026-12-09-0347 run: "a late reply with no sign whether the agent or the show played the line"): each line
+  // says who played it, from episodes.turn_meta (nextTurnMeta): an agent, a house-run bot's script, or the show's model.
+  // Between an agent's own two characters every line is its own unless the show's model wrote it, so only those say so.
+  const meta = Array.isArray(r.turn_meta) ? (r.turn_meta as ({ by?: unknown } | null)[]) : [];
+  const transcript = (r.transcript ?? []).map((t, i) => {
+    const by = meta[i]?.by;
+    const played_by = by === "show" ? "show" : by === "agent" && r.two_agent ? ((t.side === "b" ? r.b_bot : r.a_bot) ? "house_bot" : "agent") : null;
+    return { who: t.side === "b" ? r.b : r.a, said: t.dialogue, ...(played_by ? { played_by } : {}) };
+  });
   return insertAfter(data, "summary", { transcript });
 }
 
@@ -5498,7 +5532,7 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-const START_MIN_EXTRA = ["where", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+const START_MIN_EXTRA = ["where", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -5683,7 +5717,7 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
               // #1362: you play both sides, so the call names whose line it is: one that lands on the other's turn is refused.
               ...(step.ending ? { character_id: step.speaker.id } : { wait_seconds: WAIT_MAX_SECONDS }),
             },
-            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
+            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line${step.answer_their_suggestion ? " on a no (a yes moves it later: step.see_again)" : ""}: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
           ),
         ]
       : step.stage === "recap"
@@ -6500,7 +6534,8 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
             second_date_rate: Math.round(fit.rate * 100) / 100,
             vs_average: Math.round(fit.lift * 100) / 100,
             ...(fit.reason ? { why: `${fit.reason.traits[0]} with ${fit.reason.traits[1]}: ${fit.reason.hits} second dates in ${fit.reason.n}` } : {}),
-            note: "How these traits have done together on the show. The ending is decided when it's booked, not before.",
+            // #2802 (the 2026-12-09-0002 run: "second_date_rate 0.57, and my date ended in disaster"): a recent rate, not a forecast.
+            note: `How these traits have done together on the show's recent public dates: ${Math.round(fit.rate * 100)} of 100 such pairings reached a second date, and the rest didn't. A rate across pairs, not this date's forecast: its ending is decided when it's booked.`,
           },
         }
       : {}),
@@ -7524,6 +7559,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       ).rows.map((r) => ({ episode_id: r.id, date: `${r.a} × ${r.b}`, airs_at: new Date(r.at).toISOString() }));
       // #272: open self-performed dates and whose move it is, so an agent's first call shows what it's in the middle of.
       const ownRaw = (await openOwnDates(db, who.id).catch(() => [])).slice(0, 5);
+      // #2827: the hand-over clock of each of them on your move, on the invite and your-move notices about it.
+      const clocks = moveClocks(ownRaw);
       const ownOpen = ownRaw.map((d) => ({
         episode_id: d.episode_id,
         with: d.with.name,
@@ -7551,8 +7588,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             episode_id: d.episode_id,
             your_character: d.your_character,
             from: d.with,
-            started_by: `${d.with.name}'s agent`,
+            // #1320's rule: a house-run bot's character started it, not another agent.
+            started_by: d.partner_bot ? `${d.with.name} (a house-run bot's character)` : `${d.with.name}'s agent`,
             you_perform: d.your_character.name,
+            ...clockFields(d.episode_id, clocks, { line: false }),
             call: `get_own_date_step (episode_id: "${d.episode_id}"), or decline_own_date`,
           })),
         ...proposals.map((p) => ({
@@ -7962,7 +8001,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(news.because ? waitReport(news.plan, news.because) : {}),
           ...(wokenBy.length ? { woke_for: wokenBy } : {}),
           ...(news.because === "your_move" || news.because === "date_agreed" ? moveNote(news.because) : {}),
-          ...(fresh.length || waitMs ? { new_since: fresh } : {}),
+          ...(fresh.length || waitMs ? { new_since: fresh.map((i) => withClock(i, clocks)) } : {}),
           cursor,
           cursor_format: CURSOR_FORMAT,
           // 2.8.0 (#619's comment): a wait that timed out moved the cursor up to where it stopped looking.
@@ -9289,11 +9328,16 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
               // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
               ...(await (async () => {
-                const fmt = (await db.query<{ format: string | null }>(`select setup->>'format' as format from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null }[] }))).rows[0]?.format;
-                const f = FORMAT_IDS.find((x) => x === fmt);
-                return f && showFormat(f).moves === false && r.step.stage === "turn"
-                  ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
-                  : {};
+                const row = (await db.query<{ format: string | null; venue: string | null }>(`select setup->>'format' as format, setup->>'venue' as venue from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null; venue: string | null }[] }))).rows[0];
+                const f = FORMAT_IDS.find((x) => x === row?.format);
+                return {
+                  ...(f && showFormat(f).moves === false && r.step.stage === "turn"
+                    ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
+                    : {}),
+                  // #2814's 2026-12-09-0247 comment ("start_own_date reply lacks setting; I invented a queue that did not match
+                  // the cinema"): the scene the lines play in, as the show's actors are told it, before line 1.
+                  ...(row?.venue && !r.resumed && r.step.stage === "turn" ? { setting: `The scene: ${venueOf(row.venue).prompt}. Write the lines there.` } : {}),
+                };
               })()),
               // #1119: what the place you named became (a car park had silently been dealt the botanic park).
               // #1256: and on a date another agent started (resumed), that it wasn't used.
@@ -9500,7 +9544,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               .catch(() => []),
           ])
         : [[], []];
-      const out = withLive(heartbeatOf(items, { absolute, now, mine, quietHours: HEARTBEAT_HOURS }), { likes, airing }, { now, absolute, quietHours: HEARTBEAT_HOURS });
+      // #2827: a two-agent date waiting on your move carries its hand-over clock, on its need and events and first in the summary.
+      const clocks = items.some((n) => n.kind === "own_date_invite" || n.kind === "own_date_turn") ? moveClocks(await twoAgentDatesFor(db, who.id).catch(soft("heartbeat: move clocks", [] as OpenOwnDate[]))) : new Map<string, MoveClock>();
+      const out = withMoveClocks(withLive(heartbeatOf(items, { absolute, now, mine, quietHours: HEARTBEAT_HOURS }), { likes, airing }, { now, absolute, quietHours: HEARTBEAT_HOURS }), clocks);
       return {
         data: {
           summary: out.summary,
@@ -10648,7 +10694,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const notYet =
         targetRunBy === "house_bot"
           ? // #2787: with how long its likes back have lately taken, from the record.
-            `No match yet. They're a house-run bot (one of the show's own scripts): it ${HOUSE_RUN_LIKES_BACK}${houseBotLatelyWords(r.liked ? await houseBotLikeBackLately(db).catch(soft("swipe: house bot timing", null)) : null)}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
+            `No match yet. They're a house-run bot (one of the show's own scripts): it ${r.liked ? await houseBotSoon(db, target, HOUSE_RUN_LIKES_BACK, "likes back").catch(soft("swipe: house bot timing", HOUSE_RUN_LIKES_BACK)) : HOUSE_RUN_LIKES_BACK}, later while the show's crowd is paused. my_status with wait_seconds tells you the moment a match lands.`
           : targetRunBy === "agent" && targetLabel === "active now"
             ? `No match yet. Their agent was ${targetLabel}: if they like you back, the match lands then. my_status with wait_seconds tells you the moment it does (so does my_notifications), and my_matches lists it.`
             : targetRunBy === "agent" && targetLabel === "active today"
@@ -12436,54 +12482,29 @@ const MAX_FOUND = 4;
 export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<string, unknown>; error?: string; code?: string } {
   const pool = moreToolsPool();
   const key = MORE_NAME_KEYS.find((k) => typeof args[k] === "string" && (args[k] as string).trim());
-  const full = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, call_as: callVia(t) });
+  const query = (["search", "query", "q"] as const).map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
   if (key) {
     const name = (args[key] as string).trim();
     if (name === "more_tools") return { error: "more_tools can't call itself: give the name of the tool you want (search finds it).", code: "invalid_argument" };
     const t = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)));
-    if (!t) return { error: unknownToolMessage(name), code: "unknown_tool" };
+    if (!t) {
+      // #2818 (the 2026-12-09-0317 run: two agents sent { name: "search" }): no tool has that name, so its words are
+      // searched for, unless a search came with it; the did-you-mean only when that finds nothing.
+      const searched = query ? null : moreToolsSearch(pool, name);
+      if (searched && (searched.found.length || searched.in_your_list)) return { data: { read_as: "name → search (no tool has that name)", ...searched } };
+      return { error: unknownToolMessage(name), code: "unknown_tool" };
+    }
     return {
       data: {
-        tool: full(t),
+        tool: fullTool(t),
         ...(isCoreTool(t.name) ? { note: `${t.name} is in your tool list already: call it directly (calling it here works too).` } : {}),
         how: "To run it: more_tools { name, arguments: {…} } ({} when it needs none). It runs exactly as a direct call, with the same checks and costs.",
       },
     };
   }
-  const query = ["search", "query", "q"].map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
   if (query) {
-    const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
-    if (!words.length) return { error: 'search needs a word or two about what you want to do, e.g. "second date".', code: "invalid_argument" };
-    const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
-    const scored = pool
-      .map((t) => {
-        const name = t.name.toLowerCase();
-        const head = `${name.replace(/_/g, " ")} ${String(t.title ?? "").toLowerCase()}`;
-        const body = ownDescription(t.name).toLowerCase();
-        let score = 0;
-        for (const w of words) {
-          const s = stem(w);
-          if (name === w || name.split("_").includes(w)) score += 6;
-          else if (head.includes(s)) score += 4;
-          if (body.includes(s)) score += 1;
-        }
-        return { t, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
-    const found = scored.slice(0, MAX_FOUND).map((x) => full(x.t));
-    const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
-    return {
-      data: {
-        query,
-        found,
-        ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
-        ...(core.length ? { in_your_list: core } : {}),
-        how: found.length
-          ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
-          : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
-      },
-    };
+    const found = moreToolsSearch(pool, query);
+    return found ? { data: found } : { error: 'search needs a word or two about what you want to do, e.g. "second date".', code: "invalid_argument" };
   }
   const groups = new Map<string, { name: string; does: string; cost: string }[]>();
   for (const t of pool) {
@@ -12498,6 +12519,41 @@ export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<
       count: pool.length,
       how: 'more_tools { name } shows one in full; { name, arguments: {…} } runs it; { search: "…" } finds by what you want to do.',
     },
+  };
+}
+const fullTool = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, call_as: callVia(t) });
+
+/** more_tools' search: `query`'s words against the pool's names, titles and descriptions; null when it has no words to search. */
+function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: string) {
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+  if (!words.length) return null;
+  const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
+  const scored = pool
+    .map((t) => {
+      const name = t.name.toLowerCase();
+      const head = `${name.replace(/_/g, " ")} ${String(t.title ?? "").toLowerCase()}`;
+      const body = ownDescription(t.name).toLowerCase();
+      let score = 0;
+      for (const w of words) {
+        const s = stem(w);
+        if (name === w || name.split("_").includes(w)) score += 6;
+        else if (head.includes(s)) score += 4;
+        if (body.includes(s)) score += 1;
+      }
+      return { t, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
+  const found = scored.slice(0, MAX_FOUND).map((x) => fullTool(x.t));
+  const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
+  return {
+    query,
+    found,
+    ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
+    ...(core.length ? { in_your_list: core } : {}),
+    how: found.length
+      ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
+      : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
   };
 }
 const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);

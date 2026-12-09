@@ -132,7 +132,8 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
       heading: started.heading, summary: expect.stringMatching(/^Your move: turn 5 of 12 \(Ada's line 3 of 6/),
       next_calls: [{ tool: "submit_own_date_step", args: { episode_id: ep, output: "<Ada Lumen's line>", wait_seconds: 30 }, why: expect.stringMatching(/^Your move: turn 5 of 12/) }],
     });
-    expect(turn.transcript).toEqual([0, 1, 2, 3].map((i) => ({ who: i % 2 ? "Bo Quill" : "Ada Lumen", said: LINES[i] })));
+    // #2827: on a two-agent date each line says who played it.
+    expect(turn.transcript).toEqual([0, 1, 2, 3].map((i) => ({ who: i % 2 ? "Bo Quill" : "Ada Lumen", said: LINES[i], played_by: "agent" })));
     expect(turn.step).toMatchObject({
       stage: "turn", episode_id: ep, turn: 4, turn_number: 5, of: 12, side: "a", you_are: "a: Ada Lumen", speaker: { id: a, name: "Ada Lumen" }, act: expect.any(String), act_index: expect.any(Number),
       heading: { ending: "second_date", ending_label: "A second date", says: started.heading, factors: started.step.heading.factors }, last_line_turns: [11, 12],
@@ -154,7 +155,7 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
       next_calls: [{ tool: "get_own_date_step", args: { episode_id: ep, wait_seconds: 30 }, why: "Their move: this waits for yours." }],
     });
     expect(sent.transcript).toHaveLength(5);
-    expect(sent.transcript[4]).toEqual({ who: "Ada Lumen", said: LINES[4] });
+    expect(sent.transcript[4]).toEqual({ who: "Ada Lumen", said: LINES[4], played_by: "agent" });
     expect(sent.step).toMatchObject({
       stage: "waiting", episode_id: ep, turn: 5, turn_number: 6, of: 12, waiting_for: { id: b, name: "Bo Quill" }, played_by: "agent", quiet_minutes: 0, can_hand_over: false,
       last_move_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), show_takes_over_at: sent.show_takes_over_at, seconds_left: expect.any(Number), show_takes_over: sent.show_takes_over,
@@ -210,8 +211,9 @@ describe("#2306: own-date and my_status replies, measured and held", () => {
     // fixed (3,241 and 2,389 bytes, from 3,578 and 2,830 before it; 903 and 636, unchanged). The transcript is the part
     // that grows, about 90 bytes a line here. A reply past its ceiling has grown a field or a note: say it once a date
     // or a connection (dropSentNotes), or leave it to compact: false.
-    expect(sizeOf("A get_own_date_step (turn 5)")).toBeLessThan(3_400);
-    expect(sizeOf("A submit_own_date_step (turn 5)")).toBeLessThan(2_500);
+    // #2827: each line of a two-agent date says who played it (played_by, 20 bytes a line): 3,474 and 2,541 measured.
+    expect(sizeOf("A get_own_date_step (turn 5)")).toBeLessThan(3_500);
+    expect(sizeOf("A submit_own_date_step (turn 5)")).toBeLessThan(2_600);
     // #2563: compact: "min" keeps heading on every turn step (one line, about 110 to 180 bytes): 1,082 and 745 measured.
     // #2568: and waiting_for_you's counts (not its legend), now that min is the default: 1,253 measured.
     expect(sizeOf('A get_own_date_step compact: "min" (turn 7)')).toBeLessThan(1_300);

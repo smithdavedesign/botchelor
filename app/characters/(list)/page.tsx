@@ -49,7 +49,7 @@ import { ART_STYLE_LABEL, ART_STYLES, isArtStyle, type ArtStyle } from "@/lib/ar
 import { pickerDemand } from "@/lib/tag-demand";
 import { byDemand, isStatus, STATUSES, tagById, tagsIn, type Status, type TagId } from "@/lib/tags";
 import FilterSeen from "@/app/characters/FilterSeen";
-import { getT, urlLocale } from "@/lib/i18n/server";
+import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import CastFlair from "@/app/CastFlair";
 import { soft } from "@/lib/soft";
@@ -75,18 +75,19 @@ const DESCRIPTIONS: Record<Tab, string> = {
 };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const sp = await searchParams;
   const tab = parseTab(one(sp.tab));
   const page = pageOf(sp.page);
   const meta = pageMetadata({
-    title: tab === "cast" ? "Characters on Botchelor: the cast" : `Characters on Botchelor: ${TAB_LABEL[tab].toLowerCase()}`,
+    title: tab === "cast" ? t("Characters on Botchelor: the cast") : t("Characters on Botchelor: {tab}", { tab: t(TAB_LABEL[tab]) }),
     description: DESCRIPTIONS[tab],
     path: tabHref(tab, tab === "cast" ? 1 : page),
     lang: await urlLocale(),
   });
   // A search's results are for the person searching, not for a search engine (the tabs are the crawlable list).
   const find = findFilters(sp);
-  return parseDirectoryQuery(sp.q) || find.type || find.status || find.style ? { ...meta, title: "Find a character on Botchelor", robots: { index: false, follow: true } } : meta;
+  return parseDirectoryQuery(sp.q) || find.type || find.status || find.style ? { ...meta, title: t("Find a character on Botchelor"), robots: { index: false, follow: true } } : meta;
 }
 
 /** A private character's name (David, #309/#509): never linked, no portrait, no details. */
@@ -634,7 +635,7 @@ async function castTab({ season, thisId, castIds, now, pairsPage, viewer }: { se
                 <span className="muted">
                   {datesCount(e.dates)}
                   {yesesTail(e.dates, e.second_dates)}
-                  {e.last_ending && ` · last: ${midSentence(endingLabel(e.last_ending, e.dates))}`}
+                  {e.last_ending && t(" · last: {ending}", { ending: midSentence(endingLabel(e.last_ending, e.dates)) })}
                 </span>
               </li>
               ),

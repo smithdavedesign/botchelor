@@ -110,8 +110,8 @@ describe("a Studio picture asks before it's deleted", () => {
     expect(at).toBeGreaterThan(src.indexOf('<details className="studio-tile-more">'));
     const row = src.slice(at, src.indexOf("</p>", at));
     expect(row).toContain("onClick={() => setAsking(p.id)}");
-    expect(row).toMatch(/Delete for good\?\{p\.pinned \? " It comes out of their Photos too\." : ""\}/);
+    expect(row).toContain('{p.pinned ? t("Delete for good? It comes out of their Photos too.") : t("Delete for good?")}');
     expect(row).toMatch(/onClick=\{\(\) => \{\s*setAsking\(null\);\s*onDelete\(p\.id\);\s*\}\}/);
-    expect(row).toMatch(/onClick=\{\(\) => setAsking\(null\)\}>\s*Keep/);
+    expect(row).toMatch(/onClick=\{\(\) => setAsking\(null\)\}>\s*\{t\("Keep"\)\}/);
   });
 });

@@ -140,7 +140,7 @@ describe("#2614: both sides hear what a move did", () => {
     expect(yes.date_moved.says).toMatch(/runs 15 turns \(was 12: 3 more lines\)/);
     // The side that suggested it: its next step says so, at the top and in compact: "min".
     expect(yes.move_answered).toMatchObject({ accepted: true, to: goName, by: "Ottoline Brack", was_of: 12, of: 15, adds_lines: 3 });
-    expect(yes.move_answered.says).toMatch(/^Ottoline said yes to your move \(accept_move\): the date is now at .* and runs 15 turns instead of 12 \(3 more lines\)\.$/);
+    expect(yes.move_answered.says).toMatch(/^Ottoline said yes to your move \(accept_move\): the date is now at .* and runs 15 turns instead of 12 \(3 more lines\)\. Marguerite's last line is now turn 14: see_again counts there\.$/);
     const min = (await call("get_own_date_step", { episode_id: episodeId, compact: "min" }, ctx)).structuredContent;
     expect(min.move_answered).toMatchObject({ accepted: true, of: 15, adds_lines: 3 });
     // Once the suggester has played its next line, it's old news.

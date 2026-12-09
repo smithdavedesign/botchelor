@@ -170,7 +170,7 @@ describe("engine v4: a dealbreaker is one factor among several", () => {
     const far = friends.find((c) => !nearSecondDate(c.outcome.margin, 4))!;
     const near = friends.find((c) => nearSecondDate(c.outcome.margin, 4))!;
     expect(far && near).toBeTruthy();
-    expect(dateHeading(far.outcome, names, far.input.a.strategy, far.trace, false, null, 4).note).toMatch(/; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it\./);
+    expect(dateHeading(far.outcome, names, far.input.a.strategy, far.trace, false, null, 4).note).toMatch(/; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it \([\d.]+ points? short; a lift needs within 3\)\./);
     expect(dateHeading(near.outcome, names, near.input.a.strategy, near.trace, false, null, 4).note).toMatch(/, or both send see_again to move it\./);
   });
 
@@ -180,13 +180,13 @@ describe("engine v4: a dealbreaker is one factor among several", () => {
     const far = friends.find((c) => !nearSecondDate(c.outcome.margin, 4))!;
     const near = friends.find((c) => nearSecondDate(c.outcome.margin, 4))!;
     const third = dateHeading(near.outcome, names, near.input.a.strategy, near.trace, false, 3, 4);
-    expect(third.says).toMatch(/^closing as friends and close to a fourth date: both say see_again: true on your last lines and it lifts to one/);
+    expect(third.says).toMatch(/^closing as friends and close to a fourth date \([\d.]+ points? short\): both say see_again: true on your last lines and it lifts to one/);
     expect(third.note).toMatch(/a close friends ending becomes a fourth date\), both no and it can't be a fourth date/);
     expect(`${third.says} ${third.note}`).not.toMatch(/second date/);
-    expect(dateHeading(far.outcome, names, far.input.a.strategy, far.trace, true, 2, 4).note).toMatch(/isn't close enough to a third date for see_again to lift it\..*becomes a third date\), both no and it can't be a third date/);
+    expect(dateHeading(far.outcome, names, far.input.a.strategy, far.trace, true, 2, 4).note).toMatch(/isn't close enough to a third date for see_again to lift it \([\d.]+ points? short; a lift needs within 3\)\..*becomes a third date\), both no and it can't be a third date/);
     // A first date (or one with no number) still says a second date.
-    expect(dateHeading(near.outcome, names, near.input.a.strategy, near.trace, false, null, 4).says).toMatch(/close to a second date: both say/);
-    expect(liftLever("friends", true, false, 11).unless).toBe("and close to a 12th date: both say see_again: true on your last lines and it lifts to one");
+    expect(dateHeading(near.outcome, names, near.input.a.strategy, near.trace, false, null, 4).says).toMatch(/close to a second date \([\d.]+ points? short\): both say/);
+    expect(liftLever("friends", true, false, 11).unless).toBe("and close to a 12th date: both say see_again: true on your last lines and it lifts to one (not one alone)");
     expect(liftLever("second_date", false, false, 3).unless).toMatch(/drops to friends$/);
   });
 
@@ -207,7 +207,7 @@ describe("engine v4: a dealbreaker is one factor among several", () => {
     expect(h2.says).toMatch(/\. (Chemistry|Attraction|Trust|Awkwardness) is the weak spot$/);
     expect(h2.factors.at(-1)).toMatch(/dealbreakers? trips? \(what on stays private\): one cost among several, not what decides it$/);
     for (const h of [h1, h2]) {
-      expect(h.says.startsWith("heading for a disaster unless you both want to see each other again: both say see_again: true on your last lines and it lifts.")).toBe(true);
+      expect(h.says.startsWith("heading for a disaster unless you both want to see each other again: both say see_again: true on your last lines and it lifts (not one alone).")).toBe(true);
       // Never the cue word.
       for (const s of [deciding, minor].flatMap((c) => c.outcome.sides)) if (s.dealbreaker_hit) expect(JSON.stringify(h)).not.toContain(s.dealbreaker_hit);
     }

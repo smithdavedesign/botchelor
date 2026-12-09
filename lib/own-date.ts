@@ -45,7 +45,7 @@ import { PROMPT_VERSION, qualityContext } from "./pipeline";
 import { aboutThem, endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
 import { isLogistics } from "./memory";
 import { actName, CONVERSATION_TURNS, MAX_MOVES, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, DATE_ACTS, dateNumberOf, ENDING_LABELS, endingLabel, type Ending, TURN_DIALOGUE_MAX, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, WISH_NO_AT, WISH_YES_AT } from "./rules";
-import { anchorBestLine, buildMessages, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
+import { anchorBestLine, buildMessages, draftSelfTalkQuote, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
 import { buildReflectionMessages, type Reflections } from "./reflection";
 import { useNudges } from "./between-dates";
 import { audienceAllows, type Audience } from "./audience";
@@ -273,12 +273,14 @@ export function oneLineTurn(output: unknown): unknown {
   }
   return output;
 }
+/** A side's last turn (1-based) on a date of `total` turns: a speaks on the odd turns, b on the even ones. */
+export const sideLastTurn = (side: "a" | "b", total: number): number => total - ((total - (side === "a" ? 1 : 2)) % 2);
 /**
  * Where a kept see_again sits: whether its line is the side's last, and which turn is. #2566: after an accepted move the
  * date is longer (`total` is the shape after it), so a line that was the side's last is no longer, and the reply says so.
  */
 export function wishPlace(side: "a" | "b", turnNumber: number, wasLastLine: boolean, total: number, moved: boolean): { last_line: boolean; turn_number: number; last_turn: number } {
-  const lastTurn = total - ((total - (side === "a" ? 1 : 2)) % 2);
+  const lastTurn = sideLastTurn(side, total);
   return { last_line: moved ? turnNumber >= lastTurn : wasLastLine, turn_number: turnNumber, last_turn: lastTurn };
 }
 /**
@@ -465,7 +467,7 @@ export type WishDefaulted = { turn_number: number; character: string; stand_in: 
  * line (an agent, a house-run bot or the show's model).
  */
 export type MoveAnswered =
-  | { accepted: true; to: string; by: string; was_of: number; of: number; adds_lines: number; says: string }
+  | { accepted: true; to: string; by: string; was_of: number; of: number; adds_lines: number; your_last_turn: number; says: string }
   | { accepted: false; to: string; by: string; stays_at: string; of: number; says: string };
 
 export type OwnDateResult =
@@ -1240,8 +1242,13 @@ const LIFT_SAYS: Record<Ending, (near: boolean) => string> = {
  * none sent see_again, and the ending was second_date): the one say a performer has in how a date ends, in a sentence.
  */
 const LEAD_END = "with theirs, it can tip the ending.";
-export const lastLineLead = (speaker: string, other: string) =>
-  `This is ${speaker}'s last line: add see_again: true or false (private) to say whether ${speaker} wants another date with ${other}; ${LEAD_END}`;
+/** #2803: a yes to the other side's pending move makes the date longer, so this line is the speaker's last only on a no. */
+export type IfMoveTaken = { of: number; turn: number };
+export const lastLineLead = (speaker: string, other: string, ifYes?: IfMoveTaken) =>
+  ifYes
+    ? `This is ${speaker}'s last line only if ${speaker} says no to the move. A yes (accept_move: true) runs the date to ${ifYes.of} turns and makes turn ${ifYes.turn} ${speaker}'s last line: send see_again there (one sent now is kept until then). ` +
+      `On a no, add see_again: true or false (private) to say whether ${speaker} wants another date with ${other}; ${LEAD_END}`
+    : `This is ${speaker}'s last line: add see_again: true or false (private) to say whether ${speaker} wants another date with ${other}; ${LEAD_END}`;
 /** The lead of a step's see_again (seeAgainLine), for a reply that leads with it in one sentence. */
 export const seeAgainLead = (seeAgain: string): string => (seeAgain.includes(LEAD_END) ? seeAgain.slice(0, seeAgain.indexOf(LEAD_END) + LEAD_END.length) : seeAgain);
 
@@ -1249,8 +1256,8 @@ export const seeAgainLead = (seeAgain: string): string => (seeAgain.includes(LEA
  * On a side's last line as planned: the private "want to see them again?" it may send (lib/wishes.ts), in full. Shown on
  * both kinds of date; on a two-agent date it's the only say an agent has in the ending, and the other side never sees it.
  */
-export const seeAgainLine = (speaker: string, other: string, lift = false) =>
-  `${lastLineLead(speaker, other)} ` +
+export const seeAgainLine = (speaker: string, other: string, lift = false, ifYes?: IfMoveTaken) =>
+  `${lastLineLead(speaker, other, ifYes)} ` +
   (lift
     ? "Both yes and it can't end in a disaster (and a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands; "
     : "Both yes makes a better ending likelier, both no a parting, mixed changes nothing, and the engine still makes the final call; ") +
@@ -1383,10 +1390,13 @@ function moveAnsweredOf(built: BuiltDate, formatId: FormatId, transcript: readon
     const to = venueName(theirs.moved_to);
     const wasOf = shapeFor(built, formatId, transcript.slice(0, n - 1)).total;
     const adds = shape.total - wasOf;
+    // #2803: the suggester's last line moved with it (a see_again sent on the old one is kept until one there replaces it).
+    const self = shortName(built.characters[side === "a" ? 0 : 1].name);
+    const last = sideLastTurn(side, shape.total);
     return {
       move_answered: {
-        accepted: true, to, by, was_of: wasOf, of: shape.total, adds_lines: adds,
-        says: `${shortName(by)} said yes to your move (accept_move): the date is now at ${to} and runs ${shape.total} turns instead of ${wasOf} (${adds} more line${adds === 1 ? "" : "s"}).`,
+        accepted: true, to, by, was_of: wasOf, of: shape.total, adds_lines: adds, your_last_turn: last,
+        says: `${shortName(by)} said yes to your move (accept_move): the date is now at ${to} and runs ${shape.total} turns instead of ${wasOf} (${adds} more line${adds === 1 ? "" : "s"}). ${self}'s last line is now turn ${last}: see_again counts there.`,
       },
     };
   }
@@ -1444,6 +1454,9 @@ function stepFor(
     const mine = sideLines(of, side);
     const nth = Math.floor(turn / 2) + 1;
     const lastTurn = side === (of % 2 ? "a" : "b") ? of : of - 1;
+    // #2803 (the 2026-12-09-0033 run: "This is Cornelius's last line" on a line whose yes to a move grew the date from 12
+    // turns): answering the other side's suggestion, a yes adds lines, so the last line holds only on a no.
+    const ifYes: IfMoveTaken | undefined = lastLine && shape.pending ? { of: totalIfYes(shape), turn: sideLastTurn(side, totalIfYes(shape)) } : undefined;
     return {
       stage: "turn",
       episode_id: episodeId,
@@ -1451,13 +1464,13 @@ function stepFor(
       turn_number: turn + 1,
       of,
       // 2.10.0: near the top, as the step's instructions lead with it.
-      ...(lastLine ? { see_again: seeAgainLine(speaker.name, other.name, liftOf(built, decided) !== null) } : {}),
+      ...(lastLine ? { see_again: seeAgainLine(speaker.name, other.name, liftOf(built, decided) !== null, ifYes) } : {}),
       // 2.11.0 (#656): where it's heading, on every turn from the first (forViewer gives a two-agent side its own lever).
       heading: headingOf(built, decided),
       // #1011 (the 2026-10-30 prod loop: "with outputs[] batching I missed that I needed see_again on both sides' last
       // lines"): which turns are the last lines, said on every step, so a batch can carry see_again on both.
       last_line_turns: [of - 1, of],
-      last_line_note: `Turns ${of - 1} and ${of} are each side's last line: each carries see_again. Handing in several lines with outputs[], put see_again on both. A move adds lines and moves these. ${speaker.name}'s is turn ${lastTurn}, its line ${mine} of ${mine}.`,
+      last_line_note: `Turns ${of - 1} and ${of} are each side's last line: each carries see_again. Handing in several lines with outputs[], put see_again on both. A move adds lines and moves these. ${speaker.name}'s is turn ${lastTurn}, its line ${mine} of ${mine}${ifYes ? ` (turn ${ifYes.turn} of ${ifYes.of} if ${speaker.name} says yes to the move)` : ""}.`,
       your_line: `${speaker.name}'s ${ordinalOf(nth)} of ${mine} lines (${other.name} has ${sideLines(of, side === "a" ? "b" : "a")}); turn_number counts both sides' lines.`,
       side,
       you_are: `${side}: ${speaker.name}`,
@@ -1484,7 +1497,7 @@ function stepFor(
       ...moveAnsweredOf(built, formatId, transcript, side, shape),
       instructions:
         // 2.10.0: a side's last line leads with its one lever, see_again (the step's see_again has the rest).
-        (lastLine ? `${lastLineLead(speaker.name, other.name)} ` : "") +
+        (lastLine ? `${lastLineLead(speaker.name, other.name, ifYes)} ` : "") +
         // 2.6.0 (#632, the 2026-10-22-0042 run: "as a single agent I just wrote the lines myself, which is allowed but not obvious").
         // #1187: the line's limit, said before the first line instead of in its refusal.
         `${turnLead(turn, of, side, speaker.name)}. Quickest: write ${speaker.name}'s line yourself and hand in just the dialogue as "output" ` +
@@ -2409,7 +2422,11 @@ export async function submitOwnDateStep(
       if (!r.ok) return r;
       if (kept.move_suggested && r.step.stage === "turn" && r.step.move_answered) {
         const { move_suggested: _over, ...rest } = kept;
-        return { ...r, ...rest };
+        // #2803 (the 2026-12-09-0033 run: a see_again sent with a move on the side's last line, which the house-run bot took
+        // in this same call, was called "last line: it counts" while the date grew): the wish is placed against the new shape.
+        const answered = r.step.move_answered;
+        const wish = rest.wish && answered.accepted ? { ...rest.wish, ...wishPlace(current.side, current.turn_number, rest.wish.last_line, answered.of, true) } : rest.wish;
+        return { ...r, ...rest, ...(wish ? { wish } : {}) };
       }
       return { ...r, ...kept };
     };
@@ -2437,7 +2454,7 @@ export async function submitOwnDateStep(
 
   if (current.stage === "recap") {
     const parsed = parseEpisode(raw);
-    if (!parsed.ok) return refuse(RECAP_REJECTIONS[parsed.reason]);
+    if (!parsed.ok) return refuse(recapRefusal(parsed));
     // #441: the narrator's rule (lib/showrunner.ts) checked on an agent's recap too: no scheduling line as best_line,
     // and no weekday or clock time on the plan in the finale.
     if (isLogistics(parsed.episode.best_line)) return refuse(RECAP_REJECTIONS.scheduling_best_line);
@@ -2992,6 +3009,17 @@ export function endingRefusal(finale: string, ending: Ending, dateNumber?: numbe
   if (ending === "second_date") return `The finale ends it (just friends, or badly), but this date ends as ${label}: land the finale there, with both of them wanting to see each other again.`;
   const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
   return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
+}
+
+/**
+ * #2816 (the 2026-12-09-0247 run: "My text contained out-wait; it likely matched the word wait. Say which phrase tripped
+ * it."): a recap refused for self-talk quotes the words that read as the writer's aside (its own text).
+ */
+function recapRefusal(parsed: Extract<ReturnType<typeof parseEpisode>, { ok: false }>): string {
+  const quote = parsed.reason === "self_talk" && parsed.episode ? draftSelfTalkQuote(parsed.episode) : null;
+  return quote
+    ? `The recap talks to itself at "${quote}": asides like "wait…", "instead:" or "no days allowed" read as the writer's notes. Hand in only the final narration.`
+    : RECAP_REJECTIONS[parsed.reason];
 }
 
 const RECAP_REJECTIONS: Record<string, string> = {
