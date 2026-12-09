@@ -1067,7 +1067,6 @@ const catalog: Catalog = {
     "Keep talking with {name}": "Terus ngobrol dengan {name}",
     "That's today's {n} free replies.": "Itu {n} balasan gratismu hari ini.",
     "They come back {when}. Your conversation is kept, and {name} will remember it.": "Kembali {when}. Obrolanmu tersimpan dan {name} ingat.",
-    "Talk without a limit: {price}": "Ngobrol tanpa batas: {price}",
     "Ask {name} to start": "Minta {name} memulai",
     "Ask {name} again": "Minta {name} lagi",
     "{name}'s replies to choose from": "Pilihan balasan {name}",
@@ -1434,7 +1433,10 @@ const catalog: Catalog = {
     "How often to pay": "Seberapa sering membayar",
     "Monthly: {price}": "Bulanan: {price}",
     "Yearly: {price}": "Tahunan: {price}",
-    "save {n}%": "hemat {n}%"
+    "save {n}%": "hemat {n}%",
+    "Plan members are the ones {name} texts back all day.": "Anggota paket adalah orang yang dibalas {name} sepanjang hari.",
+    "Keep texting {name}: {n}-day free trial": "Terus kirim pesan ke {name}: uji coba gratis {n} hari",
+    "Keep texting {name}: {price}": "Terus kirim pesan ke {name}: {price}"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
@@ -2799,7 +2801,9 @@ const catalog: Catalog = {
     "Date them": "Kencan dengannya",
     "a year": "per tahun",
     "or {price}: save {n}%": "atau {price}: hemat {n}%",
-    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Dibayar tahunan, harganya {price}, ditagih setahun sekali setelah masa uji coba sampai kamu membatalkan; berlaku sampai akhir tahun yang kamu bayar, tanpa pengembalian sebagian."
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Dibayar tahunan, harganya {price}, ditagih setahun sekali setelah masa uji coba sampai kamu membatalkan; berlaku sampai akhir tahun yang kamu bayar, tanpa pengembalian sebagian.",
+    "Be the one they text back.": "Jadilah orang yang mereka balas.",
+    "Be the one {name} texts back.": "Jadilah orang yang dibalas {name}."
   }
 };
 

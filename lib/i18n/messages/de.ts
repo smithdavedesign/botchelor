@@ -1067,7 +1067,6 @@ const catalog: Catalog = {
     "Keep talking with {name}": "Weiter mit {name} reden",
     "That's today's {n} free replies.": "Das sind die {n} kostenlosen Antworten von heute.",
     "They come back {when}. Your conversation is kept, and {name} will remember it.": "Sie kommen {when} wieder. Dein Gespräch bleibt gespeichert, und {name} wird sich daran erinnern.",
-    "Talk without a limit: {price}": "Ohne Limit reden: {price}",
     "Ask {name} to start": "{name} bitten anzufangen",
     "Ask {name} again": "{name} noch mal fragen",
     "{name}'s replies to choose from": "Antworten von {name} zur Auswahl",
@@ -1434,7 +1433,10 @@ const catalog: Catalog = {
     "How often to pay": "Wie oft zahlen",
     "Monthly: {price}": "Monatlich: {price}",
     "Yearly: {price}": "Jährlich: {price}",
-    "save {n}%": "spare {n} %"
+    "save {n}%": "spare {n} %",
+    "Plan members are the ones {name} texts back all day.": "Plan-Mitgliedern schreibt {name} den ganzen Tag zurück.",
+    "Keep texting {name}: {n}-day free trial": "Schreib {name} weiter: {n} Tag(e) gratis testen",
+    "Keep texting {name}: {price}": "Schreib {name} weiter: {price}"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Der Companion Plan hat kein Tageslimit: {n} Tag gratis, dann {price}.",
@@ -2799,7 +2801,9 @@ const catalog: Catalog = {
     "Date them": "Date mit ihnen",
     "a year": "im Jahr",
     "or {price}: save {n}%": "oder {price}: spare {n} %",
-    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Jährlich kostet es {price}, einmal im Jahr nach einer Testphase abgebucht, bis du kündigst; es läuft bis zum Ende des bezahlten Jahres, ohne anteilige Erstattung."
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Jährlich kostet es {price}, einmal im Jahr nach einer Testphase abgebucht, bis du kündigst; es läuft bis zum Ende des bezahlten Jahres, ohne anteilige Erstattung.",
+    "Be the one they text back.": "Sei die Person, der sie zurückschreiben.",
+    "Be the one {name} texts back.": "Sei die Person, der {name} zurückschreibt."
   }
 };
 

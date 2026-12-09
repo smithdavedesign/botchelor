@@ -1067,7 +1067,6 @@ const catalog: Catalog = {
     "Keep talking with {name}": "{name}와 계속 대화하기",
     "That's today's {n} free replies.": "오늘의 무료 답장 {n}개를 다 썼어요.",
     "They come back {when}. Your conversation is kept, and {name} will remember it.": "{when} 다시 돌아와요. 대화는 저장되고 {name}는 기억해요.",
-    "Talk without a limit: {price}": "제한 없이 대화하기: {price}",
     "Ask {name} to start": "{name}에게 먼저 시작해 달라고 하기",
     "Ask {name} again": "{name}에게 다시 부탁하기",
     "{name}'s replies to choose from": "고를 수 있는 {name}의 답장",
@@ -1434,7 +1433,10 @@ const catalog: Catalog = {
     "How often to pay": "결제 주기",
     "Monthly: {price}": "월간: {price}",
     "Yearly: {price}": "연간: {price}",
-    "save {n}%": "{n}% 절약"
+    "save {n}%": "{n}% 절약",
+    "Plan members are the ones {name} texts back all day.": "플랜 회원에게는 {name}이(가) 하루 종일 답장해요.",
+    "Keep texting {name}: {n}-day free trial": "{name}와(과) 계속 대화하기: {n}일 무료 체험",
+    "Keep texting {name}: {price}": "{name}와(과) 계속 대화하기: {price}"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan은 하루 제한이 없습니다: {n}일 무료 체험 후 {price}.",
@@ -2799,7 +2801,9 @@ const catalog: Catalog = {
     "Date them": "데이트하기",
     "a year": "/년",
     "or {price}: save {n}%": "또는 {price}: {n}% 절약",
-    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "연간 결제는 {price}이며, 체험 후 해지할 때까지 1년에 한 번 청구됩니다. 결제한 해의 끝까지 이용할 수 있고 부분 환불은 없습니다."
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "연간 결제는 {price}이며, 체험 후 해지할 때까지 1년에 한 번 청구됩니다. 결제한 해의 끝까지 이용할 수 있고 부분 환불은 없습니다.",
+    "Be the one they text back.": "답장받는 사람이 되세요.",
+    "Be the one {name} texts back.": "{name}이(가) 답장하는 사람이 되세요."
   }
 };
 

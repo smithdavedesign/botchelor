@@ -1067,7 +1067,6 @@ const catalog: Catalog = {
     "Keep talking with {name}": "Seguir hablando con {name}",
     "That's today's {n} free replies.": "Esas son las {n} respuestas gratis de hoy.",
     "They come back {when}. Your conversation is kept, and {name} will remember it.": "Vuelven {when}. Tu conversación se guarda, y {name} la recordará.",
-    "Talk without a limit: {price}": "Habla sin límite: {price}",
     "Ask {name} to start": "Pídele a {name} que empiece",
     "Ask {name} again": "Pídeselo otra vez a {name}",
     "{name}'s replies to choose from": "Respuestas de {name} para elegir",
@@ -1434,7 +1433,10 @@ const catalog: Catalog = {
     "How often to pay": "Cada cuánto pagar",
     "Monthly: {price}": "Mensual: {price}",
     "Yearly: {price}": "Anual: {price}",
-    "save {n}%": "ahorra un {n}%"
+    "save {n}%": "ahorra un {n}%",
+    "Plan members are the ones {name} texts back all day.": "Los miembros del plan son a quienes {name} responde todo el día.",
+    "Keep texting {name}: {n}-day free trial": "Sigue escribiéndole a {name}: prueba gratis de {n} día(s)",
+    "Keep texting {name}: {price}": "Sigue escribiéndole a {name}: {price}"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "El Companion Plan no tiene límite diario: una prueba gratis de {n} día, luego {price}.",
@@ -2799,7 +2801,9 @@ const catalog: Catalog = {
     "Date them": "Tener una cita",
     "a year": "al año",
     "or {price}: save {n}%": "o {price}: ahorra un {n}%",
-    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Con pago anual son {price}, cobrados una vez al año tras la prueba, hasta que canceles; dura hasta el final del año que pagaste, sin reembolsos parciales."
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "Con pago anual son {price}, cobrados una vez al año tras la prueba, hasta que canceles; dura hasta el final del año que pagaste, sin reembolsos parciales.",
+    "Be the one they text back.": "Sé a quien le responden.",
+    "Be the one {name} texts back.": "Sé a quien {name} le responde."
   }
 };
 

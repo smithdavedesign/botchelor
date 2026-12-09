@@ -1244,3 +1244,15 @@ button.voice-note-play {
 .money-year {
   margin-top: 0;
 }
+
+/* The plan sold as a status (2026-12-09 competitor teardown): one line in the plan's voice, on the plan page, its band
+   and the out-of-replies card. */
+.money-pitch {
+  font-family: var(--font-display, inherit);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  margin: var(--space-1) 0;
+}
+.companion-out-pitch {
+  font-weight: 600;
+}

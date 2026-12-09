@@ -1067,7 +1067,6 @@ const catalog: Catalog = {
     "Keep talking with {name}": "Continuer à parler avec {name}",
     "That's today's {n} free replies.": "Ce sont les {n} réponses gratuites du jour.",
     "They come back {when}. Your conversation is kept, and {name} will remember it.": "Elles reviennent {when}. Votre conversation est conservée, et {name} s'en souviendra.",
-    "Talk without a limit: {price}": "Parler sans limite : {price}",
     "Ask {name} to start": "Demander à {name} de commencer",
     "Ask {name} again": "Redemander à {name}",
     "{name}'s replies to choose from": "Les réponses de {name} au choix",
@@ -1434,7 +1433,10 @@ const catalog: Catalog = {
     "How often to pay": "Fréquence de paiement",
     "Monthly: {price}": "Mensuel : {price}",
     "Yearly: {price}": "Annuel : {price}",
-    "save {n}%": "économisez {n} %"
+    "save {n}%": "économisez {n} %",
+    "Plan members are the ones {name} texts back all day.": "Les membres du plan sont ceux à qui {name} répond toute la journée.",
+    "Keep texting {name}: {n}-day free trial": "Continuer avec {name} : essai gratuit de {n} jour(s)",
+    "Keep texting {name}: {price}": "Continuer avec {name} : {price}"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",
@@ -2799,7 +2801,9 @@ const catalog: Catalog = {
     "Date them": "Un rendez-vous",
     "a year": "par an",
     "or {price}: save {n}%": "ou {price} : économisez {n} %",
-    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "En annuel, c'est {price}, prélevé une fois par an après l'essai, jusqu'à ce que vous résiliiez ; il court jusqu'à la fin de l'année payée, sans remboursement partiel."
+    "Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.": "En annuel, c'est {price}, prélevé une fois par an après l'essai, jusqu'à ce que vous résiliiez ; il court jusqu'à la fin de l'année payée, sans remboursement partiel.",
+    "Be the one they text back.": "Soyez celui ou celle à qui on répond.",
+    "Be the one {name} texts back.": "Soyez celui ou celle à qui {name} répond."
   }
 };
 

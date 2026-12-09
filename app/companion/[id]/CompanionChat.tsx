@@ -1482,6 +1482,8 @@ export default function CompanionChat({
             <strong>{t("That's today's {n} free replies.", { n: allowance.per_day })}</strong>{" "}
             {t("They come back {when}. Your conversation is kept, and {name} will remember it.", { when: untilReset(allowance.resets_at, Date.now(), t), name: first })}
           </p>
+          {/* Sold as a status, not a feature list (2026-12-09 competitor teardown: Replika sells "Romantic Partner"). */}
+          {allowance.on_sale && <p className="companion-out-pitch">{t("Plan members are the ones {name} texts back all day.", { name: first })}</p>}
           {allowance.on_sale && (
             <p className="muted small">
               {t("The plan also brings {pictures} pictures of the moment and {voice} voice notes a month.", {
@@ -1492,10 +1494,10 @@ export default function CompanionChat({
           )}
           {allowance.on_sale && (
             <p className="cta-row">
-              <Link className="button" href="/companion/plan" data-track="companion-plan-upsell">
+              <Link className="button" href={`/companion/plan?with=${encodeURIComponent(c.id)}`} data-track="companion-plan-upsell">
                 {COMPANION_TRIAL_DAYS > 0
-                  ? t("Talk without a limit: {n}-day free trial", { n: COMPANION_TRIAL_DAYS })
-                  : t("Talk without a limit: {price}", { price: allowance.price })}
+                  ? t("Keep texting {name}: {n}-day free trial", { name: first, n: COMPANION_TRIAL_DAYS })
+                  : t("Keep texting {name}: {price}", { name: first, price: allowance.price })}
               </Link>
             </p>
           )}

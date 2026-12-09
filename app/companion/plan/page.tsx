@@ -14,6 +14,7 @@ import { liveFaceMode } from "@/lib/live-face";
 import { COMPANION_FAIR_USE_PER_MONTH, companionAllowance, companionFreePerDay } from "@/lib/companion-plan";
 import { DEEP_TURNS, RECENT_TURNS } from "@/lib/companion-prompt";
 import { planLink, planPrice, planPriceCents, PLANS, yearSaving } from "@/lib/paid-plans";
+import { getPublicCharacter } from "@/lib/game";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -97,8 +98,8 @@ async function pickVoiceSample(db: Awaited<ReturnType<typeof getDb>>): Promise<{
  * stands and where to cancel. Then Free beside the plan in one table. Subscribe sat under the table until the
  * 2026-11-22 audit, about 1,300px down on a desktop and on a phone's third screen.
  */
-export default async function CompanionPlanPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
-  const { checkout } = await searchParams;
+export default async function CompanionPlanPage({ searchParams }: { searchParams: Promise<{ checkout?: string; with?: string }> }) {
+  const { checkout, with: withId } = await searchParams;
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const lang = HTML_LANG[locale];
   const auth = authFromCookieStore(await cookies());
@@ -117,6 +118,8 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const per = perEnglish === "a month" ? t("a month") : perEnglish;
   const priceWords = per ? `${amount} ${per}` : amount;
   const onSale = planLink("companion") !== null;
+  // Who sent them here (?with=, the out-of-replies card): the pitch names them. A public character only, else "they".
+  const withName = typeof withId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(withId) ? await getPublicCharacter(db, withId).then((c) => (c && !c.private ? c.name.split(/\s+/)[0] : null)).catch(() => null) : null;
   // The same plan paid once a year (lib/paid-plans.ts PlanSpec.year), with what it saves on twelve months.
   const yearPrice = onSale && planLink("companion", process.env, "year") ? planPrice("companion", process.env, "year") : null;
   const yearParts = yearPrice ? priceParts(yearPrice) : null;
@@ -150,6 +153,8 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
           <span className="money-price-amount">{amount}</span>
           {per && <span className="money-price-per">{per}</span>}
         </p>
+        {/* Sold as a status, not a feature list (2026-12-09 competitor teardown). */}
+        {!subscribed && <p className="money-pitch">{withName ? t("Be the one {name} texts back.", { name: withName }) : t("Be the one they text back.")}</p>}
         {year && !subscribed && <p className="money-year muted">{t("or {price}: save {n}%", { price: year.price, n: year.save })}</p>}
         {trialDays > 0 && !subscribed && <p className="money-trial">{t("Starts with a {n}-day free trial", { n: trialDays })}</p>}
         <p className="muted">{t("Talk with every companion as much as you like: the house cast, your own characters and the show's cast.")}</p>
