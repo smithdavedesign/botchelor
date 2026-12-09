@@ -16,6 +16,7 @@
  * belongs to one date, so the builders wrap the self view with it. The deterministic engine (lib/engine.ts)
  * is untouched: it still decides from the sheet + signals; this object just gathers and presents them.
  */
+import { bibleFor, DIAL_RULE, dialLines } from "./character-bible";
 import type { StoryState } from "./story-state";
 import type { Db } from "./db";
 import { deriveSoulSignals, NEUTRAL_SIGNALS, type CharacterSheet, type DateSignals, type SoulSignals } from "./engine";
@@ -316,7 +317,9 @@ function languageNote(c: Character): Record<string, string> {
  * strategy), which the builders own. This is the payload that keeps each character unique in live chat.
  */
 export function characterSelfView(c: Character, privateExtra: Record<string, unknown> = {}): Record<string, unknown> {
-  const soul = c.soul && !c.soul.local_only ? soulText(c.soul) : null;
+  const bible = bibleFor(c.id);
+  // A house character's stored soul holds only the engine's numbers (kept off the model); its words come from its bible.
+  const soul = c.soul && !c.soul.local_only ? soulText(c.soul) : bible?.soul ? soulText(bible.soul) : null;
   const memory = memoryView(c.memory, c.lessons);
   const details = extrasForPrompt(c.extras);
   const examples = voiceExamples(c.extras);
@@ -344,6 +347,9 @@ export function characterSelfView(c: Character, privateExtra: Record<string, unk
     ...(c.life?.growth?.length ? { how_youve_been_changing: c.life.growth } : {}),
     // Opinions they really hold (living dates, lib/hot-takes.ts): theirs to argue for.
     ...(c.hotTakes?.length ? { hot_takes: c.hotTakes } : {}),
+    // How it handles the truth, conflict and getting close (lib/character-bible.ts): to show, never to name. The engine
+    // never reads it; it only shapes how a decided date is played and how it talks in texts.
+    ...(bible ? { how_you_handle_things: { rule: DIAL_RULE, dials: dialLines(bible.dials) } } : {}),
     ...languageNote(c),
     private: {
       soul: soul ?? "(none — play from your public sheet)",
