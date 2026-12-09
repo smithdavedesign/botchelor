@@ -53,7 +53,7 @@ const episodePage = async (id: string, cookie: string | null) => {
 /** Ready shots of a house character, drawn from their portrait file in the house look (2.5D, the show's style for them). */
 async function readyShots(characterId: string, shots: readonly Shot[]) {
   for (const s of shots) {
-    await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model) values ($1, $2, $3, 'semi_real', $4, 'ready', 'm')`, [
+    await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model, same_checked) values ($1, $2, $3, 'semi_real', $4, 'ready', 'm', true)`, [
       `${s}-${characterId}`,
       characterId,
       `static:${characterPortrait(characterId)}`,
@@ -83,7 +83,7 @@ describe("the show kit on the pages", () => {
     await readyShots(id, ["rose"]);
     // An older portrait's rose, still ready and even newer in the table: the current file's wins everywhere it's read.
     await t.db.query(
-      `insert into show_shots (id, character_id, portrait_key, style, shot, status, model, created_at) values ('rose-old', $1, $2, 'semi_real', 'rose', 'ready', 'm', now() + interval '1 hour')`,
+      `insert into show_shots (id, character_id, portrait_key, style, shot, status, model, created_at, same_checked) values ('rose-old', $1, $2, 'semi_real', 'rose', 'ready', 'm', now() + interval '1 hour', true)`,
       [id, `static:/cast/${id}-v3.webp`],
     );
     expect((await shotsFor(t.db, [id]))[id]?.rose).toBe(`/api/shots/rose-${id}.webp`);

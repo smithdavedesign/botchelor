@@ -221,10 +221,13 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     // A public call extends or ends the predictor's run (lib/streaks.ts); a private date doesn't count toward it.
     const run = r.is_public ? runNote(await callRecord(db, r.user_id).catch(() => NO_CALLS), right) : "";
     // The show stays unspoiled (lib/show-spoilers.ts): a call on a date with the show's cast says it's scored, not how it went.
+    // #2786 (the 2026-12-08-2035 run: "the notice never said my pick or the actual ending"): the title says the pick (a
+    // compact: "min" reply keeps titles), and on a date between people's or agents' characters the ending and the points.
+    const picked = ENDING_LABELS[r.pick].toLowerCase();
     if (isShowDate(r.a_house, r.b_house)) {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
-        title: `🔮 Your call on ${x} × ${y} is scored`,
+        title: `🔮 Your call on ${x} × ${y} (${picked}) is scored`,
         body: tipped ? `It's aired.${tippedLine} ${SHOW_DATE_TEASE}` : `It's aired and your points are counted. ${SHOW_DATE_TEASE}`,
         link: `/episodes/${id}`,
       });
@@ -240,12 +243,50 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
         : "";
     await notify(db, r.user_id, {
       kind: "prediction_scored",
-      title: points > 0 ? `🔮 Your pick on ${x} × ${y} scored: +${points} points` : tipped && right ? `🔮 Your pick on ${x} × ${y} was right, but scores 0` : `🔮 Your pick on ${x} × ${y}: not this time`,
+      title: `🔮 Your pick on ${x} × ${y}: ${picked}; it was ${ENDING_LABELS[r.ending].toLowerCase()}: ${points > 0 ? `+${points} points` : right ? `right, but scores 0${tipped ? "" : " (not public)"}` : "0 points"}`,
       // More endings: the kind rides along ("just friends: a slow burn"); the pick scores on the family, as it always did.
-      body: `You picked ${ENDING_LABELS[r.pick].toLowerCase()}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${tipped ? tippedLine : right ? "" : " No points for the ending."}${whyLine}${drama}${r.is_public ? "" : " It's not a public date, so it scores nothing."}${run}`,
+      // #2786: scored once, as it airs; points count while the date is public, so a change of that says so (notifyRescored).
+      body: `You picked ${picked}; it ended in ${ENDING_LABELS[r.ending].toLowerCase()}${kindOf(r.ending_detail, r.ending)}.${tipped ? tippedLine : right ? "" : " No points for the ending."}${whyLine}${drama}${r.is_public ? "" : ` It's not a public date, so it scores nothing unless its host makes it public (you'd hear).`}${run}`,
       link: `/episodes/${id}`,
     });
   }
+}
+
+/**
+ * #2786 (the 2026-12-08-2035 run: a pick told "not this time" later counted for points, and nothing said why): a pick's
+ * points count while its date is public, so an aired date its host makes public, or takes off public, scores its picks
+ * again. Each predictor hears it, with the pick and what it counts for now (a date with the show's cast: only whether it
+ * counts, never the ending). Returns how many were told.
+ */
+export async function notifyRescored(db: Db, id: string): Promise<number> {
+  const { rows } = await db.query<{
+    user_id: string; pick: Ending; drama_pick: DramaAnswer | null; ending: Ending; drama_question: DramaQuestion | null; drama_answer: DramaAnswer | null;
+    is_public: boolean; tipped: boolean; a: string; b: string; a_house: boolean; b_house: boolean;
+  }>(
+    `select p.user_id, p.pick, p.drama_pick, e.ending, e.drama_question, e.drama_answer, e.visibility = 'public' as is_public, ${tippedSql()} as tipped,
+            ca.name as a, cb.name as b, ca.is_house as a_house, cb.is_house as b_house
+       from predictions p join episodes e on e.id = p.episode_id
+       join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+      where p.episode_id = $1 and e.revealed_at is not null and e.ending is not null`,
+    [id],
+  );
+  for (const r of rows) {
+    const [x, y] = pairNames(r.a, r.b);
+    const picked = ENDING_LABELS[r.pick].toLowerCase();
+    const counts = r.is_public ? "Its host made it public, so your pick counts toward your points now." : "Its host took it off public, so your pick scores nothing while it isn't public.";
+    if (isShowDate(r.a_house, r.b_house)) {
+      await notify(db, r.user_id, { kind: "prediction_scored", title: `🔮 Re-scored: your call on ${x} × ${y} (${picked}) ${r.is_public ? "now counts" : "no longer counts"}`, body: `${counts} ${SHOW_DATE_TEASE}`, link: `/episodes/${id}` });
+      continue;
+    }
+    const points = r.is_public ? predictionPoints(r, r) : 0;
+    await notify(db, r.user_id, {
+      kind: "prediction_scored",
+      title: `🔮 Re-scored: your pick on ${x} × ${y}: ${picked}; it was ${ENDING_LABELS[r.ending].toLowerCase()}: ${points > 0 ? `+${points} points` : "0 points"}`,
+      body: `${counts}${r.is_public && r.tipped ? ` No points: ${TIPPED_NO_POINTS}.` : ""}`,
+      link: `/episodes/${id}`,
+    });
+  }
+  return rows.length;
 }
 
 /**

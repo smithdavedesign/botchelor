@@ -47,7 +47,7 @@ export const HOUSE_TALK_DEFAULT = 5;
 export const COMPACT_CARDS: JsonSchema = {
   type: "boolean",
   default: false,
-  description: "true: each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller).",
+  description: 'true (or "min"): each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller).',
 };
 
 /**

@@ -82,11 +82,11 @@ describe("#2712: a pick that scores 0 because of a text says so", () => {
 
     await airAsPeoples(episode.id, creator);
     const zero = await scored(told.id);
-    expect(zero.title).toMatch(/was right, but scores 0$/);
+    expect(zero.title).toMatch(/: just friends; it was just friends: right, but scores 0$/);
     expect(zero.body).toContain(`No points: ${TIPPED_NO_POINTS}.`);
     expect(zero.body).toMatch(/Drama pick .*\(\+0\)\./);
     const won = await scored(fair.id);
-    expect(won.title).toMatch(/scored: \+\d+ points$/);
+    expect(won.title).toMatch(/: \+\d+ points$/);
     expect(won.body).not.toContain("No points");
     const ledger = (await call("my_status", { include: ["all"] }, told.ctx)).structuredContent.points_ledger;
     expect(ledger).toEqual([expect.objectContaining({ episode_id: episode.id, right: true, points: 0, no_points: TIPPED_NO_POINTS })]);
@@ -99,7 +99,7 @@ describe("#2712: a pick that scores 0 because of a text says so", () => {
     await call("predict", { episode_id: episode.id, pick: "disaster" }, told.ctx);
     await airAsPeoples(episode.id, creator);
     const wrong = await scored(told.id);
-    expect(wrong.title).toMatch(/not this time$/);
+    expect(wrong.title).toMatch(/: a disaster; it was just friends: 0 points$/);
     expect(wrong.body!.match(/No points/g)).toHaveLength(1);
 
     await t.reset();

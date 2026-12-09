@@ -127,3 +127,26 @@ export const bibleFor = (characterId: string): Bible | null => HOUSE_BIBLES[char
 
 /** The off-camera people as prompt lines: who they are and what's going on, for texts only (never a date's prompt). */
 export const offCameraLines = (b: Bible): string[] => b.off_camera.map((p) => `${p.name}, ${p.who}: ${p.going_on}`);
+
+/** The dials in the third person, for a writer that tells both sides of a scene (After Dark's scene writer). */
+export function dialLinesThirdPerson(d: Dials): string[] {
+  return dialLines(d).map((l) =>
+    l
+      .replace(/\byou're\b/g, "they're")
+      .replace(/\byour\b/g, "their")
+      .replace(/\b(of|to|makes|make) you\b/g, "$1 them")
+      .replace(/\byou\b/g, "they"),
+  );
+}
+
+/**
+ * The dials as one sheet line for After Dark (David, 2026-12-09: the dials carry into After Dark nights too): `you` for
+ * Step in, where the character talks to the person; `they` for a scene between two characters. Empty without a bible.
+ * Never on a card: the dials stay hidden everywhere (David, 2026-12-09).
+ */
+export function dialSheetLine(characterId: string, person: "you" | "they"): string {
+  const b = bibleFor(characterId);
+  if (!b) return "";
+  const lines = person === "you" ? dialLines(b.dials) : dialLinesThirdPerson(b.dials);
+  return `How ${person === "you" ? "you handle" : "they handle"} the truth, conflict and getting close (show it in what ${person} do and say, never name it; it never overrides consent, safety or being honest about being an AI): ${lines.join("; ")}.`;
+}

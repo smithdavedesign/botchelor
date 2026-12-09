@@ -490,6 +490,55 @@ export async function showsRole(db: Db, media: Checkable, role: string, kind?: s
   }
 }
 
+/**
+ * What "is it still them" asks: two pictures, the portrait first. Style, pose, props, light, expression and framing may
+ * change (a shot is a new scene in its own style); who the person is may not.
+ */
+export const SAME_PERSON_QUESTION =
+  "Image 1 is a character's reference portrait. Image 2 is a new picture that is meant to show the same character in another scene. " +
+  "Ignore differences of art style (painting or photograph), pose, props, clothing details, lighting, background, expression and framing. " +
+  'Does image 2 plainly show the same person: the same gender presentation, about the same age, the same hair colour and length, and the same skin tone? Reply with JSON only: {"answer": "YES" | "NO"}.';
+
+/**
+ * Whether a drawn shot still shows the person in their portrait (2026-12-09: Teo's rose shot on /watch was a woman in a red
+ * top, nobody from the cast): one call to the moderation settings' vision model on Venice, both pictures in one message.
+ * True or false; null when it couldn't run (no Venice key, an error, no answer). Never throws. Not a safety check.
+ */
+export async function samePerson(db: Db, portrait: Checkable, picture: Checkable): Promise<boolean | null> {
+  const m = (await getAdultSettings(db)).moderation;
+  const keys = await adultKeys(db);
+  if (!keys.venice) return null;
+  try {
+    const res = await doFetch(VENICE_CHAT, {
+      method: "POST",
+      headers: { authorization: `Bearer ${keys.venice}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: m.vlm_model,
+        temperature: 0,
+        max_tokens: 16,
+        response_format: ROLE_FORMAT,
+        venice_parameters: { include_venice_system_prompt: false },
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: SAME_PERSON_QUESTION },
+              { type: "image_url", image_url: { url: dataUri(portrait) } },
+              { type: "image_url", image_url: { url: dataUri(picture) } },
+            ],
+          },
+        ],
+      }),
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const answer = vlmAnswer(await res.json());
+    return answer === "YES" ? true : answer === "NO" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What "is anyone else there" asks: the picture alone, counting every person, however small or far away. */
 export const ALONE_QUESTION =
   'Look at this image. Count every person visible anywhere in it, including small, distant, blurred, partly hidden or reflected people in the background. Ignore only a hand, arm or leg at the very edge of the frame. Reply with JSON only: {"answer": "ONE" | "MORE" | "NONE"}.';

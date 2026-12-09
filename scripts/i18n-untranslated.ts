@@ -14,6 +14,24 @@ import ts from "typescript";
 
 const TEXT_PROPS = new Set(["aria-label", "title", "placeholder", "alt", "label", "aria-description"]);
 
+/**
+ * Fields of an object that hold words a visitor reads, wherever the object is shown (a nav link's `label`, a card's
+ * `title` and `blurb`, a page's metadata `title` and `description`, an FAQ's `q` and `a`). Text written in one of these
+ * outside `t()`/`msg()` never reached the JSX the checks above read, so it slipped past them until 2026-12-09.
+ */
+const TEXT_FIELDS = new Set([
+  "label", "title", "description", "blurb", "cta", "heading", "headline", "text", "body", "hint", "sub", "subtitle",
+  "caption", "question", "answer", "q", "a", "empty", "tagline", "line", "note", "kicker", "eyebrow", "lede", "summary",
+  "detail", "button", "help", "placeholder", "alt", "desc", "tip", "message", "intro", "error", "ariaLabel",
+]);
+
+/** Setters and calls that put a sentence on screen: `setError("…")`, `setNote("…")`, `toast("…")`. */
+const SHOWN_CALL = /^(set\w*(Error|Msg|Message|Note|Status|Hint|Notice|Toast|Label|Text|Tip)|toast|flash|notify|say)$/;
+
+/** Prose: two words or more, or one capitalised word, and not a path, an address, a class list or code. */
+const prose = (s: string) =>
+  /[A-Za-z]{2,}/.test(s) && !/^(\/|https?:|mailto:|#|\.)/.test(s) && !/^[a-z0-9_.:/-]+$/.test(s) && !(/^[a-z0-9_:/ -]+$/.test(s) && /[-_:]/.test(s)) && (/\s/.test(s.trim()) || /^[A-Z][a-z]{2,}/.test(s));
+
 export type Untranslated = { file: string; line: number; text: string };
 
 /** A string a person reads: some letters, not a lone symbol, number, class name or code. */
@@ -31,7 +49,24 @@ export function untranslated(file: string, src = readFileSync(file, "utf8")): Un
     if (/i18n-ok/.test(lines[line] ?? "") || /i18n-ok/.test(lines[line - 1] ?? "")) return;
     out.push({ file, line: line + 1, text: t });
   };
+  const literals = (e: ts.Expression, out: { node: ts.Node; text: string }[] = []) => {
+    if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e)) literals(e.expression, out);
+    else if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) out.push({ node: e, text: e.text });
+    else if (ts.isTemplateExpression(e)) out.push({ node: e, text: [e.head.text, ...e.templateSpans.map((sp) => sp.literal.text)].join(" … ") });
+    else if (ts.isArrayLiteralExpression(e)) for (const el of e.elements) literals(el as ts.Expression, out);
+    else if (ts.isConditionalExpression(e)) {
+      literals(e.whenTrue, out);
+      literals(e.whenFalse, out);
+    } else if (ts.isBinaryExpression(e) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(e.operatorToken.kind)) literals(e.right, out);
+    return out;
+  };
+  const addProse = (found: { node: ts.Node; text: string }[]) => {
+    for (const f of found) if (prose(f.text.trim())) add(f.node, f.text);
+  };
   const visit = (node: ts.Node) => {
+    // A text field of an object (`label: "Watch"`) and a setter that shows a sentence (`setError("…")`).
+    if (ts.isPropertyAssignment(node) && TEXT_FIELDS.has(node.name.getText(sf).replace(/^["']|["']$/g, ""))) addProse(literals(node.initializer));
+    else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && SHOWN_CALL.test(node.expression.text) && node.arguments[0]) addProse(literals(node.arguments[0]));
     if (ts.isJsxText(node)) add(node, node.getText(sf));
     else if (ts.isJsxAttribute(node) && TEXT_PROPS.has(node.name.getText(sf)) && node.initializer) {
       const init = node.initializer;
@@ -74,19 +109,30 @@ export const ENGLISH_ONLY = [
   /^app\/email\//,
   /opengraph-image\.tsx$/,
   /twitter-image\.tsx$/,
+  // Routes answer machines (llms.txt, feeds); the sitemap, robots and the web app manifest have one language.
+  /\/route\.tsx?$/,
+  /^app\/(sitemap|robots|manifest)\.ts$/,
 ];
 
-/** Every page and component a visitor can see, as paths from the repo root. */
+/**
+ * Library files that hold a page's own words (2026-12-09): the FAQ's questions and answers, the alternatives pages, the
+ * plan's and the shop's lines. Most of lib/ is prompts and data the AI reads, which stay English, so a file joins this
+ * list when its words are a visitor's to read; it's then held to its count like a page.
+ */
+export const SHOWN_LIB = ["lib/faq.ts", "lib/alternatives.ts", "lib/alternative-apps.ts", "lib/companion-plan.ts", "lib/catalog.ts"];
+
+/** Every page and component a visitor can see (and SHOWN_LIB), as paths from the repo root. */
 export function shownFiles(): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
       if (statSync(p).isDirectory()) walk(p);
-      else if (p.endsWith(".tsx")) out.push(relative(ROOT, p));
+      else if (/\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p)) out.push(relative(ROOT, p));
     }
   };
   walk(join(ROOT, "app"));
+  out.push(...SHOWN_LIB);
   return out.filter((f) => !ENGLISH_ONLY.some((re) => re.test(f))).sort();
 }
 
