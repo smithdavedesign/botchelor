@@ -7,9 +7,12 @@ import {
   recouplingBallot,
   recouplingBoard,
   runDueRecoupling,
+  runDueShowRecouplings,
   stageRecouplingNight,
   voteRecoupling,
 } from "@/lib/recoupling";
+import { castShowSeason, openShowSeason, showRun } from "@/lib/show-run";
+import { ensureShowSeasons, fileDates } from "@/lib/show-seasons";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { seasonFormat } from "@/lib/season-format";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
@@ -219,5 +222,56 @@ describe("/api/recoupling", () => {
     const { deleteAccount } = await import("@/lib/account");
     await deleteAccount(t.db, "fan-del");
     expect((await t.db.query(`select 1 from recoupling_votes`)).rows).toHaveLength(0);
+  });
+});
+
+describe("a second show's night (lib/show-run.ts)", () => {
+  afterEach(async () => {
+    for (const q of [`delete from show_spend`, `delete from season_casts`, `delete from show_seasons where show_id <> 'botchelor'`, `delete from shows where id <> 'botchelor'`]) await t.db.query(q);
+  });
+
+  it("runs on its own season's days with its own cast, votes and money, apart from Botchelor's", async () => {
+    await ensureShowSeasons(t.db, NOV(8));
+    // Its last night is November 30th too, the same as Botchelor's.
+    expect(await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: NOV(16, 0), ends: new Date(Date.UTC(2026, 11, 1)) }, NOV(16))).toMatchObject({ ok: true });
+    const [w, x, y, z] = HOUSE_CHARACTERS.slice(4, 8).map((c) => c.id);
+    await t.db.query(`update characters set visibility = 'public' where id = any($1)`, [[w, x, y, z]]);
+    expect(await castShowSeason(t.db, "bot-island-s1", [w, x, y, z].map((id) => ({ id, part: "new" as const })))).toEqual({ ok: true });
+    const [a, b, c, d] = cast();
+    await airedDate("bz-1", a, b, 18);
+    await airedDate("bz-2", c, d, 18);
+    await airedDate("is-1", w, x, 18);
+    await airedDate("is-2", y, z, 19);
+
+    const ours = (await ensureRecouplingVote(t.db, CLASSIC, NOV(28)))!;
+    await runDueShowRecouplings(t.db, NOV(28));
+    const run = (await showRun(t.db, "bot-island", NOV(28)))!;
+    const board = (await recouplingBoard(t.db, null, NOV(28), run))!;
+    const island = [w, x].sort().join("|");
+    expect(board.choices.map((o) => o.id).sort()).toEqual([island, [y, z].sort().join("|")].sort());
+
+    await voteRecoupling(t.db, "fan", ours.choices[0].id, NOV(28));
+    expect(await voteRecoupling(t.db, "fan", island, NOV(28), run)).toEqual({ ok: true, pick: island });
+    expect((await recouplingBoard(t.db, "fan", NOV(28)))!).toMatchObject({ my_pick: ours.choices[0].id, total: 1 });
+    expect((await recouplingBoard(t.db, "fan", NOV(28), run))!).toMatchObject({ my_pick: island, total: 1 });
+
+    // No ceiling set, no night.
+    expect(await runDueShowRecouplings(t.db, NOV(30, 20))).toEqual([{ show: "bot-island", run: { ran: false, reason: "budget" } }]);
+    vi.stubEnv("SHOW_DAY_USD", "0.35");
+    scriptOutcome({ ending: "friends" });
+    scriptedModel(Array.from({ length: 4 }, () => episodeJson()));
+    const [night] = await runDueShowRecouplings(t.db, NOV(30, 20));
+    expect(night).toMatchObject({ show: "bot-island", run: { ran: true, booked: 4, winner: island } });
+    const id = (night.run as { night_id: string }).night_id;
+    const seats = (await t.db.query<{ character_id: string }>(`select character_id from group_night_seats where night_id = $1`, [id])).rows.map((r) => r.character_id);
+    expect(seats.sort()).toEqual([w, x, y, z].sort());
+    // Botchelor's night is still its own to run, and its card doesn't list the island's.
+    expect((await recouplingBoard(t.db, null, NOV(30, 20)))!.last).toBeNull();
+
+    // Its dates are filed under it.
+    await t.db.query(`update episodes set revealed_at = $2, season_id = '2026-11-01', made_for = null where group_id = $1`, [id, NOV(30, 22).toISOString()]);
+    await fileDates(t.db);
+    const filed = (await t.db.query<{ made_for: string }>(`select distinct made_for from episodes where group_id = $1`, [id])).rows;
+    expect(filed).toEqual([{ made_for: "bot-island" }]);
   });
 });

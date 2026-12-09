@@ -108,6 +108,16 @@ export async function showRun(db: Db, showId: string, now: Date = new Date()): P
   return { show: { id: show.id, title: show.title }, season, format: seasonFormat(season.format as SeasonFormatSlug), cast, lead: cast.find((c) => c.source === "lead")?.character_id ?? null };
 }
 
+/** Every show but Botchelor with a season running at `now`. */
+export async function secondShows(db: Db, now: Date = new Date()): Promise<ShowRun[]> {
+  const { rows } = await db.query<{ show_id: string }>(
+    `select distinct s.show_id from show_seasons s join shows w on w.id = s.show_id
+      where s.show_id <> $1 and w.status = 'on_air' and s.starts_at <= $2 and s.ends_at > $2 order by s.show_id`,
+    [SHOW_ID, now.toISOString()],
+  );
+  return (await Promise.all(rows.map((r) => showRun(db, r.show_id, now)))).filter((r) => r !== null);
+}
+
 /** A second show's daily ceiling in dollars: SHOW_DAY_USD, nothing until it's set (David decides what a show may spend). */
 export const showDayUsd = (env: Record<string, string | undefined> = process.env): number => {
   const n = Number(env.SHOW_DAY_USD?.trim() || 0);

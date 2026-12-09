@@ -139,7 +139,8 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
  * Files aired dates under the show they were made for (`episodes.made_for`; docs/shows-plan.md step 1): the show's id, or
  * '' for a date no show made. Decided once, from rows, with the date's own season:
  *
- *  - a mixer's date is nobody's show;
+ *  - a recoupling night's dates are the show's whose night it was;
+ *  - any other mixer's date is nobody's show;
  *  - in a season with a lead, the show is the lead's dates (the rule lib/on-show.ts applies live);
  *  - in any other season it's the dates the show itself put on, or between two of that season's cast.
  *
@@ -150,6 +151,7 @@ export async function backfillEpisodeSeasons(db: Db, limit = 2000): Promise<numb
 export async function fileDates(db: Db, opts: { id?: string; limit?: number } = {}): Promise<number> {
   const cast = (who: string, lead: boolean) =>
     `exists (select 1 from season_casts sc where sc.season_id = e.season_id${lead ? " and sc.source = 'lead'" : ""} and sc.character_id ${who})`;
+  const nightShow = `(select ss.show_id from recoupling_nights rn join show_seasons ss on ss.id = rn.season_id where rn.night_id = e.group_id limit 1)`;
   const { rows } = await db.query<{ n: number }>(
     `with due as (select id from episodes
                    where made_for is null and revealed_at is not null and season_id is not null and ($2::text is null or id = $2)
@@ -157,6 +159,7 @@ export async function fileDates(db: Db, opts: { id?: string; limit?: number } = 
           done as (
             update episodes e
                set made_for = case
+                     when ${nightShow} is not null then ${nightShow}
                      when exists (select 1 from group_nights gn where gn.id = e.group_id and gn.kind = 'mixer') then ''
                      when exists (select 1 from season_casts sc where sc.season_id = e.season_id and sc.source = 'lead')
                        then case when ${cast("in (e.character_a, e.character_b)", true)} then e.show_id else '' end
