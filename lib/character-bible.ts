@@ -33,6 +33,25 @@ export type Dials = {
   when_hurt: (typeof WHEN_HURT)[number];
 };
 
+/**
+ * A creator's own dials (Go deeper on /create, extras.dials): any of the choices, and the two lines, each optional. Used
+ * once the five choices are all set (dialsOf); never shown on a card (David, 2026-12-09).
+ */
+export type CreatorDials = Partial<Omit<Dials, "attachment_note">>;
+export const DIAL_TEXT_MAX = 160;
+
+/** Only what was set: blank lines dropped, undefined when nothing is. */
+export function normaliseDials(d: CreatorDials | null | undefined): CreatorDials | undefined {
+  if (!d) return undefined;
+  const out: CreatorDials = {};
+  for (const k of ["directness", "honesty", "conflict", "attachment", "when_hurt"] as const) if (d[k]) (out as Record<string, string>)[k] = d[k]!;
+  for (const k of ["hides", "unlock"] as const) {
+    const v = d[k]?.trim();
+    if (v) out[k] = v.slice(0, DIAL_TEXT_MAX);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Someone in its life off the show: who, and what is going on with them this month. */
 export type OffCamera = { name: string; who: string; going_on: string };
 
@@ -80,14 +99,14 @@ const HURT_WORDS: Record<Dials["when_hurt"], string> = {
  * safety, or when asked for an honest opinion of the person's own work (lib/companion-prompt.ts HONEST_RULE wins).
  */
 export function dialLines(d: Dials): string[] {
-  return [
+  return ([
     DIRECTNESS_WORDS[d.directness],
     HONESTY_WORDS[d.honesty],
-    `what you play down or lie about: ${d.hides}; what gets the truth out of you: ${d.unlock}`,
+    [d.hides ? `what you play down or lie about: ${d.hides}` : "", d.unlock ? `what gets the truth out of you: ${d.unlock}` : ""].filter(Boolean).join("; "),
     CONFLICT_WORDS[d.conflict],
     `${ATTACHMENT_WORDS[d.attachment]}${d.attachment_note ? ` (${d.attachment_note})` : ""}`,
     HURT_WORDS[d.when_hurt],
-  ];
+  ] as string[]).filter(Boolean);
 }
 
 /** What every dial is held to, said once beside them. */
@@ -511,6 +530,18 @@ export const HOUSE_BIBLES: Readonly<Record<string, Bible>> = {
 
 export const bibleFor = (characterId: string): Bible | null => HOUSE_BIBLES[characterId] ?? null;
 
+/**
+ * A character's dials: its house bible's, else its creator's (extras.dials) once all five choices are set, else null.
+ * Half-set dials are left out rather than guessed.
+ */
+export function dialsOf(c: { id: string; extras?: { dials?: CreatorDials } | null }): Dials | null {
+  const house = bibleFor(c.id);
+  if (house) return house.dials;
+  const d = c.extras?.dials;
+  if (!d?.directness || !d.honesty || !d.conflict || !d.attachment || !d.when_hurt) return null;
+  return { directness: d.directness, honesty: d.honesty, conflict: d.conflict, attachment: d.attachment, when_hurt: d.when_hurt, hides: d.hides ?? "", unlock: d.unlock ?? "" };
+}
+
 /** The off-camera people as prompt lines: who they are and what's going on, for texts only (never a date's prompt). */
 export const offCameraLines = (b: Bible): string[] => b.off_camera.map((p) => `${p.name}, ${p.who}: ${p.going_on}`);
 
@@ -530,9 +561,9 @@ export function dialLinesThirdPerson(d: Dials): string[] {
  * Step in, where the character talks to the person; `they` for a scene between two characters. Empty without a bible.
  * Never on a card: the dials stay hidden everywhere (David, 2026-12-09).
  */
-export function dialSheetLine(characterId: string, person: "you" | "they"): string {
-  const b = bibleFor(characterId);
-  if (!b) return "";
-  const lines = person === "you" ? dialLines(b.dials) : dialLinesThirdPerson(b.dials);
+export function dialSheetLine(c: { id: string; extras?: { dials?: CreatorDials } | null }, person: "you" | "they"): string {
+  const dials = dialsOf(c);
+  if (!dials) return "";
+  const lines = person === "you" ? dialLines(dials) : dialLinesThirdPerson(dials);
   return `How ${person === "you" ? "you handle" : "they handle"} the truth, conflict and getting close (show it in what ${person} do and say, never name it; it never overrides consent, safety or being honest about being an AI): ${lines.join("; ")}.`;
 }

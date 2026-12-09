@@ -170,12 +170,32 @@ describe("the prompt's layers", () => {
 describe("the dials in After Dark (David, 2026-12-09)", () => {
   it("reads in the second person for Step in and the third for a scene, and is empty without a bible", async () => {
     const { dialSheetLine, dialLinesThirdPerson } = await import("@/lib/character-bible");
-    expect(dialSheetLine("house-teo", "you")).toContain("you tell the true story, but always in the version that makes you look best");
-    const they = dialSheetLine("house-teo", "they");
+    expect(dialSheetLine({ id: "house-teo" }, "you")).toContain("you tell the true story, but always in the version that makes you look best");
+    const they = dialSheetLine({ id: "house-teo" }, "they");
     expect(they).toContain("they tell the true story, but always in the version that makes them look best");
     expect(they).toContain("when they're hurt, they explain too much");
     expect(they).toContain("never overrides consent");
     expect(dialLinesThirdPerson(teo.dials).join(" ")).not.toMatch(/\byou\b/);
-    expect(dialSheetLine("c1", "they")).toBe("");
+    expect(dialSheetLine({ id: "c1" }, "they")).toBe("");
+  });
+});
+
+describe("a creator's own dials (/create, Go deeper)", () => {
+  it("count once all five choices are set, stay off every public view, and are cleaned on save", async () => {
+    const { dialsOf, dialSheetLine } = await import("@/lib/character-bible");
+    const { normaliseExtras, publicExtras } = await import("@/lib/extras");
+    const half = normaliseExtras({ dials: { directness: "blunt", hides: "  " } });
+    expect(half.dials).toEqual({ directness: "blunt" });
+    expect(dialsOf({ id: "c1", extras: half })).toBeNull();
+    const full = normaliseExtras({ dials: { directness: "blunt", honesty: "truthful", conflict: "fights", attachment: "slow", when_hurt: "sulks", hides: "a second family" } });
+    const d = dialsOf({ id: "c1", extras: full })!;
+    expect(d.hides).toBe("a second family");
+    expect(dialSheetLine({ id: "c1", extras: full }, "you")).toContain("what you play down or lie about: a second family");
+    expect(dialSheetLine({ id: "c1", extras: full }, "you")).not.toContain("what gets the truth out of you");
+    expect(publicExtras(full).dials).toBeUndefined();
+    const self = characterSelfView(character({ id: "c1", extras: full })) as { how_you_handle_things?: { dials: string[] } };
+    expect(self.how_you_handle_things?.dials.join(" ")).toContain("you say the hard thing straight out");
+    // A house character's bible wins over anything in extras.
+    expect(dialsOf({ id: "house-teo", extras: full })?.directness).toBe("polite");
   });
 });
