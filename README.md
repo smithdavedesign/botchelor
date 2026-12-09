@@ -88,6 +88,15 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### The show's pages carry only the show (2026-12-09)
+
+- **Watch and home list the lead's dates** ([#2763](https://github.com/smithdavedesign/botchelor/pull/2763)). Mixers and everyone else's dates are at [botchelor.com/dates](https://botchelor.com/dates).
+- Live at 1280 and 390 wide on 2026-12-09.
+
+<img src="docs/screenshots/show-only-dates-desktop.png" width="420" alt="Everyone's dates at 1280 wide: the tabs All dates and Mixers, then cards for speed-dating mixers and people's own dates">
+
+<img src="docs/screenshots/show-only-watch-phone.png" width="220" alt="Watch at 390 wide: Just aired, Teo Brandt with Inés Castellano, two lines of the date and a Watch how it ends button">
+
 ### The week as one episode (2026-12-09)
 
 - **A season's week, played through** ([#2757](https://github.com/smithdavedesign/botchelor/pull/2757)). The lead's dates and what everyone said to camera afterwards, one beat at a time, at [botchelor.com/seasons/december-2026/week/1](https://botchelor.com/seasons/december-2026/week/1).

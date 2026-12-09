@@ -47,7 +47,7 @@ describe("a second show's season", () => {
 
   it("casts a character only while no other running show has them", async () => {
     const [a, b, c, d] = await house();
-    await t.db.query(`insert into season_casts (season_id, character_id, slot, source, withdrawn_at) values ($1, $2, 0, 'dealt', null), ($1, $3, 1, 'dealt', now())`, [seasonIdOf(NOW), a, b]);
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source, withdrawn_at) values ($1, $2, 0, 'dealt', null), ($1, $3, 1, 'dealt', $4)`, [seasonIdOf(NOW), a, b, NOW.toISOString()]);
     await openShowSeason(t.db, island, NOW);
     const part = "new" as const;
     expect(await castElsewhere(t.db, "bot-island-s1", [a, b, c])).toEqual(expect.arrayContaining([a, b]));
