@@ -9,7 +9,7 @@ import { seasonFormatSlug, setSeasonFormat } from "@/lib/season-format-store";
 import { seasonNumber } from "@/lib/season-ref";
 import { SEASON_VOTE_MIN, voteSeasonFormat } from "@/lib/season-vote";
 import { MONTHLY_FROM, nextSeasonStart, seasonIdOf } from "@/lib/season-window";
-import { backfillEpisodeSeasons, ensureShowSeasons, freezeFormat, frozenFormat, seasonKeyHealth, seasonKeysUpkeep, seasonSpans, SHOW_ID } from "@/lib/show-seasons";
+import { backfillEpisodeSeasons, fileDates, ensureShowSeasons, freezeFormat, frozenFormat, seasonKeyHealth, seasonKeysUpkeep, seasonSpans, SHOW_ID } from "@/lib/show-seasons";
 import { BASE_URL, setupEpisode, startTestDb } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -124,6 +124,59 @@ describe("a date knows its season", () => {
     for (let i = 0; i < ids.length; i++) expect((await seasonOf(ids[i])).season_id, stamps[i]).toBe(seasonIdOf(at(stamps[i])));
     expect((await seasonOf(unaired.id)).season_id).toBeNull();
     expect(await seasonKeyHealth(t.db)).toMatchObject({ aired: 6, stamped: 6, unstamped: 0, mismatched: 0 });
+  });
+
+  describe("and which show it was made for", () => {
+    const SEASON = "2026-11-01";
+    const filed = async (id: string) => (await t.db.query<{ made_for: string | null; show_id: string }>(`select made_for, show_id from episodes where id = $1`, [id])).rows[0];
+    const date = async () => {
+      const ep = (await setupEpisode()).episode;
+      await t.db.query(`update episodes set revealed_at = '2026-11-10T00:00:00Z', season_id = $2, made_for = null where id = $1`, [ep.id, SEASON]);
+      return (await t.db.query<{ id: string; a: string; b: string }>(`select id, character_a as a, character_b as b from episodes where id = $1`, [ep.id])).rows[0];
+    };
+    const castAs = (character: string, slot: number, source: string) =>
+      t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, $4)`, [SEASON, character, slot, source]);
+
+    it("with a lead, the show is the lead's dates and nobody else's, whoever booked them", async () => {
+      const [leads, other, house] = [await date(), await date(), await date()];
+      await castAs(leads.a, 0, "lead");
+      await t.db.query(`update episodes set creator_id = 'system' where id = $1`, [house.id]);
+      expect(await fileDates(t.db)).toBe(3);
+      expect(await filed(leads.id)).toEqual({ made_for: SHOW_ID, show_id: SHOW_ID });
+      // Nobody's show, and still part of the same history.
+      expect(await filed(other.id)).toEqual({ made_for: "", show_id: SHOW_ID });
+      expect((await filed(house.id)).made_for).toBe("");
+      expect(await fileDates(t.db)).toBe(0);
+    });
+
+    it("with no lead, it's the show's own dates and its cast's, not people's", async () => {
+      const [house, cast, half, people] = [await date(), await date(), await date(), await date()];
+      await t.db.query(`update episodes set creator_id = 'system' where id = $1`, [house.id]);
+      await castAs(cast.a, 0, "new");
+      await castAs(cast.b, 1, "new");
+      await t.db.query(`update episodes set character_a = $2, character_b = $3 where id = $1`, [half.id, cast.a, people.a]);
+      await fileDates(t.db);
+      expect([await filed(house.id), await filed(cast.id), await filed(half.id), await filed(people.id)].map((r) => r.made_for)).toEqual([SHOW_ID, SHOW_ID, "", ""]);
+    });
+
+    it("a mixer is nobody's show, even the lead's table", async () => {
+      const d = await date();
+      await castAs(d.a, 0, "lead");
+      await t.db.query(`insert into group_nights (id, kind, venue, created_by, status, couple_a, couple_b) values ('m1', 'mixer', 'jazz_bar', 'system', 'booked', '{}', '{}')`);
+      await t.db.query(`update episodes set group_id = 'm1' where id = $1`, [d.id]);
+      await fileDates(t.db);
+      expect((await filed(d.id)).made_for).toBe("");
+    });
+
+    it("is decided as it airs, and never before", async () => {
+      await ensureShowSeasons(t.db);
+      const ep = (await setupEpisode()).episode;
+      await t.db.query(`update episodes set revealed_at = null, status = 'ready', visibility = 'public', made_for = null where id = $1`, [ep.id]);
+      expect(await fileDates(t.db)).toBe(0);
+      const creator = (await t.db.query<{ creator_id: string }>(`select creator_id from episodes where id = $1`, [ep.id])).rows[0].creator_id;
+      await airEpisode(t.db, ep.id, creator);
+      expect((await filed(ep.id)).made_for).toBe("");
+    });
   });
 
   it("SEASON_KEYS=0 keeps the registry and stops the stamping", async () => {

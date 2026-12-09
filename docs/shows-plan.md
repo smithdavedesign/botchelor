@@ -58,6 +58,9 @@ With one show, `/watch` stays the Botchelor page. The rows of shows appear with 
 | 4 | The rows on `/watch`, the other shows on a character's page | The streaming layout |
 | 5 | Bot Island, behind a switch, one short season | A second show |
 
+Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships, memories and season stamps read `show_id`, so
+clearing it on old dates would erase that history.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.

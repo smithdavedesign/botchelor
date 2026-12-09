@@ -13,7 +13,7 @@
  *  - template: an always-on house-vs-house date; starts_at is null until the first viewer joins, then it
  *    plays on one shared clock — "join and the date starts" — so there is always something to drop into.
  */
-import { seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
 import type { Db } from "./db";
 import { dateNumberSql } from "./date-number";
@@ -640,6 +640,8 @@ export async function syncRoom(
     ).rows[0];
     // M14: the date just aired — recompute both characters' learned memory from their aired dates ($0).
     if (aired) {
+      // Which show it was made for, if any (lib/show-seasons.ts). The hourly job files one this misses.
+      if (seasonKeysOn()) await fileDates(db, { id: exists.episode_id }).catch(soft("watch: file date", 0));
       // #2600: the endings mix (lib/endings-lately.ts) counts it from the next read.
       forgetEndingsLately();
       // Its episode title (docs/show-style.md), best-effort and fire-and-forget (lib/episode-title.ts).
