@@ -16,16 +16,23 @@ import { cleanMessage } from "./errors";
  * gone slow loses rows, not requests). /admin shows them (opsSummary); the daily job keeps KEEP_DAYS.
  */
 
-/** What the log keeps: a server starting, the daily job's parts (lib/daily-parts.ts), and the failures and costs of the dates. */
-export type OpsEvent = "boot" | "daily_part" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
+/**
+ * What the log keeps: a server starting, the daily job's parts and the off-server runner's claim on a day's run
+ * (lib/daily-parts.ts), and the failures and costs of the dates.
+ */
+export type OpsEvent = "boot" | "daily_part" | "daily_runner" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
 
 const KEEP_DAYS = 30;
 const MAX_IN_FLIGHT = 20;
 const MAX_TEXT = 120;
 const MB = 1024 * 1024;
 
-/** Which server wrote a row: After Dark's own host, the show's, or a developer's machine. */
+/**
+ * Which server wrote a row: the off-server job runner (JOB_RUNNER, "github-actions": scripts/jobs/run-job.ts), After
+ * Dark's own host, the show's, or a developer's machine.
+ */
 export function opsHost(env: Record<string, string | undefined> = process.env): string {
+  if (env.JOB_RUNNER?.trim()) return env.JOB_RUNNER.trim().slice(0, 40);
   if (afterDarkOnly(env)) return "after-dark";
   return isDeployed(env) ? "show" : "local";
 }
@@ -83,7 +90,7 @@ export async function keepOps(event: OpsEvent, props: Props, db?: Db): Promise<v
 }
 
 /** track() and keep it: the analytics line in the container's log, and a row here that outlives the next deploy. */
-export function trackKept(event: Exclude<OpsEvent, "boot" | "daily_part" | "episode_generated">, props: Props): void {
+export function trackKept(event: Exclude<OpsEvent, "boot" | "daily_part" | "daily_runner" | "episode_generated">, props: Props): void {
   track(event, props);
   void keepOps(event, props);
 }

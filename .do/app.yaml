@@ -138,6 +138,8 @@ jobs:
       tag: "3.20"
     # Every hour at :20 the lobby on botchelor.com, then:
     # - at 16:20 UTC the daily job (or, on one day, the hour DAILY_MOVE names, if set: below), one part per request with a pause
+    #   (since 2026-12-09 GitHub Actions runs the parts off the show at 16:03, .github/workflows/daily-job.yml, and these
+    #   calls answer "skipped": runner while its claim is fresh; they run the parts here only when it didn't come)
     #   between (app/api/jobs/daily; run whole, it held
     #   the show's only instance for minutes and 504'd botchelor.com twice on 2026-11-11), then After Dark's daily job;
     # - in the other hours, the showcase check on ad.botchelor.com, and before it, from 17:20 to 23:20, the daily job's
