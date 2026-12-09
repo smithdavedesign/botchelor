@@ -3,7 +3,6 @@ import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import JsonLd from "@/app/JsonLd";
 import SetHero from "@/app/SetHero";
-import ShowTabs from "@/app/ShowTabs";
 import { getDb } from "@/lib/db";
 import { premiereTimeWords, type NextPremiere } from "@/lib/premiere-clock";
 import { withPortraits } from "@/lib/portrait-sql";
@@ -94,7 +93,6 @@ export default async function SeasonsPage() {
           ),
         ]}
       />
-      <ShowTabs active="/shows" t={t} />
       {/* The title band on the elimination set (the visual pop audit, 2026-11-20): the lead of the next premiere large
           beside the words, and its clock, which turns into an ON AIR light while it plays. */}
       <SetHero
