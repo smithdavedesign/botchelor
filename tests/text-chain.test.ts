@@ -49,7 +49,12 @@ async function date(creator: string, characterId: string, at: string, afterglow:
   expect(res.status).toBe(200);
   const episode = await res.json();
   if (opts.air !== false) await api.reveal(episode.id, creator);
-  await t.db.query(`update episodes set created_at = $2, afterglow = $3::jsonb where id = $1`, [episode.id, at, JSON.stringify(afterglow)]);
+  // An aired one aired when it was booked, back then (#2844: a morning after is stamped at its date's airing).
+  await t.db.query(`update episodes set created_at = $2, revealed_at = case when revealed_at is null then null else $2::timestamptz end, afterglow = $3::jsonb where id = $1`, [
+    episode.id,
+    at,
+    JSON.stringify(afterglow),
+  ]);
   return episode;
 }
 

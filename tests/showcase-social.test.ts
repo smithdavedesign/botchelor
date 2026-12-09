@@ -112,8 +112,10 @@ describe("likes and follows", () => {
     expect((await like(fan.cookie, hidden.post_id)).status).toBe(404);
     expect((await likePost(req("/x", { method: "POST", body: JSON.stringify({ on: true }) }), params({ id: older.post_id }))).status).toBe(401);
     const list = async (q: string, cookie?: string) => (await (await listGet(req(`/api/showcase${q}`, { cookie }))).json()).posts as { id: string; likes: number; liked: boolean }[];
-    expect((await list("", fan.cookie)).map((p) => p.id)).toEqual([newer.post_id, older.post_id]);
+    expect((await list("?sort=new", fan.cookie)).map((p) => p.id)).toEqual([newer.post_id, older.post_id]);
     expect((await list("?sort=trending", fan.cookie)).map((p) => p.id)).toEqual([older.post_id, newer.post_id]);
+    // The default is the top (2026-12-09): the most liked first, whenever it was published.
+    expect((await list("", fan.cookie)).map((p) => p.id)).toEqual([older.post_id, newer.post_id]);
     expect((await list("", fan.cookie)).find((p) => p.id === older.post_id)).toMatchObject({ likes: 1, liked: true });
     await like(fan.cookie, older.post_id, false);
     expect((await list("", fan.cookie)).find((p) => p.id === older.post_id)).toMatchObject({ likes: 0, liked: false });

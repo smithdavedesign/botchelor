@@ -326,7 +326,7 @@ function sheetLines(c: Character): string[] {
     `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
     c.voice ? `Voice: ${c.voice}` : "",
     ...voiceKitLines(c),
-    dialSheetLine(c.id, "you"),
+    dialSheetLine(c, "you"),
     c.extras.catchphrase ? `Catchphrase (once in a scene at most): ${c.extras.catchphrase}` : "",
     c.look.appearance ? `Looks: ${c.look.appearance}` : "",
   ].filter(Boolean);

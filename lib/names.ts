@@ -1,3 +1,5 @@
+import { escapeRegExp } from "./text";
+
 /**
  * The short name the show calls a character by ("Mira" for "Mira Quell"). Usually the first word, but not when the
  * first word isn't a name on its own: a possessive ("David's OC"), a title ("Mr. Fox", "Dr. Vale"), an article
@@ -85,3 +87,23 @@ export function personLikeName(name: string): boolean {
 
 /** A name as it's searched: lower case, accents off ("Inès" is found by "ines"). */
 export const fold = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/**
+ * #2819 (the 2026-12-09-0317 run: "a submitted line that begins with the character name gets duplicated in the transcript
+ * (Odalys: Odalys: …)"): a line that opens with its own speaker's name as a label ("Odalys: …", "**Odalys Vane:** …"),
+ * without the label, and the label it dropped; null when there's none. Only the speaker's full or short name followed
+ * by a colon counts, so "Note: …" and a line that merely says the name ("Odalys, really?") are left alone.
+ */
+export function withoutOwnLabel(line: string, name: string): { line: string; dropped: string } | null {
+  const names = [...new Set([name.trim(), shortName(name)])].filter(Boolean).sort((x, y) => y.length - x.length).map(escapeRegExp);
+  if (!names.length) return null;
+  const label = new RegExp(`^\\s*[*_]{0,2}\\s*(?:${names.join("|")})\\s*[*_]{0,2}\\s*:\\s*[*_]{0,2}\\s*`, "iu");
+  let rest = line;
+  let dropped = "";
+  // "Odalys: Odalys: …" loses both.
+  for (let m = label.exec(rest); m && /\p{L}/u.test(rest.slice(m[0].length)); m = label.exec(rest)) {
+    dropped ||= m[0].trim();
+    rest = rest.slice(m[0].length);
+  }
+  return dropped ? { line: rest, dropped } : null;
+}

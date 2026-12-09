@@ -6,6 +6,7 @@
  * David's rules (2026-12-09), held here: two shows at most, a character on one running show at a time, and a daily
  * ceiling of its own for each show, so nothing a second show makes spends Botchelor's. Nothing calls this on the site yet.
  */
+import { showDefaultDayUsd, showSwitchedOn } from "./bot-island-config";
 import type { Db } from "./db";
 import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatDef, type SeasonFormatSlug } from "./season-format";
 import { SHOW_ID } from "./show-id";
@@ -108,25 +109,33 @@ export async function showRun(db: Db, showId: string, now: Date = new Date()): P
   return { show: { id: show.id, title: show.title }, season, format: seasonFormat(season.format as SeasonFormatSlug), cast, lead: cast.find((c) => c.source === "lead")?.character_id ?? null };
 }
 
-/** Every show but Botchelor with a season running at `now`. */
-export async function secondShows(db: Db, now: Date = new Date()): Promise<ShowRun[]> {
+/** Every show but Botchelor with a season running at `now`, and its switch on (lib/bot-island-config.ts). */
+export async function secondShows(db: Db, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<ShowRun[]> {
   const { rows } = await db.query<{ show_id: string }>(
     `select distinct s.show_id from show_seasons s join shows w on w.id = s.show_id
       where s.show_id <> $1 and w.status = 'on_air' and s.starts_at <= $2 and s.ends_at > $2 order by s.show_id`,
     [SHOW_ID, now.toISOString()],
   );
-  return (await Promise.all(rows.map((r) => showRun(db, r.show_id, now)))).filter((r) => r !== null);
+  const on = rows.filter((r) => showSwitchedOn(r.show_id, env));
+  return (await Promise.all(on.map((r) => showRun(db, r.show_id, now)))).filter((r) => r !== null);
 }
 
-/** A second show's daily ceiling in dollars: SHOW_DAY_USD, nothing until it's set (David decides what a show may spend). */
-export const showDayUsd = (env: Record<string, string | undefined> = process.env): number => {
-  const n = Number(env.SHOW_DAY_USD?.trim() || 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
+/**
+ * A second show's daily ceiling in dollars: SHOW_DAY_USD when it's set (0 stops every show's spending), else the show's
+ * own approved day (Bot Island's $0.25 while its switch is on), else nothing (David decides what a show may spend).
+ */
+export const showDayUsd = (env: Record<string, string | undefined> = process.env, showId: string | null = null): number => {
+  const set = env.SHOW_DAY_USD?.trim();
+  if (set) {
+    const n = Number(set);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return showId ? showDefaultDayUsd(showId, env) : 0;
 };
 
 /** Holds `usd` against a show's own day before anything is made, in one statement; false past its ceiling. Never settled down. */
 export async function holdShowBudget(db: Db, showId: string, usd: number, now: Date = new Date(), env: Record<string, string | undefined> = process.env): Promise<boolean> {
-  const cap = showDayUsd(env);
+  const cap = showDayUsd(env, showId);
   if (showId === SHOW_ID || !(usd > 0) || usd > cap) return false;
   const { rows } = await db.query(
     `insert into show_spend (show_id, day, usd) values ($1, $2, $3)

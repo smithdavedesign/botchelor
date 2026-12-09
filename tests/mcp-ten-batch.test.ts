@@ -104,9 +104,12 @@ describe("previews that start and spend nothing (#490, #485)", () => {
     scriptOutcome({ ending: "friends" });
     scriptedModel([episodeJson()]);
     const ep = (await call("go_on_date", { character_id: hostChar, partner_id: HOUSE_PARTNER_ID }, host)).structuredContent.episode.id;
-    const refused = await call("predict", { episode_id: ep, pick: "friends", dry_run: true }, ctx);
+    const refused = await call("rate_character", { character_id: hostChar, category: "likable", dry_run: true }, ctx);
     expect(refused.isError).toBe(true);
-    expect(refused.content[0].text).toMatch(/predict has no dry_run or dry run, so nothing was done or spent/);
+    expect(refused.content[0].text).toMatch(/rate_character has no dry_run or dry run, so nothing was done or spent/);
+    // #2825: predict's dry run is preview: dry_run is read as it, and nothing is saved.
+    const previewed = (await call("predict", { episode_id: ep, pick: "friends", dry_run: true }, ctx)).structuredContent;
+    expect(previewed).toMatchObject({ preview: true, read_arguments_as: ["dry_run → preview"] });
     expect((await t.db.query(`select 1 from predictions`)).rows).toHaveLength(0);
     // create_character's dry run is check_only: preview is read as it, and nothing is saved.
     const checked = (await call("create_character", { ...validCharacter({ name: "Wren Kestrel" }), preview: true }, ctx)).structuredContent;

@@ -1,0 +1,64 @@
+/**
+ * Bot Island's season, set up by the hourly job once its switch is on (lib/bot-island-config.ts; docs/shows-plan.md
+ * step 5). Opening it writes the show and its season; casting it writes the eight in billing order, a reserve on the
+ * same side standing in for anyone who's gone private, stopped dating or is on another show then. Both are idempotent,
+ * so every pass after the first only checks. Off, it reads nothing and writes nothing.
+ */
+import { BOT_ISLAND, botIslandOn, type IslandPick } from "./bot-island-config";
+import type { Db } from "./db";
+import { isHouseBotSql } from "./house-bots";
+import { castElsewhere, castShowSeason, openShowSeason } from "./show-run";
+
+type Env = Record<string, string | undefined>;
+export type BotIslandSetup = { state: "off" } | { state: "over" } | { state: "ready"; season: string; cast: string[] } | { state: "refused"; season: string | null; reason: string };
+
+/** Who can be cast: public, open to dates (or the house's own), and played by the house, so the show's dates can pair them. */
+async function castable(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  const { rows } = await db.query<{ id: string }>(
+    `select c.id from characters c where c.id = any($1::text[]) and c.visibility = 'public' and (c.is_house or c.open_to_dates)
+        and c.owner_id is distinct from 'deleted' and (c.is_house or ${isHouseBotSql("c.owner_id")})`,
+    [[...ids]],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
+/** The cast as it can be today: each of the eight, or the first free reserve on their side. Short when reserves run out. */
+export async function islandCast(db: Db, season: string): Promise<IslandPick[]> {
+  const everyone = [...BOT_ISLAND.cast, ...BOT_ISLAND.reserves].map((p) => p.id);
+  const [open, busy] = await Promise.all([castable(db, everyone), castElsewhere(db, season, everyone)]);
+  const free = (p: IslandPick) => open.has(p.id) && !busy.includes(p.id);
+  const reserves = BOT_ISLAND.reserves.filter(free);
+  return BOT_ISLAND.cast.flatMap((p) => {
+    if (free(p)) return [p];
+    const i = reserves.findIndex((r) => r.side === p.side);
+    return i < 0 ? [] : reserves.splice(i, 1);
+  });
+}
+
+/** The hourly job's part: with the switch on, open Bot Island's season and cast it, once. */
+export async function ensureBotIsland(db: Db, now: Date = new Date(), env: Env = process.env): Promise<BotIslandSetup> {
+  if (!botIslandOn(env)) return { state: "off" };
+  if (now >= BOT_ISLAND.ends) return { state: "over" };
+  let season =
+    (await db.query<{ id: string }>(`select id from show_seasons where show_id = $1 and starts_at = $2`, [BOT_ISLAND.id, BOT_ISLAND.starts.toISOString()])).rows[0]?.id ??
+    null;
+  if (!season) {
+    const opened = await openShowSeason(db, { show: BOT_ISLAND.id, title: BOT_ISLAND.title, format: BOT_ISLAND.format, starts: BOT_ISLAND.starts, ends: BOT_ISLAND.ends }, now);
+    if (!opened.ok) return { state: "refused", season: null, reason: opened.reason };
+    season = opened.season;
+  }
+  const cast = async () =>
+    (await db.query<{ character_id: string }>(`select character_id from season_casts where season_id = $1 order by slot`, [season])).rows.map((r) => r.character_id);
+  const already = await cast();
+  if (already.length) return { state: "ready", season, cast: already };
+  const picks = await islandCast(db, season);
+  const sides = new Set(picks.map((p) => p.side));
+  if (picks.length < 4 || sides.size < 2) return { state: "refused", season, reason: `only ${picks.length} of the cast are free` };
+  const done = await castShowSeason(
+    db,
+    season,
+    picks.map((p) => ({ id: p.id, part: "new" as const })),
+  );
+  if (!done.ok && done.reason !== "already cast") return { state: "refused", season, reason: done.reason };
+  return { state: "ready", season, cast: await cast() };
+}

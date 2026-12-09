@@ -167,7 +167,8 @@ export default async function ShowcaseBrowser({
         )}
         <div className="showcase-bar">
           <div className="showcase-sides" role="group" aria-label="Sort">
-            {seg("new", !f.sort && !f.following, href({ sort: undefined, following: undefined }), "Newest")}
+            {seg("top", !f.sort && !f.following, href({ sort: undefined, following: undefined }), "Top")}
+            {seg("new", f.sort === "new" && !f.following, href({ sort: "new", following: undefined }), "Newest")}
             {seg("trending", f.sort === "trending" && !f.following, href({ sort: "trending", following: undefined }), "Trending")}
             {viewer.id && seg("following", Boolean(f.following), href({ following: true, sort: undefined }), "Following")}
           </div>

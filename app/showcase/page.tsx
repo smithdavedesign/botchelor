@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Icon from "@/app/Icon";
+import { getT } from "@/lib/i18n/server";
 import { myRequests } from "@/lib/showcase-social";
 import { getDb } from "@/lib/db";
 import { pageMetadata } from "@/lib/seo";
@@ -8,7 +9,6 @@ import { parseFilters } from "@/lib/showcase";
 import ShowcaseBrowser from "./ShowcaseBrowser";
 import { reelsQuery } from "./reels/reel-shared";
 import { pageViewer } from "./viewer";
-import StudioTabs from "@/app/studio/StudioTabs";
 import { pgAccess } from "@/lib/studio/pg";
 import type { Db } from "@/lib/db";
 import { shared } from "@/lib/shared-cache";
@@ -53,13 +53,14 @@ export default async function ShowcasePage({ searchParams }: Props) {
   const sp = await searchParams;
   const filters = parseFilters(sp);
   const studio = await studioDoor(db, viewer.id);
+  const t = await getT();
   // "Now showing" (lib/showcase-feature.ts): the gallery as it opens, nothing filtered, the same for everyone, so from
   // a few seconds' shared copy (lib/shared-cache.ts).
   const feature = isUnfiltered(filters) ? await shared("showcase:feature", () => showcaseFeature(db)) : null;
   return (
     <div className="showcase-page page-full">
-      {/* The Studio door's first room (app/studio/StudioTabs.tsx, 2026-11-16): what everyone made, beside where it's made. */}
-      <StudioTabs current="gallery" />
+      {/* No Studio strip (2026-12-09, Dave: "I thought we split the create and the showcase"): the Showcase is the
+          Characters door's (app/Nav.tsx), the Studio is Create's. */}
       <div className="showcase-head">
         {/* "Showcase" on the tab too (docs/glossary.md); /reels still comes here, and the full-screen view keeps that word. */}
         <h1>Showcase</h1>
@@ -67,6 +68,10 @@ export default async function ShowcasePage({ searchParams }: Props) {
             its own button does (2026-11-22: they opened on whatever was liked most, the same picture as the newest tile). */}
         <Link href={`/showcase/reels${feature ? `?start=${encodeURIComponent(feature.id)}` : reelsQuery(sp)}`} className="button secondary small showcase-reels-link">
           <Icon name="play" /> Watch full screen
+        </Link>
+        {/* Where the Studio switcher was (2026-12-09, Dave: "just have a cta on each page"): the way to make your own. */}
+        <Link className="button small showcase-make-link" href={studio ? `/studio?character=${encodeURIComponent(studio.id)}` : "/create"} data-track="showcase-studio-top">
+          <Icon name="sparkles" /> {studio ? t("Shoot {name} in the Studio", { name: studio.name }) : t("Make your own character")}
         </Link>
       </div>
       <p className="muted">Pictures, clips and date reels their creators chose to share. Everything here was made with AI, and every character is a fictional adult.</p>
