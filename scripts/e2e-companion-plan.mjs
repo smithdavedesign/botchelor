@@ -205,8 +205,13 @@ async function main() {
     });
 
     await step("the plan page says the price and the renewal; Subscribe waits for both boxes and carries a random checkout id", async () => {
-      await page.getByRole("link", { name: /Talk without a limit/ }).click();
-      await page.waitForURL(/\/companion\/plan$/);
+      // The out-of-replies card sells it as a status and names who they were texting (2026-12-09): ?with=<their id>.
+      await page.getByRole("link", { name: /^Keep texting / }).click();
+      await page.waitForURL(/\/companion\/plan\?with=/);
+      await page.locator(".money-pitch", { hasText: /^Be the one \S+ texts back\.$/ }).waitFor();
+      // Monthly is picked first; the year is beside it (lib/paid-plans.ts PlanSpec.year).
+      assert(await page.getByLabel(/^Monthly:/).isChecked(), "monthly is the default");
+      await page.getByLabel(/^Yearly: \$59\.99 a year/).waitFor();
       // The 1-day free trial (lib/companion-shared.ts COMPANION_TRIAL_DAYS), said under the price and in the renewal terms.
       await page.locator(".money-trial", { hasText: "Starts with a 1-day free trial" }).waitFor();
       await page.getByText("A 1-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then $9.99 a month, charged every month until you cancel", { exact: false }).waitFor();

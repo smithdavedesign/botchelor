@@ -1229,3 +1229,41 @@ button.voice-note-play {
   color: var(--pass-ink);
   font-family: var(--font-display);
 }
+
+/* The plan's monthly / yearly choice (app/companion/plan/PlanCheckout.tsx, 2026-12-09). */
+.plan-terms {
+  border: 0;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.plan-save {
+  color: var(--accent-text);
+}
+.money-year {
+  margin-top: 0;
+}
+
+/* The plan sold as a status (2026-12-09 competitor teardown): one line in the plan's voice, on the plan page, its band
+   and the out-of-replies card. */
+.money-pitch {
+  font-family: var(--font-display, inherit);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  margin: var(--space-1) 0;
+}
+.companion-out-pitch {
+  font-weight: 600;
+}
+
+/* A plan member's text to the lead, quoted on the ceremony card (lib/viewer-quotes.ts, 2026-12-09). */
+.botchelor-viewer-quote {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+.botchelor-viewer-quote p {
+  margin: var(--space-1) 0;
+  font-style: italic;
+}

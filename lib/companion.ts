@@ -228,6 +228,8 @@ type ThreadRow = {
   reply_length: ReplyLength;
   /** True until the person turns this character's texts on ("Hear from" on a verdict card, or the thread's Settings). */
   muted_proactive: boolean;
+  /** Whether the character may quote this person's texts on the show, unsigned (lib/viewer-quotes.ts). */
+  quote_ok?: boolean;
   summary: string | null;
   scene: VenueId | null;
   /** The scene's roleplay (`first` is YOU or the character's id); null without one, and always null while texting. */
@@ -248,7 +250,7 @@ const NOT_FOUND = fail(404, "not_found", "Not found.");
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, summary, scene, roleplay, opening, story, tracker from companion_threads where id = $1 and user_id = $2`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, minor_declared_at, reply_length, muted_proactive, quote_ok, summary, scene, roleplay, opening, story, tracker from companion_threads where id = $1 and user_id = $2`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -637,6 +639,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       })),
       reply_length: t.reply_length,
       texts: !t.muted_proactive,
+      quote_ok: t.quote_ok === true,
       scene: isScenePlace(t.scene) ? t.scene : null,
       roleplay: t.scene && t.roleplay ? roleplayView(t.roleplay, ref.name) : null,
       // The roleplay's goal and how far its story has got (lib/companion-story.ts), the same as Step in's.
@@ -1669,6 +1672,14 @@ export async function setTexts(db: Db, userId: string, threadId: string, on: boo
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
   await db.query(`update companion_threads set muted_proactive = $2 where id = $1`, [t.id, !on]);
+  return getThread(db, userId, threadId);
+}
+
+/** The thread's switch for being quoted on the show, unsigned (lib/viewer-quotes.ts). */
+export async function setQuoteOk(db: Db, userId: string, threadId: string, on: boolean): Promise<CompanionSend> {
+  const t = await ownThread(db, userId, threadId);
+  if (!t) return missing(db, userId);
+  await db.query(`update companion_threads set quote_ok = $2 where id = $1`, [t.id, on]);
   return getThread(db, userId, threadId);
 }
 

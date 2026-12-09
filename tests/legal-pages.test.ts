@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (8 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (9 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,9 +231,10 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 8 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 8 December 2026\./);
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(8 December\): making an account with a handle now asks for your email address/);
+  it("is dated 9 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 9 December 2026\./);
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(9 December\): with the Companion Plan you can let the season's lead quote your texts/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(8 December\): making an account with a handle now asks for your email address/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(1 December\): the After Dark section now shows, in a picture, what a character remembers/);
     // What a character remembers, mapped (app/MemoryMap.tsx), and what crosses between the show and After Dark.
     expect(render(PrivacyPage)).toContain('id="privacy-memory-a"');
@@ -274,7 +275,7 @@ describe("the privacy notice", () => {
     expect(render(PrivacyPage)).toMatch(/Claude, reached through OpenRouter/);
     expect(render(PrivacyPage)).not.toMatch(/Vercel hosts|AI Gateway/);
     expect(render(PrivacyPage)).toMatch(/Before that \(1 November\): Analytics names the three events/);
-    expect(render(TermsPage)).toMatch(/Last updated 8 December 2026\./);
+    expect(render(TermsPage)).toMatch(/Last updated 9 December 2026\./);
     // The home page's third-party badge, named where the other measuring is (2026-11-22 audit).
     expect(strip(render(PrivacyPage))).toMatch(/a picture loaded from LaunchNest's own site\s+\(launchnest\.io\) when you scroll down to it/);
     // Drawn by HomeBadge (2026-11-27): the same link around a lazy img, hidden if the directory's site fails to load it.

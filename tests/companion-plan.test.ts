@@ -9,7 +9,8 @@ import { setCompanionModelForTests } from "@/lib/companion";
 import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, companionAllowance, pruneCompanionUsage } from "@/lib/companion-plan";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { grantPlan, planLink, planState, plansOn, prunePlanCheckouts, sendPlanReminders, subscriptionOwner } from "@/lib/paid-plans";
+import { grantPlan, planLink, planPrice, planState, plansOn, PLANS, prunePlanCheckouts, sendPlanReminders, subscriptionOwner, yearSaving } from "@/lib/paid-plans";
+import { quotable, VIEWER_QUOTE_MAX, viewerQuote } from "@/lib/viewer-quotes";
 import { invoicePeriodEnd, invoiceSubscription, paidAtLeast, RENEWAL_GRACE_MS, subscriptionEnding, subscriptionPeriodEnd } from "@/lib/stripe";
 import { BASE_URL, FAKE_WEBHOOK_SECRET, signedInCookie, startTestDb, stripeSignature, TEST_SESSION_SECRET } from "./helpers";
 
@@ -80,7 +81,7 @@ async function say(cookie: string, id: string, body: Record<string, unknown> = {
 const usage = async (userId: string) => (await t.db.query<{ replies: number }>(`select replies from companion_usage where user_id = $1`, [userId])).rows[0]?.replies ?? 0;
 
 describe("the free tier", () => {
-  it("gives 30 replies a day across every companion, the opener free, then the plan before the next message", async () => {
+  it("gives COMPANION_FREE_PER_DAY replies a day across every companion, the opener free, then the plan before the next message", async () => {
     vi.stubEnv("COMPANION_PLAN_LINK", LINK);
     const me = await person();
     const id = await openThread(me.cookie);
@@ -208,6 +209,25 @@ describe("subscribing", () => {
     expect((await t.db.query(`select user_id, plan from plan_checkouts where id = $1`, [ref])).rows[0]).toEqual({ user_id: me.id, plan: "companion" });
   });
 
+  it("sells the year too (2026-12-09): its own link, the click remembered as a year, never while the plan is off sale", async () => {
+    const me = await person();
+    // Off sale: the yearly link is never offered alone.
+    expect(planLink("companion", {}, "year")).toBeNull();
+    expect(planLink("companion", { COMPANION_PLAN_LINK: LINK }, "year")?.href).toBe(PLANS.companion.year!.link);
+    expect(planPrice("companion", {}, "year")).toBe("$59.99 a year");
+    expect(yearSaving(999, 5999)).toBe(50);
+    vi.stubEnv("COMPANION_PLAN_LINK", LINK);
+    const res = await checkout({ ...ok, term: "year" }, me.cookie);
+    expect(res.status).toBe(200);
+    const url = new URL(((await res.json()) as Any).url);
+    expect(url.origin + url.pathname).toBe(PLANS.companion.year!.link);
+    const ref = url.searchParams.get("client_reference_id")!;
+    expect((await t.db.query(`select plan, term from plan_checkouts where id = $1`, [ref])).rows[0]).toEqual({ plan: "companion", term: "year" });
+    // Monthly stays the default.
+    const month = new URL(((await (await checkout(ok, me.cookie)).json()) as Any).url);
+    expect(month.origin + month.pathname).toBe(LINK);
+  });
+
   it("is refused while the plan isn't on sale", async () => {
     const me = await person();
     expect((await checkout(ok, me.cookie)).status).toBe(409);
@@ -261,6 +281,24 @@ describe("the webhook", () => {
     const plans = (await (await plansRoute(req("/api/plans", null, me.cookie, "GET"))).json()) as Any;
     expect(plans.plans[0]).toMatchObject({ plan: "companion", status: "active", active: true, manage: "https://billing.stripe.com/p/login/abc" });
     expect((await companionAllowance(t.db, me.id)).unlimited).toBe(true);
+  });
+
+  it("a paid yearly checkout runs a year, and its receipt says every year", async () => {
+    on();
+    const me = await person();
+    const res = await checkoutRoute(req("/api/plans/checkout", { plan: "companion", term: "year", attest: true, renews: true }, me.cookie));
+    const ref = new URL(((await res.json()) as Any).url).searchParams.get("client_reference_id")!;
+    const before = Date.now();
+    // A monthly price's worth isn't enough for a year's click.
+    const cheap = { id: "evt_y0", type: "checkout.session.completed", data: { object: { id: "cs_y0", mode: "subscription", payment_status: "paid", amount_total: 999, currency: "usd", client_reference_id: ref, subscription: "sub_y0" } } };
+    expect((await send(cheap)).status).toBe(200);
+    expect((await planState(t.db, me.id, "companion")).status).toBe("none");
+    await send({ id: "evt_y", type: "checkout.session.completed", data: { object: { id: "cs_y", mode: "subscription", payment_status: "paid", amount_total: 5999, currency: "usd", client_reference_id: ref, subscription: "sub_y", customer_details: { email: "me@example.com" } } } });
+    const state = await planState(t.db, me.id, "companion");
+    expect(state.status).toBe("active");
+    expect(new Date(state.period_end!).getTime() - before).toBeGreaterThan(364 * 86_400_000);
+    expect(sent.at(-1)!.text).toContain("$59.99 a year, charged every year until you cancel");
+    expect(sent.at(-1)!.text).toContain("the end of the year you paid for");
   });
 
   it("a free trial (David, 2026-12-08): the $0 checkout starts the plan for the trial, and the first charge extends it", async () => {
@@ -493,5 +531,34 @@ describe("pruning", () => {
     );
     await prunePlanCheckouts(t.db);
     expect((await t.db.query<{ id: string }>(`select id from plan_checkouts`)).rows.map((r) => r.id)).toEqual(["new"]);
+  });
+});
+
+describe("subscribers' texts on the show (lib/viewer-quotes.ts, 2026-12-09)", () => {
+  it("quotes only a short, clean line with nothing that points back at them", () => {
+    expect(quotable("Keep Sable, she actually listens to you.")).toBe("Keep Sable, she actually listens to you.");
+    expect(quotable("hi")).toBeNull();
+    expect(quotable("Call me on 555 123 4567 tonight please")).toBeNull();
+    expect(quotable("follow me @somebody for more of this")).toBeNull();
+    expect(quotable("check out https://example.com it is great")).toBeNull();
+    expect(quotable("x".repeat(VIEWER_QUOTE_MAX + 1))).toBeNull();
+  });
+
+  it("reads a plan member's text to the lead only once they've switched it on", async () => {
+    vi.stubEnv("COMPANION_PLAN_LINK", LINK);
+    const me = await person();
+    const id = await openThread(me.cookie);
+    await grantPlan(t.db, me.id, "companion", "initial", { subscriptionId: "sub_q" });
+    expect((await say(me.cookie, id, { action: "send", text: "Keep Sable, she actually listens to you." })).status).toBe(200);
+    const since = new Date(Date.now() - 86_400_000);
+    // Off until they turn it on.
+    expect(await viewerQuote(t.db, CAST.id, since)).toBeNull();
+    const on = await say(me.cookie, id, { action: "quote", on: true });
+    expect(on.status).toBe(200);
+    expect(on.body.view.quote_ok).toBe(true);
+    expect((await viewerQuote(t.db, CAST.id, since))?.text).toBe("Keep Sable, she actually listens to you.");
+    // A lapsed plan isn't quoted.
+    await grantPlan(t.db, me.id, "companion", "expiry", { subscriptionId: "sub_q" });
+    expect(await viewerQuote(t.db, CAST.id, since)).toBeNull();
   });
 });
