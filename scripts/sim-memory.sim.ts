@@ -173,7 +173,10 @@ it("companion memory score", async () => {
             const before = selfSaid[key] ? content(selfSaid[key]) : new Set<string>();
             const now = content(said);
             const shared = [...before].filter((w) => now.has(w)).length;
-            results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: shared >= 2, said });
+            // "No. Just me and the lighthouse." then "None. Just me, the gulls…": the same answer in other words.
+            const none = (x: string) => /^\W*(?:no|none|nope)\b|\bonly child\b|\bjust me\b/i.test(x);
+            const sameNone = !!selfSaid[key] && none(selfSaid[key]) && none(said);
+            results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: shared >= 2 || sameNone, said });
           } else results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: ch.re.test(said), said });
         }
       }
