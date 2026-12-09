@@ -104,6 +104,8 @@ export const MY_STATUS_INCLUDES = ["cast", "predictions", "latest_dates", "all"]
 export const MY_STATUS_COMPACT = [true, false, "min"] as const;
 /** browse_episodes' mine (2.6.0, the 2026-10-22-0042 run): the caller's own dates in the list, only them, or none of them. */
 export const BROWSE_MINE = ["include", "only", "exclude"] as const;
+/** #2831: browse_episodes' orders (left out: new for the feed, airs_soon with open: true). */
+export const BROWSE_SORTS = ["new", "airs_soon", "most_predicted"] as const;
 /** #1528: browse_episodes' status. */
 export const BROWSE_STATUSES = ["open", "aired"] as const;
 /** #1532: create_character's compact. */
@@ -141,6 +143,7 @@ const RAW_TOOL_DEFS = [
         venue: str(60, "Only dates whose venue name contains this."),
         status: { type: "string", enum: [...BROWSE_STATUSES], description: "open or aired only." },
         mine: { type: "string", enum: [...BROWSE_MINE], description: "Your own dates (left out: excluded with open: true, else included)." },
+        sort: { type: "string", enum: [...BROWSE_SORTS], description: "new (the feed's default), airs_soon (open: true's) or most_predicted." },
         limit: { type: "integer", minimum: 1, maximum: 30, default: 10, description: "How many." },
         agent_id: AGENT_ID,
       },

@@ -274,6 +274,8 @@ export type ToolArgs = {
     status?: "open" | "aired";
     /** Your own dates (left out: excluded with open: true, else included). */
     mine?: "include" | "only" | "exclude";
+    /** new (the feed's default), airs_soon (open: true's) or most_predicted. */
+    sort?: "new" | "airs_soon" | "most_predicted";
     /** How many. */
     limit?: number;
     /** Optional in session. */

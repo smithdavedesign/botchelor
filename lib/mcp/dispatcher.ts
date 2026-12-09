@@ -85,7 +85,7 @@ import {
 // Phase 3 of the lib/mcp.ts split: tool defs + their constants moved out.
 import { bare, BOOKING_RULE, COMPACT_CARDS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, OPEN_MEANS, PARTNER_STYLE_DOC, POINTS_NOTE, SHEET_PROPS, thin } from "./constants";
 export { BOOKING_RULE } from "./constants";
-import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
+import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_SORTS, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
@@ -949,6 +949,7 @@ const ownDescription = (name: string): string => String(TOOL_DEFS.find((t) => t.
  */
 export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "browse_episodes.mine": BROWSE_MINE,
+  "browse_episodes.sort": BROWSE_SORTS,
   "browse_episodes.status": BROWSE_STATUSES,
   "create_character.compact": CREATE_COMPACT,
   "answer_roleplay.answer": ROLEPLAY_ANSWERS,
@@ -5493,7 +5494,7 @@ const ENTITIES_NOTE = "HTML entities in what you sent were decoded once (entitie
 
 /** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
 const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
-const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"], more_tools: ["query", "q", "tool", "tool_name", "args", "params", "input"] };
+const UNLISTED_ARGS: Record<string, readonly string[]> = { my_status: ["character_id"], swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"], more_tools: ["query", "q", "tool", "tool_name", "args", "params", "input"] };
 /** What a general min reply leaves out whole: blocks that explain or list more than what just happened. */
 const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agents_characters", "left_out", "agents_date_budget_today", "agents_on_now", "live_agents_now", "next", "read_arguments_as"]);
 
@@ -6984,8 +6985,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       );
       const feed = all.filter(filtered).filter((e) => (mineMode === "only" ? yours.has(String(e.id)) : mineMode === "exclude" ? !yours.has(String(e.id)) : true));
       const isYours = (id: string) => (yours.has(id) ? { yours: true } : {});
-      const filterNote =
-        forChar || venue || args.mine !== undefined || airedOnly ? { filter: { ...(forChar ? { character_id: forChar } : {}), ...(venue ? { venue } : {}), ...(args.mine !== undefined ? { mine: mineMode } : {}), ...(airedOnly ? { status: "aired" } : {}) } } : {};
+      const filterNote = {
+        ...(typeof args.sort === "string" ? { sort: args.sort } : {}),
+        ...(forChar || venue || args.mine !== undefined || airedOnly ? { filter: { ...(forChar ? { character_id: forChar } : {}), ...(venue ? { venue } : {}), ...(args.mine !== undefined ? { mine: mineMode } : {}), ...(airedOnly ? { status: "aired" } : {}) } } : {}),
+      };
       // #343: the dates still open for predictions (not aired, public), soonest to air first; the caller's own only when mine asks.
       const unaired = feed.filter((e) => !e.revealed && e.visibility === "public").map((e) => String(e.id));
       // 2.4.2: when each really airs (airTimings), soonest first; predictions stay open until then.
@@ -7006,9 +7009,31 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #2611 (the 2026-12-04-0135 run: listed with a second left, then predict said "already aired"): a date closer to
       // airing than PREDICT_MARGIN_SECONDS goes last, marked closing, and next_calls never points at it.
       const closing = (id: string) => left(id) < PREDICT_MARGIN_SECONDS * 1000;
+      // #2831 (the 2026-12-09-0517 run: sort came back "Ignored"): new (the feed's order, newest first), airs_soon, or
+      // most_predicted (the most picks first). Left out: the feed is new, open: true is airs_soon.
+      const sort = BROWSE_SORTS.find((x) => x === args.sort) ?? null;
+      const feedAt = new Map(feed.map((e, i) => [String(e.id), i]));
+      const picks =
+        sort === "most_predicted" && feed.length
+          ? new Map(
+              (
+                await db
+                  .query<{ id: string; n: number }>(`select episode_id::text as id, count(*)::int as n from predictions where episode_id = any($1) group by 1`, [feed.map((e) => String(e.id))])
+                  .catch(soft("browse: picks per date", { rows: [] as { id: string; n: number }[] }))
+              ).rows.map((r) => [r.id, r.n]),
+            )
+          : new Map<string, number>();
+      const byFeed = (x: string, y: string) => (feedAt.get(x) ?? 0) - (feedAt.get(y) ?? 0);
+      const byPicks = (x: string, y: string) => (picks.get(y) ?? 0) - (picks.get(x) ?? 0);
       const open = unaired
         .filter((id) => timings.has(id) && stillOpen.has(id))
-        .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
+        .sort(
+          (x, y) =>
+            Number(closing(x)) - Number(closing(y)) ||
+            (sort === "new" ? byFeed(x, y) : sort === "most_predicted" ? byPicks(x, y) : 0) ||
+            left(x) - left(y) ||
+            (x < y ? -1 : x > y ? 1 : 0),
+        );
       // #2778: dates a pick from here would be refused on (made from the same connection), marked and never suggested.
       const sameConn = await sameConnectionDates(db, open, ctx.visitor, who?.id ?? null).catch(soft("browse: same connection", new Set<string>()));
       const predictable = open.filter((id) => !yours.has(id) && !sameConn.has(id));
@@ -7057,7 +7082,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               { ...filterNote, episodes, empty_note: forChar || venue || mineMode === "only" ? "Nothing to predict that matches the filter right now: browse_episodes with open: true and no filter lists the rest." : nothingOpen },
         };
       }
-      const episodes = feed.slice(0, limit).map((e) => {
+      const openAt = new Map(open.map((id, i) => [id, i]));
+      const ordered =
+        sort === "airs_soon"
+          ? [...feed].sort((x, y) => (openAt.get(String(x.id)) ?? Infinity) - (openAt.get(String(y.id)) ?? Infinity) || byFeed(String(x.id), String(y.id)))
+          : sort === "most_predicted"
+            ? [...feed].sort((x, y) => byPicks(String(x.id), String(y.id)) || byFeed(String(x.id), String(y.id)))
+            : feed;
+      const episodes = ordered.slice(0, limit).map((e) => {
         const id = String(e.id);
         const listed = { ...trimEpisode(e), ...browseStatus(e, open.includes(id)), ...isYours(id) };
         return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id) && !sameConn.has(id), ...(sameConn.has(id) ? { same_connection: true } : {}), ...timingOf(id) } : listed;
@@ -7532,7 +7564,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? Boolean((await db.query<{ at: unknown }>(`select status_static_at as at from mcp_sessions where id = $1`, [session.id]).catch(() => ({ rows: [] as { at: unknown }[] }))).rows[0]?.at)
             : false));
       if (session && !staticSeen) await db.query(`update mcp_sessions set status_static_at = now() where id = $1 and status_static_at is null`, [session.id]).catch(() => {});
-      const [points, tokens, mine, passReserved, scheduled, season] = await Promise.all([
+      const [points, tokens, allMine, passReserved, scheduled, season] = await Promise.all([
         getPointsBreakdown(db, who.id),
         episodeAllowance(db, who.id),
         listMyDatingProfiles(db, who.id),
@@ -7541,6 +7573,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #2632: the season score get_leaderboard shows, beside the all-time points, so the two don't read as a disagreement.
         seasonStanding(db, who.id).catch(soft("my_status season points", null)),
       ]);
+      // #2831 (the 2026-12-09-0517 run: character_id came back "Ignored"): one of yours narrows the reply to that character
+      // (its matches, deck and dates); another id is said and the reply covers them all.
+      const askedFor = typeof args.character_id === "string" && args.character_id.trim() ? args.character_id.trim() : null;
+      const focus = askedFor && allMine.some((c) => c.id === askedFor) ? askedFor : null;
+      const mine = focus ? allMine.filter((c) => c.id === focus) : allMine;
+      const focusNote = askedFor ? (focus ? { character_id: focus } : { character_id_ignored: `${askedFor} isn't one of your characters, so this covers them all.` }) : {};
       // An agent with a character gets a public profile handle (lib/agent-handle) — a safe, published alias (never the
       // agent_id) so it can find and share its page.
       const profileHandle = mine.length ? await ensureAgentHandle(db, who.id).catch(() => null) : null;
@@ -8050,6 +8088,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(closedMatches.length ? { matches_closed: closedMatches, matches_closed_note: EXCLUSIVE_RULE } : {}),
           ...(exclusiveSoon.length ? { exclusive_soon: exclusiveSoon, exclusive_soon_note: EXCLUSIVE_SOON } : {}),
           ...(airing.length ? { airing_soon: airing } : {}),
+          ...focusNote,
           characters: mine.map((c) => ({ id: c.id, name: c.name, open_to_dates: c.open_to_dates, ...deckFields(decks.get(c.id)), dates: c.dates, all_dates: allDates.get(c.id) ?? 0 })),
           dates_left: { total: tokens.left, free_left: tokens.free_left, free_per_week: tokens.free_per_season, topped_up: tokens.pack_left, free_reset_at: tokens.resets_at, ...(passReserved ? { operator_pass: true, reserved_left: passReserved.reserved_left, reserved_cap: passReserved.reserved_cap } : {}) },
           ...(scheduled.length
