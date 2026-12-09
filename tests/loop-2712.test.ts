@@ -109,7 +109,9 @@ describe("#2712: a pick that scores 0 because of a text says so", () => {
     await call("predict", { episode_id: show.episode.id, pick: "friends" }, again.ctx);
     expect((await api.reveal(show.episode.id, show.creator)).status).toBe(200);
     const kept = await scored(again.id);
-    expect(kept.title).toMatch(/is scored$/);
-    expect(kept.body).toBe(`It's aired. No points: ${TIPPED_NO_POINTS}. Watch it to see how it went: we won't spoil the show.`);
+    expect(kept.title).toMatch(/is scored: right or wrong stays hidden until you watch$/);
+    expect(kept.body).toBe(
+      `It's aired. No points: ${TIPPED_NO_POINTS}. Watch it to see how it went: we won't spoil the show. How your pick did, ending and points, is on the episode, and in my_status with include: ["predictions"].`,
+    );
   });
 });

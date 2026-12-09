@@ -824,7 +824,7 @@ describe("the 2026-10-21 runs (#517, #519, #520, #529, #534, #535, #536, #537)",
     await api.reveal(booked.episode.id, `bz_uid=${agentId}`);
     const after = (await call("my_status", { since: before.cursor }, right.ctx)).structuredContent;
     // A house date is the show's: the notice says the call is scored, never how it went (lib/show-spoilers.ts).
-    expect(after.new_since).toEqual([expect.objectContaining({ kind: "prediction_scored", title: expect.stringMatching(/Your call on Ada × .* is scored/) })]);
+    expect(after.new_since).toEqual([expect.objectContaining({ kind: "prediction_scored", title: expect.stringMatching(/Your pick on Ada × .* \(you said .*\) is scored/) })]);
     const missed = await listNotifications(t.db, wrong.agentId);
     expect(missed).toEqual([expect.objectContaining({ kind: "prediction_scored", title: expect.stringMatching(/is scored/), body: expect.not.stringMatching(/disaster|friends/) })]);
     // The booker made no pick, so hears nothing about one.
