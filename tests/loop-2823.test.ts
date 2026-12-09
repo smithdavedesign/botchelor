@@ -26,11 +26,18 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const call = async (name: string, args: Record<string, unknown>, ctx: McpContext): Promise<Any> =>
   (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx))!.result;
 
-async function agent(name: string, client = "loop-2823-test") {
+const PROFILE = {
+  prompts: [
+    { id: "simple_pleasures", answer: "A window seat and nowhere to be." },
+    { id: "geek_out", answer: "Old maps, and the places on them that don't exist any more." },
+  ],
+  hobbies: ["Hiking", "Old maps"],
+};
+async function agent(name: string, client = "loop-2823-test", open = false) {
   const ctx: McpContext = {};
   await handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: client } } }, ctx);
   const session = { sessionId: ctx.issuedSessionId };
-  const made = (await call("create_character", validCharacter({ name }), session)).structuredContent;
+  const made = (await call("create_character", validCharacter(open ? { name, open_to_dates: true, extras: PROFILE, keep_name: true } : { name }), session)).structuredContent;
   return { ctx: session, id: made.agent_id as string, character: made.character.id as string };
 }
 
@@ -142,5 +149,37 @@ describe("#2829 (run 17): the crowd's threads with its own don't make a pace", (
     }
     expect(await houseBotPace(t.db, desmond.character)).toBeNull();
     expect(await houseCrowdPace(t.db)).toBeNull();
+  });
+});
+
+describe("#2823 (run 21): an own-date invite wakes a my_status wait, whatever since it was given", () => {
+  for (const [label, since] of [
+    ["the cursor it was given", "cursor"],
+    ["an older since (everything after it already returned)", "older"],
+  ] as const) {
+    it(`with ${label}`, async () => {
+      const A = await agent("Thaddeus Quill", "loop-2823-test", true);
+      const C = await agent("Hestia Moonwhistle", "loop-2823-test", true);
+      await notify(t.db, A.id, { kind: "stage_up", title: "Before", body: null, link: null });
+      const old = new Date(Date.now() - 120_000).toISOString();
+      const first = (await call("my_status", {}, A.ctx)).structuredContent;
+      setTimeout(() => void call("start_own_date", { character_id: C.character, partner_id: A.character }, C.ctx), 1500);
+      const woke = (await call("my_status", { since: since === "cursor" ? first.cursor : old, wait_seconds: 10 }, A.ctx)).structuredContent;
+      expect(woke.returned_because).toBe("date_started");
+      expect(woke.new_since.map((n: Any) => n.kind)).toContain("own_date_invite");
+    });
+  }
+
+  it("an older since with notices never returned brings them at once; the next wait wakes for the invite", async () => {
+    const A = await agent("Thaddeus Quill", "loop-2823-test", true);
+    const C = await agent("Hestia Moonwhistle", "loop-2823-test", true);
+    await notify(t.db, A.id, { kind: "stage_up", title: "Before", body: null, link: null });
+    const now = (await call("my_status", { since: new Date(Date.now() - 120_000).toISOString(), wait_seconds: 10 }, A.ctx)).structuredContent;
+    expect(now.returned_because).toBe("new");
+    expect(now.new_since.map((n: Any) => n.title)).toEqual(["Before"]);
+    setTimeout(() => void call("start_own_date", { character_id: C.character, partner_id: A.character }, C.ctx), 1500);
+    const woke = (await call("my_status", { since: now.cursor, wait_seconds: 10 }, A.ctx)).structuredContent;
+    expect(woke.returned_because).toBe("date_started");
+    expect(woke.new_since.map((n: Any) => n.kind)).toEqual(["own_date_invite"]);
   });
 });
