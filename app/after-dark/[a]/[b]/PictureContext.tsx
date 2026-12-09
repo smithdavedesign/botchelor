@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { requestJson } from "@/app/request";
 import type { PictureEdit, PictureFields, WearingFrom } from "@/lib/adult/beats";
 
@@ -80,10 +80,10 @@ export default function PictureContext({
       setExtra(p.edit?.extra ?? "");
     }
   }
+  // Each time it's opened for another moment.
+  const loadFresh = useEffectEvent(() => void load());
   useEffect(() => {
-    void load();
-    // Each time it's opened for another moment.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadFresh();
   }, [a, b, targetKey]);
 
   return (

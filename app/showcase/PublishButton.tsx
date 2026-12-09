@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { requestJson } from "@/app/request";
 import { postHref } from "@/lib/showcase-paths";
 import { okJson } from "@/lib/ok-json";
@@ -43,11 +43,11 @@ export default function PublishButton({
     const res = (await fetch("/api/creator-profile").then(okJson).catch(() => null)) as { profile?: Profile | null } | null;
     setProfile(res?.profile ?? null);
   }
-  useEffect(() => {
+  // Once, as it appears.
+  const openOnArrival = useEffectEvent(() => {
     if (startOpen && !post) void start();
-    // Once, as it appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => openOnArrival(), []);
   async function saveProfile() {
     setBusy(true);
     const res = await requestJson("/api/creator-profile", { handle: form.handle, display_name: form.display_name, bio: form.bio || null }).catch(() => null);

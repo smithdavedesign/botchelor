@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { sized } from "@/app/Avatar";
 import { avatarPalette, initials } from "@/lib/avatar";
 import { shade, starColor, type ColorBy } from "./colors";
@@ -696,7 +696,7 @@ export default function ConstellationCanvas({ nodes, edges, selection, onSelect,
     if (reducedRef.current) settle(sim);
     simRef.current = sim;
     canvas.dispatchEvent(new CustomEvent("constellation:wake", { detail: alpha }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on `dataKey`: the stars' and lines' ids, so the same sky in new arrays doesn't rebuild the sim
   }, [dataKey]);
 
   useEffect(() => {
@@ -704,6 +704,7 @@ export default function ConstellationCanvas({ nodes, edges, selection, onSelect,
   }, [colorBy, showOutcomes]);
 
   // Search-to-focus: center and zoom on the node, without fighting the user's own panning afterwards.
+  const selectNode = useEffectEvent((id: string) => onSelect({ kind: "node", id }));
   useEffect(() => {
     if (!focusId) return;
     const sim = simRef.current;
@@ -717,9 +718,8 @@ export default function ConstellationCanvas({ nodes, edges, selection, onSelect,
     v.zoom = 1.6;
     v.panX = w / 2 - n.x * v.zoom;
     v.panY = h / 2 - n.y * v.zoom;
-    onSelect({ kind: "node", id: focusId });
+    selectNode(focusId);
     canvas.dispatchEvent(new Event("constellation:wake"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId]);
 
   // Frame the sky: every star (the orbit's too when nothing else is on it) in view, centred, no closer than a focus.

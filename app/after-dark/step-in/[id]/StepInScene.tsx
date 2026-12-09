@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import CharacterName from "@/app/CharacterName";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import Icon from "@/app/Icon";
@@ -379,7 +379,8 @@ export default function StepInScene({
   // Come by one click, with nothing said yet: the character opens the scene, once. The address drops its ?open=1 first
   // (Next keeps the router in step with replaceState), so going back or reloading never asks for a second opening.
   const opened = useRef(false);
-  useEffect(() => {
+  // Once, as the page arrives.
+  const openOnArrival = useEffectEvent(() => {
     if (!autoOpen || opened.current) return;
     opened.current = true;
     try {
@@ -389,9 +390,8 @@ export default function StepInScene({
     }
     const said = initial.messages.some((m) => m.role !== "system");
     if (!said && !initial.ended && !initial.paused && !initial.character_out) void act({ action: "continue" });
-    // Once, as the page arrives.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => openOnArrival(), []);
 
   /**
    * A line said out loud on the call (the scene's `say` move): the scene as it stands comes back, and with it the
@@ -453,17 +453,18 @@ export default function StepInScene({
   const firstLine = live && !view.roleplay && !view.opening && last?.role === "character" && !view.messages.some((m) => m.role === "viewer");
   // The reply ideas are wanted for: the newest one, once it has landed, while the viewer could write next.
   const ideasFor = settled && ideasOn && live && !waiting && !calling && !firstLine && last?.role === "character" ? last.id : null;
+  // Asked once per reply, not again when the ideas themselves arrive: `ideas` is read, not watched.
+  const haveIdeasFor = useEffectEvent((id: string) => ideas?.for === id);
+  const fetchIdeas = useEffectEvent((signal: AbortSignal) => loadIdeas(false, signal));
   useEffect(() => {
-    if (!ideasFor || ideas?.for === ideasFor) return;
+    if (!ideasFor || haveIdeasFor(ideasFor)) return;
     const stop = new AbortController();
     // A moment after the reply lands: reading it comes first.
-    const t = setTimeout(() => void loadIdeas(false, stop.signal).finally(() => setIdeasAsked(ideasFor)), 500);
+    const t = setTimeout(() => void fetchIdeas(stop.signal).finally(() => setIdeasAsked(ideasFor)), 500);
     return () => {
       clearTimeout(t);
       stop.abort();
     };
-    // Asked once per reply, not again when the ideas themselves arrive.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideasFor]);
   return (
     <article className="after-dark ad-si-scene" data-step-in-scene={view.id}>

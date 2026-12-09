@@ -4,7 +4,7 @@ import MediaFilterBar from "../../MediaFilterBar";
 import { DEFAULT_FILTER, filterMedia, type MediaFilter } from "@/lib/media-filter";
 import PublishButton from "@/app/showcase/PublishButton";
 import SfwTwin from "../../SfwTwin";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useOverlay } from "@/app/useOverlay";
 import { requestJson } from "@/app/request";
 import { AiTag } from "@/app/AiLabel";
@@ -213,7 +213,8 @@ export default function SceneWriter({
       /* storage blocked (a private window): not remembered */
     }
   };
-  useEffect(() => {
+  // Once, on opening.
+  const restoreTab = useEffectEvent(() => {
     let want: string | null = new URLSearchParams(window.location.search).get("tab");
     if (!want) {
       try {
@@ -223,9 +224,8 @@ export default function SceneWriter({
       }
     }
     if (want && (PAGE_TABS as readonly string[]).includes(want) && !(want === "make" && textOnly)) setPageTabState(want as PageTab);
-    // Once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => restoreTab(), []);
   const putReel = useCallback((r: Reel) => {
     setReelList((list) => [r, ...list.filter((x) => x.id !== r.id)]);
     // Done, either way: the "it's being made" note would contradict the video below (a failure says why there).

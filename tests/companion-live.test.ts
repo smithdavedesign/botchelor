@@ -581,6 +581,9 @@ describe("warming their face", () => {
     // Once, on a live call with their own moving face: the call screen mounts only after the 📞 tap.
     expect(call).toContain('if (warmed.current || !canLive || mode !== "live" || live?.face !== "yours") return;');
     expect(call).toContain('void livePost({ action: "warm" });');
+    // Watched on the offer as well as the mode: a live offer that comes after the switch to a live call still warms it
+    // (`warmed` keeps it to once).
+    expect(call).toContain('}, [mode, canLive, live?.face]);');
     const chat = readFileSync("app/companion/[id]/CompanionChat.tsx", "utf8");
     expect(chat).toMatch(/\{calling && \(\s*<CompanionCall/);
   });

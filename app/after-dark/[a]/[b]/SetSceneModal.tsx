@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from "react";
 import { useOverlay } from "@/app/useOverlay";
 import TokenPrice from "../../TokenPrice";
 import { filterScenes, SCENE_CATEGORIES, SCENE_TAGS, type CatalogScene, type SceneCategory, type SceneTag } from "@/lib/adult/scene-catalog";
@@ -93,14 +93,15 @@ export default function SetSceneModal({
   const [rpShelf, setRpShelf] = useState<string | null>(null);
   // What members pick (lib/adult/tag-demand.ts) orders the shelves once it's here; the census until then.
   const demand = useAdultTagDemand();
-  // Each time it opens: the screen asked for, the running roleplay picked.
-  useEffect(() => {
-    if (!open) return;
+  // Each time it opens: the screen asked for, the running roleplay picked. Only on opening: the roleplay prop changes
+  // after a pick lands.
+  const reset = useEffectEvent(() => {
     setStep(locked ? "who" : openAt);
     setPlace(null);
     setPick(roleplay);
-    // Only on opening: the roleplay prop changes after a pick lands.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    if (open) reset();
   }, [open, openAt]);
   // Full screen over the theater, on the overlay primitive (app/useOverlay.ts; 2026-11-20 mobile audit, C6): the night
   // behind is inert and still while it's open, and Escape closes it. A press on the dimmed edge closes it too (below).

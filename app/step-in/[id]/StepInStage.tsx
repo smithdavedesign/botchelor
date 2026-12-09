@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChatThread from "@/app/ChatThread";
@@ -55,13 +55,16 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
     return data;
   }, [view.id, view.state, t]);
 
-  // The show's move when it's due (their opening line, or the recap): once on arrival, and after a pause is lifted.
+  // The show's move when it's due (their opening line, or the recap): once on arrival, and after a pause is lifted. Only
+  // when the state changes into one the show owes: `busy` is read, not watched (this sets it).
+  const isBusy = useEffectEvent(() => busy);
+  const advance = useEffectEvent(() => post({ action: "advance" }));
   useEffect(() => {
-    if (view.paused || crisis || busy) return;
+    if (view.paused || crisis || isBusy()) return;
     if (view.state !== "their_line" && view.state !== "finishing") return;
     let gone = false;
     setBusy(true);
-    post({ action: "advance" })
+    advance()
       // The show couldn't play its side (the date has had too many tries): said, not left as "thinking…".
       .then((data) => {
         if (!gone && data?.refused) setNote(data.refused);
@@ -72,8 +75,6 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
     return () => {
       gone = true;
     };
-    // Only when the state changes into one the show owes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.state, view.paused, crisis]);
 
   const shown = useMemo(() => {

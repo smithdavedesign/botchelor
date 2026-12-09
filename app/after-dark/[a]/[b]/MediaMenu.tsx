@@ -96,11 +96,12 @@ export default function MediaMenu({
   }, [onReel]);
 
   // The menus: read when the panel opens, and again when the night moves on (stage, place, limits).
+  // `moved` stands for the scene's fields that change the menus.
   const moved = [scene.a.id, scene.b.id, scene.stage, scene.place, scene.set_place, scene.lines.length >= 2, scene.intensity, JSON.stringify(scene.hard_nos)].join("|");
+  const q = `a=${encodeURIComponent(scene.a.id)}&b=${encodeURIComponent(scene.b.id)}`;
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    const q = `a=${encodeURIComponent(scene.a.id)}&b=${encodeURIComponent(scene.b.id)}`;
     const signal = AbortSignal.timeout(15_000);
     const read = (path: string) => fetch(`/api/admin/after-dark/${path}?${q}`, { signal }).then(okJson).catch(() => null);
     setMenuError(false);
@@ -113,9 +114,7 @@ export default function MediaMenu({
     return () => {
       gone = true;
     };
-    // `moved` stands for the scene's fields that change the menus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, moved, reads]);
+  }, [open, q, moved, reads]);
 
   async function make(path: "clips" | "pictures", body: Record<string, unknown>) {
     setBusy(true);

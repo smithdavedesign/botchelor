@@ -549,13 +549,14 @@ const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePh
         },
       }),
       // Made once: everything it calls reads refs, so the first copies stay current.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- made once: playNextClip and fragPump read only refs, but call themselves, so the linter can't tell
       [],
     );
 
     // Opens Simli's stream for a session (once per token); hangs it up when the session goes. Clips need no opening.
+    const simliToken = session?.provider === "simli" ? session.token : null;
     useEffect(() => {
-      if (!session || session.provider !== "simli") {
+      if (!simliToken) {
         hangUp();
         return;
       }
@@ -572,7 +573,7 @@ const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePh
           return;
         }
         if (cancelled) return;
-        const c = new mod.SimliClient(session.token, v, a, null, mod.LogLevel.ERROR);
+        const c = new mod.SimliClient(simliToken, v, a, null, mod.LogLevel.ERROR);
         opened = c;
         client.current = c;
         c.on("speaking", () => {
@@ -612,9 +613,7 @@ const LiveFace = forwardRef<LiveFaceHandle, { kit: FaceKit | null; phase: FacePh
         if (opened && client.current === opened) hangUp();
         else if (opened) void opened.stop().catch(() => {});
       };
-      // One stream per token.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session?.provider === "simli" ? session.token : null]);
+    }, [simliToken]);
 
     // Clips are dropped with their session.
     useEffect(() => {

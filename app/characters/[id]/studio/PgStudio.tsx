@@ -1,7 +1,7 @@
 "use client";
 
 import PublishButton from "@/app/showcase/PublishButton";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { requestJson } from "@/app/request";
 import { AiTag } from "@/app/AiLabel";
 import { PG_CUSTOM_MAX, type PgChoices, type PgGroup, type PgGroupId } from "@/lib/studio/pg-catalog";
@@ -121,6 +121,13 @@ export default function PgStudio({ initial }: { initial: PgState }) {
   const carouselPrice = state.admin ? "free for admins" : tokenWord(state.carousel_price);
 
   // Shoot like this (the showcase, lib/showcase.ts remixOf): a post's menu picks on this character, never its words.
+  // Once, as the page arrives.
+  const applyRemix = useEffectEvent((r: { choices: Record<string, unknown>; format: string | null; creator: string }) => {
+    const ids = new Set((state.groups as readonly PgGroup[]).map((g) => g.id as string));
+    setChoices(Object.fromEntries(Object.entries(r.choices).filter(([k]) => ids.has(k))) as Partial<Record<PgGroupId, string | string[]>>);
+    if (r.format && FORMATS.some((f) => f.id === r.format)) setFormat(r.format as FormatId);
+    setNote({ text: t("Shooting like @{creator}'s post: their picks, your character.", { creator: r.creator }) });
+  });
   useEffect(() => {
     const remix = new URLSearchParams(window.location.search).get("remix");
     if (!remix) return;
@@ -129,13 +136,9 @@ export default function PgStudio({ initial }: { initial: PgState }) {
       .then((d: { remix?: { studio: string; choices: Record<string, unknown>; format: string | null; creator: string } } | null) => {
         const r = d?.remix;
         if (!r || r.studio !== "pg") return;
-        const ids = new Set((state.groups as readonly PgGroup[]).map((g) => g.id as string));
-        setChoices(Object.fromEntries(Object.entries(r.choices).filter(([k]) => ids.has(k))) as Partial<Record<PgGroupId, string | string[]>>);
-        if (r.format && FORMATS.some((f) => f.id === r.format)) setFormat(r.format as FormatId);
-        setNote({ text: t("Shooting like @{creator}'s post: their picks, your character.", { creator: r.creator }) });
+        applyRemix(r);
       })
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
   }, []);
 
   // The Create tab saved or deleted something: the Where menu and the prompts row follow at once.

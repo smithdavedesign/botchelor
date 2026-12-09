@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import Scene from "@/app/Scene";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
@@ -622,10 +622,12 @@ export default function AfterDarkTheater({
   }, [live, busy, queued, onWrite]);
   // Autoplay means play (the audit, 2026-10-31: a paused player under Autoplay sat at 94 lines for ten minutes and
   // nothing said why): switching it on starts playback, and the viewer's own pause (below) switches it off.
+  // Only as Autoplay is switched on (or the night goes live), never on every play/pause: the player is read, not watched.
+  const startPlaying = useEffectEvent(() => {
+    if (!replay.playing) replay.toggle();
+  });
   useEffect(() => {
-    if (live && autoplay && !replay.playing) replay.toggle();
-    // Only as Autoplay is switched on (or the night goes live), never on every play/pause.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (live && autoplay) startPlaying();
   }, [live, autoplay]);
   const offer = live && onBeat ? (beats.find((x) => x.status === "offered" && !answered.has(x.id) && x.line < shown.length) ?? null) : null;
   useEffect(() => setBeatHold(Boolean(offer)), [offer]);

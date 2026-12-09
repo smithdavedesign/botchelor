@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar, { sized } from "@/app/Avatar";
@@ -327,14 +327,17 @@ export default function CompanionChat({
     return () => clearTimeout(timer);
   }, [note]);
 
-  // A new line of theirs in a scene is read aloud when the voice is on (never the ones already there on arrival).
+  // A new line of theirs in a scene is read aloud when the voice is on (never the ones already there on arrival). Only
+  // when a new line comes: the voice's settings are read, not watched.
+  const newestId = newest?.id ?? null;
+  const sayNewest = useEffectEvent(() => {
+    if (newest?.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who]);
+  });
   useEffect(() => {
-    if (!newest || newest.id === spoken.current) return;
-    spoken.current = newest.id;
-    if (newest.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who]);
-    // Only when a new line comes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newest?.id]);
+    if (!newestId || newestId === spoken.current) return;
+    spoken.current = newestId;
+    sayNewest();
+  }, [newestId]);
 
   /**
    * One move in the thread; what came back settles the view, the count and the extras. `quiet`: a call says what went
@@ -783,17 +786,18 @@ export default function CompanionChat({
   // The reply the ideas are wanted for: the newest, when it's the character's and has no menu of its own, while they
   // could write next (not paused, not out of replies, not on a call).
   const ideasFor = ideas && ideasOn && ideasSettled && !paused && !outOfReplies && !calling ? ideasReplyFor(shown) : null;
+  // Asked once per reply, not again when the ideas themselves arrive: `drawn` is read, not watched.
+  const haveIdeasFor = useEffectEvent((id: string) => drawn?.for === id);
+  const fetchIdeas = useEffectEvent((signal: AbortSignal) => loadIdeas(false, signal));
   useEffect(() => {
-    if (!ideasFor || drawn?.for === ideasFor) return;
+    if (!ideasFor || haveIdeasFor(ideasFor)) return;
     const stop = new AbortController();
     // A moment after the reply lands: reading it comes first.
-    const timer = setTimeout(() => void loadIdeas(false, stop.signal).finally(() => setIdeasAsked(ideasFor)), IDEAS_AFTER_MS);
+    const timer = setTimeout(() => void fetchIdeas(stop.signal).finally(() => setIdeasAsked(ideasFor)), IDEAS_AFTER_MS);
     return () => {
       clearTimeout(timer);
       stop.abort();
     };
-    // Asked once per reply, not again when the ideas themselves arrive.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideasFor]);
   // They step aside while a reply is on its way, while the box is for something else (an edit, a note for next time),
   // and once the box has words of their own in it (a tapped idea leaves the others there to swap it for).

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Avatar, { sized } from "@/app/Avatar";
 import LiveFace from "@/app/companion/[id]/LiveFace";
 import { newAudioContext, PcmPlayer } from "@/app/companion/[id]/live-audio";
@@ -462,24 +462,24 @@ export default function StepInCall({
   const level = useCallback(() => player.current?.level() ?? -1, []);
   useVoiceRing(tile, level, phase === "speaking");
 
-  // Where the keyboard is: on Call before it starts, on End call once it has.
+  // Where the keyboard is: on Call before it starts, on End call once it has. Only when the call starts, not on each
+  // phase after it.
+  const ready = phase === "ready";
   useEffect(() => {
-    (phase === "ready" ? mainButton : endButton).current?.focus();
-    // Only when the call starts, not on each phase after it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "ready"]);
+    (ready ? mainButton : endButton).current?.focus();
+  }, [ready]);
 
   // The clock, and the call ends after five quiet minutes.
+  const tick = useEffectEvent(() => {
+    if (ended.current) return;
+    setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
+    if (Date.now() - lastAt.current > QUIET_END_MS && phaseNow.current !== "thinking" && phaseNow.current !== "speaking") end(`The call with ${first} ended after five quiet minutes.`);
+  });
   useEffect(() => {
-    if (phase === "ready") return;
-    const t = setInterval(() => {
-      if (ended.current) return;
-      setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
-      if (Date.now() - lastAt.current > QUIET_END_MS && phaseNow.current !== "thinking" && phaseNow.current !== "speaking") end(`The call with ${first} ended after five quiet minutes.`);
-    }, 1000);
+    if (ready) return;
+    const t = setInterval(() => tick(), 1000);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "ready"]);
+  }, [ready]);
 
   // Away from the tab: it stops listening and talking until they're back and tap.
   useEffect(() => {

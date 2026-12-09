@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ShortShot } from "@/lib/adult/shorts";
 import { AiTag } from "@/app/AiLabel";
 
@@ -36,8 +36,8 @@ function ShortShots({ shots }: { shots: ShortShot[] }) {
   const voice = useRef<HTMLAudioElement>(null);
   const shot = shots[Math.min(i, shots.length - 1)];
 
-  // A new shot plays on from the last one while it's playing.
-  useEffect(() => {
+  // A new shot plays on from the last one while it's playing (only on a new shot: playing and started are read, not watched).
+  const fromTheTop = useEffectEvent(() => {
     const v = video.current;
     if (!v || !started) return;
     v.currentTime = 0;
@@ -46,8 +46,8 @@ function ShortShots({ shots }: { shots: ShortShot[] }) {
       void v.play().catch(() => setPlaying(false));
       void voice.current?.play().catch(() => {});
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i]);
+  });
+  useEffect(() => fromTheTop(), [i]);
 
   function next() {
     const go = () => (i + 1 < shots.length ? setI(i + 1) : setPlaying(false));

@@ -7,7 +7,7 @@ import { shortName } from "@/lib/names";
 import { takenNote } from "@/lib/partners-shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import AirChoice from "../AirChoice";
 import Avatar from "../Avatar";
 import DateConfirm from "../DateConfirm";
@@ -630,8 +630,8 @@ export default function CreateWizard({
     if (found) setCreated(found);
   }, [startCharacterId, myCharacters]);
 
-  // Pre-fill from a sample (the "in a hurry" quick start), or restore an unsent draft from this browser.
-  useEffect(() => {
+  // Pre-fill from a sample (the "in a hurry" quick start), or restore an unsent draft from this browser. Once, on arrival.
+  const restoreDraft = useEffectEvent(() => {
     if (draftLoaded.current || startCharacterId || edit) return;
     draftLoaded.current = true;
     if (startSample) {
@@ -666,8 +666,8 @@ export default function CreateWizard({
     } catch {
       /* a blocked or private store just means no draft; the builder still works */
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => restoreDraft(), []);
 
   // Autosave the draft (per-browser convenience only; never the source of truth).
   useEffect(() => {
@@ -787,7 +787,7 @@ export default function CreateWizard({
 
   // The home page's box (app/HomeExpressBox.tsx): the sentence arrived in the address, so draft it now, once, and take
   // it out of the address (a reload or a shared link shouldn't draft it again).
-  useEffect(() => {
+  const takeHomeSentence = useEffectEvent(() => {
     if (!fromHome) return;
     let text = startSay ?? "";
     try {
@@ -802,13 +802,13 @@ export default function CreateWizard({
     expressPlace.current = "home";
     setExpressText(text);
     setSaidReady(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => takeHomeSentence(), []);
+  const meetThemNow = useEffectEvent(() => void meetThem());
   useEffect(() => {
     if (!saidReady || saidStarted.current) return;
     saidStarted.current = true;
-    void meetThem();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    meetThemNow();
   }, [saidReady]);
 
   /**
