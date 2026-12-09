@@ -1430,7 +1430,7 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Perpisahan mana yang paling berat?",
     "When did you know who you'd pick?": "Kapan kamu tahu siapa yang akan kamu pilih?",
     "Is there anyone you regret sending home?": "Apa ada yang kamu sesali karena dipulangkan?",
-    "Ask {name} how it went": "Tanya {name} bagaimana kencannya",
+    "Ask {name} how it went": "Tanya {name} bagaimana kencannya"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
@@ -2789,6 +2789,7 @@ const catalog: Catalog = {
     "Calls": "Tebakan",
     "Records": "Rekor",
     "Plans and every price": "Paket dan semua harga",
+    "Texted you": "Mengirimimu pesan",
     "Or text {name} now": "Atau kirim pesan ke {name} sekarang",
     "First replies free, then a {n}-day free trial": "Balasan pertama gratis, lalu uji coba gratis {n} hari",
     "Date them": "Kencan dengannya"

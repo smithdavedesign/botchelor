@@ -1430,7 +1430,7 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Quel adieu a été le plus dur ?",
     "When did you know who you'd pick?": "Quand avez-vous su qui vous choisiriez ?",
     "Is there anyone you regret sending home?": "Regrettez-vous d'avoir renvoyé quelqu'un ?",
-    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé",
+    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",
@@ -2789,6 +2789,7 @@ const catalog: Catalog = {
     "Calls": "Pronostics",
     "Records": "Records",
     "Plans and every price": "Les offres et tous les prix",
+    "Texted you": "T'a écrit",
     "Or text {name} now": "Ou écrivez à {name} maintenant",
     "First replies free, then a {n}-day free trial": "Premières réponses gratuites, puis un essai gratuit de {n} jour",
     "Date them": "Un rendez-vous"
