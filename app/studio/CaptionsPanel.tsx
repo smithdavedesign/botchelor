@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
 import type { Captions } from "@/lib/studio/captions";
 import type { StudioApi } from "./selection";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * Captions in their character's voice for one picture or clip (lib/studio/captions.ts): three to post it with, the
@@ -11,6 +12,7 @@ import type { StudioApi } from "./selection";
  * writes a fresh three.
  */
 export default function CaptionsPanel({ id, api, onClose }: { id: string; api: StudioApi; onClose?: () => void }) {
+  const t = useT();
   const [captions, setCaptions] = useState<Captions | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export default function CaptionsPanel({ id, api, onClose }: { id: string; api: S
     setError(null);
     const res = await requestJson(api.captions, { [api.captionsKey]: id, ...(fresh ? { fresh: true } : {}) }).catch(() => null);
     setBusy(false);
-    if (!res) return setError("That didn't reach the server. Check your connection and try again.");
+    if (!res) return setError(t("That didn't reach the server. Check your connection and try again."));
     if (!res.ok) return setError(res.message);
     setCaptions(res.data.captions as Captions);
   }
@@ -37,17 +39,17 @@ export default function CaptionsPanel({ id, api, onClose }: { id: string; api: S
     setTimeout(() => setCopied((k) => (k === key ? null : k)), 1600);
   }
   const copyButton = (key: string, text: string) => (
-    <button type="button" className="button-ghost small" onClick={() => void copy(key, text)} aria-label={`Copy: ${text}`}>
-      {copied === key ? "Copied ✓" : "Copy"}
+    <button type="button" className="button-ghost small" onClick={() => void copy(key, text)} aria-label={t("Copy: {text}", { text })}>
+      {copied === key ? t("Copied ✓") : t("Copy")}
     </button>
   );
 
   return (
-    <div className="studio-captions" role="region" aria-label="Captions" aria-busy={busy}>
+    <div className="studio-captions" role="region" aria-label={t("Captions")} aria-busy={busy}>
       <p className="studio-captions-head">
-        <strong>✍️ Captions</strong> <span className="muted small">in their voice</span>
+        <strong>{t("✍️ Captions")}</strong> <span className="muted small">{t("in their voice")}</span>
         {onClose && (
-          <button type="button" className="button-ghost small" onClick={onClose} aria-label="Close the captions">
+          <button type="button" className="button-ghost small" onClick={onClose} aria-label={t("Close the captions")}>
             ✕
           </button>
         )}
@@ -75,12 +77,12 @@ export default function CaptionsPanel({ id, api, onClose }: { id: string; api: S
           </p>
           <p className="small studio-captions-safe">
             <span>
-              <span className="muted">Safe for anywhere:</span> {captions.safe}
+              <span className="muted">{t("Safe for anywhere:")}</span> {captions.safe}
             </span>
             {copyButton("safe", captions.safe)}
           </p>
           <button type="button" className="button-ghost small" disabled={busy} onClick={() => void write(true)}>
-            {busy ? "Writing…" : "✍️ Three more"}
+            {busy ? t("Writing…") : t("✍️ Three more")}
           </button>
         </>
       )}

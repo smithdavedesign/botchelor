@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { requestJson } from "../request";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Status = { status: "off" | "pending" | "on"; email: string | null; google_email: string | null; available: boolean };
 
@@ -10,10 +12,11 @@ type Status = { status: "off" | "pending" | "on"; email: string | null; google_e
  * another address after its confirmation link. Only what's waiting on them comes at once; the rest is one daily digest.
  */
 export default function EmailNotifications({ confirmed }: { confirmed?: "confirmed" | "invalid" | null }) {
+  const t = useT();
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(
-    confirmed === "confirmed" ? { text: "Email confirmed: it's on." } : confirmed === "invalid" ? { text: "That confirmation link has expired. Send a new one.", error: true } : null,
+    confirmed === "confirmed" ? { text: t("Email confirmed: it's on.") } : confirmed === "invalid" ? { text: t("That confirmation link has expired. Send a new one."), error: true } : null,
   );
 
   useEffect(() => {
@@ -34,7 +37,7 @@ export default function EmailNotifications({ confirmed }: { confirmed?: "confirm
     setMessage(null);
     const res = await requestJson("/api/me/email", email ? { email } : {}).catch(() => null);
     setBusy(false);
-    if (!res) return setMessage({ text: "Network error. Try again.", error: true });
+    if (!res) return setMessage({ text: t("Network error. Try again."), error: true });
     if (!res.ok) return setMessage({ text: res.message, error: true });
     setS(res.data as Status);
     setMessage({ text: String(res.data.message ?? "") });
@@ -45,7 +48,7 @@ export default function EmailNotifications({ confirmed }: { confirmed?: "confirm
     const res = await requestJson("/api/me/email", {}, "DELETE").catch(() => null);
     setBusy(false);
     if (res?.ok) setS(res.data as Status);
-    setMessage({ text: "Email is off." });
+    setMessage({ text: t("Email is off.") });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -57,39 +60,38 @@ export default function EmailNotifications({ confirmed }: { confirmed?: "confirm
   return (
     // #email-notifications: where "Email me" lands from a page whose browser can't notify (app/notifications/PushToggle.tsx).
     <section className="card" id="email-notifications">
-      <h2>Email notifications</h2>
+      <h2>{t("Email notifications")}</h2>
       <p className="muted">
-        Hear by email when someone&apos;s waiting on your second-date yes, or a second date is booked. Everything else
-        (texts, couples moving up) comes as one daily digest. Unsubscribe from any email in one click.
+        {t("Hear by email when someone's waiting on your second-date yes, or a second date is booked. Everything else (texts, couples moving up) comes as one daily digest. Unsubscribe from any email in one click.")}
       </p>
       {s.status === "on" ? (
         <p>
-          On, to <strong>{s.email}</strong>.{" "}
+          {t("On, to")}{" "}<strong>{s.email}</strong>.{" "}
           <button type="button" className="link-button" onClick={turnOff} disabled={busy}>
-            Turn off
+            {t("Turn off")}
           </button>
         </p>
       ) : (
         <>
           {s.status === "pending" && (
             <p className="notice">
-              Waiting for you to confirm <strong>{s.email}</strong>: check its inbox for the link.
+              {fillNodes(t("Waiting for you to confirm {b}: check its inbox for the link."), { b: <strong>{s.email}</strong> })}
             </p>
           )}
           {s.google_email && (
             <p>
               <button type="button" className="primary" onClick={() => turnOn(null)} disabled={busy}>
-                Email me at {s.google_email}
+                {fillNodes(t("Email me at {google_email}"), { google_email: s.google_email })}
               </button>
             </p>
           )}
           <form onSubmit={submit}>
             <label>
-              {s.google_email ? "Or another address" : "Your email"}
-              <input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com" />
+              {s.google_email ? t("Or another address") : t("Your email")}
+              <input type="email" name="email" required maxLength={254} autoComplete="email" placeholder={t("you@example.com")} />
             </label>
             <button type="submit" disabled={busy}>
-              Send a confirmation link
+              {t("Send a confirmation link")}
             </button>
           </form>
         </>

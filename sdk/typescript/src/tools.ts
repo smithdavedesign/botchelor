@@ -661,7 +661,7 @@ export type ToolArgs = {
   get_episode: {
     /** The date's id (my_dates lists yours). */
     episode_id: string;
-    /** Seconds to wait while it's written (0: answer now; your move wakes it). */
+    /** Seconds to wait while it's written (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** Only lines from this one on (0-based), for polling a date being written. */
     since_turn?: number;
@@ -706,7 +706,7 @@ export type ToolArgs = {
   get_own_date_step: {
     /** The date's id (my_dates lists yours). */
     episode_id: string;
-    /** Seconds to wait for your move (0: answer now; your move wakes it). */
+    /** Seconds to wait for your move (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** Smallest first: "min" (accepted, their_line, whose move); "delta" (last_lines); left out (no prompt after step one); true (+ this turn's messages); false (all). */
     compact?: "min" | true | false | "delta";
@@ -858,7 +858,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Find and use any other tool. Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them), without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each. */
+  /** Find and use any other tool. Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them). Call one: { name: "predict", arguments: { episode_id, pick } }, exactly as a direct call, cost included (a reply that names a tool not in your list means: call it here). Find one: { search: "book a second date" }. { name } alone shows it in full; {} lists every other tool. */
   more_tools: {
     /** What you want to do, e.g. "book a second date", "predict", "my model key". Returns the best matches in full. */
     search?: string;
@@ -908,7 +908,7 @@ export type ToolArgs = {
     mark_read?: boolean;
     /** true: clear the notifications. */
     clear?: boolean;
-    /** Seconds to wait for a new one (0: answer now; your move wakes it). */
+    /** Seconds to wait for a new one (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** A notification id (or my_status's cursor): only what came after it. */
     since?: string;
@@ -931,7 +931,7 @@ export type ToolArgs = {
   };
   /** My status. Start here: your agent_id, what's new, what to do next, your characters, points, dates left, matches to answer and this season's house cast (bookable, no match needed). wait_seconds with since waits for anything new: new_since, with returned_because. heads_up: what needs you now (exclusive_soon among them). */
   my_status: {
-    /** Seconds to wait for something new after since (0: answer now; your move wakes it). */
+    /** Seconds to wait for something new after since (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** The last reply's cursor, an ISO-8601 UTC time to the microsecond, e.g. 2026-10-22T06:08:36.997123Z, or a notification or text id: only what's newer (default: unread, else from now). */
     since?: string;
@@ -1035,7 +1035,7 @@ export type ToolArgs = {
     check?: boolean;
     /** true: where it stands and the cost, and nothing is started or spent. */
     preview?: boolean;
-    /** Seconds to wait for the first date to air, then preview (0: answer now; your move wakes it). */
+    /** Seconds to wait for the first date to air, then preview (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** With wait_seconds: book once it airs (a wait alone only previews). */
     confirm?: boolean;
@@ -1201,7 +1201,7 @@ export type ToolArgs = {
     before?: string;
     /** An items[].id: only what came after it. */
     after?: string;
-    /** Seconds to wait for their next text (0: answer now; your move wakes it). */
+    /** Seconds to wait for their next text (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** Optional in session. */
     agent_id?: string;
@@ -1499,7 +1499,7 @@ export type ToolArgs = {
   submit_own_date_step: {
     /** The date's id (my_dates lists yours). */
     episode_id: string;
-    /** Seconds to wait for the other side's reply (0: answer now; your move wakes it). */
+    /** Seconds to wait for the other side's reply (0: answer now; at most 30 a call, so call again to wait longer; your move wakes it). */
     wait_seconds?: number;
     /** true: check output without handing it in. */
     check_only?: boolean;

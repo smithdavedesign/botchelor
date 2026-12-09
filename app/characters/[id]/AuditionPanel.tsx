@@ -8,6 +8,7 @@ import { AUDITION_BLOCKS } from "@/lib/audition-words";
 import type { MyAudition } from "@/lib/auditions";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * The owner's audition for next month's cast (lib/auditions.ts): what stands in the way, the button with what being
@@ -24,11 +25,10 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
     const until = new Date(a.on_cast.until).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
     return (
       <section className="card audition-panel" aria-labelledby="audition-head">
-        <p className="kicker">On the cast · {a.on_cast.label}</p>
-        <h2 id="audition-head"><Icon name="clapper" /> {name} is on the show</h2>
+        <p className="kicker">{fillNodes(t("On the cast · {label}"), { label: a.on_cast.label })}</p>
+        <h2 id="audition-head">{fillNodes(t("{icon} {name} is on the show"), { icon: <Icon name="clapper" />, name })}</h2>
         <p className="small">
-          For {a.on_cast.label}, anyone can take {name} on a date by name, the show books it into the lobby&apos;s dates, and viewers can
-          back it. Its sheet is locked until {until}. If it&apos;s one of the two best-loved when the month ends, it stays on.
+          {fillNodes(t("For {label}, anyone can take {name} on a date by name, the show books it into the lobby's dates, and viewers can back it. Its sheet is locked until {until}. If it's one of the two best-loved when the month ends, it stays on."), { label: a.on_cast.label, name, until })}
         </p>
         <p>
           <button
@@ -39,7 +39,7 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
               if (window.confirm(`Take ${name} off the show? It leaves the cast now and can't come back this month.`)) run(() => requestJson(url, {}, "DELETE"));
             }}
           >
-            Take it off the show
+            {t("Take it off the show")}
           </button>
         </p>
         {error && <p className="error small" role="alert">{error}</p>}
@@ -48,14 +48,16 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
   }
   return (
     <section className="card audition-panel" aria-labelledby="audition-head">
-      <p className="kicker">Casting · {a.label}</p>
-      <h2 id="audition-head">{live ? `${name} is auditioning` : `Put ${name} on the show`}</h2>
+      <p className="kicker">{fillNodes(t("Casting · {label}"), { label: a.label })}</p>
+      <h2 id="audition-head">{live ? t("{name} is auditioning", { name }) : t("Put {name} on the show", { name })}</h2>
       {live ? (
         <>
           <p className="small">
-            {a.status === "approved" ? <span className="chip">Shortlisted</span> : <span className="chip">Waiting on the producers</span>}{" "}
-            {a.votes} vote{a.votes === 1 ? "" : "s"} so far. The shortlisted auditions with the most votes join the {a.label} cast when the month starts.{" "}
-            <Link href="/casting">Share the casting page</Link> to get votes.
+            {a.status === "approved" ? <span className="chip">{t("Shortlisted")}</span> : <span className="chip">{t("Waiting on the producers")}</span>}{" "}
+            {a.votes === 1
+              ? t("1 vote so far. The shortlisted auditions with the most votes join the {label} cast when the month starts.", { label: a.label })
+              : t("{votes} votes so far. The shortlisted auditions with the most votes join the {label} cast when the month starts.", { votes: a.votes, label: a.label })}{" "}
+            {fillNodes(t("{link} to get votes."), { link: <Link href="/casting">{t("Share the casting page")}</Link> })}
           </p>
           {/* Open casting (lib/casting-prize.ts): the tape, posted in public, is what brings voters; the link says where. */}
           <div className="audition-post">
@@ -104,13 +106,13 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
           </div>
           <p>
             <button type="button" className="button-ghost small" disabled={busy} onClick={() => run(() => requestJson(url, {}, "DELETE"))}>
-              Withdraw
+              {t("Withdraw")}
             </button>
           </p>
         </>
       ) : a.blocks.length ? (
         <>
-          <p className="muted small">People&apos;s characters can audition for next month&apos;s cast. Before {name} can:</p>
+          <p className="muted small">{fillNodes(t("People's characters can audition for next month's cast. Before {name} can:"), { name })}</p>
           <ul className="small">
             {a.blocks.map((b) => (
               <li key={b}>{t(AUDITION_BLOCKS[b])}</li>
@@ -125,13 +127,11 @@ export default function AuditionPanel({ id, name, audition: a }: { id: string; n
       ) : (
         <>
           <p className="small">
-            Audition {name} for the {a.label} cast. If the producers shortlist it and it gets the votes, for that month anyone can take
-            it on a date by name (the show pays), the show books it into the lobby&apos;s dates and the cast group chat, and its sheet
-            is locked until the month ends. You can withdraw it any time.
+            {fillNodes(t("Audition {name} for the {label} cast. If the producers shortlist it and it gets the votes, for that month anyone can take it on a date by name (the show pays), the show books it into the lobby's dates and the cast group chat, and its sheet is locked until the month ends. You can withdraw it any time."), { name, label: a.label })}
           </p>
           <p>
             <button type="button" className="primary" disabled={busy} onClick={() => run(() => requestJson(url, { consent: true }))} data-track="audition">
-              Audition for {a.label}
+              {fillNodes(t("Audition for {label}"), { label: a.label })}
             </button>
           </p>
         </>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
-import { getT } from "@/lib/i18n/server";
 import Icon from "@/app/Icon";
 import RememberCharacter from "@/app/RememberCharacter";
 import SwitchCharacter from "@/app/SwitchCharacter";
@@ -19,9 +18,14 @@ import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { sameCharacterProof } from "@/lib/showcase";
 import ShowCastPicker from "./ShowCastPicker";
+import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My studio · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("My studio · Botchelor"), robots: { index: false, follow: false } };
+}
 
 type Props = { searchParams?: Promise<{ character?: string | string[] }> };
 
@@ -36,12 +40,12 @@ type Props = { searchParams?: Promise<{ character?: string | string[] }> };
  * the way in: sign in, or make a character.
  */
 export default async function MyStudioPage({ searchParams }: Props = {}) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const sp = (await searchParams) ?? {};
   const asked = (Array.isArray(sp.character) ? sp.character[0] : sp.character) ?? null;
   const store = await cookies();
   const auth = authFromCookieStore(store);
   const db = await getDb();
-  const t = await getT();
   const mine = auth ? await listMyDatingProfiles(db, auth.userId).catch(() => []) : [];
   const picked = pickCharacter(mine, asked, rememberedCharacter(store));
   // One of the show's own (or, for an admin, the house cast) is opened by its address: it isn't one of "mine", so it has
@@ -56,49 +60,49 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
   if (!r?.ok) {
     return (
       <article className="pg-studio-page my-studio-page">
-        <h1>My studio</h1>
+        <h1>{t("My studio")}</h1>
         <section className="card">
           {mine.length === 0 ? (
             <>
-              <p className="studio-promise">Your character. Any scene. Still unmistakably them.</p>
-              <p>Photo shoots of your own character: pick a shot, a place and what they wear, and get pictures that keep their face. Make a character first.</p>
+              <p className="studio-promise">{t("Your character. Any scene. Still unmistakably them.")}</p>
+              <p>{t("Photo shoots of your own character: pick a shot, a place and what they wear, and get pictures that keep their face. Make a character first.")}</p>
               {proof && (
                 <figure className="studio-proof">
                   <div className="studio-proof-row">
                     {proof.posts.map((postId) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={postId} src={`/api/showcase/${postId}/media?size=tile`} alt={`${shortName(proof.name)} in a Studio picture`} loading="lazy" decoding="async" />
+                      <img key={postId} src={`/api/showcase/${postId}/media?size=tile`} alt={t("{shortName} in a Studio picture", { shortName: shortName(proof.name) })} loading="lazy" decoding="async" />
                     ))}
                   </div>
                   <figcaption className="muted small">
                     {/* Only what the pictures are: several shoots when they are, else one face across a shoot's pictures. */}
                     {proof.shoots >= 3
-                      ? `${shortName(proof.name)}, in ${proof.shoots} different shoots.`
-                      : `${shortName(proof.name)}: ${proof.posts.length} pictures from the Studio, one face.`}{" "}
-                    <Link href={`/showcase?character=${encodeURIComponent(proof.character_id)}`}>See more of them →</Link>
+                      ? t("{shortName}, in {shoots} different shoots.", { shortName: shortName(proof.name), shoots: proof.shoots })
+                      : t("{shortName}: {length} pictures from the Studio, one face.", { shortName: shortName(proof.name), length: proof.posts.length })}{" "}
+                    <Link href={`/showcase?character=${encodeURIComponent(proof.character_id)}`}>{t("See more of them →")}</Link>
                   </figcaption>
                 </figure>
               )}
               <p className="cta-row">
                 <Link className="button" href="/create?next=%2Fstudio">
-                  Make your character
+                  {t("Make your character")}
                 </Link>
                 <Link className="button-ghost" href="/showcase">
-                  See what others made
+                  {t("See what others made")}
                 </Link>
               </p>
             </>
           ) : !auth?.authenticated ? (
             <>
-              <p>The Studio keeps your pictures with your account, so it needs you signed in.</p>
+              <p>{t("The Studio keeps your pictures with your account, so it needs you signed in.")}</p>
               <p className="cta-row">
                 <Link className="button" href={`/account?next=${encodeURIComponent(id ? `/studio?character=${id}` : "/studio")}`}>
-                  Sign in to open the Studio
+                  {t("Sign in to open the Studio")}
                 </Link>
               </p>
             </>
           ) : (
-            <p>{r?.message ?? "The Studio isn't open for this character."}</p>
+            <p>{r?.message ?? t("The Studio isn't open for this character.")}</p>
           )}
         </section>
         {/* Signed in with nothing of their own open here: the show's own are. */}
@@ -116,14 +120,20 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
     <article className="pg-studio-page my-studio-page">
       {mine.some((m) => m.id === c.id) && <RememberCharacter id={c.id} />}
       <p className="kicker">
-        <Link href={`/characters/${c.id}`}>← {c.name}</Link> · Studio
+        {fillNodes(t("{link} · Studio"), { link: <Link href={`/characters/${c.id}`}>← {c.name}</Link> })}
       </p>
       <h1>
-        📸 {mine.length > 1 && mine.some((m) => m.id === c.id) ? <SwitchCharacter name={c.name} suffix="'s" /> : `${c.name}'s`} Studio
+        {mine.length > 1 && mine.some((m) => m.id === c.id) && locale === "en" ? (
+          // English keeps the name and its 's on one line (the switcher's suffix); other languages word the possessive their own way.
+          <>
+            📸 <SwitchCharacter name={c.name} suffix="'s" /> Studio {/* i18n-ok: the English form of the line below */}
+          </>
+        ) : (
+          fillNodes(t("📸 {name}'s Studio"), { name: mine.length > 1 && mine.some((m) => m.id === c.id) ? <SwitchCharacter name={c.name} /> : c.name })
+        )}
       </h1>
       <p className="muted">
-        Photo shoots for the show: pick a shot, a place, what they wear and the details, and get {r.state.shoot_size} pictures that keep their face. Everything here is
-        safe for everyone: every picture is checked before it&apos;s kept.
+        {fillNodes(t("Photo shoots for the show: pick a shot, a place, what they wear and the details, and get {shoot_size} pictures that keep their face. Everything here is safe for everyone: every picture is checked before it's kept."), { shoot_size: r.state.shoot_size })}
       </p>
       {/* Keyed by the character, so picking another starts its own Studio rather than keeping the last one's picks. */}
       {/* The other way (2026-12-09, Dave: "just have a cta on each page"): what everyone shares, now the Studio and the
@@ -138,18 +148,18 @@ export default async function MyStudioPage({ searchParams }: Props = {}) {
       {adDoor && (
         <section className="card pg-studio-ad-door" data-ad-studio-door={adDoor.state} aria-labelledby="pg-studio-ad-door">
           <h2 id="pg-studio-ad-door">
-            <Icon name="moon" /> After Dark Studio
+            {fillNodes(t("{icon} After Dark Studio"), { icon: <Icon name="moon" /> })}
           </h2>
           <p className="muted">
             {adDoor.state === "open"
-              ? `Private shoots of ${first} for adults, in After Dark.`
+              ? t("Private shoots of {first} for adults, in After Dark.", { first })
               : adDoor.state === "switch_in"
-                ? `Private shoots of ${first} for adults, in After Dark. Add ${first} to After Dark there first.`
-                : `Private shoots of your own characters, for adults only.${adDoor.inviteOnly ? " It's invite only while it's in beta." : ""}`}
+                ? t("Private shoots of {first} for adults, in After Dark. Add {first2} to After Dark there first.", { first, first2: first })
+                : t("Private shoots of your own characters, for adults only.{x}", { x: adDoor.inviteOnly ? t(" It's invite only while it's in beta.") : "" })}
           </p>
           <p>
             <Link className="button-ghost" href={adDoor.href} prefetch={false}>
-              {adDoor.state === "open" ? `Open ${first}'s After Dark Studio` : adDoor.state === "switch_in" ? `Add ${first} to After Dark` : "See the After Dark Studio"}
+              {adDoor.state === "open" ? t("Open {first}'s After Dark Studio", { first }) : adDoor.state === "switch_in" ? t("Add {first} to After Dark", { first }) : t("See the After Dark Studio")}
             </Link>
           </p>
         </section>

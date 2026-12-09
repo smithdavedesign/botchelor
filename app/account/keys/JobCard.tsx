@@ -6,6 +6,7 @@ import { requestJson } from "@/app/request";
 import { JOB_GLYPH, JOB_INFO, type JobCard as JobCardView, type PlainError } from "@/lib/connections-shared";
 import ConnectionCard, { type CardTone } from "./ConnectionCard";
 import KeyForm, { type AlsoJob, type FlowProvider } from "./KeyForm";
+import { useT } from "@/app/I18nProvider";
 
 const TONE: Record<JobCardView["state"], CardTone> = { unset: "unset", connected: "ok", error: "error", over_cap: "warn", fallback: "warn" };
 
@@ -28,6 +29,7 @@ export function statusUnderPill(card: Pick<JobCardView, "state" | "status">): st
  * to no key (the free model, for dates).
  */
 export default function JobCard({ card, providers, also }: { card: JobCardView; providers: FlowProvider[]; also: AlsoJob[] }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -48,12 +50,12 @@ export default function JobCard({ card, providers, also }: { card: JobCardView; 
     setChecking(false);
     const d = (r?.data ?? {}) as { ok?: boolean; error?: PlainError };
     if (r?.ok && d.ok) {
-      setNote({ ok: true, text: "✓ Works: checked just now." });
+      setNote({ ok: true, text: t("✓ Works: checked just now.") });
       router.refresh();
     } else if (d.error) {
       setError(d.error);
       router.refresh(); // the card's status and meta lines come from the server: "failed just now", no ✓
-    } else setNote({ ok: false, text: r?.message ?? "Couldn't reach Botchelor. Try again." });
+    } else setNote({ ok: false, text: r?.message ?? t("Couldn't reach Botchelor. Try again.") });
   }
 
   async function stop() {
@@ -63,11 +65,11 @@ export default function JobCard({ card, providers, also }: { card: JobCardView; 
     const r = await requestJson("/api/me/connections", { job: card.job }, "DELETE").catch(() => null);
     setBusy(false);
     if (r?.ok) router.refresh();
-    else setNote({ ok: false, text: r?.message ?? "Couldn't reach Botchelor. Try again." });
+    else setNote({ ok: false, text: r?.message ?? t("Couldn't reach Botchelor. Try again.") });
   }
 
   return (
-    <ConnectionCard
+    <ConnectionCard t={t}
       id={info.anchor}
       title={card.title}
       subtitle={card.what}
@@ -88,18 +90,18 @@ export default function JobCard({ card, providers, also }: { card: JobCardView; 
       <div className="connection-actions">
         {card.state === "unset" ? (
           <button type="button" className={open ? "link-button" : "secondary"} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-            {open ? "Cancel" : card.reusable.length ? "Connect a key" : "Connect"}
+            {open ? t("Cancel") : card.reusable.length ? t("Connect a key") : t("Connect")}
           </button>
         ) : (
           <>
             <button type="button" className={open ? "link-button" : "secondary"} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-              {open ? "Cancel" : "Change"}
+              {open ? t("Cancel") : t("Change")}
             </button>
             <button type="button" className="secondary" onClick={checkNow} disabled={checking}>
-              Check
+              {t("Check")}
             </button>
             <button type="button" className="link-button danger" onClick={stop} disabled={busy}>
-              {info.free ? `Use ${info.free}` : "Stop using it"}
+              {info.free ? t("Use {free}", { free: info.free }) : t("Stop using it")}
             </button>
           </>
         )}

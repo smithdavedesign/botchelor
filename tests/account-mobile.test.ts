@@ -46,9 +46,9 @@ describe("/account's jump links", () => {
 describe("Connections (/account/keys)", () => {
   it("opens on one line, the rest in How it works", () => {
     const page = read("app/account/keys/page.tsx");
-    expect(page).toContain('<a href="#how-it-works">How it works</a>');
+    expect(page).toContain('<a href="#how-it-works">{t("How it works")}</a>');
     expect(page).toContain('<details className="card connection-how" id="how-it-works">');
-    expect(page).toContain("<strong>One key, several jobs.</strong>");
+    expect(page).toContain('<strong>{t("One key, several jobs.")}</strong>');
   });
 
   it("brings an opened form into view, and its card's Cancel is quiet", () => {

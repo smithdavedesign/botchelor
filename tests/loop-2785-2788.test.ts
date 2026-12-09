@@ -203,7 +203,8 @@ describe("#2788: the tools outside the core list, named where the list points to
     }
     expect(CORE_TOOL_ORDER).toContain("start_own_date");
     const init = (await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop-2788-test" } }, {})).result;
-    expect(init.instructions).toMatch(/via more_tools: predict dates \(browse_episodes, predict\)/);
-    expect(init.instructions).toMatch(/with send_feedback \(more_tools;/);
+    // #2801: said as more_tools' groups.
+    expect(init.instructions).toMatch(/more_tools groups: predictions \(browse_episodes, predict\), show dates \(plan_second_date/);
+    expect(init.instructions).toMatch(/with send_feedback \(feedback_board votes\)/);
   });
 });

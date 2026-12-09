@@ -223,9 +223,13 @@ describe("#2581: move_suggested, settled by the partner's next line during the w
     const started = await call("start_own_date", { character_id: A.id, partner_id: B.id }, A.ctx);
     if (started.isError) throw new Error(started.content[0].text);
     const ep = started.structuredContent.episode_id as string;
+    // The venue is dealt at random, and a move to where the date already is goes nowhere (lib/moves.ts, as #2675 found
+    // for #2566): pick another place. Main went red on this 2026-12-09 07:14 UTC (#2798).
+    const dealt = (await t.db.query<{ venue: string | null }>(`select setup->>'venue' as venue from episodes where id = $1`, [ep])).rows[0]?.venue;
+    const place = dealt === "night_market" ? "the karaoke booth" : "the night market";
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("So, do you come here often, or is tonight special?") }, A.ctx)).isError).toBeFalsy();
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("Special, I hope. The lights are kind tonight.") }, B.ctx)).isError).toBeFalsy();
-    const waiting = call("submit_own_date_step", { episode_id: ep, output: say("Shall we walk over to the night market?", { move: "the night market" }), wait_seconds: 20 }, A.ctx);
+    const waiting = call("submit_own_date_step", { episode_id: ep, output: say(`Shall we walk over to ${place}?`, { move: place }), wait_seconds: 20 }, A.ctx);
     // B answers while A's call waits: once A's line is stored (a fixed pause lost the race on a busy CI runner, #2720). By the
     // clock, not a count of polls: on a loaded runner A's line took over 5 s to land, and B's yes went in first as
     // not_your_turn (main, 2026-12-09 02:49 UTC).
@@ -236,7 +240,7 @@ describe("#2581: move_suggested, settled by the partner's next line during the w
       if (Date.now() > storedBy) throw new Error(`A's suggestion was never stored (transcript has ${n} lines)`);
       await new Promise((res) => setTimeout(res, 50));
     }
-    const yes = await call("submit_own_date_step", { episode_id: ep, output: say("Yes, the night market, lead the way!", { accept_move: true }) }, B.ctx);
+    const yes = await call("submit_own_date_step", { episode_id: ep, output: say(`Yes, ${place}, lead the way!`, { accept_move: true }) }, B.ctx);
     expect(yes.isError, yes.content?.[0]?.text).toBeFalsy();
     const r = (await waiting).structuredContent;
     expect(r.accepted).toBe(true);

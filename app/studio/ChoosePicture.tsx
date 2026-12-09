@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
 import type { PictureChoices } from "@/lib/studio/picture-choice";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 const src = (source: "studio" | "portrait", id: string) => (source === "studio" ? `/api/studio/pictures/${id}` : `/api/assets/${id}?w=256`);
 
@@ -14,6 +16,7 @@ const src = (source: "studio" | "portrait", id: string) => (source === "studio" 
  * Dark face. No uploads: every choice is one of theirs, already checked.
  */
 export default function ChoosePicture({ id, name, onPortrait }: { id: string; name: string; onPortrait?: (path: string) => void }) {
+  const t = useT();
   const [choices, setChoices] = useState<PictureChoices | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -34,9 +37,9 @@ export default function ChoosePicture({ id, name, onPortrait }: { id: string; na
     setNote(null);
     const res = await requestJson(`/api/characters/${id}/pictures`, { source, id: pid, as }).catch(() => null);
     setBusy(null);
-    if (!res || !res.ok) return setNote({ text: res ? res.message : "That didn't reach the server.", error: true });
+    if (!res || !res.ok) return setNote({ text: res ? res.message : t("That didn't reach the server."), error: true });
     if (as === "portrait" && typeof res.data.portrait_path === "string") onPortrait?.(res.data.portrait_path);
-    setNote({ text: as === "portrait" ? `That's ${first}'s profile picture now.` : `That's ${first}'s After Dark face now: every After Dark picture and video of them starts from it.` });
+    setNote({ text: as === "portrait" ? t("That's {first}'s profile picture now.", { first }) : t("That's {first}'s After Dark face now: every After Dark picture and video of them starts from it.", { first }) });
     void load();
   }
 
@@ -45,32 +48,32 @@ export default function ChoosePicture({ id, name, onPortrait }: { id: string; na
   return (
     <div className="choose-picture">
       <p>
-        <strong>🖼 Choose their picture</strong> — any picture made for {first}: their profile picture{choices.after_dark ? ", and the face After Dark keeps" : ""}.
+        {fillNodes(t("{b} — any picture made for {first}: their profile picture{x}."), { b: <strong>{t("🖼 Choose their picture")}</strong>, first, x: choices.after_dark ? t(", and the face After Dark keeps") : "" })}
       </p>
       {tiles.length === 0 ? (
         <p className="muted small">
-          No pictures of {first} yet. <Link href={`/studio?character=${encodeURIComponent(id)}`}>Shoot some in their Studio</Link> or draw a portrait above, then choose one here.
+          {fillNodes(t("No pictures of {first} yet. {link} or draw a portrait above, then choose one here."), { first, link: <Link href={`/studio?character=${encodeURIComponent(id)}`}>{t("Shoot some in their Studio")}</Link> })}
         </p>
       ) : (
         <ul className="choose-picture-grid">
-          {tiles.map((t) => (
-            <li key={`${t.source}:${t.id}`} className={t.current ? "is-current" : undefined}>
+          {tiles.map((tile) => (
+            <li key={`${tile.source}:${tile.id}`} className={tile.current ? "is-current" : undefined}>
               {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own picture, from its route */}
-              <img src={src(t.source, t.id)} alt={`A picture of ${first}`} loading="lazy" />
+              <img src={src(tile.source, tile.id)} alt={t("A picture of {first}", { first })} loading="lazy" />
               <span className="choose-picture-tools">
-                {t.current ? (
-                  <span className="badge">✓ Profile picture</span>
+                {tile.current ? (
+                  <span className="badge">{t("✓ Profile picture")}</span>
                 ) : (
-                  <button type="button" className="button-ghost small" disabled={Boolean(busy) || t.rating !== "pg"} title={t.rating !== "pg" ? "Marked suggestive: a profile picture has to be safe for everyone" : undefined} onClick={() => void use(t.source, t.id, "portrait")}>
-                    {busy === `portrait:${t.id}` ? "…" : "Profile picture"}
+                  <button type="button" className="button-ghost small" disabled={Boolean(busy) || tile.rating !== "pg"} title={tile.rating !== "pg" ? t("Marked suggestive: a profile picture has to be safe for everyone") : undefined} onClick={() => void use(tile.source, tile.id, "portrait")}>
+                    {busy === `portrait:${tile.id}` ? "…" : t("Profile picture")}
                   </button>
                 )}
                 {choices.after_dark &&
-                  (choices.face_from === t.id ? (
-                    <span className="badge">✓ After Dark face</span>
+                  (choices.face_from === tile.id ? (
+                    <span className="badge">{t("✓ After Dark face")}</span>
                   ) : (
-                    <button type="button" className="button-ghost small" disabled={Boolean(busy)} onClick={() => void use(t.source, t.id, "face")}>
-                      {busy === `face:${t.id}` ? "…" : "🌙 After Dark face"}
+                    <button type="button" className="button-ghost small" disabled={Boolean(busy)} onClick={() => void use(tile.source, tile.id, "face")}>
+                      {busy === `face:${tile.id}` ? "…" : t("🌙 After Dark face")}
                     </button>
                   ))}
               </span>

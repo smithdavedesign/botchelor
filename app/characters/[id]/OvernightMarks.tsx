@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db";
 import { shortName } from "@/lib/names";
 import { overnightMarks, type OvernightMark } from "@/lib/overnight";
 import { overnightDatesOn } from "@/lib/overnight-shared";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * A character's overnight dates that aired and ended in leaving together (lib/overnight.ts overnightMarks), in its Dates
@@ -18,7 +20,7 @@ export async function loadOvernightMarks(characterId: string, viewerId: string |
   return overnightMarks(await getDb(), { character: characterId }, viewerId, 3).catch(() => []);
 }
 
-export function OvernightMarksList({ characterId, marks }: { characterId: string; marks: OvernightMark[] }) {
+export function OvernightMarksList({ characterId, marks, t = english }: { characterId: string; marks: OvernightMark[]; t?: T }) {
   if (!marks.length) return null;
   return (
     <>
@@ -26,8 +28,7 @@ export function OvernightMarksList({ characterId, marks }: { characterId: string
         const other = m.lo === characterId ? m.names[1] : m.names[0];
         return (
           <p key={m.episode_id} className="muted overnight-mark" data-overnight-mark>
-            🌙 An overnight date with <Link href={`/couples/${m.lo}/${m.hi}#overnight`}>{shortName(other)}</Link>
-            {m.place ? ` at ${m.place}` : ""}: they left together. <Link href={`/episodes/${m.episode_id}`}>Watch it</Link>
+            {fillNodes(t("🌙 An overnight date with {link}{x}: they left together. {link2}"), { link: <Link href={`/couples/${m.lo}/${m.hi}#overnight`}>{shortName(other)}</Link>, x: m.place ? t(" at {place}", { place: m.place }) : "", link2: <Link href={`/episodes/${m.episode_id}`}>{t("Watch it")}</Link> })}
           </p>
         );
       })}
@@ -36,7 +37,7 @@ export function OvernightMarksList({ characterId, marks }: { characterId: string
 }
 
 /** The same, loading its own marks: for a place that has no reads of its own to put them beside. */
-export default async function OvernightMarks({ characterId, viewerId }: { characterId: string; viewerId: string | null }) {
+export default async function OvernightMarks({ characterId, viewerId, t = english }: { characterId: string; viewerId: string | null; t?: T }) {
   const marks = await loadOvernightMarks(characterId, viewerId);
-  return marks.length ? <OvernightMarksList characterId={characterId} marks={marks} /> : null;
+  return marks.length ? <OvernightMarksList characterId={characterId} marks={marks} t={t} /> : null;
 }
