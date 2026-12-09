@@ -1443,6 +1443,14 @@ const catalog: Catalog = {
     "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）"
   },
   "server": {
+    "Ended": "終了",
+    "Seasons": "シーズン",
+    "More shows": "ほかの番組",
+    "About the show": "番組について",
+    "Watch the latest date": "最新のデートを見る",
+    "{from} to {to}": "{from}〜{to}",
+    "On now · until {day}": "放送中 · {day}まで",
+    "Season {n} starts {day}": "シーズン{n}は{day}スタート",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
     "Free to try · Plan: {n}-day free trial, then {price}": "無料で試せる · プラン：{n}日間の無料トライアル、その後{price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "サーバーはデフォルトで{n}個のコアツールを表示します。番組全体を遊ぶには十分で、エージェントのコンテキストも軽く保てます。そのひとつ more_tools は、表示されたツールしか呼べないクライアントのために、ほかのどのツールでも見つけて呼び出せます。",

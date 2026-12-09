@@ -18,6 +18,10 @@ afterAll(async () => {
 beforeEach(async () => {
   await t.reset();
   vi.spyOn(console, "log").mockImplementation(() => {});
+  // Bot Island runs only with its switch on (lib/bot-island-config.ts).
+  vi.stubEnv("BOT_ISLAND", "1");
+  // No day of its own until a test sets one (SHOW_DAY_USD=0 overrides the island's approved $0.25).
+  vi.stubEnv("SHOW_DAY_USD", "0");
 });
 afterEach(() => {
   vi.restoreAllMocks();

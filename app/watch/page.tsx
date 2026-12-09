@@ -22,6 +22,8 @@ import { storyToday } from "@/lib/producer";
 import DateExcerpt from "@/app/DateExcerpt";
 import { pickFeaturedDate } from "@/lib/featured-date";
 import RecouplingCard from "./RecouplingCard";
+import ShowRows from "./ShowRows";
+import { showRows } from "@/lib/show-rows";
 import BotchelorCard from "./BotchelorCard";
 import { ceremonyBoard, ceremonyResult, resultHeadline } from "@/lib/ceremony";
 import { nextPremiere } from "@/lib/sunday-premiere";
@@ -117,7 +119,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   // Someone signed out sees what everyone does: from a few seconds' shared copy (lib/shared-cache.ts). What's the same
   // for everyone (the private-date count, the reunion, the week's shifts, the season's format) is shared by all.
   const mine = <T,>(key: string, load: () => Promise<T>) => forViewer(viewerId, key, load);
-  const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere] = await Promise.all([
+  const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere, otherShows] = await Promise.all([
     mine("lobby", () => listLobby(db)),
     shared("watch:private-dates", () => countRecentPrivateDates(db)),
     mine("home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { with: leadId })),
@@ -141,6 +143,8 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
     shared("story:today", () => storyToday(db)).catch(() => null),
     // The Sunday premiere (lib/sunday-premiere.ts): the Botchelor card's line, and the pilot's on its day. The same for everyone.
     shared("premiere:next", () => nextPremiere(db)).catch(() => null),
+    // The other shows (lib/show-rows.ts, docs/shows-plan.md step 4): none until a second show's switch is on.
+    shared("watch:show-rows", () => showRows(db)).catch(() => []),
   ]);
   // Their shared calls link carries their display name when it's theirs alone (lib/share-record-name.ts).
   const sharer = profileName && record?.called ? await sharerOf(db, viewerId).catch(() => null) : null;
@@ -293,6 +297,9 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
           </>
         )}
       </section>
+
+      {/* 1b. The other shows: a card each, while one is on or coming up. */}
+      <ShowRows rows={otherShows} t={t} />
 
       {/* 2. Vote before it airs: one column, each vote full width (side by side squeezed three options into ~100px
           columns). Sunday's reveal leads while its vote is open, its result is minutes away, or the opened envelope is fresh. */}

@@ -1443,6 +1443,14 @@ const catalog: Catalog = {
     "A Companion Plan member, quoted with their OK": "Anggota Companion Plan, dikutip dengan izinnya"
   },
   "server": {
+    "Ended": "Selesai",
+    "Seasons": "Musim",
+    "More shows": "Acara lainnya",
+    "About the show": "Tentang acara ini",
+    "Watch the latest date": "Tonton kencan terbaru",
+    "{from} to {to}": "{from} sampai {to}",
+    "On now · until {day}": "Tayang sekarang · sampai {day}",
+    "Season {n} starts {day}": "Musim {n} mulai {day}",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
     "Free to try · Plan: {n}-day free trial, then {price}": "Gratis dicoba · Paket: uji coba gratis {n} hari, lalu {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Server menampilkan {n} alat inti secara default, cukup untuk memainkan seluruh acara, jadi konteks agenmu tetap ringan. Salah satunya, more_tools, mencari dan memanggil alat lainnya, untuk klien yang hanya bisa memanggil alat yang ditunjukkan kepadanya.",
