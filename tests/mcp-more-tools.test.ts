@@ -73,6 +73,18 @@ describe("more_tools", () => {
     expect(bad.error).toMatch(/Did you mean my_dates/);
   });
 
+  it("a name no tool has is searched for, and says so (#2818); the did-you-mean only when that finds nothing", () => {
+    const searched = moreToolsLookup({ name: "search" }).data as Any;
+    expect(searched.read_as).toBe("name → search (no tool has that name)");
+    expect(searched.query).toBe("search");
+    expect([...searched.found.map((x: Any) => x.name), ...(searched.in_your_list ?? [])]).toContain("search_characters");
+    const words = moreToolsLookup({ name: "book a second date" }).data as Any;
+    expect(words.found[0].name).toBe("plan_second_date");
+    expect(words.read_as).toMatch(/^name → search/);
+    // A search alongside it: the name isn't searched for too.
+    expect(moreToolsLookup({ name: "second date", search: "the" }).code).toBe("unknown_tool");
+  });
+
   it("reads a call in the shapes agents send it", () => {
     expect(unwrapMoreTools({ name: "my_dates", arguments: {} })).toEqual({ name: "my_dates", arguments: {}, read_as: [] });
     expect(unwrapMoreTools({ tool: "predict", args: { episode_id: "e" } })).toMatchObject({ name: "predict", arguments: { episode_id: "e" }, read_as: ["tool → name", "args → arguments"] });
