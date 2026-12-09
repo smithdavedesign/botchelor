@@ -1,4 +1,5 @@
 import { companionOpen } from "@/lib/companion-shared";
+import CompanionsTabs from "@/app/companion/CompanionsTabs";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Fragment } from "react";
@@ -80,6 +81,7 @@ export default async function MatchesPage({ searchParams }: Props) {
   if (!viewerId || !mine.length) {
     return (
       <article className="matches-page">
+        <CompanionsTabs current="matches" />
         <h1>Matches</h1>
         <section className="card">
           <p>Make a character first: you swipe for them, and every match and every date partner texts them here.</p>
@@ -146,6 +148,7 @@ export default async function MatchesPage({ searchParams }: Props) {
   return (
     <article className="matches-page">
       <RememberCharacter id={me.id} />
+      <CompanionsTabs current="matches" />
       {/* 2026-10-31 UX audit: the name was said three times up here. The heading says whose matches these are: with one
           character its face opens their card; with several the name opens the header's picker. */}
       <header className="matches-head">

@@ -91,7 +91,8 @@ export default function AccountPanel({ next = null, emailConfirmed = null, perso
   const router = useRouter();
   const t = useT();
   // Sent here by a companion conversation (its guest wall or a voice note's "with a free account"), to come back to it.
-  const fromCompanion = Boolean(next && /^\/companion\/(?!plan\b)[^/?#]+/.test(next));
+  // A character's Text button at the guest wall comes back to their page (?text=1, app/companion/TalkButton.tsx).
+  const fromCompanion = Boolean(next && (/^\/companion\/(?!plan\b)[^/?#]+/.test(next) || /^\/characters\/[^/?#]+\?text=1$/.test(next)));
   const [me, setMe] = useState<Me | null>(null);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [connections, setConnections] = useState<ConnectionLine[]>([]);

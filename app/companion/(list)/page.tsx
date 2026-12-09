@@ -5,6 +5,7 @@ import FaceRibbon from "@/app/FaceRibbon";
 import SetHero from "@/app/SetHero";
 import NotOpenYet from "@/app/NotOpenYet";
 import CharactersTabs from "@/app/characters/CharactersTabs";
+import CompanionsTabs from "@/app/companion/CompanionsTabs";
 import PhoneActionBar from "@/app/PhoneActionBar";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
@@ -118,6 +119,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
+        <CompanionsTabs current="companions" t={t} />
         <Hero t={t} preview={threads.length === 0 ? preview : null} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
             {first && (
               <div id="companion-cta">
@@ -167,6 +169,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     return (
       <article className="companion-page page-wide">
         <CharactersTabs current="companions" companions />
+        <CompanionsTabs current="companions" t={t} />
         <Hero t={t} preview={preview} lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}>
             <p className="cta-row" id="companion-cta">
               <Link className="button" href="/account?next=%2Fcompanion">
@@ -224,6 +227,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
   return (
     <article className="companion-page page-wide">
       <CharactersTabs current="companions" companions />
+        <CompanionsTabs current="companions" t={t} />
       <Hero
         t={t}
         preview={threads.length === 0 ? preview : null}

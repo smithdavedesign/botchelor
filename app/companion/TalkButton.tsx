@@ -56,12 +56,13 @@ export default function TalkButton({
         {face ? <span className="talk-label">{busy ? t("Opening…") : (label ?? t("Talk with {name}", { name }))}</span> : busy ? t("Opening…") : (label ?? t("Talk with {name}", { name }))}
       </button>
       {error && (
-        <p className="error small">
+        // Out of guest replies is a next step, not a failure: said as a notice, with the account that keeps it going.
+        <p className={signIn ? "notice small" : "error small"}>
           {error}
           {signIn && (
             <>
               {" "}
-              <Link href={`/account?next=${encodeURIComponent(`/characters/${characterId}`)}`} data-track="companion-guest-signup">
+              <Link href={`/account?next=${encodeURIComponent(`/characters/${characterId}?text=1`)}`} data-track="companion-guest-signup">
                 {t("Make a free account →")}
               </Link>
             </>

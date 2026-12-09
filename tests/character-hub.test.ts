@@ -32,3 +32,24 @@ describe("the character hub", () => {
     expect(episode).toContain('href="/companion/plan" data-track="episode-plan-offer"');
   });
 });
+
+describe("the Companions door's tabs", () => {
+  it("are Companions · Chats · Matches, on each of the three pages", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { default: CompanionsTabs } = await import("@/app/companion/CompanionsTabs");
+    const html = renderToStaticMarkup(createElement(CompanionsTabs, { current: "chats" }));
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/companion", "/chat", "/matches"]);
+    expect(html).toMatch(/aria-current="page" href="\/chat"|href="\/chat"[^>]*aria-current="page"/);
+    expect(readFileSync("app/companion/(list)/page.tsx", "utf8")).toContain('<CompanionsTabs current="companions"');
+    expect(readFileSync("app/chat/page.tsx", "utf8")).toContain('<CompanionsTabs current="chats"');
+    expect(readFileSync("app/matches/page.tsx", "utf8")).toContain('<CompanionsTabs current="matches"');
+  });
+
+  it("the guest wall is a notice, and its account link comes back to Text them", () => {
+    const talk = readFileSync("app/companion/TalkButton.tsx", "utf8");
+    expect(talk).toContain('signIn ? "notice small" : "error small"');
+    expect(talk).toContain("?text=1");
+    expect(readFileSync("app/account/AccountPanel.tsx", "utf8")).toContain("\\?text=1$");
+  });
+});
