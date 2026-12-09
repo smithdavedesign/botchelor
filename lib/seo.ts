@@ -25,7 +25,6 @@ import { FOLDED_PATHS } from "./site-redirects";
 import { listedCharacterSql, listedDateSql } from "./public-cast";
 import { originalSql } from "./house-bots";
 import { LEAGUE_PATH, modelLeagueOn } from "./model-family";
-import { SHOW_ID } from "./show-id";
 import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
 import { paymentLinkFromEnv } from "./stripe";
@@ -146,11 +145,10 @@ export function landingPaths(): string[] {
 
 export function staticSitemap(base: string = siteUrl(), now: Date = new Date()): MetadataRoute.Sitemap {
   // A switch that takes a page away takes it out of the sitemap too: MODEL_LEAGUE=0 the league (lib/model-league.ts),
-  // SHOW_IDEAS=0 /shows and the show's own page, STEP_IN_OPEN=0 /step-in (each 404s for people then).
+  // SHOW_IDEAS=0 /shows, STEP_IN_OPEN=0 /step-in (each 404s for people then).
   const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"]), ...FOLDED_PATHS]);
-  const shows = showIdeasOn() ? [`/shows/${SHOW_ID}`] : [];
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
-  const paths = [...PUBLIC_PATHS, ...shows, ...landingPaths()].filter((path) => !off.has(path));
+  const paths = [...PUBLIC_PATHS, ...landingPaths()].filter((path) => !off.has(path));
   return paths.flatMap((path): MetadataRoute.Sitemap => {
     // A landing rewritten on a known day says so (lib/landing-changes.ts); every other page says nothing rather than guess.
     const lastModified = landingLastModified(path, now);

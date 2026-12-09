@@ -81,7 +81,7 @@ describe("titles that say what people search for", () => {
       ["/create", await (await import("@/app/create/page")).generateMetadata()],
       ["/pricing", (await import("@/app/pricing/page")).metadata],
       ["/faq", (await import("@/app/faq/page")).metadata],
-      ["/seasons", (await import("@/app/seasons/page")).metadata],
+      ["/seasons", (await import("@/app/shows/botchelor/page")).metadata],
       ["/press", (await import("@/app/press/page")).metadata],
     ];
     for (const [path, m] of titles) {

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { seasonIdFromSlug } from "@/lib/season-ref";
-import { POSTER_ALT, POSTER_FORMATS, seasonPoster } from "../season-poster";
+import { POSTER_ALT, POSTER_FORMATS, seasonPoster } from "@/app/seasons/season-poster";
 
 export const alt = POSTER_ALT;
 export const size = POSTER_FORMATS.og;

@@ -42,7 +42,7 @@ export function clockOf(season) {
 export function castProps(cast, base) {
   const s = cast.season;
   const member = (c) => ({ name: c.name, line: c.line ?? "", image: imageOf(c.rose ?? c.portrait, base), hue: c.hue ?? null });
-  const short = s.path.replace(/^\/seasons\//, "").replace(/-\d{4}$/, "");
+  const short = s.path.replace(/^.*\//, "").replace(/-\d{4}$/, "");
   return {
     kicker: `Season ${s.number} · ${s.month}`,
     title: s.title,

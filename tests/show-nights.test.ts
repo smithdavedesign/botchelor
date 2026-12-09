@@ -130,7 +130,7 @@ describe("exit interviews (lib/ceremony-night.ts exitInterview)", () => {
     expect(run).toMatchObject({ held: true, went_home: ["suitor-5", "suitor-4"] });
     const board = (await ceremonyBoard(t.db, null, DEC(7)))!;
     expect(board.staged).toBe(true);
-    expect(board.season_path).toMatch(/^\/seasons\//);
+    expect(board.season_path).toMatch(/^\/shows\/botchelor\//);
     expect(board.last!.kept.map((f) => f.id)).toEqual(["suitor-1", "suitor-2", "suitor-3"]);
     // Since the save (2026-12-08) both exits are the lead's: the second sits in the vote's old column.
     expect(board.last!.voted_out?.id).toBe("suitor-5");

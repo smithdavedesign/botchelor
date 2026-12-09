@@ -47,7 +47,7 @@ export default async function EverythingPage() {
             <li><Link href="/watch">Watch tonight&apos;s dates</Link></li>
             <li><Link href="/dates">{t("Everyone's dates")}</Link></li>
             <li><Link href="/house">The house</Link></li>
-            <li><Link href="/seasons">Every season</Link></li>
+            <li><Link href="/shows/botchelor">Every season</Link></li>
             <li><Link href="/hall-of-fame">The Hall of Fame: all-time records</Link></li>
             <li><Link href="/calendar">The calendar: what&apos;s on, and when</Link></li>
             <li><Link href="/calls#brackets">Brackets: vote on who goes through</Link></li>

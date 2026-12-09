@@ -1,5 +1,5 @@
-// A lead season's own page (app/seasons/[slug]/SeasonLive.tsx, lib/season-page.ts, docs/season-page.md): December 2026
-// runs The Botchelor, so /seasons/december-2026 is a watch-first page from the month before (preseason) until it closes,
+// A lead season's own page (app/shows/botchelor/[slug]/SeasonLive.tsx, lib/season-page.ts, docs/season-page.md): December 2026
+// runs The Botchelor, so /shows/botchelor/december-2026 is a watch-first page from the month before (preseason) until it closes,
 // then the finale's recap as every season's. Its three starters are the lead's aired public dates the story check hasn't
 // failed, one a partner; an admin's pins pass the same checks. SEASON_PAGE_LIVE=0 puts the page back as it was.
 import type { ReactNode } from "react";
@@ -120,7 +120,7 @@ async function render(el: ReactNode): Promise<string> {
 /** The page at `now` (Date faked), or what it threw: Next's notFound/redirect carry a digest. */
 async function page(slug: string, now: Date, query: Record<string, string> = {}): Promise<{ html: string } | { digest: string }> {
   vi.useFakeTimers({ now, toFake: ["Date"] });
-  const { default: SeasonPage } = await import("@/app/seasons/[slug]/page");
+  const { default: SeasonPage } = await import("@/app/shows/botchelor/[slug]/page");
   try {
     return { html: await render(await SeasonPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(query) })) };
   } catch (err) {
@@ -154,8 +154,8 @@ describe("the phase and the switch", () => {
     expect(await liveSeasonPaths(t.db, NOV(20), ON)).toEqual([]);
     await botchelorDecember();
     expect(await liveSeasonFormat(t.db, SEASON, NOV(20))).toMatchObject({ phase: "preseason", def: { slug: "botchelor" } });
-    expect((await liveSeasonPaths(t.db, NOV(20), ON)).map((s) => s.path)).toEqual(["/seasons/december-2026"]);
-    expect((await liveSeasonPaths(t.db, DEC(10), ON)).map((s) => s.path)).toEqual(["/seasons/december-2026"]);
+    expect((await liveSeasonPaths(t.db, NOV(20), ON)).map((s) => s.path)).toEqual(["/shows/botchelor/december-2026"]);
+    expect((await liveSeasonPaths(t.db, DEC(10), ON)).map((s) => s.path)).toEqual(["/shows/botchelor/december-2026"]);
     expect(await liveSeasonPaths(t.db, NOV(20), { SEASON_PAGE_LIVE: "0" })).toEqual([]);
     expect(await liveSeasonPaths(t.db, new Date(Date.UTC(2027, 0, 3)), ON)).toEqual([]);
   });
@@ -259,7 +259,7 @@ describe("when things happen (from the code's own clocks)", () => {
   });
 });
 
-describe("the page (app/seasons/[slug])", () => {
+describe("the page (app/shows/botchelor/[slug])", () => {
   it("preseason: the hero, three dates that play, the lead, casting, the pilot and the contrast, never an ending", async () => {
     await botchelorDecember();
     await record();
@@ -350,7 +350,7 @@ describe("the page (app/seasons/[slug])", () => {
   it("is indexed while live, with its own title; a classic month not closed yet (this one, or further ahead) isn't", async () => {
     await botchelorDecember();
     vi.useFakeTimers({ now: NOV(20), toFake: ["Date"] });
-    const { generateMetadata } = await import("@/app/seasons/[slug]/page");
+    const { generateMetadata } = await import("@/app/shows/botchelor/[slug]/page");
     const meta = await generateMetadata({ params: Promise.resolve({ slug: "december-2026" }) });
     // The format's name says the brand already: no second "· Botchelor".
     expect(meta.title).toBe("Season 3, December 2026: The Botchelor");
@@ -365,8 +365,8 @@ describe("the page (app/seasons/[slug])", () => {
 
   it("links its poster at an address that changes when the season starts, and has it drawn again hourly", async () => {
     await botchelorDecember();
-    const { generateMetadata } = await import("@/app/seasons/[slug]/page");
-    const og = await import("@/app/seasons/[slug]/opengraph-image");
+    const { generateMetadata } = await import("@/app/shows/botchelor/[slug]/page");
+    const og = await import("@/app/shows/botchelor/[slug]/opengraph-image");
     expect(og.revalidate).toBe(3600);
     const image = async (now: Date, slug = "december-2026") => {
       vi.useFakeTimers({ now, toFake: ["Date"] });
@@ -377,15 +377,15 @@ describe("the page (app/seasons/[slug])", () => {
     };
     const before = await image(NOV(28));
     const during = await image(DEC(2));
-    expect(before).toMatchObject({ url: "/seasons/december-2026/opengraph-image?phase=preseason", width: 1200, height: 630, type: "image/jpeg" });
-    expect(during?.url).toBe("/seasons/december-2026/opengraph-image?phase=season");
-    expect((await image(DEC(2), "october-2026"))?.url).toBe("/seasons/october-2026/opengraph-image?phase=finale");
+    expect(before).toMatchObject({ url: "/shows/botchelor/december-2026/opengraph-image?phase=preseason", width: 1200, height: 630, type: "image/jpeg" });
+    expect(during?.url).toBe("/shows/botchelor/december-2026/opengraph-image?phase=season");
+    expect((await image(DEC(2), "october-2026"))?.url).toBe("/shows/botchelor/october-2026/opengraph-image?phase=finale");
   });
 });
 
 describe("ways in", () => {
   it("/december lands on December's season page with the clips' tags", () => {
-    expect(SHOW_WORD_REDIRECTS.find((r) => r.source === "/december")?.destination).toBe("/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
+    expect(SHOW_WORD_REDIRECTS.find((r) => r.source === "/december")?.destination).toBe("/shows/botchelor/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
   });
 
   // Next applies the first rule whose conditions match and passes the request's query through, a destination tag
@@ -400,8 +400,8 @@ describe("ways in", () => {
       url.searchParams.forEach((v, k) => out.set(k, v));
       return `${url.pathname}?${out.toString()}`;
     };
-    expect(land({})).toBe("/seasons/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
-    expect(land({ utm_source: "reddit", utm_medium: "post", utm_campaign: "launch" })).toBe("/seasons/december-2026?utm_source=reddit&utm_medium=post&utm_campaign=launch");
+    expect(land({})).toBe("/shows/botchelor/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december");
+    expect(land({ utm_source: "reddit", utm_medium: "post", utm_campaign: "launch" })).toBe("/shows/botchelor/december-2026?utm_source=reddit&utm_medium=post&utm_campaign=launch");
     expect(rules.at(-1)?.destination).not.toContain("utm_");
   });
 });

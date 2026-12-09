@@ -674,7 +674,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             <p className="kicker">{label(t("The show:"))}</p>
             <ul>
               <li>
-                <IntentLink href="/seasons">{t("every season so far")}</IntentLink>
+                <IntentLink href="/shows/botchelor">{t("every season so far")}</IntentLink>
               </li>
               <li>
                 <IntentLink href="/casting">{t("casting for next month")}</IntentLink>

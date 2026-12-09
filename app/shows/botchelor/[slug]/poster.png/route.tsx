@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { seasonIdFromSlug } from "@/lib/season-ref";
-import { posterFormatOf, seasonPoster } from "../../season-poster";
+import { posterFormatOf, seasonPoster } from "@/app/seasons/season-poster";
 
 export const dynamic = "force-dynamic";
 

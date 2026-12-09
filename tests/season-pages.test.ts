@@ -1,6 +1,6 @@
 // The season pages as the design lift draws them (2026-11-13): /seasons leads with the running season's title card (its
 // cast's faces, the month clock, the Reunion and tonight) and lists each finale as a card with its golden couple and three
-// numbers; a finale (/seasons/october-2026) is a wide page led by a title card, the golden couple large over the place of
+// numbers; a finale (/shows/botchelor/october-2026) is a wide page led by a title card, the golden couple large over the place of
 // their best date, with the six numbers in one row and every section still there.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -118,7 +118,7 @@ describe("the season pages", () => {
     const stays = one.episode.characters[1].id;
     const leaves = (await t.db.query<{ id: string }>(`select id from characters where is_house and id <> $1 order by id limit 1`, [stays])).rows[0].id;
     await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 0, 'dealt'), ($1, $3, 1, 'dealt'), ('2026-11-01', $2, 0, 'survivor')`, [OCTOBER, stays, leaves]);
-    const { default: SeasonPage } = await import("@/app/seasons/[slug]/page");
+    const { default: SeasonPage } = await import("@/app/shows/botchelor/[slug]/page");
     html = await render(await SeasonPage({ params: Promise.resolve({ slug: "october-2026" }) }));
   }, 60_000);
 
@@ -168,7 +168,7 @@ describe("the season pages", () => {
   });
 
   it("the index leads with the running season's title card and lists October's finale as a card with its golden couple and three numbers", async () => {
-    const { default: SeasonsPage } = await import("@/app/seasons/page");
+    const { default: SeasonsPage } = await import("@/app/shows/botchelor/page");
     const index = await render(await SeasonsPage());
     expect(index).toContain('<article class="page-wide seasons-page">');
     const now = section(index, '<section class="card season-now"', "</section>");
@@ -184,7 +184,7 @@ describe("the season pages", () => {
     // The round-up (lib/season-roundup.ts): who was in it and the numbers in the open, the ending folded away.
     const list = section(index, '<ol class="season-index season-roundup-list"', "</section>");
     const card = section(list, '<li class="card season-index-card season-roundup" data-season="2026-10-19"><p class="kicker">Season 1</p>', "The full finale →");
-    expect(card).toContain('href="/seasons/october-2026">October 2026</a>');
+    expect(card).toContain('href="/shows/botchelor/october-2026">October 2026</a>');
     expect(card).toContain('class="season-faces season-roundup-faces"');
     expect(card).toContain("<dt>dates aired</dt><dd>2</dd>");
     expect(card).toContain("<dt>pairings</dt><dd>2</dd>");

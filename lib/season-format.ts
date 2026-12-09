@@ -445,7 +445,7 @@ export type SeasonArc = {
 
 /**
  * Where the season stands, as the arc under the header draws it (app/SeasonBanner.tsx) and the season page's hero
- * (app/seasons/[slug]/SeasonLive.tsx): the night of the month, how far through it is, and the days to the finale. A
+ * (app/shows/botchelor/[slug]/SeasonLive.tsx): the night of the month, how far through it is, and the days to the finale. A
  * season's finale is its last night, except on a lead format (The Botchelor), whose finale is its last ceremony Sunday,
  * the final rose (lib/ceremony.ts): the arc counts to that, and to the season's end once it has passed.
  */

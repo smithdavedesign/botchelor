@@ -119,8 +119,8 @@ export const PUBLIC_PATHS = [
   "/accessibility",
   // The Sunday letter's sign-up (lib/newsletter.ts).
   "/newsletter",
-  // Every closed season's finale, one page (app/seasons/page.tsx).
-  "/seasons",
+  // Every closed season's finale, one page (app/shows/botchelor/page.tsx).
+  "/shows/botchelor",
   // The show on air and the ideas for what could come next (app/shows/page.tsx, lib/show-ideas.ts).
   "/shows",
   // Every page the footer used to list, in one place (app/everything/page.tsx, the 2026-11-14 design audit).

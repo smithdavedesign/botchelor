@@ -30,7 +30,7 @@ export type PosterFormat = keyof typeof POSTER_FORMATS;
 
 export const posterFormatOf = (v: string | null | undefined): PosterFormat => (v === "ph" || v === "story" ? v : "og");
 
-/** What the season page's link preview says it shows (app/seasons/[slug]/opengraph-image.tsx). */
+/** What the season page's link preview says it shows (app/shows/botchelor/[slug]/opengraph-image.tsx). */
 export const POSTER_ALT = "The season's poster: the lead, the suitors and when the roses are handed out";
 
 /**

@@ -74,7 +74,7 @@ function seasonEvents(def: SeasonFormatDef, inSeason: Date, env: Env): ShowEvent
     title: ref.number > 0 ? `Season ${ref.number} premieres: ${def.title}` : `${ref.label} premieres: ${def.title}`,
     blurb: def.pitch,
     starts_at: start.toISOString(),
-    path: "/seasons",
+    path: "/shows/botchelor",
   });
   def.twists.forEach((t, i) => {
     if (i === 0) return; // Week 1 is the premiere itself.

@@ -88,7 +88,7 @@ describe("RSS", () => {
   it("the pages announce the feed; the sitemap lists pages, not the feed (2026-11-22 audit)", () => {
     expect(readFileSync("app/layout.tsx", "utf8") + readFileSync("lib/seo.ts", "utf8")).toContain('"application/rss+xml": "/feed.xml"');
     const urls = staticSitemap("https://botchelor.com").map((e) => e.url);
-    expect(urls).toContain("https://botchelor.com/seasons");
+    expect(urls).toContain("https://botchelor.com/shows/botchelor");
     expect(urls).not.toContain("https://botchelor.com/feed.xml");
   });
 });
@@ -132,9 +132,9 @@ describe("episodes are TV episodes, and the seasons have a page", () => {
 
   it("lists every closed season and points at the Reunion for the one running", async () => {
     // The index reads the database for the running cast's faces and the finales' golden couples (tests/season-pages.test.ts).
-    const { default: SeasonsPage } = await import("@/app/seasons/page");
+    const { default: SeasonsPage } = await import("@/app/shows/botchelor/page");
     const html = renderToStaticMarkup(await SeasonsPage());
-    expect(html).toContain("<h1>Seasons</h1>");
+    expect(html).toContain("<h1>Botchelor: every season</h1>");
     expect(html).toContain('href="/reunion"');
     expect(html).toContain('"@type":"ItemList"');
   });

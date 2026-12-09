@@ -43,7 +43,7 @@ describe("award title cards (app/AwardCard.tsx)", () => {
   it("is the same card on the season pages, faces unlinked", () => {
     const html = renderToStaticMarkup(createElement(AwardCard, { award: golden, line: golden.detail, linked: false }));
     expect(html).not.toContain("href=");
-    const season = readFileSync(join(ROOT, "app/seasons/[slug]/page.tsx"), "utf8");
+    const season = readFileSync(join(ROOT, "app/shows/botchelor/[slug]/page.tsx"), "utf8");
     expect(season).toContain("<AwardCard key={award.title} award={award} line={award.detail} linked={false} />");
     expect(readFileSync(join(ROOT, "app/ReunionPanel.tsx"), "utf8")).toContain("<AwardCard key={award.title} award={award}");
   });

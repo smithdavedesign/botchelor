@@ -5,6 +5,7 @@
  *
  * The weekly seasons before MONTHLY_FROM have no finale: they were leaderboard weeks, not seasons of the show.
  */
+import { SHOW_ID } from "./show-id";
 import { MONTHLY_FROM, seasonIdOf, seasonLabel, seasonWindow } from "./season-window";
 
 /** How long after a season closes the banner on home and /watch says so (David: "the first 7 days of a month"). */
@@ -42,7 +43,7 @@ export function seasonIdFromSlug(slug: string): string | null {
   return isMonthlySeason(id) && seasonSlug(id) === `${m[1]}-${m[2]}` ? id : null;
 }
 
-export const seasonPath = (id: string): string => `/seasons/${seasonSlug(id)}`;
+export const seasonPath = (id: string): string => `/shows/${SHOW_ID}/${seasonSlug(id)}`;
 
 export function seasonRef(id: string): SeasonRef {
   return { id, number: seasonNumber(id) ?? 0, label: seasonLabel(id), path: seasonPath(id) };

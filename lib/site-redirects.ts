@@ -1,10 +1,11 @@
 /**
  * Addresses people type because the show's tabs and nav use the words (2026-11-07 audit, item 14: /reels, /seasons and
  * /messages were 404s while the tabs said "Reels" and "Seasons" and Dating holds the messages). Each goes to the page
- * that word means. Temporary (307): the words may get pages of their own, as /seasons did (app/seasons/page.tsx,
+ * that word means. Temporary (307): the words may get pages of their own, as /seasons did (app/shows/botchelor/page.tsx,
  * 2026-11-11), so it left this list.
  */
 import { seasonPath } from "./season-ref";
+import { SHOW_ID } from "./show-id";
 
 /** A query condition on a redirect (next.config's `has`/`missing` items). */
 export type RedirectQueryMatch = { type: "query"; key: string; value?: string };
@@ -41,4 +42,13 @@ export const SHOW_WORD_REDIRECTS: readonly SiteRedirect[] = [
   // features" 2026-12-09). Search Console had no impression of either in 3 months. Only the index moves: a bracket or a
   // club keeps its own address. Temporary, so either can come back with a crowd.
   ...FOLDED.map(([source, destination]) => ({ source, destination, permanent: false as const })),
+];
+
+/**
+ * The seasons, under their show since 2026-12-09 (docs/shows-plan.md step 3): the index is Botchelor's own page, and each
+ * season keeps its slug, with its episodes, Tell All, poster and link preview. Permanent: searches and clips follow.
+ */
+export const SEASON_MOVES: readonly { source: string; destination: string; permanent: true }[] = [
+  { source: "/seasons", destination: `/shows/${SHOW_ID}`, permanent: true },
+  { source: "/seasons/:path+", destination: `/shows/${SHOW_ID}/:path+`, permanent: true },
 ];

@@ -3,7 +3,7 @@ import { AI_HEADERS, aiTextPageHeaders } from "./lib/ai-mark";
 import { SECURITY_HEADERS } from "./lib/security-headers";
 import { afterDarkNextConfig } from "./lib/after-dark-host";
 import { siteUrl } from "./lib/site";
-import { SHOW_WORD_REDIRECTS } from "./lib/site-redirects";
+import { SEASON_MOVES, SHOW_WORD_REDIRECTS } from "./lib/site-redirects";
 
 /** ffmpeg-static's binary and what Node needs to load the package (lib/media-tools/ffmpeg.ts). */
 const FFMPEG = ["./node_modules/ffmpeg-static/ffmpeg", "./node_modules/ffmpeg-static/index.js", "./node_modules/ffmpeg-static/package.json"];
@@ -64,7 +64,7 @@ const nextConfig: NextConfig = {
     "/share-card.png": OG_FONTS,
     "/**/opengraph-image": OG_FONTS,
     "/characters/[id]/moment.png": OG_FONTS,
-    "/seasons/[slug]/poster.png": OG_FONTS,
+    "/shows/botchelor/[slug]/poster.png": OG_FONTS,
     "/api/og/**": OG_FONTS,
   },
   // The house cast's portraits and the venue backdrops in public/cast were drawn by a model: they carry the XMP mark
@@ -89,7 +89,7 @@ const nextConfig: NextConfig = {
   // After Dark on a host of its own (lib/after-dark-host.ts): adds nothing unless AFTER_DARK_ORIGIN is set at build time.
   ...afterDark,
   // The show's words as addresses (lib/site-redirects.ts), before After Dark's own moves.
-  redirects: async () => [...SHOW_WORD_REDIRECTS, ...((await afterDark.redirects?.()) ?? [])],
+  redirects: async () => [...SEASON_MOVES, ...SHOW_WORD_REDIRECTS, ...((await afterDark.redirects?.()) ?? [])],
 };
 
 export default nextConfig;

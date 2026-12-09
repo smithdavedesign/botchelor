@@ -5,7 +5,7 @@ import FaceLoop from "@/app/FaceLoop";
 type Lead = { id: string; name: string; hue: number | null; house: boolean; portrait: string | null };
 
 /**
- * The lead of a season, large, beside the words on a season's hero (app/seasons/page.tsx, SeasonLive.tsx): their
+ * The lead of a season, large, beside the words on a season's hero (app/shows/botchelor/page.tsx, SeasonLive.tsx): their
  * portrait at a poster's size, a line that says whose season it is, and their name, which links to their page. The
  * picture is decorative (the link names them); it loads lazily, so the set behind stays the hero's one eager picture.
  */

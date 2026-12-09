@@ -6,7 +6,7 @@ import { castCaption, castProps, clockOf, defaultSlug, imageOf, trailerCard } fr
 
 const BASE = "https://botchelor.com";
 const CAST = {
-  season: { id: "2026-12-01", number: 3, label: "December 2026", month: "December", path: "/seasons/december-2026", phase: "preseason", title: "The Botchelor", pitch: "…", places: 5, arc: null },
+  season: { id: "2026-12-01", number: 3, label: "December 2026", month: "December", path: "/shows/botchelor/december-2026", phase: "preseason", title: "The Botchelor", pitch: "…", places: 5, arc: null },
   lead: { id: "house-rafe", name: "Rafe Calloway", line: "Cooks for twelve.", portrait: "/cast/house-rafe-v5.webp", rose: "/api/shots/abc.webp", hue: 20 },
   faces: [
     { id: "p-ana", name: "Ana Vale", line: "A suitor with a story.", portrait: "/api/assets/x1", hue: 300 },
@@ -36,6 +36,6 @@ describe("the season promo", () => {
     const caption = castCaption(p, BASE, CAST.season.path);
     expect(caption).toContain("Rafe Calloway is the lead.");
     expect(caption).toContain("Top of casting so far: Ana, Bo.");
-    expect(caption).toContain(`${BASE}/seasons/december-2026`);
+    expect(caption).toContain(`${BASE}/shows/botchelor/december-2026`);
   });
 });

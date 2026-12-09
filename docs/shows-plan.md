@@ -66,6 +66,10 @@ until it's set), with the two limits above. The hourly job runs its recoupling n
 (lib/show-dates.ts), and lib/show-story.ts tells its story. Not built: ceremonies for a second show with a lead (Bot Island
 has none).
 
+Step 3: the seasons index is `/shows/botchelor` and each season `/shows/botchelor/<month-year>`, with its weeks, Tell All
+and poster; `/seasons…` redirects for good. `/house`, `/reunion`, `/confessionals`, `/week`, `/letters` and `/calendar`
+keep their addresses (they're linked and indexed) and are gathered on the show's page.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.

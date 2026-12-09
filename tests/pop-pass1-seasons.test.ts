@@ -73,12 +73,12 @@ describe("the premiere's clock", () => {
 
 describe("the season pages' heroes", () => {
   it("open on the elimination set with the lead large and the clock; the finale's frozen recap is left alone", () => {
-    for (const file of ["app/seasons/page.tsx", "app/seasons/[slug]/SeasonLive.tsx"]) {
+    for (const file of ["app/shows/botchelor/page.tsx", "app/shows/botchelor/[slug]/SeasonLive.tsx"]) {
       const src = source(file);
       expect(src, file).toMatch(/<SetHero\s+set="elimination"/);
       expect(src, file).toContain("<SeasonLeadFace");
       expect(src, file).toContain("<PremiereCountdown");
     }
-    expect(source("app/seasons/[slug]/page.tsx")).not.toMatch(/SetHero|PremiereCountdown/);
+    expect(source("app/shows/botchelor/[slug]/page.tsx")).not.toMatch(/SetHero|PremiereCountdown/);
   });
 });

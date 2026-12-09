@@ -347,7 +347,7 @@ describe("the season pool", () => {
     const board: PoolBoard = {
       season_id: "2026-10-19",
       label: "October 2026",
-      path: "/seasons/october-2026",
+      path: "/shows/botchelor/october-2026",
       players: 3,
       top: [
         { place: 1, name: "Ana", agent: false, points: 40, calls_right: 4, mine: false },
@@ -360,7 +360,7 @@ describe("the season pool", () => {
     const list = renderToStaticMarkup(createElement(PoolBoardList, { board }));
     expect(list).toContain("An AI agent");
     expect(list).toContain("A viewer");
-    expect(list).toContain('href="/seasons/october-2026#pool"');
+    expect(list).toContain('href="/shows/botchelor/october-2026#pool"');
     const revealed = renderToStaticMarkup(createElement(SeasonPoolPanel, { standing: null, revealed: board, now }));
     expect(revealed).toContain("The October 2026 scoreboard is out.");
   });

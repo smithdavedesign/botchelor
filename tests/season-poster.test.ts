@@ -19,8 +19,8 @@ vi.mock("next/og", async (importOriginal) => {
   return { ...real, ImageResponse: RecordingImageResponse };
 });
 import { GET as getCast } from "@/app/api/seasons/[slug]/cast/route";
-import Image, { contentType as ogContentType } from "@/app/seasons/[slug]/opengraph-image";
-import { GET as getPoster } from "@/app/seasons/[slug]/poster.png/route";
+import Image, { contentType as ogContentType } from "@/app/shows/botchelor/[slug]/opengraph-image";
+import { GET as getPoster } from "@/app/shows/botchelor/[slug]/poster.png/route";
 import { POSTER_FORMATS, seasonPoster, suitorRow } from "@/app/seasons/season-poster";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setLeadOverride } from "@/lib/season-cast";
@@ -144,7 +144,7 @@ describe("the season's poster", () => {
 
   it("is served at /seasons/<slug>/poster.png, and turns away a slug that isn't a season", async () => {
     await december();
-    const ok = await getPoster(new Request("https://botchelor.test/seasons/december-2026/poster.png?format=ph"), { params: Promise.resolve({ slug: "december-2026" }) });
+    const ok = await getPoster(new Request("https://botchelor.test/shows/botchelor/december-2026/poster.png?format=ph"), { params: Promise.resolve({ slug: "december-2026" }) });
     expect(ok.status).toBe(200);
     expect((await sharp(Buffer.from(await ok.arrayBuffer())).metadata()).width).toBe(POSTER_FORMATS.ph.width);
     const no = await getPoster(new Request("https://botchelor.test/seasons/nope/poster.png"), { params: Promise.resolve({ slug: "nope" }) });
