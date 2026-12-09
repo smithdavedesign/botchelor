@@ -2785,7 +2785,10 @@ const catalog: Catalog = {
     "Voting now": "Votación abierta",
     "Calls": "Pronósticos",
     "Records": "Récords",
-    "Plans and every price": "Planes y todos los precios"
+    "Plans and every price": "Planes y todos los precios",
+    "Or text {name} now": "O escríbele a {name} ahora",
+    "First replies free, then a {n}-day free trial": "Primeras respuestas gratis, luego una prueba gratis de {n} día",
+    "Date them": "Tener una cita"
   }
 };
 

@@ -13,7 +13,7 @@ export default function StudioStrip({ pictures: all, name, t = english }: { pict
   const pictures = name ? all : all.filter((p, n) => all.findIndex((q) => q.character_id === p.character_id) === n);
   if (pictures.length < 2) return null;
   return (
-    <section className="studio-strip" aria-labelledby="studio-strip-title">
+    <section className="studio-strip" id="looks" aria-labelledby="studio-strip-title">
       <div className="studio-strip-head">
         <p className="kicker">{t("From the Studio")}</p>
         <h2 id="studio-strip-title">{name ? t("{name} in the Studio", { name }) : t("Made in the Studio")}</h2>

@@ -711,6 +711,19 @@ body:has(.home-open--arc) .season-strip {
 .home-open-pitch > .home-open-calls {
   margin-top: 0.35rem;
 }
+/* Texting in the first screen (app/HomeOpen.tsx textCta): a quiet second button under the main one, its trial beside. */
+.home-open-pitch > .home-open-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  color: color-mix(in srgb, var(--on-photo) 85%, transparent);
+}
+.home-open-text .button-ghost {
+  color: var(--on-photo);
+  border-color: color-mix(in srgb, var(--on-photo) 60%, transparent);
+}
 .home-open-lede {
   font-size: var(--text-md);
   color: color-mix(in srgb, var(--on-photo) 90%, transparent);
