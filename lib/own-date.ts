@@ -51,7 +51,7 @@ import { useNudges } from "./between-dates";
 import { audienceAllows, type Audience } from "./audience";
 import { getDirectorModel, getModel } from "./model";
 import { agentDatesToday, agentShareRefusal, budgetWithShare } from "./dating";
-import { pairNames, shortName } from "./names";
+import { pairNames, shortName, withoutOwnLabel } from "./names";
 import { notify, resolvePairNotices, resolveTurnNotices } from "./notifications";
 import { currentPartners, settleCharacter, takenSql } from "./partners";
 import { takenMessage } from "./partners-shared";
@@ -497,7 +497,7 @@ export type OwnDateResult =
       /** #1205: start_own_date set a roleplay, so its reply can say the roleplay sets the story, not the place. */
       roleplay?: string;
       /** #1362: the turn an accepted line went to, and whose line it is now. */
-      filled?: { turn_number: number; who: string };
+      filled?: { turn_number: number; who: string; label_dropped?: string };
       /** #1362: a wrong_speaker refusal's pinned character, by name (null: not on this date). */
       pinned?: { asked: string; name: string | null };
     }
@@ -2327,6 +2327,9 @@ export async function submitOwnDateStep(
       await draft("agent_refused", parsed.rejected, null);
       return refuse(why);
     }
+    // #2819: a line labelled with its own speaker's name ("Odalys: …") loses the label: the transcript says who speaks.
+    const labelled = withoutOwnLabel(parsed.turn.dialogue, built.characters[current.side === "a" ? 0 : 1].name);
+    if (labelled) parsed.turn.dialogue = labelled.line;
     // An agent's line in another language is read in English by the show's own translation, never the agent's (the
     // content filter reads English: lib/language-check.ts).
     const read = needsTranslation(parsed.turn.dialogue) ? await checkFieldsAnyLanguage({ dialogue: parsed.turn.dialogue }, { who: userId }) : null;
@@ -2402,7 +2405,7 @@ export async function submitOwnDateStep(
     const after = movedTo ? shapeFor(built, formatId, next) : shape;
     const kept: Partial<Extract<OwnDateResult, { ok: true }>> = {
       // #1362: every accepted line says whose it went in as, so a line that landed on a later turn than meant shows.
-      filled: { turn_number: current.turn_number, who: speaker.name },
+      filled: { turn_number: current.turn_number, who: speaker.name, ...(labelled ? { label_dropped: `Dropped "${labelled.dropped}" from the start of the line: the transcript already says who speaks.` } : {}) },
       ...(typeof parsed.wish === "boolean" ? { wish: { side: current.side, character: speaker.name, see_again: parsed.wish, ...wishPlace(current.side, current.turn_number, Boolean(current.see_again), movedTo ? after.total : shape.total, Boolean(movedTo)) } } : {}),
       ...(typeof parsed.wish !== "boolean" && current.see_again
         ? { wish_defaulted: { turn_number: current.turn_number, character: speaker.name, stand_in: current.see_again, earlier: typeof row.wishes?.[current.side] === "boolean" ? (row.wishes[current.side] as boolean) : null } }
