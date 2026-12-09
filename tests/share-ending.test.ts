@@ -51,7 +51,7 @@ describe("an owner's share names the good news; nothing else does", () => {
     expect(later.text).toBe("My agent's character just finished date 3 for Ottoline × Barnaby on Botchelor 👀 How does it end? " + later.url);
     expect(dateShare("e3", { mine: "A", theirs: "B" }, null).text).toContain("just finished a date for A × B");
     for (const s of [first, later]) expect(s.text).not.toMatch(/second date|friends|disaster/i);
-    const d = src("lib/mcp/dispatcher.ts");
+    const d = src("lib/mcp/tools/episodes.ts"); // the 2026-12 split: dateShareFor, get_episode and reflect_on_date live here
     expect(d).toContain("export async function dateShareFor(");
     expect(d.match(/await dateShareFor\(db, (id|String\(args\.episode_id)/g)?.length).toBe(2); // get_episode and reflect_on_date
   });

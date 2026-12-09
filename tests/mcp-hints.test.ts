@@ -5,6 +5,7 @@ import { GET as mcpGet } from "@/app/api/mcp/route";
 import { CORE_MCP_TOOLS, CORE_TOOL_ORDER, handleMcpMessage, MCP_PROMPTS, MCP_TOOLS, nearestTools, PUBLIC_MCP_TOOLS, unknownToolMessage, type McpContext } from "@/lib/mcp";
 import { CLASSIC_CORE_TOOL_ORDER } from "@/lib/mcp/dispatcher";
 import { BASE_URL, startTestDb } from "./helpers";
+import { DISPATCHER_FILES, dispatcherSource, handlerSource } from "./mcp-sources";
 
 // Item 3 of the 10/10 batch (#461, #423, #458, #444, #468): every tool a reply, an error or the quickstart tells an agent
 // to call is in the default (core) tool list, the docs' count matches the code, and an unknown tool gets a did-you-mean.
@@ -96,12 +97,16 @@ export function stringLiterals(src: string): string[] {
 /** lib/mcp sources (dispatcher + tool defs) without what only a by-name tool shows: its definition (the full list) and its handler's replies. */
 function mcpSourceForCore(): string {
   // Phase 3+4 of the split: tool defs now live in lib/mcp/tool-defs.ts, handlers (and the rest) in lib/mcp/dispatcher.ts.
+  // The 2026-12 split: each tool's handler is a function in lib/mcp/tools/ that the dispatcher's case calls (tests/mcp-sources.ts).
   const defs = readFileSync(join(ROOT, "lib/mcp/tool-defs.ts"), "utf8");
-  const dispatcher = readFileSync(join(ROOT, "lib/mcp/dispatcher.ts"), "utf8");
+  const dispatcher = dispatcherSource();
   let src = `${defs}\n${dispatcher}`;
   for (const name of NOT_CORE) {
     const def = src.indexOf(`  {\n    name: "${name}",`);
     if (def >= 0) src = src.slice(0, def) + src.slice(src.indexOf("\n  },\n", def) + 5);
+    // The handler this tool's own case calls (a case that falls through to another tool's leaves that one's in).
+    const handler = handlerSource(name, false);
+    if (handler) src = src.replace(handler, "\n");
     const at = src.indexOf(`\n    case "${name}":`);
     if (at >= 0) {
       const next = [src.indexOf(`\n    case "`, at + 5), src.indexOf("\n  }\n}", at)].filter((x) => x > 0);
@@ -172,7 +177,7 @@ describe("every tool a hint names is one the agent can call (#423, #444, #461; 2
     for (const [file, src] of Object.entries(hintSources())) {
       for (const m of src.matchAll(/\{ tool: "([a-z_]+)"/g)) if (!CORE.has(m[1]) && ALL_NAMES.includes(m[1])) offenders.push(`${file}: ${m[1]}`);
     }
-    for (const f of ["lib/mcp/heartbeat.ts", "lib/mcp/dispatcher.ts"]) {
+    for (const f of ["lib/mcp/heartbeat.ts", ...DISPATCHER_FILES]) {
       for (const m of readFileSync(join(ROOT, f), "utf8").matchAll(/\{ tool: "([a-z_]+)"/g)) if (!CORE.has(m[1]) && ALL_NAMES.includes(m[1])) offenders.push(`${f}: ${m[1]}`);
     }
     expect(offenders).toEqual([]);
