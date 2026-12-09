@@ -17,11 +17,11 @@
  */
 import { artStyleFrom, isDrawnStyle, STYLE_WORDS, type ArtStyle } from "./art-style";
 import { showStyleSql } from "./portrait-sql";
-import { checkMedia, checkReady, isVerdict } from "./adult/moderation";
+import { checkMedia, checkReady, isVerdict, samePerson } from "./adult/moderation";
 import type { Db } from "./db";
 import { dataColumn, keepBytes, readBytes } from "./object-store";
 import { characterPortrait, HOUSE_PORTRAIT_IDS } from "./portraits";
-import { EXPRESSIONS, SHOTS, type Expression, type Shot } from "./show-shots-shared";
+import { EXPRESSIONS, MOMENTS, SHOTS, type Expression, type Shot } from "./show-shots-shared";
 import { nextSeasonStart, seasonIdOf } from "./season-window";
 import { resizedWebp } from "./thumbs";
 import { drawWithWorkersAi, workersAiBudget, workersAiConfig } from "./workers-ai";
@@ -35,6 +35,14 @@ export const SHOTS_RESERVE_NEURONS = 1500;
 export const SHOT_NEURONS = 110;
 /** A shot that failed (not refused) is tried again this many times, at most. */
 export const SHOT_ATTEMPTS = 3;
+/**
+ * The moments (lib/show-shots-shared.ts) are drawn as a new scene ("the same person as image 0" rather than an edit of the
+ * portrait), so they can come back as somebody else: each is checked against the portrait before it's shown (2026-12-09:
+ * Teo's rose shot on /watch was a woman in a red top). The expressions are edits of the portrait itself and keep its face.
+ */
+const isMoment = (shot: Shot): boolean => (MOMENTS as readonly Shot[]).includes(shot);
+/** Ready moment shots drawn before the check, checked in one batch at most. */
+const RECHECKS_PER_RUN = 30;
 /** A shot "making" this long was lost with its request. */
 const LOST_MS = 10 * 60 * 1000;
 
@@ -153,13 +161,19 @@ export async function shotFile(db: Db, id: string): Promise<{ bytes: Buffer; mim
   return bytes ? { bytes, mime: r.mime || "image/webp" } : null;
 }
 
-type Row = { id: string; shot: Shot; status: "making" | "ready" | "refused" | "failed"; attempts: number; take: number; updated_at: Date | string };
+type Row = { id: string; shot: Shot; status: "making" | "ready" | "refused" | "failed"; attempts: number; take: number; updated_at: Date | string; same_checked?: boolean };
+
+/** Why a shot was thrown away: it showed somebody other than its portrait. */
+export const NOT_THEM = "not the same person as their portrait";
 
 export type ShotsRun = {
   drawn: number;
   refused: number;
   failed: number;
   characters: number;
+  /** Moment shots drawn before the check, checked against the portrait this run, and those that weren't them. */
+  rechecked: number;
+  not_them: number;
   /** Why it stopped: done, off (no Worker), hour (before SHOTS_FROM_HOUR), budget, or no_checker. */
   stopped: "done" | "off" | "hour" | "budget" | "no_checker";
 };
@@ -225,7 +239,7 @@ async function queue(db: Db, limit: number, now: Date): Promise<string[]> {
  * when the Worker says the budget's spent. Never throws for one bad shot: it's marked and the batch goes on.
  */
 export async function drawShowShots(db: Db, opts: RunOpts = {}): Promise<ShotsRun> {
-  const run: ShotsRun = { drawn: 0, refused: 0, failed: 0, characters: 0, stopped: "done" };
+  const run: ShotsRun = { drawn: 0, refused: 0, failed: 0, characters: 0, rechecked: 0, not_them: 0, stopped: "done" };
   const env = opts.env ?? process.env;
   const now = opts.now ?? new Date();
   const max = opts.max ?? 12;
@@ -242,30 +256,64 @@ export async function drawShowShots(db: Db, opts: RunOpts = {}): Promise<ShotsRu
   };
 
   const ids = opts.characterId ? [opts.characterId] : await queue(db, 40, now);
+  let checkerDown = false;
   for (const characterId of ids) {
     if (run.drawn + run.refused + run.failed >= max) break;
     const source = await shotSource(db, characterId, baseUrl);
     if (!source) continue;
     // A new portrait or style: the old shots go, and the new ones are drawn.
     await db.query(`delete from show_shots where character_id = $1 and (portrait_key <> $2 or style <> $3)`, [characterId, source.portraitKey, source.style]);
-    const { rows } = await db.query<Row>(`select id, shot, status, attempts, take, updated_at from show_shots where character_id = $1`, [characterId]);
+    const { rows } = await db.query<Row>(`select id, shot, status, attempts, take, updated_at, same_checked from show_shots where character_id = $1`, [characterId]);
     const had = new Map(rows.map((r) => [r.shot, r]));
-    const todo = SHOTS.filter((shot) => {
-      const r = had.get(shot);
-      if (!r) return true;
-      if (r.status === "making") return now.getTime() - new Date(r.updated_at).getTime() > LOST_MS;
-      return r.status === "failed" && r.attempts < SHOT_ATTEMPTS;
-    });
-    if (!todo.length) continue;
+    const unchecked = rows.filter((r) => r.status === "ready" && !r.same_checked && isMoment(r.shot)).sort((a, b) => (MOMENTS as readonly Shot[]).indexOf(a.shot) - (MOMENTS as readonly Shot[]).indexOf(b.shot));
+    const due = (): Shot[] =>
+      SHOTS.filter((shot) => {
+        const r = had.get(shot);
+        if (!r) return true;
+        if (r.status === "making") return now.getTime() - new Date(r.updated_at).getTime() > LOST_MS;
+        return r.status === "failed" && r.attempts < SHOT_ATTEMPTS;
+      });
+    if (!due().length && !(unchecked.length && !checkerDown && run.rechecked < RECHECKS_PER_RUN)) continue;
 
     let portrait: Buffer;
+    let portraitMime: string;
     try {
       const res = await doFetch(source.url, { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) continue;
       portrait = Buffer.from(await res.arrayBuffer());
+      portraitMime = res.headers.get("content-type")?.split(";")[0]?.trim() || "image/webp";
     } catch {
       continue;
     }
+    const reference = { base64: portrait.toString("base64"), mime: portraitMime };
+
+    // A moment shot drawn before the check: shown only while it's still them. One that isn't is drawn again as its next
+    // take (another seed) under a new address, as an admin's redo does, and the page shows the portrait meanwhile.
+    for (const r of unchecked) {
+      if (checkerDown || run.rechecked >= RECHECKS_PER_RUN) break;
+      const file = await shotFile(db, r.id);
+      if (!file) continue;
+      const same = await samePerson(db, reference, { base64: file.bytes.toString("base64"), mime: file.mime });
+      if (same === null) {
+        // The vision model couldn't answer: the rest wait for a run where it can, without fetching more portraits.
+        checkerDown = true;
+        break;
+      }
+      run.rechecked += 1;
+      if (same) {
+        await db.query(`update show_shots set same_checked = true where id = $1`, [r.id]);
+        continue;
+      }
+      const id = crypto.randomUUID();
+      await db.query(
+        `update show_shots set id = $2, status = 'failed', attempts = 0, take = take + 1, error = $3, same_checked = false, updated_at = now() where id = $1`,
+        [r.id, id, NOT_THEM],
+      );
+      had.set(r.shot, { ...r, id, status: "failed", attempts: 0, take: r.take + 1 });
+      run.not_them += 1;
+    }
+    const todo = due();
+    if (!todo.length) continue;
     run.characters += 1;
 
     for (const shot of todo) {
@@ -301,6 +349,14 @@ export async function drawShowShots(db: Db, opts: RunOpts = {}): Promise<ShotsRu
         else run.refused += 1;
         continue;
       }
+      // A new scene can come back as somebody else: checked against the portrait, and drawn again from the next seed if so.
+      const same = isMoment(shot) ? await samePerson(db, reference, { base64: drawn.base64, mime: drawn.mime }) : null;
+      if (same === false) {
+        await db.query(`update show_shots set status = 'failed', error = $2, take = take + 1, updated_at = now() where id = $1`, [id, NOT_THEM]);
+        run.failed += 1;
+        run.not_them += 1;
+        continue;
+      }
       const small = await resizedWebp(drawn.bytes, frame.keep);
       if (!small) {
         await db.query(`update show_shots set status = 'failed', error = 'the picture could not be resized', updated_at = now() where id = $1`, [id]);
@@ -309,8 +365,8 @@ export async function drawShowShots(db: Db, opts: RunOpts = {}): Promise<ShotsRu
       }
       const kept = await keepBytes("looks", id, small, "image/webp");
       await db.query(
-        `update show_shots set status = 'ready', error = null, mime = 'image/webp', data = $2, object_key = $3, updated_at = now() where id = $1`,
-        [id, kept.data, kept.object_key],
+        `update show_shots set status = 'ready', error = null, mime = 'image/webp', data = $2, object_key = $3, same_checked = $4, updated_at = now() where id = $1`,
+        [id, kept.data, kept.object_key, same === true],
       );
       run.drawn += 1;
     }
