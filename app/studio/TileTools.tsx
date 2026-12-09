@@ -5,6 +5,8 @@ import { requestJson } from "@/app/request";
 import type { ExportInfo } from "@/lib/media-tools/export";
 import CaptionsPanel from "./CaptionsPanel";
 import type { StudioApi } from "./selection";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * A tile's creator tools (the creator suite, 2026-10-26), the same in both Studios and the scene gallery: ⬇ download it
@@ -24,6 +26,7 @@ export default function TileTools({
   selected?: boolean;
   onToggle?: () => void;
 }) {
+  const t = useT();
   const [captions, setCaptions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export default function TileTools({
     setError(null);
     const res = await requestJson(api.export, { items: [id], sizes: ["original"], format: "png" }, "POST", { timeoutMs: 120_000 }).catch(() => null);
     setSaving(false);
-    if (!res) return setError("That didn't reach the server. Try again.");
+    if (!res) return setError(t("That didn't reach the server. Try again."));
     if (!res.ok) return setError(res.message);
     window.location.assign(`${api.export}?id=${encodeURIComponent((res.data.export as ExportInfo).id)}`);
   }
@@ -43,15 +46,15 @@ export default function TileTools({
       <div className="ad-studio-item-tools studio-tile-tools">
         {selecting && onToggle ? (
           <button type="button" className={`small ${selected ? "secondary" : "button-ghost"}`} aria-pressed={selected} onClick={onToggle}>
-            {selected ? "✓ Picked" : "Pick"}
+            {selected ? t("✓ Picked") : t("Pick")}
           </button>
         ) : (
           <>
-            <button type="button" className="button-ghost small" disabled={saving} onClick={() => void download()} title="Download it, marked as made with AI">
-              {saving ? "Getting it…" : "⬇ Download"}
+            <button type="button" className="button-ghost small" disabled={saving} onClick={() => void download()} title={t("Download it, marked as made with AI")}>
+              {saving ? t("Getting it…") : t("⬇ Download")}
             </button>
-            <button type="button" className="button-ghost small" aria-expanded={captions} onClick={() => setCaptions((v) => !v)} title="Captions in their voice, to post it with">
-              ✍️ Caption
+            <button type="button" className="button-ghost small" aria-expanded={captions} onClick={() => setCaptions((v) => !v)} title={t("Captions in their voice, to post it with")}>
+              {t("✍️ Caption")}
             </button>
           </>
         )}
@@ -76,30 +79,29 @@ export function SelectBar({
   onAll,
   onExport,
   onDone,
-  label = "picture",
 }: {
   count: number;
   total: number;
   onAll: () => void;
   onExport: () => void;
   onDone: () => void;
-  label?: string;
 }) {
+  const t = useT();
   return (
-    <div className="studio-select-bar" role="region" aria-label="Picked to export">
+    <div className="studio-select-bar" role="region" aria-label={t("Picked to export")}>
       <span>
-        <strong>{count}</strong> of {total} picked
+        {fillNodes(t("{b} of {total} picked"), { b: <strong>{count}</strong>, total })}
       </span>
       {count < total && (
         <button type="button" className="button-ghost small" onClick={onAll}>
-          Pick all
+          {t("Pick all")}
         </button>
       )}
       <button type="button" className="primary small" disabled={!count} onClick={onExport}>
-        ⬇ Export {count || ""} {count === 1 ? label : `${label}s`}…
+        {count === 1 ? t("⬇ Export 1 picture…") : count ? t("⬇ Export {n} pictures…", { n: count }) : t("⬇ Export pictures…")}
       </button>
       <button type="button" className="button-ghost small" onClick={onDone}>
-        Done
+        {t("Done")}
       </button>
     </div>
   );

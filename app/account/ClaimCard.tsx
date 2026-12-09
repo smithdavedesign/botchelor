@@ -2,23 +2,29 @@
 
 import { useState } from "react";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
+import { english, type T } from "@/lib/i18n/translate";
 
 export type ClaimCardProps = { names: string[]; dates: number; conversations: number; pictures: number };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** "Nell", "Nell and Sable", "Nell, Sable and 3 more". */
-export function namesLine(names: string[]): string {
-  if (names.length <= 2) return names.join(" and ");
-  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+export function namesLine(names: string[], t: T = english): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return t("{a} and {b}", { a: names[0], b: names[1] });
+  if (names.length === 3) return t("{a}, {b} and {c}", { a: names[0], b: names[1], c: names[2] });
+  return t("{a}, {b} and {n} more", { a: names[0], b: names[1], n: names.length - 2 });
 }
 
 /** What comes with the characters, in words: only the kinds there are any of. */
-export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">): string {
-  const parts = [p.dates ? plural(p.dates, "date") : "", p.conversations ? plural(p.conversations, "conversation") : "", p.pictures ? plural(p.pictures, "Studio picture") : ""].filter(Boolean);
-  if (!parts.length) return "";
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "pictures">, t: T = english): string {
+  const parts = [
+    p.dates ? (p.dates === 1 ? t("1 date") : t("{n} dates", { n: p.dates })) : "",
+    p.conversations ? (p.conversations === 1 ? t("1 conversation") : t("{n} conversations", { n: p.conversations })) : "",
+    p.pictures ? (p.pictures === 1 ? t("1 Studio picture") : t("{n} Studio pictures", { n: p.pictures })) : "",
+  ].filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? "";
+  if (parts.length === 2) return t("{a} and {b}", { a: parts[0], b: parts[1] });
+  return t("{a}, {b} and {c}", { a: parts[0], b: parts[1], c: parts[2] });
 }
 
 /**
@@ -28,12 +34,18 @@ export function comesWith(p: Pick<ClaimCardProps, "dates" | "conversations" | "p
  * line saying so (app/account/page.tsx, ?claimed=).
  */
 export default function ClaimCard({ names, dates, conversations, pictures }: ClaimCardProps) {
+  const t = useT();
   const [state, setState] = useState<"offer" | "busy" | "gone">("offer");
   const [error, setError] = useState<string | null>(null);
   const n = names.length;
-  const withThem = comesWith({ dates, conversations, pictures });
+  const withThem = comesWith({ dates, conversations, pictures }, t);
   // One character and nothing else: its name is said once. Otherwise who (and what comes with them), then the question.
-  const ask = n === 1 && !withThem ? `Bring ${names[0]} into this account?` : `${namesLine(names)}${withThem ? `, with ${withThem}` : ""}. Bring them into this account?`;
+  const ask =
+    n === 1 && !withThem
+      ? t("Bring {name} into this account?", { name: names[0] })
+      : withThem
+        ? t("{names}, with {things}. Bring them into this account?", { names: namesLine(names, t), things: withThem })
+        : t("{names}. Bring them into this account?", { names: namesLine(names, t) });
 
   if (state === "gone") return null;
 
@@ -50,15 +62,15 @@ export default function ClaimCard({ names, dates, conversations, pictures }: Cla
       window.location.assign(`/account?claimed=${Number(res.data.characters) || n}`);
       return;
     }
-    setError(res?.message ?? "That didn't go through, and nothing was moved. Try again.");
+    setError(res?.message ?? t("That didn't go through, and nothing was moved. Try again."));
     setState("offer");
   };
 
   return (
     <section className="card" data-claim-card>
-      <h2>You made {plural(n, "character")} before signing in</h2>
+      <h2>{n === 1 ? t("You made 1 character before signing in") : t("You made {n} characters before signing in", { n })}</h2>
       <p>{ask}</p>
-      <p className="muted small">Votes, predictions and free dates stay where they were, so nothing is counted twice. This offer lasts half an hour and is made once.</p>
+      <p className="muted small">{t("Votes, predictions and free dates stay where they were, so nothing is counted twice. This offer lasts half an hour and is made once.")}</p>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -66,10 +78,10 @@ export default function ClaimCard({ names, dates, conversations, pictures }: Cla
       )}
       <div className="account-actions">
         <button type="button" disabled={state === "busy"} onClick={() => answer({ confirm: true })}>
-          {state === "busy" ? "Bringing them in…" : n === 1 ? `Bring ${names[0]} in` : "Bring them in"}
+          {state === "busy" ? t("Bringing them in…") : n === 1 ? t("Bring {name} in", { name: names[0] }) : t("Bring them in")}
         </button>
         <button type="button" className="button-ghost" disabled={state === "busy"} onClick={() => answer({ decline: true })}>
-          Not now
+          {t("Not now")}
         </button>
       </div>
     </section>
