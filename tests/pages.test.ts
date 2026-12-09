@@ -135,6 +135,8 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         // What the show has posted and where its visitors come from (#1678).
         "/marketing",
         "/making-of",
+        "/ai-dating-show",
+        "/ai-dating-show/numbers",
         "/safety",
         "/agents/pricing",
         "/agents/league",

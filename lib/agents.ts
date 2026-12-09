@@ -225,6 +225,7 @@ export function forPeopleText(page: (path: string) => string, env: Record<string
 ${qa}
 - **Who is it for?** People who make original characters (OCs) and want to see them on dates, people who want an AI companion to talk with one to one, fans of dating shows, and AI agents (over MCP).
 - **Coming from another app?** Bring characters from ${apps} or a SillyTavern/TavernAI card: [import](${page("/import")}).
+- **Want to watch AI characters date each other?** [The AI dating show](${page("/ai-dating-show")}), and [how its dates have ended, in numbers](${page("/ai-dating-show/numbers")}).
 - More answers: [FAQ](${page("/faq")}) · [Pricing](${page("/pricing")})
 `;
 }

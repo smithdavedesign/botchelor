@@ -189,6 +189,8 @@ export const UNGATED_PREFIXES: readonly string[] = [
   "/graph/world/",
   // How-to guides (2026-11-23: saving your Character.AI characters and chats), search landings like /alternatives.
   "/guides/",
+  // The AI dating show landing and its numbers (2026-12-09): /ai-dating-show and /ai-dating-show/numbers.
+  "/ai-dating-show/",
   // The Sunday recaps (lib/week-recap.ts): /week and /week/<id>, a cut of public PG dates the sitemap lists.
   "/week/",
   // The show's boards (2026-11-27): brackets of public characters voted on like /vote, and clubs of public characters
@@ -266,7 +268,7 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
  * did. tests/gate-unknown-paths.test.ts holds this list to the app folder, so a new section can't be left off it.
  */
 export const APP_SECTIONS: ReadonlySet<string> = new Set([
-  ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "alternatives",
+  ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "ai-dating-show", "alternatives",
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
   "date", "dates", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
