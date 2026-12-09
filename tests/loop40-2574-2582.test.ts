@@ -226,21 +226,25 @@ describe("#2581: move_suggested, settled by the partner's next line during the w
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("So, do you come here often, or is tonight special?") }, A.ctx)).isError).toBeFalsy();
     expect((await call("submit_own_date_step", { episode_id: ep, output: say("Special, I hope. The lights are kind tonight.") }, B.ctx)).isError).toBeFalsy();
     const waiting = call("submit_own_date_step", { episode_id: ep, output: say("Shall we walk over to the night market?", { move: "the night market" }), wait_seconds: 20 }, A.ctx);
-    // B answers while A's call waits: once A's line is stored (a fixed pause lost the race on a busy CI runner, #2720).
-    for (let i = 0; i < 100; i++) {
+    // B answers while A's call waits: once A's line is stored (a fixed pause lost the race on a busy CI runner, #2720). By the
+    // clock, not a count of polls: on a loaded runner A's line took over 5 s to land, and B's yes went in first as
+    // not_your_turn (main, 2026-12-09 02:49 UTC).
+    const storedBy = Date.now() + 25_000;
+    for (;;) {
       const n = (await t.db.query<{ n: number }>(`select jsonb_array_length(transcript)::int as n from episodes where id = $1`, [ep])).rows[0]?.n ?? 0;
       if (n >= 3) break;
+      if (Date.now() > storedBy) throw new Error(`A's suggestion was never stored (transcript has ${n} lines)`);
       await new Promise((res) => setTimeout(res, 50));
     }
     const yes = await call("submit_own_date_step", { episode_id: ep, output: say("Yes, the night market, lead the way!", { accept_move: true }) }, B.ctx);
-    expect(yes.isError).toBeFalsy();
+    expect(yes.isError, yes.content?.[0]?.text).toBeFalsy();
     const r = (await waiting).structuredContent;
     expect(r.accepted).toBe(true);
     expect(r.move_suggested).toBeUndefined();
     expect(r.move_accepted).toMatchObject({ by: "Otis" });
     expect(r.move_accepted.says).toMatch(/^Accepted: Otis said yes on the next line \(accept_move\), so the date is now at /);
     expect(JSON.stringify(r)).not.toMatch(/until then it stays at/);
-  });
+  }, 60_000);
 });
 
 describe("#2582: update_character's temperament, and the limits in the cheat sheet", () => {
