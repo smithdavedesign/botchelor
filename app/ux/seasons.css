@@ -1575,3 +1575,22 @@ main:has(> .week-recap) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------------- The other shows on /watch (app/watch/ShowRows.tsx, docs/shows-plan.md step 4) ---------------- */
+.watch-shows-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-show-card h3 {
+  margin: 0.2rem 0 0.4rem;
+}
+.watch-show-card .season-faces {
+  margin: 0.6rem 0;
+}
+.watch-show-card .cta-row {
+  margin-bottom: 0;
+}
