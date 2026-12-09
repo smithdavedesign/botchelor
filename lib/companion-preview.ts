@@ -51,3 +51,20 @@ export async function companionPreview(db: Db): Promise<CompanionPreview | null>
     }),
   );
 }
+
+/**
+ * The text waiting for someone who came from a clip (teardown 2026-12-09, Dave "tackle some of it": the character texts
+ * first). botchelor.com/text/<name> lands on their page with ?text=1 (lib/clip-text.ts textLanding), and the page opens
+ * on this: the cast's opener about their last aired date, word for word what the thread starts with on Reply
+ * (lib/companion.ts castOpener), so the first screen is a conversation already under way. Null when there's nothing
+ * aired to tell, the opener is switched off, or a line fails the checks: the page then shows nothing extra.
+ */
+export function firstTextLines(name: string, last: LastDate | null, dateOpener: boolean): string[] | null {
+  return dateOpener && last ? writtenLines(castOpenerLines(name, last)) : null;
+}
+
+/** firstTextLines read live for one character. */
+export async function firstTextFor(db: Db, c: { id: string; name: string }, dateOpener: boolean): Promise<string[] | null> {
+  if (!dateOpener) return null;
+  return firstTextLines(c.name, await lastAiredDateOf(db, c.id), dateOpener);
+}

@@ -1430,7 +1430,7 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "Welcher Abschied war der schwerste?",
     "When did you know who you'd pick?": "Wann wusstest du, wen du wählst?",
     "Is there anyone you regret sending home?": "Bereust du es, jemanden nach Hause geschickt zu haben?",
-    "Ask {name} how it went": "Frag {name}, wie es war",
+    "Ask {name} how it went": "Frag {name}, wie es war"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Der Companion Plan hat kein Tageslimit: {n} Tag gratis, dann {price}.",
@@ -2785,7 +2785,8 @@ const catalog: Catalog = {
     "Voting now": "Abstimmung läuft",
     "Calls": "Tipps",
     "Records": "Rekorde",
-    "Plans and every price": "Pläne und alle Preise"
+    "Plans and every price": "Pläne und alle Preise",
+    "Texted you": "Hat dir geschrieben"
   }
 };
 

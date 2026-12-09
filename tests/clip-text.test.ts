@@ -54,7 +54,7 @@ describe("the short address", () => {
     expect(clipSource("YouTube")).toBe("youtube");
     expect(clipSource("evil.com")).toBe("clip");
     expect(textLanding("house-teo", { who: "teo", source: "clip", season: "2026-12-01" })).toBe(
-      "/characters/house-teo?utm_source=clip&utm_medium=video&utm_campaign=season-2026-12-01&utm_content=teo",
+      "/characters/house-teo?utm_source=clip&utm_medium=video&utm_campaign=season-2026-12-01&utm_content=teo&text=1",
     );
     expect(textLanding(null, { who: null, source: "tiktok", season: "2026-12-01" })).toBe("/characters?utm_source=tiktok&utm_medium=video&utm_campaign=season-2026-12-01");
   });
@@ -62,7 +62,7 @@ describe("the short address", () => {
   it("goes to the house character's page, tagged, and to the cast for a name nobody has", async () => {
     const res = await textGet(new Request(`${BASE_URL}/text/teo?s=youtube`), { params: Promise.resolve({ who: "teo" }) });
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toMatch(/^\/characters\/house-teo\?utm_source=youtube&utm_medium=video&utm_campaign=season-\d{4}-\d{2}-\d{2}&utm_content=teo$/);
+    expect(res.headers.get("location")).toMatch(/^\/characters\/house-teo\?utm_source=youtube&utm_medium=video&utm_campaign=season-\d{4}-\d{2}-\d{2}&utm_content=teo&text=1$/);
     const none = await textGet(new Request(`${BASE_URL}/text/nobody-here`), { params: Promise.resolve({ who: "nobody-here" }) });
     expect(none.headers.get("location")).toMatch(/^\/characters\?utm_source=clip/);
   });

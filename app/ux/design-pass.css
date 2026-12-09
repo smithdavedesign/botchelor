@@ -653,6 +653,11 @@
   max-width: 34rem;
   margin-bottom: var(--space-3);
 }
+/* A clip visitor's waiting text (app/characters/[id] ?text=1): the page's first thing, above the card. */
+.first-text {
+  max-width: 34rem;
+  margin-bottom: var(--space-3);
+}
 
 /* ---------------- The end of a date: them, texting (app/episodes/[id]/page.tsx) ---------------- */
 .episode-talk-band {

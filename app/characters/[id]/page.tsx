@@ -85,7 +85,9 @@ import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import { characterVerb, makeHref, textVerb } from "@/lib/character-verb";
 import { rememberedCharacter } from "@/lib/current-character";
 import { companionAllowed, companionEligible } from "@/lib/companion";
-import { companionOpen } from "@/lib/companion-shared";
+import { companionDateOpener, companionOpen } from "@/lib/companion-shared";
+import { firstTextFor } from "@/lib/companion-preview";
+import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
 import PhoneActionBar from "@/app/PhoneActionBar";
 import { companionGuestFromCookies } from "@/lib/companion-access";
@@ -144,7 +146,8 @@ export const dynamic = "force-dynamic";
 const PREMIUM_IDS = new Set(PREMIUM_HOUSE_CHARACTERS.map((c) => c.id));
 
 /** `send`: a card's "Send {mine} on a date" (lib/character-verb.ts) names the sender; the date's confirm sheet opens on it. */
-type Search = { rel?: string | string[]; dates?: string | string[]; send?: string | string[] };
+/** `text=1`: came from a clip's short address (lib/clip-text.ts), so the page opens on the text they've already sent. */
+type Search = { rel?: string | string[]; dates?: string | string[]; send?: string | string[]; text?: string | string[] };
 type Props = { params: Promise<{ id: string }>; searchParams?: Promise<Search> };
 
 /** Their relationships on the card: this many a page (?rel=N). The date record pages itself (?dates=N, lib/game.ts). */
@@ -567,6 +570,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // Text leads for anyone who may text them but doesn't own them (2026-12-06 audit, Dave "do all"): the Companion is the
   // paid product, so its button is the page's one filled button and stepping in becomes the outlined second.
   const textLeads = Boolean(text) && !ratings.is_owner;
+  // Came from a clip (?text=1, lib/clip-text.ts): they've texted first, and the page opens on it (lib/companion-preview.ts).
+  const firstText = sp.text === "1" && text && textLeads ? await firstTextFor(db, { id: c.id, name: c.name }, companionDateOpener()).catch(soft("character page: first text", null)) : null;
   const stepInEntry = stepIn && (
     <section className="card stepin-entry" aria-labelledby="stepin-entry-title">
       <div>
@@ -808,6 +813,20 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {/* Two columns on a wide screen (2026-11-28 design audit: the page was a 700px strip on a 1440px screen): who they
           are and what to do, beside the tabs. One column, in the same order, below 1100px (app/ux/design-pass.css). */}
       <div className="character-side">
+      {/* The text waiting for someone who came from a clip: their opener, and Reply under it, before the card. */}
+      {firstText && text && (
+        <div className="first-text" id="first-text" data-track-area="character-first-text">
+          <IncomingText id={c.id} name={c.name} hue={c.hue} portrait={faceSrc} lines={firstText} meta={t("Texted you")} className="is-light">
+            {text.signIn ? (
+              <Link className="button small" href={text.signIn} data-track="first-text-reply-signin" data-track-from="character">
+                {t("Text {name} back", { name: shortName(c.name) })}
+              </Link>
+            ) : (
+              <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Text {name} back", { name: shortName(c.name) })} className="button small" track="first-text-reply" />
+            )}
+          </IncomingText>
+        </div>
+      )}
       {/* The contestant card (the visual pop audit, 2026-11-20): a dark title card, their hello playing as the face where
           they have one (it had sat under "Right now"), else the portrait with a slow push-in; the counts as chips; the
           place of their last date blurred behind, or the stage when they haven't had one. Everything the header held is

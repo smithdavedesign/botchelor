@@ -1430,7 +1430,7 @@ const catalog: Catalog = {
     "Which goodbye was the hardest?": "一番つらかった別れは？",
     "When did you know who you'd pick?": "誰を選ぶか、いつ決めた？",
     "Is there anyone you regret sending home?": "帰したことを後悔している人はいる？",
-    "Ask {name} how it went": "{name}にどうだったか聞く",
+    "Ask {name} how it went": "{name}にどうだったか聞く"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
@@ -2785,7 +2785,8 @@ const catalog: Catalog = {
     "Voting now": "投票受付中",
     "Calls": "予想",
     "Records": "記録",
-    "Plans and every price": "プランと料金一覧"
+    "Plans and every price": "プランと料金一覧",
+    "Texted you": "あなたにメッセージ"
   }
 };
 
