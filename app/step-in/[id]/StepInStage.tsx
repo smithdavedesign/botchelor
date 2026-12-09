@@ -12,6 +12,8 @@ import type { Turn } from "@/lib/conversation";
 import type { CrisisResources } from "@/lib/crisis";
 import { TURN_DIALOGUE_MAX } from "@/lib/rules";
 import { stepInShareText, type StepInView } from "@/lib/step-in-shared";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Reply = { view?: StepInView; refused?: string; message?: string };
 
@@ -23,6 +25,7 @@ const asTurns = (v: StepInView): Turn[] => v.lines.map((l) => ({ ...l, interest:
  * lines, and again when you come back after a while. The show answers each line as it comes; the end is the reveal.
  */
 export default function StepInStage({ initial, initialCrisis, guest = false }: { initial: StepInView; initialCrisis: CrisisResources | null; guest?: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [draft, setDraft] = useState("");
@@ -48,9 +51,9 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
       }
       setView(data.view);
     }
-    if (!res.ok) setNote(data?.message ?? "That didn't work. Try again in a moment.");
+    if (!res.ok) setNote(data?.message ?? t("That didn't work. Try again in a moment."));
     return data;
-  }, [view.id, view.state]);
+  }, [view.id, view.state, t]);
 
   // The show's move when it's due (their opening line, or the recap): once on arrival, and after a pause is lifted.
   useEffect(() => {
@@ -107,7 +110,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
       }
     } catch {
       setDraft(line);
-      setNote("That didn't send. Try again in a moment.");
+      setNote(t("That didn't send. Try again in a moment."));
     } finally {
       setPending(null);
       setBusy(false);
@@ -173,20 +176,20 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           <strong>
             {view.you.name} <span className="vs">×</span> {view.them.name}
           </strong>
-          <span className="chip stepin-live">{done ? "Wrapped" : "Live"}</span>
+          <span className="chip stepin-live">{done ? t("Wrapped") : t("Live")}</span>
           <span className="chip stepin-ai" title={view.disclosure.text}>
-            🤖 {first} is AI
+            {fillNodes(t("🤖 {first} is AI"), { first })}
           </span>
         </div>
         <div className="stepin-tools">
           {!done && (
             <span className="muted small">
-              Line {view.line} of {view.of}
+              {fillNodes(t("Line {line} of {of}"), { line: view.line, of: view.of })}
             </span>
           )}
           {!done && (
             <button type="button" className="button-ghost small" onClick={leave} disabled={busy && !paused}>
-              Leave
+              {t("Leave")}
             </button>
           )}
         </div>
@@ -205,21 +208,19 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
 
       {(welcomeBack || view.lines.length === 0) && !done && (
         <p className="stepin-disclosure" role="note">
-          🤖 {welcomeBack ? "Welcome back. " : ""}
-          <strong>{view.disclosure.text}</strong> {first} answers on the show&apos;s AI model, as their character.
-          {welcomeBack && (
+          {fillNodes((welcomeBack ? t("🤖 Welcome back. {b} {first} answers on the show's AI model, as their character.{x2}") : t("🤖 {b} {first} answers on the show's AI model, as their character.{x2}")), { b: <strong>{view.disclosure.text}</strong>, first, x2: welcomeBack && (
             <>
               {" "}
               <button type="button" className="linklike" onClick={() => setWelcomeBack(false)}>
-                Got it
+                {t("Got it")}
               </button>
             </>
-          )}
+          ) })}
         </p>
       )}
 
       <div className="stepin-convo">
-        <ChatThread characters={[view.you, view.them]} turns={shown} typing={typing} tone="dark" follow dividers={dividers} empty={`${first} speaks first, or you do: it's the show's call.`} />
+        <ChatThread characters={[view.you, view.them]} turns={shown} typing={typing} tone="dark" follow dividers={dividers} empty={t("{first} speaks first, or you do: it's the show's call.", { first })} />
       </div>
 
       {crisis && (
@@ -227,10 +228,10 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           className="stepin-pause"
           resources={crisis}
           paused="The date is paused. Nothing more is said in character until you choose."
-          carryOn={{ label: "Carry on with the date", onClick: () => void carryOn() }}
+          carryOn={{ label: t("Carry on with the date"), onClick: () => void carryOn() }}
           leave={
             <button type="button" className="button-ghost" onClick={leave} disabled={busy}>
-              Leave the date
+              {t("Leave the date")}
             </button>
           }
           busy={busy}
@@ -241,7 +242,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
         <form className="stepin-composer" onSubmit={say}>
           {view.last_line && (
             <fieldset className="stepin-wish">
-              <legend>Your last line. Would you see {first} again? (Private: {first} never sees it, and it can tip how this ends.)</legend>
+              <legend>{fillNodes(t("Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)"), { first, first2: first })}</legend>
               {[
                 { v: true, l: "Yes" },
                 { v: false, l: "No" },
@@ -254,7 +255,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
             </fieldset>
           )}
           <label className="sr-only" htmlFor="stepin-line">
-            Your line
+            {t("Your line")}
           </label>
           <textarea
             id="stepin-line"
@@ -268,7 +269,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
             }}
             maxLength={TURN_DIALOGUE_MAX}
             rows={2}
-            placeholder={view.state === "your_line" ? `Say something to ${first}…` : view.state === "finishing" ? "That's the date. The show is writing it up…" : `${first} is thinking…`}
+            placeholder={view.state === "your_line" ? t("Say something to {first}…", { first }) : view.state === "finishing" ? t("That's the date. The show is writing it up…") : t("{first} is thinking…", { first })}
             disabled={view.state !== "your_line" || busy || paused}
           />
           <div className="stepin-send">
@@ -276,7 +277,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
               {draft.length}/{TURN_DIALOGUE_MAX}
             </span>
             <button type="submit" className="button" disabled={view.state !== "your_line" || busy || paused || !draft.trim()} data-track="step-in-line">
-              Say it
+              {t("Say it")}
             </button>
           </div>
           {note && (
@@ -289,7 +290,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
 
       {done && view.ending && (
         <section className="stepin-verdict" aria-labelledby="stepin-ending">
-          <p className="kicker">That&apos;s how it ended</p>
+          <p className="kicker">{t("That's how it ended")}</p>
           <h2 id="stepin-ending" className="ending">
             {view.ending.label}
           </h2>
@@ -298,23 +299,23 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           {view.ending.best_line && <blockquote className="stepin-best">“{view.ending.best_line}”</blockquote>}
           {view.visibility === "private" ? (
             <>
-              <p className="small">It&apos;s private: only you can see it. Air it and it becomes an episode anyone can watch (and predict, before it airs).</p>
+              <p className="small">{t("It's private: only you can see it. Air it and it becomes an episode anyone can watch (and predict, before it airs).")}</p>
               <p className="cta-row">
                 <button type="button" className="button" onClick={air} disabled={busy} data-track="step-in-air">
-                  Air it
+                  {t("Air it")}
                 </button>
-                <Link href={view.episode_path}>Keep it private and read it</Link>
+                <Link href={view.episode_path}>{t("Keep it private and read it")}</Link>
               </p>
             </>
           ) : (
             <p className="cta-row">
-              <span className="small">It&apos;s on the air: it airs on its own in a few minutes.</span> <Link href={view.episode_path}>See the episode</Link>
+              <span className="small">{t("It's on the air: it airs on its own in a few minutes.")}</span> <Link href={view.episode_path}>{t("See the episode")}</Link>
             </p>
           )}
           {view.ending.share_path && (
             <p className="cta-row stepin-share">
               <button type="button" className="button secondary" onClick={() => void share()} data-track="step-in-share" data-share="step-in-share" data-track-ending={view.ending.family}>
-                Share how it went
+                {t("Share how it went")}
               </button>
               {shared && (
                 <span className="small" role="status">
@@ -328,27 +329,22 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           <p className="small stepin-next">
             {view.you.persona ? (
               <>
-                Want {first} to remember someone?{" "}
-                <Link href={`/create?meet=${encodeURIComponent(view.them.id)}`} data-track="step-in-make" data-track-from="verdict">
-                  Make a character and send them on a date with {first}
-                </Link>
-                .
+                {fillNodes(t("Want {first} to remember someone? {link}."), { first, link: <Link href={`/create?meet=${encodeURIComponent(view.them.id)}`} data-track="step-in-make" data-track-from="verdict">
+                  {fillNodes(t("Make a character and send them on a date with {first}"), { first })}
+                </Link> })}
               </>
             ) : (
               <>
-                <Link href={`/characters/${encodeURIComponent(view.them.id)}`} data-track="step-in-profile" data-track-from="verdict">
-                  Back to {first}&apos;s page
-                </Link>
-                : send {view.you.name.split(/\s+/)[0]} on a date the show films.
+                {fillNodes(t("{link}: send {x} on a date the show films."), { link: <Link href={`/characters/${encodeURIComponent(view.them.id)}`} data-track="step-in-profile" data-track-from="verdict">
+                  {fillNodes(t("Back to {first}'s page"), { first })}
+                </Link>, x: view.you.name.split(/\s+/)[0] })}
               </>
             )}
             {guest && (
               <>
-                {" "}
-                <Link href={`/account?next=${encodeURIComponent(`/step-in?with=${view.them.id}`)}`} data-track="step-in-signup" data-track-from="verdict">
-                  A free account
-                </Link>{" "}
-                gets you a step-in date every day.
+                {fillNodes(t("{link} gets you a step-in date every day."), { link: <Link href={`/account?next=${encodeURIComponent(`/step-in?with=${view.them.id}`)}`} data-track="step-in-signup" data-track-from="verdict">
+                  {t("A free account")}
+                </Link> })}
               </>
             )}
           </p>

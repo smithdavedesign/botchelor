@@ -6,6 +6,8 @@ import { queueEvent } from "@/app/engagement";
 import { installSteps, platformOf } from "@/lib/pwa";
 import { okJson } from "@/lib/ok-json";
 import Icon from "@/app/Icon";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The VAPID public key (base64url) as the bytes a browser's PushManager wants. */
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -49,6 +51,7 @@ export default function PushToggle({
   /** Where this toggle sits, for the `push_subscribed` event (the funnel's "Turned on texts"): "settings" or "prompt" unless named. */
   place?: string;
 }) {
+  const t = useT();
   const [state, setState] = useState<State>("busy");
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState(false);
@@ -94,7 +97,7 @@ export default function PushToggle({
       setState("on");
       queueEvent("push_subscribed", { place: place ?? (prompt ? "prompt" : "settings") });
     } catch {
-      setError("Couldn't turn them on in this browser.");
+      setError(t("Couldn't turn them on in this browser."));
       setState("off");
     }
   }
@@ -114,32 +117,32 @@ export default function PushToggle({
     if (asked && state === "on") {
       return (
         <p className="push-prompt-done" role="status">
-          ✓ Browser notifications are on. Turn them off in ⚙ Settings.
+          {t("✓ Browser notifications are on. Turn them off in ⚙ Settings.")}
         </p>
       );
     }
     if (emailInstead) {
       return (
-        <section className="card invite-row push-prompt" aria-label="Email notifications">
+        <section className="card invite-row push-prompt" aria-label={t("Email notifications")}>
           <span className="invite-row-icon" aria-hidden="true">
             ✉️
           </span>
           <div className="invite-row-text">
             <strong>{title}</strong>
             <span className="muted small">
-              {signedIn ? "This browser can't notify you, but email can." : "This browser can't notify you, but email can (it needs a free account)."}
+              {signedIn ? t("This browser can't notify you, but email can.") : t("This browser can't notify you, but email can (it needs a free account).")}
             </span>
           </div>
           {/* Signed in: straight to the email card on their account page; else the account page, to make one. */}
           <Link className="button-ghost small" href={signedIn ? "/account#email-notifications" : "/account"}>
-            Email me
+            {t("Email me")}
           </Link>
         </section>
       );
     }
     if (state !== "off" && !(asked && state === "busy")) return null;
     return (
-      <section className="card invite-row push-prompt" aria-label="Browser notifications">
+      <section className="card invite-row push-prompt" aria-label={t("Browser notifications")}>
         <span className="invite-row-icon" aria-hidden="true">
           <Icon name="bell" />
         </span>
@@ -157,7 +160,7 @@ export default function PushToggle({
           }}
           disabled={state === "busy"}
         >
-          {state === "busy" ? "…" : "Turn on"}
+          {state === "busy" ? "…" : t("Turn on")}
         </button>
       </section>
     );
@@ -165,24 +168,24 @@ export default function PushToggle({
   if (state === "unsupported") return null;
   return (
     <div className="notif-setting">
-      <h3>Browser notifications</h3>
+      <h3>{t("Browser notifications")}</h3>
       {state === "install" ? (
-        <p className="muted">On an iPhone they come through the Home Screen app. {installSteps("ios")}</p>
+        <p className="muted">{fillNodes(t("On an iPhone they come through the Home Screen app. {installSteps}"), { installSteps: installSteps("ios") })}</p>
       ) : state === "denied" ? (
-        <p className="muted">This browser has notifications blocked for Botchelor. Allow them in the site settings to turn them on.</p>
+        <p className="muted">{t("This browser has notifications blocked for Botchelor. Allow them in the site settings to turn them on.")}</p>
       ) : state === "on" ? (
         <p>
-          On for this browser.{" "}
+          {t("On for this browser.")}{" "}
           <button type="button" className="link-button" onClick={turnOff}>
-            Turn off
+            {t("Turn off")}
           </button>
         </p>
       ) : (
         <>
-          <p className="muted small">Hear when they text, or when a second date is booked, even with the site closed.</p>
+          <p className="muted small">{t("Hear when they text, or when a second date is booked, even with the site closed.")}</p>
           <p>
             <button type="button" className="primary" onClick={turnOn} disabled={state === "busy"}>
-              {state === "busy" ? "…" : "Turn on browser notifications"}
+              {state === "busy" ? "…" : t("Turn on browser notifications")}
             </button>
           </p>
         </>

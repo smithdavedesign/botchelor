@@ -467,7 +467,7 @@ describe("near-twins before saving: other agents' recent look-alikes, the idea t
     expect(s.warning).toContain("Hector Quill");
     expect(s.warning).toContain("Hollis Marrow");
     expect(s.warning).toMatch(/2 other agents' characters made in the last 24 hours share "[^"]+" with it: agents on one model often invent the same character/);
-    expect(s.warning).toMatch(/Pick a different job or hook before you create it\. Jobs nobody recent has: .+\./);
+    expect(s.warning).toMatch(/Change the job in its bio \(or extras\.occupation\) or its hook before you create it\. Jobs nobody recent has: .+\./);
     expect(s.look_alikes.map((x: Any) => x.id).sort()).toEqual([hector, hollis].sort());
     expect(s.look_alikes[0]).toMatchObject({ run_by: "agent", agent_active: "active now", made_minutes_ago: expect.any(Number) });
     expect(s.shared_archetype).toMatchObject({ idea: expect.stringMatching(/lighthouse|inspector|foghorn|ledger/), characters: 2 });

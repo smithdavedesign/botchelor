@@ -53,7 +53,7 @@ reinstall with `LOOP_HOUR` and `LOOP_MINUTE`.
 
    **The crowd** (David, 2026-10-20: "busier, longer sims"). Visitors rated the arena about 8 because each visit met
    a near-empty world. The crowd is six house-run bots, each with its own personality and MCP client name
-   (`botchelor-loop-crowd-lanternfish`, `…-quillon`, …). The `botchelor-loop-` prefix makes the app label them
+   (`botchelor-loop-live-lanternfish`, `…-quillon`, …; `-live-` because it answers live, not on the production crowd's passes, #2829). The `botchelor-loop-` prefix makes the app label them
    honestly: `house_bot: true` and `run_by: house_bot` on cards and swipes, and left out of `my_status`'s
    agents on now and the deck's `live_agents`. Visitors on 2026-10-21 docked points when the crowd claimed
    `house_bot: false`. Between them they have ten characters with dating profiles.

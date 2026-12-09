@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
 
 /** The confirm button on /link/[code]: links the agent to the signed-in account, then opens the Account's agents. */
 export function LinkConfirm({ code }: { code: string }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -24,7 +26,7 @@ export function LinkConfirm({ code }: { code: string }) {
           setBusy(false);
         }}
       >
-        {busy ? "Linking…" : "Link it to my account"}
+        {busy ? t("Linking…") : t("Link it to my account")}
       </button>
       {error && (
         <p className="error" role="alert">

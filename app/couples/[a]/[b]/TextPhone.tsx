@@ -13,6 +13,8 @@ import type { End } from "@/lib/relationships";
 import { isText, type ChainItem, type ChainPage } from "@/lib/text-chain-shared";
 import Thread from "./Thread";
 import ThreadMenu from "./ThreadMenu";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = {
   /** The pair, lower id first: the texts route's path. */
@@ -56,6 +58,7 @@ const HINT_MAX = 140;
  * Android), a fixed overlay elsewhere (iPhone Safari). The characters' owners only.
  */
 export default function TextPhone({ pair, characters, mine, canFlip, stageLabel, initial, today, ownKey, intro, page }: Props) {
+  const t = useT();
   const [lo, hi] = pair;
   const [items, setItems] = useState<ChainItem[]>(initial.items);
   const [hint, setHint] = useState("");
@@ -168,7 +171,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
       // The owner's own nudge read as wanting to hurt themselves (lib/crisis.ts): the help, whether or not it sent.
       setCrisis(crisisFrom(data));
       if (!res.ok) {
-        setStatus({ text: typeof data.message === "string" ? data.message : "That didn't send. Try again.", error: true });
+        setStatus({ text: typeof data.message === "string" ? data.message : t("That didn't send. Try again."), error: true });
       } else {
         append(data.items as ChainItem[]);
         setHint("");
@@ -176,7 +179,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
         wake.current();
       }
     } catch {
-      setStatus({ text: "Network error. Try again.", error: true });
+      setStatus({ text: t("Network error. Try again."), error: true });
     } finally {
       setSending(false);
     }
@@ -305,13 +308,13 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
       className={`phone-stage${full ? " is-full" : ""}${page ? " is-page" : ""}`}
       role={full ? "dialog" : undefined}
       aria-modal={full ? true : undefined}
-      aria-label={full ? `Texts between ${names}` : undefined}
+      aria-label={full ? t("Texts between {names}", { names }) : undefined}
       onKeyDown={full ? trap : undefined}
     >
       <PhoneFrame chrome={!full && !page}>
         {page ? (
           <header className="phone-header is-page">
-            <Link className="phone-back" href={page.back} aria-label={`Back to ${shortName(self.name)}'s matches`}>
+            <Link className="phone-back" href={page.back} aria-label={t("Back to {shortName}'s matches", { shortName: shortName(self.name) })}>
               ‹
             </Link>
             <Link className="phone-contact" href={`/characters/${other.id}`}>
@@ -324,15 +327,15 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
             {page.switcher}
             <span className="phone-head-actions">{page.action}</span>
             {(page.info || canFlip || page.more) && (
-              <ThreadMenu label={`More for ${shortName(self.name)} and ${shortName(other.name)}`}>
+              <ThreadMenu label={t("More for {shortName} and {shortName2}", { shortName: shortName(self.name), shortName2: shortName(other.name) })}>
                 {page.info && (
                   <Link role="menuitem" className="thread-menu-item" href={page.info} data-close>
-                    <span aria-hidden="true">ⓘ</span> Their dates and story
+                    {fillNodes(t("{span} Their dates and story"), { span: <span aria-hidden="true">ⓘ</span> })}
                   </Link>
                 )}
                 {canFlip && (
                   <button type="button" role="menuitem" className="thread-menu-item" data-close onClick={() => setMe(them)}>
-                    <span aria-hidden="true">⇄</span> See it on {shortName(other.name)}&apos;s phone
+                    {fillNodes(t("{span} See it on {shortName}'s phone"), { span: <span aria-hidden="true">⇄</span>, shortName: shortName(other.name) })}
                   </button>
                 )}
                 {page.more}
@@ -344,7 +347,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
             <Link
               className="phone-back"
               href={`/characters/${self.id}/relationships`}
-              aria-label={`Back to ${shortName(self.name)}'s relationships`}
+              aria-label={t("Back to {shortName}'s relationships", { shortName: shortName(self.name) })}
             >
               ‹
             </Link>
@@ -355,10 +358,10 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
             </Link>
             {full ? (
               <button ref={done} type="button" className="phone-head-btn" onClick={leave}>
-                Done
+                {t("Done")}
               </button>
             ) : canFlip ? (
-              <button type="button" className="phone-head-btn" onClick={() => setMe(them)} aria-label={`See it on ${shortName(other.name)}'s phone`} title={`See it on ${shortName(other.name)}'s phone`}>
+              <button type="button" className="phone-head-btn" onClick={() => setMe(them)} aria-label={t("See it on {shortName}'s phone", { shortName: shortName(other.name) })} title={t("See it on {shortName}'s phone", { shortName: shortName(other.name) })}>
                 ⇄
               </button>
             ) : (
@@ -366,24 +369,24 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
             )}
           </header>
         )}
-        <div ref={box} className="phone-messages" role="region" aria-label={`Texts between ${names}`} tabIndex={0}>
+        <div ref={box} className="phone-messages" role="region" aria-label={t("Texts between {names}", { names })} tabIndex={0}>
           {hasMore ? (
             <div ref={top} className="phone-earlier">
               <button type="button" className="phone-earlier-btn" onClick={() => void loadEarlier()} disabled={loading}>
-                {loading ? "Loading…" : failed ? "Couldn't load them. Try again" : "Load earlier texts"}
+                {loading ? t("Loading…") : failed ? t("Couldn't load them. Try again") : t("Load earlier texts")}
               </button>
             </div>
           ) : (
-            anyTexts && <p className="phone-start">The start of their texts</p>
+            anyTexts && <p className="phone-start">{t("The start of their texts")}</p>
           )}
           <Thread items={items} me={me} characters={characters} today={today} />
           {!anyTexts && !sending && (
             <p className="phone-note phone-empty">
-              No texts yet. The morning after a date they text each other, and couples on good terms keep texting between dates.
+              {t("No texts yet. The morning after a date they text each other, and couples on good terms keep texting between dates.")}
             </p>
           )}
           {sending && (
-            <div className="phone-msg phone-msg-me starts ends" role="status" aria-label={`${shortName(self.name)} is typing`}>
+            <div className="phone-msg phone-msg-me starts ends" role="status" aria-label={t("{shortName} is typing", { shortName: shortName(self.name) })}>
               <p className="phone-bubble chat-typing" aria-hidden="true">
                 <span />
                 <span />
@@ -393,7 +396,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
           )}
         </div>
         {away && (
-          <button type="button" className="phone-jump" onClick={toNewest} aria-label="Jump to the newest text">
+          <button type="button" className="phone-jump" onClick={toNewest} aria-label={t("Jump to the newest text")}>
             ↓
           </button>
         )}
@@ -411,16 +414,16 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
               className="phone-compose-input"
               value={hint}
               onChange={(e) => setHint(e.target.value.slice(0, HINT_MAX))}
-              placeholder={`What should ${shortName(self.name)} say? (optional)`}
-              aria-label={`A nudge for ${shortName(self.name)}'s next text (optional)`}
+              placeholder={t("What should {shortName} say? (optional)", { shortName: shortName(self.name) })}
+              aria-label={t("A nudge for {shortName}'s next text (optional)", { shortName: shortName(self.name) })}
               disabled={sending}
             />
-            <button type="submit" className="phone-send" disabled={sending} aria-label={`${shortName(self.name)} texts ${shortName(other.name)}`} title="Send">
+            <button type="submit" className="phone-send" disabled={sending} aria-label={t("{shortName} texts {shortName2}", { shortName: shortName(self.name), shortName2: shortName(other.name) })} title={t("Send")}>
               ↑
             </button>
           </form>
         ) : (
-          <p className="phone-compose">💬 Only {names} can text here</p>
+          <p className="phone-compose">{fillNodes(t("💬 Only {names} can text here"), { names })}</p>
         )}
       </PhoneFrame>
     </div>
@@ -428,7 +431,7 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
 
   if (page) {
     return (
-      <section className="thread-page" id="texts" aria-label={`Texts between ${names}`}>
+      <section className="thread-page" id="texts" aria-label={t("Texts between {names}", { names })}>
         {phone}
       </section>
     );
@@ -437,19 +440,18 @@ export default function TextPhone({ pair, characters, mine, canFlip, stageLabel,
   return (
     <section className="card phone-card" id="texts" aria-labelledby="texts-title">
       <div className="section-head">
-        <h2 id="texts-title">Their texts</h2>
+        <h2 id="texts-title">{t("Their texts")}</h2>
         <button ref={opener} type="button" className="button-ghost small" onClick={enter}>
-          ⤢ Full screen
+          {t("⤢ Full screen")}
         </button>
       </div>
       <p className="muted small">
-        {intro ?? "Every text since their first date: the morning after each date, then their texts between dates. Only the characters' owners see this."}
+        {intro ?? t("Every text since their first date: the morning after each date, then their texts between dates. Only the characters' owners see this.")}
       </p>
       {phone}
       {!ownKey && (
         <p className="muted small phone-key-hint">
-          Want more than the daily text? <Link href="/account/keys#dates">Connect your own model key</Link> and {shortName(self.name)} texts{" "}
-          {shortName(other.name)} whenever you like, as much as you like, on your model.
+          {fillNodes(t("Want more than the daily text? {link} and {shortName} texts {shortName2} whenever you like, as much as you like, on your model."), { link: <Link href="/account/keys#dates">{t("Connect your own model key")}</Link>, shortName: shortName(self.name), shortName2: shortName(other.name) })}
         </p>
       )}
     </section>

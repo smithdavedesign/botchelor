@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { trackConversion } from "@/app/conversion";
+import { useT } from "@/app/I18nProvider";
 
 /** Pick which of your characters takes the date; the match is made with the date agreed, then on to their thread. */
 export default function AcceptDateLink({ code, first, characters }: { code: string; first: string; characters: { id: string; name: string }[] }) {
+  const t = useT();
   const router = useRouter();
   const [pick, setPick] = useState(characters[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
       });
       const body = (await res.json().catch(() => ({}))) as { thread?: string; message?: string };
       if (!res.ok || !body.thread) {
-        setError(body.message ?? "That didn't work; try again in a moment.");
+        setError(body.message ?? t("That didn't work; try again in a moment."));
         setBusy(false);
         return;
       }
@@ -30,7 +32,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
       trackConversion("date_started", { mode: "date_link" });
       router.push(body.thread);
     } catch {
-      setError("That didn't work; try again in a moment.");
+      setError(t("That didn't work; try again in a moment."));
       setBusy(false);
     }
   }
@@ -45,7 +47,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
     >
       {characters.length > 1 && (
         <label>
-          <span className="small">Who goes on the date?</span>
+          <span className="small">{t("Who goes on the date?")}</span>
           <select value={pick} onChange={(e) => setPick(e.target.value)}>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>
@@ -56,7 +58,7 @@ export default function AcceptDateLink({ code, first, characters }: { code: stri
         </label>
       )}
       <button type="submit" className="primary" disabled={busy || !pick}>
-        {busy ? "Matching…" : `💘 Go on a date with ${first}${characters.length === 1 ? ` as ${characters[0].name.split(/\s+/)[0]}` : ""}`}
+        {busy ? t("Matching…") : (characters.length === 1 ? t("💘 Go on a date with {first} as {x}", { first, x: characters[0].name.split(/\s+/)[0] }) : t("💘 Go on a date with {first}", { first }))}
       </button>
       {error && (
         <p className="thread-action-error" role="alert">

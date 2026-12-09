@@ -6,6 +6,8 @@ import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { shortName } from "@/lib/names";
 import type { OvernightOffer as Offer } from "@/lib/overnight";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * An owner's offer of an overnight date for this couple (lib/overnight.ts overnightOffer; POST /api/overnight). It is
@@ -13,6 +15,7 @@ import type { OvernightOffer as Offer } from "@/lib/overnight";
  * another creator says yes to an overnight themselves. The engine decides how it ends.
  */
 export default function OvernightOffer({ offer }: { offer: Offer }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(offer.needs_their_yes && offer.you_asked && !offer.they_asked);
@@ -26,7 +29,7 @@ export default function OvernightOffer({ offer }: { offer: Offer }) {
     setMessage(null);
     const res = await requestJson("/api/overnight", { character_id: offer.mine.id, partner_id: offer.them.id }).catch(() => null);
     setBusy(false);
-    if (!res) return setMessage({ text: "Network error. Try again.", error: true });
+    if (!res) return setMessage({ text: t("Network error. Try again."), error: true });
     if (res.status === 202) {
       setWaiting(true);
       return setMessage({ text: res.message });
@@ -38,25 +41,24 @@ export default function OvernightOffer({ offer }: { offer: Offer }) {
   return (
     <div className="overnight-offer" data-overnight-offer>
       <p>
-        <strong>
-          {me} and {them} have earned an overnight date.
-        </strong>{" "}
-        An evening at {offer.place}, filmed like any date: the show decides how it ends, and it costs one date.
+        {fillNodes(t("{b} An evening at {place}, filmed like any date: the show decides how it ends, and it costs one date."), { b: <strong>
+          {fillNodes(t("{me} and {them} have earned an overnight date."), { me, them })}
+        </strong>, place: offer.place })}
       </p>
       {waiting ? (
         <p className="muted" role="status">
-          You said yes. Waiting for {them}&apos;s creator to say yes too.
+          {fillNodes(t("You said yes. Waiting for {them}'s creator to say yes too."), { them })}
         </p>
       ) : (
         <>
           {offer.needs_their_yes && (
             <p className="muted">
-              {offer.they_asked ? `${them}'s creator already said yes. Say yes too and it's booked.` : `${them}'s creator has to say yes too: whoever says yes last books it.`}
+              {offer.they_asked ? t("{them}'s creator already said yes. Say yes too and it's booked.", { them }) : t("{them}'s creator has to say yes too: whoever says yes last books it.", { them })}
             </p>
           )}
           <p className="action-hint">
             <button type="button" className="primary" onClick={() => void yes()} disabled={busy}>
-              {busy ? "One sec…" : books ? "🌙 Book their overnight date" : "🌙 Say yes to the overnight date"}
+              {busy ? t("One sec…") : books ? t("🌙 Book their overnight date") : t("🌙 Say yes to the overnight date")}
             </button>
           </p>
         </>
@@ -67,7 +69,7 @@ export default function OvernightOffer({ offer }: { offer: Offer }) {
           {message.shop && (
             <>
               {" "}
-              <Link href="/shop">Get more dates</Link>
+              <Link href="/shop">{t("Get more dates")}</Link>
             </>
           )}
         </p>

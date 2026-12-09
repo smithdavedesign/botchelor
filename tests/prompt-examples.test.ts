@@ -3,6 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { EXAMPLES_PER_TAG, examplesForTag, pickVaried, pictureTags, resetPromptExamplesForTests, type PromptExample } from "@/lib/prompt-examples";
 import { api, named, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();

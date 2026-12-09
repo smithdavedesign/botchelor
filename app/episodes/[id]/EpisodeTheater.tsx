@@ -391,7 +391,7 @@ function Playback({
           {cutaway && <Cutaway take={cutaway} characters={characters} onDone={() => setCutaway(null)} />}
         </div>
         <div className="theater-convo">
-          <ChatThread characters={characters} turns={shown} typing={replay.typing} tone="dark" follow empty="The conversation appears here, line by line." feedback={{ kind: "episode", refId: episodeId }} thoughts={thoughts} />
+          <ChatThread characters={characters} turns={shown} typing={replay.typing} tone="dark" follow empty={t("The conversation appears here, line by line.")} feedback={{ kind: "episode", refId: episodeId }} thoughts={thoughts} />
         </div>
 
         {card && coldOpen && (

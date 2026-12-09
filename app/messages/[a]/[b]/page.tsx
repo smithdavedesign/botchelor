@@ -19,14 +19,16 @@ import ThreadSwitcher from "./ThreadSwitcher";
 import Unmatch from "./Unmatch";
 import { knownPairOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { a, b } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownPairOnce(a, b));
-  return { title: "Messages · Botchelor", robots: { index: false, follow: false } };
+  return { title: t("Messages · Botchelor"), robots: { index: false, follow: false } };
 }
 
 type Props = { params: Promise<{ a: string; b: string }>; searchParams: Promise<{ as?: string }> };

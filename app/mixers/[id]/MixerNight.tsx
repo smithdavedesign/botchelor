@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ChatThread from "@/app/ChatThread";
 import CharacterName from "@/app/CharacterName";
 import type { MixerTable } from "@/lib/mixer-night";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** A line's beat while the night plays, and the bell's longer pause between rounds. */
 const LINE_MS = 2200;
@@ -32,6 +34,7 @@ const NOTE: Record<Exclude<MixerTable["state"], "ready">, string> = {
  * line from the first round (each table's lines, with the room's beats around it), and ⏭ shows it all again.
  */
 export default function MixerNight({ tables, rounds, closing }: { tables: MixerTable[]; rounds: number; closing: string | null }) {
+  const t = useT();
   const steps = useMemo(() => {
     const out: Step[] = [];
     let round = -1;
@@ -89,7 +92,7 @@ export default function MixerNight({ tables, rounds, closing }: { tables: MixerT
           by round with a link down to it, and who left with whom behind a tap (it gives the endings away). */}
       <div className="mixer-overview">
         <section className="card mixer-rounds" aria-labelledby="mixer-rounds-title">
-          <h2 id="mixer-rounds-title">The rounds</h2>
+          <h2 id="mixer-rounds-title">{t("The rounds")}</h2>
           <ol>
             {tables.map((t) => (
               <li key={t.index}>
@@ -109,32 +112,32 @@ export default function MixerNight({ tables, rounds, closing }: { tables: MixerT
         {closing && (
           <details className="card mixer-left">
             <summary>
-              <span className="kicker">Who left with whom</span>
-              <span className="muted small">Tap to see: it gives the endings away.</span>
+              <span className="kicker">{t("Who left with whom")}</span>
+              <span className="muted small">{t("Tap to see: it gives the endings away.")}</span>
             </summary>
             <p>{closing}</p>
           </details>
         )}
       </div>
-      <div className="mixer-strip" role="group" aria-label="The night's rounds">
+      <div className="mixer-strip" role="group" aria-label={t("The night's rounds")}>
         <span className="mixer-strip-rounds">
           {Array.from({ length: rounds }, (_, r) => (
             <a key={r} href={`#round-${r + 1}`} className={`mixer-strip-round${playingRound === r ? " on" : ""}`} aria-current={playingRound === r ? "step" : undefined}>
-              Round {r + 1} of {rounds}
+              {fillNodes(t("Round {x} of {rounds}"), { x: r + 1, rounds })}
             </a>
           ))}
         </span>
         <span className="mixer-strip-tools">
           {pos === null || done ? (
             <button type="button" className="primary small" onClick={() => { setPaused(false); setPos(0); }} disabled={!steps.length}>
-              {done ? "↻ Again" : "▶ Watch the mixer"}
+              {done ? t("↻ Again") : t("▶ Watch the mixer")}
             </button>
           ) : (
             <>
-              <button type="button" className="secondary small" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play" : "Pause"}>
+              <button type="button" className="secondary small" onClick={() => setPaused((p) => !p)} aria-label={paused ? t("Play") : t("Pause")}>
                 {paused ? "▶" : "⏸"}
               </button>
-              <button type="button" className="button-ghost small" onClick={() => setPos(null)} aria-label="Show the whole night">
+              <button type="button" className="button-ghost small" onClick={() => setPos(null)} aria-label={t("Show the whole night")}>
                 ⏭
               </button>
             </>
@@ -190,9 +193,9 @@ export default function MixerNight({ tables, rounds, closing }: { tables: MixerT
       {/* Who left with whom: at the end of the night once it has played; in the record it stays behind the tap at the top
           (the 2026-11-22 audit found it here in the open, under "Tap to see: it gives the endings away"). */}
       {(done || (pos === null && !closing)) && (
-        <section className="mixer-closing" aria-label="Closing time">
+        <section className="mixer-closing" aria-label={t("Closing time")}>
           <p>
-            🌙 {closing ?? "Who leaves with whom shows here once every table has aired (it would give the endings away)."}
+            🌙 {closing ?? t("Who leaves with whom shows here once every table has aired (it would give the endings away).")}
           </p>
         </section>
       )}

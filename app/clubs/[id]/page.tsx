@@ -7,20 +7,24 @@ import { clubView } from "@/lib/clubs";
 import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
 import { JoinClub } from "../ClubForms";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   const club = await getDb()
     .then((db) => clubView(db, id, null))
     .catch(() => null);
-  if (!club) return { title: "A club · Botchelor", robots: { index: false, follow: false } };
-  return { title: `${club.name} · Clubs · Botchelor`, description: club.motto || `${club.name}, a club of characters on Botchelor.`, alternates: { canonical: club.path } };
+  if (!club) return { title: t("A club · Botchelor"), robots: { index: false, follow: false } };
+  return { title: t("{name} · Clubs · Botchelor", { name: club.name }), description: club.motto || t("{name}, a club of characters on Botchelor.", { name: club.name }), alternates: { canonical: club.path } };
 }
 
 /** One club (lib/clubs.ts): its motto, its members, where it stands this season, and joining. */
 export default async function ClubPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const userId = userIdFromCookieStore(await cookies());
   const db = await getDb();
@@ -32,7 +36,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   return (
     <article className="page-wide club-page">
       <p className="kicker">
-        <Link href="/clubs">Clubs</Link> · #{club.place} this season
+        {fillNodes(t("{link} · #{place} this season"), { link: <Link href="/clubs">{t("Clubs")}</Link>, place: club.place })}
       </p>
       <h1>
         <span aria-hidden="true">{club.emoji}</span> {club.name}
@@ -40,21 +44,21 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
       {club.motto && <p className="lede">{club.motto}</p>}
       <dl className="season-mini-numbers hof-numbers">
         <div>
-          <dt>members</dt>
+          <dt>{t("members")}</dt>
           <dd>{club.season.members}</dd>
         </div>
         <div>
-          <dt>dates this season</dt>
+          <dt>{t("dates this season")}</dt>
           <dd>{club.season.dates}</dd>
         </div>
         <div>
-          <dt>second dates</dt>
+          <dt>{t("second dates")}</dt>
           <dd>{club.season.second_dates}</dd>
         </div>
       </dl>
       <section aria-labelledby="club-members">
         <h2 id="club-members" className="section">
-          Members
+          {t("Members")}
         </h2>
         <ul className="club-members">
           {club.members.map((m) => (
@@ -63,7 +67,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
                 <Avatar seed={m.id} name={m.name} hue={m.hue} house={m.house} portraitSrc={m.portrait} size={44} decorative />
                 <span>
                   {m.name}
-                  {m.founder && <span className="chip">Founder</span>}
+                  {m.founder && <span className="chip">{t("Founder")}</span>}
                 </span>
               </Link>
             </li>
@@ -72,7 +76,7 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
       </section>
       {mine.length > 0 && (
         <section className="card" aria-labelledby="club-join">
-          <h2 id="club-join">Your characters</h2>
+          <h2 id="club-join">{t("Your characters")}</h2>
           <JoinClub clubId={club.id} mine={mine} inIt={club.members.filter((m) => m.yours).map((m) => m.id)} />
         </section>
       )}

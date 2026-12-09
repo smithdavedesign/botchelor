@@ -473,8 +473,8 @@ describe("6. every ship page and the ship name generator lead to the other ship 
     expect(hrefs(refused).filter((h) => h.startsWith(CHEMISTRY_RESULT_PATH))).toEqual([]);
   });
 
-  it("the ship name generator points to the random ship generator", () => {
-    const html = text(renderToStaticMarkup(createElement(ShipNameToolPage)));
+  it("the ship name generator points to the random ship generator", async () => {
+    const html = text(renderToStaticMarkup(await ShipNameToolPage()));
     expect(linkTo(html, RANDOM_SHIP_PATH)).toBeTruthy();
   });
 });

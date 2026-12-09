@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import CostsPage from "@/app/costs/page";
 import { agentDailyDateCap } from "@/lib/dating";
 import { publicCostsFrom } from "@/lib/public-costs";
@@ -7,6 +7,9 @@ import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { PUBLIC_PATHS } from "@/lib/site";
 import { addEntry, type MoneyEntry } from "@/lib/spend";
 import { startTestDb } from "./helpers";
+
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {

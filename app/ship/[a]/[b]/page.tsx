@@ -13,6 +13,7 @@ import { STAGE_LABELS } from "@/lib/relationship-stages";
 import { shipCouple, type ShipCouple } from "@/lib/ship-couple";
 import Petals from "@/app/motion/Petals";
 import RoseSeal from "@/app/RoseSeal";
+import { getT, getMetaT } from "@/lib/i18n/server";
 
 type Props = { params: Promise<{ a: string; b: string }> };
 
@@ -46,9 +47,10 @@ async function load(params: Props["params"]): Promise<ShipPair> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const pair = await load(params);
   // Refused or unreadable: the generator's title, nothing of what was typed, and kept out of search.
-  if (!pair.ok) return { title: "OC ship name generator · Botchelor", robots: { index: false, follow: false } };
+  if (!pair.ok) return { title: t("OC ship name generator · Botchelor"), robots: { index: false, follow: false } };
   const { a, b, names } = pair;
   const pairName = `${a.display} × ${b.display}`;
   const top = names.slice(0, 2).map((n) => n.name);
@@ -57,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // One address for search whichever order the names were typed in (lib/ship-names.ts canonicalShipPath).
   const path = canonicalShipPath(a, b);
   return {
-    title: `${title} · Botchelor`,
+    title: t("{title} · Botchelor", { title }),
     description: fitDescription(description),
     alternates: { canonical: path },
     openGraph: { type: "website", siteName: "Botchelor", title, description, url: path },
@@ -70,18 +72,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * It ends on the show's own offer, a blind date for the first of the two, one click into /create.
  */
 export default async function ShipPage({ params }: Props) {
+  const t = await getT();
   const pair = await load(params);
   if (!pair.ok) {
     return (
       <section className="card ship-tool">
         <p className="kicker">
-          <Link href="/tools/ship-name-generator">OC ship name generator</Link>
+          <Link href="/tools/ship-name-generator">{t("OC ship name generator")}</Link>
         </p>
-        <h1>No ship names for that pair</h1>
+        <h1>{t("No ship names for that pair")}</h1>
         <p className="error" role="alert">
           {SHIP_ERRORS[pair.error]}
         </p>
-        <ShipForm />
+        <ShipForm t={t} />
       </section>
     );
   }
@@ -97,21 +100,21 @@ export default async function ShipPage({ params }: Props) {
     <>
       <section className="card ship-tool">
         <p className="kicker">
-          <Link href="/tools/ship-name-generator">OC ship name generator</Link>
+          <Link href="/tools/ship-name-generator">{t("OC ship name generator")}</Link>
         </p>
-        <h1>{`${a.display} × ${b.display} ship names`}</h1>
+        <h1>{t("{display} × {display2} ship names", { display: a.display, display2: b.display })}</h1>
         {couple && (
           <p className="ship-couple">
-            <span className="kicker">On the show</span>{" "}
+            <span className="kicker">{t("On the show")}</span>{" "}
             <Link href={couple.path} data-track="ship-couple">
               <strong>{`${couple.a.name} × ${couple.b.name}`}</strong>
             </Link>
-            {`${couple.stage ? `: ${STAGE_LABELS[couple.stage]}` : ""}, ${couple.dates} ${couple.dates === 1 ? "date" : "dates"} aired.`}
+            {(couple.dates === 1 ? t("{x}, {dates} date aired.", { x: couple.stage ? `: ${STAGE_LABELS[couple.stage]}` : "", dates: couple.dates }) : t("{x}, {dates} dates aired.", { x: couple.stage ? `: ${STAGE_LABELS[couple.stage]}` : "", dates: couple.dates }))}
           </p>
         )}
         {names.length > 0 ? (
           <>
-            <p className="muted">Best first. Each one keeps a piece of both names.</p>
+            <p className="muted">{t("Best first. Each one keeps a piece of both names.")}</p>
             {/* Each name sizes down to fit its tile by its longest word (--len); a list with a long one takes fewer
                 columns (data-long), so "Barnabuniper" never breaks as "Barnabunipe / r" (visual audit 2026-11-20). */}
             <ol className="ship-names" data-long={longest > 14 ? "2" : longest > 10 ? "1" : undefined}>
@@ -121,7 +124,7 @@ export default async function ShipPage({ params }: Props) {
                   <span className="ship-how">{`${n.head} + ${n.tail}`}</span>
                   {i === 0 && (
                     <span className="ship-stamp" aria-hidden="true">
-                      Top pick
+                      {t("Top pick")}
                     </span>
                   )}
                   {/* The show's seal pressed beside the stamp (app/RoseSeal.tsx). */}
@@ -132,50 +135,50 @@ export default async function ShipPage({ params }: Props) {
             </ol>
           </>
         ) : (
-          <p>No blend of these two reads like a name. Try another spelling, or another name.</p>
+          <p>{t("No blend of these two reads like a name. Try another spelling, or another name.")}</p>
         )}
-        <ShareLink path={shipPath(a, b)} label="Link to these ship names" />
+        <ShareLink path={shipPath(a, b)} label={t("Link to these ship names")} />
         {/* The other two ship tools (2026-11-23): this pair on the compatibility test (a result is no page for search, so
             not for crawlers), and a pair picked at random. */}
         <p className="small ship-more">
           <Link href={compatibilityHref(a.display, b.display)} rel="nofollow" data-track="ship-compat">
-            {`How compatible are ${a.display} and ${b.display}?`}
+            {t("How compatible are {display} and {display2}?", { display: a.display, display2: b.display })}
           </Link>
           {" · "}
           <Link href={RANDOM_SHIP_TOOL_PATH} data-track="ship-random">
-            Get a random ship
+            {t("Get a random ship")}
           </Link>
         </p>
       </section>
 
       <section className="card">
-        <h2>Try another pair</h2>
-        <ShipForm a={a.display} b={b.display} secondary />
+        <h2>{t("Try another pair")}</h2>
+        <ShipForm t={t} a={a.display} b={b.display} secondary />
       </section>
 
       {couple ? (
         // A real couple: their dates first, the blind date for a character of your own second.
         <section className="card ship-cta">
-          <h2>{`Watch ${couple.a.name.split(/\s+/)[0]} and ${couple.b.name.split(/\s+/)[0]}`}</h2>
-          <p>{`Every date they've had on the show, how each one ended, and where they stand now. Nobody wrote it in advance.`}</p>
+          <h2>{t("Watch {x} and {x2}", { x: couple.a.name.split(/\s+/)[0], x2: couple.b.name.split(/\s+/)[0] })}</h2>
+          <p>{t("Every date they've had on the show, how each one ended, and where they stand now. Nobody wrote it in advance.")}</p>
           <p className="cta-row">
             <Link className="button" href={couple.path} data-track="ship-couple-cta">
-              See their dates
+              {t("See their dates")}
             </Link>
             <Link className="button-ghost" href={`/create?name=${encodeURIComponent(a.display)}`}>
-              {`Make your own ${a.display}`}
+              {t("Make your own {display}", { display: a.display })}
             </Link>
           </p>
           <MoreTools current={SHIP_TOOL_PATH} />
         </section>
       ) : (
         <section className="card ship-cta">
-          <h2>Send them on a blind date</h2>
+          <h2>{t("Send them on a blind date")}</h2>
           <p>
-            {`Give ${a.display} a blind date to go with the ship name: AI writes it, nobody can steer it (not even you), and friends guess how it ends. Free, no sign-up.`}
+            {t("Give {display} a blind date to go with the ship name: AI writes it, nobody can steer it (not even you), and friends guess how it ends. Free, no sign-up.", { display: a.display })}
           </p>
           <Link className="button" href={`/create?name=${encodeURIComponent(a.display)}`}>
-            {`Send ${a.display} on a blind date`}
+            {t("Send {display} on a blind date", { display: a.display })}
           </Link>
           <MoreTools current={SHIP_TOOL_PATH} />
         </section>

@@ -8,7 +8,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 
-import PromptsPage, { metadata } from "@/app/prompts/page";
+import PromptsPage, { generateMetadata } from "@/app/prompts/page";
 import { STUDIO_GROUPS } from "@/lib/adult/studio-catalog";
 import { FACET_RULES, IMAGE_REF, imageReference, SENSITIVE, STUDIO_TAG_RULES, tagPrompt, YOUNG } from "@/lib/prompt-library-rules";
 import { PUBLIC_PATHS } from "@/lib/site";
@@ -241,9 +241,10 @@ describe("the page: /prompts", () => {
     expect(html).toMatch(/CC0 1\.0[\s\S]*Apache 2\.0[\s\S]*MIT/);
   });
 
-  it("stays out of search while it's behind the 18+ gate (a result there landed people on the gate), links followed", () => {
-    expect(metadata.alternates?.canonical).toBe("/prompts");
-    expect(metadata.robots).toEqual({ index: false, follow: true });
+  it("stays out of search while it's behind the 18+ gate (a result there landed people on the gate), links followed", async () => {
+    const meta = await generateMetadata();
+    expect(meta.alternates?.canonical).toBe("/prompts");
+    expect(meta.robots).toEqual({ index: false, follow: true });
     expect(PUBLIC_PATHS).not.toContain("/prompts");
   });
 });

@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Unsubscribe from the Sunday letter · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Unsubscribe from the Sunday letter · Botchelor"), robots: { index: false, follow: false } };
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -12,23 +17,23 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * the 18+ gate (proxy.ts): leaving must never take a hurdle.
  */
 export default async function LeaveNewsletterPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const p = await searchParams;
   const token = typeof p.t === "string" ? p.t : null;
   return (
     <article className="legal-page newsletter-page">
-      <h1>The Sunday letter</h1>
+      <h1>{t("The Sunday letter")}</h1>
       {p.done ? (
-        <p className="notice">You&apos;re unsubscribed: no more letters to this address. You can sign up again any time.</p>
+        <p className="notice">{t("You're unsubscribed: no more letters to this address. You can sign up again any time.")}</p>
       ) : p.invalid || !token ? (
         <p className="notice">
-          That link doesn&apos;t work. Use the unsubscribe link at the bottom of any letter, or{" "}
-          <Link href="/privacy#contact">write to us</Link> and we&apos;ll take you off.
+          {fillNodes(t("That link doesn't work. Use the unsubscribe link at the bottom of any letter, or {link} and we'll take you off."), { link: <Link href="/privacy#contact">{t("write to us")}</Link> })}
         </p>
       ) : (
         <form method="post" action={`/api/newsletter/optout?t=${encodeURIComponent(token)}`}>
-          <p>Stop the Sunday letter to this address?</p>
+          <p>{t("Stop the Sunday letter to this address?")}</p>
           <button type="submit" className="primary">
-            Unsubscribe
+            {t("Unsubscribe")}
           </button>
         </form>
       )}

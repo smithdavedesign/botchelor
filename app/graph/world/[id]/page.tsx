@@ -18,6 +18,9 @@ import { endWords, LINE_STYLES } from "@/lib/social/lenses";
 import { socialLensesOn } from "@/lib/social/lens-sky";
 import type { EgoNetwork, Ring, TieView } from "@/lib/social/types";
 import { arcPath, CENTRE_RADIUS, labelPath, lineEnds, nameLayout, ROLE_WORDS, worldPicture, WORLD_SIZE, type NamePlace, type WorldMember, type WorldPicture } from "@/lib/social/world-picture";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -45,15 +48,16 @@ const load = cache(async (id: string): Promise<EgoNetwork | null> => {
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   const w = await load(id);
-  if (!w) return { title: "Not found", robots: { index: false } };
+  if (!w) return { title: t("Not found"), robots: { index: false } };
   const name = w.centre.name;
   const people = new Set([...w.ties.map((t) => t.to_person ?? (t.from === id ? t.to : t.from)), ...w.shared.map((s) => (s.a === id ? s.b : s.a))]).size;
   const description = w.centre.private
     ? `${name} is private: their creator keeps them to themselves.`
     : `Who ${shortName(name)} is closest to on Botchelor, who they're at odds with and where they hang out: ${people} ${people === 1 ? "person" : "people"} across family, friends, work, rivals and the house's gossip.`;
-  const meta = pageMetadata({ title: `${name}'s world`, description, path: `/graph/world/${id}`, image: null });
+  const meta = pageMetadata({ title: t("{name}'s world", { name }), description, path: `/graph/world/${id}`, image: null });
   const thin = w.ties.length < INDEX_MIN_TIES;
   const indexable = !w.centre.private && !thin && (await getDb().then((db) => characterIndexable(db, id)).catch(() => false));
   return indexable ? meta : { ...meta, robots: { index: false, follow: true } };
@@ -63,7 +67,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * A face on the picture: their portrait or their initials on their colour, linked to their own world. `at` is where its
  * name goes (nameLayout), absent when it has none or none fits.
  */
-function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
+function Face({ m, at, t }: { m: WorldMember; at?: NamePlace; t: T }) {
   if (m.person) {
     return (
       <g className="world-person">
@@ -79,7 +83,7 @@ function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
   if (m.masked || m.private) {
     return (
       <g className="world-private">
-        <title>{`${m.name} (private)`}</title>
+        <title>{t("{name} (private)", { name: m.name })}</title>
         <circle cx={m.x} cy={m.y} r={m.r} />
       </g>
     );
@@ -93,7 +97,7 @@ function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
   // phone, the inner circle's alone, bigger.
   return (
     <a href={`/graph/world/${encodeURIComponent(m.id)}`} className="world-face">
-      <title>{`${m.name}: their world`}</title>
+      <title>{t("{name}: their world", { name: m.name })}</title>
       {src ? (
         <>
           <clipPath id={clip}>
@@ -123,7 +127,7 @@ function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
 }
 
 /** Their lines with the centre, side by side, each linked to their row in the list below. */
-function Lines({ m }: { m: WorldMember }) {
+function Lines({ m, t }: { m: WorldMember; t: T }) {
   const e = lineEnds(m);
   const href = `#with-${m.id}`;
   if (m.masked || !m.lines.length) {
@@ -140,7 +144,7 @@ function Lines({ m }: { m: WorldMember }) {
   const width = m.ring === "inner" ? 2.4 : m.ring === "close" ? 2 : 1.6;
   const gap = width * 1.9;
   return (
-    <a href={href} className="world-tie" aria-label={`${m.name}: what's between them`}>
+    <a href={href} className="world-tie" aria-label={t("{name}: what's between them", { name: m.name })}>
       <line {...e} className="world-line-hit" />
       {m.lines.map((l, i) => {
         const off = (i - (m.lines.length - 1) / 2) * gap;
@@ -165,7 +169,7 @@ function Lines({ m }: { m: WorldMember }) {
   );
 }
 
-function Picture({ pic, label }: { pic: WorldPicture; label: string }) {
+function Picture({ pic, label, t }: { pic: WorldPicture; label: string; t: T }) {
   const mid = WORLD_SIZE / 2;
   const c = pic.centre;
   const p = avatarPalette(c.id, c.hue);
@@ -190,10 +194,10 @@ function Picture({ pic, label }: { pic: WorldPicture; label: string }) {
         <path key={a.ring} d={arcPath(a.r, a.from, a.to)} className="world-odds" />
       ))}
       {outerFirst.map((m) => (
-        <Lines key={m.id} m={m} />
+        <Lines t={t} key={m.id} m={m} />
       ))}
       {outerFirst.map((m) => (
-        <Face key={m.id} m={m} at={names.get(m.id)} />
+        <Face t={t} key={m.id} m={m} at={names.get(m.id)} />
       ))}
       <g className="world-centre">
         <circle cx={mid} cy={mid} r={CENTRE_RADIUS} fill={p.from} />
@@ -230,7 +234,7 @@ function tieWords(ties: readonly TieView[], centre: string): string {
 }
 
 /** One person in the list: who, what they are to the centre, and what made it. */
-function Row({ m, centre, seasons }: { m: WorldMember; centre: string; seasons: ReadonlySet<string> }) {
+function Row({ m, centre, seasons, t }: { m: WorldMember; centre: string; seasons: ReadonlySet<string>; t: T }) {
   const shared = m.shared.map((s) => s.words);
   const evidence = evidenceLinks(m.ties.flatMap((t) => t.evidence), { limit: 3, closedSeasons: seasons });
   const dated = m.ties.some((t) => t.kind === "dated");
@@ -238,7 +242,7 @@ function Row({ m, centre, seasons }: { m: WorldMember; centre: string; seasons: 
     <li id={`with-${m.id}`} className="world-row">
       {m.person ? (
         <span className="world-row-who">
-          <span className="world-person-dot" aria-hidden /> {m.name} <span className="muted small">(off-screen)</span>
+          <span className="world-person-dot" aria-hidden /> {m.name} <span className="muted small">{t("(off-screen)")}</span>
         </span>
       ) : m.private ? (
         <span className="world-row-who muted">🔒 {m.name}</span>
@@ -248,16 +252,16 @@ function Row({ m, centre, seasons }: { m: WorldMember; centre: string; seasons: 
         </Link>
       )}
       {m.masked ? (
-        <span className="muted small">One of them is private: what&apos;s between them stays between them.</span>
+        <span className="muted small">{t("One of them is private: what's between them stays between them.")}</span>
       ) : (
         <span className="small">
-          {m.odds && <span className="world-odds-mark" aria-label="at odds" title="At odds">⚔️ </span>}
+          {m.odds && <span className="world-odds-mark" aria-label={t("at odds")} title={t("At odds")}>⚔️ </span>}
           {[tieWords(m.ties, centre), ...shared].filter(Boolean).join(" · ")}
           {(evidence.length > 0 || dated) && (
             <span className="world-row-links">
               {dated && !m.private && (
                 <Link href={`/couples/${[centre, m.id].sort().join("/")}`} className="tap-link">
-                  their story
+                  {t("their story")}
                 </Link>
               )}
               {evidence.map((e) =>
@@ -290,6 +294,7 @@ function Row({ m, centre, seasons }: { m: WorldMember; centre: string; seasons: 
  * views switched off.
  */
 export default async function WorldPage({ params }: Props) {
+  const t = await getT();
   const { id } = await params;
   const w = await load(id);
   if (!w) notFound();
@@ -317,30 +322,28 @@ export default async function WorldPage({ params }: Props) {
       <ShowTabs active="/graph" />
       <header className="world-header">
         <p className="kicker">
-          <Link href="/graph">The Constellation</Link> · Their world
+          {fillNodes(t("{link} · Their world"), { link: <Link href="/graph">{t("The Constellation")}</Link> })}
         </p>
         <h1>
-          {c.private && "🔒 "}
-          {c.name}&apos;s world
+          {fillNodes(t("{x}{name}'s world"), { x: c.private && "🔒 ", name: c.name })}
         </h1>
         <p className="lede">
           {c.private
-            ? "Private: their creator keeps them to themselves. The sky shows who they're tied to, and nothing more."
+            ? t("Private: their creator keeps them to themselves. The sky shows who they're tied to, and nothing more.")
             : total === 0
-              ? `Nobody in ${first}'s world yet. Dates, friendships, family, coworkers, rivals and the house's gossip put people here as the show records them.`
-              : `Everyone ${first} is tied to, closest in the middle: ${total} ${total === 1 ? "person" : "people"}${odds ? `, ${odds} of them at odds with ${first} (on the red arc)` : ""}. Tap a face for their world, a line for what's between them.`}
+              ? t("Nobody in {first}'s world yet. Dates, friendships, family, coworkers, rivals and the house's gossip put people here as the show records them.", { first })
+              : (total === 1 ? (odds ? t("Everyone {first} is tied to, closest in the middle: {total} person, {odds} of them at odds with {first} (on the red arc). Tap a face for their world, a line for what's between them.", { first, total, odds }) : t("Everyone {first} is tied to, closest in the middle: {total} person. Tap a face for their world, a line for what's between them.", { first, total })) : (odds ? t("Everyone {first} is tied to, closest in the middle: {total} people, {odds} of them at odds with {first} (on the red arc). Tap a face for their world, a line for what's between them.", { first, total, odds }) : t("Everyone {first} is tied to, closest in the middle: {total} people. Tap a face for their world, a line for what's between them.", { first, total })))}
         </p>
         <p className="world-links small">
-          {!c.private && <Link href={`/characters/${encodeURIComponent(id)}`}>{first}&apos;s card →</Link>}{" "}
-          <Link href={`/graph?focus=${encodeURIComponent(id)}`}>See {first} on the sky →</Link>
+          {!c.private && <Link href={`/characters/${encodeURIComponent(id)}`}>{fillNodes(t("{first}'s card →"), { first })}</Link>}{" "}
+          <Link href={`/graph?focus=${encodeURIComponent(id)}`}>{fillNodes(t("See {first} on the sky →"), { first })}</Link>
         </p>
       </header>
       {(pic.members.length > 0 || pic.places.length > 0) && (
         <figure className="world-figure">
-          <Picture pic={pic} label={label} />
+          <Picture t={t} pic={pic} label={label} />
           <figcaption className="muted small">
-            Rings from the middle: the inner circle, close, friends, everyone else · a red arc holds whoever they&apos;re at odds with · grey dots are people off the show
-            {pic.places.length ? " · round the edge, where they belong" : ""}
+            {fillNodes((pic.places.length ? t("Rings from the middle: the inner circle, close, friends, everyone else · a red arc holds whoever they're at odds with · grey dots are people off the show · round the edge, where they belong") : t("Rings from the middle: the inner circle, close, friends, everyone else · a red arc holds whoever they're at odds with · grey dots are people off the show")), {  })}
           </figcaption>
         </figure>
       )}
@@ -355,7 +358,7 @@ export default async function WorldPage({ params }: Props) {
             <p className="muted small">{RING_HINT[ring]}</p>
             <ul className="list">
               {list.map((m) => (
-                <Row key={m.id} m={m} centre={id} seasons={seasons} />
+                <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
               ))}
             </ul>
           </section>
@@ -363,39 +366,39 @@ export default async function WorldPage({ params }: Props) {
       })}
       {people.length > 0 && (
         <section className="card world-ring-list" aria-labelledby="ring-people">
-          <h2 id="ring-people">Off the show</h2>
-          <p className="muted small">People in {first}&apos;s life who aren&apos;t characters on the show.</p>
+          <h2 id="ring-people">{t("Off the show")}</h2>
+          <p className="muted small">{fillNodes(t("People in {first}'s life who aren't characters on the show."), { first })}</p>
           <ul className="list">
             {people.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>
       )}
       {masked.length > 0 && (
         <section className="card world-ring-list" aria-labelledby="ring-private">
-          <h2 id="ring-private">Private</h2>
+          <h2 id="ring-private">{t("Private")}</h2>
           <ul className="list">
             {masked.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>
       )}
       {pic.before.length > 0 && (
         <section className="card world-ring-list" aria-labelledby="ring-before">
-          <h2 id="ring-before">Before</h2>
-          <p className="muted small">Ties that are over: a feud that cleared the air, a friendship that ended.</p>
+          <h2 id="ring-before">{t("Before")}</h2>
+          <p className="muted small">{t("Ties that are over: a feud that cleared the air, a friendship that ended.")}</p>
           <ul className="list">
             {pic.before.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>
       )}
       {w.memberships.length > 0 && (
         <section className="card world-ring-list" aria-labelledby="ring-places">
-          <h2 id="ring-places">Places</h2>
+          <h2 id="ring-places">{t("Places")}</h2>
           <ul className="list">
             {w.memberships.map((m) => {
               const place = w.places.find((p) => p.id === m.place_id);
@@ -404,15 +407,15 @@ export default async function WorldPage({ params }: Props) {
               return (
                 <li key={`${m.place_id}:${m.role}`}>
                   {ROLE_WORDS[m.role](place.name)}
-                  {m.ended_at ? " (before)" : ""}
-                  {others > 0 && <span className="muted small"> · with {others} more on the show</span>}
+                  {m.ended_at ? t(" (before)") : ""}
+                  {others > 0 && <span className="muted small"> {fillNodes(t("· with {others} more on the show"), { others })}</span>}
                 </li>
               );
             })}
           </ul>
         </section>
       )}
-      {pic.beyond > 0 && <p className="muted small">And {pic.beyond} more past the 150 the rings hold.</p>}
+      {pic.beyond > 0 && <p className="muted small">{fillNodes(t("And {beyond} more past the 150 the rings hold."), { beyond: pic.beyond })}</p>}
     </article>
   );
 }

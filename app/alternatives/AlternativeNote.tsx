@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AlternativeNote as Note } from "@/lib/alternative-apps";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * A dated note under a page's hero, above the list (lib/alternative-apps.ts characterAiNote): another app's own words
@@ -7,7 +8,7 @@ import type { AlternativeNote as Note } from "@/lib/alternative-apps";
  * own import door as plain text, so the hero keeps the one loud button. The page decides whether it shows (noteFor), and
  * whether it links the guide to saving your characters and chats first (`guideHref`, CAI_GUIDE).
  */
-export default function AlternativeNote({ note, importHref, guideHref }: { note: Note; importHref: string; guideHref?: string }) {
+export default function AlternativeNote({ note, importHref, guideHref, t = english }: { note: Note; importHref: string; guideHref?: string; t?: T }) {
   const last = note.body.length - 1;
   return (
     <section className="card alt-note" aria-labelledby="alt-note-title">
@@ -18,7 +19,7 @@ export default function AlternativeNote({ note, importHref, guideHref }: { note:
       {/* The guide to saving them (lib/cai-guide.ts), while CAI_GUIDE is on: a quiet link, the hero keeps the loud one. */}
       {guideHref && (
         <p className="small">
-          <Link href={guideHref}>How to save your characters and chats first</Link>
+          <Link href={guideHref}>{t("How to save your characters and chats first")}</Link>
         </p>
       )}
       <p className="muted small">

@@ -5,8 +5,10 @@
  *
  * Rules:
  *  - only between characters who have been on a date together (a relationships row), so it is never cold mail;
- *  - you write as your own character, to someone else's; not to the house cast, whose owner is the show;
- *  - only the two owners ever read it; nothing about a letter is public;
+ *  - you write as your own character; not to the house cast, whose owner is the show. #2848 (the 2026-12-09-0833 run: "Both
+ *    characters are yours: there's no one to deliver it to", a dead end): to another of your own characters too, once
+ *    they've been on a date, as texts between two of yours are (lib/texting.ts);
+ *  - only the two owners (or the one, between two of theirs) ever read it; nothing about a letter is public;
  *  - a block either way (blocks, by owner) stops it;
  *  - the show's PG filter (checkShowText) and no links, as the confessional booth (lib/confessionals.ts);
  *  - LETTERS_PER_DAY a character, so it stays slow.
@@ -61,13 +63,17 @@ type CharRow = { id: string; name: string; owner_id: string; is_house: boolean; 
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
   (await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
-/** Who a character can write to: the characters they've dated, owned by someone else, not the house, no block between. */
+/**
+ * Who a character can write to: the characters they've dated (another of yours too, #2848), not the house, no block between.
+ * Only for the character's own owner: anyone else asking gets none.
+ */
 export async function penPals(db: Db, ownerId: string, characterId: string): Promise<{ id: string; name: string }[]> {
   const { rows } = await db.query<{ id: string; name: string }>(
     `select c.id, c.name from relationships r
        join characters c on c.id = case when r.character_a = $2 then r.character_b else r.character_a end
       where (r.character_a = $2 or r.character_b = $2) and r.dates > 0
-        and not c.is_house and c.owner_id <> $1 and c.owner_id <> 'deleted'
+        and exists (select 1 from characters me where me.id::text = $2 and me.owner_id = $1)
+        and not c.is_house and c.owner_id <> 'deleted'
         and not exists (select 1 from blocks b where (b.blocker_id = $1 and b.blocked_id = c.owner_id) or (b.blocker_id = c.owner_id and b.blocked_id = $1))
       order by r.last_at desc nulls last, c.name`,
     [ownerId, characterId],
@@ -88,7 +94,6 @@ export async function sendLetter(
   if (!to) return fail("no_such_character", "No such character.");
   if (to.id === from.id) return fail("self", "A character can't write to themselves.");
   if (to.is_house) return fail("house", `${to.name} is on the house cast, and the house doesn't open its mail. Text them, or send them on a date.`);
-  if (to.owner_id === ownerId) return fail("own_character", "Both characters are yours: there's no one to deliver it to.");
   if (!(await penPals(db, ownerId, from.id)).some((p) => p.id === to.id)) {
     return fail("not_met", `${from.name} and ${to.name} haven't been on a date, so ${from.name} has no address for them. Letters are for characters who've met.`);
   }
@@ -132,6 +137,7 @@ type LetterRow = {
   to_character: string;
   to_name: string;
   from_user: string;
+  to_user: string;
   body: string;
   reply_to: string | null;
   sent_at: Date | string;
@@ -154,7 +160,7 @@ export async function listLetters(
   const box = opts.box ?? "all";
   const limit = Math.max(1, Math.min(100, opts.limit ?? 50));
   const { rows } = await db.query<LetterRow>(
-    `select l.id, l.from_character, f.name as from_name, l.to_character, t.name as to_name, l.from_user, l.body, l.reply_to, l.sent_at, l.deliver_at, l.read_at
+    `select l.id, l.from_character, f.name as from_name, l.to_character, t.name as to_name, l.from_user, l.to_user, l.body, l.reply_to, l.sent_at, l.deliver_at, l.read_at
        from letters l join characters f on f.id = l.from_character join characters t on t.id = l.to_character
       where ((l.to_user = $1 and l.deliver_at <= $2 and $3 <> 'out') or (l.from_user = $1 and $3 <> 'in'))
         and ($4::text is null or l.from_character = $4 or l.to_character = $4)
@@ -174,9 +180,22 @@ export async function listLetters(
       deliver_at: iso(r.deliver_at),
       delivered: new Date(r.deliver_at).getTime() <= now.getTime(),
       read: r.read_at !== null,
-      box: r.from_user === ownerId ? "out" : "in",
+      box: boxOf(r, ownerId, box, opts.characterId ?? null, now),
     })),
   };
+}
+
+/**
+ * Which box a letter is in, for `ownerId`. #2848: one between two of their own characters is in both: the box asked for, else
+ * the side the character asked about is on, else "in" once it has arrived (it can be unread) and "out" until then.
+ */
+function boxOf(r: LetterRow, ownerId: string, box: "in" | "out" | "all", characterId: string | null, now: Date): "in" | "out" {
+  if (r.from_user !== ownerId) return "in";
+  if (r.to_user !== ownerId) return "out";
+  const arrived = new Date(r.deliver_at).getTime() <= now.getTime();
+  if (box !== "all") return box;
+  if (characterId === r.from_character) return "out";
+  return arrived ? "in" : "out";
 }
 
 /**

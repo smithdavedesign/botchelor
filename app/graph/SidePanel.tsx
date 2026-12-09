@@ -15,6 +15,8 @@ import { communityColor, type ColorBy } from "./colors";
 import type { Selection } from "./ConstellationCanvas";
 import CharacterName from "@/app/CharacterName";
 import PairTiesPanel from "./PairTiesPanel";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = {
   selection: Selection;
@@ -96,6 +98,7 @@ function firstPublic(edge: GraphEdge): string | null {
  * (/api/graph/[a]/[b]): it isn't in the page's payload, which stays small and spoiler-light.
  */
 function Timeline({ a, b }: { a: string; b: string }) {
+  const t = useT();
   const key = `${a}~${b}`;
   const [got, setGot] = useState<{ key: string; data: PairTimeline | null } | null>(null);
   const [page, setPage] = useState(1);
@@ -111,8 +114,8 @@ function Timeline({ a, b }: { a: string; b: string }) {
       live = false;
     };
   }, [a, b, key]);
-  if (got?.key !== key) return <p className="muted small">Loading their dates…</p>;
-  if (!got.data) return <p className="muted small">Their dates didn&apos;t load. Their story page has them all.</p>;
+  if (got?.key !== key) return <p className="muted small">{t("Loading their dates…")}</p>;
+  if (!got.data) return <p className="muted small">{t("Their dates didn't load. Their story page has them all.")}</p>;
   const { timeline, total, truncated } = got.data;
   const shown = pageOf(timeline, page, PANEL_PAGE);
   // The first date on this page, counted over every public date (the timeline may be only the latest ones).
@@ -121,10 +124,10 @@ function Timeline({ a, b }: { a: string; b: string }) {
     <>
       {truncated && (
         <p className="muted small constellation-timeline-note">
-          Their latest {timeline.length} of {total} public dates.
+          {fillNodes(t("Their latest {length} of {total} public dates."), { length: timeline.length, total })}
         </p>
       )}
-      <ol className="constellation-timeline small" aria-label="Their public dates" start={firstNumber}>
+      <ol className="constellation-timeline small" aria-label={t("Their public dates")} start={firstNumber}>
         {shown.items.map((step, i) => (
           <li key={`${step.at}-${i}`}>
             {/* Step i is their (total - shown + 1 + i)th public date: a happy ending on their third reads "A fourth date". */}
@@ -133,13 +136,14 @@ function Timeline({ a, b }: { a: string; b: string }) {
           </li>
         ))}
       </ol>
-      <Pager page={shown.page} pages={shown.pages} label="Their public dates pages" onPage={setPage} />
+      <Pager page={shown.page} pages={shown.pages} label={t("Their public dates pages")} onPage={setPage} />
     </>
   );
 }
 
 /** A star's partners, a page at a time: each a button that jumps the sky to them (a private one: its name only). */
 function Partners({ node, mine, byId, onFocus }: { node: GraphNode; mine: GraphEdge[]; byId: Map<string, GraphNode>; onFocus: (id: string) => void }) {
+  const t = useT();
   const [page, setPage] = useState(1);
   const rows = mine.flatMap((e) => {
     const other = byId.get(e.a_id === node.id ? e.b_id : e.a_id);
@@ -162,13 +166,13 @@ function Partners({ node, mine, byId, onFocus }: { node: GraphNode; mine: GraphE
             {!e.masked && (
               <span className="muted small">
                 {e.stage ? `${e.stage} · ` : ""}
-                {e.dates} {e.dates === 1 ? "date" : "dates"}
+                {e.dates} {e.dates === 1 ? t("date") : t("dates")}
               </span>
             )}
           </li>
         ))}
       </ul>
-      <Pager page={shown.page} pages={shown.pages} label={`${node.name}'s connections pages`} onPage={setPage} />
+      <Pager page={shown.page} pages={shown.pages} label={t("{name}'s connections pages", { name: node.name })} onPage={setPage} />
     </>
   );
 }
@@ -178,15 +182,17 @@ function Partners({ node, mine, byId, onFocus }: { node: GraphNode; mine: GraphE
  * any view. On a phone it's the panel's first action, filled (app/globals.css .constellation-world-link).
  */
 export function WorldLink({ id, name }: { id: string; name: string }) {
+  const t = useT();
   return (
     <Link className="button-ghost small constellation-world-link" href={`/graph/world/${encodeURIComponent(id)}`} data-track="graph-world-page">
-      See {shortName(name)}&apos;s world →
+      {fillNodes(t("See {shortName}'s world →"), { shortName: shortName(name) })}
     </Link>
   );
 }
 
 /** What a tap opens: a character's public story, or a pair's. Spoilers wait behind "Show what happened". */
 export default function SidePanel({ selection, nodes, edges, onClose, onFocus, world = null, onWorld, worlds = false, colorBy, clusterNames = null, showOutcomes, onShowOutcomes }: Props) {
+  const t = useT();
   if (!selection) return null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
@@ -196,8 +202,8 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
     const mine = edges.filter((e) => e.a_id === node.id || e.b_id === node.id);
     const clusterColor = colorBy === "community" && node.community !== null ? communityColor(node.community) : null;
     return (
-      <aside className="constellation-panel card" aria-label={`About ${node.name}`}>
-        <button type="button" className="constellation-close" onClick={onClose} aria-label="Close">
+      <aside className="constellation-panel card" aria-label={t("About {name}", { name: node.name })}>
+        <button type="button" className="constellation-close" onClick={onClose} aria-label={t("Close")}>
           ×
         </button>
         <header className="constellation-panel-head">
@@ -205,18 +211,18 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
           <div>
             <h2>{node.name}</h2>
             {node.private ? (
-              <p className="muted small">Private: their creator keeps them to themselves.</p>
+              <p className="muted small">{t("Private: their creator keeps them to themselves.")}</p>
             ) : (
               <p className="muted small">
                 {node.kind_label && <span className="badge">{node.kind_label}</span>} {node.origin ? ORIGIN_LABEL[node.origin] : ""} ·{" "}
-                {node.degree === 0 ? "waiting for a first date" : `${node.degree} public connection${node.degree === 1 ? "" : "s"}`}
+                {node.degree === 0 ? t("waiting for a first date") : (node.degree === 1 ? t("{degree} public connection", { degree: node.degree }) : t("{degree} public connections", { degree: node.degree }))}
               </p>
             )}
             {colorBy === "community" && node.community !== null && (
               <p className="muted small constellation-cluster-name">
                 <span className={`constellation-swatch${clusterColor ? "" : " is-grey"}`} style={clusterColor ? { background: clusterColor } : undefined} aria-hidden />{" "}
                 {clusterLine(node.community, clusterNames)}
-                {clusterColor ? "" : " (a smaller one, in grey)"}
+                {clusterColor ? "" : t(" (a smaller one, in grey)")}
               </p>
             )}
           </div>
@@ -233,15 +239,15 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
                   type="button"
                   className="button-ghost small"
                   onClick={() => onWorld(world === node.id ? null : node.id)}
-                  title={world === node.id ? "Back to the whole sky" : "Them, who they dated, and who those dated"}
+                  title={world === node.id ? t("Back to the whole sky") : t("Them, who they dated, and who those dated")}
                   data-track={world === node.id ? "graph-world-off" : "graph-world"}
                 >
-                  {world === node.id ? "Show everyone" : "Just their corner of the sky"}
+                  {world === node.id ? t("Show everyone") : t("Just their corner of the sky")}
                 </button>{" "}
               </>
             )}
             <Link className="button-ghost small" href={`/characters/${node.id}`}>
-              Their card →
+              {t("Their card →")}
             </Link>
           </p>
         )}
@@ -257,8 +263,8 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
   const first = firstPublic(edge);
   const happened = aired(edge, a.name, b.name);
   return (
-    <aside className="constellation-panel card" aria-label={`${a.name} and ${b.name}`}>
-      <button type="button" className="constellation-close" onClick={onClose} aria-label="Close">
+    <aside className="constellation-panel card" aria-label={t("{name} and {name2}", { name: a.name, name2: b.name })}>
+      <button type="button" className="constellation-close" onClick={onClose} aria-label={t("Close")}>
         ×
       </button>
       <header className="constellation-panel-head">
@@ -273,21 +279,21 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
             {b.name}
           </h2>
           {edge.masked ? (
-            <p className="muted small">One of them is private: their dates stay between them.</p>
+            <p className="muted small">{t("One of them is private: their dates stay between them.")}</p>
           ) : (
             <p className="muted small">
               {edge.stage && <span className="badge">{edge.stage}</span>}{" "}
               {datesCount(edge.dates)}
               {yesesTail(edge.dates, edge.second_dates)}
-              {edge.last_at && ` · last ${timeAgo(edge.last_at)}`}
+              {edge.last_at && t(" · last {timeAgo}", { timeAgo: timeAgo(edge.last_at) ?? "" })}
             </p>
           )}
         </div>
       </header>
       {!edge.masked && first && <p className="small constellation-aired">{first}</p>}
       {!edge.masked && (
-        <div className="constellation-tie" title={`Tie strength ${Math.round(edge.weight * 100)}%`}>
-          <span className="muted small">Tie strength</span>
+        <div className="constellation-tie" title={t("Tie strength {round}%", { round: Math.round(edge.weight * 100) })}>
+          <span className="muted small">{t("Tie strength")}</span>
           <span className="constellation-tie-track" aria-hidden>
             <span className="constellation-tie-fill" style={{ width: `${Math.max(4, Math.round(edge.weight * 100))}%` }} />
           </span>
@@ -297,7 +303,7 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
         <div className="constellation-outcomes">
           {/* The same fold as the episode page's recap toggle: closed by default, and it opens the chevrons on the sky too. */}
           <button type="button" className="constellation-reveal" aria-expanded={showOutcomes} onClick={() => onShowOutcomes(!showOutcomes)}>
-            {showOutcomes ? "Hide what happened" : SHOW_OUTCOMES_LABEL}
+            {showOutcomes ? t("Hide what happened") : SHOW_OUTCOMES_LABEL}
           </button>
           {showOutcomes && (
             <div className="constellation-outcomes-body">
@@ -313,7 +319,7 @@ export default function SidePanel({ selection, nodes, edges, onClose, onFocus, w
       {!anyPrivate && (
         <p className="constellation-panel-links">
           <Link className="button-ghost small" href={`/couples/${edge.a_id}/${edge.b_id}`}>
-            Their story →
+            {t("Their story →")}
           </Link>{" "}
           <Link className="button-ghost small" href={`/characters/${a.id}`}>
             <CharacterName character={a} link={false} size={18} /> →

@@ -15,7 +15,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
-import ChatPage, { metadata } from "@/app/chat/page";
+import ChatPage, { generateMetadata } from "@/app/chat/page";
 import { signSession } from "@/lib/auth";
 import { CHAT_CHARACTERS, chatFilter, filterChat, loadChat } from "@/lib/chat-inbox";
 import { postFromCharacter, setCompanionModelForTests } from "@/lib/companion";
@@ -214,8 +214,9 @@ describe("the merged inbox (loadChat)", () => {
 });
 
 describe("/chat", () => {
-  it("is a personal page: not indexed, not in the sitemap, behind the 18+ gate like Matches", () => {
-    expect(metadata.robots).toEqual({ index: false, follow: false });
+  it("is a personal page: not indexed, not in the sitemap, behind the 18+ gate like Matches", async () => {
+    const meta = await generateMetadata();
+    expect(meta.robots).toEqual({ index: false, follow: false });
     expect(PUBLIC_PATHS as readonly string[]).not.toContain("/chat");
     const browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
     for (const path of ["/chat", "/matches"]) {

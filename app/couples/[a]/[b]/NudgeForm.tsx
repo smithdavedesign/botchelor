@@ -6,12 +6,15 @@ import { useState, type FormEvent } from "react";
 import { requestJson } from "@/app/request";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import type { CrisisResources } from "@/lib/crisis";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * An owner's standing note to their character about this person (lib/between-dates.ts): it colours their texts and
  * goes into their next date together, then it's used.
  */
 export default function NudgeForm({ pair, characterId, name, other, current }: { pair: [string, string]; characterId: string; name: string; other: string; current: string | null }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +28,7 @@ export default function NudgeForm({ pair, characterId, name, other, current }: {
     setError(null);
     const res = await requestJson(path, { character_id: characterId, note }).catch(() => null);
     setBusy(false);
-    if (!res) return setError("Network error. Try again.");
+    if (!res) return setError(t("Network error. Try again."));
     // The note read as wanting to hurt themselves (lib/crisis.ts): the help stays on screen (no refresh to wipe it).
     const help = crisisFrom(res.data);
     setCrisis(help);
@@ -47,25 +50,25 @@ export default function NudgeForm({ pair, characterId, name, other, current }: {
   return (
     <form onSubmit={save} className="nudge-form">
       <label>
-        A note for {shortName(name)} about {shortName(other)}
+        {t("A note for {name} about {other}", { name: shortName(name), other: shortName(other) })}
         <input
           type="text"
           name="note"
           maxLength={140}
           defaultValue={current ?? ""}
-          placeholder="Bring up the boat. Ask about the anthology."
+          placeholder={t("Bring up the boat. Ask about the anthology.")}
           required
         />
       </label>
       <p className="muted small">
-        Private. It shapes their texts and goes into their next date together, then it&apos;s used. {shortName(name)} never says it outright.
+        {fillNodes(t("Private. It shapes their texts and goes into their next date together, then it's used. {shortName} never says it outright."), { shortName: shortName(name) })}
       </p>
       <button type="submit" className="secondary" disabled={busy}>
-        {current ? "Change the note" : "Leave the note"}
+        {current ? t("Change the note") : t("Leave the note")}
       </button>{" "}
       {current && (
         <button type="button" className="link-button" onClick={clear} disabled={busy}>
-          Remove it
+          {t("Remove it")}
         </button>
       )}
       {error && <p className="error">{error}</p>}

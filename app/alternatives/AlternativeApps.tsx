@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { alternativePath, type Alternative } from "@/lib/alternatives";
 import { ALTERNATIVE_APPS_CHECKED, checkedDay, FACT_LABELS, NAMES_NOTE, pageForApp, shownFacts, type AlternativeApp, type AppFact } from "@/lib/alternative-apps";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * A quiet link to the page that says something: ours in the site, another app's in a new tab and never followed. A
  * fact that rests on two pages has "source" and "source 2".
  */
-function Source({ app, href, what, second = false }: { app: AlternativeApp; href: string; what: string; second?: boolean }) {
+function Source({ app, href, what, second = false, t = english }: { app: AlternativeApp; href: string; what: string; second?: boolean; t?: T }) {
   const label = (
     <>
-      {second ? "source 2" : "source"}
+      {second ? t("source 2") : t("source")}
       <span className="sr-only">{`: ${app.name}, ${what}`}</span>
     </>
   );
@@ -30,14 +32,12 @@ function Source({ app, href, what, second = false }: { app: AlternativeApp; href
  * at every width; each app's facts use the press page's list, one column on a phone. Its links are quiet: the page's
  * one loud button stays "Bring your character". `now` decides which dated facts still show (lib/alternative-apps.ts).
  */
-export default function AlternativeApps({ alt, apps, now = new Date() }: { alt: Alternative; apps: readonly AlternativeApp[]; now?: Date }) {
+export default function AlternativeApps({ alt, apps, now = new Date(), t = english }: { alt: Alternative; apps: readonly AlternativeApp[]; now?: Date; t?: T }) {
   return (
     <section className="card alt-apps" aria-labelledby="alt-apps-title">
-      <h2 id="alt-apps-title">{`${apps.length} apps people use instead of ${alt.name}`}</h2>
+      <h2 id="alt-apps-title">{t("{length} apps people use instead of {name}", { length: apps.length, name: alt.name })}</h2>
       <p className="muted small">
-        In alphabetical order. Every fact is from the app&apos;s own site, checked on{" "}
-        <time dateTime={ALTERNATIVE_APPS_CHECKED}>{checkedDay()}</time>, with a link to where it says so. Prices and rules
-        change, so check there before you pay.
+        {fillNodes(t("In alphabetical order. Every fact is from the app's own site, checked on {time}, with a link to where it says so. Prices and rules change, so check there before you pay."), { time: <time dateTime={ALTERNATIVE_APPS_CHECKED}>{checkedDay()}</time> })}
       </p>
       <ul className="alt-apps-list">
         {apps.map((app) => {
@@ -53,21 +53,21 @@ export default function AlternativeApps({ alt, apps, now = new Date() }: { alt: 
                     {app.name}
                   </a>
                 )}
-                {app.self && <span className="muted small"> (this site)</span>}
+                {app.self && <span className="muted small"> {t("(this site)")}</span>}
               </h3>
               <p>
-                {app.about} <Source app={app} href={app.aboutSource ?? app.home} what="what it is" />
+                {app.about} <Source t={t} app={app} href={app.aboutSource ?? app.home} what="what it is" />
               </p>
               {facts.length > 0 && (
                 <dl className="press-facts">
                   {facts.map((f) => (
-                    <FactRow key={`${f.kind}-${f.source}-${f.value}`} app={app} label={FACT_LABELS[f.kind]} fact={f} />
+                    <FactRow t={t} key={`${f.kind}-${f.source}-${f.value}`} app={app} label={FACT_LABELS[f.kind]} fact={f} />
                   ))}
                 </dl>
               )}
               {page && (
                 <p className="muted small">
-                  <Link href={alternativePath(page)}>{`Moving from ${app.name}`}</Link>
+                  <Link href={alternativePath(page)}>{t("Moving from {name}", { name: app.name })}</Link>
                 </p>
               )}
             </li>
@@ -79,17 +79,17 @@ export default function AlternativeApps({ alt, apps, now = new Date() }: { alt: 
   );
 }
 
-function FactRow({ app, label, fact }: { app: AlternativeApp; label: string; fact: AppFact }) {
+function FactRow({ app, label, fact, t }: { app: AlternativeApp; label: string; fact: AppFact; t: T }) {
   const what = label.toLowerCase();
   return (
     <>
       <dt>{label}</dt>
       <dd>
-        {fact.value} <Source app={app} href={fact.source} what={what} />
+        {fact.value} <Source t={t} app={app} href={fact.source} what={what} />
         {fact.also && (
           <>
             <span className="muted small"> · </span>
-            <Source app={app} href={fact.also} what={what} second />
+            <Source t={t} app={app} href={fact.also} what={what} second />
           </>
         )}
       </dd>
