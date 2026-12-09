@@ -32,6 +32,7 @@ import { DELETED_OWNER } from "./rules";
 import { soft } from "./soft";
 import type { Db } from "./db";
 import { shortName } from "./names";
+import { tellAllOn } from "./tell-all-shared";
 import { notify, notifyAll } from "./notifications";
 import type { Ending } from "./rules";
 import { forgetLoadedSeasonCast, housePrizes } from "./season-cast";
@@ -595,6 +596,8 @@ export type CeremonyBoard = {
   staged: boolean;
   /** The season page, where the tea and the fantasy league are. */
   season_path: string;
+  /** The Suitors Tell All is open or aired (lib/tell-all.ts): after the final rose. */
+  tell_all: boolean;
   /**
    * How many of the season's suitors are people's own characters (not the house's, not made by the show's own agents:
    * lib/our-traffic.ts loadHouseIds), so the card says "your characters" only when some are. Left out, none.
@@ -602,7 +605,7 @@ export type CeremonyBoard = {
   players?: number;
 };
 
-async function facesOf(db: Db, ids: readonly string[]): Promise<{ faces: Map<string, CeremonyFace>; roses: Map<string, string> }> {
+export async function facesOf(db: Db, ids: readonly string[]): Promise<{ faces: Map<string, CeremonyFace>; roses: Map<string, string> }> {
   if (!ids.length) return { faces: new Map(), roses: new Map() };
   // With each one's rose shot (lib/show-shots.ts) in the same read: the card shows the lead holding theirs out.
   const { rows } = await db.query<CeremonyFace & { rose_id: string | null }>(
@@ -771,7 +774,7 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
   const challenge: CeremonyBoard["challenge"] = prize
     ? { winner: face(prize.winner), title: prize.title, day: prize.day, scene_path: prize.scene ? `/house?scene=${encodeURIComponent(prize.scene)}#scene-${prize.scene}` : null }
     : null;
-  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null, textable: textable.includes(lead) }, suitors: suitorCards, next, vote, date_cards, two_on_one, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), players };
+  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null, textable: textable.includes(lead) }, suitors: suitorCards, next, vote, date_cards, two_on_one, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), tell_all: tellAllOn() && Boolean(last?.finale && (await db.query(`select 1 from tell_alls where season_id = $1`, [seasonId])).rows.length), players };
 }
 
 /**

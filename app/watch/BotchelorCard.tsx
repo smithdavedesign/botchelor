@@ -249,6 +249,16 @@ export default function BotchelorCard({
           </p>
           {/* The roses one at a time, the last rose between two faces, then the limo (lib/ceremony-night.ts). */}
           <CeremonyReveal last={board.last} staged={board.staged} />
+          <p className="cta-row">
+            <Link className="button-ghost small" href={`${board.season_path}/week/${board.last.week}`} data-track="botchelor-week-episode">
+              {t("Watch the whole week →")}
+            </Link>
+            {board.tell_all && (
+              <Link className="button small" href={`${board.season_path}/tell-all`} data-track="botchelor-tell-all">
+                {t("The Suitors Tell All")}
+              </Link>
+            )}
+          </p>
         </div>
       )}
       {/* The week's house challenge (lib/house-conflict.ts): its winner takes the lead's next date in the rotation,
