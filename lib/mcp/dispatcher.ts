@@ -247,7 +247,7 @@ import { POST as postPrediction } from "@/app/api/predictions/route";
 import { POST as postDealbreakerGuess } from "@/app/api/dealbreaker-guesses/route";
 import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, relationshipsOf, STAGE_LABELS, viewRelationship, type End, type PlanSource, type Relationship } from "../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../between-dates";
-import { chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
+import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
 import { couplePageFor, houseReplyCap, sendText } from "../texting";
 import { answerMatch, dateNotAgreed, DECK_PAGE, DECK_THEMES, deckFor, logImpressions, matchStatus, myMatches, scheduleMatchChat, swipe, type DeckTheme } from "../swipes";
 import { haveDated, swipeGateOn } from "../swipe-gate";
@@ -1951,7 +1951,7 @@ const ITEMS_VS_THREAD =
  * older than the cursor are new, and which cursor stands past them.
  */
 const MORNING_AFTER_OUT =
-  "The morning-after texts in items were held until their date aired, so they're new since your cursor though their id and at are the booking's (where they sit in the thread). next_after stands past them: pass it as after next time.";
+  "The morning-after texts in items were held until their date aired, so they're new since your cursor though their id is the booking's (where they sit in the thread); their at is the airing. next_after stands past them: pass it as after next time.";
 const releasedNote = (items: readonly ChainItem[]): Record<string, string> => (items.some((i) => i.kind === "text" && i.released) ? { morning_after_note: MORNING_AFTER_OUT } : {});
 
 /** #1850: why a read_texts wait's items came back empty, sent on every such reply (an empty_note is never left out). */
@@ -1959,9 +1959,11 @@ const WAIT_ITEMS_EMPTY = "Nothing new since the cursor (after): a wait's items h
 
 /** A thread's newest texts as agents read them, and the last one this character sent (#620). */
 function threadTail(all: ChainText[], self: End): Record<string, unknown> {
-  const mine = all.filter((t) => t.who === self).at(-1);
+  // #2844: in the order they reached the thread, as their times say (a morning after stands at its date's airing).
+  const arrived = byArrival(all);
+  const mine = arrived.filter((t) => t.who === self).at(-1);
   return {
-    thread: all.slice(-THREAD_TAIL).map((t) => ({ id: t.id, ...agentText(t, self) })),
+    thread: arrived.slice(-THREAD_TAIL).map((t) => ({ id: t.id, ...agentText(t, self) })),
     ...(mine ? { your_last_text: { id: mine.id, text: mine.text, at: mine.at } } : {}),
   };
 }
@@ -10337,7 +10339,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       {
         for (const r of relationships) {
           if (!mineIds.has(id) && !mineIds.has(r.with.id)) continue;
-          const texts = (await loadChain(db, id, r.with.id, { userId: who.id, owner: true })).filter(isText).slice(-20);
+          // #2844: the newest 20 in the order they reached the thread, as their times say.
+          const texts = byArrival((await loadChain(db, id, r.with.id, { userId: who.id, owner: true })).filter(isText)).slice(-20);
           const self = id < r.with.id ? "lo" : "hi";
           Object.assign(r, { texts: texts.map((t) => agentText(t, self)) });
         }
@@ -10580,7 +10583,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           view: "thread",
           character_id: id,
           with: withId,
-          items: page.items.map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
+          // #2844: a page lists its items in the order they reached the thread, as their times say (cursor and has_more
+          // still page by id).
+          items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
           ...(page.items.length ? {} : { items_note: after ? ITEMS_NOTHING_NEW : ITEMS_EMPTY }),
           // The cursor that stands past everything in items (the same one back when nothing is new), as a wait gives it.
           ...(after ? { next_after: page.items.length ? cursorOf(page.items[page.items.length - 1]) : cursorFrom(items, after), ...releasedNote(page.items) } : {}),
