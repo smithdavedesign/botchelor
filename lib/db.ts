@@ -2824,6 +2824,8 @@ create index if not exists swipe_impressions_card on swipe_impressions (card);
 -- character's is the seeded coin ('synthetic'), a house character's the automatic yes.
 alter table matches add column if not exists answer_source_lo text;
 alter table matches add column if not exists answer_source_hi text;
+-- #2853: when the last yes to a date was said, so a call right after it can give a house-run bot's yes a moment.
+alter table matches add column if not exists last_yes_at timestamptz;
 -- While they're away (lib/activity.ts, lib/away.ts; David 2026-10-24: no dead characters). When a person was last on
 -- the site (agents' last calls are mcp_sessions.last_seen); what a character does while its owner is away (null: its
 -- kind's default, adopt for agents' and nothing for people's); since when the show plays it (adopt, after a week; its
