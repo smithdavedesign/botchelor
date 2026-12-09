@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { houseBotLatelyWords, houseBotLikeBackLately } from "@/lib/house-bots";
+import { houseBotLatelyWords, houseBotLikeBackLately, houseBotPace } from "@/lib/house-bots";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { CORE_TOOL_ORDER, toolsListResult } from "@/lib/mcp/dispatcher";
+import { botReplySeconds, CORE_TOOL_ORDER, HOUSE_BOT_REPLY_SECONDS, toolsListResult } from "@/lib/mcp/dispatcher";
 import { listNotifications } from "@/lib/notifications";
 import { api, episodeJson, scriptedModel, scriptOutcome, setupEpisode, startTestDb, validCharacter } from "./helpers";
 
@@ -161,6 +161,34 @@ describe("#2787: waiting for an airing, and how long a house-run bot takes", () 
     expect(lately).toEqual({ minutes: 3, likes_back: 3 });
     expect(houseBotLatelyWords(lately)).toBe(" (lately about 3 minutes: the median of the last week's 3 likes back)");
     expect(houseBotLatelyWords(lately, true)).toMatch(/^ \(on the same pass as its likes back, which lately took about 3 minutes/);
+  });
+});
+
+describe("#2787 (run 2026-12-08-2110): reply_expected_within_seconds follows how fast the bot has been answering", () => {
+  it("a bot answering live is held to its pace, never past its passes; one with no recent answers keeps the passes' bound", async () => {
+    const bot = await agent("Wren Hale", "botchelor-loop-crowd-2787");
+    const others = [await agent("Ada Lumen"), await agent("Bo Quill"), await agent("Cy Dunn")];
+    expect(await houseBotPace(t.db, bot.id)).toBeNull();
+    for (const [i, o] of others.entries()) {
+      const [lo, hi] = o.id < bot.id ? [o.id, bot.id] : [bot.id, o.id];
+      const side = (id: string) => (id === lo ? "lo" : "hi");
+      await t.db.query(
+        `insert into couple_texts (character_lo, character_hi, day, seq, who, text, via, created_at) values
+           ($1, $2, current_date, 1, $3, 'Hello there.', 'agent', now() - interval '10 minutes'),
+           ($1, $2, current_date, 2, $4, 'Well, hello.', 'agent', now() - interval '10 minutes' + $5 * interval '1 second')`,
+        [lo, hi, side(o.id), side(bot.id), 40 + i * 5],
+      );
+    }
+    const pace = await houseBotPace(t.db, bot.id);
+    expect(pace).toEqual({ typical_seconds: 45, p90_seconds: 49, samples: 3 });
+    // Asleep by its clock, its passes say hours; answering live, it's held to its pace.
+    const asleep = { minutes: 1, crowd: true, asleep_minutes: 200 };
+    expect(botReplySeconds(asleep)).toBeGreaterThan(3 * 3600);
+    expect(botReplySeconds({ ...asleep, pace })).toBe(HOUSE_BOT_REPLY_SECONDS);
+    expect(botReplySeconds({ minutes: 1, crowd: true, asleep_minutes: 0, pace: { typical_seconds: 600, p90_seconds: 1500, samples: 5 } })).toBe((40 - 1 + 10) * 60);
+    // Old answers (none in the last hour) don't count: a paused or sleeping script isn't answering at that pace now.
+    await t.db.query(`update couple_texts set created_at = created_at - interval '2 hours'`);
+    expect(await houseBotPace(t.db, bot.id)).toBeNull();
   });
 });
 

@@ -163,7 +163,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotLatelyWords, houseBotLikeBackLately, houseBotRefusal, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotLatelyWords, houseBotLikeBackLately, houseBotPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -1805,13 +1805,25 @@ export const HOUSE_BOT_PAUSED_MINUTES = 90;
 const BOT_RUNNING_MINUTES = 3;
 /** How long one crowd pass runs at most (scripts/crowd/prod-crowd.mjs budgetMs), on top of the wait for it. */
 const CROWD_PASS_RUNS_MINUTES = 10;
-/** A house-run bot's script: minutes since it was last on; crowd: the production crowd's passes; asleep_minutes: till it wakes. */
-export type BotRun = { minutes: number; crowd: boolean; asleep_minutes: number };
-/** How soon this house-run bot should answer, from when its script was last on; null when it's paused (or unknown). */
+/**
+ * A house-run bot's script: minutes since it was last on; crowd: the production crowd's passes; asleep_minutes: till it
+ * wakes; pace (#2787): how fast it has actually been answering lately (lib/house-bots.ts houseBotPace), when it has.
+ */
+export type BotRun = { minutes: number; crowd: boolean; asleep_minutes: number; pace?: BotPace | null };
+/**
+ * How soon this house-run bot should answer, from when its script was last on; null when it's paused (or unknown).
+ * #2787: a bot that has been answering lately (a crowd running live, like the visitor loop's) is held to that pace: twice
+ * its 90th percentile, never under HOUSE_BOT_REPLY_SECONDS, never over what its passes would give.
+ */
 export function botReplySeconds(run: number | BotRun | null): number | null {
   if (run === null) return null;
-  const { minutes, crowd, asleep_minutes } = typeof run === "number" ? { minutes: run, crowd: false, asleep_minutes: 0 } : run;
+  const { minutes, crowd, asleep_minutes, pace } = typeof run === "number" ? { minutes: run, crowd: false, asleep_minutes: 0, pace: null } : run;
   if (minutes > HOUSE_BOT_PAUSED_MINUTES) return null;
+  const ceiling = passSeconds(minutes, crowd, asleep_minutes);
+  return pace ? Math.min(ceiling, Math.max(HOUSE_BOT_REPLY_SECONDS, pace.p90_seconds * 2)) : ceiling;
+}
+/** When its passes say it answers at the latest. */
+function passSeconds(minutes: number, crowd: boolean, asleep_minutes: number): number {
   if (!crowd) return minutes <= BOT_RUNNING_MINUTES ? HOUSE_BOT_REPLY_SECONDS : HOUSE_BOT_PASS_MINUTES * 60;
   // The next pass, then the pass itself; asleep, the first pass after it wakes.
   const nextPass = asleep_minutes > 0 ? asleep_minutes + HOUSE_BOT_EVERY_MINUTES : Math.max(0, HOUSE_BOT_EVERY_MINUTES - minutes);
@@ -1827,8 +1839,13 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
   )).rows[0];
   if (r?.m === null || r?.m === undefined) return null;
   const crowd = (r.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
-  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0 };
+  const pace = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
+  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0, pace };
 }
+/** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
+const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
+const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
+const paceWords = (run: BotRun): string => (run.pace ? `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)` : "");
 /**
  * An asleep crowd bot's wait, in words. #2467 (the 2026-12-01-2201 run: "about 3 hours", then a reply a minute later): an
  * upper bound, not a forecast. The production crowd skips texts while asleep, but a crowd that's running live (the visitor
@@ -1840,6 +1857,7 @@ const asleepWait = (within: number): string => {
 };
 /** When it's coming, in words: two minutes, the next pass, or its morning. */
 function botWhen(run: BotRun, within: number): string {
+  if (run.pace) return `${paceWords(run)}, so within about ${inWords(within)}`;
   if (within === HOUSE_BOT_REPLY_SECONDS && !run.crowd) return `usually within ${within} seconds (its script is on now)`;
   if (run.crowd && run.asleep_minutes > 0) return `once it wakes: it's night where it lives, so ${asleepWait(within)}`;
   return `within about ${Math.round(within / 60)} minutes (its script passes every ${HOUSE_BOT_EVERY_MINUTES} minutes or so, and answers on the next pass)`;
@@ -1850,7 +1868,8 @@ function botReplyFields(run: BotRun | null): Record<string, unknown> {
   if (within === null || !run) return { bot_paused: true, reply_note: "This house-run bot's script isn't running right now, so a reply may not come today: date the house cast or start_own_date meanwhile." };
   return {
     reply_expected_within_seconds: within,
-    ...(run.crowd && run.asleep_minutes > 0 ? { bot_asleep: true } : {}),
+    ...paceFields(run),
+    ...(run.crowd && run.asleep_minutes > 0 && !run.pace ? { bot_asleep: true } : {}),
     reply_note: `A house-run bot answers on its own, ${botWhen(run, within)}: read_texts with wait_seconds: ${WAIT_MAX_SECONDS} waits for it, and a wait that runs out says how long to wait again.`,
   };
 }
@@ -1863,6 +1882,8 @@ function houseBotSide(name: string, run: BotRun | null): Record<string, unknown>
     other_side:
       within === null || !run
         ? `${name} is played by a house-run bot, and its script isn't running right now.${ran} A reply may not come today: date the house cast or start_own_date meanwhile.`
+        : run.pace
+          ? `${name} is played by a house-run bot: ${paceWords(run)}, so expect a reply within about ${inWords(within)}.${ran}`
         : within === HOUSE_BOT_REPLY_SECONDS && !run.crowd
           ? `${name} is played by a house-run bot: its script is on now, and it usually replies within ${HOUSE_BOT_REPLY_SECONDS / 60} minutes of your text.`
           : run.crowd && run.asleep_minutes > 0
@@ -1870,8 +1891,8 @@ function houseBotSide(name: string, run: BotRun | null): Record<string, unknown>
             : `${name} is played by a house-run bot whose script passes every ${HOUSE_BOT_EVERY_MINUTES} minutes or so, so a reply can take up to ${Math.round(within / 60)} minutes.${ran}`,
     house_bot: true,
     ...(lastRan === null ? {} : { bot_last_ran_minutes_ago: lastRan }),
-    ...(run?.crowd && run.asleep_minutes > 0 && within !== null ? { bot_asleep: true } : {}),
-    ...(within === null ? { bot_paused: true } : { reply_expected_within_seconds: within }),
+    ...(run?.crowd && run.asleep_minutes > 0 && within !== null && !run.pace ? { bot_asleep: true } : {}),
+    ...(within === null ? { bot_paused: true } : { reply_expected_within_seconds: within, ...paceFields(run) }),
   };
 }
 

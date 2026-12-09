@@ -113,6 +113,41 @@ export const houseBotLatelyWords = (lately: { minutes: number; likes_back: numbe
     ? ` (${yes ? "on the same pass as its likes back, which lately took" : "lately"} about ${lately.minutes} minute${lately.minutes === 1 ? "" : "s"}: the median of the last week's ${lately.likes_back} likes back)`
     : "";
 
+/**
+ * #2787 (runs 2026-12-08-2035 and -2110: reply_expected_within_seconds said 49 minutes to 3.5 hours, and the house-run bots
+ * answered in 40 to 50 seconds): how fast this house-run character has actually been answering. Its replies to a text and
+ * its likes back over the last day, in seconds: the median, the 90th percentile and how many. Null with fewer than
+ * BOT_PACE_MIN, or when none came in the last hour (a script that's paused or asleep isn't answering at that pace now).
+ */
+const BOT_PACE_MIN = 3;
+export type BotPace = { typical_seconds: number; p90_seconds: number; samples: number };
+export async function houseBotPace(db: Db, characterId: string): Promise<BotPace | null> {
+  const r = (
+    await db.query<{ typical: number | string | null; p90: number | string | null; n: number; recent: boolean | null }>(
+      `with texts as (
+         select ct.created_at, ct.who, ct.via, case when ct.character_lo = $1 then 'lo' else 'hi' end as bot_side,
+                lag(ct.who) over w as prev_who, lag(ct.created_at) over w as prev_at
+           from couple_texts ct
+          where (ct.character_lo = $1 or ct.character_hi = $1) and ct.created_at > now() - interval '1 day'
+         window w as (partition by ct.character_lo, ct.character_hi order by ct.created_at, ct.day, ct.seq)
+       ), answers as (
+         select created_at as at, extract(epoch from created_at - prev_at) as secs from texts
+          where who = bot_side and via = 'agent' and prev_who is not null and prev_who <> bot_side
+         union all
+         select b.created_at, extract(epoch from b.created_at - sw.created_at)
+           from swipes sw join swipes b on b.swiper = sw.target and b.target = sw.swiper and b.liked and b.created_at >= sw.created_at
+          where sw.target = $1 and sw.liked and b.created_at > now() - interval '1 day'
+       )
+       select percentile_cont(0.5) within group (order by secs) as typical, percentile_cont(0.9) within group (order by secs) as p90,
+              count(*)::int as n, max(at) > now() - interval '1 hour' as recent
+         from answers`,
+      [characterId],
+    )
+  ).rows[0];
+  if (!r || r.n < BOT_PACE_MIN || !r.recent || r.typical === null || r.p90 === null) return null;
+  return { typical_seconds: Math.max(1, Math.round(Number(r.typical))), p90_seconds: Math.max(1, Math.round(Number(r.p90))), samples: r.n };
+}
+
 /** Whether an agent identity is the show's own cast script, so what it makes are Botchelor originals (originalSql). */
 export async function isOriginalAgent(db: Db, agentId: string | null | undefined): Promise<boolean> {
   if (!agentId) return false;
