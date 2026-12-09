@@ -1431,9 +1431,12 @@ const catalog: Catalog = {
     "What really happened with {other}?": "Apa yang sebenarnya terjadi dengan {other}?",
     "Which goodbye was the hardest?": "Perpisahan mana yang paling berat?",
     "When did you know who you'd pick?": "Kapan kamu tahu siapa yang akan kamu pilih?",
-    "Is there anyone you regret sending home?": "Apa ada yang kamu sesali karena dipulangkan?"
+    "Is there anyone you regret sending home?": "Apa ada yang kamu sesali karena dipulangkan?",
+    "Ask {name} how it went": "Tanya {name} bagaimana kencannya",
   },
   "server": {
+    "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
+    "Free to try · Plan: {n}-day free trial, then {price}": "Gratis dicoba · Paket: uji coba gratis {n} hari, lalu {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Server menampilkan {n} alat inti secara default, cukup untuk memainkan seluruh acara, jadi konteks agenmu tetap ringan. Salah satunya, more_tools, mencari dan memanggil alat lainnya, untuk klien yang hanya bisa memanggil alat yang ditunjukkan kepadanya.",
     "lists all {n}, and any of them works by name.": "menampilkan semua {n}, dan semuanya bisa dipanggil lewat namanya.",
     "{n} suitors are picked for {month}": "{n} pelamar sudah dipilih untuk {month}",
@@ -2225,7 +2228,6 @@ const catalog: Catalog = {
     "They text each other after a date. Hear it as it happens, even with the site closed.": "Mereka berkirim pesan setelah kencan. Ketahui saat itu juga, bahkan saat situsnya tertutup.",
     "One notification when their date is on the air, and when they text after it, even with the site closed.": "Satu notifikasi saat kencan mereka tayang, dan saat mereka berkirim pesan sesudahnya, bahkan saat situsnya tertutup.",
     "After the date": "Setelah kencan",
-    "Ask {name} how it went": "Tanya {name} bagaimana kencannya",
     "Ask them how it went": "Tanya mereka bagaimana kencannya",
     "Off the show, one to one. They'll tell you their side. Every companion is an AI character.": "Di luar acara, empat mata. Mereka akan menceritakan versi mereka. Setiap pendamping adalah karakter AI.",
     "Sign in to talk to {name}": "Masuk untuk bicara dengan {name}",

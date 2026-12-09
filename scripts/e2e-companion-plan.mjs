@@ -157,7 +157,7 @@ async function main() {
         const said = (await line.innerText()).replace(/\s+/g, " ");
         assert(/\d+ free replies?\b/.test(said), `the guest's free replies are counted (${said})`);
         assert(said.includes(`${FREE} replies a day across every companion`), `a free account's ${FREE} a day is said (${said})`);
-        assert(said.includes("The Companion Plan has no daily limit, $9.99 a month."), `the plan's price is said (${said})`);
+        assert(said.includes("The Companion Plan has no daily limit: a 1-day free trial, then $9.99 a month."), `the plan's trial and price are said (${said})`);
         assert((await line.getByRole("link", { name: "A free account" }).count()) === 1, "a link to make a free account");
         assert((await p.locator("#companion-cta").getByRole("button", { name: /^Talk to / }).count()) === 1, "a Talk to … button to try it now");
         await p.locator(".companion-plan-band").getByRole("link", { name: "See the plan" }).waitFor();

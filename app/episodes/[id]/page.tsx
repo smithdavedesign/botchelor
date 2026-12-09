@@ -85,6 +85,7 @@ import { shortName } from "@/lib/names";
 import { soft } from "@/lib/soft";
 import { companionAllowance } from "@/lib/companion-plan";
 import { COMPANION_TRIAL_DAYS } from "@/lib/companion-shared";
+import { planLink } from "@/lib/paid-plans";
 import { DATE_PHOTO_STYLES, datePhotoState, episodeDatePhotos, type ShownDatePhoto } from "@/lib/studio/date-photos";
 import RecapToggle from "./RecapToggle";
 import ShowSpoilerFold from "./ShowSpoilerFold";
@@ -553,13 +554,16 @@ export default async function EpisodePage({
   const guest = companionGuestFromCookies(auth, cookieStore);
   const talk = talkable.map((c) => ({ ...c, signIn: !auth?.authenticated && !guest }));
   // The end of the episode path (2026-12-08 site frame): your call, then text them about it, then the plan. Offered under
-  // the texts to a signed-in viewer who can buy it and hasn't (one read, only when there's someone to text).
+  // the texts to a viewer who can buy it and hasn't (one read, only when there's someone to text).
+  // Signed out, it's offered too whenever the plan is on sale (2026-12-09 site audit, item 3: most viewers have no account).
   const planOffer =
-    talk.length > 0 && auth?.authenticated
-      ? await companionAllowance(db, auth.userId)
-          .then((a) => !a.unlimited && !a.admin && a.on_sale)
-          .catch(soft("episode plan offer", false))
-      : false;
+    talk.length === 0
+      ? false
+      : auth?.authenticated
+        ? await companionAllowance(db, auth.userId)
+            .then((a) => !a.unlimited && !a.admin && a.on_sale)
+            .catch(soft("episode plan offer", false))
+        : planLink("companion") !== null;
   const mixer = sibling ? null : mixerTable;
   // Step into the date (lib/step-in.ts): a person played one side live, the show's model the cast member's.
   const steppedIn = performer?.step_in === true;

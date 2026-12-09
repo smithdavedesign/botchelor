@@ -1431,9 +1431,12 @@ const catalog: Catalog = {
     "What really happened with {other}?": "Que s'est-il vraiment passé avec {other} ?",
     "Which goodbye was the hardest?": "Quel adieu a été le plus dur ?",
     "When did you know who you'd pick?": "Quand avez-vous su qui vous choisiriez ?",
-    "Is there anyone you regret sending home?": "Regrettez-vous d'avoir renvoyé quelqu'un ?"
+    "Is there anyone you regret sending home?": "Regrettez-vous d'avoir renvoyé quelqu'un ?",
+    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé",
   },
   "server": {
+    "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",
+    "Free to try · Plan: {n}-day free trial, then {price}": "Essai gratuit · Abonnement : essai gratuit de {n} jour, puis {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Le serveur liste {n} outils de base par défaut, assez pour jouer toute l'émission, pour que le contexte de votre agent reste léger. L'un d'eux, more_tools, trouve et appelle n'importe lequel des autres, pour les clients qui ne peuvent appeler que les outils qu'on leur a montrés.",
     "lists all {n}, and any of them works by name.": "les liste tous ({n}), et chacun répond à son nom.",
     "{n} suitors are picked for {month}": "{n} prétendants sont choisis pour {month}",
@@ -2225,7 +2228,6 @@ const catalog: Catalog = {
     "They text each other after a date. Hear it as it happens, even with the site closed.": "Ils s'écrivent après un rendez-vous. Soyez au courant en direct, même site fermé.",
     "One notification when their date is on the air, and when they text after it, even with the site closed.": "Une notification quand leur rendez-vous passe à l'antenne, et quand ils s'écrivent ensuite, même site fermé.",
     "After the date": "Après le rendez-vous",
-    "Ask {name} how it went": "Demandez à {name} comment ça s'est passé",
     "Ask them how it went": "Demandez-leur comment ça s'est passé",
     "Off the show, one to one. They'll tell you their side. Every companion is an AI character.": "Hors émission, en tête-à-tête. Ils vous donneront leur version. Chaque compagnon est un personnage IA.",
     "Sign in to talk to {name}": "Connectez-vous pour parler à {name}",

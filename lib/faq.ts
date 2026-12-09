@@ -125,7 +125,7 @@ export function faqs(env: Env = process.env): Faq[] {
           a: [
             `One-on-one conversations with characters from the show. Everyone gets ${companionFreePerDay(env)} free replies a day across every companion.`,
             plan
-              ? ` The ${PLANS.companion.name} (${planPrice("companion", env)}) takes the daily limit away (fair use: ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} a month), and you can cancel any time. `
+              ? ` The ${PLANS.companion.name} (${PLANS.companion.trialDays > 0 ? `a ${PLANS.companion.trialDays}-day free trial, then ` : ""}${planPrice("companion", env)}) takes the daily limit away (fair use: ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} a month), and you can cancel any time. `
               : " ",
             { text: "Meet them", href: "/companion" },
             ".",
