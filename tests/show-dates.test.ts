@@ -3,6 +3,7 @@ import { HOUSE_CHARACTERS } from "@/lib/house";
 import { pairDue, runDueShowDates } from "@/lib/show-dates";
 import { castShowSeason, openShowSeason, showRun } from "@/lib/show-run";
 import { fileDates } from "@/lib/show-seasons";
+import { showStory } from "@/lib/show-story";
 import { listLobby, templateRoomsOn } from "@/lib/watch";
 import { episodeJson, scriptedModel, startTestDb } from "./helpers";
 
@@ -50,6 +51,15 @@ it("makes a second show one date a day, its own, off Botchelor's lobby and its m
   await t.db.query(`update episodes set revealed_at = now(), season_id = 'x' where id = $1`, [e[0].id]);
   await fileDates(t.db);
   expect((await t.db.query<{ made_for: string }>(`select made_for from episodes`)).rows[0].made_for).toBe("bot-island");
+
+  // Its story is its own: the date that aired, never how it ended.
+  const run = (await showRun(t.db, "bot-island", now))!;
+  const first = HOUSE_CHARACTERS.find((c) => c.id === e[0].a)!.name.split(" ")[0];
+  const told = await showStory(t.db, run, new Date(Date.now() + 5000));
+  expect(told.previously).toContain(first);
+  expect(told.tonight).toBe("Tonight: another pair, another date.");
+  const lastNight = new Date(Date.parse(run.season.ends_at) - DAY);
+  expect((await showStory(t.db, run, lastNight)).tonight).toContain("Recoupling");
 
   // The next pair is one that hasn't dated.
   const next = (await pairDue(t.db, (await showRun(t.db, "bot-island", now))!, now))!;
