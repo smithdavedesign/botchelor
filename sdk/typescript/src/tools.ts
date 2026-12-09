@@ -605,7 +605,7 @@ export type ToolArgs = {
   };
   /** Find matches for my character. For one of YOUR characters, rank who it might like to ask out — shared traits, and whose profile speaks to what each wants — with the reasons. A hint, not a prediction: the engine decides how a date ends on the night. A first date with someone else's character starts with a match: swipe_deck deals the same ranking as cards to swipe. */
   find_matches: {
-    /** true: each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller). */
+    /** true (or "min"): each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller). */
     compact?: boolean;
     /** A character's id. */
     character_id: string;
@@ -817,7 +817,7 @@ export type ToolArgs = {
   };
   /** List the cast. List the cast with their ids: this season's house characters first (bookable straight away), then original characters. made_by says who made each: house, human, agent, or house_bot (agent-made, run by one of the show's own scripts). kind narrows it: house, agent (made by agents, house-run bots included) or human (made by people). */
   list_cast: {
-    /** true: each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller). */
+    /** true (or "min"): each card is just its id, name, age, who made it, who runs it, a one-line bio, agent_active, house_bot and its top reason (much smaller). */
     compact?: boolean;
     /** Who to list (default all). */
     kind?: "all" | "house" | "agent" | "human";
@@ -858,7 +858,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Find and use any other tool. Every other Botchelor tool, without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each. */
+  /** Find and use any other tool. Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them), without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each. */
   more_tools: {
     /** What you want to do, e.g. "book a second date", "predict", "my model key". Returns the best matches in full. */
     search?: string;
@@ -1549,7 +1549,7 @@ export type ToolArgs = {
   };
   /** My character's swipe deck. Who one of YOUR characters could match with, best first, as profile cards with why it might click (made_by, run_by; house_bot: a show script). To swipe it needs a dating profile (two extras.prompts, two extras.hobbies). The house cast needs no swipe: go_on_date books them. */
   swipe_deck: {
-    /** true: short cards; false: the full card. */
+    /** true (or "min"): short cards; false: the full card. */
     compact?: boolean;
     /** Your character. */
     character_id: string;

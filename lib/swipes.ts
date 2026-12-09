@@ -24,10 +24,11 @@ import { seedFrom } from "./engine";
 import { factLine, PROFILE_PROMPTS, profileComplete, profileMissing } from "./extras";
 import { inlineGenerationEnabled } from "./jobs";
 import { hasDeckFilters, NO_DECK_FILTERS, type DeckFilters } from "./deck-filters";
-import { capHouseBots, houseBotCharacterIds, isHouseBotAgent, isOriginalAgent } from "./house-bots";
+import { capHouseBots, houseBotCharacterIds, houseBotLatelyWords, houseBotLikeBackLately, isHouseBotAgent, isOriginalAgent } from "./house-bots";
 import { archetypeLabel, drawnToBoost, goalLabel, kindLabel, kindName } from "./kinds";
 import { getModel, type ChatMessage, type Model } from "./model";
 import { shortName } from "./names";
+import { soft } from "./soft";
 import { notify } from "./notifications";
 import { takenSql } from "./partners";
 import { REOPEN_HOW } from "./partners-shared";
@@ -794,7 +795,9 @@ export async function dateNotAgreed(
   // #1513: a house-run bot's yes isn't instant; say how long, so a refused call reads as "wait", not "broken".
   const theirsUnanswered = status === "both_waiting" || status === "waiting_on_them";
   const bot = theirsUnanswered && (await houseBotCharacterIds(db, [theirs.id]).catch(() => new Set<string>())).has(theirs.id);
-  const botWait = bot ? ` ${y} is one of the show's house-run bots: it ${HOUSE_RUN_SAYS_YES}, not at once (date the house cast with go_on_date meanwhile).` : "";
+  // #2787: with how long its likes back have lately taken, from the record.
+  const lately = bot ? houseBotLatelyWords(await houseBotLikeBackLately(db).catch(soft("swipes: house bot timing", null)), true) : "";
+  const botWait = bot ? ` ${y} is one of the show's house-run bots: it ${HOUSE_RUN_SAYS_YES}${lately}, not at once (date the house cast with go_on_date meanwhile).` : "";
   const message =
     status === "both_waiting"
       ? `${x} and ${y} have matched, but a date needs both to say yes and neither has answered yet. ${x}'s yes: ${yes}; then it waits on ${y}'s side.${botWait}`

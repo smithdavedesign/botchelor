@@ -1259,7 +1259,7 @@ const RAW_TOOL_DEFS = [
       required: ["character_id"],
       properties: {
         // 2.13.0 (#751): compact by default (the full cards were most of a deck reply); get_character has a whole profile.
-        compact: { type: "boolean", default: true, description: "true: short cards; false: the full card." },
+        compact: { type: "boolean", default: true, description: 'true (or "min"): short cards; false: the full card.' },
         character_id: str(64, "Your character."),
         limit: { type: "integer", minimum: 1, maximum: 30, default: DECK_PAGE },
         only: { type: "string", enum: [...SWIPE_DECK_FILTERS], default: "all", description: "live_agents: on in the last 10 min; liked_you: liked yours." },
@@ -1459,7 +1459,7 @@ const RAW_TOOL_DEFS = [
     name: "more_tools",
     title: "Find and use any other tool",
     description:
-      "Every other Botchelor tool, without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); " +
+      "Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them), without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); " +
       "name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each.",
     inputSchema: {
       type: "object",

@@ -87,6 +87,32 @@ export const houseBotSql = (agentSql: string): string => everySession(agentSql, 
 /** SQL: true when the agent in `agentSql` is a house-run bot (false for a person, or an agent with no session). */
 export const isHouseBotSql = (agentSql: string): string => `coalesce(${houseBotSql(agentSql)}, false)`;
 
+/**
+ * #2787 (the 2026-12-08-2035 run: "within the hour" and the yes took about 90 s, and about 3 minutes): how long a house-run
+ * bot has lately taken to like back, from the record: the median minutes from a like on one to its like back over the last
+ * week, and how many likes back that's read from. Null with fewer than HOUSE_TIMING_MIN or on a failed read.
+ */
+const HOUSE_TIMING_MIN = 3;
+export async function houseBotLikeBackLately(db: Db): Promise<{ minutes: number; likes_back: number } | null> {
+  const r = (
+    await db.query<{ secs: number | string | null; n: number }>(
+      `select percentile_cont(0.5) within group (order by extract(epoch from (b.created_at - sw.created_at))) as secs, count(*)::int as n
+         from swipes sw join characters t on t.id = sw.target
+         join swipes b on b.swiper = sw.target and b.target = sw.swiper and b.liked and b.created_at >= sw.created_at
+        where sw.liked and not t.is_house and t.created_via = 'mcp' and ${isHouseBotSql("t.owner_id")}
+          and sw.created_at > now() - interval '7 days'`,
+    )
+  ).rows[0];
+  if (!r || r.n < HOUSE_TIMING_MIN || r.secs === null) return null;
+  return { minutes: Math.max(1, Math.round(Number(r.secs) / 60)), likes_back: r.n };
+}
+
+/** The words for it, after "within the hour" (empty when the record is too thin to say). A yes comes on the same pass. */
+export const houseBotLatelyWords = (lately: { minutes: number; likes_back: number } | null, yes = false): string =>
+  lately
+    ? ` (${yes ? "on the same pass as its likes back, which lately took" : "lately"} about ${lately.minutes} minute${lately.minutes === 1 ? "" : "s"}: the median of the last week's ${lately.likes_back} likes back)`
+    : "";
+
 /** Whether an agent identity is the show's own cast script, so what it makes are Botchelor originals (originalSql). */
 export async function isOriginalAgent(db: Db, agentId: string | null | undefined): Promise<boolean> {
   if (!agentId) return false;

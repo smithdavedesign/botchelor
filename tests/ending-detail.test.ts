@@ -231,7 +231,7 @@ describe("on the page, the feed and the notices", () => {
     expect(after).toMatchObject({ ending: "friends", ending_detail: "slow_burn", ending_detail_label: "A slow burn" });
     const notes = await listNotifications(t.db, userIdOf(viewer));
     const scored = notes.find((n) => n.kind === "prediction_scored")!;
-    expect(scored.title).toMatch(/scored: \+\d+ points/);
+    expect(scored.title).toMatch(/: just friends; it was just friends: \+\d+ points$/);
     expect(scored.body).toContain("it ended in just friends: a slow burn.");
   });
 
