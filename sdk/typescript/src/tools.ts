@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.70.0.
+// Server version 2.70.1.
 
-export const SERVER_VERSION = "2.70.0";
+export const SERVER_VERSION = "2.70.1";
 
 export const TOOL_NAMES = [
   "add_person",
