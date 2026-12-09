@@ -102,7 +102,8 @@ export const WAIT = (what: string): JsonSchema => ({
   maximum: WAIT_MAX_SECONDS,
   default: 0,
   // 2.8.0 (#649): every wait also wakes when something needs you now (returned_because: your_move, heads_up first).
-  description: `${what} (0: answer now; your move wakes it).`,
+  // #2787 (the 2026-12-08-2139 run: "a way to wait longer than 30s without polling"): the cap, said where the argument is.
+  description: `${what} (0: answer now; at most ${WAIT_MAX_SECONDS} a call, so call again to wait longer; your move wakes it).`,
 });
 
 /** What a PARTNER_STYLE choice means, used by create_character's reply (lib/mcp.ts partnerStyleEcho). */

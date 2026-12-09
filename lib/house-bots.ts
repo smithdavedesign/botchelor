@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import { soft } from "./soft";
 import type { T } from "./i18n/translate";
 
 /**
@@ -180,6 +181,19 @@ export async function houseCrowdPace(db: Db): Promise<BotPace | null> {
   ).rows[0];
   if (!r || r.n < BOT_PACE_MIN || r.typical === null || r.p90 === null) return null;
   return { typical_seconds: Math.max(1, Math.round(Number(r.typical))), p90_seconds: Math.max(1, Math.round(Number(r.p90))), samples: r.n, crowd: true };
+}
+
+/**
+ * #2787 (the 2026-12-08-2139 run: "said it replies within the hour but replied in 30s"): how soon this house-run character
+ * answers, after "it ": its own pace when its script is answering live (houseBotPace), else the usual promise (`usual`,
+ * lib/activity.ts HOUSE_RUN_LIKES_BACK or HOUSE_RUN_SAYS_YES) with the record's median like back.
+ */
+export async function houseBotSoon(db: Db, characterId: string, usual: string, verb: string, yes = false): Promise<string> {
+  // #2787 (run 16): a bot with no record of its own yet, awake, goes at the crowd's pace (houseCrowdPace).
+  const own = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
+  const pace = own ?? (crowdMinutesToWake(characterId) === 0 ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
+  if (pace) return `${verb} while ${pace.crowd ? "the house-run bots answer" : "its script answers"} live: lately in about ${pace.typical_seconds < 120 ? `${pace.typical_seconds} seconds` : `${Math.round(pace.typical_seconds / 60)} minutes`}`;
+  return `${usual}${houseBotLatelyWords(await houseBotLikeBackLately(db).catch(soft("house bot like back lately", null)), yes)}`;
 }
 
 /** Whether an agent identity is the show's own cast script, so what it makes are Botchelor originals (originalSql). */

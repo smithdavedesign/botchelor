@@ -1606,9 +1606,12 @@ export async function ownDateLines(agent, items, myName, { max = 3, log = () => 
  * answers that followed, and how it closed. `mine` is this character's own last lines (#2640's repeat guard). null when
  * they haven't dated or it can't be read.
  */
-export async function lastDateFacts(agent, items, myName, partnerName, { mine = 3, max = 6, log = () => {} } = {}) {
+export async function lastDateFacts(agent, items, myName, partnerName, { mine = 3, max = 8, log = () => {} } = {}) {
   const date = [...(items ?? [])].reverse().find((i) => i?.kind === "date" && i.episode_id);
   if (!date) return null;
+  // #2824: what they've texted since that date, so the lines of it they're asking about come along (dateLinesAbout).
+  const since = (items ?? []).slice((items ?? []).lastIndexOf(date) + 1);
+  const about = since.filter((i) => i?.from === "them" && typeof i.text === "string").slice(-3).map((i) => i.text).join(" ");
   let lines;
   try {
     const r = await agent.tool("get_episode", { episode_id: date.episode_id, transcript_only: true });
@@ -1621,7 +1624,7 @@ export async function lastDateFacts(agent, items, myName, partnerName, { mine = 
     number: typeof date.number === "number" ? date.number : null,
     where: typeof date.venue === "string" && date.venue ? date.venue : null,
     ending: typeof date.ending === "string" && date.ending ? date.ending : null,
-    said: keyDateLines(lines, myName, partnerName, { max }),
+    said: keyDateLines(lines, myName, partnerName, { max, about }),
     mine: linesBy(lines, myName).slice(-mine),
   };
 }
@@ -1632,12 +1635,33 @@ const clip = (text, n = 180) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
+/** Words too common to say what a line is about (#2824's match of a text to the date's lines). */
+const COMMON_WORDS = new Set(
+  ("the and you are was for but not too who how why can did had has her his our out all any one get got its yes now see say way off own let may yet " +
+    "that this with have what your about there were they them then just like would could should been from when which really still into than " +
+    "know think thinking thing things much very some more most will want also only even here well back over said says tell told").split(" "),
+);
+/** A line's words that say what it's about: three letters or more, not COMMON_WORDS, a plural's s dropped. */
+const topicWords = (text) =>
+  new Set(
+    (String(text).toLowerCase().match(/\p{L}{3,}/gu) ?? [])
+      .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
+      .filter((w) => !COMMON_WORDS.has(w)),
+  );
 /**
- * #2681: the lines of a "Name: line" transcript worth knowing in a text after it: each question asked there with the
- * answer that came next from the other side (the latest first, up to two), then the last two lines (how it closed), in
- * the date's order and at most `max`. Each is { mine, text }: said by `myName` or by the other side.
+ * #2824 (the 2026-12-09-0347 run: Odile said on the date that the Q fails first, then texted that it's the O): a line
+ * with a detail a later text has to keep the same: a number, a letter on its own ("the Q", "'O'"), or a name mid-sentence.
  */
-export function keyDateLines(lines, myName, partnerName = "", { max = 6 } = {}) {
+const SPECIFIC = /\d|\b(?![IA]\b)[A-Z]\b|['"‘“][A-Za-z]['"’”]|[a-z,;] [A-Z][a-z]{2,}/;
+
+/**
+ * #2681: the lines of a "Name: line" transcript worth knowing in a text after it: how it closed (the last two lines);
+ * #2824: the lines about what they're texting about now (`about`, up to two, the most words shared); each question asked
+ * there with the answer that came next from the other side (the latest first, up to two); and #2824 again, this
+ * character's own lines with a detail in them (SPECIFIC, the latest two). In that order of need, at most `max`, then in
+ * the date's order. Each is { mine, text }: said by `myName` or by the other side.
+ */
+export function keyDateLines(lines, myName, partnerName = "", { max = 8, about = "" } = {}) {
   const me = `${firstName(myName)}: `;
   const them = partnerName ? `${firstName(partnerName)}: ` : null;
   const parsed = [];
@@ -1649,26 +1673,33 @@ export function keyDateLines(lines, myName, partnerName = "", { max = 6 } = {}) 
     const text = clip(l.slice(l.indexOf(": ") + 2));
     if (text) parsed.push({ mine, text });
   }
-  const keep = new Set();
-  let pairs = 0;
-  for (let i = parsed.length - 2; i >= 0 && pairs < 2; i--) {
-    if (parsed[i].text.includes("?") && parsed[i + 1].mine !== parsed[i].mine) {
-      keep.add(i).add(i + 1);
-      pairs++;
-    }
+  const closing = [];
+  for (let i = Math.max(0, parsed.length - 2); i < parsed.length; i++) closing.push(i);
+  const asked = topicWords(about);
+  const relevant = asked.size
+    ? parsed
+        .map((l, i) => ({ i, n: [...topicWords(l.text)].filter((w) => asked.has(w)).length }))
+        .filter((x) => x.n > 0)
+        .sort((x, y) => y.n - x.n || y.i - x.i)
+        .slice(0, 2)
+        .map((x) => x.i)
+    : [];
+  const pairs = [];
+  for (let i = parsed.length - 2; i >= 0 && pairs.length < 4; i--) {
+    if (parsed[i].text.includes("?") && parsed[i + 1].mine !== parsed[i].mine) pairs.push(i, i + 1);
   }
-  for (let i = Math.max(0, parsed.length - 2); i < parsed.length; i++) keep.add(i);
-  return [...keep]
-    .sort((a, b) => a - b)
-    .slice(-max)
-    .map((i) => parsed[i]);
+  const specific = [];
+  for (let i = parsed.length - 1; i >= 0 && specific.length < 2; i--) if (parsed[i].mine && SPECIFIC.test(parsed[i].text)) specific.push(i);
+  const keep = [...new Set([...closing, ...relevant, ...pairs, ...specific])].slice(0, max);
+  return keep.sort((a, b) => a - b).map((i) => parsed[i]);
 }
 
 /** #2681: the text prompt's account of the pair's latest date (lastDateFacts), as what both of them know now. */
 export function lastDatePrompt(date, first, them) {
   const about = [date.number ? `date ${date.number}` : "", date.where ? `at ${date.where}` : "", date.ending ? `it ended: ${date.ending}` : ""].filter(Boolean).join(", ");
   const said = date.said.map((l) => `${l.mine ? first : them}: ${l.text}`).join(" / ");
-  return `What happened on your last date with ${them}${about ? ` (${about})` : ""}. Some of what was said there: ${said} These are facts about that night that you both remember: what you text agrees with them and builds on them, and what ${them} told you there you already know.`;
+  // #2824: a detail said there (a name, a letter, a number) is a fact too, so a text keeps it the same.
+  return `What happened on your last date with ${them}${about ? ` (${about})` : ""}. Some of what was said there: ${said} These are facts about that night that you both remember: what you text agrees with them and builds on them, any detail in them (a name, a letter, a number) stays exactly as it was said, and what ${them} told you there you already know.`;
 }
 
 /** The lines of a "Name: line" transcript said by `name` (its first name, as get_episode writes it), without the name. */

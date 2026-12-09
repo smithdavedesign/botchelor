@@ -126,21 +126,34 @@ export type Heading = {
  * date's heading said "close to a second date"): which date this is, so the next one is named as the ending label names
  * it (lib/rules.ts endingLabel: "a fourth date" on a third).
  */
-export function liftLever(ending: Ending, near: boolean, twoAgent = false, dateNumber?: number | null): { unless: string | null; lever: string } {
+export function liftLever(ending: Ending, near: boolean, twoAgent = false, dateNumber?: number | null, gap?: number | null): { unless: string | null; lever: string } {
   const next = endingLabel("second_date", dateNumber).toLowerCase();
   const lever = twoAgent
     ? `Your lever is your side's private see_again on its last line; with theirs: both yes and it can't end in a disaster (and a close friends ending becomes ${next}), both no and it can't be ${next}, one each and the engine's ending stands.`
     : `The lever is each side's private see_again on its last line: both yes and it can't end in a disaster (and a close friends ending becomes ${next}), both no and it can't be ${next}, one each and the engine's ending stands.`;
+  // #2792 (the 2026-12-08-2258 run: "say what the other side's see_again would need to be"): what one side alone does.
   const unless =
     ending === "disaster"
-      ? "unless you both want to see each other again: both say see_again: true on your last lines and it lifts"
+      ? "unless you both want to see each other again: both say see_again: true on your last lines and it lifts (not one alone)"
       : ending === "second_date"
         ? "unless neither wants another: both say see_again: false on your last lines and it drops to friends"
         : near
-          ? `and close to ${next}: both say see_again: true on your last lines and it lifts to one`
+          ? `and close to ${next}${gap ? ` (${shortBy(gap)})` : ""}: both say see_again: true on your last lines and it lifts to one (not one alone)`
           : null;
   return { unless, lever };
 }
+
+/**
+ * #2792 (the 2026-12-08-2139 run: an own date closed as friends at +15.5 against the +16 a second date needs, and the agent
+ * learned the gap only from the recap's why): how far a friends ending's margin is short of a second date's mark, in the
+ * why's own points. Null when it isn't short (or there's no margin). Only the performers see a heading.
+ */
+export const secondDateGap = (margin: number | null | undefined, version: number | null | undefined): number | null => {
+  if (typeof margin !== "number") return null;
+  const gap = Math.round((marks(version).secondDateAt - margin) * 10) / 10;
+  return gap > 0 ? gap : null;
+};
+const shortBy = (gap: number): string => `${gap} point${gap === 1 ? "" : "s"} short`;
 
 /** Is a margin close enough to a second date for both yeses to lift a friends ending (lib/wishes.ts liftEnding)? */
 export const nearSecondDate = (margin: number | null | undefined, version: number | null | undefined): boolean =>
@@ -196,12 +209,13 @@ export function dateHeading(
     ...(minor ? [`${minor} (what on stays private): one cost among several, not what decides it`] : []),
   ];
   const near = nearSecondDate(outcome.margin, version ?? trace?.engine_version);
-  const lift = v4 ? liftLever(ending, near, twoAgent, dateNumber) : null;
+  const gap = ending === "friends" && v4 ? secondDateGap(outcome.margin, version ?? trace?.engine_version) : null;
+  const lift = v4 ? liftLever(ending, near, twoAgent, dateNumber, gap) : null;
   // #2500 (the 2026-12-02-0740 run: "both said yes and it stayed friends"): a friends ending that isn't close to a second date
   // can't be lifted by both yes, so the note says so instead of "both send see_again to move it".
   const moveIt =
     ending === "friends" && !near
-      ? `both yes keeps it from a disaster, but it isn't close enough to ${endingLabel("second_date", dateNumber).toLowerCase()} for see_again to lift it`
+      ? `both yes keeps it from a disaster, but it isn't close enough to ${endingLabel("second_date", dateNumber).toLowerCase()} for see_again to lift it${gap ? ` (${shortBy(gap)}; a lift needs within ${WISH_LIFT_NEAR})` : ""}`
       : "or both send see_again to move it";
   const head = lift?.unless ? `${lead} ${lift.unless}` : lead;
   // Before v4: "heading for a disaster: trust is the weak spot". From v4 the lever comes first, then the factor.
