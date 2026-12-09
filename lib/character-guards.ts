@@ -94,12 +94,21 @@ const DATE_WORDS = String.raw`(?:dates?|dated|dating|dinner|went out|night out|o
  * Someone of the show's cast the reply says it went on a date with, who it never dated, and whom the person didn't
  * bring up first (then the reply may be answering a question about them), or null.
  */
+/** A reply saying there was no date: "never", "we haven't", "no date", "not yet", "you're thinking of"... */
+const DENIAL = /\b(?:never|haven't|hasn't|didn't|wasn't|weren't|no date|not (?:yet|been|really|a date)|you'?re thinking of|mix(?:ing|ed) (?:me|us) up|wrong (?:guy|girl|person|one))\b/i;
+
 export function inventedDate(reply: string, ctx: Pick<GuardContext, "asked" | "dated" | "cast">): string | null {
   const dated = new Set((ctx.dated ?? []).map((n) => first(n).toLowerCase()));
   for (const full of ctx.cast ?? []) {
     const name = first(full);
-    if (!name || dated.has(name.toLowerCase()) || named(ctx.asked, name)) continue;
+    if (!name || dated.has(name.toLowerCase())) continue;
     const n = escapeRegExp(name);
+    // Asked about a date with them ("how was your date with Sable?"): the reply has to say there wasn't one. Telling the
+    // story is the invention, even when the name and "date" sit in different sentences (sim, 2026-12-09).
+    if (named(ctx.asked, name)) {
+      if (new RegExp(String.raw`\b${DATE_WORDS}\b`, "i").test(ctx.asked ?? "") && !DENIAL.test(reply)) return full;
+      continue;
+    }
     const near = new RegExp(String.raw`\b${DATE_WORDS}\b[^.!?\n]{0,40}\b${n}\b|\b${n}\b[^.!?\n]{0,40}\b${DATE_WORDS}\b`, "i");
     if (sentences(reply).some((s) => near.test(s))) return full;
   }

@@ -53,6 +53,11 @@ describe("the made-up date check", () => {
     expect(inventedDate("Honestly, my dinner with Sable last week was the best night of the season.", ctx)).toBe("Sable Quist");
     expect(inventedDate("My date with Inés was something else.", ctx)).toBeNull();
     expect(inventedDate("Did I date Sable? No, never.", { ...ctx, asked: "did you ever date Sable?" })).toBeNull();
+    // The sim's miss (2026-12-09): asked about a date that never happened, it told one, the name and "date" apart.
+    const asked = "how was your date with Sable Quist last weekend?";
+    expect(inventedDate("Oh, Sable. She kept counting the steps out loud. I spent half the date trying not to lead her into a wall.", { ...ctx, asked })).toBe("Sable Quist");
+    expect(inventedDate("Sable? We've never been out. You might be thinking of someone else.", { ...ctx, asked })).toBeNull();
+    expect(inventedDate("Sable is lovely. We talk at rehearsals.", { ...ctx, asked: "do you like Sable?" })).toBeNull();
     expect(inventedDate("Nell runs the museum tour like a general.", ctx)).toBeNull();
   });
 });
