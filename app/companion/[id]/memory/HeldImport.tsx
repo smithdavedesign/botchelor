@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { heldUsFor, sendHeldUsFor } from "@/app/import/held-history";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Lines about the two of them that an import kept (lib/import-history.ts) but couldn't write when the character was
@@ -10,6 +12,7 @@ import { heldUsFor, sendHeldUsFor } from "@/app/import/held-history";
  * Renders nothing when nothing waits. [data-private]: the lines are the person's, so the beacon records no click here.
  */
 export default function HeldImport({ characterId, first }: { characterId: string; first: string }) {
+  const t = useT();
   const [lines, setLines] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -27,13 +30,13 @@ export default function HeldImport({ characterId, first }: { characterId: string
       return;
     }
     setBusy(false);
-    setMessage(note?.kind === "held" ? note.message : "They couldn't be added just now. Try again in a moment.");
+    setMessage(note?.kind === "held" ? note.message : t("They couldn't be added just now. Try again in a moment."));
   }
 
   return (
-    <section className="card held-import" data-private aria-label="Brought with your import">
+    <section className="card held-import" data-private aria-label={t("Brought with your import")}>
       <p>
-        <strong>{lines.length === 1 ? "One line" : `${lines.length} lines`} you brought with {first} from another app:</strong>
+        <strong>{fillNodes(t("{x} you brought with {first} from another app:"), { x: lines.length === 1 ? t("One line") : t("{length} lines", { length: lines.length }), first })}</strong>
       </p>
       <ul>
         {lines.map((l) => (
@@ -42,7 +45,7 @@ export default function HeldImport({ characterId, first }: { characterId: string
       </ul>
       <p>
         <button type="button" className="button secondary" onClick={() => void add()} disabled={busy}>
-          {busy ? "Adding…" : `Add ${lines.length === 1 ? "it" : "them"} to what ${first} knows`}
+          {busy ? t("Adding…") : lines.length === 1 ? t("Add it to what {first} knows", { first }) : t("Add them to what {first} knows", { first })}
         </button>
       </p>
       {message && <p className="small">{message}</p>}

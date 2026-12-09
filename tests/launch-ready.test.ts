@@ -193,8 +193,8 @@ describe("search and sharing: every public page", () => {
     for (const [path, m] of [
       // And /legal: the terms and the privacy notice together, each listed on its own page.
       ["/legal", (await import("@/app/legal/page")).metadata],
-      ["/shop", (await import("@/app/shop/page")).metadata],
-      ["/companion/plan", (await import("@/app/companion/plan/page")).metadata],
+      ["/shop", await (await import("@/app/shop/page")).generateMetadata()],
+      ["/companion/plan", await (await import("@/app/companion/plan/page")).generateMetadata()],
       ["/prompts", (await import("@/app/prompts/page")).metadata],
       [promptTagPath(tag.id), await tagPage.generateMetadata({ params: Promise.resolve({ id: tag.id }) })],
     ] as [string, Metadata][]) {

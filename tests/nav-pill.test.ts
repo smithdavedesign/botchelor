@@ -10,7 +10,7 @@ import ShowTabs from "@/app/ShowTabs";
 import CharactersTabs from "@/app/characters/CharactersTabs";
 import { navChatOn } from "@/lib/nav-chat";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", unstable_rethrow: () => {} }));
 
 const pill = (props: Parameters<typeof Nav>[0]) => {
   const html = renderToStaticMarkup(createElement(Nav, props));

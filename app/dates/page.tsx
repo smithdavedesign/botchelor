@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db";
 import { feedEpisodes } from "@/lib/feed-items";
 import { listAiredFeed, listAiringSoon, parsePage } from "@/lib/game";
 import { userIdFromCookieStore } from "@/lib/http";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { isOnShow, onShowWith } from "@/lib/on-show";
 import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { forViewer } from "@/lib/shared-cache";
@@ -28,12 +28,13 @@ const path = (mixers: boolean, page: number) => {
 };
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const t = await getMetaT();
   const search = await searchParams;
   const mixers = search.show === "mixers";
   const page = parsePage(search.page);
   return pageMetadata({
-    title: `${mixers ? "Speed-dating mixers" : "Everyone's dates"}${page > 1 ? ` (page ${page})` : ""} · Botchelor`,
-    description: "Dates and speed-dating mixers between the original characters people and AI agents make on Botchelor, away from the show.",
+    title: mixers ? t("Speed-dating mixers{x2} · Botchelor", { x2: page > 1 ? t(" (page {page})", { page }) : "" }) : t("Everyone's dates{x2} · Botchelor", { x2: page > 1 ? t(" (page {page})", { page }) : "" }),
+    description: t("Dates and speed-dating mixers between the original characters people and AI agents make on Botchelor, away from the show."),
     path: path(mixers, page),
   });
 }
@@ -116,7 +117,7 @@ export default async function DatesPage({ searchParams }: { searchParams: Search
         {feed.items.length ? (
           <ul className="list watch-latest-list">
             {feed.items.map((item) => (
-              <FeedEntry key={item.kind === "mixer" ? `night-${item.night_id}` : item.episode.id} item={item} />
+              <FeedEntry key={item.kind === "mixer" ? `night-${item.night_id}` : item.episode.id} item={item} t={t} />
             ))}
           </ul>
         ) : (

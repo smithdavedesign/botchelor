@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import OverlayClose from "./OverlayClose";
 import { useOverlay } from "./useOverlay";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * One Share button (2026-10-31 UX audit, D3: a five-line share form under every episode): the phone's own share sheet
@@ -31,6 +32,7 @@ export default function ShareButton({
    */
   track?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(path);
   useEffect(() => setShown(window.location.origin + path), [path]);
@@ -60,11 +62,11 @@ export default function ShareButton({
         {label}
       </button>
       {/* Rendered hidden rather than not at all, so its links are in the page for crawlers and the share tests. */}
-      <span className="share-pop card" role="group" aria-label="Share" hidden={!open}>
-          <OverlayClose onClose={() => setOpen(false)} label="Close sharing" className="share-pop-x" />
+      <span className="share-pop card" role="group" aria-label={t("Share")} hidden={!open}>
+          <OverlayClose onClose={() => setOpen(false)} label={t("Close sharing")} className="share-pop-x" />
           {field && <input type="text" readOnly value={shown} aria-label={field} onFocus={(e) => e.currentTarget.select()} />}
           <button type="button" className="secondary small" onClick={() => void copy()} data-track={track} data-share={track ?? "link"} data-track-target={track ? "copy" : undefined}>
-            {copied ? "Link copied ✓" : "Copy link"}
+            {copied ? t("Link copied ✓") : t("Copy link")}
           </button>
           {targets.map((t) => (
             <a key={t.label} className="button-ghost small" href={t.href} target="_blank" rel="noopener noreferrer" data-track={track} data-share={track ?? "link"} data-track-target={track ? t.label.toLowerCase() : undefined}>

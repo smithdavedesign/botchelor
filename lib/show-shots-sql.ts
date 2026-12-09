@@ -5,9 +5,15 @@
 import { showStyleSql } from "./portrait-sql";
 import type { Db } from "./db";
 import { PORTRAIT_VERSION } from "./portraits";
-import { SHOTS, type Shot, type ShotUrls } from "./show-shots-shared";
+import { MOMENTS, SHOTS, type Shot, type ShotUrls } from "./show-shots-shared";
 
 export const shotUrl = (id: string): string => `/api/shots/${encodeURIComponent(id)}.webp`;
+
+/**
+ * The moments (a new scene, not an edit of the portrait: lib/show-shots-shared.ts MOMENTS) show only once the vision check said
+ * they're still the person in the portrait (2026-12-09: Teo's rose shot on /watch was a woman). Until then, the portrait.
+ */
+const MOMENT_LIST = MOMENTS.map((s) => `'${s}'`).join(", ");
 
 /**
  * The ready shots of a character's current portrait and style: the joins and the condition, on `s` (show_shots). A
@@ -23,7 +29,8 @@ const CURRENT_SHOTS = `
        ) a on true
       where s.status = 'ready'
         and s.style = ${showStyleSql("c")}
-        and (s.portrait_key = a.id or (a.id is null and s.portrait_key like 'static:%'))`;
+        and (s.portrait_key = a.id or (a.id is null and s.portrait_key like 'static:%'))
+        and (s.same_checked or s.shot not in (${MOMENT_LIST}))`;
 
 /**
  * When a house character has shots from more than one static portrait (an older file's set the batch hasn't cleared),

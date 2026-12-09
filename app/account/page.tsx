@@ -219,7 +219,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
               ))}
             </ul>
           )}
-          {badges.length > 0 && <BadgeList badges={badges} />}
+          {badges.length > 0 && <BadgeList t={t} badges={badges} />}
         </section>
       )}
 

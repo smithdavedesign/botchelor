@@ -4,14 +4,15 @@ import { GET as getAdminShots, POST as postAdminShots } from "@/app/api/admin/sh
 import { GET as getShotRoute } from "@/app/api/shots/[id]/route";
 import { claimAdmin } from "@/lib/admins";
 import { HIVE_MODERATION, HIVE_VLM, setCheckFetchForTests } from "@/lib/adult/check";
+import { SAME_PERSON_QUESTION, setModerationFetchForTests, VENICE_CHAT } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
 import { ART_STYLES } from "@/lib/art-style";
 import { sessionCookies } from "@/lib/http";
 import { characterPortrait, HOUSE_PORTRAIT_IDS } from "@/lib/portraits";
 import { checkAdultText } from "@/lib/safety";
 import { setLeadOverride } from "@/lib/season-cast";
-import { drawShowShots, EXPRESSION_LOOKS, KEEP_AGE, SHOT_ATTEMPTS, SHOT_NEURONS, shotFile, shotPrompt, shotsFor, shotSeed, shotSource, SHOTS_RESERVE_NEURONS } from "@/lib/show-shots";
-import { EXPRESSIONS, expressionFor, expressionOfWord, faceForTurn, latestFace, SHOTS, type Shot } from "@/lib/show-shots-shared";
+import { drawShowShots, EXPRESSION_LOOKS, KEEP_AGE, NOT_THEM, SHOT_ATTEMPTS, SHOT_NEURONS, shotFile, shotPrompt, shotsFor, shotSeed, shotSource, SHOTS_RESERVE_NEURONS } from "@/lib/show-shots";
+import { EXPRESSIONS, expressionFor, MOMENTS, expressionOfWord, faceForTurn, latestFace, SHOTS, type Shot } from "@/lib/show-shots-shared";
 import { api, BASE_URL, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
 // The show kit's shots (lib/show-shots.ts, PRD styles-and-storylines phase 3): six expressions and three moments per
@@ -30,9 +31,11 @@ afterAll(async () => {
 beforeEach(async () => {
   await t.reset();
   vi.stubEnv("SESSION_SECRET", "a-test-session-secret-that-is-long-enough-0123456789");
+  sameAs("YES");
 });
 afterEach(() => {
   setCheckFetchForTests(null);
+  setModerationFetchForTests(null);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -56,6 +59,20 @@ function hive(mod: unknown = CLEAN) {
     seen.calls++;
     return String(input) === HIVE_MODERATION ? Response.json(mod) : String(input) === HIVE_VLM ? Response.json(ADULTS) : new Response("?", { status: 500 });
   });
+  return seen;
+}
+/** The vision model's "is it still them" answers, in order (the last repeats), and how many pictures each call sent. */
+function sameAs(...answers: ("YES" | "NO")[]) {
+  const seen: { images: number }[] = [];
+  setModerationFetchForTests((async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(String(input)).toBe(VENICE_CHAT);
+    const body = JSON.parse(String(init?.body));
+    const content = body.messages[0].content as { type: string; text?: string }[];
+    expect(content[0].text).toBe(SAME_PERSON_QUESTION);
+    seen.push({ images: content.filter((x) => x.type === "image_url").length });
+    const answer = answers[Math.min(seen.length - 1, answers.length - 1)];
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ answer }) } }] });
+  }) as typeof fetch);
   return seen;
 }
 const drawn = () => Response.json({ image: DRAWN.toString("base64"), model: "@cf/black-forest-labs/flux-2-klein-4b", neurons: 104.2, used: 104.2, limit: 9000 });
@@ -207,10 +224,13 @@ describe("drawing the shots", () => {
     await keys();
     workerOn();
     const checks = hive();
+    const same = sameAs("YES");
     const c = await withPortrait({ gender: "woman", style: "semi_real" });
     const w = fakeWorker();
     const run = await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: w.fetchImpl });
-    expect(run).toEqual({ drawn: 9, refused: 0, failed: 0, characters: 1, stopped: "done" });
+    expect(run).toEqual({ drawn: 9, refused: 0, failed: 0, characters: 1, rechecked: 0, not_them: 0, stopped: "done" });
+    // The three moments, each a new scene, are checked against the portrait: two pictures a call.
+    expect(same).toEqual(MOMENTS.map(() => ({ images: 2 })));
 
     // Their portrait once, then each shot from it: no budget calls for an admin's ask.
     expect(w.calls[0]).toEqual({ to: "portrait", url: `${SITE}/api/assets/${c.assetId}` });
@@ -240,6 +260,48 @@ describe("drawing the shots", () => {
     const again = fakeWorker();
     expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: again.fetchImpl })).toMatchObject({ drawn: 0, characters: 0 });
     expect(again.calls).toEqual([]);
+  });
+
+  it("never shows a moment shot of somebody else: a new one is drawn again, and one drawn before the check is checked once", async () => {
+    await keys();
+    workerOn();
+    hive();
+    // With the vision model down, a moment is kept but not shown: the page shows the portrait until it's checked.
+    const down = await withPortrait({ gender: "woman" });
+    setModerationFetchForTests(async () => new Response("down", { status: 503 }));
+    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 9 });
+    expect(Object.keys((await shotsFor(t.db, [down.id]))[down.id]).sort()).toEqual([...EXPRESSIONS].sort());
+    sameAs("YES");
+    expect(await drawShowShots(t.db, { characterId: down.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ rechecked: 3, drawn: 0 });
+    expect(Object.keys((await shotsFor(t.db, [down.id]))[down.id]).sort()).toEqual([...SHOTS].sort());
+
+    const c = await withPortrait({ gender: "man" });
+    // The rose comes back as somebody else once (reveal yes, rose no, confessional yes), then as them.
+    sameAs("YES", "NO", "YES", "YES");
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl })).toMatchObject({ drawn: 8, failed: 1, not_them: 1 });
+    const rose = (await t.db.query<{ status: string; error: string; take: number }>(`select status, error, take from show_shots where character_id = $1 and shot = 'rose'`, [c.id])).rows[0];
+    expect(rose).toEqual({ status: "failed", error: NOT_THEM, take: 1 });
+    expect((await shotsFor(t.db, [c.id]))[c.id].rose).toBeUndefined();
+    const retry = fakeWorker();
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: retry.fetchImpl })).toMatchObject({ drawn: 1, not_them: 0 });
+    expect(retry.draws().map((d) => d.seed)).toEqual([String(shotSeed(c.assetId, "rose", 1))]);
+    const shown = (await shotsFor(t.db, [c.id]))[c.id].rose;
+    expect(shown).toMatch(/^\/api\/shots\/.+\.webp$/);
+
+    // A rose shot drawn before the check (as Teo's was): checked once, taken off the page when it isn't them, and drawn
+    // again as its next take under a new address (caches keep a ready address forever).
+    await t.db.query(`update show_shots set same_checked = false where character_id = $1`, [c.id]);
+    sameAs("YES", "NO", "YES", "YES");
+    const later = fakeWorker();
+    expect(await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: later.fetchImpl })).toMatchObject({ rechecked: 3, not_them: 1, drawn: 1 });
+    expect(later.draws().map((d) => d.seed)).toEqual([String(shotSeed(c.assetId, "rose", 2))]);
+    expect((await shotsFor(t.db, [c.id]))[c.id].rose).not.toBe(shown);
+    const rows = (await t.db.query<{ shot: string; same_checked: boolean }>(`select shot, same_checked from show_shots where character_id = $1 and shot = any($2::text[])`, [c.id, MOMENTS])).rows;
+    expect(rows.every((r) => r.same_checked)).toBe(true);
+    // Checked shots aren't asked about again.
+    const quiet = sameAs("NO");
+    await drawShowShots(t.db, { characterId: c.id, baseUrl: SITE, now: NOON, fetchImpl: fakeWorker().fetchImpl });
+    expect(quiet).toEqual([]);
   });
 
   it("never draws a refused shot again from the same portrait, and gives up on a failing one after three tries", async () => {
@@ -304,7 +366,7 @@ describe("drawing the shots", () => {
       const source = await shotSource(t.db, id, SITE);
       if (!source) continue;
       for (const shot of SHOTS)
-        await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model) values ($1, $2, $3, $4, $5, 'ready', 'm')`, [
+        await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model, same_checked) values ($1, $2, $3, $4, $5, 'ready', 'm', true)`, [
           crypto.randomUUID(),
           id,
           source.portraitKey,

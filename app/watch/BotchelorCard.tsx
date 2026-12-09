@@ -16,6 +16,7 @@ import { showSetBackground } from "@/lib/show-sets";
 import Icon from "@/app/Icon";
 import VoteCast from "@/app/motion/VoteCast";
 import CeremonyReveal from "./CeremonyReveal";
+import { fillNodes } from "@/app/fillNodes";
 
 const STATE_WORD: Record<SuitorState, string> = { in: "still in", out: "went home", final_rose: "the final rose", runner_up: "runner-up" };
 
@@ -63,7 +64,7 @@ export default function BotchelorCard({
       {/* "Previously on" (lib/season-story.ts): the night opens on what already aired, like a TV episode. */}
       {board.previously && board.previously.length > 0 && (
         <div className="previously-on" data-previously>
-          <p className="kicker">Previously on {board.title}</p>
+          <p className="kicker">{fillNodes(t("Previously on {title}"), { title: board.title })}</p>
           {board.previously.map((l, i) => (
             <p key={i} className="small">
               {l}
@@ -83,10 +84,10 @@ export default function BotchelorCard({
           )}
           <span>
             <strong>{board.lead.name}</strong>
-            <span className="muted small"> · the lead</span>
+            <span className="muted small"> {t("· the lead")}</span>
           </span>
         </Link>
-        <ul className="botchelor-suitors" aria-label="The suitors">
+        <ul className="botchelor-suitors" aria-label={t("The suitors")}>
           {board.suitors.map((s) => (
             <li key={s.id} className={`botchelor-suitor is-${s.state}`}>
               <Link href={`/characters/${s.id}`}>
@@ -98,12 +99,12 @@ export default function BotchelorCard({
                 <span className="muted small">
                   {s.state === "out" ? "🥀 " : <><Icon name="rose" className="suitor-rose" />{" "}</>}
                   {STATE_WORD[s.state]}
-                  {s.state === "out" && s.week ? ` · week ${s.week}` : ""}
+                  {s.state === "out" && s.week ? t(" · week {week}", { week: s.week }) : ""}
                 </span>
               </Link>
             </li>
           ))}
-          {board.suitors.length === 0 && <li className="muted small">No suitors yet: the cast is picked when the season starts.</li>}
+          {board.suitors.length === 0 && <li className="muted small">{t("No suitors yet: the cast is picked when the season starts.")}</li>}
         </ul>
       </div>
       {board.vote ? (
@@ -111,7 +112,7 @@ export default function BotchelorCard({
           <p className="muted small">
             <strong>{t("Who should {name} keep?", { name: board.lead.name })}</strong>{" "}
             {t("Your vote saves one suitor on {when}; {name}'s own dates decide who goes home.", { when: closeWords, name: board.lead.name })}{" "}
-            {voted ? tallyLine(board.vote.total, { insider }) : "Vote to see how it's going."}
+            {voted ? tallyLine(board.vote.total, { insider }) : t("Vote to see how it's going.")}
           </p>
           <p className="botchelor-ballot">
             {board.vote.choices.map((c) => (
@@ -128,9 +129,9 @@ export default function BotchelorCard({
       ) : board.next ? (
         <p className="muted small">
           {board.next.finale
-            ? `The final rose ${countdown(board.next.runs_at, now)}: ${board.lead.name} picks between the last ${inPlay === 1 ? "one" : inPlay}, by how the season's dates went.`
+            ? t("The final rose {countdown}: {name} picks between the last {x}, by how the season's dates went.", { countdown: countdown(board.next.runs_at, now), name: board.lead.name, x: inPlay === 1 ? t("one") : inPlay })
             : inPlay <= 2
-              ? `Two remain. The final rose comes on the season's last Sunday.`
+              ? t("Two remain. The final rose comes on the season's last Sunday.")
               : `${t("The next rose ceremony {when} ({day}).", { when: countdown(board.next.runs_at, now), day: nextWords })} ${t("The save vote opens on Thursday; {name}'s dates hand out the roses.", { name: board.lead.name })}`}
         </p>
       ) : null}
@@ -182,15 +183,14 @@ export default function BotchelorCard({
           {/* The news band: a red "Breaking" plate and the auditions' names running past, as a channel breaks a story. */}
           <div className="breaking-band" aria-hidden="true">
             <span className="breaking-plate">
-              <span className="breaking-dot" />
-              Breaking
+              {fillNodes(t("{span}Breaking"), { span: <span className="breaking-dot" /> })}
             </span>
             <span className="breaking-ticker">
               <span className="breaking-run">
                 {[0, 1].map((k) => (
                   <span key={k}>
                     {(board.bombshell?.choices ?? []).map((c) => (
-                      <span key={c.id}>A bombshell is coming · Will it be {c.name}? · </span>
+                      <span key={c.id}>{fillNodes(t("A bombshell is coming · Will it be {name}? ·"), { name: c.name })} </span>
                     ))}
                   </span>
                 ))}
@@ -198,8 +198,7 @@ export default function BotchelorCard({
             </span>
           </div>
           <p className="small">
-            <strong>The bombshell.</strong> One of these auditions walks into the house {countdown(board.bombshell.closes_at, now)}, and is safe at their first
-            ceremony. Who should it be? {board.bombshell.my_pick ? tallyLine(board.bombshell.total, { insider }) : ""}
+            {fillNodes(t("{b} One of these auditions walks into the house {countdown}, and is safe at their first ceremony. Who should it be? {x}"), { b: <strong>{t("The bombshell.")}</strong>, countdown: countdown(board.bombshell.closes_at, now), x: board.bombshell.my_pick ? tallyLine(board.bombshell.total, { insider }) : "" })}
           </p>
           <p className="botchelor-ballot">
             {board.bombshell.choices.map((c) => (
@@ -222,38 +221,36 @@ export default function BotchelorCard({
       )}
       {board.bombshell?.state === "joined" && board.bombshell.joined && (
         <p className="small" data-bombshell="joined">
-          <span aria-hidden="true">💣</span> <strong>The bombshell:</strong> <Link href={`/characters/${board.bombshell.joined.id}`}>{board.bombshell.joined.name}</Link> walked into the
-          house mid-season.
+          {fillNodes(t("{span} {b} {link} walked into the house mid-season."), { span: <span aria-hidden="true">💣</span>, b: <strong>{t("The bombshell:")}</strong>, link: <Link href={`/characters/${board.bombshell.joined.id}`}>{board.bombshell.joined.name}</Link> })}
         </p>
       )}
       {premiere?.kind === "weekly" && premiere.lead.id === board.lead.id && (
         <p className="muted small" data-premiere={premiere.state}>
-          <span aria-hidden="true">📺</span> <strong>{premiere.finale ? "The finale's premiere" : "Sunday's premiere"}</strong>
-          {premiere.state === "live" ? " is on now" : `, ${premiere.time_words}, ${countdown(premiere.at, now)}`}: {board.lead.name}&apos;s{" "}
-          {premiere.finale ? "last date before the final rose" : "last-chance date"}
+          <span aria-hidden="true">📺</span> <strong>{premiere.finale ? t("The finale's premiere") : t("Sunday's premiere")}</strong>
+          {premiere.state === "live" ? t(" is on now") : `, ${premiere.time_words}, ${countdown(premiere.at, now)}`}: {board.lead.name}&apos;s{" "}
+          {premiere.finale ? t("last date before the final rose") : t("last-chance date")}
           {premiere.suitor ? (
             <>
-              {" "}
-              with <Link href={`/characters/${premiere.suitor.id}`}>{premiere.suitor.name}</Link>
+              {fillNodes(t("with {link}"), { link: <Link href={`/characters/${premiere.suitor.id}`}>{premiere.suitor.name}</Link> })}
             </>
           ) : (
-            ", with the suitor in most danger"
+            t(", with the suitor in most danger")
           )}
-          , live in one room for everyone{premiere.roses_at ? `, then ${premiere.finale ? "the final rose" : "the roses"}` : ""}.{" "}
+          {t(", live in one room for everyone")}{premiere.roses_at ? (premiere.finale ? t(", then the final rose") : t(", then the roses")) : ""}.{" "}
           {premiere.room_path ? (
             <Link href={premiere.room_path} data-track="premiere-room">
-              {premiere.state === "live" ? "Watch it live →" : "Its room →"}
+              {premiere.state === "live" ? t("Watch it live →") : t("Its room →")}
             </Link>
           ) : (
-            "Its room opens on Watch about 40 minutes before."
+            t("Its room opens on Watch about 40 minutes before.")
           )}
         </p>
       )}
       {board.last && (
         <div className="botchelor-last on-set" style={{ backgroundImage: showSetBackground("elimination", 0.45) }}>
           <p className="small">
-            <strong>{board.last.finale ? "The finale" : `Week ${board.last.week}'s ceremony`}</strong>
-            {showCrowd(board.last.total, { insider }) ? <span className="muted"> · {board.last.total} {board.last.total === 1 ? "vote" : "votes"}</span> : null}
+            <strong>{board.last.finale ? t("The finale") : t("Week {week}'s ceremony", { week: board.last.week })}</strong>
+            {showCrowd(board.last.total, { insider }) ? <span className="muted"> · {board.last.total} {board.last.total === 1 ? t("vote") : t("votes")}</span> : null}
           </p>
           {/* The roses one at a time, the last rose between two faces, then the limo (lib/ceremony-night.ts). */}
           <CeremonyReveal last={board.last} staged={board.staged} />
@@ -273,12 +270,12 @@ export default function BotchelorCard({
           trading days with whoever's turn it was. Decided by the show's rules, never by a vote. */}
       {board.challenge && (
         <p className="small botchelor-line" data-challenge>
-          <span aria-hidden="true">🏆</span> <Link href={`/characters/${board.challenge.winner.id}`}>{board.challenge.winner.name}</Link> won{" "}
-          {board.challenge.title ? board.challenge.title.replace(/^The /, "the ") : "the house challenge"}: {board.lead.name}&apos;s next date,{" "}
-          {dayWord(board.challenge.day, now)}, is theirs.{" "}
+          <span aria-hidden="true">🏆</span> <Link href={`/characters/${board.challenge.winner.id}`}>{board.challenge.winner.name}</Link>{" "}{t("won")}{" "}
+          {board.challenge.title ? board.challenge.title.replace(/^The /, "the ") : t("the house challenge")}: {board.lead.name}{t("'s next date,")}{" "}
+          {dayWord(board.challenge.day, now)}{t(", is theirs.")}{" "}
           {board.challenge.scene_path && (
             <Link href={board.challenge.scene_path} data-track="house-scene" data-track-where="botchelor-card">
-              See how →
+              {t("See how →")}
             </Link>
           )}
         </p>
@@ -289,27 +286,26 @@ export default function BotchelorCard({
         <p className="muted small" data-walk-ons>
           {board.walk_ons.line && (
             <>
-              <strong>Walk-ons this week.</strong> {board.walk_ons.line}{" "}
+              <strong>{t("Walk-ons this week.")}</strong> {board.walk_ons.line}{" "}
               <Link href="/create" data-track="walk-on-create">
-                Send yours in →
+                {t("Send yours in →")}
               </Link>{" "}
             </>
           )}
           {board.walk_ons.peoples_rose && (
             <>
-              <strong>The people&apos;s rose:</strong> <Link href={`/characters/${board.walk_ons.peoples_rose.id}`}>{board.walk_ons.peoples_rose.name}</Link>, the walk-on with the
-              most roses ({board.walk_ons.peoples_rose.roses}).
+              {fillNodes(t("{b} {link}, the walk-on with the most roses ({roses})."), { b: <strong>{t("The people's rose:")}</strong>, link: <Link href={`/characters/${board.walk_ons.peoples_rose.id}`}>{board.walk_ons.peoples_rose.name}</Link>, roses: board.walk_ons.peoples_rose.roses })}
             </>
           )}
         </p>
       )}
       <p className="muted small">
         <Link href={`${board.season_path}#tea`} data-track="botchelor-tea">
-          The tea →
+          {t("The tea →")}
         </Link>{" "}
         ·{" "}
         <Link href={`${board.season_path}#fantasy`} data-track="botchelor-fantasy">
-          Fantasy league →
+          {t("Fantasy league →")}
         </Link>
       </p>
       {error && (

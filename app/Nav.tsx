@@ -82,10 +82,10 @@ const NEWCOMER_LINKS: readonly NavLink[] = [
  */
 export function adLinks(doors: AdDoors = NO_AD_DOORS): NavLink[] {
   return [
-    { href: "/after-dark", label: "Scenes" },
+    { href: "/after-dark", label: "Scenes" }, // i18n-ok: After Dark stays English
     { href: "/after-dark/characters", label: msg("Characters") },
     { href: "/after-dark/studio", label: studioDoorLabel(doors) },
-    { href: "/after-dark/gallery", label: "Gallery", also: [AD_SHOWCASE] },
+    { href: "/after-dark/gallery", label: "Gallery", also: [AD_SHOWCASE] }, // i18n-ok: After Dark stays English
   ];
 }
 /** After Dark's account (privacy, the writer, the subscription and tokens): the icon after the doors. */

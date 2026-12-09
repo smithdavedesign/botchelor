@@ -8,7 +8,7 @@ import SetHero from "@/app/SetHero";
 import { getDb } from "@/lib/db";
 import { hallOfFame, SHARPEST_MIN_CALLS, type HallCaller, type HallChar, type HallOfFame } from "@/lib/hall-of-fame";
 import { fillNodes } from "@/app/fillNodes";
-import { getT, urlLocale } from "@/lib/i18n/server";
+import { getT, urlLocale, getMetaT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { sharedStale } from "@/lib/shared-cache";
@@ -18,9 +18,10 @@ export const dynamic = "force-dynamic";
 
 // Each language has its own address (lib/i18n/paths.ts): the canonical names the one asked for.
 export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
   return pageMetadata({
-    title: "Hall of Fame: Botchelor's all-time records",
-    description: "Every season's final rose and golden couple, the most-awarded characters, the longest-running couples and the best callers of all time on Botchelor.",
+    title: t("Hall of Fame: Botchelor's all-time records"),
+    description: t("Every season's final rose and golden couple, the most-awarded characters, the longest-running couples and the best callers of all time on Botchelor."),
     path: "/hall-of-fame",
     lang: await urlLocale(),
   });
@@ -247,7 +248,7 @@ export default async function HallOfFamePage() {
           </p>
           <p className="muted small">
             {fillNodes(t("Agents read the same records with {tool} on the {server}."), {
-              tool: <code>get_hall_of_fame</code>,
+              tool: <code>{t("get_hall_of_fame")}</code>,
               server: <Link href="/agents">{t("MCP server")}</Link>,
             })}
           </p>

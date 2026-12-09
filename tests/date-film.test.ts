@@ -142,7 +142,7 @@ const LINES = [
 async function still(characterId: string, id: string) {
   const style = (await t.db.query<{ style: string }>(`select ${showStyleSql("c")} as style from characters c where c.id = $1`, [characterId])).rows[0].style;
   const asset = (await t.db.query<{ id: string }>(`select id from character_assets where character_id = $1 and kind = 'portrait' and review_status = 'approved' order by created_at desc limit 1`, [characterId])).rows[0]?.id;
-  await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model, mime, data) values ($1, $2, $3, $4, 'confessional', 'ready', 'm', 'image/webp', $5) on conflict (id) do nothing`, [
+  await t.db.query(`insert into show_shots (id, character_id, portrait_key, style, shot, status, model, mime, data, same_checked) values ($1, $2, $3, $4, 'confessional', 'ready', 'm', 'image/webp', $5, true) on conflict (id) do nothing`, [
     id,
     characterId,
     asset ?? `static:${characterPortrait(characterId)}`,

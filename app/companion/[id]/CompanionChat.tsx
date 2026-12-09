@@ -364,10 +364,10 @@ export default function CompanionChat({
       }
       if (data?.allowance) setAllowance(data.allowance);
       if (data && "extras" in data) setExtras(data.extras ?? null);
-      if (!res.ok && res.status !== 402 && !quiet) setNote(data?.message ?? "That didn't work. Try again in a moment.");
+      if (!res.ok && res.status !== 402 && !quiet) setNote(data?.message ?? t("That didn't work. Try again in a moment."));
       return { ok: res.ok, status: res.status, data, crisis: false };
     } catch {
-      if (!quiet) setNote("Network error. Try again.");
+      if (!quiet) setNote(t("Network error. Try again."));
       return { ok: false, status: 0, data: null, crisis: false };
     } finally {
       setBusy(false);
@@ -405,7 +405,7 @@ export default function CompanionChat({
     if ([401, 402, 409, 429].includes(status)) return { ok: false, end: true, again: false, message };
     // Said in a way that's refused (the PG line, too long): it says why and listens again.
     if (status === 400 || status === 422) return { ok: false, end: false, again: true, message };
-    return { ok: false, end: false, again: false, message: status === 0 ? "The connection dropped. Tap to talk to try again." : message };
+    return { ok: false, end: false, again: false, message: status === 0 ? t("The connection dropped. Tap to talk to try again.") : message };
   }
 
   /** A live turn was kept (P6): the thread, the count and the extras, fresh. */
@@ -530,9 +530,9 @@ export default function CompanionChat({
       setView((v) => ({ ...v, next_time: v.next_time ? { ...v.next_time, note: saved } : v.next_time }));
       setDraft("");
       setForNextTime(false);
-      setNote(`Noted. ${first} takes it into the next date with ${partnerFirst}; it stays out of this chat.`);
+      setNote(t("Noted. {first} takes it into the next date with {partnerFirst}; it stays out of this chat.", { first, partnerFirst }));
     } catch {
-      setNote("Network error. Try again.");
+      setNote(t("Network error. Try again."));
     } finally {
       setBusy(false);
     }
@@ -543,7 +543,7 @@ export default function CompanionChat({
     setBusy(true);
     const res = await requestJson(`/api/couples/${c.id}/${nextTime.partner_id}/nudge`, { character_id: c.id }, "DELETE").catch(() => null);
     setBusy(false);
-    if (!res?.ok) return setNote("Couldn't remove it. Try again.");
+    if (!res?.ok) return setNote(t("Couldn't remove it. Try again."));
     setView((v) => ({ ...v, next_time: v.next_time ? { ...v.next_time, note: null } : v.next_time }));
   }
 
@@ -570,7 +570,7 @@ export default function CompanionChat({
     const data = r.data ?? {};
     if (typeof data.href === "string") setWatch(data.href);
     if (r.ok && kind === "advice") startNote();
-    if (!r.ok && data.said !== true) setNote(typeof data.message === "string" ? data.message : "That didn't go through. Try again in a moment.");
+    if (!r.ok && data.said !== true) setNote(typeof data.message === "string" ? data.message : t("That didn't go through. Try again in a moment."));
   }
 
   function startEdit() {
@@ -649,10 +649,10 @@ export default function CompanionChat({
       if (data?.view) setView(data.view);
       if (data?.allowance) setAllowance(data.allowance);
       if (data && "extras" in data) setExtras(data.extras ?? null);
-      if (!res.ok || !data?.voice) return { message: data?.message ?? "Couldn't record that one. Try again in a moment." };
+      if (!res.ok || !data?.voice) return { message: data?.message ?? t("Couldn't record that one. Try again in a moment.") };
       return { url: data.voice.url };
     } catch {
-      return { message: "Network error. Try again." };
+      return { message: t("Network error. Try again.") };
     }
   }
 
@@ -694,7 +694,7 @@ export default function CompanionChat({
     }
     // Out of replies (the page says so where the box was) or paused for the self-harm protocol: the choices go.
     if (r.crisis || r.status === 402) setAgainOpen(false);
-    else setAgainError(r.data?.message ?? (r.status === 0 ? "Network error. Try again." : "That didn't work. Try again in a moment."));
+    else setAgainError(r.data?.message ?? (r.status === 0 ? t("Network error. Try again.") : t("That didn't work. Try again in a moment.")));
     return false;
   }
 
@@ -735,14 +735,14 @@ export default function CompanionChat({
 
   async function report(m: CompanionMessageView, reason: CompanionReportReason) {
     setReporting(null);
-    if (await post({ action: "report", message_id: m.id, reason })) setNote("Thanks. We'll look at it.");
+    if (await post({ action: "report", message_id: m.id, reason })) setNote(t("Thanks. We'll look at it."));
   }
 
   async function remove() {
     if (!window.confirm(`Delete your conversation with ${first}? Everything ${first} remembers about you goes with it.`)) return;
     const res = await fetch(`/api/companion/${view.id}`, { method: "DELETE" });
     if (res.ok) router.push("/companion");
-    else setNote("Couldn't delete it. Try again.");
+    else setNote(t("Couldn't delete it. Try again."));
   }
 
   const paused = view.paused || Boolean(crisis) || Boolean(view.adults_only);
