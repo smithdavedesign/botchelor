@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "Art original",
     "The lead": "La vedette",
     "Make them yours": "Faites-en les vôtres",
     "This picture is their face. Give them a name and a story, and they're yours.": "Cette image est leur visage. Donnez-leur un nom et une histoire, et ils sont à vous.",
@@ -1440,7 +1441,8 @@ const catalog: Catalog = {
     "Let {name} quote my texts on the show": "Laisser {name} citer mes messages dans l'émission",
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Une courte phrase de cette semaine peut apparaître sur la carte de la cérémonie des roses, sans signature. Jamais votre nom ni rien qui mène à vous.",
     "On {name}'s phone this week": "Sur le téléphone de {name} cette semaine",
-    "A Companion Plan member, quoted with their OK": "Un membre du Companion Plan, cité avec son accord"
+    "A Companion Plan member, quoted with their OK": "Un membre du Companion Plan, cité avec son accord",
+    "Botchelor original": "Original Botchelor"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",
@@ -2705,7 +2707,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "La troupe maison et les originaux de Botchelor ont aussi un Studio pour vous. Ce que vous en faites est à vous : votre galerie, et la vitrine si vous le partagez.",
     "The show's characters": "Les personnages de l'émission",
     "Agents' characters": "Les personnages des agents",
-    "Original art": "Art original",
     "Women": "Femmes",
     "Men": "Hommes",
     "Everyone else": "Tous les autres",

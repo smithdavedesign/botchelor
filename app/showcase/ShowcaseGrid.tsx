@@ -164,6 +164,8 @@ export default function ShowcaseGrid({
                   {x.medium !== "picture" && <span className="showcase-badge" aria-hidden="true">{x.medium === "boomerang" ? "↔" : x.medium === "loop" ? "∞" : "▶"}</span>}
                   {/* Suggestive (signed-in people only, lib/content-rating.ts): said on the tile, like the PG Studio's. */}
                   {x.rating === "suggestive" && <span className="showcase-rating">Suggestive</span>}
+                  {/* Ours, said on the tile (David, 2026-12-09): the show's art and the Botchelor originals. */}
+                  {(x.art || x.original) && <span className={`showcase-origin${x.art ? " art" : ""}`}>{x.art ? t("Original art") : t("Botchelor original")}</span>}
                   {veiled && <span className="showcase-veil">After Dark · tap to show</span>}
                 </button>
                 {x.mime.startsWith("video/") && !x.silent && !veiled && (
@@ -204,6 +206,7 @@ export default function ShowcaseGrid({
             <div className="showcase-viewer-side">
               <p>
                 <Link href={paths.creator(p.creator.handle)}><strong>{p.creator.display_name}</strong> @{p.creator.handle}</Link>
+                {(p.art || p.original) && <span className={`showcase-origin inline${p.art ? " art" : ""}`}>{p.art ? t("Original art") : t("Botchelor original")}</span>}
               </p>
               <p className="small">
                 {p.art ? <span>{p.character.name}</span> : <Link href={paths.character(p.character.id)}>{p.character.name}</Link>}

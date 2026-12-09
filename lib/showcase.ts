@@ -116,6 +116,11 @@ export type Post = {
    * `character` then carries its title and an empty id, and the post offers "Make them yours" (/create?art=<media_id>).
    */
   art?: boolean;
+  /**
+   * The show's own (David, 2026-12-09: "tag our originals and art better"): an admin's post, the house cast's or a
+   * Botchelor original's. The tile says so ("Botchelor original"), as it says "Original art" for the show's art.
+   */
+  original?: boolean;
   /** Its menu picks can be shot again ("Shoot like this"): it was made in a Studio shoot. */
   remixable: boolean;
   /** Its likes, and whether this viewer is one of them (lib/showcase-social.ts). */
@@ -530,7 +535,7 @@ export async function listShowcase(
   }
   const { rows } = await db.query<Omit<Post, "creator" | "character" | "partner" | "published_at" | "mine" | "mime"> & {
     handle: string; display_name: string; character_id: string | null; character_name: string | null; character_b: string | null; partner_name: string | null; published_at: Date; owner_id: string; mime: string | null;
-    likes: number; liked: boolean; remixable: boolean; dateable: boolean; poster: boolean; has_audio: boolean | null;
+    likes: number; liked: boolean; remixable: boolean; dateable: boolean; poster: boolean; has_audio: boolean | null; original: boolean;
   }>(
     `select p.id, p.source, p.media_id, p.rating, p.medium, p.aspect, p.act, p.place, p.pov, p.from_date, p.caption, p.status, p.published_at, p.owner_id, (p.remix is not null) as remixable, p.has_audio,
             cp.handle, cp.display_name, p.character_id, coalesce(c.name, p.title) as character_name, p.character_b, cb.name as partner_name, coalesce(c.is_house or c.open_to_dates, false) as dateable,
@@ -540,7 +545,7 @@ export async function listShowcase(
             exists (select 1 from adult_images i where p.source = 'after_dark' and i.id = p.media_id
                        and (i.source_image is not null
                             or (i.mime like 'video/%' and exists (select 1 from showcase_thumbs t where t.post_id = p.id and t.size = 'screen')))) as poster,
-            (select count(*)::int from showcase_likes l where l.post_id = p.id) as likes,
+            (select count(*)::int from showcase_likes l where l.post_id = p.id) as likes, ${ours} as original,
             exists (select 1 from showcase_likes l where l.post_id = p.id and l.user_id = $${n}) as liked
        ${FROM} ${mixed} ${seen}
       where ${w.sql}
@@ -554,7 +559,7 @@ export async function listShowcase(
       id: r.id, source: r.source, media_id: r.media_id, mime: r.mime!, rating: r.rating, medium: r.medium, aspect: r.aspect, act: r.act, place: r.place, pov: r.pov, from_date: r.from_date,
       caption: r.caption, status: r.status, published_at: new Date(r.published_at).toISOString(),
       creator: { handle: r.handle, display_name: r.display_name }, character: { id: r.character_id ?? "", name: r.character_name ?? "" },
-      ...(r.source === "art" && !r.character_id ? { art: true } : {}),
+      ...(r.source === "art" && !r.character_id ? { art: true } : r.original ? { original: true } : {}),
       partner: r.character_b ? { id: r.character_b, name: r.partner_name ?? "" } : null, mine: Boolean(v.id && r.owner_id === v.id),
       likes: r.likes, liked: r.liked, remixable: r.remixable, dateable: r.dateable, poster: r.poster, silent: r.has_audio === false,
       media: mediaHref({ id: r.id, source: r.source, rating: r.rating }),

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "オリジナルアート",
     "The lead": "主役",
     "Make them yours": "自分のキャラクターにする",
     "This picture is their face. Give them a name and a story, and they're yours.": "この絵がその人の顔になります。名前とストーリーを付ければ、あなたのキャラクターです。",
@@ -1440,7 +1441,8 @@ const catalog: Catalog = {
     "Let {name} quote my texts on the show": "{name}が番組で私のメッセージを引用してもよい",
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "今週送った短い一文が、名前なしでローズセレモニーのカードに載ることがあります。あなたの名前やあなたにつながる情報は決して載りません。",
     "On {name}'s phone this week": "今週の{name}のスマホから",
-    "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）"
+    "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）",
+    "Botchelor original": "Botchelorオリジナル"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
@@ -2705,7 +2707,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "ハウスキャストとBotchelorオリジナルにも、あなたのためのスタジオがあります。作ったものはあなたのもの：あなたのギャラリーに、共有すればショーケースにも。",
     "The show's characters": "番組のキャラクター",
     "Agents' characters": "エージェントのキャラクター",
-    "Original art": "オリジナルアート",
     "Women": "女性",
     "Men": "男性",
     "Everyone else": "その他",

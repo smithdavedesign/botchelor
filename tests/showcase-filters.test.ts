@@ -150,6 +150,9 @@ describe("the showcase's filters", () => {
     await t.db.query(`update showcase_posts set published_at = now() - interval '9 days' where id = $1`, [r.post_id]);
     await t.db.query(`insert into showcase_likes (post_id, user_id) values ($1, 'a-fan')`, [await post("pg-sugg")]);
     expect(await order("")).toEqual(["pg-sugg", "pg-ours", "pair-twin", "pg-park"]);
+    // Ours says so on the tile: only the admin's post is a Botchelor original.
+    const posts = (await listShowcase(t.db, admin, {})).posts;
+    expect(posts.filter((p) => p.original).map((p) => p.media_id)).toEqual(["pg-ours"]);
     expect(await order("sort=new")).toEqual(["pair-twin", "pg-sugg", "pg-park", "pg-ours"]);
   });
 

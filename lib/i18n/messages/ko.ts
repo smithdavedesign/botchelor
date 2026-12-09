@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "오리지널 아트",
     "The lead": "주인공",
     "Make them yours": "내 캐릭터로 만들기",
     "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 그들의 얼굴이 됩니다. 이름과 이야기를 주면 당신의 캐릭터가 됩니다.",
@@ -1440,7 +1441,8 @@ const catalog: Catalog = {
     "Let {name} quote my texts on the show": "{name}이(가) 쇼에서 내 메시지를 인용해도 돼요",
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "이번 주에 보낸 짧은 한 줄이 이름 없이 로즈 세레모니 카드에 나올 수 있어요. 이름이나 당신을 알아볼 수 있는 정보는 절대 나오지 않아요.",
     "On {name}'s phone this week": "이번 주 {name}의 휴대폰에서",
-    "A Companion Plan member, quoted with their OK": "Companion Plan 회원, 동의를 받아 인용"
+    "A Companion Plan member, quoted with their OK": "Companion Plan 회원, 동의를 받아 인용",
+    "Botchelor original": "Botchelor 오리지널"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan은 하루 제한이 없습니다: {n}일 무료 체험 후 {price}.",
@@ -2705,7 +2707,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "하우스 캐스트와 Botchelor 오리지널에게도 당신을 위한 스튜디오가 있어요. 만든 것은 당신의 것: 당신의 갤러리에, 공유하면 쇼케이스에도.",
     "The show's characters": "쇼의 캐릭터",
     "Agents' characters": "에이전트의 캐릭터",
-    "Original art": "오리지널 아트",
     "Women": "여성",
     "Men": "남성",
     "Everyone else": "그 외",
