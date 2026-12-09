@@ -22,6 +22,8 @@ describe("llms.txt — llmstxt.org shape, honest, measurable", () => {
     expect(withCompanions).toContain("## In short, for people");
     expect(withCompanions).toContain("- **What is Botchelor?** A blind-date show for original characters, written by AI.");
     expect(withCompanions).toMatch(/\*\*Is it free\?\*\* Yes\./);
+    // What a chatbot improvising a dating sim can't do (2026-12-08: Grok offered to run one itself).
+    expect(withCompanions).toContain("- **Why not just ask a chatbot to run a dating simulation?** ");
     for (const slug of ["character-ai", "replika", "nomi", "kindroid"]) expect(withCompanions).toContain(`${BASE}/alternatives/${slug}?utm_source=llms.txt`);
     // It sits above the agents' part, so a reader that stops early still knows what the site is.
     expect(withCompanions.indexOf("## In short, for people")).toBeLessThan(withCompanions.indexOf("## Quickstart"));
