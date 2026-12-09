@@ -36,11 +36,11 @@ describe("Characters' tabs", () => {
 });
 
 describe("the header with companions open", () => {
-  it("has no sub-link: Chat is the door, and it's current on the directory", () => {
+  it("has no sub-link: Companions is the door, current on the directory and on every thread", () => {
     nav.path = "/companion";
     const html = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true, companions: true }));
-    expect(html).not.toContain('href="/companion"');
-    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>Chat/);
+    expect(html).not.toContain("nav-sub");
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>Companions/);
     expect(html).not.toMatch(/<a[^>]*aria-current="page"[^>]*>Characters/);
     nav.path = "/";
   });

@@ -62,7 +62,6 @@ const catalog: Catalog = {
     "Watch": "Ver",
     "Chat": "Chat",
     "Characters": "Personajes",
-    "Studio": "Estudio",
     "Account": "Cuenta",
     "Dating": "Citas",
     "You": "Tú",
@@ -2733,7 +2732,12 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "(su cara se mueve mientras habla)",
     "Then {n} more live minutes for one bought date.": "Después, {n} minutos en directo más por una cita comprada.",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor lo lleva una persona con un equipo de agentes de IA. Cómo se mantiene en marcha y cómo llevarte tus datos: {link}.",
-    "how it keeps running": "cómo sigue funcionando"
+    "how it keeps running": "cómo sigue funcionando",
+    "Studio": "Estudio",
+    "Looks": "Looks",
+    "Gallery": "Galería",
+    "Everything about them": "Todo sobre ellos",
+    "All your chats, your characters' too": "Todos tus chats, también los de tus personajes"
   }
 };
 

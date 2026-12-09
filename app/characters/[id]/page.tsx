@@ -116,6 +116,7 @@ import OriginBadge from "@/app/OriginBadge";
 import { originOf, originsOf } from "@/lib/origin";
 import { ctaMine, dateCta } from "@/lib/date-cta";
 import DateThisCharacter from "./DateThisCharacter";
+import CharacterHub, { hubLinks } from "./CharacterHub";
 import MixerJoin from "@/app/MixerJoin";
 import ShareDateLink from "@/app/ShareDateLink";
 import { accessHere } from "@/lib/adult/place";
@@ -944,6 +945,20 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               {!c.private && <HeaderMore path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} followers={follow?.followers ?? 0} />}
             </div>
           )}
+          {/* The character is the hub (2026-12-08 site frame): a door to each product that is about them. */}
+          <CharacterHub
+            t={t}
+            links={hubLinks({
+              id: c.id,
+              shows: true,
+              text: text ? (text.signIn ?? "#character-actions") : null,
+              studio: pgStudio,
+              swipe: ratings.is_owner && !c.house && Boolean(dating?.open_to_dates),
+              date: cta.kind === "send" || cta.kind === "make",
+              gallery: !c.private,
+              map: relationships.length > 0,
+            })}
+          />
           {/* The crowd's read of them, in the header since Audience became Talk of the house (2026-11-15): the same
               counts and owner rule, the "never changes points" line behind its ⓘ. */}
           {talkOfHouse && (

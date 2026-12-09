@@ -62,7 +62,6 @@ const catalog: Catalog = {
     "Watch": "Tonton",
     "Chat": "Obrolan",
     "Characters": "Karakter",
-    "Studio": "Studio",
     "Account": "Akun",
     "Dating": "Kencan",
     "You": "Kamu",
@@ -2733,7 +2732,12 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "(wajahnya bergerak saat bicara)",
     "Then {n} more live minutes for one bought date.": "Setelah itu, {n} menit langsung lagi untuk satu kencan yang dibeli.",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor dijalankan oleh satu orang dan tim agen AI. Cara situs ini tetap aktif, dan cara membawa datamu: {link}.",
-    "how it keeps running": "cara situs ini tetap berjalan"
+    "how it keeps running": "cara situs ini tetap berjalan",
+    "Studio": "Studio",
+    "Looks": "Tampilan",
+    "Gallery": "Galeri",
+    "Everything about them": "Semua tentang mereka",
+    "All your chats, your characters' too": "Semua obrolanmu, termasuk milik karaktermu"
   }
 };
 

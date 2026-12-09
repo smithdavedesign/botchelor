@@ -69,25 +69,25 @@ describe("the header's date meter", () => {
 // Three doors and the account, the same for everyone (2026-11-15, lib/nav-chat.ts): Watch · Chat · Characters ·
 // Account. Chat is one door for every thread: what was Dating (/matches, the deck, a thread) and what was Companions
 // (/companion). The show's other rooms live under Watch, on the ShowTabs strip: Watch · House · Season.
-describe("the nav: Watch · Chat · Characters · Account", () => {
+describe("the nav: Watch · Companions · Characters · Create · Account", () => {
   const labels = (html: string) => [...(html.match(/<div id="nav-menu"[\s\S]*$/)?.[0] ?? "").matchAll(/<a[^>]*href="(\/[a-z]*)"[^>]*>([A-Z][a-z]+)/g)].map((m) => `${m[2]} ${m[1]}`);
 
   it("shows the same doors to someone with a character and to a newcomer, who also gets the create button", () => {
     const owner = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true }));
-    expect(labels(owner).slice(0, 5)).toEqual(["Watch /watch", "Chat /chat", "Characters /characters", "Studio /studio", "Account /account"]);
-    for (const gone of ["/graph", "/showcase", "/swipe", "/companion", "/matches"]) expect(owner).not.toContain(`href="${gone}"`);
+    expect(labels(owner).slice(0, 5)).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Account /account"]);
+    for (const gone of ["/graph", "/showcase", "/swipe", "/chat", "/matches"]) expect(owner).not.toContain(`href="${gone}"`);
     expect(owner).not.toContain("Dating");
     const newcomer = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: false }));
-    expect(newcomer).toMatch(/<a[^>]*href="\/chat"[^>]*>Chat/);
+    expect(newcomer).toMatch(/<a[^>]*href="\/companion"[^>]*>Companions/);
     expect(newcomer).toContain('href="/create"');
     // Companions is no sub-link any more, open or not.
     expect(renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true, companions: true }))).not.toContain("nav-sub");
   });
 
-  it("puts one number on Chat: unread texts of both kinds", () => {
+  it("puts one number on Companions: unread texts of both kinds", () => {
     const html = renderToStaticMarkup(createElement(Nav, { tokens: 3, texts: 4 }));
-    expect(html).toMatch(/<a[^>]*href="\/chat"[^>]*>Chat<span class="nav-count" aria-label="4 unread texts">4<\/span><\/a>/);
-    expect(renderToStaticMarkup(createElement(Nav, { tokens: 3, texts: 0 }))).not.toMatch(/Chat<span class="nav-count"/);
+    expect(html).toMatch(/<a[^>]*href="\/companion"[^>]*>Companions<span class="nav-count" aria-label="4 unread texts">4<\/span><\/a>/);
+    expect(renderToStaticMarkup(createElement(Nav, { tokens: 3, texts: 0 }))).not.toMatch(/Companions<span class="nav-count"/);
     expect(renderToStaticMarkup(createElement(Nav, { tokens: 3, texts: 120 }))).toContain(">99+</span>");
     // The layout counts both kinds for it (lib/inbox.ts unreadChatTexts).
     expect(readFileSync("app/layout.tsx", "utf8")).toContain("(navChat ? unreadChatTexts(db, viewerId) : unreadTexts(db, viewerId))");

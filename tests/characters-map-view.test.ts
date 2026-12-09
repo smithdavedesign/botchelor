@@ -38,9 +38,9 @@ describe("the Cards | Map switch", () => {
 
   it("sits beside the Characters tabs, and the header's Characters door is current on the map", () => {
     expect(readFileSync("app/characters/(list)/page.tsx", "utf8")).toMatch(/<div className="characters-strip">\s*<CharactersTabs[^>]*\/>\s*<ViewSwitch current="cards"/);
-    const characters = { href: "/characters", label: "Characters", also: ["/graph"] };
-    expect(readFileSync("app/Nav.tsx", "utf8")).toContain('{ href: "/characters", label: msg("Characters"), also: ["/graph"] }');
-    expect(readFileSync("app/PhoneTabBar.tsx", "utf8")).toContain('{ href: "/characters", label: msg("Characters"), icon: "users", also: ["/graph"] }');
+    const characters = { href: "/characters", label: "Characters", also: ["/graph", "/showcase", "/reels"] };
+    expect(readFileSync("app/Nav.tsx", "utf8")).toContain('{ href: "/characters", label: msg("Characters"), also: ["/graph", "/showcase", "/reels"] }');
+    expect(readFileSync("app/PhoneTabBar.tsx", "utf8")).toContain('{ href: "/characters", label: msg("Characters"), icon: "users", also: ["/graph", "/showcase", "/reels"] }');
     expect(atLink(characters, "/graph")).toBe(true);
     expect(atLink(characters, "/graph/world/abc")).toBe(true);
   });

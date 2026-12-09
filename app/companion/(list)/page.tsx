@@ -230,6 +230,13 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), they have their own week on the show to tell you about, and only you see the conversation. Every companion is an AI character, not a real person.")}
       >
         <PlanLine a={allowance} t={t} lang={HTML_LANG[locale]} />
+        {/* Companions is the header's door for every thread now (2026-12-08 site frame), so the full inbox, your
+            characters' threads included, is one tap from here. */}
+        <p className="companion-plan-line small">
+          <Link href="/chat" data-track="companion-all-chats">
+            {t("All your chats, your characters' too")}
+          </Link>
+        </p>
       </Hero>
       {!allowance.unlimited && !allowance.admin && <PlanBand t={t} lang={HTML_LANG[locale]} />}
       <CompanionBrowser threads={threads} others={[...yours, ...cast]} initial={initial} />
