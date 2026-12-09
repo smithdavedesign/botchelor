@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { getT, urlLocale } from "@/lib/i18n/server";
-import { english, type T } from "@/lib/i18n/translate";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import VenuePhoto from "@/app/VenuePhoto";
+import { redirect } from "next/navigation";
 import { showSetBackground } from "@/lib/show-sets";
-import Avatar from "@/app/Avatar";
 import { FeedEntry } from "@/app/EpisodeItem";
 import Icon from "@/app/Icon";
 import JsonLd from "@/app/JsonLd";
@@ -32,7 +30,6 @@ import { revealBoard } from "@/lib/weekly-reveal";
 import { recouplingBoard } from "@/lib/recoupling";
 import { ballotResult } from "@/lib/season-vote";
 import { seasonIdOf } from "@/lib/season-window";
-import { leadAndSuitors } from "@/lib/season-cast";
 import { shortName } from "@/lib/names";
 import { thisWeekOn } from "@/lib/season-format";
 import { seasonPageLiveOn } from "@/lib/season-page";
@@ -41,7 +38,7 @@ import { seasonFormatNow } from "@/lib/season-format-store";
 import { showSince } from "@/lib/show-since";
 import { dareBoard } from "@/lib/dares";
 import { situationBoard } from "@/lib/situations";
-import { listAiredFeed, listAiringSoon, parsePage, type AiringSoon } from "@/lib/game";
+import { listAiredFeed, listAiringSoon, parsePage } from "@/lib/game";
 import { feedEpisodes, withoutEpisode } from "@/lib/feed-items";
 import { userIdFromCookieStore } from "@/lib/http";
 import { getProfileName } from "@/lib/people";
@@ -49,7 +46,8 @@ import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { forViewer, shared } from "@/lib/shared-cache";
 import { countRecentPrivateDates, listLobby, type LobbyEntry } from "@/lib/watch";
 import { weekRecapOn } from "@/lib/week-recap";
-import { dateBadge, dateNumberOf, endingLabel } from "@/lib/rules";
+import { isOnShow, onShowWith } from "@/lib/on-show";
+import { AiringCard, RoomCard, startsIn } from "./WatchCards";
 import StripPager from "./StripPager";
 import Pager from "@/app/Pager";
 import ShowTabs from "@/app/ShowTabs";
@@ -93,72 +91,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
   });
 }
 
-/** "in 2h 10m", "in 4 min", for a premiere's start. */
-function startsIn(iso: string | null, now: number, t: T = english): string {
-  if (!iso) return t("soon");
-  const mins = Math.max(1, Math.round((new Date(iso).getTime() - now) / 60_000));
-  return mins >= 60 ? t("in {h}h {m}m", { h: Math.floor(mins / 60), m: mins % 60 }) : t("in {m} min", { m: mins });
-}
-
-/** "Airs in 6 min", or "Airs any minute" once its window has closed and it's waiting for its turn on air. */
-function airsIn(iso: string, now: number, t: T = english): string {
-  const mins = Math.round((new Date(iso).getTime() - now) / 60_000);
-  if (mins < 1) return t("Airs any minute");
-  return mins >= 60 ? t("Airs in {h}h {m}m", { h: Math.floor(mins / 60), m: mins % 60 }) : t("Airs in {m} min", { m: mins });
-}
-
-function RoomCard({ room, action, t = english }: { room: LobbyEntry; action: string; t?: T }) {
-  const [a, b] = room.characters;
-  return (
-    // "Start it" starts it (lib/watch.ts syncRoom `start`); any other way into a waiting room asks first. Not prefetched:
-    // every card on the lobby used to render its room in the background, whether anyone opened it or not.
-    <Link href={room.status === "ready" ? `${room.room_path}?start=1` : room.room_path} prefetch={false} className={`card watch-lobby-card is-${room.status}`}>
-      {/* A room still to start shows where the date is, across its top (pass 2 of the visual pop audit). */}
-      {(room.status === "ready" || room.status === "upcoming") && room.venue && <VenuePhoto venue={room.venue} className="watch-lobby-top" />}
-      <div className="watch-lobby-avatars">
-        <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} size={44} />
-        <Avatar seed={b.id} name={b.name} hue={b.hue} house={b.house} portraitSrc={b.portrait} size={44} />
-      </div>
-      <div className="watch-lobby-meta">
-        <strong>
-          <span className="nowrap">{a.name} ×</span> <span className="nowrap">{b.name}</span>
-        </strong>
-        <span className="muted">
-          {room.kind === "template" ? t("Open room") : t("Premiere")} · {room.phase_label}
-          {/* "Date 7", as every badge numbers a date (lib/rules.ts dateBadge): "SEVENTH DATE" was cut off on a phone. */}
-          {room.date_number && <span className="badge watch-lobby-second">{dateBadge(room.date_number)}</span>}
-        </span>
-      </div>
-      {/* A room to start or replay: its action looks like the button it is (the whole card is the link). */}
-      <span className={`watch-lobby-live${room.status === "live" ? " on" : ""}${room.status === "ready" || room.status === "replay" ? " is-action" : ""}`}>{action}</span>
-    </Link>
-  );
-}
-
 /** How many replays the strip carries: the newest, sideways, so they never add to the page's length. */
 const REPLAYS_SHOWN = 12;
-
-/** One unaired date in the "Airing soon" strip: the pair, when it airs, and the call to predict it. */
-function AiringCard({ episode, now, t = english }: { episode: AiringSoon; now: number; t?: T }) {
-  const [a, b] = episode.characters;
-  return (
-    <li>
-      <Link href={episode.share_path} className="card watch-airing-card">
-        <span className="watch-airing-avatars">
-          <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} size={36} />
-          <Avatar seed={b.id} name={b.name} hue={b.hue} house={b.house} portraitSrc={b.portrait} size={36} />
-        </span>
-        <strong className="watch-airing-names">
-          {a.name} × {b.name}
-        </strong>
-        <span className="chip watch-airing-when">{airsIn(episode.airs_at, now, t)}</span>
-        <span className="watch-airing-call">
-          {episode.my_pick ? t("You picked {ending}", { ending: t(endingLabel(episode.my_pick, dateNumberOf(episode))) }) : `${t("Call it")} →`}
-        </span>
-      </Link>
-    </li>
-  );
-}
 
 /**
  * Everything to watch, on one page (David, 2026-10-18: Watch and "Episodes & leagues" merged; /feed redirects here), in
@@ -170,24 +104,24 @@ function AiringCard({ episode, now, t = english }: { episode: AiringSoon; now: n
 export default async function WatchLobbyPage({ searchParams }: { searchParams: Search }) {
   const search = await searchParams;
   const page = parsePage(search.page);
-  // Every date, not only the lead's (?all=1): the archive stays one press away on a Botchelor month.
-  const everyDate = search.all === "1";
+  // "Every date" was here (?all=1) until everyone else's dates got their own page.
+  if (search.all === "1") redirect("/dates");
   const db = await getDb();
   // A Botchelor season (lib/ceremony.ts; loaded by getDb): its Recent episodes are the lead's dates (David, 2026-12-02:
   // "we should only care about and see dates for Teo"). Any other month lists every date, as before.
-  const leadId = leadAndSuitors()?.lead ?? null;
-  const feedWith = everyDate ? null : leadId;
+  // Everyone else's, and the mixers, are on /dates (lib/on-show.ts).
+  const leadId = onShowWith();
   // The page in the visitor's language (docs/i18n.md): its own words; the cards and votes it holds are next.
   const t = await getT();
   const viewerId = userIdFromCookieStore(await cookies());
   // Someone signed out sees what everyone does: from a few seconds' shared copy (lib/shared-cache.ts). What's the same
   // for everyone (the private-date count, the reunion, the week's shifts, the season's format) is shared by all.
   const mine = <T,>(key: string, load: () => Promise<T>) => forViewer(viewerId, key, load);
-  const [rooms, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere] = await Promise.all([
+  const [lobby, privateDates, airing, latest, profileName, situation, dares, record, showNews, seasonDef, recoupling, ballot, reveal, insider, ceremony, story, premiere] = await Promise.all([
     mine("lobby", () => listLobby(db)),
     shared("watch:private-dates", () => countRecentPrivateDates(db)),
-    mine("home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes())),
-    mine(`watch:feed:${page}:${feedWith ?? "all"}`, () => listAiredFeed(db, viewerId, page, undefined, { with: feedWith })),
+    mine("home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { with: leadId })),
+    mine(`watch:feed:${page}:${leadId ?? "all"}`, () => listAiredFeed(db, viewerId, page, undefined, { with: leadId })),
     getProfileName(db, viewerId),
     mine("home:situation", () => situationBoard(db, viewerId)).catch(() => null),
     mine("home:dares", () => dareBoard(db, viewerId)).catch(() => null),
@@ -213,6 +147,7 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   // A mixer night is one entry of the list (2026-11-08 UI audit, item 2); its tables are still each a date.
   const feed = feedEpisodes(latest.items);
   const now = Date.now();
+  const rooms = lobby.filter((r) => isOnShow(r.characters, leadId));
   const live = rooms.filter((r) => r.status === "live");
   // One room a pair to start, whichever way round (the 2026-11-22 audit: Sable × Nell sat beside Nell × Sable).
   const pairKey = (r: LobbyEntry) => r.characters.map((c) => c.id).sort().join(" ");
@@ -224,7 +159,6 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
   const featured = page === 1 && live.length === 0 ? pickFeaturedDate(feed) : null;
   // The lead's first name, for the line over Recent episodes (a Botchelor season only).
   const leadName = leadId && ceremony?.lead.id === leadId ? shortName(ceremony.lead.name) : null;
-  const listPath = (n: number) => (everyDate ? `/watch?all=1${n > 1 ? `&page=${n}` : ""}` : pagePath(n));
   const listed = featured ? withoutEpisode(latest.items, featured.episode_id) : latest.items;
 
   // The three blocks (the 2026-11-14 design audit, item 3: /watch was 14 sections and 7,400px on a phone, with no answer
@@ -385,18 +319,10 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         <h2 id="latest-head" className="watch-block-head">
           {t("Recent episodes")}{page > 1 ? ` · ${t("page {n}", { n: page })}` : ""}
         </h2>
-        {/* A Botchelor month lists the lead's dates; the rest are one press away, and back. */}
+        {/* A Botchelor month lists the lead's dates; everyone else's, and the mixers, have their own page. */}
         {leadName && (
-          <p className="muted small" data-feed={feedWith ? "lead" : "all"}>
-            {feedWith ? (
-              <>
-                {t("{name}'s dates.", { name: leadName })} <Link href="/watch?all=1#latest">{t("Every date")} →</Link>
-              </>
-            ) : (
-              <>
-                {t("Every date.")} <Link href="/watch#latest">{t("Only {name}'s dates", { name: leadName })} →</Link>
-              </>
-            )}
+          <p className="muted small" data-feed="lead">
+            {t("{name}'s dates.", { name: leadName })} <Link href="/dates">{t("Everyone else's dates")} →</Link>
           </p>
         )}
         {listed.length ? (
@@ -410,14 +336,14 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         ) : latest.total > 0 ? (
           <p className="muted">
             {t("There's no page {n}: the latest episodes run to page {last}.", { n: page, last: latest.pages })}{" "}
-            <Link href={`${listPath(latest.pages)}#latest`}>{t("Go to page {n}", { n: latest.pages })}</Link>.
+            <Link href={`${pagePath(latest.pages)}#latest`}>{t("Go to page {n}", { n: latest.pages })}</Link>.
           </p>
         ) : (
           <p className="muted">
             {t("Nothing has aired yet.")} <Link href="/create">{t("Send a character on a date")}</Link>.
           </p>
         )}
-        <Pager page={page} pages={latest.pages} label={t("Latest episodes pages")} href={(n) => `${listPath(n)}#latest`} prev={t("Newer")} next={t("Older")} />
+        <Pager page={page} pages={latest.pages} label={t("Latest episodes pages")} href={(n) => `${pagePath(n)}#latest`} prev={t("Newer")} next={t("Older")} />
 
         {privateDates > 0 && (
           <p className="private-teaser private-teaser-compact">

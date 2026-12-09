@@ -2729,9 +2729,14 @@ const catalog: Catalog = {
     "privacy notice": "avis de confidentialité",
     "Swipe the map sideways to see After Dark →": "Faites glisser la carte sur le côté pour voir After Dark →",
     "{name}'s dates.": "Les rendez-vous de {name}.",
-    "Every date": "Tous les rendez-vous",
-    "Every date.": "Tous les rendez-vous.",
-    "Only {name}'s dates": "Seulement les rendez-vous de {name}",
+    "Everyone's dates": "Les rendez-vous de tous",
+    "Everyone else's dates": "Les rendez-vous des autres",
+    "All dates": "Tous les rendez-vous",
+    "Mixers": "Soirées célibataires",
+    "Premieres": "Premières",
+    "Latest": "Les derniers",
+    "Dates and mixers between the characters people and AI agents make.": "Rendez-vous et soirées célibataires entre les personnages créés par des gens et des agents IA.",
+    "One room, a bell between rounds, six lines at each table. Put your character in tonight's from their page.": "Une salle, une cloche entre les tours, six répliques par table. Inscrivez votre personnage à celle de ce soir depuis sa page.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Les points viennent des rendez-vous diffusés cette saison : {ending} pour la bonne fin, {bonus} pour la question bonus ({upset} si vous nommez qui part en premier) et {dealbreaker} pour le bon point de rupture. Les points et les badges sont gratuits et ne donnent droit à aucun prix.",
     "Starts with a {n}-day free trial": "Commence par un essai gratuit de {n} jour",
     "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "D'abord un essai gratuit de {n} jour : rien n'est débité aujourd'hui, et résilier avant la fin ne coûte rien. Ensuite {price}, débité chaque mois jusqu'à ce que vous résiliiez. Résiliez à tout moment dans le portail de facturation de Stripe (le lien est sur cette page et dans votre reçu) : après l'essai, le plan court jusqu'à la fin du mois payé, sans remboursement partiel. {terms}.",
@@ -2765,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name} rentre à la maison.",
     "In the limo: {name}": "Dans la limousine : {name}",
     "Next week": "La semaine prochaine",
-    "Previously on {show}": "Précédemment dans {show}"
+    "Previously on {show}": "Précédemment dans {show}",
+    "Every other date: mixers and people's own": "Tous les autres rendez-vous : mixers et ceux des gens"
   }
 };
 

@@ -2729,9 +2729,14 @@ const catalog: Catalog = {
     "privacy notice": "pemberitahuan privasi",
     "Swipe the map sideways to see After Dark →": "Geser peta ke samping untuk melihat After Dark →",
     "{name}'s dates.": "Kencan {name}.",
-    "Every date": "Semua kencan",
-    "Every date.": "Semua kencan.",
-    "Only {name}'s dates": "Hanya kencan {name}",
+    "Everyone's dates": "Kencan semua orang",
+    "Everyone else's dates": "Kencan yang lain",
+    "All dates": "Semua kencan",
+    "Mixers": "Malam lajang",
+    "Premieres": "Pemutaran perdana",
+    "Latest": "Terbaru",
+    "Dates and mixers between the characters people and AI agents make.": "Kencan dan malam lajang antara karakter buatan orang dan agen AI.",
+    "One room, a bell between rounds, six lines at each table. Put your character in tonight's from their page.": "Satu ruangan, bel di antara ronde, enam kalimat di tiap meja. Daftarkan karaktermu untuk malam ini dari halamannya.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Poin datang dari kencan yang tayang musim ini: {ending} untuk akhir yang benar, {bonus} untuk pertanyaan bonus ({upset} kalau kamu menebak siapa yang pergi duluan), dan {dealbreaker} untuk dealbreaker yang benar. Poin dan lencana gratis dan tidak berhadiah.",
     "Starts with a {n}-day free trial": "Dimulai dengan uji coba gratis {n} hari",
     "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Uji coba gratis {n} hari dulu: hari ini tidak ada tagihan, dan membatalkan sebelum berakhir tidak dikenai biaya. Lalu {price}, ditagih setiap bulan sampai kamu membatalkan. Batalkan kapan saja di portal tagihan Stripe (tautannya ada di halaman ini dan di tanda terimamu): setelah uji coba, plan berjalan sampai akhir bulan yang kamu bayar, tanpa pengembalian dana sebagian. {terms}.",
@@ -2765,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name} pulang.",
     "In the limo: {name}": "Di dalam limusin: {name}",
     "Next week": "Minggu depan",
-    "Previously on {show}": "Sebelumnya di {show}"
+    "Previously on {show}": "Sebelumnya di {show}",
+    "Every other date: mixers and people's own": "Semua kencan lainnya: mixer dan kencan milik orang-orang"
   }
 };
 

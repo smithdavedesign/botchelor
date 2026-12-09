@@ -230,8 +230,10 @@ dates for Teo"). The first nights showed last season's cast everywhere, so on a 
   to the classic deal and put two suitors on a date).
 - **Last season's leftovers**: a house room nobody started before the 1st is neither offered (`listLobby`) nor aired on
   its own (`houseRoomDue` / `houseRoomAirsAt` in [`lib/air.ts`](../lib/air.ts)), on any format.
-- **Recent episodes** list the lead's dates (`listAiredFeed(…, { with: lead })`); "Every date" (`/watch?all=1`) is the
-  whole archive.
+- **Every list of dates on the show's pages** (home's Just aired, hero and clip, the 18+ gate, Watch, /calls, an episode's
+  Up next, the Sunday letter, the week in review) keeps to the lead's dates (`onShowWith` in
+  [`lib/on-show.ts`](../lib/on-show.ts); David, 2026-12-08: "only show relevant things to the show"). Everyone else's
+  dates and the mixers are on **`/dates`**; `/watch?all=1` goes there.
 - **The house**: the story map keeps only ties between the cast, rivalries over the lead and nothing from before the 1st
   (`season_only` in [`lib/story-map.ts`](../lib/story-map.ts)); the daily scene talks about the lead's dates first
   (`airedSince`).

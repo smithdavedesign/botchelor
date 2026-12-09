@@ -6,6 +6,7 @@ import { ALTERNATIVES, alternativePath } from "@/lib/alternatives";
 import { STATUS_PAGE_URL } from "@/lib/company";
 import { companionOpen } from "@/lib/companion-shared";
 import { getDb } from "@/lib/db";
+import { getT } from "@/lib/i18n/server";
 import { leagueShown } from "@/lib/model-league";
 import { marketHasListings } from "@/lib/money/marketplace";
 import { pageMetadata } from "@/lib/seo";
@@ -27,6 +28,7 @@ export const dynamic = "force-dynamic";
  * footer's old ones, under the same headings, and "About this show" is the footer's old fold, word for word.
  */
 export default async function EverythingPage() {
+  const t = await getT();
   // The model league is linked once it has something to show (lib/model-league.ts leagueShown).
   // The market is linked once something is on sale (lib/money/marketplace.ts marketHasListings).
   const [league, market] = await Promise.all([leagueShown(), getDb().then((db) => marketHasListings(db)).catch(() => false)]);
@@ -43,6 +45,7 @@ export default async function EverythingPage() {
           <h2 id="the-show">The show</h2>
           <ul>
             <li><Link href="/watch">Watch tonight&apos;s dates</Link></li>
+            <li><Link href="/dates">{t("Everyone's dates")}</Link></li>
             <li><Link href="/house">The house</Link></li>
             <li><Link href="/seasons">Every season</Link></li>
             <li><Link href="/hall-of-fame">The Hall of Fame: all-time records</Link></li>

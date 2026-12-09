@@ -132,9 +132,6 @@ export type HomeClip = {
   ending: string | null;
 };
 
-/** The first days of a season, when the home clip is the lead's date from it if one has a clip (latestHomeClip). */
-const SEASON_OPENING_DAYS = 7;
-
 /**
  * Not one of our own test characters (2026-11-30: the home hero played the owner's daily test character to every
  * visitor): a character `x` whose owner is ours (lib/our-traffic.ts loadOurIds, $4: admins, our scripts and checks, the
@@ -166,14 +163,13 @@ export async function datesWithOurTestCharacters(db: Db, ids: readonly string[],
 /**
  * The newest clip of the last CLIP_FRESH_DAYS whose date is still public and featurable (the story check hasn't found
  * its ending contradicting its lines as written: lib/story-check-gate.ts), between characters that aren't our own test
- * characters (notOurTestCharacter), or null. In a season's first SEASON_OPENING_DAYS, a date of the season's lead that
- * aired in it comes first (the launch week opens on the season itself). One query: an older fresh clip stands in for a
+ * characters (notOurTestCharacter), or null. On a season with a lead, a date of theirs that aired in it comes first
+ * (lib/on-show.ts; it was only the first week's until 2026-12-08). One query: an older fresh clip stands in for a
  * contradicting newest one.
  */
 export async function latestHomeClip(db: Db, now: Date = new Date()): Promise<HomeClip | null> {
   const ours = await loadOurIds(db);
   const season = seasonWindow(now).start;
-  const opening = now.getTime() - season.getTime() < SEASON_OPENING_DAYS * 86_400_000;
   const row = (
     await db.query<{ id: string; episode_id: string; width: number; height: number; seconds: string; a_name: string; b_name: string; ending: Ending | null; date_number: number | null }>(
       `with lead as (
@@ -187,11 +183,11 @@ export async function latestHomeClip(db: Db, now: Date = new Date()): Promise<Ho
          join characters b on b.id = e.character_b
         where c.created_at > $2::timestamptz - make_interval(days => $3::int) and ${STILL_PUBLIC} and ${featurableSql("e")}
           and ${notOurTestCharacter("a")} and ${notOurTestCharacter("b")}
-        order by ($6::boolean and e.revealed_at >= $7::timestamptz
+        order by (e.revealed_at >= $6::timestamptz
                   and (select id from lead) in (e.character_a, e.character_b)) is true desc,
                  c.created_at desc
         limit 1`,
-      [REPORT_HIDE_THRESHOLD, now.toISOString(), CLIP_FRESH_DAYS, ours, seasonIdOf(now), opening, season.toISOString()],
+      [REPORT_HIDE_THRESHOLD, now.toISOString(), CLIP_FRESH_DAYS, ours, seasonIdOf(now), season.toISOString()],
     )
   ).rows[0];
   if (!row) return null;

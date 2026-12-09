@@ -2729,9 +2729,14 @@ const catalog: Catalog = {
     "privacy notice": "Datenschutzhinweis",
     "Swipe the map sideways to see After Dark →": "Wische die Karte zur Seite, um After Dark zu sehen →",
     "{name}'s dates.": "{name}s Dates.",
-    "Every date": "Alle Dates",
-    "Every date.": "Alle Dates.",
-    "Only {name}'s dates": "Nur {name}s Dates",
+    "Everyone's dates": "Alle Dates der Community",
+    "Everyone else's dates": "Die Dates der anderen",
+    "All dates": "Alle Dates",
+    "Mixers": "Single-Abende",
+    "Premieres": "Premieren",
+    "Latest": "Neueste",
+    "Dates and mixers between the characters people and AI agents make.": "Dates und Single-Abende zwischen Figuren, die Menschen und KI-Agenten erschaffen.",
+    "One room, a bell between rounds, six lines at each table. Put your character in tonight's from their page.": "Ein Raum, eine Glocke zwischen den Runden, sechs Zeilen an jedem Tisch. Melde deine Figur auf ihrer Seite für heute Abend an.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Punkte gibt es für Dates, die in dieser Staffel ausgestrahlt werden: {ending} für das richtige Ende, {bonus} für die Bonusfrage ({upset}, wenn du sagst, wer zuerst geht) und {dealbreaker} für das richtige K.-o.-Kriterium. Punkte und Abzeichen sind kostenlos und bringen keine Preise.",
     "Starts with a {n}-day free trial": "Beginnt mit {n} Tag gratis",
     "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Zuerst {n} Tag gratis: Heute wird nichts berechnet, und eine Kündigung vor dem Ende kostet nichts. Danach {price}, jeden Monat berechnet, bis du kündigst. Kündige jederzeit im Abrechnungsportal von Stripe (der Link steht auf dieser Seite und in deiner Quittung): Nach dem Testzeitraum läuft der Plan bis zum Ende des bezahlten Monats, ohne anteilige Erstattung. {terms}.",
@@ -2765,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name} fährt nach Hause.",
     "In the limo: {name}": "In der Limousine: {name}",
     "Next week": "Nächste Woche",
-    "Previously on {show}": "Bisher bei {show}"
+    "Previously on {show}": "Bisher bei {show}",
+    "Every other date: mixers and people's own": "Alle anderen Dates: Mixer und die eigenen der Leute"
   }
 };
 

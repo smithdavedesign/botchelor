@@ -19,6 +19,9 @@ import { staticSitemap } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { BASE_URL, episodeJson, scriptedModel, scriptOutcome, startTestDb, validCharacter } from "./helpers";
 
+// /everything translates with the request's language; a test has no request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (s: string) => s }));
+
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 describe("lib/model-family: a model string as a family (pure)", () => {

@@ -1,0 +1,71 @@
+# Many shows, many seasons, one cast
+
+Dave, 2026-12-09: lay Botchelor out like a streaming service, with several shows, several seasons each, and characters
+on more than one show. This is the plan. Step 0 is built; nothing after it is.
+
+## Decided (Dave, 2026-12-09)
+
+- The second show is **Bot Island** (couples and recouplings, the `island` format), in January, with a fresh cast.
+- Botchelor stays one season a month. Only new shows get seasons of their own length.
+- Two shows at most until the site has 100 visitors a day.
+- A character is on one running show at a time, and joins another once that season ends.
+
+## The model
+
+- **A show** has a format, a producer, a budget and seasons. Today there is one: Botchelor.
+- **A season** belongs to one show and runs on that show's dates. Two shows can be in season at once.
+- **An episode** belongs to one season. A date nobody made for a show belongs to none.
+- **A character** belongs to nobody's show. Being on one is a credit: which show, which season, which part.
+
+Whatever belongs to a show lives under that show; whatever belongs to a character lives under Characters. Mixers and
+people's own dates aren't a show: they live at `/dates`.
+
+## The pages
+
+| Page | What it is |
+| --- | --- |
+| `/watch` | The front: one featured show, new episodes, the shows, the cast. A row with under three things in it isn't drawn. |
+| `/shows/<show>` | One show: its current season, episodes, cast, and a season picker |
+| `/shows/<show>/<season>` | A past season in full |
+| `/characters/<id>` | Every show they've been on, then their own dates |
+| `/dates` | Mixers and everyone else's dates |
+
+With one show, `/watch` stays the Botchelor page. The rows of shows appear with the second. Old links (`/house`,
+`/reunion`, `/seasons/<slug>`) redirect.
+
+## What is already there
+
+`shows`, `show_seasons` (with the season's frozen format), `episodes.show_id` and `season_id`, `season_awards`,
+`characterCredits`, `/shows/<id>`, and the season formats as config (docs/data-model.md).
+
+## What stops a second show today
+
+1. Every date is filed under Botchelor: `episodes.show_id` defaults to it, mixers and people's own dates included.
+2. There is one season, the calendar month. `seasonIdOf` is used in 56 files, `seasonWindow` in 36, `seasonFormatNow`
+   in 26, `seasonCastIds` in 24. None is told which show. (2026-12-09, files under `lib` and `app`.)
+3. `season_casts`, `season_leads`, `season_formats` and `ceremonies` are keyed by season id alone. That works if a
+   second show's ids carry its name (`<show>-s1`). `story_beats` is keyed by day: one beat a day for the whole site.
+4. Relationship reads are limited to Botchelor, so a second show's history needs rows of its own.
+
+## The steps
+
+| Step | What changes | What a viewer sees |
+| --- | --- | --- |
+| 0 | Front pages carry only the show; `/dates` for the rest | The show, and nothing else |
+| 1 | A date has a show only when it was made for one; old dates re-filed | Nothing |
+| 2 | Season, cast, lead, format, ceremony and producer take a show | Nothing |
+| 3 | House, reunion and seasons move under `/shows/botchelor`, with a season picker | One home for the show |
+| 4 | The rows on `/watch`, the other shows on a character's page | The streaming layout |
+| 5 | Bot Island, behind a switch, one short season | A second show |
+
+Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
+Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
+a start date.
+
+## Keeping it working as it grows
+
+- **Cost:** each show gets its own daily film cap. Nothing a second show makes can spend Botchelor's.
+- **Speed:** each row is one query with a limit, cached per show. A page never loads a whole cast.
+- **Continuity:** one running show at a time, guest spots included.
+- **Memory:** a character remembers what aired on any show. What hasn't aired stays inside its own show.
+- **Spoilers:** a credit says which show and part, never how it ended, until the viewer's episode list has got there.

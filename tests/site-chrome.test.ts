@@ -12,6 +12,9 @@ import { PUBLIC_PATHS } from "@/lib/site";
 import { proxy as middleware } from "@/proxy";
 import { BASE_URL } from "./helpers";
 
+// /everything translates with the request's language; a test has no request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (s: string) => s }));
+
 const nav = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
 // Whether the model league has its rates yet (lib/model-league.ts leagueShown reads the database; tests/model-league.test.ts

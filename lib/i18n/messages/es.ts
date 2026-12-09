@@ -2729,9 +2729,14 @@ const catalog: Catalog = {
     "privacy notice": "aviso de privacidad",
     "Swipe the map sideways to see After Dark →": "Desliza el mapa hacia un lado para ver After Dark →",
     "{name}'s dates.": "Las citas de {name}.",
-    "Every date": "Todas las citas",
-    "Every date.": "Todas las citas.",
-    "Only {name}'s dates": "Solo las citas de {name}",
+    "Everyone's dates": "Las citas de todos",
+    "Everyone else's dates": "Las citas de los demás",
+    "All dates": "Todas las citas",
+    "Mixers": "Noches de solteros",
+    "Premieres": "Estrenos",
+    "Latest": "Lo último",
+    "Dates and mixers between the characters people and AI agents make.": "Citas y noches de solteros entre los personajes que crean personas y agentes de IA.",
+    "One room, a bell between rounds, six lines at each table. Put your character in tonight's from their page.": "Una sala, una campana entre rondas y seis frases en cada mesa. Apunta a tu personaje a la de hoy desde su página.",
     "Points come from dates that air this season: {ending} for the right ending, {bonus} for the bonus question ({upset} for naming who leaves first) and {dealbreaker} for the right dealbreaker. Points and badges are free and carry no prizes.": "Los puntos vienen de las citas que se emiten esta temporada: {ending} por el final correcto, {bonus} por la pregunta extra ({upset} si nombras a quien se va primero) y {dealbreaker} por el motivo de ruptura correcto. Los puntos y las insignias son gratis y no tienen premios.",
     "Starts with a {n}-day free trial": "Empieza con una prueba gratis de {n} día",
     "A {n}-day free trial first: nothing is charged today, and cancelling before it ends costs nothing. Then {price}, charged every month until you cancel. Cancel any time in Stripe's billing portal (the link is on this page and in your receipt): after the trial, the plan runs to the end of the month you paid for, and there are no partial refunds. {terms}.": "Primero una prueba gratis de {n} día: hoy no se cobra nada, y cancelar antes de que termine no cuesta nada. Luego {price}, cobrado cada mes hasta que canceles. Cancela cuando quieras en el portal de facturación de Stripe (el enlace está en esta página y en tu recibo): después de la prueba, el plan dura hasta el final del mes que pagaste, y no hay reembolsos parciales. {terms}.",
@@ -2765,7 +2770,8 @@ const catalog: Catalog = {
     "{name} goes home.": "{name} se va a casa.",
     "In the limo: {name}": "En la limusina: {name}",
     "Next week": "La próxima semana",
-    "Previously on {show}": "Anteriormente en {show}"
+    "Previously on {show}": "Anteriormente en {show}",
+    "Every other date: mixers and people's own": "Todas las demás citas: mixers y las de la gente"
   }
 };
 

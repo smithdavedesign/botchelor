@@ -906,6 +906,11 @@ export type FeedItem =
 
 export type FeedPage = { items: FeedItem[]; page: number; pages: number; total: number; per_page: number };
 
+/** Which dates a list keeps: only those `with` a character, or only those `without` them (lib/on-show.ts). */
+export type DateScope = { with?: string | null; without?: string | null };
+const scopeId = (o: DateScope): string | null => o.with ?? o.without ?? null;
+const scopeSql = (o: DateScope, n: number): string => (o.with ? ` and $${n}::text in (e.character_a, e.character_b)` : o.without ? ` and $${n}::text not in (e.character_a, e.character_b)` : "");
+
 /** How far back, and how many, the home page's standout list ranks (listStandoutDates). */
 export const STANDOUT_DAYS = 7;
 export const STANDOUT_LIMIT = 12;
@@ -927,17 +932,17 @@ export const STANDOUT_SCORE_SQL = `(coalesce((e.box_score -> 'chemistry' ->> 'fi
  * The story check (lib/story-check-gate.ts): a date whose ending contradicts its lines is left out, and among equal
  * scores a date the check has passed comes first, so the hero prefers a checked one while the backfill runs.
  */
-export async function listStandoutDates(db: Db, viewerId: string | null, days = STANDOUT_DAYS, limit = STANDOUT_LIMIT): Promise<EpisodeView[]> {
+export async function listStandoutDates(db: Db, viewerId: string | null, days = STANDOUT_DAYS, limit = STANDOUT_LIMIT, scope: DateScope = {}): Promise<EpisodeView[]> {
   const { rows: keys } = await db.query<{ id: string }>(
     `select e.id
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
        cross join lateral (select count(*)::int as n from reports r where r.episode_id = e.id) rep
-      where ${PUBLIC_FEED_WHERE} and e.revealed_at > now() - make_interval(days => $3::int) and ${NOT_THE_VIEWERS} and ${featurableSql("e")}
+      where ${PUBLIC_FEED_WHERE} and e.revealed_at > now() - make_interval(days => $3::int) and ${NOT_THE_VIEWERS} and ${featurableSql("e")}${scopeSql(scope, 5)}
       order by ${STANDOUT_SCORE_SQL} desc, ${storyPassedSql("e")} desc, e.revealed_at desc, e.id
       limit $4`,
-    [viewerId, REPORT_HIDE_THRESHOLD, days, limit],
+    [viewerId, REPORT_HIDE_THRESHOLD, days, limit, ...(scopeId(scope) ? [scopeId(scope)] : [])],
   );
   const ids = keys.map((k) => k.id);
   if (!ids.length) return [];
@@ -953,11 +958,12 @@ export async function listStandoutDates(db: Db, viewerId: string | null, days = 
  * placed by its newest table and brings every table of it on the list, in the order they aired. A night with only one
  * table left to show reads as that date.
  */
-export async function listAiredFeed(db: Db, viewerId: string | null, page = 1, perPage = WATCH_PAGE_SIZE, opts: { with?: string | null } = {}): Promise<FeedPage> {
+export async function listAiredFeed(db: Db, viewerId: string | null, page = 1, perPage = WATCH_PAGE_SIZE, opts: DateScope & { mixers?: boolean } = {}): Promise<FeedPage> {
   // `with`: only the dates that character is on (a Botchelor season's lead, app/watch/page.tsx); a mixer night keeps
-  // just their tables. Its placeholder is the last of each statement's.
-  const only = opts.with ?? null;
-  const withSql = (n: number) => (only ? ` and $${n}::text in (e.character_a, e.character_b)` : "");
+  // just their tables. `without`: every date but theirs (app/dates). `mixers`: the mixer nights alone. The character's
+  // placeholder is the last of each statement's.
+  const only = scopeId(opts);
+  const withSql = (n: number) => `${scopeSql(opts, n)}${opts.mixers ? ` and gn.kind = 'mixer'` : ""}`;
   const keyedWith = (n: number) => `select e.id, e.revealed_at, e.created_at,
            case when gn.kind = 'mixer' then 'n:' || gn.id else 'e:' || e.id end as item
       from episodes e
@@ -1016,16 +1022,16 @@ export type AiringSoon = EpisodeView & {
  * soon: call it before it airs"). A date with a watch room airs in its room, so the rooms list it instead. The
  * prediction window (lib/air.ts airWindowMinutes) is passed in, so this module needn't import the airing code.
  */
-export async function listAiringSoon(db: Db, viewerId: string | null, windowMinutes: number, limit = 8): Promise<AiringSoon[]> {
+export async function listAiringSoon(db: Db, viewerId: string | null, windowMinutes: number, limit = 8, scope: DateScope = {}): Promise<AiringSoon[]> {
   const { rows } = await db.query<EpisodeRow & { airs_at: Date | string }>(
     `select x.*, coalesce(ea.air_after, ea.created_at + $3 * interval '1 minute') as airs_at
        from (${EPISODE_SELECT}
               where ${PUBLIC_FEED_WHERE} and e.revealed_at is null and ${NOT_THE_VIEWERS}
-                and not exists (select 1 from watch_parties w where w.episode_id = e.id)) x
+                and not exists (select 1 from watch_parties w where w.episode_id = e.id)${scopeSql(scope, 5)}) x
        join episodes ea on ea.id = x.id
       order by airs_at asc, x.id
       limit $4`,
-    [viewerId, REPORT_HIDE_THRESHOLD, windowMinutes, limit],
+    [viewerId, REPORT_HIDE_THRESHOLD, windowMinutes, limit, ...(scopeId(scope) ? [scopeId(scope)] : [])],
   );
   return rows.map((row) => ({ ...toView(row), airs_at: new Date(row.airs_at).toISOString() }));
 }
