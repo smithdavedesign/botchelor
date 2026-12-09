@@ -19,7 +19,7 @@ import { shortName } from "@/lib/names";
 import { soft } from "@/lib/soft";
 import { STORY_TOKENS, stylesAudience } from "@/lib/writing-style";
 import { fillNodes } from "@/app/fillNodes";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 import { PlanCheckout, PlanWait } from "./PlanCheckout";
@@ -28,13 +28,16 @@ import { introAudioUrl, introOf } from "@/lib/cast-intros";
 import { FACE_LOOP_IDS } from "@/lib/face-loops";
 import type { ReactNode } from "react";
 
-export const metadata: Metadata = {
-  title: "Companion Plan · Botchelor",
-  description: "Talk with every Botchelor companion without a daily limit.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("Companion Plan · Botchelor"),
+  description: t("Talk with every Botchelor companion without a daily limit."),
   // Behind the 18+ gate for people, so out of search with its one address (2026-11-22 audit: indexable, no canonical).
   alternates: { canonical: "/companion/plan" },
   robots: { index: false, follow: true },
 };
+}
 
 const day = (iso: string, lang = "en-US") => new Date(iso).toLocaleDateString(lang, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -109,7 +112,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   if (!companionOpen() && !(auth?.authenticated && (await isAdmin(db, auth.userId))))
     // Closed: say so, never a 404 (mobile audit C21).
     return (
-      <NotOpenYet title={t("The Companion Plan")}>
+      <NotOpenYet t={t} title={t("The Companion Plan")}>
         {fillNodes(t("Unlimited one-to-one chats and calls with the characters. Companions aren't open yet: the characters are on {watch} in the meantime."), {
           watch: <Link href="/watch">{t("Watch")}</Link>,
         })}

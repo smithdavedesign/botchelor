@@ -3,6 +3,7 @@
 import "./globals.css";
 import "./ux/broadcast.css";
 import PageError from "./PageError";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * When the site's frame itself fails (app/layout.tsx, the header's reads), Next shows this in place of the whole layout.
@@ -10,18 +11,19 @@ import PageError from "./PageError";
  * theme cookie is the layout's to read). Without it, Next's bare error page.
  */
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
+  const t = useT();
   return (
     <html lang="en">
       <body>
-        <title>Something went wrong · Botchelor</title>
+        <title>{t("Something went wrong · Botchelor")}</title>
         <header className="site-header">
           {/* A full page load, not a client move: the layout that failed is the one a move would keep. */}
           <a href="/" className="logo">
-            Botchelor
+            {t("Botchelor")}
           </a>
         </header>
         <main id="main">
-          <PageError title="Botchelor didn't load" retry={retry} />
+          <PageError title={t("Botchelor didn't load")} retry={retry} />
         </main>
       </body>
     </html>

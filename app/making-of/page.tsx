@@ -8,7 +8,7 @@ import { PROMO } from "@/lib/promo-videos";
 import { pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { fillNodes } from "@/app/fillNodes";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { msg, type T } from "@/lib/i18n/translate";
 import MemoryMap from "@/app/MemoryMap";
 import NewsletterInline from "@/app/NewsletterInline";
@@ -19,13 +19,16 @@ import s from "./making-of.module.css";
 const { totals, days, frames, first, dayOne } = MAKING_OF;
 const n = (x: number) => x.toLocaleString("en-US");
 
-export const metadata: Metadata = pageMetadata({
-  title: `The making of Botchelor: ${totals.days} days, built in public · Botchelor`,
-  description: `How one person and a crew of AI agents built Botchelor: ${n(totals.prs)} pull requests in ${totals.days} days, day by day, in ${n(totals.screenshots)} screenshots and a time-lapse.`,
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("The making of Botchelor: {days} days, built in public · Botchelor", { days: totals.days }),
+  description: t("How one person and a crew of AI agents built Botchelor: {n} pull requests in {days} days, day by day, in {n2} screenshots and a time-lapse.", { n: n(totals.prs), days: totals.days, n2: n(totals.screenshots) }),
   path: MAKING_OF_PATH,
   // A JPEG (about 70 KB; the PNG was 840 KB), kept a week at the edge by next.config.ts.
   image: { url: "/making-of/share.jpg", width: 1200, height: 630, alt: "The making of Botchelor: the site on a laptop and a phone, day by day", type: "image/jpeg" },
 });
+}
 
 /** How many of day one's commits the page lists before "and N more". */
 const DAY_ONE_SHOWN = 7;
@@ -73,7 +76,7 @@ export default async function MakingOfPage() {
           "@context": "https://schema.org",
           "@type": "VideoObject",
           name: `The making of Botchelor: ${totals.days} days in under a minute`,
-          description: `A time-lapse of botchelor.com being built, day by day, from the screenshots its pull requests committed.`,
+          description: t("A time-lapse of botchelor.com being built, day by day, from the screenshots its pull requests committed."),
           thumbnailUrl: `${base}${PROMO.makingOf.poster}`,
           contentUrl: `${base}${PROMO.makingOf.src}`,
           uploadDate: MAKING_OF.last,

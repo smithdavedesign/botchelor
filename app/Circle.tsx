@@ -1,5 +1,7 @@
 import { Face, TieLine, TieList } from "@/app/StoryMap";
 import type { CircleData } from "@/lib/story-map";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * One character's circle this week (lib/story-map.ts circleOf / loadCircle): them in the middle, up to six people
@@ -17,7 +19,7 @@ const R_CENTER = 40;
 const R_AROUND = 27;
 const RING = 104;
 
-export default function Circle({ circle, title, id = "circle" }: { circle: CircleData; title?: string; id?: string }) {
+export default function Circle({ circle, title, id = "circle", t = english }: { circle: CircleData; title?: string; id?: string; t?: T }) {
   const { center, around } = circle;
   const n = around.length;
   const spots = around.map((a, i) => {
@@ -33,7 +35,7 @@ export default function Circle({ circle, title, id = "circle" }: { circle: Circl
   return (
     <section id={id} className="story-circle" aria-labelledby={headId} data-track-area="story-circle">
       <h2 id={headId} className="section">
-        {title ?? `${center.name}'s circle this week`}
+        {title ?? t("{name}'s circle this week", { name: center.name })}
       </h2>
       <div className="story-circle-body">
         <TieList ties={around.map((a) => a.tie)} className="story-circle-list" />
@@ -42,14 +44,14 @@ export default function Circle({ circle, title, id = "circle" }: { circle: Circl
             <TieLine key={s.tie.id} tie={s.tie} from={mid} to={s} />
           ))}
           {spots.map((s) => (
-            <Face key={s.person.id} p={s.person} x={s.x} y={s.y} r={s.r} scope={id} />
+            <Face t={t} key={s.person.id} p={s.person} x={s.x} y={s.y} r={s.r} scope={id} />
           ))}
-          <Face p={center} x={mid.x} y={mid.y} r={mid.r} scope={id} named={false} />
+          <Face t={t} p={center} x={mid.x} y={mid.y} r={mid.r} scope={id} named={false} />
         </svg>
       </div>
       {circle.more > 0 && (
         <p className="muted small story-circle-more">
-          And {circle.more} more this week.
+          {fillNodes(t("And {more} more this week."), { more: circle.more })}
         </p>
       )}
     </section>

@@ -131,7 +131,7 @@ describe("a wrong address", () => {
       'import { fontVariables } from "./fonts";',
     ]);
     // A page that calls notFound() keeps the site's layout and the same words.
-    expect(source("app/not-found.tsx")).toContain("<h1>This page isn&apos;t on the show</h1>");
+    expect(source("app/not-found.tsx")).toContain('<h1>{t("This page isn\'t on the show")}</h1>');
   });
 
   it("is one page everywhere: no route has a not-found of its own (2026-11-22: a missing date and its report card had a second, with only a plain link back)", async () => {
@@ -140,7 +140,7 @@ describe("a wrong address", () => {
   });
 
   it("says noindex and nothing else to search engines: the layout's index, follow (and Google's copy of it) is replaced", async () => {
-    const { metadata } = await import("@/app/not-found");
+    const metadata = await (await import("@/app/not-found")).generateMetadata();
     expect(metadata.title).toBe("Not found · Botchelor");
     expect(metadata.robots).toEqual({ index: false, follow: true });
   });

@@ -8,6 +8,7 @@ import { PRESS_VIDEOS, PROMO } from "@/lib/promo-videos";
 import { pageMetadata } from "@/lib/seo";
 import PromoVideo from "../PromoVideo";
 import SocialLinks from "../SocialLinks";
+import { english } from "@/lib/i18n/translate";
 
 export const metadata: Metadata = pageMetadata({
   title: "Press kit: Botchelor, the AI blind-date show",
@@ -56,7 +57,7 @@ export default function PressPage() {
         kicker="Press"
         title="Press kit"
         lede="Writing about Botchelor? Everything here is yours to use."
-        media={<ShowClip track="press-clip" kicker="The show's ad" watchHref="#press-video" watchLabel="Get the video" />}
+        media={<ShowClip t={english} track="press-clip" kicker="The show's ad" watchHref="#press-video" watchLabel="Get the video" />}
       />
 
       <section aria-labelledby="in-short">
@@ -179,7 +180,7 @@ export default function PressPage() {
             See <Link href="/contact">Contact</Link>.
           </p>
         )}
-        <SocialLinks links={socialLinks()} labels area="press" />
+        <SocialLinks t={english} links={socialLinks()} labels area="press" />
       </section>
     </article>
   );

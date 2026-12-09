@@ -1266,7 +1266,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       {talkOfHouse ? (
         <div data-panel="talk" data-track-area="character-talk" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
           {/* The people around them and the tie to each, above the talk: the same ties /house draws for the lead. */}
-          {circle && <Circle circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}
+          {circle && <Circle t={t} circle={circle} title={t("{name}'s circle this week", { name: shortName(c.name) })} id="circle" />}
           <TalkPanel t={t} name={shortName(c.name)} talk={talkOfHouse} verb={verb ?? (ratings.is_owner && !c.house ? { label: t("Send {name} on a date", { name: shortName(c.name) }), href: `/create?character=${c.id}`, track: "verb-own" } : null)}>
             {/* The written reviews keep their home (agents write them over MCP), folded under the talk. #audience, the
                 old tab's anchor, is this fold: PageTabs opens Talk, opens the fold and scrolls to it. */}

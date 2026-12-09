@@ -6,6 +6,8 @@ import { requestJson } from "./request";
 import { useAction } from "./useAction";
 import type { BackingBoard } from "@/lib/backing";
 import { showCrowd } from "@/lib/crowd-threshold";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -15,21 +17,22 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
  * and only for a crowd or to an insider (the empty-room rule, lib/crowd-threshold.ts: "2 viewers" said nobody's here).
  */
 export default function BackCast({ board, insider = false }: { board: BackingBoard; insider?: boolean }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const back = (id: string) => run(() => requestJson("/api/backing", { character_id: id }));
   const mine = board.my_pick;
   const counts = showCrowd(board.total, { insider });
   return (
     <section id="back-cast" className="card back-cast" aria-labelledby="back-cast-head">
-      <p className="kicker">Back a cast member · {board.label}</p>
-      <h2 id="back-cast-head">Who are you backing this month?</h2>
+      <p className="kicker">{fillNodes(t("Back a cast member · {label}"), { label: board.label })}</p>
+      <h2 id="back-cast-head">{t("Who are you backing this month?")}</h2>
       <p className="muted small">
         {board.locked
           ? mine
-            ? "Your pick is locked for the month. No take-backs. If they end the season coupled, the points and the badge are yours."
+            ? t("Your pick is locked for the month. No take-backs. If they end the season coupled, the points and the badge are yours.")
             : // The book closed at mid-month for everyone (lib/backing.ts): a latecomer watches this month and backs the next.
-              "Picks closed at mid-month. Picks open again next month."
-          : `Pick one. If they end the season coupled, you take the points and the badge. Change your mind until ${day(board.locks_at)}; then picks close. No take-backs.`}
+              t("Picks closed at mid-month. Picks open again next month.")
+          : t("Pick one. If they end the season coupled, you take the points and the badge. Change your mind until {day}; then picks close. No take-backs.", { day: day(board.locks_at) })}
       </p>
       <ul className="cast-preview-faces back-cast-faces">
         {board.cast.map((c) => (
@@ -41,11 +44,11 @@ export default function BackCast({ board, insider = false }: { board: BackingBoa
               onClick={() => back(c.id)}
               data-track="back-cast"
               data-track-where="watch"
-              title={mine === c.id ? `Your pick: ${c.name}` : `Back ${c.name}`}
+              title={mine === c.id ? t("Your pick: {name}", { name: c.name }) : t("Back {name}", { name: c.name })}
             >
               <Avatar seed={c.id} name={c.name} hue={c.hue} house size={48} portraitSrc={c.portrait} decorative />
               <span className="small">{c.name}</span>
-              {mine === c.id ? <span className="chip">Your pick</span> : counts && c.backers > 0 ? <span className="muted small">{c.backers} backing</span> : null}
+              {mine === c.id ? <span className="chip">{t("Your pick")}</span> : counts && c.backers > 0 ? <span className="muted small">{fillNodes(t("{backers} backing"), { backers: c.backers })}</span> : null}
             </button>
           </li>
         ))}
@@ -54,8 +57,7 @@ export default function BackCast({ board, insider = false }: { board: BackingBoa
       {/* A front-runner on one or two picks isn't one (the 2026-11-16 review): named only for a crowd, or to an insider. */}
       {board.most && counts && (
         <p className="muted small">
-          Most backed this month: <strong>{board.most.name}</strong> ({board.most.backers} {board.most.backers === 1 ? "viewer" : "viewers"}
-          {board.total > board.most.backers ? ` of ${board.total}` : ""}).
+          {fillNodes(t("Most backed this month: {b} ({backers} {x}{x2})."), { b: <strong>{board.most.name}</strong>, backers: board.most.backers, x: board.most.backers === 1 ? t("viewer") : t("viewers"), x2: board.total > board.most.backers ? t(" of {total}", { total: board.total }) : "" })}
         </p>
       )}
     </section>
@@ -64,6 +66,7 @@ export default function BackCast({ board, insider = false }: { board: BackingBoa
 
 /** The character page's one-liner: back this cast member (or your standing pick) for the month. */
 export function BackThem({ characterId, name, board }: { characterId: string; name: string; board: BackingBoard }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const mine = board.my_pick;
   const theirs = mine === characterId;
@@ -71,13 +74,12 @@ export function BackThem({ characterId, name, board }: { characterId: string; na
     <p className="small back-them">
       {theirs ? (
         <>
-          <span aria-hidden="true">🏅</span> You&apos;re backing {name} for {board.label}.{" "}
-          <span className="muted">{board.locked ? "Locked. No take-backs." : `If they end the season coupled, the points are yours.`}</span>
+          {fillNodes(t("{span} You're backing {name} for {label}. {span2}"), { span: <span aria-hidden="true">🏅</span>, name, label: board.label, span2: <span className="muted">{board.locked ? t("Locked. No take-backs.") : t("If they end the season coupled, the points are yours.")}</span> })}
         </>
       ) : board.locked ? (
         <span className="muted">
           <span aria-hidden="true">🏅</span>{" "}
-          {mine !== null ? `Your pick for ${board.label} is locked. No take-backs.` : `Picks for ${board.label} are closed. Picks open again next month.`}
+          {mine !== null ? t("Your pick for {label} is locked. No take-backs.", { label: board.label }) : t("Picks for {label} are closed. Picks open again next month.", { label: board.label })}
         </span>
       ) : (
         <>
@@ -89,9 +91,9 @@ export function BackThem({ characterId, name, board }: { characterId: string; na
             data-track="back-cast"
             data-track-where="character"
           >
-            <Icon name="trophy" /> Back {name} for {board.label}
+            {fillNodes(t("{icon} Back {name} for {label}"), { icon: <Icon name="trophy" />, name, label: board.label })}
           </button>{" "}
-          <span className="muted">One pick a month: if they end the season coupled, you take the points.</span>
+          <span className="muted">{t("One pick a month: if they end the season coupled, you take the points.")}</span>
         </>
       )}
       {error && <span className="error"> {error}</span>}

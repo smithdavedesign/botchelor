@@ -3,6 +3,8 @@ import type { RecouplingBoard } from "@/lib/recoupling";
 import { formatContrast, type SeasonFormatDef, type ThisWeekCard } from "@/lib/season-format";
 import { seasonBanner, seasonNumber } from "@/lib/season-ref";
 import { daysUntil, seasonIdOf } from "@/lib/season-window";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * "tonight", "in 3 days", "in 5h": the countdown to the Recoupling, from the server's clock (the page is dynamic). A day
@@ -32,6 +34,7 @@ export default function SeasonLine({
   now,
   story = null,
   seasonPage = null,
+  t = english,
 }: {
   def: SeasonFormatDef | null;
   card: ThisWeekCard | null;
@@ -42,6 +45,7 @@ export default function SeasonLine({
   story?: { previously: string; tonight: string } | null;
   /** A lead season's own page (lib/season-page.ts), when it's live: the line on how the month differs links it. */
   seasonPage?: string | null;
+  t?: T;
 }) {
   const at = new Date(now);
   const number = seasonNumber(seasonIdOf(at));
@@ -59,7 +63,7 @@ export default function SeasonLine({
   return (
     <details className="season-line ux-fold" id="this-week" data-track-area="this-week">
       <summary>
-        <span className="season-line-text">{parts.join(" · ")}</span> <span className="muted small">What&apos;s on</span>
+        <span className="season-line-text">{parts.join(" · ")}</span> <span className="muted small">{t("What's on")}</span>
       </summary>
       <div className="season-line-body">
         {story && (
@@ -70,7 +74,7 @@ export default function SeasonLine({
         {card?.announce && <p>{card.announce}</p>}
         {card?.announce && picked && (
           <p className="small watch-picked">
-            🗳️ Picked by the viewers: <strong>{picked.title}</strong>, {picked.votes} of {picked.total} votes.
+            {fillNodes(t("🗳️ Picked by the viewers: {b}, {votes} of {total} votes."), { b: <strong>{picked.title}</strong>, votes: picked.votes, total: picked.total })}
           </p>
         )}
         {card?.tease && <p className="muted small">{card.tease}</p>}
@@ -81,7 +85,7 @@ export default function SeasonLine({
               <>
                 {" "}
                 <Link href={seasonPage} data-track="season-line-page">
-                  The season&apos;s page →
+                  {t("The season's page →")}
                 </Link>
               </>
             )}
@@ -89,16 +93,16 @@ export default function SeasonLine({
         )}
         {recoupling?.last && (
           <p className="small">
-            <Link href={recoupling.last.room_path}>Watch the last Recoupling →</Link>
+            <Link href={recoupling.last.room_path}>{t("Watch the last Recoupling →")}</Link>
           </p>
         )}
         {closed && (
           <p className="small">
-            <Link href={closed.path}>🎬 Season {closed.number} is over: watch the recap →</Link>
+            <Link href={closed.path}>{fillNodes(t("🎬 Season {number} is over: watch the recap →"), { number: closed.number })}</Link>
           </p>
         )}
         <p className="small">
-          <Link href="/reunion#next-season">Vote on next season&apos;s show →</Link>
+          <Link href="/reunion#next-season">{t("Vote on next season's show →")}</Link>
         </p>
       </div>
     </details>

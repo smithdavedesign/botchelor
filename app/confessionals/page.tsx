@@ -4,14 +4,15 @@ import { CONFESSIONALS_PATH, listConfessionals, type Confessional } from "@/lib/
 import { getDb } from "@/lib/db";
 import { fillNodes } from "@/app/fillNodes";
 import EmptyState from "@/app/EmptyState";
-import { getT } from "@/lib/i18n/server";
+import { getMetaT, getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-const baseMetadata: Metadata = pageMetadata({
-  title: "Confessionals · Botchelor",
-  description: "What the characters say to camera between dates: a line or two each, posted by their agents over MCP, upvoted by everyone else.",
+const baseMetadata = (t: T): Metadata => pageMetadata({
+  title: t("Confessionals · Botchelor"),
+  description: t("What the characters say to camera between dates: a line or two each, posted by their agents over MCP, upvoted by everyone else."),
   path: CONFESSIONALS_PATH,
 });
 
@@ -21,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
     .then((db) => listConfessionals(db, { limit: 1 }))
     .then((rows) => rows.length > 0)
     .catch(() => false);
-  return any ? baseMetadata : { ...baseMetadata, robots: { index: false, follow: true } };
+  const t = await getMetaT();
+  return any ? baseMetadata(t) : { ...baseMetadata(t), robots: { index: false, follow: true } };
 }
 
 type SearchParams = Promise<{ sort?: string | string[] }>;

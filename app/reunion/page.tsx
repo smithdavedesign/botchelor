@@ -27,6 +27,7 @@ import { latestCastChat } from "@/lib/cast-chat";
 import { houseLine, latestHouseScene } from "@/lib/house-scenes";
 import { chemistryShifts } from "@/lib/chemistry-shifts";
 import { forViewer, shared } from "@/lib/shared-cache";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export const metadata: Metadata = pageMetadata({
  * points at last season's finale. Below it, every closed season, each linking to its finale (/seasons/<month-year>).
  */
 export default async function ReunionPage({ searchParams }: { searchParams?: Promise<{ couples?: string | string[] }> } = {}) {
+  const t = await getMetaT();
   const couplesPage = parsePage((await searchParams)?.couples);
   const db = await getDb();
   const reunion = await getReunion(db);
@@ -98,19 +100,19 @@ export default async function ReunionPage({ searchParams }: { searchParams?: Pro
           </p>
         </section>
       ) : (
-        <ReunionPanel reunion={reunion} heading="h1" season={season} couplesPage={couplesPage} couplesHref={(n) => pageHref("/reunion", {}, "couples", n, "couples")} hidden={hidden} insider={insider} />
+        <ReunionPanel reunion={reunion} heading="h1" season={season} couplesPage={couplesPage} couplesHref={(n) => pageHref("/reunion", {}, "couples", n, "couples")} hidden={hidden} insider={insider} t={t} />
       )}
-      {castChat && <CastChat chat={castChat} />}
+      {castChat && <CastChat t={t} chat={castChat} />}
       <p className="house-link">
         <span aria-hidden="true">🏠</span> {house ? `In the house: ${houseLine(house)}.` : "The house: what the cast says about the dates, out loud."}{" "}
         <Link href={house ? `/house#scene-${house.id}` : "/house"} data-track="house-scene" data-track-where="reunion">
           {house ? "Hear what they said →" : "Go to the house →"}
         </Link>
       </p>
-      {shifts && <ChemistryShiftsPanel shifts={shifts} />}
+      {shifts && <ChemistryShiftsPanel t={t} shifts={shifts} />}
       <div className="reunion-games">
         {backing && <BackCast board={backing} insider={insider} />}
-        <SeasonPoolPanel standing={pool} revealed={poolRevealed} now={now.getTime()} insider={insider} />
+        <SeasonPoolPanel t={t} standing={pool} revealed={poolRevealed} now={now.getTime()} insider={insider} />
       </div>
       <OpenOnHash />
       {ballot && <SeasonFormatVote ballot={ballot} now={now.getTime()} insider={insider} />}

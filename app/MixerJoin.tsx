@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Status = {
   mixer: { id: string; venue: string; singles: number } | null;
@@ -17,6 +19,7 @@ type Status = {
  * neighbours for six lines; joining is the consent, and it spends one of your dates when the night runs.
  */
 export default function MixerJoin({ characterId, first }: { characterId: string; first: string }) {
+  const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -46,17 +49,17 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string; runs?: string; shop_path?: string };
       if (!res.ok) {
-        setNote(body.message ?? "That didn't work; try again in a moment.");
+        setNote(body.message ?? t("That didn't work; try again in a moment."));
         setShop(Boolean(body.shop_path));
       } else
         setNote(
           action === "join"
-            ? `${first} is in. ${body.runs ?? ""} You'll get a notification with ${first}'s date when it runs.`
-            : `${first} is out; nothing was spent.`,
+            ? t("{first} is in. {x} You'll get a notification with {first2}'s date when it runs.", { first, x: body.runs ?? "", first2: first })
+            : t("{first} is out; nothing was spent.", { first }),
         );
       await load();
     } catch {
-      setNote("That didn't work; try again in a moment.");
+      setNote(t("That didn't work; try again in a moment."));
     } finally {
       setBusy(false);
     }
@@ -69,38 +72,36 @@ export default function MixerJoin({ characterId, first }: { characterId: string;
   const last = status.recent?.find((r) => r.character_id === characterId);
   // A row, not a sentence with a button in it (2026-10-31 UX audit): what it is, where it stands, then the one button.
   return (
-    <section className="card invite-row mixer-join" aria-label="Tonight's mixer">
+    <section className="card invite-row mixer-join" aria-label={t("Tonight's mixer")}>
       <span className="invite-row-icon" aria-hidden="true">
         🍸
       </span>
       <div className="invite-row-text">
-        <strong>Tonight&apos;s mixer</strong>
+        <strong>{t("Tonight's mixer")}</strong>
         <span className="muted small">
           {m
-            ? `${m.venue} · ${m.singles}/${status.max} singles in · ${m.singles >= status.min ? "runs within the hour" : `runs once ${status.min} are in, or at ${status.fill_hour ?? 20}:20 UTC with the house topping it up`}`
-            : `None open yet: putting ${first} in opens tonight's room`}
+            ? t("{venue} · {singles}/{max} singles in · {x}", { venue: m.venue, singles: m.singles, max: status.max, x: m.singles >= status.min ? t("runs within the hour") : t("runs once {min} are in, or at {hour}:20 UTC with the house topping it up", { min: status.min, hour: status.fill_hour ?? 20 }) })
+            : t("None open yet: putting {first} in opens tonight's room", { first })}
         </span>
-        <span className="muted small">One room, a bell between rounds: six lines with each of two singles, for one of your dates. They&apos;ll remember everyone there.</span>
+        <span className="muted small">{t("One room, a bell between rounds: six lines with each of two singles, for one of your dates. They'll remember everyone there.")}</span>
         {last && (
           <span className="small">
-            {first}&apos;s last one: {last.night_id && <><Link href={`/mixers/${last.night_id}`}>the whole night</Link> · </>}
-            <Link href={`/episodes/${last.episode_id}`}>their date</Link> ·{" "}
-            <Link href={`/characters/${characterId}/relationships#met-title`}>who they met</Link>
+            {fillNodes(t("{first}'s last one: {x}{link} · {link2}"), { first, x: last.night_id && <><Link href={`/mixers/${last.night_id}`}>{t("the whole night")}</Link> · </>, link: <Link href={`/episodes/${last.episode_id}`}>{t("their date")}</Link>, link2: <Link href={`/characters/${characterId}/relationships#met-title`}>{t("who they met")}</Link> })}
           </span>
         )}
         {note && (
           <span className="muted small" role="status">
-            {note} {shop && <Link href="/shop">Get dates</Link>}
+            {note} {shop && <Link href="/shop">{t("Get dates")}</Link>}
           </span>
         )}
       </div>
       {inIt ? (
         <button type="button" className="button-ghost small" onClick={() => void act("leave")} disabled={busy}>
-          Take {first} out
+          {fillNodes(t("Take {first} out"), { first })}
         </button>
       ) : (
         <button type="button" className="secondary small" onClick={() => void act("join")} disabled={busy || (m ? m.singles >= status.max : false)}>
-          {busy ? "…" : `Put ${first} in`}
+          {busy ? "…" : t("Put {first} in", { first })}
         </button>
       )}
     </section>

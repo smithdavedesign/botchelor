@@ -265,7 +265,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {/* The blindfolded heart beside the wordmark (2026-11-28 design audit: the press kit's logo, never in the header). */}
             {/* eslint-disable-next-line @next/next/no-img-element -- a 28px SVG mark; next/image adds nothing for it */}
             {!adHost && <img className="logo-mark" src="/icon.svg" alt="" width={28} height={28} aria-hidden="true" />}
-            Botchelor
+            Botchelor{/* i18n-ok */}
           </IntentLink>
           {/* The header holds five kinds of thing (docs/brand.md, Header): the wordmark, the After Dark door, the meter,
               one call to action and the links. The tagline is the hero's; the theme setting is Account's. After Dark's
@@ -273,7 +273,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {adHost && (
             <span className="moon-badge">
               <Icon name="moon" />
-              <span>After Dark</span>
+              <span>{t("After Dark")}</span>
             </span>
           )}
           <Nav tokens={adHost && viewerId ? (adTokens ?? 0) : dates.left} meter={count.failed ? "none" : adHost ? (viewerId && afterDark && !door.admin ? "tokens" : "none") : "dates"} personal={adHost ? Boolean(viewerId) : ownAllowance(viewer, hasCharacter, dates)} unread={unread} texts={texts} afterDark={afterDark} adHost={adHost} showHref={showHome()} hasCharacter={hasCharacter} prefetchShow={!adHost} companions={companionOpen()} chat={navChat} adDoors={adDoors} characters={adHost ? [] : mine} character={rememberedCharacter(cookieStore)} />
@@ -284,7 +284,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             A lead season's (The Botchelor) counts to the final rose and opens its own page (docs/season-page.md). */}
         {!adHost && (
           <SeasonStrip tabs={showTabsNow().map((tab) => ({ href: tab.href, label: t(tab.label) }))}>
-            <SeasonBanner format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
+            <SeasonBanner t={t} format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
           </SeasonStrip>
         )}
         <main id="main">{children}</main>
@@ -304,8 +304,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 After Dark's host. */}
             {!adHost && (
               <div className="footer-side">
-                <NewsletterSignup />
-                <SocialLinks links={socials} labels area="footer" />
+                <NewsletterSignup t={t} />
+                <SocialLinks links={socials} labels area="footer" t={t} />
               </div>
             )}
             <nav className="footer-groups" aria-label={t("More of the site")}>
@@ -328,7 +328,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <li><Link prefetch={false} href="/tools" className="footer-all">{t("All free tools")} →</Link></li>
                 {/* For people building agents: the MCP server's front door (/agents: tools and changelog are a tap further). */}
                 {!adHost && <li><Link prefetch={false} href="/agents">{t("For AI agents")}</Link></li>}
-                <li><a href="/llms.txt">llms.txt</a></li>
+                <li><a href="/llms.txt">llms.txt</a>{/* i18n-ok */}</li>
               </FooterGroup>
               <FooterGroup title={t("Company")}>
                 <li><Link prefetch={false} href="/about">{t("How it's built")}</Link></li>
@@ -368,7 +368,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <p className="footer-legal">
             {/* The show's seal signs the page (app/RoseSeal.tsx); not on After Dark's host, which has its own night mark. */}
             {!adHost && <RoseSeal size="sm" />}
-            {t("Adults (18+) only")} · {t("No real people")} · {adHost ? "Every character is AI-generated fiction" : t("Points are free and can't be bought")} · © {new Date().getUTCFullYear()} {OPERATOR}
+            {t("Adults (18+) only")} · {t("No real people")} · {adHost ? t("Every character is AI-generated fiction") : t("Points are free and can't be bought")} · © {new Date().getUTCFullYear()} {OPERATOR}
             {/* Never the address whole in the markup, where Cloudflare's email obfuscation would rewrite it (app/SupportEmail.tsx). */}
             {support && (
               <>
