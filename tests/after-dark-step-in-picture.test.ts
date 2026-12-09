@@ -226,6 +226,9 @@ describe("the moment, read", () => {
       ],
     });
     expect(system.content).toContain("a single photograph of ONE of them, Juniper, alone");
+    // Other people the viewer brings in are never drawn, and nothing of theirs goes on her (the Dorian hotel scene).
+    expect(system.content).toContain("never give Juniper their clothes, their body, their pose or anything done to them");
+    expect(user.content).toContain("not small things lying about (cups, snacks, bags, pens)");
     expect(system.content).toContain('The other person ("You" in the lines) is where the camera is and is never in the photograph');
     expect(system.content).toContain('never write "you"');
     expect(system.content).toContain("Never write anything that makes them seem under 18.");
