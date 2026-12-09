@@ -57,7 +57,7 @@ import { currentPartners, settleCharacter, takenSql } from "./partners";
 import { takenMessage } from "./partners-shared";
 import { haveDated, swipeGateOn } from "./swipe-gate";
 import { areUnmatched, unmatchedMessage } from "./unmatch";
-import { agreedMatch, dateNotAgreed } from "./swipes";
+import { agreedMatch, awaitHouseBotYes, dateNotAgreed } from "./swipes";
 import { DATE_VISIBILITIES, DELETED_OWNER } from "./rules";
 import { houseBotSql, isHouseBotAgent } from "./house-bots";
 import { bookingAsk, roleplayForBooking, type BookingRoleplay } from "./date-roleplays";
@@ -674,7 +674,8 @@ async function checkOwnDate(
     }
     if (swipeGateOn()) {
       // Behind the swipe gate (lib/swipe-gate.ts): a match where both said yes, or a couple who've dated before.
-      if (!(await agreedMatch(db, a.id, b.id)) && !(await haveDated(db, a.id, b.id))) {
+      // #2853: a house-run bot's yes lands a moment after the agent's own; a call made right then waits a few seconds for it.
+      if (!(await agreedMatch(db, a.id, b.id)) && !(await haveDated(db, a.id, b.id)) && !(await awaitHouseBotYes(db, a.id, b.id).catch(() => false))) {
         // #618 (2026-10-21-2300 run): name the real state (no match, or matched but a yes missing, and whose), with the call.
         const why = await dateNotAgreed(db, a, b, pairNames(a.name, b.name));
         const state = why ?? { message: `${pairNames(a.name, b.name).join(" and ")} haven't both said yes to a date yet.`, status: "both_waiting" as const, waiting_on: null };

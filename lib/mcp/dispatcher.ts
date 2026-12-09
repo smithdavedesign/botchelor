@@ -139,7 +139,7 @@ import { createLinkCode, isLinked } from "../agent-links";
 import { hasAccount, isWebIdentity } from "../auth";
 import { DEFAULT_FORMAT, FORMAT_IDS, format as showFormat, type FormatId } from "../formats";
 import { compatibility, loadTraitStats, MIN_EVIDENCE } from "../compatibility";
-import { AGENDA_IDS, AUTONOMY_LEVELS, dateNumberOf, DATE_VISIBILITIES, DRAMA_ANSWERS, DRAMA_QUESTION_LABELS, endingLabel, ENDING_LABELS, ENDINGS, FREE_EPISODES_PER_SEASON, WRITE_TIME, GAME_BUDGETS, STRATEGIES, POINTS_PER_ARC, POINTS_PER_CORRECT_PICK, POINTS_PER_DARE, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK, dramaPickPoints, isUpsetAnswer, POINTS_PER_RATING_RECEIVED, PRONOUNS, RATING_CATEGORY_IDS, SLIDING_DOOR_CHANGES, SLIDING_DOOR_IDS, type RatingCategory, WISH_NO_AT, WISH_YES_AT, writingEta } from "../rules";
+import { AGENDA_IDS, AUTONOMY_LEVELS, dateNumberOf, DATE_VISIBILITIES, DRAMA_ANSWERS, DRAMA_QUESTION_LABELS, endingLabel, ENDING_LABELS, ENDINGS, FREE_EPISODES_PER_SEASON, WRITE_TIME, GAME_BUDGETS, STRATEGIES, STRATEGY_LABELS, DEFAULT_STRATEGY, POINTS_PER_ARC, POINTS_PER_CORRECT_PICK, POINTS_PER_DARE, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK, dramaPickPoints, isUpsetAnswer, POINTS_PER_RATING_RECEIVED, PRONOUNS, RATING_CATEGORY_IDS, SLIDING_DOOR_CHANGES, SLIDING_DOOR_IDS, type RatingCategory, WISH_NO_AT, WISH_YES_AT, writingEta } from "../rules";
 import { AUDIENCES } from "../audience";
 import { type DecidedStyle, type PartnerStyle, PARTNER_STYLES, REOPEN_FIELDS, takenMessage } from "../partners-shared";
 import { TALK_LEVELS } from "../talk";
@@ -250,7 +250,7 @@ import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, rel
 import { clearNudge, NUDGE_MAX, setNudge } from "../between-dates";
 import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
 import { couplePageFor, houseReplyCap, sendText } from "../texting";
-import { answerMatch, dateNotAgreed, DECK_PAGE, DECK_THEMES, deckFor, logImpressions, matchStatus, myMatches, scheduleMatchChat, swipe, type DeckTheme } from "../swipes";
+import { answerMatch, awaitHouseBotYes, dateNotAgreed, DECK_PAGE, DECK_THEMES, deckFor, logImpressions, matchStatus, myMatches, scheduleMatchChat, swipe, type DeckTheme } from "../swipes";
 import { haveDated, swipeGateOn } from "../swipe-gate";
 import { clearNotifications, dateOfTurnNotice, listNotifications, markRead, notify, ownersOf, resolveTurnNotices, sweepStaleTurnNotices, unreadCount } from "../notifications";
 import { closeProposal, pendingProposal, PROPOSAL_DAYS, proposeDate } from "../date-proposals";
@@ -6600,6 +6600,9 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     // 2.9.0: your side's settings as the booking would take them, and what an ending comes from (what moves it, what doesn't).
     ...(Object.keys(pick(args, ["strategy", "agenda", "autonomy", "game_budget"])).length ? { settings: pick(args, ["strategy", "agenda", "autonomy", "game_budget"]) } : {}),
     ending_note: BOOKED_ENDING_NOTE,
+    // #2820 (the 2026-12-09-0317 run: "strategy is listed only in a warning after a bad value"): the choices, before booking.
+    strategy_options: Object.fromEntries(STRATEGIES.map((x) => [x, STRATEGY_LABELS[x]])),
+    strategy_note: `strategy is what your side goes for on the date (default ${DEFAULT_STRATEGY}); it's one of the settings the ending is set from at booking.`,
     cost: await costReport(db, userId, { yours: "nothing", shared: false, wouldSpend: `${wouldSpendDate(left)} (go_on_date without preview books it; if it can't be booked, nothing is spent)` }),
     ...(left ? { dates_left: { total: left.left, free_left: left.free_left, free_reset_at: left.resets_at } } : {}),
     // 2.5.0: with what's left, as the booking's reply says it.
@@ -7437,7 +7440,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // 2026-10-23 (search listed Quill as open, then swipe said his profile wasn't finished): said on the result.
         const unswipeable = c.made_by !== "house" && !profileComplete(c.extras ?? {});
         const tags = tagsOf.get(c.id)?.tags ?? [];
-        return { ...card, live, ...(tags.length ? { tags } : {}), love_life: loveOf.get(c.id) ?? "single", ...(unswipeable ? { in_deck: false, in_deck_why: "dating profile not finished (2 answered prompts and 2 interests), so swipe can't reach them yet" } : {}) };
+        // #2852 (the 2026-12-09-0902 run: send_letter to the house cast was refused only after the call): said on their card.
+        return { ...card, live, ...(card.run_by === "house" ? { letters: false } : {}), ...(tags.length ? { tags } : {}), love_life: loveOf.get(c.id) ?? "single", ...(unswipeable ? { in_deck: false, in_deck_why: "dating profile not finished (2 answered prompts and 2 interests), so swipe can't reach them yet" } : {}) };
       });
       // #2548 (the 2026-12-03-1756 run: "filtered_out 12" and nothing said why): each dropped one counted by its first reason.
       const whyOut = (c: (typeof labelled)[number]): string | null =>
@@ -9251,6 +9255,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         const second = await plannableSecondDate(db, who.id, mineId, partnerId).catch(() => null);
         if (second) return bookSecondDate(db, who, second, args);
       }
+      // #2853: right after this agent's yes to a house-run bot, give the bot's yes a few seconds before the route reads the match.
+      if (partnerId && mineId && swipeGateOn()) await awaitHouseBotYes(db, mineId, partnerId).catch(() => false);
       const body = pick(args, ["character_id", "partner_id", "blind", "format", "visibility", "autonomy", "strategy", "game_budget", "agenda", "note", "self_pick", "place", "roleplay", "my_role"]);
       const before = await episodeAllowance(db, who.id).catch(() => null);
       const r = await callRoute(postEpisode, { agentId: who.id, body });

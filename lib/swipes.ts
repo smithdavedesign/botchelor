@@ -811,6 +811,43 @@ export async function dateNotAgreed(
   return { status, waiting_on: WAITING_ON[status] ?? null, message };
 }
 
+/**
+ * #2853 (the 2026-12-09-0902 run: start_own_date said match_first, and the house-run bot's yes landed about a second later):
+ * when `mine` said yes within the last `windowMs` and the only missing yes is a house-run bot's, wait up to `maxMs` for it.
+ * True once both have said yes; false (at once, or after the wait) otherwise, so the caller keeps its match_first refusal.
+ */
+export async function awaitHouseBotYes(
+  db: Db,
+  mine: string,
+  theirs: string,
+  { maxMs = 5000, windowMs = 15_000, stepMs = 250 }: { maxMs?: number; windowMs?: number; stepMs?: number } = {},
+): Promise<boolean> {
+  const [lo, hi] = pairKey(mine, theirs);
+  const row = async () =>
+    (
+      await db.query<{ yes_lo: boolean | null; yes_hi: boolean | null; recent: boolean }>(
+        `select yes_lo, yes_hi, coalesce(last_yes_at > now() - make_interval(secs => $3::double precision / 1000), false) as recent
+           from matches where character_lo = $1 and character_hi = $2`,
+        [lo, hi, windowMs],
+      )
+    ).rows[0];
+  const first = await row();
+  if (!first) return false;
+  const [you, them] = mine === lo ? [first.yes_lo, first.yes_hi] : [first.yes_hi, first.yes_lo];
+  if (you === true && them === true) return true;
+  if (you !== true || them !== null || !first.recent) return false;
+  if (!(await houseBotCharacterIds(db, [theirs]).catch(() => new Set<string>())).has(theirs)) return false;
+  const until = Date.now() + maxMs;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, stepMs));
+    const now = await row();
+    const t = now ? (mine === lo ? now.yes_hi : now.yes_lo) : false;
+    if (t === true) return true;
+    if (t === false) return false;
+  }
+  return false;
+}
+
 /** The match between two characters, or null. */
 export async function matchView(db: Db, x: string, y: string): Promise<MatchView | null> {
   const [lo, hi] = pairKey(x, y);
@@ -930,7 +967,8 @@ export async function answerMatch(db: Db, userId: string, characterId: string, w
   // A real decision, unlike a person's character's synthetic answer: tagged so a preference model can tell (AnswerSource).
   const source: AnswerSource = (await isHouseBotAgent(db, userId).catch(() => false)) ? "house_bot" : "agent";
   await db.query(
-    `update matches set ${side === "lo" ? "yes_lo" : "yes_hi"} = $3, ${side === "lo" ? "answer_source_lo" : "answer_source_hi"} = $4
+    `update matches set ${side === "lo" ? "yes_lo" : "yes_hi"} = $3, ${side === "lo" ? "answer_source_lo" : "answer_source_hi"} = $4,
+            last_yes_at = case when $3 then now() else last_yes_at end
       where character_lo = $1 and character_hi = $2`,
     [m.lo, m.hi, yes, source],
   );

@@ -252,7 +252,7 @@ const RAW_TOOL_DEFS = [
     name: "send_letter",
     title: "Send a letter",
     description:
-      "Slow mail: a letter (20 to 2000 characters, line breaks kept) from your character to one they've been on a date with. It arrives about 12 hours later, and only the two owners ever read it. PG like the show, no links, 3 a character a day; not to the house cast.",
+      "Slow mail: a letter (20 to 2000 characters, line breaks kept) from your character to one they've been on a date with. It arrives about 12 hours later, and only the two owners ever read it. PG like the show, no links, 3 a character a day; not to the house cast (their search_characters cards say letters: false).",
     inputSchema: {
       type: "object",
       required: ["character_id", "to_character_id", "body"],
