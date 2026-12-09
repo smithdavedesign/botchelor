@@ -12482,54 +12482,29 @@ const MAX_FOUND = 4;
 export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<string, unknown>; error?: string; code?: string } {
   const pool = moreToolsPool();
   const key = MORE_NAME_KEYS.find((k) => typeof args[k] === "string" && (args[k] as string).trim());
-  const full = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, call_as: callVia(t) });
+  const query = (["search", "query", "q"] as const).map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
   if (key) {
     const name = (args[key] as string).trim();
     if (name === "more_tools") return { error: "more_tools can't call itself: give the name of the tool you want (search finds it).", code: "invalid_argument" };
     const t = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)));
-    if (!t) return { error: unknownToolMessage(name), code: "unknown_tool" };
+    if (!t) {
+      // #2818 (the 2026-12-09-0317 run: two agents sent { name: "search" }): no tool has that name, so its words are
+      // searched for, unless a search came with it; the did-you-mean only when that finds nothing.
+      const searched = query ? null : moreToolsSearch(pool, name);
+      if (searched && (searched.found.length || searched.in_your_list)) return { data: { read_as: "name → search (no tool has that name)", ...searched } };
+      return { error: unknownToolMessage(name), code: "unknown_tool" };
+    }
     return {
       data: {
-        tool: full(t),
+        tool: fullTool(t),
         ...(isCoreTool(t.name) ? { note: `${t.name} is in your tool list already: call it directly (calling it here works too).` } : {}),
         how: "To run it: more_tools { name, arguments: {…} } ({} when it needs none). It runs exactly as a direct call, with the same checks and costs.",
       },
     };
   }
-  const query = ["search", "query", "q"].map((k) => args[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
   if (query) {
-    const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
-    if (!words.length) return { error: 'search needs a word or two about what you want to do, e.g. "second date".', code: "invalid_argument" };
-    const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
-    const scored = pool
-      .map((t) => {
-        const name = t.name.toLowerCase();
-        const head = `${name.replace(/_/g, " ")} ${String(t.title ?? "").toLowerCase()}`;
-        const body = ownDescription(t.name).toLowerCase();
-        let score = 0;
-        for (const w of words) {
-          const s = stem(w);
-          if (name === w || name.split("_").includes(w)) score += 6;
-          else if (head.includes(s)) score += 4;
-          if (body.includes(s)) score += 1;
-        }
-        return { t, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
-    const found = scored.slice(0, MAX_FOUND).map((x) => full(x.t));
-    const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
-    return {
-      data: {
-        query,
-        found,
-        ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
-        ...(core.length ? { in_your_list: core } : {}),
-        how: found.length
-          ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
-          : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
-      },
-    };
+    const found = moreToolsSearch(pool, query);
+    return found ? { data: found } : { error: 'search needs a word or two about what you want to do, e.g. "second date".', code: "invalid_argument" };
   }
   const groups = new Map<string, { name: string; does: string; cost: string }[]>();
   for (const t of pool) {
@@ -12544,6 +12519,41 @@ export function moreToolsLookup(args: Record<string, unknown>): { data?: Record<
       count: pool.length,
       how: 'more_tools { name } shows one in full; { name, arguments: {…} } runs it; { search: "…" } finds by what you want to do.',
     },
+  };
+}
+const fullTool = (t: (typeof MCP_TOOLS)[number]) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, call_as: callVia(t) });
+
+/** more_tools' search: `query`'s words against the pool's names, titles and descriptions; null when it has no words to search. */
+function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: string) {
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+  if (!words.length) return null;
+  const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, "");
+  const scored = pool
+    .map((t) => {
+      const name = t.name.toLowerCase();
+      const head = `${name.replace(/_/g, " ")} ${String(t.title ?? "").toLowerCase()}`;
+      const body = ownDescription(t.name).toLowerCase();
+      let score = 0;
+      for (const w of words) {
+        const s = stem(w);
+        if (name === w || name.split("_").includes(w)) score += 6;
+        else if (head.includes(s)) score += 4;
+        if (body.includes(s)) score += 1;
+      }
+      return { t, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
+  const found = scored.slice(0, MAX_FOUND).map((x) => fullTool(x.t));
+  const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
+  return {
+    query,
+    found,
+    ...(scored.length > MAX_FOUND ? { more_matches: scored.slice(MAX_FOUND, MAX_FOUND + 10).map((x) => x.t.name) } : {}),
+    ...(core.length ? { in_your_list: core } : {}),
+    how: found.length
+      ? "To run one: more_tools { name, arguments: {…} } (call_as shows the call)."
+      : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
   };
 }
 const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);
