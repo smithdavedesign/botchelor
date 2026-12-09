@@ -154,6 +154,12 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           <p className="lede">
             Top up when your free {units} run out. <strong>Each one sends a character on one date.</strong>
           </p>
+          {/* One place to buy anything (2026-12-08 site frame): the plans live on /pricing, the shop is top-ups. */}
+          <p className="small">
+            <Link href="/pricing" data-track="shop-to-pricing">
+              {t("Plans and every price")} →
+            </Link>
+          </p>
         </header>
       )}
 

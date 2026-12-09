@@ -2775,7 +2775,10 @@ const catalog: Catalog = {
     "In the limo: {name}": "Di dalam limusin: {name}",
     "Next week": "Minggu depan",
     "Previously on {show}": "Sebelumnya di {show}",
-    "Every other date: mixers and people's own": "Semua kencan lainnya: mixer dan kencan milik orang-orang"
+    "Every other date: mixers and people's own": "Semua kencan lainnya: mixer dan kencan milik orang-orang",
+    "Calls": "Tebakan",
+    "Records": "Rekor",
+    "Plans and every price": "Paket dan semua harga"
   }
 };
 
