@@ -62,15 +62,3 @@ describe("Play and paying, one place each", () => {
     expect(readFileSync("app/shop/page.tsx", "utf8")).toContain('href="/pricing" data-track="shop-to-pricing"');
   });
 });
-
-describe("the first folded rooms", () => {
-  it("send /tournaments to Calls and /clubs to Characters, and leave the sitemap", async () => {
-    const { SHOW_WORD_REDIRECTS } = await import("@/lib/site-redirects");
-    expect(SHOW_WORD_REDIRECTS).toContainEqual({ source: "/tournaments", destination: "/calls", permanent: false });
-    expect(SHOW_WORD_REDIRECTS).toContainEqual({ source: "/clubs", destination: "/characters", permanent: false });
-    const { staticSitemap } = await import("@/lib/seo");
-    const paths = staticSitemap("https://x.test").map((e) => new URL(e.url).pathname);
-    expect(paths).not.toContain("/tournaments");
-    expect(paths).not.toContain("/clubs");
-  });
-});

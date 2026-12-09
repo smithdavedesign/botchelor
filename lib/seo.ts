@@ -21,7 +21,6 @@ import { FREE_EPISODES_PER_SEASON, REPORT_HIDE_THRESHOLD } from "./rules";
 import { seasonCastIds } from "./season-cast";
 import { liveSeasonPaths } from "./season-page";
 import { PUBLIC_PATHS, siteUrl } from "./site";
-import { FOLDED_PATHS } from "./site-redirects";
 import { listedCharacterSql, listedDateSql } from "./public-cast";
 import { originalSql } from "./house-bots";
 import { LEAGUE_PATH, modelLeagueOn } from "./model-family";
@@ -147,7 +146,7 @@ export function landingPaths(): string[] {
 export function staticSitemap(base: string = siteUrl(), now: Date = new Date()): MetadataRoute.Sitemap {
   // A switch that takes a page away takes it out of the sitemap too: MODEL_LEAGUE=0 the league (lib/model-league.ts),
   // SHOW_IDEAS=0 /shows and the show's own page, STEP_IN_OPEN=0 /step-in (each 404s for people then).
-  const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"]), ...FOLDED_PATHS]);
+  const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"])]);
   const shows = showIdeasOn() ? [`/shows/${SHOW_ID}`] : [];
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
   const paths = [...PUBLIC_PATHS, ...shows, ...landingPaths()].filter((path) => !off.has(path));

@@ -13,13 +13,6 @@ export type SiteRedirect = { source: string; destination: string; permanent: fal
 /** December 2026, The Botchelor's first month (lib/season-format.ts): the season the December clips are about. */
 const DECEMBER_2026 = "2026-12-01";
 
-/** Index pages folded into another (source, destination): out of the sitemap too (lib/seo.ts). */
-const FOLDED: readonly (readonly [string, string])[] = [
-  ["/tournaments", "/calls"],
-  ["/clubs", "/characters"],
-];
-export const FOLDED_PATHS: ReadonlySet<string> = new Set(FOLDED.map(([source]) => source));
-
 export const SHOW_WORD_REDIRECTS: readonly SiteRedirect[] = [
   // The Gallery's reels view (app/showcase/reels), and the Chat door, which holds every thread since 2026-11-15 (NAV_CHAT).
   { source: "/reels", destination: "/showcase/reels", permanent: false },
@@ -37,8 +30,4 @@ export const SHOW_WORD_REDIRECTS: readonly SiteRedirect[] = [
     missing: [{ type: "query", key: "utm_source" }],
   },
   { source: "/december", destination: seasonPath(DECEMBER_2026), permanent: false },
-  // Rooms folded into the place that does their job (the 2026-12-08 site frame, first batch of the redirects agreed on
-  // 2026-11-28). Search Console had no impression of either in 3 months (checked 2026-12-09). Only the index page moves:
-  // a bracket or a club of its own keeps its address. Temporary, so either can come back with a crowd.
-  ...FOLDED.map(([source, destination]) => ({ source, destination, permanent: false as const })),
 ];

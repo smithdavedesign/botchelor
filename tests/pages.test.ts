@@ -104,7 +104,8 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/reunion",
         "/hall-of-fame",
         "/calendar",
-        // Not /tournaments or /clubs: folded into /calls and /characters (lib/site-redirects.ts).
+        "/tournaments",
+        "/clubs",
         // Not /market: money, behind the 18+ gate.
         "/house",
         "/graph",
