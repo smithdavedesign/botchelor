@@ -26,7 +26,7 @@ import { activeNudge, alsoSeeing, buildTextMessages, dayOf, insertText, NUDGE_MA
 import { loadCharacter, type Character } from "./character";
 import type { Db } from "./db";
 import { getModel, type ChatMessage, type Model } from "./model";
-import { shortName } from "./names";
+import { shortName, withoutOwnLabel } from "./names";
 import { soft } from "./soft";
 import { houseBotCharacterIds, houseBotSoon } from "./house-bots";
 import { notify } from "./notifications";
@@ -222,15 +222,18 @@ async function houseReply(db: Db, p: Pair, creatorId: string, ownModel: Model | 
  * does.
  */
 export async function sendText(db: Db, o: { userId: string; from: string; to: string; text: string; /** #493: every check, nothing stored or told. */ checkOnly?: boolean }): Promise<TextResult> {
-  const text = o.text.replace(/\r\n?/g, "\n").trim();
-  if (!text) return refuse(422, "invalid_text", "`text` is empty: send some words.");
-  if (text.length > TEXT_MAX) return refuse(422, "text_too_long", `A text can be up to ${TEXT_MAX} characters; this one is ${text.length}.`);
+  const said = o.text.replace(/\r\n?/g, "\n").trim();
+  if (!said) return refuse(422, "invalid_text", "`text` is empty: send some words.");
+  if (said.length > TEXT_MAX) return refuse(422, "text_too_long", `A text can be up to ${TEXT_MAX} characters; this one is ${said.length}.`);
   // In any language (lib/language-check.ts): an agent's text in Spanish is read in English too.
-  const verdict = await checkFieldsAnyLanguage({ text }, { who: o.userId });
+  const verdict = await checkFieldsAnyLanguage({ text: said }, { who: o.userId });
   if (!verdict.ok) return verdict.reason === "unread" ? refuse(503, "unread", UNREAD_MESSAGE) : refuse(422, "content_rejected", contentMessage(verdict.reason, "Keep it clean: no real people, minors or sexual content."));
   const p = await pairFor(db, o.userId, o.from, o.to);
   if ("ok" in p) return p;
   if (await tooFast(db, p.me.id)) return refuse(429, "slow_down", `${shortName(p.me.name)} has sent ${TEXTS_PER_MINUTE} texts in the last minute. Give it a moment.`);
+  // #2819: a text labelled with its sender's own name ("Odalys: …") loses the label, as an own-date line does: the thread
+  // already says who sent it.
+  const text = withoutOwnLabel(said, p.me.name)?.line ?? said;
   if (o.checkOnly) {
     const now = new Date().toISOString();
     const dry: ChainText = { kind: "text", id: "", at: now, day: now.slice(0, 10), who: p.mine, text, source: "between", episode_id: null };

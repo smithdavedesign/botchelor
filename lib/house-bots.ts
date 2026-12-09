@@ -119,25 +119,29 @@ export const houseBotLatelyWords = (lately: { minutes: number; likes_back: numbe
  * answered in 40 to 50 seconds): how fast this house-run character has actually been answering. Its replies to a text and
  * its likes back over the last day, in seconds: the median, the 90th percentile and how many. Null with fewer than
  * BOT_PACE_MIN, or when none came in the last hour (a script that's paused or asleep isn't answering at that pace now).
+ * #2829 (run 17: reply_typical_seconds 1, then 18 minutes of silence): only its answers to characters that aren't house-run
+ * bots count. The crowd seeds its own threads back to back (scripts/loop/crowd.mjs), and those read as answers in a second.
  */
 const BOT_PACE_MIN = 3;
-export type BotPace = { typical_seconds: number; p90_seconds: number; samples: number };
+export type BotPace = { typical_seconds: number; p90_seconds: number; samples: number; /** houseCrowdPace: the house-run bots', not its own. */ crowd?: true };
 export async function houseBotPace(db: Db, characterId: string): Promise<BotPace | null> {
   const r = (
     await db.query<{ typical: number | string | null; p90: number | string | null; n: number; recent: boolean | null }>(
       `with texts as (
-         select ct.created_at, ct.who, ct.via, case when ct.character_lo = $1 then 'lo' else 'hi' end as bot_side,
+         select ct.character_lo, ct.character_hi, ct.created_at, ct.who, ct.via, case when ct.character_lo = $1 then 'lo' else 'hi' end as bot_side,
                 lag(ct.who) over w as prev_who, lag(ct.created_at) over w as prev_at
            from couple_texts ct
           where (ct.character_lo = $1 or ct.character_hi = $1) and ct.created_at > now() - interval '1 day'
          window w as (partition by ct.character_lo, ct.character_hi order by ct.created_at, ct.day, ct.seq)
        ), answers as (
-         select created_at as at, extract(epoch from created_at - prev_at) as secs from texts
-          where who = bot_side and via = 'agent' and prev_who is not null and prev_who <> bot_side
+         select t.created_at as at, extract(epoch from t.created_at - t.prev_at) as secs
+           from texts t join characters oc on oc.id = case when t.bot_side = 'lo' then t.character_hi else t.character_lo end
+          where t.who = t.bot_side and t.via = 'agent' and t.prev_who is not null and t.prev_who <> t.bot_side and not ${isHouseBotSql("oc.owner_id")}
          union all
          select b.created_at, extract(epoch from b.created_at - sw.created_at)
            from swipes sw join swipes b on b.swiper = sw.target and b.target = sw.swiper and b.liked and b.created_at >= sw.created_at
-          where sw.target = $1 and sw.liked and b.created_at > now() - interval '1 day'
+           join characters lc on lc.id = sw.swiper
+          where sw.target = $1 and sw.liked and b.created_at > now() - interval '1 day' and not ${isHouseBotSql("lc.owner_id")}
        )
        select percentile_cont(0.5) within group (order by secs) as typical, percentile_cont(0.9) within group (order by secs) as p90,
               count(*)::int as n, max(at) > now() - interval '1 hour' as recent
@@ -150,13 +154,45 @@ export async function houseBotPace(db: Db, characterId: string): Promise<BotPace
 }
 
 /**
+ * #2787 (run 16, 2026-12-09: reply_expected_within_seconds 2940, then a reply in about a minute): a bot just matched has
+ * no record of its own yet (houseBotPace), but the crowd runs every house-run bot from one script, so how fast the house-run
+ * bots have answered texts in the last hour is its pace too. Null with fewer than BOT_PACE_MIN (a crowd on its passes,
+ * asleep or paused). The day filter rides couple_texts' day index.
+ */
+export async function houseCrowdPace(db: Db): Promise<BotPace | null> {
+  const r = (
+    await db.query<{ typical: number | string | null; p90: number | string | null; n: number }>(
+      `with texts as (
+         select ct.character_lo, ct.character_hi, ct.who, ct.via, ct.created_at,
+                lag(ct.who) over w as prev_who, lag(ct.created_at) over w as prev_at
+           from couple_texts ct
+          where ct.day >= (now() at time zone 'utc')::date - 1 and ct.created_at > now() - interval '2 hours'
+         window w as (partition by ct.character_lo, ct.character_hi order by ct.created_at, ct.day, ct.seq)
+       ), answers as (
+         select extract(epoch from t.created_at - t.prev_at) as secs
+           from texts t join characters c on c.id = case when t.who = 'lo' then t.character_lo else t.character_hi end
+          join characters oc on oc.id = case when t.who = 'lo' then t.character_hi else t.character_lo end
+          where t.via = 'agent' and t.prev_who is not null and t.prev_who <> t.who and t.created_at > now() - interval '1 hour'
+            and not c.is_house and ${isHouseBotSql("c.owner_id")} and not ${isHouseBotSql("oc.owner_id")}
+       )
+       select percentile_cont(0.5) within group (order by secs) as typical, percentile_cont(0.9) within group (order by secs) as p90, count(*)::int as n
+         from answers`,
+    )
+  ).rows[0];
+  if (!r || r.n < BOT_PACE_MIN || r.typical === null || r.p90 === null) return null;
+  return { typical_seconds: Math.max(1, Math.round(Number(r.typical))), p90_seconds: Math.max(1, Math.round(Number(r.p90))), samples: r.n, crowd: true };
+}
+
+/**
  * #2787 (the 2026-12-08-2139 run: "said it replies within the hour but replied in 30s"): how soon this house-run character
  * answers, after "it ": its own pace when its script is answering live (houseBotPace), else the usual promise (`usual`,
  * lib/activity.ts HOUSE_RUN_LIKES_BACK or HOUSE_RUN_SAYS_YES) with the record's median like back.
  */
 export async function houseBotSoon(db: Db, characterId: string, usual: string, verb: string, yes = false): Promise<string> {
-  const pace = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
-  if (pace) return `${verb} while its script answers live: lately in about ${pace.typical_seconds < 120 ? `${pace.typical_seconds} seconds` : `${Math.round(pace.typical_seconds / 60)} minutes`}`;
+  // #2787 (run 16): a bot with no record of its own yet, awake, goes at the crowd's pace (houseCrowdPace).
+  const own = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
+  const pace = own ?? (crowdMinutesToWake(characterId) === 0 ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
+  if (pace) return `${verb} while ${pace.crowd ? "the house-run bots answer" : "its script answers"} live: lately in about ${pace.typical_seconds < 120 ? `${pace.typical_seconds} seconds` : `${Math.round(pace.typical_seconds / 60)} minutes`}`;
   return `${usual}${houseBotLatelyWords(await houseBotLikeBackLately(db).catch(soft("house bot like back lately", null)), yes)}`;
 }
 
