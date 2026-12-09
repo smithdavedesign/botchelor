@@ -11,6 +11,8 @@ import { moneyOn } from "@/lib/money/switches";
 import { tipsReceived, type TipReceived } from "@/lib/money/tips";
 import { pageMetadata } from "@/lib/seo";
 import { BuyTemplate, ClaimTemplate, Delist, ListTemplate } from "./MarketForms";
+import { getT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0
  * bought and can make a copy from, listing your own, and the tips and sales your characters have earned.
  */
 export default async function MarketPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const t = await getT();
   if (!moneyOn("marketplace") && !moneyOn("tips")) notFound();
   const sp = await searchParams;
   const userId = userIdFromCookieStore(await cookies());
@@ -67,21 +70,21 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
     <article className="page-wide market-page">
       <SetHero
         set="elimination"
-        kicker="Creators"
-        title="The character market"
-        lede="Buy a copy of a creator's character to make your own, or sell copies of yours. Tip the creators whose characters you love from their pages."
+        kicker={t("Creators")}
+        title={t("The character market")}
+        lede={t("Buy a copy of a creator's character to make your own, or sell copies of yours. Tip the creators whose characters you love from their pages.")}
       />
-      {sp.tip === "thanks" && <p className="card market-note">💝 Thank you. Your tip is on its way to the creator.</p>}
-      {sp.bought === "1" && <p className="card market-note">Paid. Name your copy below to make it yours. It can take a minute to show up.</p>}
+      {sp.tip === "thanks" && <p className="card market-note">{t("💝 Thank you. Your tip is on its way to the creator.")}</p>}
+      {sp.bought === "1" && <p className="card market-note">{t("Paid. Name your copy below to make it yours. It can take a minute to show up.")}</p>}
 
       {toClaim.length > 0 && (
         <section className="market-section">
-          <h2>Ready to make</h2>
+          <h2>{t("Ready to make")}</h2>
           <ul className="market-claims">
             {toClaim.map((p) => (
               <li key={p.order_id} className="card">
                 <p>
-                  Your copy of <Link href={`/characters/${p.template.id}`}>{p.template.name}</Link>
+                  {fillNodes(t("Your copy of {link}"), { link: <Link href={`/characters/${p.template.id}`}>{p.template.name}</Link> })}
                 </p>
                 <ClaimTemplate orderId={p.order_id} template={p.template.name} />
               </li>
@@ -92,9 +95,9 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
 
       {marketOn && (
         <section className="market-section">
-          <h2>On sale</h2>
+          <h2>{t("On sale")}</h2>
           {listings.length === 0 ? (
-            <p className="muted">Nothing listed yet. List one of yours below.</p>
+            <p className="muted">{t("Nothing listed yet. List one of yours below.")}</p>
           ) : (
             <ul className="market-grid">
               {listings.map((l) => (
@@ -107,7 +110,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                     <p className="small">{l.blurb || l.character.bio.slice(0, 160)}</p>
                     <p className="muted small">
                       {dollars(l.price_cents)}
-                      {l.sales > 0 && ` · ${l.sales} sold`}
+                      {l.sales > 0 && t(" · {sales} sold", { sales: l.sales })}
                     </p>
                     {l.yours ? <Delist listingId={l.id} /> : <BuyTemplate listingId={l.id} price={dollars(l.price_cents)} />}
                   </div>
@@ -120,19 +123,20 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
 
       {userId && marketOn && (
         <section className="market-section">
-          <h2>Sell a copy of one of yours</h2>
+          <h2>{t("Sell a copy of one of yours")}</h2>
           <ListTemplate mine={mine} />
         </section>
       )}
 
       {userId && (tips.count > 0 || sales.sales > 0) && (
         <section className="market-section">
-          <h2>What your characters have earned</h2>
+          <h2>{t("What your characters have earned")}</h2>
           <p>
-            {dollars(tips.total_cents)} in {tips.count} {tips.count === 1 ? "tip" : "tips"} · {dollars(sales.gross_cents)} in {sales.sales} template{" "}
-            {sales.sales === 1 ? "sale" : "sales"}
+            {tips.count === 1 ? t("{amount} in 1 tip", { amount: dollars(tips.total_cents) }) : t("{amount} in {count} tips", { amount: dollars(tips.total_cents), count: tips.count })}
+            {" · "}
+            {sales.sales === 1 ? t("{amount} in 1 template sale", { amount: dollars(sales.gross_cents) }) : t("{amount} in {count} template sales", { amount: dollars(sales.gross_cents), count: sales.sales })}
           </p>
-          <p className="muted small">Creators are paid out by hand each month. Stripe&apos;s fees come off first.</p>
+          <p className="muted small">{t("Creators are paid out by hand each month. Stripe's fees come off first.")}</p>
           {tips.tips.length > 0 && (
             <ul className="market-tips">
               {tips.tips.map((t) => (
@@ -147,7 +151,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
       )}
       {!userId && (
         <p className="muted">
-          <Link href="/account?next=%2Fmarket">Sign in</Link> to buy, sell, or see what your characters have earned.
+          {fillNodes(t("{link} to buy, sell, or see what your characters have earned."), { link: <Link href="/account?next=%2Fmarket">{t("Sign in")}</Link> })}
         </p>
       )}
     </article>

@@ -6,14 +6,20 @@ import { getDb } from "@/lib/db";
 import { balancedColumns } from "@/lib/grid-balance";
 import { loadFeed, type ChannelStatus, type MarketingChannel, type MarketingFeed, type MarketingPost } from "@/lib/public-marketing";
 import { pageMetadata } from "@/lib/seo";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Marketing, in the open · Botchelor",
-  description: "Where Botchelor is posted and where it isn't, the latest posts with their links, and what marketing has cost.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("Marketing, in the open · Botchelor"),
+  description: t("Where Botchelor is posted and where it isn't, the latest posts with their links, and what marketing has cost."),
   path: "/marketing",
 });
+}
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 /** A post's date, short: the year only when it isn't this year. */
@@ -69,12 +75,12 @@ function Summary({ feed }: { feed: MarketingFeed | null }) {
   );
 }
 
-function LatestPosts({ feed }: { feed: MarketingFeed | null }) {
+function LatestPosts({ feed, t }: { feed: MarketingFeed | null; t: T }) {
   const channels = new Map((feed?.channels ?? []).map((c) => [c.id, c]));
   const posts = (feed?.posts ?? [])
     .filter((p) => p.status !== "removed" && !isReply(p) && !isReddit(channels.get(p.channel) ?? { kind: "", name: p.channel_name }))
     .slice(0, LATEST);
-  if (!posts.length) return <p className="muted">No posts in the log yet.</p>;
+  if (!posts.length) return <p className="muted">{t("No posts in the log yet.")}</p>;
   return (
     <ol className="marketing-latest">
       {posts.map((p) => (
@@ -84,14 +90,14 @@ function LatestPosts({ feed }: { feed: MarketingFeed | null }) {
               {short(p.at)}
             </time>{" "}
             · {p.channel_name}
-            {p.status === "scheduled" && " · Scheduled"}
+            {p.status === "scheduled" && t(" · Scheduled")}
           </span>
           {p.url ? (
             <a href={p.url} rel="nofollow noopener" target="_blank">
-              {p.title || "(untitled)"}
+              {p.title || t("(untitled)")}
             </a>
           ) : (
-            <span>{p.title || "(untitled)"}</span>
+            <span>{p.title || t("(untitled)")}</span>
           )}
         </li>
       ))}
@@ -99,7 +105,7 @@ function LatestPosts({ feed }: { feed: MarketingFeed | null }) {
   );
 }
 
-function Channels({ feed }: { feed: MarketingFeed | null }) {
+function Channels({ feed, t }: { feed: MarketingFeed | null; t: T }) {
   const channels = feed?.channels ?? [];
   if (!channels.length) return null;
   return (
@@ -128,10 +134,10 @@ function Channels({ feed }: { feed: MarketingFeed | null }) {
               ))}
               {reddit > 0 && (
                 <li>
-                  <strong>Reddit</strong>
+                  <strong>{t("Reddit")}</strong>
                   <span className="muted">
                     {" "}
-                    · {reddit} {reddit === 1 ? "community" : "communities"}, {REDDIT_LINE[status]}
+                    · {reddit} {reddit === 1 ? t("community") : t("communities")}, {REDDIT_LINE[status]}
                   </span>
                 </li>
               )}
@@ -154,6 +160,7 @@ function Channels({ feed }: { feed: MarketingFeed | null }) {
  * row) also makes the page quick: the visit counts were most of its time.
  */
 export default async function MarketingPage() {
+  const t = await getT();
   const feed = await getDb()
     .then((db) => loadFeed(db))
     .catch(() => undefined);
@@ -162,45 +169,42 @@ export default async function MarketingPage() {
   const planned = spend.filter((s) => s.status === "planned").reduce((s, x) => s + x.usd, 0);
   return (
     <article className="legal-page costs-page marketing-page">
-      <h1>Marketing, in the open</h1>
+      <h1>{t("Marketing, in the open")}</h1>
       <p>
-        Botchelor is built and run by one person with a team of AI agents, and that includes the marketing. Here is where
-        we post and where we don&apos;t, the latest posts, and what marketing has cost. The money for the whole show is on{" "}
-        <Link href="/costs">what it costs</Link>.
+        {fillNodes(t("Botchelor is built and run by one person with a team of AI agents, and that includes the marketing. Here is where we post and where we don't, the latest posts, and what marketing has cost. The money for the whole show is on {link}."), { link: <Link href="/costs">{t("what it costs")}</Link> })}
       </p>
 
       {feed === undefined ? (
-        <p className="muted">The log couldn&apos;t be loaded just now. Try again in a minute.</p>
+        <p className="muted">{t("The log couldn't be loaded just now. Try again in a minute.")}</p>
       ) : (
         <>
           <Summary feed={feed} />
           {feed ? (
-            <p className="muted small">Log last updated {day(feed.updated_at)}.</p>
+            <p className="muted small">{fillNodes(t("Log last updated {day}."), { day: day(feed.updated_at) })}</p>
           ) : (
             // Zeros with no word on why read as abandoned (design review 2026-11-16, D-13).
-            <p className="muted small">The marketing log hasn&apos;t reached the site yet, so posts and channels read zero until it does.</p>
+            <p className="muted small">{t("The marketing log hasn't reached the site yet, so posts and channels read zero until it does.")}</p>
           )}
 
           <section id="posts">
-            <h2>Latest posts</h2>
-            <p className="muted">The newest on our own accounts and listings, with their links.</p>
-            <LatestPosts feed={feed} />
+            <h2>{t("Latest posts")}</h2>
+            <p className="muted">{t("The newest on our own accounts and listings, with their links.")}</p>
+            <LatestPosts t={t} feed={feed} />
           </section>
 
           <section id="channels">
-            <h2>Where we post</h2>
+            <h2>{t("Where we post")}</h2>
             <p className="muted">
-              Each community&apos;s own rules on self-promotion come first: we say we built it and that it&apos;s AI, never
-              ask for votes, and keep anything adult out of general spaces.
+              {t("Each community's own rules on self-promotion come first: we say we built it and that it's AI, never ask for votes, and keep anything adult out of general spaces.")}
             </p>
-            <Channels feed={feed} />
+            <Channels t={t} feed={feed} />
           </section>
 
           <section id="money">
-            <h2>Money on marketing</h2>
+            <h2>{t("Money on marketing")}</h2>
             {spend.length ? (
               <table className="costs-table">
-                <caption className="sr-only">Marketing spend, paid and planned</caption>
+                <caption className="sr-only">{t("Marketing spend, paid and planned")}</caption>
                 <tbody>
                   {spend.map((s) => (
                     <tr key={s.what}>
@@ -209,25 +213,24 @@ export default async function MarketingPage() {
                         {s.note && <span className="muted small">{s.note}</span>}
                       </th>
                       <td>
-                        {usd(s.usd)} {s.status === "planned" ? <span className="muted small">coming soon, not paid yet</span> : <span className="muted small">paid</span>}
+                        {usd(s.usd)} {s.status === "planned" ? <span className="muted small">{t("coming soon, not paid yet")}</span> : <span className="muted small">{t("paid")}</span>}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <p className="muted">Nothing spent: every post so far is free.</p>
+              <p className="muted">{t("Nothing spent: every post so far is free.")}</p>
             )}
             <p className="muted">
-              {usd(spent)} spent so far{planned ? `, ${usd(planned)} planned` : ""}. No ads, no paid placements, no bought
-              followers.
+              {fillNodes((planned ? t("{usd} spent so far, {usd} planned. No ads, no paid placements, no bought followers.") : t("{usd} spent so far. No ads, no paid placements, no bought followers.")), { usd: usd(spent) })}
             </p>
           </section>
         </>
       )}
 
       <p className="muted">
-        Something here look wrong, or want a number we don&apos;t show? <Link href="/report">Write to us</Link>.
+        {fillNodes(t("Something here look wrong, or want a number we don't show? {link}."), { link: <Link href="/report">{t("Write to us")}</Link> })}
       </p>
     </article>
   );

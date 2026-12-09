@@ -80,9 +80,9 @@ describe("titles that say what people search for", () => {
     const titles: [string, Metadata][] = [
       ["/create", await (await import("@/app/create/page")).generateMetadata()],
       ["/pricing", await (await import("@/app/pricing/page")).generateMetadata()],
-      ["/faq", (await import("@/app/faq/page")).metadata],
+      ["/faq", await (await import("@/app/faq/page")).generateMetadata()],
       ["/seasons", await (await import("@/app/shows/botchelor/page")).generateMetadata()],
-      ["/press", (await import("@/app/press/page")).metadata],
+      ["/press", await (await import("@/app/press/page")).generateMetadata()],
     ];
     for (const [path, m] of titles) {
       const title = String(m.title);
@@ -92,7 +92,7 @@ describe("titles that say what people search for", () => {
     }
     for (const alt of ALTERNATIVES) expect(alt.title).toMatch(new RegExp(`^An? ${alt.name.replace(/\./g, "\\.")} alternative`));
     for (const [path, m] of [
-      ["/contact", (await import("@/app/contact/page")).metadata],
+      ["/contact", await (await import("@/app/contact/page")).generateMetadata()],
       ["/security", (await import("@/app/security/page")).metadata],
     ] as [string, Metadata][]) {
       expect(String(m.title), path).not.toMatch(/^(Contact|Security) · Botchelor$/);

@@ -5,6 +5,8 @@ import { shortName } from "@/lib/names";
 import type { End } from "@/lib/relationships";
 import { isKeepsake, isText, type ChainItem } from "@/lib/text-chain-shared";
 import { giftLine } from "./Thread";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** How many of the newest texts (and photos and gifts) the couple page shows before the way into the whole thread. */
 export const PREVIEW_TEXTS = 3;
@@ -19,20 +21,22 @@ export default function ThreadPreview({
   characters,
   mine,
   thread,
+  t = english,
 }: {
   items: ChainItem[];
   characters: Record<End, CharacterRef>;
   mine: End;
   thread: string;
+  t?: T;
 }) {
   const texts = items.filter((i) => isText(i) || isKeepsake(i)).slice(-PREVIEW_TEXTS);
   const me = characters[mine];
   return (
     <section className="card thread-preview" id="texts" aria-labelledby="texts-title">
       <div className="section-head">
-        <h2 id="texts-title">Their texts</h2>
+        <h2 id="texts-title">{t("Their texts")}</h2>
         <Link className="button secondary small" href={thread}>
-          💬 Open the thread
+          {t("💬 Open the thread")}
         </Link>
       </div>
       {texts.length ? (
@@ -63,9 +67,9 @@ export default function ThreadPreview({
           })}
         </ul>
       ) : (
-        <p className="muted">No texts yet. The morning after a date they text each other, and {shortName(me.name)} keeps texting the ones it likes.</p>
+        <p className="muted">{fillNodes(t("No texts yet. The morning after a date they text each other, and {shortName} keeps texting the ones it likes."), { shortName: shortName(me.name) })}</p>
       )}
-      <p className="muted small">Only the characters&apos; owners see their texts.</p>
+      <p className="muted small">{t("Only the characters' owners see their texts.")}</p>
     </section>
   );
 }

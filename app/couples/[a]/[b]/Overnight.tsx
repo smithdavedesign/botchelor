@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db";
 import { overnightMarks, overnightOffer } from "@/lib/overnight";
 import { OVERNIGHT_COPY, overnightDatesOn } from "@/lib/overnight-shared";
 import OvernightOffer from "./OvernightOffer";
+import { getT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * A couple's overnight dates (lib/overnight.ts), on their page: each one that aired and ended in them leaving together,
@@ -11,6 +13,7 @@ import OvernightOffer from "./OvernightOffer";
  * Nothing at all when there's neither, or with OVERNIGHT_DATES=0.
  */
 export default async function Overnight({ a, b, viewerId, owner }: { a: string; b: string; viewerId: string | null; owner: boolean }) {
+  const t = await getT();
   if (!overnightDatesOn()) return null;
   const db = await getDb();
   const [marks, offer] = await Promise.all([
@@ -23,12 +26,12 @@ export default async function Overnight({ a, b, viewerId, owner }: { a: string; 
       <h2 id="overnight-title">{OVERNIGHT_COPY.chip}</h2>
       {marks.map((m) => (
         <p key={m.episode_id} className="overnight-mark" data-overnight-mark>
-          <Link href={`/episodes/${m.episode_id}`}>Their overnight date{m.place ? ` at ${m.place}` : ""}</Link>: {OVERNIGHT_COPY.leftTogether}
+          <Link href={`/episodes/${m.episode_id}`}>{fillNodes((m.place ? t("Their overnight date at {place}") : t("Their overnight date")), { place: m.place })}</Link>: {OVERNIGHT_COPY.leftTogether}
           {m.night_together && (
             <>
               {" "}
               <span className="muted small" data-night-together>
-                {OVERNIGHT_COPY.nightTogether} (Only the two of you who made them see this.)
+                {fillNodes(t("{nightTogether} (Only the two of you who made them see this.)"), { nightTogether: OVERNIGHT_COPY.nightTogether })}
               </span>
             </>
           )}

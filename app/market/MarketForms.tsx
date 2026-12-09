@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Mine = { id: string; name: string };
 
@@ -16,6 +18,7 @@ function FormError({ error }: { error: string | null }) {
 
 /** Buy a template: confirm you're an adult, then pay on Stripe. */
 export function BuyTemplate({ listingId, price, back = "/market" }: { listingId: string; price: string; back?: string }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const [adult, setAdult] = useState(false);
   return (
@@ -39,10 +42,10 @@ export function BuyTemplate({ listingId, price, back = "/market" }: { listingId:
       }}
     >
       <label className="check small">
-        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I am 18 or older
+        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />{" "}{t("I am 18 or older")}
       </label>
       <button type="submit" className="button" disabled={busy || !adult}>
-        Buy for {price}
+        {fillNodes(t("Buy for {price}"), { price })}
       </button>
       <FormError error={error} />
     </form>
@@ -51,6 +54,7 @@ export function BuyTemplate({ listingId, price, back = "/market" }: { listingId:
 
 /** Make your copy from a paid purchase, under a name of your own. */
 export function ClaimTemplate({ orderId, template }: { orderId: string; template: string }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const [name, setName] = useState("");
   return (
@@ -68,9 +72,9 @@ export function ClaimTemplate({ orderId, template }: { orderId: string; template
         });
       }}
     >
-      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder={`A name for your ${template}`} aria-label="Your copy's name" />
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder={t("A name for your {template}", { template })} aria-label={t("Your copy's name")} />
       <button type="submit" className="button" disabled={busy || !name.trim()}>
-        Make my copy
+        {t("Make my copy")}
       </button>
       <FormError error={error} />
     </form>
@@ -79,11 +83,12 @@ export function ClaimTemplate({ orderId, template }: { orderId: string; template
 
 /** List one of your public characters as a template. */
 export function ListTemplate({ mine }: { mine: Mine[] }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const [character, setCharacter] = useState(mine[0]?.id ?? "");
   const [sku, setSku] = useState("market_3");
   const [blurb, setBlurb] = useState("");
-  if (!mine.length) return <p className="muted small">Make a public character to list one here.</p>;
+  if (!mine.length) return <p className="muted small">{t("Make a public character to list one here.")}</p>;
   return (
     <form
       className="club-form"
@@ -94,7 +99,7 @@ export function ListTemplate({ mine }: { mine: Mine[] }) {
     >
       <div className="letter-row">
         <label>
-          Character
+          {t("Character")}
           <select value={character} onChange={(e) => setCharacter(e.target.value)}>
             {mine.map((c) => (
               <option key={c.id} value={c.id}>
@@ -104,7 +109,7 @@ export function ListTemplate({ mine }: { mine: Mine[] }) {
           </select>
         </label>
         <label>
-          Price
+          {t("Price")}
           <select value={sku} onChange={(e) => setSku(e.target.value)}>
             <option value="market_3">$3</option>
             <option value="market_5">$5</option>
@@ -112,13 +117,13 @@ export function ListTemplate({ mine }: { mine: Mine[] }) {
         </label>
       </div>
       <label>
-        What a buyer gets (optional)
-        <input value={blurb} onChange={(e) => setBlurb(e.target.value)} maxLength={280} placeholder="A lighthouse keeper with a past, ready for a new story." />
+        {t("What a buyer gets (optional)")}
+        <input value={blurb} onChange={(e) => setBlurb(e.target.value)} maxLength={280} placeholder={t("A lighthouse keeper with a past, ready for a new story.")} />
       </label>
-      <p className="muted small">A buyer gets a private copy of the sheet to rename and change. Your character, its dates and its face stay yours.</p>
+      <p className="muted small">{t("A buyer gets a private copy of the sheet to rename and change. Your character, its dates and its face stay yours.")}</p>
       <FormError error={error} />
       <button type="submit" className="button" disabled={busy}>
-        List it
+        {t("List it")}
       </button>
     </form>
   );
@@ -126,11 +131,12 @@ export function ListTemplate({ mine }: { mine: Mine[] }) {
 
 /** Take your listing down. Copies already bought stay with their buyers. */
 export function Delist({ listingId }: { listingId: string }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   return (
     <>
       <button type="button" className="button secondary" disabled={busy} onClick={() => run(() => requestJson("/api/money/market", { action: "delist", listing_id: listingId }))}>
-        Take it down
+        {t("Take it down")}
       </button>
       <FormError error={error} />
     </>

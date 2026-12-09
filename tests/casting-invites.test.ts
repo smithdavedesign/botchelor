@@ -501,8 +501,8 @@ describe("the invite page (/casting/invite/[code])", () => {
   const unescape = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
   it("is never indexed, and a code that can't be used says so in one line, with the way to the casting", async () => {
-    const { metadata } = await import("@/app/casting/invite/[code]/page");
-    expect(metadata.robots).toEqual({ index: false, follow: false });
+    const { generateMetadata } = await import("@/app/casting/invite/[code]/page");
+    expect((await generateMetadata()).robots).toEqual({ index: false, follow: false });
     // A code that was never made is a real 404 (2026-11-22 audit): the site's not-found page, not a 200 that says so.
     await expect(render("zzzzzzzzzz")).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
     const old = await oneCode(1);

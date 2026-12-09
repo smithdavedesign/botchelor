@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import Sheet from "@/app/Sheet";
 import ShareDoubleLink from "@/app/ShareDoubleLink";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Option = { character_id: string; name: string; partner_id: string; partner_name: string; kind?: "yours" | "theirs"; near?: boolean };
 
@@ -16,6 +18,7 @@ type Option = { character_id: string; name: string; partner_id: string; partner_
  * two crowded a phone's header).
  */
 export default function DoublePicker({ mineId, themId, mineName, themName }: { mineId: string; themId: string; mineName: string; themName: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Option[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,11 +49,11 @@ export default function DoublePicker({ mineId, themId, mineName, themName }: { m
         body: JSON.stringify({ character_id: mineId, partner_id: themId, with_character: o.character_id, with_partner: o.partner_id }),
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string; episode_a?: string; invited?: string };
-      if (!res.ok) setError(body.message ?? "That didn't work; try again in a moment.");
+      if (!res.ok) setError(body.message ?? t("That didn't work; try again in a moment."));
       else if (body.invited) setInvited(`${o.name} × ${o.partner_name}`);
       else setBooked(body.episode_a ?? null);
     } catch {
-      setError("That didn't work; try again in a moment.");
+      setError(t("That didn't work; try again in a moment."));
     } finally {
       setBusy(false);
     }
@@ -61,46 +64,44 @@ export default function DoublePicker({ mineId, themId, mineName, themName }: { m
   return (
     <>
       <button type="button" role="menuitem" className="thread-menu-item" data-close onClick={() => void show()}>
-        <span aria-hidden="true">💞</span> Make it a double date
+        {fillNodes(t("{span} Make it a double date"), { span: <span aria-hidden="true">💞</span> })}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Make it a double date">
-        <p className="muted">Two couples, one table: each couple&apos;s date is its own episode, and everyone remembers everyone.</p>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("Make it a double date")}>
+        <p className="muted">{t("Two couples, one table: each couple's date is its own episode, and everyone remembers everyone.")}</p>
         {booked ? (
           <p role="status" className="double-done">
-            💞💞 Both tables are booked.{" "}
-            <Link className="button small" href={`/episodes/${booked}?play=1`}>
-              Watch the double
-            </Link>
+            {fillNodes(t("💞💞 Both tables are booked. {link}"), { link: <Link className="button small" href={`/episodes/${booked}?play=1`}>
+              {t("Watch the double")}
+            </Link> })}
           </p>
         ) : invited ? (
           <p role="status">
-            💌 Invited {invited}. You&apos;ll get a notification when their creator answers; nothing is spent unless it books.
+            {fillNodes(t("💌 Invited {invited}. You'll get a notification when their creator answers; nothing is spent unless it books."), { invited })}
           </p>
         ) : options === null ? (
-          <p className="muted">Finding couples…</p>
+          <p className="muted">{t("Finding couples…")}</p>
         ) : options.length === 0 ? (
           <p className="muted">
-            No couple of yours or theirs to sit with yet. <Link href="/create">Make another character</Link> to bring one of your own, or bring a
-            friend.
+            {fillNodes(t("No couple of yours or theirs to sit with yet. {link} to bring one of your own, or bring a friend."), { link: <Link href="/create">{t("Make another character")}</Link> })}
           </p>
         ) : (
           <>
             {yours.length > 0 && (
               <div className="double-group">
-                <p className="small">Bring one of yours: two of your dates, both tables book now.</p>
+                <p className="small">{t("Bring one of yours: two of your dates, both tables book now.")}</p>
                 {yours.map((o) => (
                   <button key={o.character_id} type="button" className="small" onClick={() => void book(o)} disabled={busy}>
-                    {busy ? "Booking…" : `+ ${o.name} × ${o.partner_name}`}
+                    {busy ? t("Booking…") : `+ ${o.name} × ${o.partner_name}`}
                   </button>
                 ))}
               </div>
             )}
             {theirs.length > 0 && (
               <div className="double-group">
-                <p className="small">Or invite a couple: each side spends one date if they say yes. ★ = near you (you&apos;ve dated one of them).</p>
+                <p className="small">{t("Or invite a couple: each side spends one date if they say yes. ★ = near you (you've dated one of them).")}</p>
                 {theirs.map((o) => (
                   <button key={`${o.character_id}-${o.partner_id}`} type="button" className="small" onClick={() => void book(o)} disabled={busy}>
-                    {busy ? "…" : `${o.near ? "★ " : ""}Invite ${o.name} × ${o.partner_name}`}
+                    {busy ? "…" : (o.near ? t("★ Invite {name} × {partner_name}", { name: o.name, partner_name: o.partner_name }) : t("Invite {name} × {partner_name}", { name: o.name, partner_name: o.partner_name }))}
                   </button>
                 ))}
               </div>

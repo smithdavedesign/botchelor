@@ -34,6 +34,9 @@ import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { DESCRIPTION_MAX, landingPaths, staticSitemap } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 /**
@@ -119,7 +122,7 @@ describe("the /alternatives pages", () => {
 
   it("the Character.AI page keeps its words and address; the others are in the sitemap", async () => {
     const { default: Page, generateMetadata } = await import("@/app/alternatives/character-ai/page");
-    const html = text(renderToStaticMarkup(createElement(Page)));
+    const html = text(renderToStaticMarkup(await Page()));
     expect(html).toContain("<dt>Can I bring a character I made on Character.AI?</dt>");
     expect(html).toContain("Copy its creator fields (Name, Tagline, Description, Greeting, Definition)");
     const metadata = await generateMetadata();

@@ -49,7 +49,8 @@ const words = (html: string) =>
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">");
-const render = (page: () => ReactElement) => renderToStaticMarkup(createElement(page));
+/** A page (some read the viewer's language, so they're awaited). */
+const render = async (page: () => ReactElement | Promise<ReactElement>) => renderToStaticMarkup(await page());
 /** /pricing reads the viewer's language (next/headers, mocked below: English), so it's awaited. */
 const pricing = async () => renderToStaticMarkup(await PricingPage());
 
@@ -89,7 +90,7 @@ describe("the footer", () => {
   // /everything, which the row links on every page.
   it("links pricing, contact and /everything, where every company page is under Company, and closes with the © line", () => {
     for (const href of ["/pricing", "/contact", "/everything"]) expect(layout).toContain(`href="${href}"`);
-    expect(everything).toMatch(/<h2 id="company">Company<\/h2>/);
+    expect(everything).toMatch(/<h2 id="company">\{t\("Company"\)\}<\/h2>/);
     for (const href of COMPANY_PAGES) expect(everything).toContain(`href="${href}"`);
     expect(layout).toContain("<SocialLinks links={socials}");
     expect(layout).toMatch(/className="footer-legal"[\s\S]*©/);
@@ -136,26 +137,26 @@ describe("the company pages", () => {
     }
   });
 
-  it("/contact gives the address, a subject for each kind of email, and every route", () => {
+  it("/contact gives the address, a subject for each kind of email, and every route", async () => {
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
-    const html = render(ContactPage);
+    const html = (await render(ContactPage));
     expect(html).toContain(`href="mailto:${SUPPORT}"`);
     expect(html).toContain(`href="mailto:${SUPPORT}?subject=Privacy%20request"`);
     for (const r of CONTACT_ROUTES) expect(html).toContain(`id="${r.id}"`);
     expect(mailto("Press", {})).toBeNull();
   });
 
-  it("/contact still works before the address is set", () => {
+  it("/contact still works before the address is set", async () => {
     vi.stubEnv("CONTACT_EMAIL", "");
     // The feedback form's button right on the page, not a pointer to a footer link a phone folds away (2026-11-20 mobile audit, A5).
-    const html = render(ContactPage);
+    const html = (await render(ContactPage));
     expect(html).toContain('<p class="contact-feedback"><button type="button" class="button" aria-haspopup="dialog">Write to us</button>');
     expect(html).not.toContain("at the foot of every page");
   });
 
-  it("/faq says, on the page, every answer its JSON-LD gives", () => {
+  it("/faq says, on the page, every answer its JSON-LD gives", async () => {
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
-    const text = words(render(FaqPage));
+    const text = words((await render(FaqPage)));
     const list = faqs();
     expect(list.length).toBeGreaterThan(10);
     for (const f of list) {
@@ -172,14 +173,14 @@ describe("the company pages", () => {
     // when it sat inside a sentence. That split broke React's hydration on /faq (#418, 2026-11-10).
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
     const pages = { ContactPage, FaqPage, PressPage, SecurityPage, AccessibilityPage };
-    const htmls: [string, string][] = [...Object.entries(pages).map(([name, page]): [string, string] => [name, render(page)]), ["PricingPage", await pricing()]];
+    const htmls: [string, string][] = [...(await Promise.all(Object.entries(pages).map(async ([name, page]): Promise<[string, string]> => [name, await render(page)]))), ["PricingPage", await pricing()]];
     for (const [name, html] of htmls) {
       const text = html
         .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
         .replace(/<[^>]+>/g, (tag) => tag.replace(/"[^"]*"/g, '""'));
       expect(text.split(SUPPORT).length, name).toBe(text.split(`>${SUPPORT}<`).length);
     }
-    expect(render(FaqPage)).toContain(`<a href="mailto:${SUPPORT}">${SUPPORT}</a>`);
+    expect((await render(FaqPage))).toContain(`<a href="mailto:${SUPPORT}">${SUPPORT}</a>`);
   });
 
   it("/faq offers the pack and refunds only while it's on sale, and companions only while they're open", () => {
@@ -198,24 +199,24 @@ describe("the company pages", () => {
     expect(bigOnly.map((f) => f.id)).toContain("refund");
   });
 
-  it("/contact's privacy line goes to the account page's delete, and feedback is where every page has it", () => {
+  it("/contact's privacy line goes to the account page's delete, and feedback is where every page has it", async () => {
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
-    const html = render(ContactPage);
+    const html = (await render(ContactPage));
     expect(html).toContain('<a href="/account#delete-account">Delete your account from your account page, or ask us.</a>');
     // Not "in the ☰ menu": a desktop has no ☰ (2026-11-22 audit). The footer's "Give us feedback" is on every page.
     expect(html).not.toContain("☰");
     expect(html).toContain("at the foot of every page");
     // Without an address /security sends people to the feedback form: where that is, too.
     vi.stubEnv("CONTACT_EMAIL", "");
-    const security = render(SecurityPage);
+    const security = (await render(SecurityPage));
     expect(security).not.toContain("☰");
     expect(security).toContain("link at the foot of every page");
   });
 
   // On a phone the privacy row's "Email us about it" was an 18px-tall target inside the box of the two-line link before it.
-  it("/contact's \"Email us about it\" is a whole target at least 24px tall, beside the route or under it", () => {
+  it("/contact's \"Email us about it\" is a whole target at least 24px tall, beside the route or under it", async () => {
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
-    expect(render(ContactPage)).toMatch(/<li id="privacy"><strong>[^<]+<\/strong><span><a href="\/account#delete-account">[^<]+<\/a> <a href="mailto:[^"]+" class="muted">Email us about it<\/a><\/span><\/li>/);
+    expect((await render(ContactPage))).toMatch(/<li id="privacy"><strong>[^<]+<\/strong><span><a href="\/account#delete-account">[^<]+<\/a> <a href="mailto:[^"]+" class="muted">Email us about it<\/a><\/span><\/li>/);
     const css = readFileSync("app/ux/company.css", "utf8");
     expect(css).toMatch(/\.contact-routes li > span \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
     expect(css).toMatch(/\.contact-routes li > span > a\.muted \{[^}]*min-height: 24px;[^}]*white-space: nowrap;/);
@@ -301,8 +302,8 @@ describe("the company pages", () => {
     expect(html).toMatch(/<a class="button"[^>]*href="\/shop"[^>]*>Get more dates<\/a>/);
   });
 
-  it("/press links only files that exist, and says when the show went public", () => {
-    const html = render(PressPage);
+  it("/press links only files that exist, and says when the show went public", async () => {
+    const html = (await render(PressPage));
     const srcs = [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
     expect(srcs.length).toBeGreaterThanOrEqual(5);
     for (const src of srcs) expect(existsSync(new URL(`../public${src}`, import.meta.url)), src).toBe(true);
@@ -319,17 +320,17 @@ describe("the company pages", () => {
     expect(STATUS_PAGE_URL).toMatch(/^https:\/\//);
   });
 
-  it("/security and /accessibility give the subject line to use", () => {
+  it("/security and /accessibility give the subject line to use", async () => {
     vi.stubEnv("CONTACT_EMAIL", SUPPORT);
-    expect(render(SecurityPage)).toContain("mailto:security@botchelor.com?subject=Security");
-    expect(render(SecurityPage)).toContain(STATUS_PAGE_URL);
-    expect(render(SecurityPage)).toContain("?subject=Security");
-    expect(render(AccessibilityPage)).toContain("?subject=Accessibility");
-    expect(words(render(SecurityPage))).toContain(`after ${LOGIN_FAILS_PER_HANDLE} wrong passwords`);
+    expect((await render(SecurityPage))).toContain("mailto:security@botchelor.com?subject=Security");
+    expect((await render(SecurityPage))).toContain(STATUS_PAGE_URL);
+    expect((await render(SecurityPage))).toContain("?subject=Security");
+    expect((await render(AccessibilityPage))).toContain("?subject=Accessibility");
+    expect(words((await render(SecurityPage)))).toContain(`after ${LOGIN_FAILS_PER_HANDLE} wrong passwords`);
   });
 
-  it("/accessibility states contrast as an aim with its known gap, not as a promise", () => {
-    const text = words(render(AccessibilityPage));
+  it("/accessibility states contrast as an aim with its known gap, not as a promise", async () => {
+    const text = words((await render(AccessibilityPage)));
     expect(text).toContain("We aim for every colour of text to clear 4.5:1");
     expect(text).not.toContain("Every colour of text clears");
     expect(text).toContain("A spot can still miss the contrast we aim for");

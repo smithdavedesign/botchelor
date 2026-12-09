@@ -138,7 +138,7 @@ describe("the routes", () => {
   it("a link code that was never made is a 404; one that's off still says so", () => {
     for (const page of ["app/double/[code]/page.tsx", "app/date/[code]/page.tsx"]) {
       expect(source(page), page).toMatch(/if \(!(link|invite)\) notFound\(\);/);
-      expect(source(page), page).toContain("isn&apos;t open any more");
+      expect(source(page), page).toContain("isn't open any more");
     }
     expect(source("app/casting/invite/[code]/page.tsx")).toContain('if (view.state === "invalid" && read) notFound();');
   });

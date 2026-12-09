@@ -17,6 +17,8 @@ import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import { readStepInShare, stepInShareImage } from "@/lib/step-in-share";
 import { STEP_IN_SHARE_WORDS } from "@/lib/step-in-shared";
 import StepInSetup from "./StepInSetup";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -28,14 +30,15 @@ const DESCRIPTION = "Go on a date with one of the show's cast yourself: you type
  * A shared verdict (lib/step-in-share.ts) draws its own card.
  */
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  const t = await getMetaT();
   const sp = await searchParams;
-  const meta = pageMetadata({ title: "Step into the date · Botchelor", description: DESCRIPTION, path: "/step-in" });
+  const meta = pageMetadata({ title: t("Step into the date · Botchelor"), description: DESCRIPTION, path: "/step-in" });
   if (typeof sp.with !== "string") return meta;
   const shared = readStepInShare(sp);
   if (!shared) return { ...meta, robots: { index: false, follow: true } };
   const words = STEP_IN_SHARE_WORDS[shared.got].card(shared.name);
-  const image = { url: stepInShareImage(shared), width: 1200, height: 630, alt: `${words} (a step-in date on Botchelor)` };
-  const shareMeta = pageMetadata({ title: `${words} · Botchelor`, description: `Someone stepped into a date with ${shared.name} on Botchelor. Your turn: you type your side, they answer in character, and the show decides how it ends.`, path: "/step-in", image });
+  const image = { url: stepInShareImage(shared), width: 1200, height: 630, alt: t("{words} (a step-in date on Botchelor)", { words }) };
+  const shareMeta = pageMetadata({ title: t("{words} · Botchelor", { words }), description: t("Someone stepped into a date with {name} on Botchelor. Your turn: you type your side, they answer in character, and the show decides how it ends.", { name: shared.name }), path: "/step-in", image });
   return { ...shareMeta, robots: { index: false, follow: true } };
 }
 
@@ -46,6 +49,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
  * page, so a closed feature doesn't announce itself.
  */
 export default async function StepInPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const t = await getT();
   const store = await cookies();
   const auth = authFromCookieStore(store);
   const db = await getDb();
@@ -68,11 +72,10 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
   if (!them) {
     return (
       <article className="stepin-setup stepin-pick">
-        <p className="kicker">Step into the date</p>
-        <h1>Who are you asking out?</h1>
+        <p className="kicker">{t("Step into the date")}</p>
+        <h1>{t("Who are you asking out?")}</h1>
         <p className="muted">
-          You go on the date yourself: you type your side, line by line, and they answer in character. The show decides how it ends. They&apos;re AI characters
-          on a show, and it&apos;s free to try{access.kind === "guest" ? ", no account needed" : ""}.
+          {fillNodes((access.kind === "guest" ? t("You go on the date yourself: you type your side, line by line, and they answer in character. The show decides how it ends. They're AI characters on a show, and it's free to try, no account needed.") : t("You go on the date yourself: you type your side, line by line, and they answer in character. The show decides how it ends. They're AI characters on a show, and it's free to try.")), {  })}
         </p>
         {cast.length ? (
           <ul className="stepin-cast">
@@ -92,11 +95,11 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
           </ul>
         ) : (
           <p className="card notice">
-            The cast is between seasons right now. <Link href="/characters">Meet everyone on the show</Link> while it changes over.
+            {fillNodes(t("The cast is between seasons right now. {link} while it changes over."), { link: <Link href="/characters">{t("Meet everyone on the show")}</Link> })}
           </p>
         )}
         <p className="muted small">
-          Rather watch? <Link href="/watch">Tonight&apos;s dates are on the show</Link>, or <Link href="/create">make a character</Link> and send them instead.
+          {fillNodes(t("Rather watch? {link}, or {link2} and send them instead."), { link: <Link href="/watch">{t("Tonight's dates are on the show")}</Link>, link2: <Link href="/create">{t("make a character")}</Link> })}
         </p>
       </article>
     );
@@ -105,29 +108,27 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
   const first = shortName(them.name);
   const head = (
     <>
-      <p className="kicker">Step into the date</p>
+      <p className="kicker">{t("Step into the date")}</p>
       {shared && (
         <p className="card notice stepin-shared" role="note">
-          Someone stepped into a date with {first} and it ended: <strong>{STEP_IN_SHARE_WORDS[shared.got].said}</strong> Your turn.
+          {fillNodes(t("Someone stepped into a date with {first} and it ended: {b} Your turn."), { first, b: <strong>{STEP_IN_SHARE_WORDS[shared.got].said}</strong> })}
         </p>
       )}
       <div className="stepin-with">
         <Avatar seed={them.id} name={them.name} hue={them.hue} house portraitSrc={them.portrait} size={96} />
         <div>
-          <h1>A date with {first}</h1>
+          <h1>{fillNodes(t("A date with {first}"), { first })}</h1>
           <p className="muted">{them.bio}</p>
         </div>
       </div>
       <p className="stepin-disclosure" role="note">
-        🤖 <strong>{disclosureText(them.name)}</strong> They answer on the show&apos;s AI model, as their character. You play your side yourself, one line at a time.
+        {fillNodes(t("🤖 {b} They answer on the show's AI model, as their character. You play your side yourself, one line at a time."), { b: <strong>{disclosureText(them.name)}</strong> })}
       </p>
     </>
   );
   const how = (
     <p className="muted small">
-      How it works: the show decides how the date ends before the first line, as it does for every date, and your lines shape how it gets there. It&apos;s private
-      unless you choose to air it at the end. If anything you type sounds like you&apos;re going through something hard, the date pauses and we show where to
-      get help (<Link href="/safety">how we handle this</Link>).
+      {fillNodes(t("How it works: the show decides how the date ends before the first line, as it does for every date, and your lines shape how it gets there. It's private unless you choose to air it at the end. If anything you type sounds like you're going through something hard, the date pauses and we show where to get help ({link})."), { link: <Link href="/safety">{t("how we handle this")}</Link> })}
     </p>
   );
   const here = `/step-in?with=${them.id}`;
@@ -137,13 +138,13 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
     return (
       <article className="stepin-setup">
         {head}
-        <p className="card notice">Stepping into a date takes a free account: your first one each day is on the show.</p>
+        <p className="card notice">{t("Stepping into a date takes a free account: your first one each day is on the show.")}</p>
         <p className="cta-row">
           <Link className="button" href={`/account?next=${encodeURIComponent(here)}`} data-track="step-in-signin">
-            Sign in to step in with {first}
+            {fillNodes(t("Sign in to step in with {first}"), { first })}
           </Link>
           <Link href={`/create?meet=${them.id}`} data-track="step-in-make">
-            Or make a character to date {first}
+            {fillNodes(t("Or make a character to date {first}"), { first })}
           </Link>
         </p>
         {how}
@@ -166,13 +167,13 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
   // What it costs, said before they start; and when they can't, why and what to do instead (never a dead button).
   let cost: string;
   let blocked: { message: string; next: StepInNext[] } | null = null;
-  const signUp: StepInNext = { href: `/account?next=${encodeURIComponent(here)}`, label: "Make a free account", track: "step-in-signup" };
-  const make: StepInNext = { href: `/create?meet=${them.id}`, label: `Make a character to date ${first}`, track: "step-in-make" };
+  const signUp: StepInNext = { href: `/account?next=${encodeURIComponent(here)}`, label: t("Make a free account"), track: "step-in-signup" };
+  const make: StepInNext = { href: `/create?meet=${them.id}`, label: t("Make a character to date {first}", { first }), track: "step-in-make" };
   if (guest) {
     const left = await guestStepInsLeft(db, userId);
     cost = left === STEP_IN_GUEST_DATES ? `Free to try, no account needed: ${left} dates on the show.` : `Free, no account needed: ${left} of your ${STEP_IN_GUEST_DATES} dates left.`;
     if (left <= 0) {
-      blocked = { message: `That's the ${STEP_IN_GUEST_DATES} dates you can step into without an account. Make a free account for one a day, or make a character and send them on dates.`, next: [signUp, make] };
+      blocked = { message: t("That's the {n} dates you can step into without an account. Make a free account for one a day, or make a character and send them on dates.", { n: STEP_IN_GUEST_DATES }), next: [signUp, make] };
     }
   } else {
     const [day, dates] = await Promise.all([stepInAllowance(db, userId!), episodeAllowance(db, userId!)]);
@@ -183,11 +184,11 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
         : dates.left > 0
           ? `It costs one of your dates (${dates.left} left).`
           : "Today's free one is used, and you've no dates left this week.";
-    if (!day.admin && day.used_today >= day.max_today) blocked = { message: "That's today's dates stepped into. Come back tomorrow.", next: [] };
+    if (!day.admin && day.used_today >= day.max_today) blocked = { message: t("That's today's dates stepped into. Come back tomorrow."), next: [] };
     else if (!day.admin && !day.free_today && dates.left <= 0) {
       blocked = {
-        message: "Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one, or get a pack in the shop.",
-        next: [{ href: "/shop", label: "See the shop", track: "step-in-shop" }],
+        message: t("Today's free one is used and you've no dates left this week. Come back tomorrow for the next free one, or get a pack in the shop."),
+        next: [{ href: "/shop", label: t("See the shop"), track: "step-in-shop" }],
       };
     }
   }
@@ -197,7 +198,7 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
       {head}
       {open && open.with !== them.id ? (
         <p className="card notice">
-          You&apos;re already on a date. <Link href={`/step-in/${open.id}`}>Go back to it</Link> or leave it before starting another.
+          {fillNodes(t("You're already on a date. {link} or leave it before starting another."), { link: <Link href={`/step-in/${open.id}`}>{t("Go back to it")}</Link> })}
         </p>
       ) : (
         <StepInSetup

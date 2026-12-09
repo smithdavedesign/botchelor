@@ -21,14 +21,19 @@ import CastPreview from "@/app/CastPreview";
 import Pager from "@/app/Pager";
 import { pageHref, pageOf, parsePage } from "@/lib/paging";
 import CharacterName from "@/app/CharacterName";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Matches · Botchelor",
-  description: "Your character's matches and texts.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("Matches · Botchelor"),
+  description: t("Your character's matches and texts."),
   robots: { index: false, follow: false },
 };
+}
 
 type Props = { searchParams: Promise<{ character?: string; page?: string | string[]; show?: string; all?: string }> };
 
@@ -73,6 +78,7 @@ const ELSEWHERE_NAMED = 3;
  * header's face (lib/current-character.ts, 2026-11-18), which also says which of the others has news.
  */
 export default async function MatchesPage({ searchParams }: Props) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const { character, page, show, all } = await searchParams;
   const db = await getDb();
   const store = await cookies();
@@ -82,13 +88,13 @@ export default async function MatchesPage({ searchParams }: Props) {
     return (
       <article className="matches-page">
         <CompanionsTabs current="matches" />
-        <h1>Matches</h1>
+        <h1>{t("Matches")}</h1>
         <section className="card">
-          <p>Make a character first: you swipe for them, and every match and every date partner texts them here.</p>
+          <p>{t("Make a character first: you swipe for them, and every match and every date partner texts them here.")}</p>
           <Link className="button" href="/create?next=%2Fmatches">
-            Make a character
+            {t("Make a character")}
           </Link>
-          <CastPreview line="Who'd be texting you: this season's cast, and every character you match with." />
+          <CastPreview line={t("Who'd be texting you: this season's cast, and every character you match with.")} />
         </section>
       </article>
     );
@@ -157,27 +163,31 @@ export default async function MatchesPage({ searchParams }: Props) {
             <span className="heading-face">
               <Avatar seed={me.id} name={me.name} hue={me.hue} portraitSrc={me.portrait} size={32} decorative round />
               <span>
-                <SwitchCharacter name={first} suffix="'s" /> matches
+                {locale === "en" ? (
+                  // English keeps the name and its 's on one line (the switcher's suffix); other languages word the possessive their own way.
+                  <><SwitchCharacter name={first} suffix="'s" /> matches</> // i18n-ok: the English form of the line below
+                ) : (
+                  fillNodes(t("{switchCharacter} matches"), { switchCharacter: <SwitchCharacter name={first} /> })
+                )}
               </span>
             </span>
           ) : (
             <>
-              <CharacterName character={me} label={first} size={32} />
-              &apos;s matches
+              {fillNodes(t("{characterName}'s matches"), { characterName: <CharacterName character={me} label={first} size={32} /> })}
             </>
           )}
         </h1>
         <Link className="button secondary matches-swipe" href={`/swipe?character=${encodeURIComponent(me.id)}`}>
-          Swipe for {first}
+          {fillNodes(t("Swipe for {first}"), { first })}
         </Link>
       </header>
       {(filed.length > 0 || showOver) && (
-        <nav className="tabs matches-filter" aria-label="Which matches">
+        <nav className="tabs matches-filter" aria-label={t("Which matches")}>
           <Link href={listHref(false)} aria-current={showOver ? undefined : "page"} scroll={false}>
-            Open · {openCount}
+            {fillNodes(t("Open · {openCount}"), { openCount })}
           </Link>
           <Link href={listHref(true)} aria-current={showOver ? "page" : undefined} scroll={false}>
-            Didn&apos;t work out · {filed.length}
+            {fillNodes(t("Didn't work out · {length}"), { length: filed.length })}
           </Link>
         </nav>
       )}
@@ -185,14 +195,14 @@ export default async function MatchesPage({ searchParams }: Props) {
       {showOver ? (
         <section aria-labelledby="messages-title">
           <h2 id="messages-title" className="matches-label">
-            Didn&apos;t work out
+            {t("Didn't work out")}
           </h2>
-          <p className="muted small matches-over-note">Someone passed on a date, or their last date went badly. Every thread is still here.</p>
+          <p className="muted small matches-over-note">{t("Someone passed on a date, or their last date went badly. Every thread is still here.")}</p>
           {filed.length ? <ul className="matches-list">{convos.items.map(row)}</ul> : null}
-          <Pager page={convos.page} pages={convos.pages} label="Didn't work out pages" href={(n) => pageHref("/matches", params, "page", n, "messages-title")} prev="Newer" next="Older" scroll={false} />
+          <Pager page={convos.page} pages={convos.pages} label={t("Didn't work out pages")} href={(n) => pageHref("/matches", params, "page", n, "messages-title")} prev="Newer" next="Older" scroll={false} />
           {filed.length ? null : (
-            <EmptyState emoji="🌱" title="Nothing here" action={{ href: listHref(false), label: `Back to ${first}'s matches` }}>
-              {`All of ${first}'s matches are still open.`}
+            <EmptyState emoji="🌱" title={t("Nothing here")} action={{ href: listHref(false), label: t("Back to {first}'s matches", { first }) }}>
+              {t("All of {first}'s matches are still open.", { first })}
             </EmptyState>
           )}
         </section>
@@ -204,7 +214,7 @@ export default async function MatchesPage({ searchParams }: Props) {
           {inbox.fresh.length > 0 && (
             <section className="matches-fresh" aria-labelledby="fresh-title">
               <h2 id="fresh-title" className="matches-label">
-                New matches
+                {t("New matches")}
               </h2>
               <ul className="matches-faces">
                 {inbox.fresh.map((t) => {
@@ -226,31 +236,31 @@ export default async function MatchesPage({ searchParams }: Props) {
 
           <section aria-labelledby="messages-title">
             <h2 id="messages-title" className="matches-label">
-              Messages
+              {t("Messages")}
             </h2>
             {inbox.conversations.length ? <ul className="matches-list">{convos.items.map(row)}</ul> : null}
-            <Pager page={convos.page} pages={convos.pages} label="Messages pages" href={(n) => pageHref("/matches", params, "page", n, "messages-title")} prev="Newer" next="Older" scroll={false} />
+            <Pager page={convos.page} pages={convos.pages} label={t("Messages pages")} href={(n) => pageHref("/matches", params, "page", n, "messages-title")} prev="Newer" next="Older" scroll={false} />
             {inbox.conversations.length ? null : (
               <EmptyState
                 emoji="💌"
-                title={inbox.fresh.length ? "No texts yet" : filed.length ? "Nothing open right now" : `No matches yet for ${first}`}
-                action={{ href: `/swipe?character=${encodeURIComponent(me.id)}`, label: `Swipe for ${first}` }}
-                secondary={filed.length ? { href: listHref(true), label: `See the ${filed.length} that didn't work out` } : companionOpen() ? { href: "/companion", label: "Talk to a companion" } : undefined}
+                title={inbox.fresh.length ? t("No texts yet") : filed.length ? t("Nothing open right now") : t("No matches yet for {first}", { first })}
+                action={{ href: `/swipe?character=${encodeURIComponent(me.id)}`, label: t("Swipe for {first}", { first }) }}
+                secondary={filed.length ? { href: listHref(true), label: t("See the {length} that didn't work out", { length: filed.length }) } : companionOpen() ? { href: "/companion", label: t("Talk to a companion") } : undefined}
               >
                 {inbox.fresh.length
-                  ? `${first}'s matches text each other soon after they match.`
-                  : "A like both ways is a match, and the two start texting."}
+                  ? t("{first}'s matches text each other soon after they match.", { first })
+                  : t("A like both ways is a match, and the two start texting.")}
                 {elsewhere.length > 0 && (
                   <span className="matches-elsewhere">
                     {" "}
-                    {elsewhere.length === 1 ? "Your other character has matches: " : "Your other characters have matches: "}
+                    {elsewhere.length === 1 ? t("Your other character has matches: ") : t("Your other characters have matches: ")}
                     {elsewhere.slice(0, ELSEWHERE_NAMED).map((c, i) => (
                       <Fragment key={c.id}>
                         {i ? ", " : ""}
                         <Link href={`/matches?character=${encodeURIComponent(c.id)}`}>{shortName(c.name)}</Link>
                       </Fragment>
                     ))}
-                    {elsewhere.length > ELSEWHERE_NAMED ? ` and ${elsewhere.length - ELSEWHERE_NAMED} more.` : "."}
+                    {elsewhere.length > ELSEWHERE_NAMED ? t(" and {x} more.", { x: elsewhere.length - ELSEWHERE_NAMED }) : "."}
                   </span>
                 )}
               </EmptyState>

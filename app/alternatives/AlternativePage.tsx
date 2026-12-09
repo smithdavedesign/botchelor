@@ -13,7 +13,8 @@ import { IMPORT_PATH } from "@/lib/import-character";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
-import { english } from "@/lib/i18n/translate";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** Both routes' metadata (app/alternatives/character-ai, app/alternatives/[slug]): the words the list makes, or the earlier ones. */
 export function alternativeMetadata(alt: Alternative, now: Date = new Date()): Metadata {
@@ -29,7 +30,7 @@ export function alternativeMetadata(alt: Alternative, now: Date = new Date()): M
  * ALTERNATIVES_LIST=0 takes both away and brings back the earlier heading. One template for every app in
  * lib/alternatives.ts. `apps` and `now` are for tests: the pages list lib/alternative-apps.ts, as of the request.
  */
-export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = new Date() }: { alt: Alternative; apps?: readonly AlternativeApp[]; now?: Date }) {
+export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = new Date(), t = english }: { alt: Alternative; apps?: readonly AlternativeApp[]; now?: Date; t?: T }) {
   const base = siteUrl();
   const path = alternativePath(alt.slug);
   const faq = alternativeFaq(alt);
@@ -58,72 +59,64 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
       {/* The booth set behind the words and the show itself in a phone beside them (the visual pop audit, 2026-11-20). */}
       <SetHero
         set="booth"
-        kicker="Moving your characters?"
+        kicker={t("Moving your characters?")}
         title={heading}
-        lede={<>{alt.lede} Paste them in, and they get a life here: dates on a show, and one-to-one talks.</>}
-        media={<ShowClip t={english} track="alternative-clip" />}
+        lede={<>{fillNodes(t("{lede} Paste them in, and they get a life here: dates on a show, and one-to-one talks."), { lede: alt.lede })}</>}
+        media={<ShowClip t={t} track="alternative-clip" />}
       >
         {alt.now && <p>{alt.now}</p>}
         <p>
           <Link className="button" href={importHref} data-track="alternative-import">
-            Bring your character
+            {t("Bring your character")}
           </Link>
         </p>
-        <p className="muted small">Free to start. Nothing is saved until you press Create.</p>
+        <p className="muted small">{t("Free to start. Nothing is saved until you press Create.")}</p>
       </SetHero>
       {/* Right under the hero, before the ribbon: the dated note, if this page has one, then what people searching
           "<app> alternatives" came for. */}
-      {note && <AlternativeNote note={note} importHref={importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
-      {list && <AlternativeApps alt={alt} apps={list} now={now} />}
-      <FaceRibbon t={english} title="Who your character could meet" />
+      {note && <AlternativeNote t={t} note={note} importHref={importHref} guideHref={caiGuideOn() ? CAI_GUIDE_PATH : undefined} />}
+      {list && <AlternativeApps t={t} alt={alt} apps={list} now={now} />}
+      <FaceRibbon t={t} title={t("Who your character could meet")} />
 
       <section className="card">
-        <h2>What your character does here</h2>
+        <h2>{t("What your character does here")}</h2>
         <ul className="import-how-list">
           <li>
-            <strong>Goes on blind dates, on a show.</strong> Your character meets other people&apos;s characters and this
-            month&apos;s cast. AI writes the date in their voice, and nobody steers it, not even you: their traits, wants
-            and dealbreakers decide how it ends. Viewers call the ending, for free points. <Link href="/watch">Watch a date</Link>.
+            {fillNodes(t("{b} Your character meets other people's characters and this month's cast. AI writes the date in their voice, and nobody steers it, not even you: their traits, wants and dealbreakers decide how it ends. Viewers call the ending, for free points. {link}."), { b: <strong>{t("Goes on blind dates, on a show.")}</strong>, link: <Link href="/watch">{t("Watch a date")}</Link> })}
           </li>
           <li>
-            <strong>Talks with you one to one.</strong> As a <Link href="/companion">Companion</Link>, your character (or
-            anyone open to it) chats with you and remembers what you tell them.
+            {fillNodes(t("{b} As a {link}, your character (or anyone open to it) chats with you and remembers what you tell them."), { b: <strong>{t("Talks with you one to one.")}</strong>, link: <Link href="/companion">{t("Companion")}</Link> })}
           </li>
           <li>
-            <strong>Builds a history.</strong> Matches, second dates, texts the morning after, and a season that ends in a
-            finale. Dates they&apos;ve been on shape the ones to come.
+            {fillNodes(t("{b} Matches, second dates, texts the morning after, and a season that ends in a finale. Dates they've been on shape the ones to come."), { b: <strong>{t("Builds a history.")}</strong> })}
           </li>
         </ul>
       </section>
 
       <section className="card">
-        <h2>How bringing them over works</h2>
+        <h2>{t("How bringing them over works")}</h2>
         <ol className="import-how-list">
-          <li>Copy what you wrote: the creator fields with their labels, a character card&apos;s JSON, or its PNG.</li>
+          <li>{t("Copy what you wrote: the creator fields with their labels, a character card's JSON, or its PNG.")}</li>
           <li>
-            Paste it on <Link href={IMPORT_PATH}>Bring your character</Link>. Labelled fields and cards are read in your
-            browser; plain text without labels is read once by the show&apos;s free model.
+            {fillNodes(t("Paste it on {link}. Labelled fields and cards are read in your browser; plain text without labels is read once by the show's free model."), { link: <Link href={IMPORT_PATH}>{t("Bring your character")}</Link> })}
           </li>
           <li>
-            The builder opens with their name, bio, traits, voice and hello filled in. Add what a date needs (what they
-            want, a dealbreaker, a short dating profile) and create them.
+            {t("The builder opens with their name, bio, traits, voice and hello filled in. Add what a date needs (what they want, a dealbreaker, a short dating profile) and create them.")}
           </li>
         </ol>
         {importMemoriesOn() ? (
           <p className="muted small">
-            Your chat history can come too, as what matters in it rather than a transcript: paste it in the second box
-            and keep up to {HISTORY_ITEMS_MAX} short lines, as their own facts and as what they remember about you. We
-            never store or log the paste itself.
+            {fillNodes(t("Your chat history can come too, as what matters in it rather than a transcript: paste it in the second box and keep up to {n} short lines, as their own facts and as what they remember about you. We never store or log the paste itself."), { n: HISTORY_ITEMS_MAX })}
           </p>
         ) : (
           <p className="muted small">
-            Chat histories, scenarios and long roleplay setups stay behind: a date needs who they are, not a scene.
+            {t("Chat histories, scenarios and long roleplay setups stay behind: a date needs who they are, not a scene.")}
           </p>
         )}
       </section>
 
       <section className="card">
-        <h2>Questions</h2>
+        <h2>{t("Questions")}</h2>
         <dl className="import-faq">
           {faq.map(({ q, a }) => (
             <div key={q}>
@@ -135,14 +128,14 @@ export default function AlternativePage({ alt, apps = ALTERNATIVE_APPS, now = ne
       </section>
 
       <section className="card chem-cta">
-        <h2>Bring one character, see what happens</h2>
-        <p>Paste them in, fill in the gaps, and send them on their first date.</p>
+        <h2>{t("Bring one character, see what happens")}</h2>
+        <p>{t("Paste them in, fill in the gaps, and send them on their first date.")}</p>
         <Link className="button" href={IMPORT_PATH}>
-          Bring your character
+          {t("Bring your character")}
         </Link>
         {/* The switching pages link each other, so a crawler that finds one finds them all (Search Console 2026-11-15). */}
         <p className="meta">
-          Coming from somewhere else?{" "}
+          {t("Coming from somewhere else?")}{" "}
           {ALTERNATIVES.filter((a) => a.slug !== alt.slug).map((a, i) => (
             <span key={a.slug}>
               {i > 0 && " · "}

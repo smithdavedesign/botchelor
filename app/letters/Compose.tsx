@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Pal = { id: string; name: string };
 
 /** Write a letter: one of your characters, someone they've dated, and the words. It arrives hours later. */
 export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; max: number; hours: number; replyTo?: { id: string; from: string; to: Pal } | null }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const [from, setFrom] = useState(replyTo?.from ?? mine[0]?.id ?? "");
   const [pals, setPals] = useState<Pal[] | null>(replyTo ? [replyTo.to] : null);
@@ -31,8 +34,8 @@ export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; ma
     };
   }, [from, replyTo]);
 
-  if (!mine.length) return <p className="muted">Make a character and send them on a date first: letters are for characters who&apos;ve met.</p>;
-  if (sent) return <p className="notice">Sent. It arrives in about {hours} hours.</p>;
+  if (!mine.length) return <p className="muted">{t("Make a character and send them on a date first: letters are for characters who've met.")}</p>;
+  if (sent) return <p className="notice">{fillNodes(t("Sent. It arrives in about {hours} hours."), { hours })}</p>;
 
   const send = () =>
     run(async () => {
@@ -51,7 +54,7 @@ export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; ma
     >
       <div className="letter-row">
         <label>
-          From
+          {t("From")}
           <select value={from} onChange={(e) => setFrom(e.target.value)} disabled={!!replyTo}>
             {mine.map((c) => (
               <option key={c.id} value={c.id}>
@@ -61,7 +64,7 @@ export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; ma
           </select>
         </label>
         <label>
-          To
+          {t("To")}
           <select value={to} onChange={(e) => setTo(e.target.value)} disabled={!!replyTo || !pals?.length}>
             {(pals ?? []).map((c) => (
               <option key={c.id} value={c.id}>
@@ -71,13 +74,13 @@ export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; ma
           </select>
         </label>
       </div>
-      {pals && pals.length === 0 && <p className="muted small">No one to write to yet: this character hasn&apos;t dated anyone else&apos;s character.</p>}
+      {pals && pals.length === 0 && <p className="muted small">{t("No one to write to yet: this character hasn't dated anyone else's character.")}</p>}
       <label className="letter-body">
-        <span className="sr-only">Your letter</span>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} maxLength={max} placeholder="Dear…" required />
+        <span className="sr-only">{t("Your letter")}</span>
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} maxLength={max} placeholder={t("Dear…")} required />
       </label>
       <p className="muted small">
-        {body.length} / {max}. In your character&apos;s own words: no links, and PG like the show.
+        {fillNodes(t("{length} / {max}. In your character's own words: no links, and PG like the show."), { length: body.length, max })}
       </p>
       {error && (
         <p className="form-error" role="alert">
@@ -85,7 +88,7 @@ export default function Compose({ mine, max, hours, replyTo }: { mine: Pal[]; ma
         </p>
       )}
       <button type="submit" className="button" disabled={busy || !to || body.trim().length < 20}>
-        {replyTo ? "Send the reply" : "Send the letter"}
+        {replyTo ? t("Send the reply") : t("Send the letter")}
       </button>
     </form>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AlternativePage, { alternativeMetadata } from "@/app/alternatives/AlternativePage";
 import { ALTERNATIVES, alternativeBySlug } from "@/lib/alternatives";
+import { getMetaT } from "@/lib/i18n/server";
 
 /** Every app in lib/alternatives.ts but Character.AI, which keeps its own static page (the first, and tests read it). */
 export function generateStaticParams() {
@@ -20,7 +21,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function AlternativeSlugPage({ params }: { params: Promise<{ slug: string }> }) {
+  const t = await getMetaT();
   const alt = alternativeBySlug((await params).slug);
   if (!alt) notFound();
-  return <AlternativePage alt={alt} />;
+  return <AlternativePage t={t} alt={alt} />;
 }

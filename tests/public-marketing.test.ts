@@ -6,6 +6,9 @@ import { cleanFeed, loadFeed } from "@/lib/public-marketing";
 import { PUBLIC_PATHS } from "@/lib/site";
 import { BASE_URL, startTestDb } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();

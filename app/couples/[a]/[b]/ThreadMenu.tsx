@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import OverlayClose from "@/app/OverlayClose";
 import { useOverlay } from "@/app/useOverlay";
+import { useT } from "@/app/I18nProvider";
 
 /** The menu's items that are showing: a wide screen hides the chats group (its ▾ switcher has room there). */
 const itemsIn = (panel: HTMLElement | null) =>
@@ -18,6 +19,7 @@ const itemsIn = (panel: HTMLElement | null) =>
  * (app/Sheet.tsx) returns there. Its items stay mounted while it's shut, so that modal stays up.
  */
 export default function ThreadMenu({ label, children }: { label: string; children: ReactNode }) {
+  const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -57,7 +59,7 @@ export default function ThreadMenu({ label, children }: { label: string; childre
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         aria-label={label}
-        title="More"
+        title={t("More")}
         onClick={() => setOpen((v) => !v)}
       >
         ⋯
@@ -76,7 +78,7 @@ export default function ThreadMenu({ label, children }: { label: string; childre
           button.current?.focus();
         }}
       >
-        <OverlayClose onClose={close} label="Close the menu" className="thread-menu-x" />
+        <OverlayClose onClose={close} label={t("Close the menu")} className="thread-menu-x" />
         {children}
       </div>
     </span>

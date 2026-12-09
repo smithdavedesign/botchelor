@@ -9,6 +9,9 @@ import { setFrontierModelForTests, setModelForTests } from "@/lib/model";
 import { staticSitemap } from "@/lib/seo";
 import { jsonRequest, newUserCookie, scriptedModel, startTestDb } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
@@ -99,8 +102,8 @@ describe("the import and landing pages", () => {
     expect(html).not.toMatch(/official|partner|affiliated|endorsed/i);
   });
 
-  it("the landing page explains the show, links to /import and carries FAQ structured data", () => {
-    const html = renderToStaticMarkup(AlternativePage());
+  it("the landing page explains the show, links to /import and carries FAQ structured data", async () => {
+    const html = renderToStaticMarkup(await AlternativePage());
     expect(html).toMatch(/href="\/import"/);
     expect(html).toMatch(/blind dates/);
     expect(html).toMatch(/Companion/);

@@ -23,6 +23,9 @@ import RandomOcGeneratorPage from "@/app/tools/random-oc-generator/page";
 import { freshAllowance, ownAllowance } from "@/lib/allowance";
 import type { Post } from "@/lib/showcase";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 const css = (path: string) => readFileSync(path, "utf8");
 /** One rule's body in a stylesheet, by its exact selector. */
 const rule = (sheet: string, selector: string) => {

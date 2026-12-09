@@ -26,6 +26,8 @@ import {
 import { siteUrl } from "@/lib/site";
 import { knownEpisodeOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -50,16 +52,17 @@ async function ownPrivateDate(id: string): Promise<{ names: [string, string] } |
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownEpisodeOnce(id));
   const { card } = await load(id);
-  if (!card) return { title: "Report card · Botchelor", robots: { index: false, follow: false } };
+  if (!card) return { title: t("Report card · Botchelor"), robots: { index: false, follow: false } };
   const title = reportCardTitle(card);
   const description = reportCardDescription(card);
   const image = { url: reportCardImagePath(id), width: 1200, height: 630, alt: `${title}. ${description}` };
   return {
-    title: `${card.names[0]} × ${card.names[1]}: date report card · Botchelor`,
+    title: t("{x} × {x2}: date report card · Botchelor", { x: card.names[0], x2: card.names[1] }),
     description,
     // A share, not a page to find: the episode is the one search should have.
     alternates: { canonical: reportCardPath(id) },
@@ -75,6 +78,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * none: an unaired one goes to its episode, where it can still be called; anything else is a 404.
  */
 export default async function ReportCardPage({ params }: Props) {
+  const t = await getT();
   const { id } = await params;
   const { episode, card } = await load(id);
   if (!episode || episode.hidden || episode.visibility === "private") {
@@ -82,15 +86,14 @@ export default async function ReportCardPage({ params }: Props) {
     if (!own) notFound();
     return (
       <article className="card report-card report-card-private" data-report-card="private">
-        <p className="kicker">Botchelor · date report card</p>
-        <h1>Private dates have no report card</h1>
+        <p className="kicker">{t("Botchelor · date report card")}</p>
+        <h1>{t("Private dates have no report card")}</h1>
         <p>
-          {`${own.names[0]} × ${own.names[1]} is private: only you can watch it, so it isn't graded against the dates on the air.`} Put it on
-          the air from the date&apos;s page and it gets one once it has aired.
+          {fillNodes(t("{x} Put it on the air from the date's page and it gets one once it has aired."), { x: t("{x} × {x2} is private: only you can watch it, so it isn't graded against the dates on the air.", { x: own.names[0], x2: own.names[1] }) })}
         </p>
         <p>
           <Link className="button" href={`/episodes/${encodeURIComponent(id)}`}>
-            Back to the date
+            {t("Back to the date")}
           </Link>
         </p>
       </article>
@@ -103,7 +106,7 @@ export default async function ReportCardPage({ params }: Props) {
     <>
       <article className={`card report-card report-${gradeTone(card.overall)}`} data-report-card={card.overall}>
         <header className="report-head">
-          <p className="kicker">Botchelor · date report card</p>
+          <p className="kicker">{t("Botchelor · date report card")}</p>
           <div className="report-pair" aria-hidden="true">
             <Avatar seed={a.id} name={a.name} hue={a.hue} house={a.house} portraitSrc={a.portrait} size={56} round />
             <span className="report-x">×</span>
@@ -111,11 +114,11 @@ export default async function ReportCardPage({ params }: Props) {
           </div>
           <h1>{`${card.names[0]} × ${card.names[1]}`}</h1>
           <div className="report-overall">
-            <span className={`report-grade report-grade-big grade-${gradeTone(card.overall)}`} aria-label={`Overall grade ${card.overall}`}>
+            <span className={`report-grade report-grade-big grade-${gradeTone(card.overall)}`} aria-label={t("Overall grade {overall}", { overall: card.overall })}>
               {card.overall}
             </span>
             <span className="report-ending">
-              <span className="muted small">How it ended</span>
+              <span className="muted small">{t("How it ended")}</span>
               <strong>{card.ending}</strong>
             </span>
           </div>
@@ -124,13 +127,13 @@ export default async function ReportCardPage({ params }: Props) {
         <table className="report-subjects">
           {/* Said over the grades (2026-11-22 audit: "Rose a little · D" beside "Rose a little · A" read as a contradiction):
               the words are this night, the letter is where it stands among every aired date. */}
-          <caption className="report-subjects-note muted small">Each grade compares this date with every date on the air; the words say how it went on the night.</caption>
+          <caption className="report-subjects-note muted small">{t("Each grade compares this date with every date on the air; the words say how it went on the night.")}</caption>
           <tbody>
             {card.subjects.map((s) => (
               <tr key={s.variable} data-subject={s.variable}>
                 <th scope="row">
                   {s.label}
-                  {s.variable === "awkwardness" && <span className="muted small"> (less is better)</span>}
+                  {s.variable === "awkwardness" && <span className="muted small"> {t("(less is better)")}</span>}
                 </th>
                 <td className="report-comment muted">{s.comment}</td>
                 <td>
@@ -143,7 +146,7 @@ export default async function ReportCardPage({ params }: Props) {
 
         {card.verdicts.length > 0 && (
           <section className="report-verdicts">
-            <h2>Their own verdicts</h2>
+            <h2>{t("Their own verdicts")}</h2>
             <ul>
               {card.verdicts.map((v) => (
                 <li key={v.characterId} data-verdict={v.kind === "see_again" ? v.seeAgain : "diary"}>
@@ -158,7 +161,7 @@ export default async function ReportCardPage({ params }: Props) {
 
         {card.quote && (
           <blockquote className="report-quote">
-            <span className="muted small">Quote of the night</span>
+            <span className="muted small">{t("Quote of the night")}</span>
             <q>{card.quote}</q>
           </blockquote>
         )}
@@ -166,31 +169,31 @@ export default async function ReportCardPage({ params }: Props) {
         {/* Watch first, then the ways to share (the 2026-11-22 audit: "Watch the date" came after three share buttons). */}
         <p className="report-share">
           <Link className="button" href={episodeFromReportCard(id)} data-track="report-card-watch">
-            Watch the date
+            {t("Watch the date")}
           </Link>
           <ShareButton
             path={sharedReportCardPath(id)}
             title={reportCardTitle(card)}
             targets={[
-              { label: "Reddit", href: reportRedditShareUrl(shareUrl, card) },
-              { label: "Bluesky", href: reportBlueskyShareUrl(shareUrl, card) },
+              { label: t("Reddit"), href: reportRedditShareUrl(shareUrl, card) },
+              { label: t("Bluesky"), href: reportBlueskyShareUrl(shareUrl, card) },
             ]}
             track="share-report-card"
-            label="📝 Share the report card"
+            label={t("📝 Share the report card")}
           />
           <a className="button-ghost" href={reportCardImagePath(id)} download={`botchelor-report-card-${id}.png`} data-track="report-card-image">
-            Save the picture
+            {t("Save the picture")}
           </a>
           <a className="button-ghost" href={reportCardStoryPath(id)} download={`botchelor-report-card-${id}-story.png`} data-track="report-card-story">
-            Save for stories
+            {t("Save for stories")}
           </a>
         </p>
-        <p className="muted small">Graded on a curve against every date that has aired on the show. Nobody wrote these lines: two AI characters did, and nobody steered them.</p>
+        <p className="muted small">{t("Graded on a curve against every date that has aired on the show. Nobody wrote these lines: two AI characters did, and nobody steered them.")}</p>
       </article>
 
       <section className="card report-next">
         <Link className="button-ghost" href="/create" data-track="report-card-create">
-          Send your own character on one
+          {t("Send your own character on one")}
         </Link>
       </section>
     </>

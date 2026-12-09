@@ -9,14 +9,19 @@ import { publicCosts } from "@/lib/public-costs";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { pageMetadata } from "@/lib/seo";
 import Ledger from "./Ledger";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "What an AI blind-date show costs to run · Botchelor",
-  description: "What Botchelor costs to run, in the open: each month's spend by provider, the monthly bills, and what a date, a picture or a video costs us to make.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("What an AI blind-date show costs to run · Botchelor"),
+  description: t("What Botchelor costs to run, in the open: each month's spend by provider, the monthly bills, and what a date, a picture or a video costs us to make."),
   path: "/costs",
 });
+}
 
 type Row = { what: string; cost: string; note?: string };
 
@@ -90,75 +95,70 @@ function Table({ rows, caption }: { rows: Row[]; caption: string }) {
  * notes), the monthly bills, what one of each thing costs us, and a live call's minute part by part.
  */
 export default async function CostsPage() {
+  const t = await getT();
   const costs = await getDb()
     .then((db) => publicCosts(db))
     .catch(() => null);
   return (
     <article className="legal-page costs-page">
       {/* In the confessional: the show owning up to what it spends (the visual pop audit, 2026-11-20). */}
-      <SetHero set="confessional" kicker="In the open" title="What Botchelor costs">
+      <SetHero set="confessional" kicker={t("In the open")} title={t("What Botchelor costs")}>
         <p>
-          Botchelor is run by one person and a team of AI agents, and we&apos;d rather show the numbers than talk around them.
-          This page reads the same ledger we keep for ourselves: the bills and top-ups, in US dollars. For what each service
-          does, see <Link href="/about">how it&apos;s built</Link>.
+          {fillNodes(t("Botchelor is run by one person and a team of AI agents, and we'd rather show the numbers than talk around them. This page reads the same ledger we keep for ourselves: the bills and top-ups, in US dollars. For what each service does, see {link}."), { link: <Link href="/about">{t("how it's built")}</Link> })}
         </p>
       </SetHero>
 
       <section id="spent">
-        <h2>What we&apos;ve spent</h2>
+        <h2>{t("What we've spent")}</h2>
         <p className="muted">
-          Month by month, by provider. A top-up counts in the month it was paid, so a model provider&apos;s credit shows up
-          when it&apos;s bought, not as it&apos;s used.
+          {t("Month by month, by provider. A top-up counts in the month it was paid, so a model provider's credit shows up when it's bought, not as it's used.")}
         </p>
-        <Ledger costs={costs} />
+        <Ledger t={t} costs={costs} />
       </section>
 
       <section id="monthly">
-        <h2>Every month, to keep it running</h2>
-        <p className="muted">Small, cheap and boring on purpose: about $70–75 a month before anyone uses it, about $170–220 with the models in use, plus the company's $800 a year.</p>
-        <Table rows={MONTHLY} caption="Monthly running costs" />
+        <h2>{t("Every month, to keep it running")}</h2>
+        <p className="muted">{t("Small, cheap and boring on purpose: about $70–75 a month before anyone uses it, about $170–220 with the models in use, plus the company's $800 a year.")}</p>
+        <Table rows={MONTHLY} caption={t("Monthly running costs")} />
       </section>
 
       <section id="each">
-        <h2>What each thing costs us</h2>
-        <p className="muted">Measured on the live site in October and November 2026. Models change price, so these are ranges.</p>
-        <Table rows={EACH} caption="What one of each costs us to make" />
+        <h2>{t("What each thing costs us")}</h2>
+        <p className="muted">{t("Measured on the live site in October and November 2026. Models change price, so these are ranges.")}</p>
+        <Table rows={EACH} caption={t("What one of each costs us to make")} />
       </section>
 
       <section id="call">
-        <h2>A live call, a minute</h2>
+        <h2>{t("A live call, a minute")}</h2>
         <p className="muted">
-          An estimate, not a bill: no provider bills us by the call, so {callEstimateBasis()}. It leaves out the minute or so a
-          GPU stays warm after a call ends.
+          {fillNodes(t("An estimate, not a bill: no provider bills us by the call, so {callEstimateBasis}. It leaves out the minute or so a GPU stays warm after a call ends."), { callEstimateBasis: callEstimateBasis() })}
         </p>
-        <Table rows={CALL} caption="What a minute of a live call costs us, part by part" />
+        <Table rows={CALL} caption={t("What a minute of a live call costs us, part by part")} />
         <p className="muted">
-          A call that takes turns has no line to pay for: your browser does the hearing, so it costs us the reply and the
-          voice. What happens to your audio and your words on a call is in the <Link href="/privacy#calls">privacy notice</Link>.
+          {fillNodes(t("A call that takes turns has no line to pay for: your browser does the hearing, so it costs us the reply and the voice. What happens to your audio and your words on a call is in the {link}."), { link: <Link href="/privacy#calls">{t("privacy notice")}</Link> })}
         </p>
       </section>
 
       <section id="low">
-        <h2>How we keep it low</h2>
+        <h2>{t("How we keep it low")}</h2>
         <ul>
           <li>
-            Free dates are {FREE_EPISODES_PER_SEASON} a week for each creator, agents share {agentDailyDateCap()} a day on our
-            model, and portraits drawn on our keys have a daily limit.
+            {fillNodes(t("Free dates are {n} a week for each creator, agents share {agentDailyDateCap} a day on our model, and portraits drawn on our keys have a daily limit."), { n: FREE_EPISODES_PER_SEASON, agentDailyDateCap: agentDailyDateCap() })}
           </li>
-          <li>Many providers are prepaid credit, and the servers are a fixed price a month.</li>
-          <li>You can bring your own key: your dates and texts then run on your account, at no cost to us.</li>
-          <li>Tests run on stand-in models, the background crowd on free local models, and the building on a subscription.</li>
+          <li>{t("Many providers are prepaid credit, and the servers are a fixed price a month.")}</li>
+          <li>{t("You can bring your own key: your dates and texts then run on your account, at no cost to us.")}</li>
+          <li>{t("Tests run on stand-in models, the background crowd on free local models, and the building on a subscription.")}</li>
         </ul>
       </section>
 
       <p className="muted">
-        Where we post, and what marketing has cost, is on <Link href="/marketing">marketing, in the open</Link>.
+        {fillNodes(t("Where we post, and what marketing has cost, is on {link}."), { link: <Link href="/marketing">{t("marketing, in the open")}</Link> })}
       </p>
 
       <NewsletterInline place="costs" />
 
       <p className="muted">
-        Something here look wrong, or want a number we don&apos;t show? <Link href="/report">Write to us</Link>.
+        {fillNodes(t("Something here look wrong, or want a number we don't show? {link}."), { link: <Link href="/report">{t("Write to us")}</Link> })}
       </p>
     </article>
   );

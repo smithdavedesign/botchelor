@@ -30,6 +30,9 @@ import { clearSharedCache, setSharedCacheForTests } from "@/lib/shared-cache";
 import type { Ending } from "@/lib/rules";
 import { api, episodeJson, newUserCookie, scriptedModel, setupEpisode, startTestDb, userIdOf } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
   t = await startTestDb();

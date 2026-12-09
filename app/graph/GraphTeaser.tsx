@@ -3,6 +3,7 @@ import Avatar from "@/app/Avatar";
 import { avatarPalette } from "@/lib/avatar";
 import type { SkyGroup } from "@/lib/origin-group";
 import { TEASER_H, TEASER_W, type GraphTeaser as Teaser } from "./teaser";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** What the card says over each tab's sky (the Yours tab's by how many of theirs it drew). */
 const title = (group: SkyGroup, members: number): string =>
@@ -41,7 +42,7 @@ export const MAX_FACES = 40;
  * lines are SVG, the faces are the site's avatars laid over them at the same coordinates (lazy, like every card's), and
  * the only motion is a CSS twinkle that reduced motion turns off.
  */
-export default function GraphTeaser({ teaser, group }: { teaser: Teaser; group: SkyGroup }) {
+export default function GraphTeaser({ teaser, group, t = english }: { teaser: Teaser; group: SkyGroup; t?: T }) {
   const stats = teaserStats(teaser, group);
   const faceIds = new Set(
     teaser.stars
@@ -93,13 +94,13 @@ export default function GraphTeaser({ teaser, group }: { teaser: Teaser; group: 
         })}
       </div>
       <div className="graph-teaser-copy">
-        <p className="kicker">The Constellation</p>
+        <p className="kicker">{t("The Constellation")}</p>
         <p className="graph-teaser-title">{title(group, teaser.members)}</p>
         {stats && <p className="graph-teaser-stats">{stats}</p>}
         {/* A plain link, not next/link (2026-11-17: a client navigation applied the old #all-time to /graph's loading
             screen). No anchor since 2026-11-21: the page opens on the sky. */}
         <a className="button graph-teaser-cta stretch" href={`/graph?origin=${group}`} data-track="graph-teaser" data-track-from={group}>
-          Explore the constellation →
+          {t("Explore the constellation →")}
         </a>
       </div>
     </div>

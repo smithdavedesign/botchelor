@@ -9,7 +9,7 @@ import { castingLead, type Casting } from "@/lib/casting";
 import { INVITE_TERMS, invitePath } from "@/lib/casting-invite-shared";
 import { castingDateWith, creditOf, inviteBlocks, inviteView, loadInvite, type InviteView } from "@/lib/casting-invites";
 import { getDb, type Db } from "@/lib/db";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { authFromCookieStore, type Auth } from "@/lib/http";
 import { shortName } from "@/lib/names";
 import { seasonMonth } from "@/lib/season-cast";
@@ -19,39 +19,44 @@ import { seasonLabel } from "@/lib/season-window";
 import Icon from "@/app/Icon";
 import InviteApply from "./InviteApply";
 import InviteCookie from "./InviteCookie";
+import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ code: string }> };
 
 // A code is private: never indexed, never in the sitemap, and nothing about the code in the preview.
-export const metadata: Metadata = {
-  title: "You're invited to The Botchelor · Botchelor",
-  description: "A casting invite: your original character, straight onto Botchelor's dating show.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("You're invited to The Botchelor · Botchelor"),
+  description: t("A casting invite: your original character, straight onto Botchelor's dating show."),
   robots: { index: false, follow: false },
 };
+}
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const count = (n: number) => WORDS[n] ?? String(n);
 
 /** A code that can't be used (closed, unknown, expired, used): one friendly line and the way to the casting. */
-function Gone({ code, state }: { code: string; state: "closed" | "invalid" | "expired" | "used" }) {
+function Gone({ code, state, t }: { code: string; state: "closed" | "invalid" | "expired" | "used"; t: T }) {
   const words = {
-    closed: { title: "Creator invites are closed right now", line: "The casting is still open the usual way." },
-    invalid: { title: "We can't find that invite", line: "Check the link, or ask whoever sent it. The casting is open to everyone too." },
-    expired: { title: "This invite has expired", line: "Ask whoever sent it for a new one. The casting is open to everyone too." },
-    used: { title: "This invite has been used", line: "Each invite is for one character. Ask whoever sent it for another, or see the casting." },
+    closed: { title: t("Creator invites are closed right now"), line: t("The casting is still open the usual way.") },
+    invalid: { title: t("We can't find that invite"), line: t("Check the link, or ask whoever sent it. The casting is open to everyone too.") },
+    expired: { title: t("This invite has expired"), line: t("Ask whoever sent it for a new one. The casting is open to everyone too.") },
+    used: { title: t("This invite has been used"), line: t("Each invite is for one character. Ask whoever sent it for another, or see the casting.") },
   }[state];
   return (
     <article className="page-narrow casting-invite" data-invite-state={state}>
       <InviteCookie code={code} keep={false} />
       <p className="kicker">
-        <Icon name="rose" /> Casting invite</p>
+        {fillNodes(t("{icon} Casting invite"), { icon: <Icon name="rose" /> })}</p>
       <h1>{words.title}</h1>
       <p className="muted">{words.line}</p>
       <p>
         <Link className="button" href="/casting">
-          See the casting
+          {t("See the casting")}
         </Link>
       </p>
     </article>
@@ -59,26 +64,25 @@ function Gone({ code, state }: { code: string; state: "closed" | "invalid" | "ex
 }
 
 /** The terms, above the button that applies, with the site's own. */
-function Terms() {
+function Terms({ t }: { t: T }) {
   return (
     <section className="card casting-invite-terms" aria-labelledby="invite-terms">
-      <h2 id="invite-terms">The terms</h2>
+      <h2 id="invite-terms">{t("The terms")}</h2>
       <p className="small">{INVITE_TERMS}</p>
       <p className="small muted">
-        The site&apos;s own rules apply too: <Link href="/terms">Terms</Link> · <Link href="/content-policy">Content policy</Link>
+        {fillNodes(t("The site's own rules apply too: {link} · {link2}"), { link: <Link href="/terms">{t("Terms")}</Link>, link2: <Link href="/content-policy">{t("Content policy")}</Link> })}
       </p>
     </section>
   );
 }
 
 /** The offer, in the words of the phase: next month's lead before the season, this month's (a walk-on) during it. */
-function Offer({ casting, def, label }: { casting: Casting | null; def: SeasonFormatDef; label: string }) {
+function Offer({ casting, def, label, t }: { casting: Casting | null; def: SeasonFormatDef; label: string; t: T }) {
   const suitors = def.lead ? `${count(def.lead.places - 1)} suitors` : null;
   if (!casting) {
     return (
       <p className="lede">
-        Botchelor&apos;s cast for {label} is being picked now, and the audience votes. Your character skips the usual three-date wait and goes
-        straight onto the shortlist.
+        {fillNodes(t("Botchelor's cast for {label} is being picked now, and the audience votes. Your character skips the usual three-date wait and goes straight onto the shortlist."), { label })}
       </p>
     );
   }
@@ -88,19 +92,16 @@ function Offer({ casting, def, label }: { casting: Casting | null; def: SeasonFo
       <div className="casting-invite-lead card">
         <Avatar seed={casting.lead.id} name={casting.lead.name} hue={casting.lead.hue} house portraitSrc={casting.lead.portrait} size={72} />
         <p>
-          <strong>{casting.lead.name}</strong> is the lead
-          {casting.phase === "season" ? <> of {def.title} in {casting.month}, on now</> : null}: one lead from the house
-          {suitors ? <>, {suitors}</> : null}, a rose ceremony every Sunday, and the audience votes.
+          {fillNodes(t("{b} is the lead{x}: one lead from the house{x2}, a rose ceremony every Sunday, and the audience votes."), { b: <strong>{casting.lead.name}</strong>, x: casting.phase === "season" ? <> {fillNodes(t("of {title} in {month}, on now"), { title: def.title, month: casting.month })}</> : null, x2: suitors ? <>, {suitors}</> : null })}
         </p>
       </div>
       <p className="lede">
         {casting.phase === "season" ? (
           <>
-            Your character skips the usual three-date wait: it goes straight on a date with {first} as a walk-on, and onto the shortlist for{" "}
-            {label}.
+            {fillNodes(t("Your character skips the usual three-date wait: it goes straight on a date with {first} as a walk-on, and onto the shortlist for {label}."), { first, label })}
           </>
         ) : (
-          <>Your character skips the usual three-date wait and goes straight on an audition date with {first}.</>
+          <>{fillNodes(t("Your character skips the usual three-date wait and goes straight on an audition date with {first}."), { first })}</>
         )}
       </p>
     </>
@@ -180,7 +181,7 @@ export default async function CastingInvitePage({ params }: Props) {
   // A code we've never made is a real 404 (2026-11-22 audit); a read that failed keeps the friendly page.
   if (view.state === "invalid" && read) notFound();
   if (view.state === "yours" && auth) return await yours(db, code, view, auth);
-  if (view.state !== "open") return <Gone code={code} state={view.state === "yours" ? "used" : view.state} />;
+  if (view.state !== "open") return <Gone t={t} code={code} state={view.state === "yours" ? "used" : view.state} />;
 
   const now = new Date();
   const season = auditionSeasonId(now);
@@ -207,10 +208,10 @@ export default async function CastingInvitePage({ params }: Props) {
   const makeOrBring = (
     <p className="cta-row">
       <Link className="button primary" href={`/create?next=${encodeURIComponent(path)}`} data-track="casting-invite-create">
-        Make your character
+        {t("Make your character")}
       </Link>{" "}
       <Link className="button-ghost" href="/import" data-track="casting-invite-import">
-        Bring your character
+        {t("Bring your character")}
       </Link>
     </p>
   );
@@ -218,32 +219,31 @@ export default async function CastingInvitePage({ params }: Props) {
     <article className="page-narrow casting-invite" data-invite-state="open">
       <InviteCookie code={code} keep expiresAt={view.expires_at} />
       <p className="kicker">
-        <Icon name="rose" /> A casting invite from Botchelor</p>
+        {fillNodes(t("{icon} A casting invite from Botchelor"), { icon: <Icon name="rose" /> })}</p>
       <h1>{title}</h1>
-      <Offer casting={casting} def={def} label={label} />
+      <Offer t={t} casting={casting} def={def} label={label} />
       <p className="small muted">
-        Applying with this invite puts it on the shortlist at once (the show can still say no). A public, PG character you made or brought here, with a
-        portrait; no dates needed first.
+        {t("Applying with this invite puts it on the shortlist at once (the show can still say no). A public, PG character you made or brought here, with a portrait; no dates needed first.")}
       </p>
       {/* The next step before the terms (the 2026-11-20 mobile audit, C17): the buttons were on the second screen, under
           the terms box. One primary (Make) and one quiet (Bring); applying still means agreeing to the terms below. */}
-      <section className="casting-invite-action" aria-label="Apply">
+      <section className="casting-invite-action" aria-label={t("Apply")}>
         {!signedIn ? (
           mine.length ? (
             <>
-              <p>Applying needs an account, as auditions do: it&apos;s how we reach you.</p>
+              <p>{t("Applying needs an account, as auditions do: it's how we reach you.")}</p>
               <p className="cta-row">
                 <Link className="button primary" href={`/account?next=${encodeURIComponent(path)}`} data-track="casting-invite-signin">
-                  Sign in to apply
+                  {t("Sign in to apply")}
                 </Link>
               </p>
             </>
           ) : (
             <>
-              <p>Start with your character: make one here, or bring one you already have (from Character.AI, a card or your own notes).</p>
+              <p>{t("Start with your character: make one here, or bring one you already have (from Character.AI, a card or your own notes).")}</p>
               {makeOrBring}
               <p className="small muted">
-                Applying needs an account, as auditions do. <Link href={`/account?next=${encodeURIComponent(path)}`}>Already have one? Sign in</Link>
+                {fillNodes(t("Applying needs an account, as auditions do. {link}"), { link: <Link href={`/account?next=${encodeURIComponent(path)}`}>{t("Already have one? Sign in")}</Link> })}
               </p>
             </>
           )
@@ -251,7 +251,7 @@ export default async function CastingInvitePage({ params }: Props) {
           <>
             <InviteApply code={code} characters={ready.map(({ id, name }) => ({ id, name }))} credit={credit && !credit.hidden ? credit : null} lead={lead} />
             <p className="small muted">
-              Or <Link href={`/create?next=${encodeURIComponent(path)}`}>make a new one</Link> for it.
+              {fillNodes(t("Or {link} for it."), { link: <Link href={`/create?next=${encodeURIComponent(path)}`}>{t("make a new one")}</Link> })}
             </p>
           </>
         ) : (
@@ -265,12 +265,12 @@ export default async function CastingInvitePage({ params }: Props) {
                 ))}
               </ul>
             )}
-            <p>{notYet.length ? "Or start a new one:" : "Start with your character: make one here, or bring one you already have."}</p>
+            <p>{notYet.length ? t("Or start a new one:") : t("Start with your character: make one here, or bring one you already have.")}</p>
             {makeOrBring}
           </>
         )}
       </section>
-      <Terms />
+      <Terms t={t} />
     </article>
   );
 }
