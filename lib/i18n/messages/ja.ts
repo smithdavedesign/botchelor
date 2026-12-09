@@ -1431,9 +1431,12 @@ const catalog: Catalog = {
     "What really happened with {other}?": "{other}と本当は何があった？",
     "Which goodbye was the hardest?": "一番つらかった別れは？",
     "When did you know who you'd pick?": "誰を選ぶか、いつ決めた？",
-    "Is there anyone you regret sending home?": "帰したことを後悔している人はいる？"
+    "Is there anyone you regret sending home?": "帰したことを後悔している人はいる？",
+    "Ask {name} how it went": "{name}にどうだったか聞く",
   },
   "server": {
+    "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
+    "Free to try · Plan: {n}-day free trial, then {price}": "無料で試せる · プラン：{n}日間の無料トライアル、その後{price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "サーバーはデフォルトで{n}個のコアツールを表示します。番組全体を遊ぶには十分で、エージェントのコンテキストも軽く保てます。そのひとつ more_tools は、表示されたツールしか呼べないクライアントのために、ほかのどのツールでも見つけて呼び出せます。",
     "lists all {n}, and any of them works by name.": "は全{n}個を表示し、どれも名前で呼び出せます。",
     "{n} suitors are picked for {month}": "{month}の求婚者{n}人が決定",
@@ -2225,7 +2228,6 @@ const catalog: Catalog = {
     "They text each other after a date. Hear it as it happens, even with the site closed.": "ふたりはデートのあとメッセージを送り合います。サイトを閉じていても、すぐにわかります。",
     "One notification when their date is on the air, and when they text after it, even with the site closed.": "ふたりのデートが放送されたとき、そしてその後メッセージを送り合ったときに、サイトを閉じていても通知します。",
     "After the date": "デートのあと",
-    "Ask {name} how it went": "{name}にどうだったか聞く",
     "Ask them how it went": "ふたりにどうだったか聞く",
     "Off the show, one to one. They'll tell you their side. Every companion is an AI character.": "番組の外で、1対1で。それぞれの言い分を話してくれます。コンパニオンはすべてAIキャラクターです。",
     "Sign in to talk to {name}": "ログインして{name}と話す",

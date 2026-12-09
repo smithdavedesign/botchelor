@@ -13,7 +13,7 @@ import { sessionsSignable } from "@/lib/auth";
 import { authFromCookieStore, signedIdentityFromCookieStore } from "@/lib/http";
 import { companionAllowed, listCompanions } from "@/lib/companion";
 import { companionAllowance, companionFreePerDay, type CompanionAllowance } from "@/lib/companion-plan";
-import { COMPANION_GUEST_THREADS, companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
+import { COMPANION_GUEST_THREADS, COMPANION_TRIAL_DAYS, companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import { companionPreview, type CompanionPreview } from "@/lib/companion-preview";
 import { sharedStale } from "@/lib/shared-cache";
@@ -29,6 +29,11 @@ import { english, type T } from "@/lib/i18n/translate";
 
 /** "$9.99 a month" with its "a month" in the reader's language. */
 const priceIn = (price: string, t: T) => price.replace(/ a month$/, ` ${t("a month")}`);
+/** The plan in half a sentence, its free trial first while there is one (2026-12-09 site audit, item 1). */
+const planLine = (t: T) =>
+  COMPANION_TRIAL_DAYS > 0
+    ? t("The Companion Plan has no daily limit: a {n}-day free trial, then {price}.", { n: COMPANION_TRIAL_DAYS, price: priceIn(planPrice("companion"), t) })
+    : t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) });
 
 export const metadata: Metadata = { title: "Companions · Botchelor", robots: { index: false, follow: false } };
 
@@ -147,7 +152,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
               {fillNodes(t("{account} keeps it going: {n} replies a day across every companion.", { n: companionFreePerDay() }), {
                 account: <Link href="/account?next=%2Fcompanion">{t("A free account")}</Link>,
               })}
-              {planLink("companion") && ` ${t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) })}`}
+              {planLink("companion") && ` ${planLine(t)}`}
             </p>
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />
@@ -178,7 +183,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             </p>
             <p className="companion-plan-line small">
               {t("Free: {n} replies a day across every companion.", { n: companionFreePerDay() })}
-              {planLink("companion") && ` ${t("The Companion Plan has no daily limit, {price}.", { price: priceIn(planPrice("companion"), t) })}`}
+              {planLink("companion") && ` ${planLine(t)}`}
             </p>
         </Hero>
         <PlanBand t={t} lang={HTML_LANG[locale]} />

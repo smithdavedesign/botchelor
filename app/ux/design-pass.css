@@ -374,6 +374,12 @@
   margin: var(--space-1) 0 var(--space-2);
   color: var(--pass-ink);
 }
+/* The free trial's pill (app/ux/money.css .money-trial) in the band's light ink, above its points (2026-12-09 audit). */
+.companion-plan-band .money-trial {
+  margin: 0 0 var(--space-2);
+  background: color-mix(in srgb, var(--pass-scene) 22%, transparent);
+  color: var(--pass-ink);
+}
 .companion-plan-band ul {
   display: flex;
   flex-wrap: wrap;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { afterDarkHref } from "@/lib/after-dark-host";
+import { COMPANION_TRIAL_DAYS } from "@/lib/companion-shared";
 import { showSetPath } from "@/lib/show-sets";
 import { stripSrc, type StripPicture } from "@/lib/studio-strip";
 import { english, type T } from "@/lib/i18n/translate";
@@ -74,7 +75,12 @@ export default function ThreeWays({
                 </span>
               </span>
               <span className="home-way-text">
-                <span className="home-way-price">{companion.price ? t("Free to try · Plan {price}", { price: companion.price }) : t("Free to try")}</span>
+                <span className="home-way-price">{companion.price
+                    ? COMPANION_TRIAL_DAYS > 0
+                      ? // The plan's free trial (2026-12-09 site audit, item 1: only /companion/plan said there was one).
+                        t("Free to try · Plan: {n}-day free trial, then {price}", { n: COMPANION_TRIAL_DAYS, price: companion.price })
+                      : t("Free to try · Plan {price}", { price: companion.price })
+                    : t("Free to try")}</span>
                 <strong className="home-way-title">{t("Text a character")}</strong>
                 <span className="home-way-body">{t("One to one with the cast. They remember you, and text you first if you let them.")}</span>
                 <span className="home-way-go">{t("Text someone now")} →</span>

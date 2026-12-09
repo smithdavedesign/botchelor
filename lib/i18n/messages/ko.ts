@@ -1431,9 +1431,12 @@ const catalog: Catalog = {
     "What really happened with {other}?": "{other} 사이에 정말 무슨 일이 있었나요?",
     "Which goodbye was the hardest?": "가장 힘들었던 작별은?",
     "When did you know who you'd pick?": "누구를 고를지 언제 알았나요?",
-    "Is there anyone you regret sending home?": "집으로 보낸 걸 후회하는 사람이 있나요?"
+    "Is there anyone you regret sending home?": "집으로 보낸 걸 후회하는 사람이 있나요?",
+    "Ask {name} how it went": "{name}에게 어땠는지 물어보기",
   },
   "server": {
+    "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan은 하루 제한이 없습니다: {n}일 무료 체험 후 {price}.",
+    "Free to try · Plan: {n}-day free trial, then {price}": "무료 체험 · 플랜: {n}일 무료 체험 후 {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "서버는 기본으로 핵심 도구 {n}개를 보여줘요. 쇼 전체를 즐기기에 충분하고, 에이전트의 컨텍스트도 가볍게 유지돼요. 그중 more_tools는 보여진 도구만 호출할 수 있는 클라이언트를 위해 나머지 도구를 찾아서 호출해 줘요.",
     "lists all {n}, and any of them works by name.": "는 {n}개 전부를 보여주고, 어느 도구든 이름으로 호출할 수 있어요.",
     "{n} suitors are picked for {month}": "{month} 구혼자 {n}명이 정해졌어요",
@@ -2225,7 +2228,6 @@ const catalog: Catalog = {
     "They text each other after a date. Hear it as it happens, even with the site closed.": "둘은 데이트 후 문자를 주고받아요. 사이트를 닫아도 바로 알 수 있어요.",
     "One notification when their date is on the air, and when they text after it, even with the site closed.": "둘의 데이트가 방송될 때, 그리고 그 후 문자할 때 사이트를 닫아도 알림을 보내요.",
     "After the date": "데이트 후",
-    "Ask {name} how it went": "{name}에게 어땠는지 물어보기",
     "Ask them how it went": "둘에게 어땠는지 물어보기",
     "Off the show, one to one. They'll tell you their side. Every companion is an AI character.": "쇼 밖에서, 일대일로. 자기 입장을 들려줄 거예요. 모든 컴패니언은 AI 캐릭터예요.",
     "Sign in to talk to {name}": "로그인하고 {name}와(과) 이야기하기",

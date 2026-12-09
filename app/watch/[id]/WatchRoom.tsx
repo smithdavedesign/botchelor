@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
@@ -10,6 +10,8 @@ import Scene, { sceneBackground } from "@/app/Scene";
 import { bigLine, speakerOf } from "@/lib/theater-beats";
 import { latestFace } from "@/lib/show-shots-shared";
 import ChatThread from "@/app/ChatThread";
+import TalkButton from "@/app/companion/TalkButton";
+import { shortName } from "@/lib/names";
 import { useReplay } from "@/app/useReplay";
 import { requestJson } from "@/app/request";
 import { clientMsg } from "@/lib/i18n/translate";
@@ -22,8 +24,41 @@ import CharacterName from "@/app/CharacterName";
 import { withoutLeadName } from "@/app/episodes/[id]/lead-name";
 import { useOnAirTab } from "@/app/motion/useOnAirTab";
 
-/** Where to go once the date is decided, so a finished room is never a dead end (David, 2026-10-18). */
+type Talk = { id: string; name: string };
+/** Who the viewer can text once the date ends, and the plan's free days to offer under them (app/watch/[id]/page.tsx). */
+const RoomTalk = createContext<{ talk: Talk[]; planTrial: number }>({ talk: [], planTrial: 0 });
+
+/**
+ * Where to go once the date is decided, so a finished room is never a dead end (David, 2026-10-18). First the episode
+ * path's next step (2026-12-08 site frame; 2026-12-09 site audit, item 3): text them about it, then the plan.
+ */
 function RoomNext({ state }: { state: RoomState }) {
+  const t = useT();
+  const { talk, planTrial } = useContext(RoomTalk);
+  return (
+    <>
+      {talk.length > 0 && (
+        <div className="room-talk" data-track-area="room-talk">
+          <p className="room-next">
+            {talk.map((c) => (
+              <TalkButton key={c.id} characterId={c.id} name={shortName(c.name)} label={t("Ask {name} how it went", { name: shortName(c.name) })} className="button small" track="room-text" />
+            ))}
+          </p>
+          {planTrial > 0 && (
+            <p className="small">
+              <Link href="/companion/plan" data-track="room-plan-offer">
+                {t("Talk without a limit: {n}-day free trial", { n: planTrial })}
+              </Link>
+            </p>
+          )}
+        </div>
+      )}
+      <RoomLinks state={state} />
+    </>
+  );
+}
+
+function RoomLinks({ state }: { state: RoomState }) {
   const t = useT();
   return (
     <p className="room-next">
@@ -170,7 +205,15 @@ function readChatHidden(): boolean {
   }
 }
 
-export default function WatchRoom({ initial, autoStart = true }: { initial: RoomState; autoStart?: boolean }) {
+export default function WatchRoom({ initial, autoStart = true, talk = [], planTrial = 0 }: { initial: RoomState; autoStart?: boolean; talk?: Talk[]; planTrial?: number }) {
+  return (
+    <RoomTalk.Provider value={{ talk, planTrial }}>
+      <Room initial={initial} autoStart={autoStart} />
+    </RoomTalk.Provider>
+  );
+}
+
+function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }) {
   const t = useT();
   const [state, setState] = useState<RoomState>(initial);
   // Whether this viewer's heartbeat may start a waiting open room (lib/watch.ts syncRoom `start`): from the page's

@@ -25,7 +25,10 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 
 export const metadata: Metadata = pageMetadata({
-  title: `Botchelor pricing: ${FREE_EPISODES_PER_SEASON} free AI dates a week, packs from ${formatPrice(PACK_5.price_cents)}`,
+  // The paid product first (2026-12-09 site audit, item 4: the title only named dates and packs).
+  title: PLANS.companion.trialDays > 0
+    ? `Botchelor pricing: AI companions, ${PLANS.companion.trialDays}-day free trial, free dates`
+    : `Botchelor pricing: ${FREE_EPISODES_PER_SEASON} free AI dates a week, packs from ${formatPrice(PACK_5.price_cents)}`,
   description: `Every price on Botchelor on one page: ${FREE_EPISODES_PER_SEASON} free dates a week for everyone, a pack of ${PACK_5.episodes} more dates paid once, the Companion Plan, and your own model key at no charge from us.`,
   path: "/pricing",
 });
@@ -160,6 +163,8 @@ export default async function PricingPage() {
             <PlanFace />
             <h2>{PLANS.companion.name}</h2>
             <p className="pricing-price">{planPrice("companion")}</p>
+            {/* The free trial under the price (2026-12-09 site audit, item 1: the card never said there was one). */}
+            {planOnSale && PLANS.companion.trialDays > 0 && <p className="money-trial">{t("Starts with a {n}-day free trial", { n: PLANS.companion.trialDays })}</p>}
             {/* The button right under the price on a phone; at the card's foot, level with the others, on a wider screen
                 (app/ux/company.css .pricing-plan-cta). */}
             {planOnSale ? (
