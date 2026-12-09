@@ -34,7 +34,7 @@ import { pruneOpsLog } from "@/lib/ops-log";
 import { pruneRateHits } from "@/lib/limits";
 import { pruneMcpCalls, pruneMcpSessions } from "@/lib/agent-analytics";
 import { markDay7Returns } from "@/lib/agent-funnel";
-import { DAILY_PARTS, isDailyPart, nextDailyPart, notePart, type DailyPart } from "@/lib/daily-parts";
+import { DAILY_PARTS, dailyRunClaimed, isDailyPart, nextDailyPart, notePart, type DailyPart } from "@/lib/daily-parts";
 import { dailyMatchmakerPicks } from "@/lib/house-matchmaker";
 import { houseTextsSweep, houseWordUpkeep } from "@/lib/house-texts";
 import { expireInactiveIdentities, pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
@@ -381,11 +381,14 @@ async function growth({ db, step, soft, fail, t0 }: Ctx): Promise<PartResult> {
 
 const RUN: Record<Part, (ctx: Ctx) => Promise<PartResult>> = { upkeep, show, people, growth };
 
+/** What a part's rows add: why it ran again, which try, and the runner that ran it off the web server (?runner=). */
+type Again = { resumed?: string; try?: number; runner?: string };
+
 /**
  * One part, with its rows in the servers' own log (lib/daily-parts.ts): started before it runs, then done or failed. A
  * part a deploy cuts off leaves its started row alone, which is how the resume pass knows to run it again.
  */
-async function runPart(ctx: Ctx, part: Part, again: { resumed?: string; try?: number }): Promise<PartResult> {
+async function runPart(ctx: Ctx, part: Part, again: Again): Promise<PartResult> {
   const t = Date.now();
   await notePart(ctx.db, part, "started", again);
   try {
@@ -418,8 +421,15 @@ async function run(req: Request): Promise<Response> {
   const backfillLimit = Number.isFinite(asked) ? Math.max(0, Math.min(MAX_BACKFILL, Math.floor(asked))) : DEFAULT_BACKFILL;
 
   const db = await getDb();
+  const runner = params.get("runner")?.slice(0, 40) || undefined;
+  // The off-server runner (scripts/jobs/run-job.ts, GitHub Actions) has the day's run: the scheduled job's 16:20 part
+  // calls do nothing on the show's instance while its claim is fresh (lib/daily-parts.ts RUNNER_CLAIM_MS).
+  if (partParam !== null && isDailyPart(partParam) && !runner) {
+    const claimed = await dailyRunClaimed(db);
+    if (claimed) return json({ ok: true, skipped: "runner", part: partParam, claimed_at: claimed.toISOString() });
+  }
   let parts: readonly Part[] = partParam !== null && isDailyPart(partParam) ? [partParam] : DAILY_PARTS;
-  const again: { resumed?: string; try?: number } = {};
+  const again: Again = runner ? { runner } : {};
   if (resume) {
     const next = await nextDailyPart(db);
     if (!next.part) return json({ ok: true, resumed: null, reason: next.reason, busy: next.busy, gave_up: next.gave_up });

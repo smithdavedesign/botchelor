@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as dailyJob } from "@/app/api/jobs/daily/route";
 import { GET as adminOps } from "@/app/api/admin/ops/route";
-import { dailyStatus, MAX_TRIES, nextDailyPart, pickResume, STILL_RUNNING_MS, type PartRow } from "@/lib/daily-parts";
+import { claimDailyRun, dailyRunClaimed, dailyStatus, MAX_TRIES, nextDailyPart, pickResume, RUNNER_CLAIM_MS, STILL_RUNNING_MS, type PartRow } from "@/lib/daily-parts";
 import { opsDetail } from "@/lib/ops-log";
 import { BASE_URL, startTestDb } from "./helpers";
 
@@ -124,6 +124,44 @@ describe("the daily job's rows and its resume pass", () => {
     ]);
     expect(await (await call("resume")).json()).toEqual({ ok: true, resumed: null, reason: "all_done", busy: null, gave_up: [] });
     expect((await t.db.query(`select part from job_runs where job = 'daily' and part = 'people'`)).rows).toHaveLength(1);
+  });
+
+  it("while the off-server runner's claim is fresh, the show's 16:20 part calls skip; its own calls (?runner=) run", async () => {
+    vi.stubEnv("CRON_SECRET", secret);
+    vi.stubEnv("JOB_RUNNER", "github-actions");
+    clock("16:07");
+    expect(await dailyRunClaimed(t.db)).toBeNull();
+    expect(await claimDailyRun(t.db)).toBe(true);
+    expect((await t.db.query(`select host from ops_log where event = 'daily_runner'`)).rows).toEqual([{ host: "github-actions" }]);
+    const ran = await (await call("upkeep&runner=github-actions")).json();
+    expect(ran.ok).toBe(true);
+    expect((await t.db.query(`select props->>'runner' as runner from ops_log where event = 'daily_part'`)).rows.map((r) => r.runner)).toEqual(["github-actions", "github-actions"]);
+
+    vi.unstubAllEnvs();
+    vi.stubEnv("CRON_SECRET", secret);
+    clock("16:20");
+    const skipped = await (await call("show")).json();
+    expect(skipped).toMatchObject({ ok: true, skipped: "runner", part: "show" });
+    expect((await parts()).filter((r) => r.part === "show")).toEqual([]);
+  });
+
+  it("with no claim, or a stale one, the 16:20 calls run the parts on the show as before", async () => {
+    vi.stubEnv("CRON_SECRET", secret);
+    clock("16:20");
+    expect((await (await call("upkeep")).json()).ok).toBe(true);
+    // Yesterday's claim, and today's from before the day's window opened, don't count.
+    clock("15:59");
+    await claimDailyRun(t.db);
+    clock("16:21");
+    expect(await dailyRunClaimed(t.db)).toBeNull();
+    const body = await (await call("show")).json();
+    expect(body.ok).toBe(true);
+    expect(body.skipped).toBeUndefined();
+    // A claim older than RUNNER_CLAIM_MS has gone stale: the runner died long ago, the parts aren't held for it.
+    clock("16:22");
+    await claimDailyRun(t.db);
+    vi.setSystemTime(new Date(at("16:22").getTime() + RUNNER_CLAIM_MS + 60_000));
+    expect(await dailyRunClaimed(t.db)).toBeNull();
   });
 
   it("a part that throws writes failed with its reason, answers an error, and the resume pass runs it again", async () => {

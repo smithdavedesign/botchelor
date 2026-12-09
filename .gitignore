@@ -21,3 +21,4 @@ next-env.d.ts
 
 # Python byte-code (workers/live-face is edited and py_compile-checked from here)
 __pycache__/
+.jobs/

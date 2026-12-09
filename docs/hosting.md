@@ -8,7 +8,7 @@ routes), only daily cron jobs, and no commercial use. So the show moved to Digit
 |---|---|---|---|
 | The show | `botchelor.com`, `www.botchelor.com` | [`.do/show.yaml`](../.do/show.yaml) | $25 a month (1 vCPU, 2 GiB, since 2026-11-22; $12 for 1 GiB before) |
 | After Dark | `ad.botchelor.com` | [`.do/app.yaml`](../.do/app.yaml), runbook [after-dark-hosting.md](after-dark-hosting.md) | $10 a month |
-| Scheduled jobs | the lobby (hourly), the showcase check (hourly, which also cuts a first-frame still for each new clip: lib/showcase-posters.ts), the daily job and its resume pass | a job on After Dark's app (`.do/app.yaml` `jobs`) | under $1 a month (billed by the second) |
+| Scheduled jobs | the lobby (hourly), the showcase check (hourly, which also cuts a first-frame still for each new clip: lib/showcase-posters.ts), the daily job and its resume pass | a job on After Dark's app (`.do/app.yaml` `jobs`); since 2026-12-09 the daily job's parts run on GitHub Actions (`.github/workflows/daily-job.yml`, below) and the show's 16:20 calls are the fallback | under $1 a month (billed by the second); Actions $0 |
 | After Dark's media | `media.botchelor.com` | Bunny (runbook) | about $1–6 a month |
 
 The database (Neon) and the show's media bucket (Neon Object Storage) didn't move.
@@ -45,6 +45,29 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
   parts. Every job answer ends `"ok":true` once its work is done; a call without it prints `FAILED: <host> <job>` and
   fails the run, so DigitalOcean's job history shows it. Nothing in the run waits idle: DigitalOcean ends a job run at
   30 minutes.
+- **The daily job off the web server** (2026-12-09, instead of a second instance). The daily job's parts used to run on
+  the show's one 1 vCPU instance, beside visitors. Now the workflow `.github/workflows/daily-job.yml` runs them on
+  GitHub's runner at 16:03 UTC (the repo is public: free minutes): `scripts/jobs/build.mjs` bundles
+  `scripts/jobs/run-job.ts` with the route it calls (`app/api/jobs/daily/route.ts`, unchanged work), and the runner calls
+  it in its own process against the same database. Before the parts it claims the day's run (`ops_log` event
+  `daily_runner`, `lib/daily-parts.ts`); while that claim is under 90 minutes old, the scheduled job's 16:20 part calls
+  answer `{"ok":true,"skipped":"runner"}` at once. The runner skips a part that's done today or running on the show. So
+  nothing in DigitalOcean changes, and every failure falls back to the old path: no secret or no run (GitHub's schedule
+  can be late or skip a day) means no claim and the 16:20 calls run the parts on the show; a part the runner fails or
+  doesn't reach is picked up by the resume pass from 17:20, on the show. Its rows in `ops_log` carry host
+  `github-actions` (`JOB_RUNNER`, `lib/ops-log.ts`) and `runner` on each part, so /admin → Servers says where a part
+  ran. A failed run is red in the repo's Actions tab, and GitHub emails the owner.
+  - **Its settings** are one repo secret, `SHOW_JOB_ENV`: JSON `{"env": {...}, "secret": {...}}` of only the names the
+    job's code reads. `node scripts/jobs/sync-actions-env.mjs` on the Mac writes it: plain settings from the live app
+    spec (`doctl`; the repo's `.do/show.yaml` without it) and each key from the keychain, straight into `gh secret set`
+    (`--dry-run` lists the names and what's missing, never a value). Run it again after changing a setting or rotating
+    a key the daily job uses. The runner masks each key in the log and makes up its own `CRON_SECRET`. The workflow runs
+    only on its schedule and by hand (Actions → Daily job → Run workflow, an optional `part`), never on a pull request,
+    so forks never reach the secret (`tests/run-job.test.ts`).
+  - **What stays on DigitalOcean:** the hourly lobby job, the showcase check, After Dark's daily job (beside its media)
+    and the resume pass. The schema check runs at the runner's start as at a server's (`[db] schema apply skipped
+    (unchanged)` normally); on a day `main` is ahead of the deploy it applies the newer schema a few minutes early,
+    which is idempotent and what the deploy does anyway.
 - **Long requests:** App Platform has no `maxDuration`. Its edge (Cloudflare) ends a response that sends nothing for
   100 seconds, so streams keep sending, and slow work runs in `after()` once the response is out, as before.
   MCP waits (`wait_seconds`) still sometimes got a bare `error code: 504` from it at 50 seconds, though 40 or less never

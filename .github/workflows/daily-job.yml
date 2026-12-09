@@ -1,0 +1,58 @@
+# The show's daily job, off the web server (docs/hosting.md, "The daily job off the web server"). It used to run on the
+# show's one 1 vCPU instance, called part by part from DigitalOcean's 16:20 UTC scheduled job (.do/app.yaml), and its
+# minutes of model calls, prunes and emails slowed the site for visitors. Here it runs on GitHub's runner (the repo is
+# public, so the minutes are free): scripts/jobs/run-job.ts calls the same route code in its own process, against the
+# same database, with the show's settings from one secret, SHOW_JOB_ENV (scripts/jobs/sync-actions-env.mjs writes it).
+#
+# It starts at 16:03 UTC, claims the day's run (lib/daily-parts.ts), and the show's 16:20 part calls then answer
+# "skipped". When this doesn't run (no secret yet, GitHub's schedule late or dropped), nothing claims the day and the
+# 16:20 calls run the parts on the show as before; a part this run fails is left to the show's resume pass from 17:20.
+# The hourly lobby job and After Dark's daily job stay on DigitalOcean. Never on a pull request: forks must never reach
+# the secret (tests/run-job.test.ts).
+name: Daily job
+
+on:
+  schedule:
+    - cron: "3 16 * * *"
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "One part (upkeep, show, people, growth, resume); empty runs the day's parts not done yet"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-job
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/jobs/build.mjs
+      - name: Run the daily job
+        env:
+          SHOW_JOB_ENV: ${{ secrets.SHOW_JOB_ENV }}
+          PART: ${{ inputs.part }}
+          BZ_RUN_JOB: "1"
+          JOB_RUNNER: github-actions
+        run: |
+          if [ -z "$SHOW_JOB_ENV" ]; then
+            echo "::warning::SHOW_JOB_ENV isn't set (scripts/jobs/sync-actions-env.mjs): the show's 16:20 calls run the daily job instead."
+            exit 0
+          fi
+          case "$PART" in
+            "") node .jobs/run-job.mjs daily ;;
+            upkeep|show|people|growth|resume) node .jobs/run-job.mjs "daily?part=$PART" ;;
+            *) echo "unknown part: $PART"; exit 2 ;;
+          esac

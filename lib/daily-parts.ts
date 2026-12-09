@@ -36,6 +36,30 @@ export type Resume =
   | { part: DailyPart; why: Why; tries: number }
   | { part: null; reason: "not_yet" | "running" | "all_done"; busy: DailyPart | null; gave_up: DailyPart[] };
 
+/**
+ * The daily job off the web server (docs/hosting.md): a GitHub Actions run (scripts/jobs/run-job.ts) claims the day's
+ * run as it starts, a few minutes before 16:20, and runs the parts in its own process. While its claim is fresh, the
+ * scheduled job's 16:20 part calls answer "skipped" at once, so the show's one instance does none of that work. A
+ * runner that never comes (no secret, GitHub's schedule late or skipped) leaves no claim, and the 16:20 calls run the
+ * parts here as before; one that dies leaves its parts to the resume pass from 17:20, also as before.
+ */
+export const RUNNER_CLAIM_MS = 90 * 60_000;
+
+/** The runner's claim on the day's run (the host on its row says where it ran: lib/ops-log.ts opsHost). Never throws. */
+export function claimDailyRun(db: Db): Promise<boolean> {
+  return writeOps("daily_runner", { state: "claimed" }, db);
+}
+
+/** When a runner claimed this day's run, if it did within RUNNER_CLAIM_MS; else null. */
+export async function dailyRunClaimed(db: Db, now = new Date()): Promise<Date | null> {
+  const since = Math.max(dailyWindowStart(now).getTime(), now.getTime() - RUNNER_CLAIM_MS);
+  const { rows } = await db.query<{ at: Date | string }>(
+    `select at from ops_log where event = 'daily_runner' and at >= $1 order by at desc limit 1`,
+    [new Date(since).toISOString()],
+  );
+  return rows[0] ? new Date(rows[0].at) : null;
+}
+
 /** Writes a part's row and waits for it, since the next resume pass reads it. Never throws. */
 export function notePart(db: Db, part: DailyPart, state: PartState, extra: Props = {}): Promise<boolean> {
   return writeOps("daily_part", { ...extra, part, state }, db);
