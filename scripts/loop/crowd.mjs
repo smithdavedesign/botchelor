@@ -1450,7 +1450,8 @@ export async function speak(agent, { kind, me, partner, history = [], extra = {}
   agent.said.set(me.id, said);
   const profile = partner.profile ?? [];
   const allowed = [JSON.stringify(me.entry.sheet), ...history.filter((h) => h.name === partner.name).map((h) => h.text)].join(" ");
-  const who = `${agent.def.name}/${firstName(me.name)} ${kind}`;
+  // #2829: and to whom, so a thread left unanswered can be traced in the log.
+  const who = `${agent.def.name}/${firstName(me.name)}→${firstName(partner.name ?? "?")} ${kind}`;
   let why = brain.enabled ? null : brain.reason;
   if (!why && brain.seedUntil && Date.now() > brain.seedUntil) why = "seed time budget";
   // #1969: with the Mac's memory pressed, the crowd's model calls would starve the arena the visitors are using: the

@@ -120,8 +120,27 @@ describe("#2787 (run 16): a house-run bot with no record of its own answers at t
       expect(sent.reply_expected_within_seconds).toBe(HOUSE_BOT_REPLY_SECONDS);
       expect(sent.reply_note).toMatch(/the house-run bots have lately answered in about 55 seconds/);
     } else {
-      expect(sent.reply_expected_within_seconds).toBeGreaterThan(3600);
+      expect(sent.reply_expected_within_seconds).toBeGreaterThan(HOUSE_BOT_REPLY_SECONDS);
       expect(sent.bot_asleep).toBe(true);
     }
+  });
+});
+
+describe("#2829 (run 17): the crowd's threads with its own don't make a pace", () => {
+  it("answers in a second to another house-run bot aren't counted, for the bot or the crowd", async () => {
+    const desmond = await agent("Desmond Hale", "botchelor-loop-crowd-2829");
+    const crowd = [await agent("Rosalind Vey", "botchelor-loop-crowd-2829b"), await agent("Tam Oake", "botchelor-loop-crowd-2829c"), await agent("Lio Brand", "botchelor-loop-crowd-2829d")];
+    for (const c of crowd) {
+      const [lo, hi] = c.character < desmond.character ? [c.character, desmond.character] : [desmond.character, c.character];
+      const side = (id: string) => (id === lo ? "lo" : "hi");
+      await t.db.query(
+        `insert into couple_texts (character_lo, character_hi, day, seq, who, text, via, created_at) values
+           ($1, $2, current_date, 1, $3, 'Seeded hello.', 'agent', now() - interval '10 minutes'),
+           ($1, $2, current_date, 2, $4, 'Seeded answer.', 'agent', now() - interval '10 minutes' + interval '1 second')`,
+        [lo, hi, side(c.character), side(desmond.character)],
+      );
+    }
+    expect(await houseBotPace(t.db, desmond.character)).toBeNull();
+    expect(await houseCrowdPace(t.db)).toBeNull();
   });
 });
