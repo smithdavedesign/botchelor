@@ -399,6 +399,15 @@ const THOUGHT_FEMININE = /\b(?:she|her|hers|herself)\b/i;
 const OPENING_WORD = /(^|[.!?…]\s+)(?!\p{L}+(?:['’]s\b|\s+(?:is|was|has|had|does|did|would|will|could|should|says|said|told)\b))\p{L}+/gu;
 
 /**
+ * #2777 (the 2026-12-08-1923 run: "He noticed the scarf. Nobody notices the scarf, and he's quick…" about a they/them
+ * partner got through, because "nobody" read as someone else): what a thought's he or she can't be about. Nobody in
+ * particular ("nobody", "everyone", "people"), and someone of the other gender ("my sister" leaves a "he" the partner's).
+ */
+const NOBODY_IN_PARTICULAR = /\b(?:everyone|everybody|nobody|anyone|anybody|whoever|people)\b/gi;
+const ONLY_FEMININE = /\b(?:mum|mom|mother|sister|daughter|aunt|auntie|niece|nan|gran|granny|grandma|grandmother|wife|girlfriend|waitress|landlady|barmaid|woman|girl|lass|lady|queen)s?\b/gi;
+const ONLY_MASCULINE = /\b(?:dad|father|brother|son|uncle|nephew|grandad|grandpa|grandfather|husband|boyfriend|barman|man|guy|boy|bloke|lad|gentleman|fella|king)s?\b/gi;
+
+/**
  * A private thought (lib/inner-life.ts) that genders the partner against their pronouns (#2723, the 2026-12-07-0610 run:
  * "he hasn't asked me anything" about Gus, they/them). `before` is the scene it's thought in (this line and the two before):
  * when the thought or the scene mentions anyone else (a name, "my brother"), the pronoun may be theirs, so it's left alone.
@@ -414,7 +423,10 @@ export function thoughtMisgenders(thought: string, self: string, them: { name: s
   // The two of them, and a pronoun that opens a sentence ("She's nervous."), aren't anyone else's name.
   const names = [...them.name.split(/\s+/), ...self.split(/\s+/), "he", "him", "his", "she", "her", "hers", "they", "their"];
   // otherNamesIn reads most capitals that open a sentence as a name ("Lovely voice, but he…"), which would miss nearly every thought.
-  if ([said, ...before.map(spoken)].some((t) => SOMEONE_ELSE.test(t) || otherNamesIn(t.replace(OPENING_WORD, "$1so"), names))) return null;
+  // #2777: nobody in particular, and someone of the other gender, don't count as someone the word could be about.
+  const otherGender = THOUGHT_MASCULINE.test(m[0]) ? ONLY_FEMININE : ONLY_MASCULINE;
+  const someoneElse = (t: string) => t.replace(NOBODY_IN_PARTICULAR, "one").replace(otherGender, "one");
+  if ([said, ...before.map(spoken)].map(someoneElse).some((t) => SOMEONE_ELSE.test(t) || otherNamesIn(t.replace(OPENING_WORD, "$1so"), names))) return null;
   return m[0];
 }
 

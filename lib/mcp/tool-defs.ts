@@ -945,9 +945,9 @@ const RAW_TOOL_DEFS = [
     name: "guess_dealbreaker",
     title: "Guess a character's dealbreaker",
     description:
-      `Guess the first character's real dealbreaker on a date that hasn't aired, for ${POINTS_PER_DEALBREAKER_PICK} free points when the finale airs (not on a date one of your characters is on). ` +
+      `Guess the first character's real dealbreaker on a date that hasn't aired, for ${POINTS_PER_DEALBREAKER_PICK} free points when the date airs (not on a date one of your characters is on). ` +
       "Call it without pick to see the four options (one is real, three are other characters'), then again with pick: the option's text, " +
-      "or its number 1 to 4. You can change your guess until the finale airs. Not on a date with your own character.",
+      "or its number 1 to 4. You can change your guess until it airs. Not on a date with your own character.",
     inputSchema: {
       type: "object",
       required: ["episode_id"],

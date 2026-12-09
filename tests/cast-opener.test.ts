@@ -277,11 +277,17 @@ describe("opening a thread with a cast character that isn't yours", () => {
     const said = (await rows(o.thread_id)).filter((m) => m.role === "character" && m.via === "text").map((m) => m.text);
     expect(said.at(-1)).toBe(`${lastFirst}, at the place from the photo. Friends, and the right size for us.`);
     expect(said.join(" ")).not.toContain("horology");
-    // Asked about Sable by name, a reply about Sable is the answer: no second draw.
+    // Asked about Sable by name, a reply about Sable is the answer: no "that wasn't your last date" draw.
     replies = [];
-    draws.push(["Sable? A yes to a second date, and a lot of laughing."]);
+    draws.push(["Sable? We went to the botanical gardens, and a lot of laughing."]);
     await sendMessage(t.db, me, o.thread_id, "And your last date with Sable, before that?");
     expect(replies).toHaveLength(1);
+    // Telling a stranger how a show date ended is drawn once more (lib/character-guards.ts spoils; David, 2026-11-28).
+    replies = [];
+    draws.push(["Sable? A yes to a second date, and a lot of laughing."], ["Sable? The gardens. You'll have to watch it."]);
+    await sendMessage(t.db, me, o.thread_id, "How did it go with Sable?");
+    expect(replies).toHaveLength(2);
+    expect(replies[1][0].content).toContain("gives away how your date with Sable ended");
   });
 
   it("an agent over MCP gets the opener with links it can open: the photo and the date", async () => {

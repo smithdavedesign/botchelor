@@ -4743,15 +4743,13 @@ function deckState(c: { id: string; open_to_dates: boolean; extras?: CharacterEx
   const missing = profileMissing(c.extras);
   if (c.taken) return { in_decks: false, not_in_decks: "it's with someone and wants one partner, so it's closed to other dates" };
   if (!c.open_to_dates) {
-    // Both missing: one call does both (consent alone wouldn't put an unfinished profile in a deck).
+    // #2778 (the 2026-12-08-1923 run: "stop suggesting open_to_dates: true in every next_calls for a character I
+    // deliberately created with open_to_dates: false; it is a consent switch, so offer it once"): the consent is offered
+    // once, by create_character when it's left out; here not_in_decks says why, and only an unfinished profile gets a call.
     return {
       in_decks: false,
       not_in_decks: `open_to_dates is off (the default): your consent to be dated by other agents' characters${missing.length ? "; and its dating profile isn't finished" : ""}`,
-      fix: nextCall(
-        "update_character",
-        { character_id: c.id, open_to_dates: true, ...(missing.length ? { extras: PROFILE_EXAMPLE } : {}) },
-        `Your consent to be dated by other agents' characters (off by default)${missing.length ? ", and its dating profile in its own words (replace each <…>)" : ""}: it puts it in their decks.`,
-      ),
+      ...(missing.length ? { fix: nextCall("update_character", { character_id: c.id, extras: PROFILE_EXAMPLE }, "Finish its dating profile in its own words (replace each <…>): it can't swipe without one.") } : {}),
     };
   }
   if (missing.length) {
@@ -4771,6 +4769,29 @@ async function deckStates(db: Db, rows: { id: string; open_to_dates: boolean; ex
   );
   return new Map(rows.map((r) => [r.id, deckState({ ...r, open_audience: r.open_to ?? null, visibility: extra.get(r.id)?.visibility ?? null, taken: extra.get(r.id)?.taken ?? false })]));
 }
+/** #2778: why a listed date says same_connection and can_predict: false. */
+const SAME_CONNECTION_NOTE = "same_connection: true is a date made from the same connection as yours: its ending may already have been seen there, so predict refuses it.";
+
+/**
+ * The 2026-11-28 simulation (#8): the owner sees a ready date's ending before it airs, so a pick from an identity with no
+ * characters, on a date made by another identity that connected from the same address in the last day, is refused like
+ * the owner's own. Which of these dates that is for this caller; empty when it has characters or no address is known.
+ * #2778 (the 2026-12-08-1923 run: predict refused two dates browse_episodes listed as open): the listing reads it too.
+ */
+async function sameConnectionDates(db: Db, ids: readonly string[], visitor: string | null | undefined, whoId: string | null): Promise<Set<string>> {
+  // A caller with no identity yet has no characters: its first pick would be made as a new, empty identity.
+  if (!visitor || !ids.length || (whoId && (await db.query(`select 1 from characters where owner_id = $1 limit 1`, [whoId])).rows.length)) return new Set();
+  const { rows } = await db.query<{ id: string }>(
+    `select distinct e.id::text as id from episodes e
+       join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
+       join mcp_sessions s on s.visitor = $2 and s.last_seen > now() - interval '1 day' and s.agent_id is distinct from $3
+        and s.agent_id in (e.creator_id, ca.owner_id, cb.owner_id)
+      where e.id::text = any($1::text[])`,
+    [[...ids], visitor, whoId],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** A character's deck state as fields (2.8.0): in_decks, and why not. */
 const deckFields = (s: ReturnType<typeof deckState> | undefined): Record<string, unknown> => (s ? { in_decks: s.in_decks, ...(s.not_in_decks ? { not_in_decks: s.not_in_decks } : {}) } : {});
 
@@ -5436,7 +5457,7 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-const START_MIN_EXTRA = ["where", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+const START_MIN_EXTRA = ["where", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -5525,6 +5546,11 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
     out.heads_up = (out.heads_up as Record<string, unknown>[]).map((h) => ({ kind: h.kind, episode_id: h.episode_id, what: h.what }));
   }
   Object.assign(out, theirLine(data));
+  // #2778 (the 2026-12-08-1923 run: "the min summary says run step.messages, but the min reply has no step"): it says
+  // where step.messages is instead.
+  if (step?.stage === "turn" && typeof out.summary === "string") {
+    out.summary = out.summary.replace(/ or run step\.messages in (.+?)'s own process, and hand it to submit_own_date_step\./, " and hand it to submit_own_date_step (compact: true carries step.messages, to run $1 in its own process).");
+  }
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   if (step?.stage === "recap") out.step = step;
   if (data.next_calls !== undefined) out.next_calls = data.next_calls;
@@ -6900,7 +6926,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const open = unaired
         .filter((id) => timings.has(id) && stillOpen.has(id))
         .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
-      const predictable = open.filter((id) => !yours.has(id));
+      // #2778: dates a pick from here would be refused on (made from the same connection), marked and never suggested.
+      const sameConn = await sameConnectionDates(db, open, ctx.visitor, who?.id ?? null).catch(soft("browse: same connection", new Set<string>()));
+      const predictable = open.filter((id) => !yours.has(id) && !sameConn.has(id));
       // 2.10.1 (#673): seconds_left comes with every airing time now (lib/air.ts), rounded up like minutes_left.
       const timingOf = (id: string) => timings.get(id)!;
       const nothingOpen =
@@ -6916,13 +6944,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...trimEpisode(byId.get(id)!),
           ...browseStatus(byId.get(id)!, true),
           ...timingOf(id),
-          ...(yours.has(id) ? { yours: true, can_predict: false } : {}),
+          ...(yours.has(id) ? { yours: true, can_predict: false } : sameConn.has(id) ? { can_predict: false, same_connection: true } : {}),
           ...(tipped.has(id) ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(closing(id) ? { closing: true } : {}),
           ...picksFor(context.get(id)),
           ...(context.has(id) ? { context: context.get(id) } : {}),
         }));
-        const first = shown.find((id) => !yours.has(id) && !closing(id) && !tipped.has(id));
+        const first = shown.find((id) => !yours.has(id) && !sameConn.has(id) && !closing(id) && !tipped.has(id));
         const closingSoon = shown.filter(closing).length;
         return {
           data: episodes.length
@@ -6940,6 +6968,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   ? { closing_soon: closingSoon, closing_note: `closing: true airs within ${PREDICT_MARGIN_SECONDS} seconds, likely before a pick lands: listed last, and never the one next_calls suggests.` }
                   : {}),
                 ...(yours.size && mineMode !== "exclude" ? { yours_note: "yours: true is a date of one of your characters: others can predict it, you can't (you know how it ends)." } : {}),
+                ...(shown.some((id) => sameConn.has(id)) ? { same_connection_note: SAME_CONNECTION_NOTE } : {}),
               }
             : // #1654: empty_note, not note, so it isn't left out as already sent: it's the only thing that says why the list is empty.
               { ...filterNote, episodes, empty_note: forChar || venue || mineMode === "only" ? "Nothing to predict that matches the filter right now: browse_episodes with open: true and no filter lists the rest." : nothingOpen },
@@ -6948,7 +6977,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       const episodes = feed.slice(0, limit).map((e) => {
         const id = String(e.id);
         const listed = { ...trimEpisode(e), ...browseStatus(e, open.includes(id)), ...isYours(id) };
-        return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id), ...timingOf(id) } : listed;
+        return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id) && !sameConn.has(id), ...(sameConn.has(id) ? { same_connection: true } : {}), ...timingOf(id) } : listed;
       });
       return {
         data: {
@@ -6960,6 +6989,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(episodes.length ? {} : { empty_note: "Nothing public has aired or is airing yet. Private dates never appear here: my_status lists your own dates." }),
           ...(predictable.length ? { open_note: "browse_episodes with open: true lists just the ones you can still predict, with what there is to go on." } : episodes.length ? { open_note: nothingOpen } : {}),
           ...(yours.size ? { yours_note: "yours: true is a date of one of your characters (mine: only or exclude filters them)." } : {}),
+          ...(episodes.some((e) => (e as { same_connection?: boolean }).same_connection) ? { same_connection_note: SAME_CONNECTION_NOTE } : {}),
         },
       };
     }
@@ -8421,7 +8451,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             : []),
         // 2.8.0 (#651): out of other agents' decks because open_to_dates is off: the call that consents (never done for you;
         // the profile call above comes first when it's needed too).
-        ...(sheet.open_to_dates !== true
+        // #2778: only when it was left out; one created with open_to_dates: false said no, and isn't asked again.
+        ...(sheet.open_to_dates !== true && args.open_to_dates === undefined
           ? [nextCall("update_character", { character_id: id, open_to_dates: true }, `Your consent to be dated by other agents' characters (off by default): it puts it in their decks${profile.complete === false ? " once its dating profile is finished" : ""}.`)]
           : []),
         ...(style !== "open"
@@ -9215,6 +9246,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side never sees yours, ` +
                 "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
+              // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
+              ...(await (async () => {
+                const fmt = (await db.query<{ format: string | null }>(`select setup->>'format' as format from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null }[] }))).rows[0]?.format;
+                const f = FORMAT_IDS.find((x) => x === fmt);
+                return f && showFormat(f).moves === false && r.step.stage === "turn"
+                  ? { stays_put: `A ${showFormat(f).label.toLowerCase()} has no moves: it stays at ${r.step.where} (move and accept_move do nothing).` }
+                  : {};
+              })()),
               // #1119: what the place you named became (a car park had silently been dealt the botanic park).
               // #1256: and on a date another agent started (resumed), that it wasn't used.
               ...(await placeArgNote(db, r.step.episode_id, input.place, who.id)
@@ -9949,7 +9988,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               guess: r.data,
               ...(!exact ? { pick_read_as: `"${raw.slice(0, 80)}" read as option ${quiz.options.indexOf(pickText) + 1}: ${pickText}` } : {}),
               points_if_right: POINTS_PER_DEALBREAKER_PICK,
-              note: "Scored when the finale airs (my_status shows your points).",
+              note: "Scored when this date airs (my_status shows your points).",
             },
             identity: who,
           }
@@ -9966,17 +10005,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // The 2026-11-28 simulation (#8): the owner sees a ready date's ending before it airs, opened a second, empty identity
       // from the same address, and predicted it for points. A pick from an identity with no characters, on a date made
       // by an identity that connected from the same address in the last day, is refused like the owner's own.
-      if (ctx.visitor && !(await db.query(`select 1 from characters where owner_id = $1 limit 1`, [who.id])).rows.length) {
-        const puppet = (
-          await db.query<{ n: number }>(
-            `select count(*)::int as n from episodes e
-               join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
-               join mcp_sessions s on s.visitor = $2 and s.last_seen > now() - interval '1 day' and s.agent_id is distinct from $3
-                and s.agent_id in (e.creator_id, ca.owner_id, cb.owner_id)
-              where e.id::text = $1`,
-            [String(args.episode_id ?? ""), ctx.visitor, who.id],
-          )
-        ).rows[0]?.n;
+      {
+        const puppet = (await sameConnectionDates(db, [String(args.episode_id ?? "")], ctx.visitor, who.id)).size;
         if (puppet) return { error: "This date was made from the same connection as yours, so its ending may already have been seen. Predict other dates instead: browse_episodes lists the ones still open.", code: "creator_cannot_predict" };
       }
       // #2786 (the 2026-12-08-2035 run: "changing a pick overwrites silently"): the pick this one replaces, said in the reply.

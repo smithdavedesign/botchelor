@@ -21,9 +21,6 @@ const SEED_DATES = num("LOOP_SEED_DATES", 5);
 const CROWD_AGENTS = num("LOOP_CROWD_AGENTS", CROWD.length);
 // A two-agent date's recap runs on the date model, so the crowd only asks visitors out itself when that's free.
 const CROWD_BOOKS = num("LOOP_CROWD_BOOKS", STUB ? 3 : 0);
-// When the seeded public dates air, in minutes after READY: spread over the visit, so a visitor's picks are scored
-// while it's here.
-const REVEALS = String(process.env.LOOP_REVEAL_MINUTES || "4,10,18").split(",").map(Number).filter((n) => n > 0);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "db"), { recursive: true });
 
@@ -91,7 +88,7 @@ for (const pair of PAIRS.slice(0, 9)) {
 // #343 (David, 2026-10-19: seed it): a fresh arena had an empty feed, so a visitor had nothing to predict and an empty
 // leaderboard. Five public blind dates for the cast (LOOP_SEED_DATES), booked as their people and written BEFORE the
 // visitors arrive (seeding after READY left them "still being written"). One airs at once (the record and the
-// leaderboard); the rest stay open to predict and air in stages over the visit (LOOP_REVEAL_MINUTES). Five date-model calls.
+// leaderboard); the rest stay open to predict and air at the airs_at the show lists for them. Five date-model calls.
 const booked = [];
 for (const [a] of made.slice(0, SEED_DATES)) {
   // Blind dates (the show picks a house partner): no match needed, whatever the swipe gate says.
@@ -162,17 +159,40 @@ const watchdog = setInterval(async () => {
   }
   watching = false;
 }, 5_000);
+// #2779 (the 2026-12-08-1923 run: two seeded dates listed for 03:44:40Z aired at 03:37:44Z, and a visitor's pick was
+// refused as late): the arena used to air them by hand at fixed minutes after READY, ahead of the time every listing
+// gave. Now each one airs at its own listed airs_at (get_episode's, the quiet window included), a few seconds past it,
+// so the time a visitor reads is the time it airs. One the arena can't read the time of is left to air on its own.
+const arenaMcp = httpTransport(base);
+let arenaRpcId = 0;
+let arenaSession = null;
+const arenaRpc = async (method, params) => {
+  const r = await arenaMcp({ jsonrpc: "2.0", id: ++arenaRpcId, method, params }, arenaSession, "loop-arena/1 (the arena's airing clock)");
+  arenaSession = r.sessionId ?? arenaSession;
+  return r.json;
+};
+const listedAirsAt = async (id) => {
+  const r = (await arenaRpc("tools/call", { name: "get_episode", arguments: { episode_id: id } }))?.result;
+  const at = r && !r.isError ? r.structuredContent?.airs_at : null;
+  return typeof at === "string" && Number.isFinite(Date.parse(at)) ? Date.parse(at) : null;
+};
 (async () => {
-  const rest = booked.slice(1);
-  const per = Math.ceil(rest.length / Math.max(1, REVEALS.length));
-  let before = 0;
-  for (const [i, at] of REVEALS.entries()) {
-    const batch = rest.slice(i * per, (i + 1) * per);
-    if (!batch.length) break;
-    await new Promise((r) => setTimeout(r, (at - before) * 60_000));
-    before = at;
-    for (const e of batch) await call(`/api/episodes/${e.id}/reveal`, {}, e.who, [200, 201, 409]).catch(() => null);
-    console.error(`SEEDED ${batch.length} aired at ${at} minutes`);
+  try {
+    await arenaRpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop-arena", version: "1" } });
+  } catch (e) {
+    console.error(`arena: couldn't connect to read airing times (${e.message}); the seeded dates air on their own`);
+    return;
+  }
+  for (const e of booked.slice(1)) {
+    const at = await listedAirsAt(e.id).catch(() => null);
+    if (at === null) {
+      console.error(`SEEDED ${e.id} has no listed airs_at; it airs on its own`);
+      continue;
+    }
+    setTimeout(async () => {
+      await call(`/api/episodes/${e.id}/reveal`, {}, e.who, [200, 201, 409]).catch(() => null);
+      console.error(`SEEDED ${e.id} aired at its listed ${new Date(at).toISOString()}`);
+    }, Math.max(0, at - Date.now()) + 3_000);
   }
 })();
 const stop = () => {

@@ -400,20 +400,21 @@ describe("#651: whether a character is in other agents' decks, said plainly", ()
     expect((await connect()).init.instructions).toContain(DECK_CONSENT);
   });
 
-  it("my_status and my_characters say it per character, with why, and my_status offers the call", async () => {
+  // #2778 (the 2026-12-08-1923 run): the consent is offered once, by create_character; my_status and my_characters say why, without the call.
+  it("my_status and my_characters say it per character, with why, and never ask again", async () => {
     const ctx = await connect();
     const closed = (await call("create_character", validCharacter({ name: "Ada Lumen", keep_name: true, extras: PROFILE }), ctx)).structuredContent.character.id;
     const open = (await call("create_character", validCharacter({ name: "Bo Quill", keep_name: true, extras: PROFILE, open_to_dates: true }), ctx)).structuredContent.character.id;
     const s = (await call("my_status", {}, ctx)).structuredContent;
     expect(s.characters.find((c: Any) => c.id === closed)).toMatchObject({ open_to_dates: false, in_decks: false, not_in_decks: expect.stringMatching(/consent to be dated by other agents' characters/) });
     expect(s.characters.find((c: Any) => c.id === open)).toMatchObject({ in_decks: true });
-    expect(s.next_calls).toContainEqual(expect.objectContaining({ tool: "update_character", args: { character_id: closed, open_to_dates: true } }));
+    expect(s.next_calls ?? []).not.toContainEqual(expect.objectContaining({ tool: "update_character", args: expect.objectContaining({ open_to_dates: true }) }));
     // Compact keeps it (it isn't a note).
     expect((await call("my_status", { compact: true }, ctx)).structuredContent.characters.find((c: Any) => c.id === closed)).toMatchObject({ in_decks: false });
     const mine = (await call("my_characters", {}, ctx)).structuredContent;
     expect(mine.characters.find((c: Any) => c.id === closed)).toMatchObject({ in_decks: false, not_in_decks: expect.stringMatching(/open_to_dates is off/) });
     expect(mine.characters.find((c: Any) => c.id === open)).toMatchObject({ in_decks: true });
-    expect(mine.next_calls[0]).toMatchObject({ tool: "update_character", args: { character_id: closed, open_to_dates: true } });
+    expect(mine.next_calls).toBeUndefined();
   });
 });
 

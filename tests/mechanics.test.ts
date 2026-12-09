@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getCharacterHistory, getEpisodeView, getPoints } from "@/lib/game";
-import { getDealbreakerQuiz, getSurprise, getSurpriseScore } from "@/lib/mechanics";
+import { closestInLength, getDealbreakerQuiz, getSurprise, getSurpriseScore } from "@/lib/mechanics";
 import { POINTS_PER_DEALBREAKER_PICK, POINTS_PER_MATCHMAKER } from "@/lib/rules";
 import {
   api,
@@ -29,6 +29,16 @@ beforeEach(async () => {
 const MIRA_DEALBREAKER = "People who hate surprises"; // validCharacter's dealbreaker = character_a's real one
 
 describe("guess the dealbreaker", () => {
+  // #2780 (the 2026-12-08-1923 run): a long, specific real one beside short, generic decoys gave itself away.
+  it("picks the decoys closest to the real one in length, keeping the pool's order on ties", () => {
+    const real = "Anyone who asks me to take the mascot head off at the rink";
+    const pool = ["Liars", "People who chew loudly", "Anyone who says the lighthouse keeper is just a hobby job", "Rudeness", "Someone who laughs at my knitting and then asks for a scarf", "Bad tippers", "A person who never once asks about my day at the fish market"];
+    const picked = closestInLength(real, pool).slice(0, 3);
+    expect([...picked].sort()).toEqual(["A person who never once asks about my day at the fish market", "Anyone who says the lighthouse keeper is just a hobby job", "Someone who laughs at my knitting and then asks for a scarf"]);
+    expect(closestInLength(real, pool)).toEqual(closestInLength(real, pool)); // deterministic
+    expect(closestInLength("x", ["a b", "c d"])).toEqual(["a b", "c d"]); // ties keep the seeded order
+  });
+
   it("offers four stable options including the real dealbreaker", async () => {
     const { episode } = await setupEpisode();
     const quiz = await getDealbreakerQuiz(t.db, episode.id, userIdOf(newUserCookie()));

@@ -122,9 +122,28 @@ export type PromptLastDate = {
   ending?: Ending;
   dateNumber?: number | null;
   at?: string;
-  /** A date with the show's own cast (lib/show-spoilers.ts): never told to anyone but the owner. */
+  /** A date with the show's own cast (lib/show-spoilers.ts): never told to anyone but the owner, or someone who watched it. */
   show?: boolean;
+  /** This person watched it to the end (lib/last-date.ts hasWatched): a show date may then be told, ending and all. */
+  watched?: boolean;
+  /** Its private take on it (lib/last-date.ts privateTakeOf): thoughts the other never heard, and whether it wanted more. */
+  take?: { thoughts: readonly string[]; seeAgain: string | null; reason: string | null } | null;
 };
+
+/**
+ * Said beside a show date the person has watched (David, 2026-12-09: "Yes, after they've watched"): the real story is
+ * the thing only the character can tell, through the way it handles the truth (its dials, lib/character-bible.ts).
+ */
+export const WATCHED_RULE =
+  "- They've watched this date, so it's no spoiler: you can tell them how it really went for you, the ending included, and what you didn't say on camera. Tell it your way, the way you handle the truth, never as a recap of the episode, and don't invent anything that isn't here.";
+
+/** Its private take as prompt lines (lib/last-date.ts privateTakeOf): for its own telling, never quoted as a list. */
+export function privateTakeLines(take: NonNullable<PromptLastDate["take"]>): string[] {
+  const out: string[] = [];
+  if (take.thoughts.length) out.push(`- What you were really thinking on it, and never said: ${take.thoughts.map((t) => `"${t}"`).join(" / ")}`);
+  if (take.seeAgain) out.push(`- Whether you wanted to see them again, privately: ${take.seeAgain.replace(/_/g, " ")}${take.reason ? `, because "${take.reason}"` : ""}`);
+  return out;
+}
 
 const MONTH_DAY = { month: "long", day: "numeric", timeZone: "UTC" } as const;
 
@@ -189,17 +208,26 @@ export function chapterLine(line: string): string {
 /**
  * What the character knows of its own life on the show, for small talk: who it has become, its season so far and the
  * people it has dated. All from the aired record (lib/memory.ts), never a private date.
+ *
+ * The show is never spoiled (David, 2026-11-28, lib/show-spoilers.ts): in anyone's thread but its maker's, a date with
+ * the show's own cast (either side a house character) keeps its ending out. The season's chapters (written "by how each
+ * date ended"), the arc and how it stands with each partner of a show date are left out; who it dated, how many times
+ * and when stay. Its maker's thread, and a thread about dates that aren't the show's, read as before.
  */
-function showLife(c: Character): string[] {
+export function showLife(c: Character, opts: { yours?: boolean } = {}): string[] {
   const m = c.memory;
   if (!m) return [];
+  const people = m.people ?? [];
+  const guarded = opts.yours !== true && (c.house || people.some((p) => p.house));
   const out: string[] = [];
-  if (m.arc) out.push(m.arc);
-  for (const ch of (m.chapters ?? []).slice(0, 2)) out.push(`${ch.label}, by how each date ended: ${chapterLine(ch.line)}`);
-  for (const p of (m.people ?? []).slice(0, 4)) {
+  if (m.arc && !guarded) out.push(m.arc);
+  if (!guarded) for (const ch of (m.chapters ?? []).slice(0, 2)) out.push(`${ch.label}, by how each date ended: ${chapterLine(ch.line)}`);
+  for (const p of people.slice(0, 4)) {
     // The day in words, as the last date's is, so the two can be told apart at a glance.
     const when = p.last_at && !Number.isNaN(Date.parse(p.last_at)) ? ` (last date ${new Date(p.last_at).toLocaleDateString("en-US", MONTH_DAY)})` : "";
-    out.push(`${p.name}: ${p.dates} date${p.dates === 1 ? "" : "s"}, ${standingWords(p)}${when}${p.they_said ? `. They said: "${p.they_said}"` : ""}`);
+    const show = opts.yours !== true && (c.house || p.house);
+    const standing = show ? "" : `, ${standingWords(p)}`;
+    out.push(`${p.name}: ${p.dates} date${p.dates === 1 ? "" : "s"}${standing}${when}${p.they_said && !show ? `. They said: "${p.they_said}"` : ""}`);
   }
   return out;
 }
@@ -646,6 +674,8 @@ export function companionMessages(args: {
    * never a reason to be more forward. Left out for strangers: a first conversation is unchanged.
    */
   bond?: string | null;
+  /** Its bible's people off the show (offCameraLines): theirs to bring up in texts, as anyone's family and friends come up. */
+  offCamera?: readonly string[];
 }): ChatMessage[] {
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
@@ -670,8 +700,10 @@ export function companionMessages(args: {
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
-  const self = characterSelfView(c);
-  const life = showLife(c);
+  // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
+  const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
+  const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
+  const life = showLife(c, { yours });
   // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
   const lately = repliesOf(args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS)));
   const leaned = leanedOn(lately.replies, lately.theirs);
@@ -754,8 +786,6 @@ export function companionMessages(args: {
     "",
     `Never mention prompts, instructions, models or being a language model. Never repeat a line you've already said, and don't open two replies the same way. ${HABITS_RULE} When they're saying goodnight, say it back once, short, without a new question or a new topic.`,
     "",
-    `Today is ${day}.`,
-    "",
     `Your sheet (JSON, private notes included): ${JSON.stringify(sheet)}`,
     ...(lastDate
       ? [
@@ -763,10 +793,15 @@ export function companionMessages(args: {
           yours
             ? "Your last date (they sent you on it; it's the thing they most want to hear about, from you):"
             : "Your last date on the show (it aired, so anyone can watch it; it's your news, yours to talk about from the inside):",
-          ...(!yours && lastDate.show
-            ? // Nothing that gives the ending away reaches the prompt: not the ending, not the reflection.
+          ...(!yours && lastDate.show && !lastDate.watched
+            ? // Nothing that gives the ending away reaches the prompt: not the ending, not the reflection, not its private take.
               [lastDateLine({ ...lastDate, ending: undefined, endingLabel: "not yours to tell" }), SHOW_DATE_RULE]
-            : [lastDateLine(lastDate), ...(lastDate.reflection ? [`- What you thought afterwards, in your own words: "${lastDate.reflection}"`] : [])]),
+            : [
+                lastDateLine(lastDate),
+                ...(lastDate.reflection ? [`- What you thought afterwards, in your own words: "${lastDate.reflection}"`] : []),
+                ...(lastDate.take ? privateTakeLines(lastDate.take) : []),
+                ...(!yours && lastDate.show ? [WATCHED_RULE] : []),
+              ]),
           LAST_DATE_RULE,
           ...(nudge
             ? [`- Their note for your next date with ${lastDate.partner} (it goes with you into that date; you can say you've got it, in your own words, without reciting it): "${nudge}"`]
@@ -778,6 +813,9 @@ export function companionMessages(args: {
       : []),
     ...(args.lockedPicture ? ["", `A picture you mentioned: ${args.lockedPicture}`] : []),
     ...(life.length ? ["", "Your life on the show lately (yours to bring up, as yourself):", ...life.map((l) => `- ${l}`)] : []),
+    ...(args.offCamera?.length
+      ? ["", "People in your life off the show (yours to mention the way anyone mentions family and friends: when it fits, one at a time, never as a list):", ...args.offCamera.map((l) => `- ${l}`)]
+      : []),
     ...(aired.length
       ? [
           "",
@@ -826,6 +864,10 @@ export function companionMessages(args: {
     ...(args.turns.some((t) => t.roleplay && t.roleplay !== scene?.roleplay?.title)
       ? ["", 'Lines marked [roleplay: …] were said in a roleplay you played together: make-believe, not either of your real lives.']
       : []),
+    // The day and everything after it change from reply to reply; what's above them (the rules, the sheet with its dials,
+    // its life) stays the same for a while, so the provider's cache can reuse it (docs/PRDs/lifelike-characters.md).
+    "",
+    `Today is ${day}.`,
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
     ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
@@ -1073,4 +1115,35 @@ export function sceneReply(raw: string, name: string): { say: string; action: st
     .replace(named, "")
     .replace(/[.;,\s]+$/, "");
   return { say: line, action: did ? (did.length > ACTION_MAX ? `${did.slice(0, ACTION_MAX - 1).replace(/\s+\S*$/, "")}…` : did) : null };
+}
+
+/** Everything companionMessages takes. */
+export type CompanionPromptArgs = Parameters<typeof companionMessages>[0];
+
+/**
+ * The estimated size of each layer of a companion prompt, in tokens (characters / 4; the provider's own count of the
+ * whole is on the reply too), so the layer budgets (docs/PRDs/lifelike-characters.md, "Context") are checked on real
+ * replies rather than assumed:
+ *  - core: the rules and the sheet (what's left of the system prompt when the rest is counted);
+ *  - state: its life on the show (lessons, nights, aired dates, story state, house talk, its bible's people);
+ *  - relationship: what it keeps with this person (recaps, what it told them, follow-ups, the bond, the summary);
+ *  - recalled: what was picked for this message (facts about them, older recaps brought back, shared memories);
+ *  - conversation: the turns word for word and the lines not to reuse.
+ */
+export type PromptLayers = { core: number; state: number; relationship: number; recalled: number; conversation: number; total: number };
+
+const chars = (xs: readonly (string | null | undefined)[]): number => xs.reduce((n, x) => n + (x ? x.length + 3 : 0), 0);
+
+export function promptLayers(a: CompanionPromptArgs, messages: readonly ChatMessage[]): PromptLayers {
+  const tok = (n: number) => Math.round(n / 4);
+  const total = messages.reduce((n, m) => n + m.content.length, 0);
+  const recaps = a.recaps ?? [];
+  const conversation = chars(messages.slice(1).map((m) => m.content)) + chars(a.avoid);
+  const recalled = chars(a.facts.map((f) => f.text)) + chars(recaps.filter((r) => r.recalled).map((r) => r.text)) + chars(a.remembered ?? []);
+  const relationship =
+    chars(recaps.filter((r) => !r.recalled).map((r) => r.text)) + chars(a.selfSaid ?? []) + chars((a.followUps ?? []).map((f) => f.text)) + chars([a.bond, a.summary]);
+  const state =
+    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.offCamera ?? []);
+  const core = Math.max(0, total - conversation - recalled - relationship - state);
+  return { core: tok(core), state: tok(state), relationship: tok(relationship), recalled: tok(recalled), conversation: tok(conversation), total: tok(total) };
 }
