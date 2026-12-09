@@ -5056,11 +5056,22 @@ create table if not exists show_seasons (
   created_at timestamptz not null default now(),
   check (ends_at > starts_at)
 );
+-- What a second show spent a UTC day, held before it's made (lib/show-run.ts holdShowBudget).
+create table if not exists show_spend (
+  show_id text not null references shows(id),
+  day text not null,
+  usd double precision not null default 0,
+  primary key (show_id, day)
+);
 create index if not exists show_seasons_span_idx on show_seasons (show_id, starts_at, ends_at);
 -- A date knows the season and show it aired in: stamped when it airs (lib/air.ts, lib/watch.ts), older ones filled by
 -- the hourly job a batch at a time (backfillEpisodeSeasons). Null until a date airs. No foreign key: additive only.
 alter table episodes add column if not exists season_id text;
 alter table episodes add column if not exists show_id text not null default 'botchelor';
+-- Which show a date was MADE for (lib/show-seasons.ts fileDates): the show's id, '' for none (a mixer, people's own
+-- dates), null until it's filed, which is when it airs; older ones a batch an hour. show_id stays the history it's in.
+alter table episodes add column if not exists made_for text;
+create index if not exists episodes_unfiled_idx on episodes (revealed_at) where made_for is null and revealed_at is not null;
 create index if not exists episodes_season_idx on episodes (season_id, revealed_at desc) where season_id is not null;
 -- A season's awards as rows (lib/profile/credits.ts; stage 3): one per character an award names. They were only ever
 -- JSON inside season_recaps.data, so "what has this character won" could not be asked. Written when a recap freezes;

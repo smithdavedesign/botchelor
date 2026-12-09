@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { forgetTouchesForTests, touchOwner } from "@/lib/activity";
+import { setSeasonCastForTests } from "@/lib/season-cast";
 import { lastVisit, showSince } from "@/lib/show-since";
 import { api, newUserCookie, setupEpisode, startTestDb, userIdOf } from "./helpers";
 
@@ -98,6 +99,28 @@ describe("the show since your last visit", () => {
     ]);
     expect(card.moves[0].label).toBe("✨ Sparks");
     await t.db.query(`update characters set visibility = 'public' where id = $1`, [p3[0]]);
+  });
+
+  it("in a season with a lead, names only the lead's couples and dates, and the couples you follow", async () => {
+    const chars = (await t.db.query<{ id: string }>(`select id from characters where is_house order by id limit 6`)).rows;
+    const pair = (i: number) => [chars[i].id, chars[i + 1].id].sort() as [string, string];
+    const [leads, followed, others] = [pair(0), pair(2), pair(4)];
+    for (const p of [leads, followed, others]) {
+      await t.db.query(`insert into relationship_events (character_a, character_b, layer, from_stage, to_stage) values ($1, $2, 'public', 'just_met', 'sparks')`, p);
+    }
+    await t.db.query(`insert into couple_follows (user_id, character_lo, character_hi) values ('lead-fan', $1, $2)`, followed);
+    const { creator, episode } = await setupEpisode("friends");
+    await api.reveal(episode.id, creator);
+    await visited("lead-fan", 48);
+    expect((await showSince(t.db, "lead-fan"))!).toMatchObject({ aired: 1 });
+    try {
+      setSeasonCastForTests(leads, [leads[1]], leads[0]);
+      const card = (await showSince(t.db, "lead-fan"))!;
+      expect(card.moves.map((m) => m.lo)).toEqual([followed[0], leads[0]]);
+      expect(card.aired).toBe(0);
+    } finally {
+      setSeasonCastForTests(null);
+    }
   });
 
   it("points at the date the viewers picked the situation for", async () => {

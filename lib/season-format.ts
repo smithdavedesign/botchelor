@@ -358,8 +358,8 @@ const dayId = (d: Date): string => d.toISOString().slice(0, 10);
  * The UTC days of the season that end with a recoupling night (idea 9): the last night for a classic season, the end
  * of every season week for an island one (any weekly night falling within 2 days of the finale folds into it).
  */
-export function recouplingNightDays(def: SeasonFormatDef, now: Date): string[] {
-  const { start, end } = seasonWindow(now);
+export function recouplingNightDays(def: SeasonFormatDef, now: Date, window: { start: Date; end: Date } = seasonWindow(now)): string[] {
+  const { start, end } = window;
   const last = new Date(end.getTime() - DAY_MS);
   if (def.recoupling.nights === "none") return [];
   if (def.recoupling.nights === "last_night") return [dayId(last)];
@@ -372,14 +372,14 @@ export function recouplingNightDays(def: SeasonFormatDef, now: Date): string[] {
 }
 
 /** The next recoupling night's UTC day (today's counts until the day ends), or null when the season has none left. */
-export function nextRecouplingDay(def: SeasonFormatDef, now: Date): string | null {
+export function nextRecouplingDay(def: SeasonFormatDef, now: Date, window: { start: Date; end: Date } = seasonWindow(now)): string | null {
   const today = dayId(now);
-  return recouplingNightDays(def, now).find((d) => d >= today) ?? null;
+  return recouplingNightDays(def, now, window).find((d) => d >= today) ?? null;
 }
 
 /** Whether a night's day is the season's last (it asks the format's final vote; earlier island nights ask the couple one). */
-export function isFinalNight(def: SeasonFormatDef, nightDay: string, now: Date): boolean {
-  const days = recouplingNightDays(def, now);
+export function isFinalNight(def: SeasonFormatDef, nightDay: string, now: Date, window: { start: Date; end: Date } = seasonWindow(now)): boolean {
+  const days = recouplingNightDays(def, now, window);
   return days[days.length - 1] === nightDay;
 }
 

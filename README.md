@@ -88,6 +88,24 @@ No screenshots yet for these; the full list with every pull request is in [ROADM
 
 ## Screenshots
 
+### The show's pages carry only the show (2026-12-09)
+
+- **Watch and home list the lead's dates** ([#2763](https://github.com/smithdavedesign/botchelor/pull/2763)). Mixers and everyone else's dates are at [botchelor.com/dates](https://botchelor.com/dates).
+- Live at 1280 and 390 wide on 2026-12-09.
+
+<img src="docs/screenshots/show-only-dates-desktop.png" width="420" alt="Everyone's dates at 1280 wide: the tabs All dates and Mixers, then cards for speed-dating mixers and people's own dates">
+
+<img src="docs/screenshots/show-only-watch-phone.png" width="220" alt="Watch at 390 wide: Just aired, Teo Brandt with Inés Castellano, two lines of the date and a Watch how it ends button">
+
+### The week as one episode (2026-12-09)
+
+- **A season's week, played through** ([#2757](https://github.com/smithdavedesign/botchelor/pull/2757)). The lead's dates and what everyone said to camera afterwards, one beat at a time, at [botchelor.com/seasons/december-2026/week/1](https://botchelor.com/seasons/december-2026/week/1).
+- Live at 1280 and 390 wide on 2026-12-09.
+
+<img src="docs/screenshots/week-episode-desktop.png" width="420" alt="Week 1 of December's season at 1280 wide, playing: Teo in an armchair talking to the camera, the Back, Pause and Next buttons, 5 of 27, and what Teo said under To camera">
+
+<img src="docs/screenshots/week-episode-phone.png" width="220" alt="The same episode at 390 wide, at 15 of 27: a suitor with short silver hair in an armchair, talking to the camera">
+
 ### Audition tapes and open casting (2026-11-30)
 
 - **An audition tape** ([#2320](https://github.com/smithdavedesign/botchelor/pull/2320)). Ten or twenty seconds of one of your own characters talking to the camera in their own voice, like a dating show's casting tape: on a stool in a small casting studio, a rose in a vase beside them, saying who they are and what they want, or the words you write. One call to a video model (Wan 3.0, reference-to-video) from the character's approved portrait and seven seconds of their voice. Three frames of every clip pass the show's PG picture check before anything is kept, and the clip carries "Vote at botchelor.com/casting" and "AI-made". Your first tape is free; after that 2 tokens for ten seconds and 4 for twenty.

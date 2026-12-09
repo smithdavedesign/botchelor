@@ -16,6 +16,7 @@ Every row that is about something carries the same few keys, with the same names
 | `episode_id` | The date it is about | The row's own write |
 | `season_id` | The season that date aired in | Stamped when the date airs (`lib/air.ts`, `lib/watch.ts`), from the registry |
 | `show_id` | The show (`botchelor` today) | A default on the row; a season's show in the registry |
+| `made_for` | The show that date was **made for**: its id, `''` for none (mixers, people's own dates), null until filed | Filed when the date airs, older ones hourly (`lib/show-seasons.ts` `fileDates`) |
 | the person's id | Who owns or did it | `owner_id`, `user_id` and the rest: see "The person" |
 
 Rule one: **store the link when the row is written.** Working a season out from a date's air time on every read is how
@@ -46,7 +47,7 @@ erDiagram
 |---|---|---|---|
 | Show | `shows` | One row, `botchelor`. `producer_id` null is the house. | `lib/show-seasons.ts` |
 | Season | `show_seasons` | A row for every season from the first aired date to the one after now: show, number, span, and its **format, frozen once it starts** (the admin's pick, else the ballot as it stood, else classic). The id is the id every `season_id` column already held. | `lib/show-seasons.ts` |
-| Date | `episodes` | `season_id` (null until it airs) and `show_id`. | `lib/air.ts`, `lib/watch.ts` |
+| Date | `episodes` | `season_id` (null until it airs), `show_id` (the history it's part of) and `made_for` (the show that made it, if one did). | `lib/air.ts`, `lib/watch.ts` |
 | Honours | `season_awards` | A season's awards, one row per character named. Written when a recap freezes. | `lib/profile/credits.ts` |
 | The show's clips | `home_clips` | A clip of an aired public date: its `episode_id`, and through the date its season. Its loop and poster, and (2026-11-19) the whole voiced cut the date's page plays. | `lib/home-clip.ts` |
 | Portrait | `character_assets.from_picture_id` | Which Studio picture a chosen portrait came from. | `lib/studio/picture-choice.ts` |

@@ -13,7 +13,7 @@
  *  - template: an always-on house-vs-house date; starts_at is null until the first viewer joins, then it
  *    plays on one shared clock — "join and the date starts" — so there is always something to drop into.
  */
-import { seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
 import type { Db } from "./db";
 import { dateNumberSql } from "./date-number";
@@ -25,6 +25,7 @@ import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
+import { SHOW_ID } from "./show-id";
 import { portraitPathSql } from "./assets";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
@@ -96,6 +97,8 @@ import { placeAt, venueName, type PlaceId, type VenueId } from "./venues";
 
 /** House-vs-house template episodes have no human creator: this fixed id never matches a real user's. */
 export const SYSTEM_CREATOR_ID = "system";
+/** SQL: an episode `e` that no second show made (lib/show-dates.ts). */
+const OURS = `coalesce(e.made_for, '') in ('', '${SHOW_ID}')`;
 
 /**
  * The genuineness index (lib/quality.ts) a template date must reach before it airs in the lobby without a
@@ -640,6 +643,8 @@ export async function syncRoom(
     ).rows[0];
     // M14: the date just aired — recompute both characters' learned memory from their aired dates ($0).
     if (aired) {
+      // Which show it was made for, if any (lib/show-seasons.ts). The hourly job files one this misses.
+      if (seasonKeysOn()) await fileDates(db, { id: exists.episode_id }).catch(soft("watch: file date", 0));
       // #2600: the endings mix (lib/endings-lately.ts) counts it from the next read.
       forgetEndingsLately();
       // Its episode title (docs/show-style.md), best-effort and fire-and-forget (lib/episode-title.ts).
@@ -726,6 +731,8 @@ export async function listLobby(db: Db, now: Date = new Date(), limit = 24): Pro
         -- An always-on room is only worth opening if its date plays line by line; one whose conversation
         -- couldn't be produced stays reachable by link but isn't offered (the daily job backfills it).
         and (w.kind <> 'template' or jsonb_array_length(e.transcript) > 0)
+        -- A second show's rooms are its own pages' to list (lib/show-dates.ts).
+        and ${OURS}
         -- A house room nobody started before this season began is last season's: it isn't offered in this one.
         and not (w.kind = 'template' and w.starts_at is null and w.created_at < $6::timestamptz)
         -- A Botchelor season (lib/ceremony.ts): the house's rooms are the lead's dates, and no other pair's.
@@ -901,6 +908,8 @@ export type TemplateOpts = {
    * subtext, never the thoughts its 💭 already shows) and its story is written, both on the date's own model budget.
    */
   marquee?: boolean;
+  /** createTemplateParty only: the second show it's made for (lib/show-dates.ts): filed as that show's, on the free models. */
+  show?: string;
 };
 
 /**
@@ -977,7 +986,7 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   if (generationPaused()) return { ok: false, status: 503, error: "generation_paused", message: PAUSED_MESSAGE };
   // The plan written at night (lib/night-plans.ts): when the producer planned this pair's house date for today, the
   // date takes the id reserved for it, so it is the date the plan was written for. Its fit is checked once it's decided.
-  const night = await claimNightPlan(db, aId, bId).catch(() => null);
+  const night = opts.show ? null : await claimNightPlan(db, aId, bId).catch(() => null);
   const episodeId = night?.episode_id ?? opts.episodeId ?? crypto.randomUUID();
   const date = await buildTemplateDate(db, episodeId, aId, bId, opts);
   if (!date) return null;
@@ -989,7 +998,7 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   // off in tests. The morning-after texts too (HOUSE_ROOM_TEXTS): a house couple's are for anyone once the date airs.
   const t0 = Date.now();
   // Template rooms share the paid default's daily cap with everyone's dates (lib/limits.ts).
-  const paid = paidDefaultOn() ? await claimPaidDate(db) : false;
+  const paid = paidDefaultOn() && !opts.show ? await claimPaidDate(db) : false;
   const take = () =>
     generateDate({ actor: getModel(undefined, paid), director: getDirectorModel(process.env, undefined, paid) }, built, decided, {
       formatId: built.setup.format ?? DEFAULT_FORMAT,
@@ -1050,9 +1059,9 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   await db.query(
     `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending,
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup, transcript, generated_with, engine_trace,
-                           turn_meta, inner_life, afterglow)
+                           turn_meta, inner_life, afterglow, made_for)
      values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17::jsonb, $18::jsonb, $19::jsonb, $20::jsonb, $21::jsonb,
-             $22::jsonb, $23::jsonb, $24::jsonb)`,
+             $22::jsonb, $23::jsonb, $24::jsonb, $25)`,
     [
       episodeId,
       SYSTEM_CREATOR_ID,
@@ -1082,6 +1091,7 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
       gen.inner ? JSON.stringify(gen.inner) : null,
       // The morning after (lib/afterglow.ts), held like any date's until the room airs it. Empty with the switch off.
       JSON.stringify(gen.afterglow),
+      opts.show ?? null,
     ],
   );
   if (gen.afterglowError) console.warn("[watch] morning-after texts cut short for", episodeId, `(kept ${gen.afterglow.length}):`, failureReason(gen.afterglowError));
@@ -1131,7 +1141,7 @@ export async function refreshLobby(
   const day = now.toISOString().slice(0, 10);
   const today = await db.query<{ id: string; started: boolean }>(
     `select w.id, w.starts_at is not null as started from watch_parties w join episodes e on e.id = w.episode_id
-      where w.kind = 'template' and w.created_at >= $1::timestamptz and jsonb_array_length(e.transcript) > 0`,
+      where w.kind = 'template' and w.created_at >= $1::timestamptz and jsonb_array_length(e.transcript) > 0 and ${OURS}`,
     // An explicit UTC midnight: a bare 'YYYY-MM-DD'::date is read in the database session's time zone, which
     // would make "today" depend on where the database runs.
     [`${day}T00:00:00Z`],
@@ -1140,7 +1150,7 @@ export async function refreshLobby(
     // Only a room the lobby would offer counts (listLobby): not last season's, and on a Botchelor season the lead's.
     const fresh = await db.query(
       `select 1 from watch_parties w join episodes e on e.id = w.episode_id
-        where w.kind = 'template' and w.starts_at is null and jsonb_array_length(e.transcript) > 0
+        where w.kind = 'template' and w.starts_at is null and jsonb_array_length(e.transcript) > 0 and ${OURS}
           -- One whose date already aired on its own (lib/air.ts HOUSE_ROOM_AIR_HOURS) isn't a premiere any more.
           and e.revealed_at is null
           and (select count(*) from reports r where r.episode_id = e.id) < $1
@@ -1188,7 +1198,7 @@ export async function refreshLobby(
 export async function templateRoomsOn(db: Db, day: string): Promise<number> {
   const { rows } = await db.query<{ n: number }>(
     `select count(*)::int as n from watch_parties w join episodes e on e.id = w.episode_id
-      where w.kind = 'template' and w.created_at >= $1::timestamptz and w.created_at < $1::timestamptz + interval '1 day' and jsonb_array_length(e.transcript) > 0`,
+      where w.kind = 'template' and w.created_at >= $1::timestamptz and w.created_at < $1::timestamptz + interval '1 day' and jsonb_array_length(e.transcript) > 0 and ${OURS}`,
     [`${day}T00:00:00Z`],
   );
   return rows[0]?.n ?? 0;

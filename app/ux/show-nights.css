@@ -747,6 +747,12 @@
   height: 100%;
   object-fit: cover;
 }
+/* A phone: shorter, so the words said clear the bar at the bottom (2026-12-09: the line sat under it). */
+@media (max-width: 640px) {
+  .week-screen {
+    width: min(100%, 31svh);
+  }
+}
 .week-faces {
   display: flex;
   flex-wrap: wrap;

@@ -10,6 +10,7 @@
  */
 import { ceremonyVoteOpensAt, ceremonyWeek } from "./ceremony";
 import type { Db } from "./db";
+import { castElsewhere } from "./show-run";
 import { shortName } from "./names";
 import { notify, notifyAll } from "./notifications";
 import { portraitPathSql } from "./portrait-sql";
@@ -46,9 +47,10 @@ async function candidates(db: Db, seasonId: string): Promise<Choice[]> {
        from cast_auditions a join characters c on c.id = a.character_id
       where a.season_id = $1 and a.status = 'approved' and c.visibility = 'public' and c.owner_id is distinct from 'deleted'
         and not exists (select 1 from season_casts s where s.season_id = $1 and s.character_id = a.character_id)
+        and a.character_id <> all($3::text[])
       order by (select count(*) from audition_votes v where v.season_id = a.season_id and v.character_id = a.character_id) desc, a.created_at, a.character_id
       limit $2`,
-    [seasonId, BOMBSHELL_CHOICES],
+    [seasonId, BOMBSHELL_CHOICES, await castElsewhere(db, seasonId)],
   );
   return rows;
 }

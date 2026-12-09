@@ -12,7 +12,7 @@
  */
 import { TIPPED_NO_POINTS, tippedSql } from "./tipped";
 import { isHouseBotSql } from "./house-bots";
-import { seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
 import { soft } from "./soft";
 import { seasonWindow } from "./season-window";
 import { callRecord, NO_CALLS, runNote } from "./streaks";
@@ -141,6 +141,8 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
     )
   ).rows[0];
   if (!revealed) return null;
+  // Which show it was made for, if any (lib/show-seasons.ts). The hourly job files one this misses.
+  if (seasonKeysOn()) await fileDates(db, { id }).catch(soft("air: file date", 0));
   // #2600: the endings mix (lib/endings-lately.ts) counts it from the next read, not five minutes on.
   forgetEndingsLately();
   // Its episode title (docs/show-style.md), written once by the free model. Fire-and-forget: airing often happens on a

@@ -31,8 +31,10 @@ import { notifyAll } from "./notifications";
 import { isFinalNight, nextRecouplingDay, type SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
 import { seasonCastIds } from "./season-cast";
+import { castElsewhere, holdShowBudget, secondShows, type ShowRun } from "./show-run";
 import { listCandidates, reviewCandidate } from "./season-gen";
 import { nextSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
+import { SHOW_ID } from "./show-id";
 import { winnerOf } from "./situations";
 import type { PlaceId } from "./venues";
 
@@ -42,6 +44,19 @@ export const VOTE_OPEN_DAYS = 3;
 const NIGHT_VENUES: readonly PlaceId[] = ["rooftop_bar", "jazz_bar", "night_market", "dive_bar"];
 
 export type RecouplingQuestion = "couple_in_trouble" | "newcomer";
+/** Whose night it is: Botchelor's month, or a second show's season (lib/show-run.ts) with its own dates and cast. */
+type NightSeason = { season: string; window: { start: Date; end: Date }; run: ShowRun | null };
+const botchelorNight = (now: Date): NightSeason => ({ season: seasonIdOf(now), window: seasonWindow(now), run: null });
+const showNight = (run: ShowRun): NightSeason => ({ season: run.season.id, window: { start: new Date(run.season.starts_at), end: new Date(run.season.ends_at) }, run });
+const inPlay = (run: ShowRun): string[] => run.cast.filter((c) => c.in_play).map((c) => c.character_id);
+/** A vote's key: the night's day for Botchelor, as ever; with the season in front for another show, so one night's votes never mix. */
+const voteKey = (on: NightSeason, nightAt: string): string => (on.run ? `${on.season}:${nightAt}` : nightAt);
+/** A second show's final night has no newcomers of its own to vote in: it asks the couple question. */
+const questionFor = (def: SeasonFormatDef, nightAt: string, now: Date, on: NightSeason): RecouplingQuestion =>
+  !on.run && isFinalNight(def, nightAt, now, on.window) ? def.recoupling.finalVote : "couple_in_trouble";
+/** The most a second show's night is held for: a full room's speed dates at about a cent each. */
+export const SHOW_NIGHT_USD = 0.15;
+
 export type RecouplingChoice = { id: string; label: string; a?: string; b?: string };
 
 const dayId = (d: Date): string => d.toISOString().slice(0, 10);
@@ -56,23 +71,24 @@ export const questionAsk = (q: RecouplingQuestion): string =>
  * The ballot for a night, frozen the moment the vote opens. Couples: the season's top pairs so far (most dates aired
  * publicly in the window, second dates first). Newcomers: next season's not-rejected candidates (lib/season-gen.ts).
  */
-export async function recouplingBallot(db: Db, question: RecouplingQuestion, now: Date): Promise<RecouplingChoice[]> {
+export async function recouplingBallot(db: Db, question: RecouplingQuestion, now: Date, on: NightSeason = botchelorNight(now)): Promise<RecouplingChoice[]> {
   if (question === "newcomer") {
     const cands = await listCandidates(db, seasonIdOf(nextSeasonStart(now)));
     return cands.filter((c) => c.status !== "rejected").map((c) => ({ id: c.character_id, label: c.name }));
   }
-  const { start, end } = seasonWindow(now);
+  const { start, end } = on.window;
   const { rows } = await db.query<{ lo: string; hi: string; a: string; b: string }>(
     `select p.lo, p.hi, ca.name as a, cb.name as b
        from (select least(e.character_a, e.character_b) as lo, greatest(e.character_a, e.character_b) as hi,
                     count(*)::int as dates, count(*) filter (where e.ending = 'second_date')::int as seconds
                from episodes e
               where e.status = 'ready' and e.visibility = 'public' and e.revealed_at >= $1 and e.revealed_at < $2
+                and ($3::text[] is null or (e.character_a = any($3::text[]) and e.character_b = any($3::text[])))
               group by 1, 2) p
        join characters ca on ca.id = p.lo join characters cb on cb.id = p.hi
       where ca.visibility = 'public' and cb.visibility = 'public'
       order by p.seconds desc, p.dates desc, p.lo, p.hi limit 3`,
-    [start.toISOString(), end.toISOString()],
+    [start.toISOString(), end.toISOString(), on.run ? inPlay(on.run) : null],
   );
   return rows.map((r) => ({ id: `${r.lo}|${r.hi}`, label: `${shortName(r.a)} × ${shortName(r.b)}`, a: r.lo, b: r.hi }));
 }
@@ -87,42 +103,43 @@ type NightRow = {
   winner: string | null;
 };
 
-const nightRow = async (db: Db, nightAt: string): Promise<NightRow | null> =>
-  (await db.query<NightRow>(`select season_id, night_at, question, choices, staged, night_id, winner from recoupling_nights where night_at = $1`, [nightAt]))
+const nightRow = async (db: Db, nightAt: string, on: NightSeason): Promise<NightRow | null> =>
+  (await db.query<NightRow>(`select season_id, night_at, question, choices, staged, night_id, winner from recoupling_nights where season_id = $1 and night_at = $2`, [on.season, nightAt]))
     .rows[0] ?? null;
 
 /**
  * Opens the next night's vote once it's within VOTE_OPEN_DAYS (the hourly lobby job calls this): the row with its
  * frozen ballot, inserted once. Returns the night's row, or null when no night is close.
  */
-export async function ensureRecouplingVote(db: Db, def: SeasonFormatDef, now: Date = new Date()): Promise<NightRow | null> {
-  const nightAt = nextRecouplingDay(def, now);
+export async function ensureRecouplingVote(db: Db, def: SeasonFormatDef, now: Date = new Date(), on: NightSeason = botchelorNight(now)): Promise<NightRow | null> {
+  const nightAt = nextRecouplingDay(def, now, on.window);
   if (!nightAt) return null;
   if (Date.parse(`${nightAt}T00:00:00Z`) - now.getTime() > VOTE_OPEN_DAYS * 24 * 60 * 60 * 1000) return null;
-  const have = await nightRow(db, nightAt);
+  const have = await nightRow(db, nightAt, on);
   if (have) return have;
-  const question: RecouplingQuestion = isFinalNight(def, nightAt, now) ? def.recoupling.finalVote : "couple_in_trouble";
-  const choices = await recouplingBallot(db, question, now);
+  const question = questionFor(def, nightAt, now, on);
+  const choices = await recouplingBallot(db, question, now, on);
   await db.query(
     `insert into recoupling_nights (season_id, night_at, question, choices) values ($1, $2, $3, $4::jsonb) on conflict do nothing`,
-    [seasonIdOf(now), nightAt, question, JSON.stringify(choices)],
+    [on.season, nightAt, question, JSON.stringify(choices)],
   );
-  return nightRow(db, nightAt);
+  return nightRow(db, nightAt, on);
 }
 
 export type RecouplingVoteResult = { ok: true; pick: string } | { ok: false; status: number; error: string; message: string };
 
 /** One viewer's vote on the next recoupling night (a second vote changes it), until the night runs. */
-export async function voteRecoupling(db: Db, userId: string, pick: string, now: Date = new Date()): Promise<RecouplingVoteResult> {
-  const def = await seasonFormatNow(db, now);
-  const nightAt = nextRecouplingDay(def, now);
-  const row = nightAt ? await nightRow(db, nightAt) : null;
+export async function voteRecoupling(db: Db, userId: string, pick: string, now: Date = new Date(), run: ShowRun | null = null): Promise<RecouplingVoteResult> {
+  const on = run ? showNight(run) : botchelorNight(now);
+  const def = run ? run.format : await seasonFormatNow(db, now);
+  const nightAt = nextRecouplingDay(def, now, on.window);
+  const row = nightAt ? await nightRow(db, nightAt, on) : null;
   if (!row || row.night_id) return { ok: false, status: 404, error: "no_vote_open", message: "There's no recoupling vote open right now." };
   if (!row.choices.some((c) => c.id === pick)) return { ok: false, status: 400, error: "not_on_the_ballot", message: "That isn't on the ballot." };
   await db.query(
     `insert into recoupling_votes (night_at, user_id, pick) values ($1, $2, $3)
      on conflict (night_at, user_id) do update set pick = excluded.pick, updated_at = now()`,
-    [row.night_at, userId, pick],
+    [voteKey(on, row.night_at), userId, pick],
   );
   return { ok: true, pick };
 }
@@ -146,13 +163,16 @@ export type RecouplingBoard = {
 };
 
 /** The recoupling card's data for one viewer: the open vote (when one is), and the last night that ran. */
-export async function recouplingBoard(db: Db, viewerId: string | null, now: Date = new Date()): Promise<RecouplingBoard | null> {
-  const def = await seasonFormatNow(db, now);
-  const nightAt = nextRecouplingDay(def, now);
-  const row = nightAt ? await nightRow(db, nightAt) : null;
+export async function recouplingBoard(db: Db, viewerId: string | null, now: Date = new Date(), run: ShowRun | null = null): Promise<RecouplingBoard | null> {
+  const on = run ? showNight(run) : botchelorNight(now);
+  const def = run ? run.format : await seasonFormatNow(db, now);
+  const nightAt = nextRecouplingDay(def, now, on.window);
+  const row = nightAt ? await nightRow(db, nightAt, on) : null;
   const lastRow = (
     await db.query<{ night_at: string; night_id: string; question: RecouplingQuestion; choices: RecouplingChoice[]; winner: string | null }>(
-      `select night_at, night_id, question, choices, winner from recoupling_nights where night_id is not null order by night_at desc limit 1`,
+      `select night_at, night_id, question, choices, winner from recoupling_nights
+        where night_id is not null and coalesce((select show_id from show_seasons where id = season_id), '${SHOW_ID}') = $1 order by night_at desc limit 1`,
+      [run?.show.id ?? SHOW_ID],
     )
   ).rows[0];
   const last = lastRow
@@ -168,9 +188,9 @@ export async function recouplingBoard(db: Db, viewerId: string | null, now: Date
     return { night_at: at ?? last!.night_at, runs_at: nightRunsAt(at ?? last!.night_at).toISOString(), question: q, ask: questionAsk(q), choices: [], my_pick: null, total: 0, last };
   }
   const [tally, mine] = await Promise.all([
-    tallyOf(db, open.night_at),
+    tallyOf(db, voteKey(on, open.night_at)),
     viewerId
-      ? db.query<{ pick: string }>(`select pick from recoupling_votes where night_at = $1 and user_id = $2`, [open.night_at, viewerId])
+      ? db.query<{ pick: string }>(`select pick from recoupling_votes where night_at = $1 and user_id = $2`, [voteKey(on, open.night_at), viewerId])
       : Promise.resolve({ rows: [] as { pick: string }[] }),
   ]);
   return {
@@ -187,10 +207,20 @@ export async function recouplingBoard(db: Db, viewerId: string | null, now: Date
 
 export type RecouplingRun =
   | { ran: true; night_id: string; room_path: string; booked: number; failed: number; winner: string | null }
-  | { ran: false; reason: "not_due" | "already" | "too_few" | "paused" };
+  | { ran: false; reason: "not_due" | "already" | "too_few" | "paused" | "budget" };
 
 /** The attendees: the season's cast (the house books them), then the crowd bots who dated a cast member this season. */
-async function attendees(db: Db, now: Date): Promise<{ id: string; booker: string }[]> {
+async function attendees(db: Db, now: Date, on: NightSeason): Promise<{ id: string; booker: string }[]> {
+  // A second show's room is its own cast: house characters and the house's bots, whose dates the house pays for.
+  if (on.run) {
+    const ids = inPlay(on.run);
+    const { rows } = await db.query<{ id: string; booker: string }>(
+      `select c.id, case when c.is_house then $2 else c.owner_id end as booker from characters c
+        where c.id = any($1::text[]) and (c.is_house or ${isHouseBotSql("c.owner_id")}) order by array_position($1::text[], c.id) limit $3`,
+      [ids, HOUSE_BOOKER, MIXER_MAX],
+    );
+    return rows;
+  }
   const castIds = seasonCastIds(now);
   const cast = (
     await db.query<{ id: string }>(
@@ -212,7 +242,8 @@ async function attendees(db: Db, now: Date): Promise<{ id: string; booker: strin
       [castIds, start.toISOString(), end.toISOString(), MIXER_MAX],
     )
   ).rows.map((c) => ({ id: c.id, booker: c.owner_id }));
-  const ordered = [...cast, ...partners].slice(0, MIXER_MAX);
+  const busy = await castElsewhere(db, on.season);
+  const ordered = [...cast, ...partners].filter((c) => !busy.includes(c.id)).slice(0, MIXER_MAX);
   return ordered;
 }
 
@@ -221,26 +252,29 @@ async function attendees(db: Db, now: Date): Promise<{ id: string; booker: strin
  * dates through the normal route, lib/group-dates-run.ts runSeatedNight). The voted couple's seated member carries the
  * producer's one-sided note; a voted newcomer whose portrait passed the check is approved onto next season.
  */
-export async function runRecouplingNight(db: Db, def: SeasonFormatDef, nightAt: string, now: Date = new Date(), staged = false): Promise<RecouplingRun> {
+export async function runRecouplingNight(db: Db, def: SeasonFormatDef, nightAt: string, now: Date = new Date(), staged = false, on: NightSeason = botchelorNight(now)): Promise<RecouplingRun> {
   if (houseCrowdPaused()) return { ran: false, reason: "paused" };
   // The row (and its frozen ballot): the vote may never have opened (a staged night, a job that was down all window).
-  let row = await nightRow(db, nightAt);
+  let row = await nightRow(db, nightAt, on);
   if (!row) {
-    const question: RecouplingQuestion = isFinalNight(def, nightAt, now) ? def.recoupling.finalVote : "couple_in_trouble";
-    const choices = await recouplingBallot(db, question, now);
+    const question = questionFor(def, nightAt, now, on);
+    const choices = await recouplingBallot(db, question, now, on);
     await db.query(`insert into recoupling_nights (season_id, night_at, question, choices, staged) values ($1, $2, $3, $4::jsonb, $5) on conflict do nothing`, [
-      seasonIdOf(now),
+      on.season,
       nightAt,
       question,
       JSON.stringify(choices),
       staged,
     ]);
-    row = await nightRow(db, nightAt);
+    row = await nightRow(db, nightAt, on);
   }
   if (!row || row.night_id) return { ran: false, reason: "already" };
 
-  const seats = await attendees(db, now);
+  const seats = await attendees(db, now, on);
   if (seats.length < MIXER_MIN) return { ran: false, reason: "too_few" };
+
+  // A second show spends its own day, held before the night is claimed: past its ceiling the night waits.
+  if (on.run && !(await holdShowBudget(db, on.run.show.id, SHOW_NIGHT_USD, now))) return { ran: false, reason: "budget" };
 
   // Claim it (two job passes can't both run it), then everything after is the claimer's.
   const nightId = crypto.randomUUID();
@@ -251,7 +285,7 @@ export async function runRecouplingNight(db: Db, def: SeasonFormatDef, nightAt: 
   ]);
   if (!claimed.rows.length) return { ran: false, reason: "already" };
 
-  const tally = await tallyOf(db, nightAt);
+  const tally = await tallyOf(db, voteKey(on, nightAt));
   const winner = winnerOf(row.choices, tally);
   if (winner) await db.query(`update recoupling_nights set winner = $3 where season_id = $1 and night_at = $2`, [row.season_id, nightAt, winner.id]);
 
@@ -296,12 +330,12 @@ export async function runRecouplingNight(db: Db, def: SeasonFormatDef, nightAt: 
   }
 
   // Tell the voters how their night went (the room link); the kind has its own inbox row like the mixer's.
-  const voters = (await db.query<{ user_id: string }>(`select user_id from recoupling_votes where night_at = $1`, [nightAt])).rows.map((v) => v.user_id);
+  const voters = (await db.query<{ user_id: string }>(`select user_id from recoupling_votes where night_at = $1`, [voteKey(on, nightAt)])).rows.map((v) => v.user_id);
   if (booked && voters.length) {
     const label = winner ? row.choices.find((c) => c.id === winner.id)?.label : null;
     await notifyAll(db, voters, {
       kind: "recoupling",
-      title: "💘 The Recoupling has played",
+      title: on.run ? `💘 ${on.run.show.title}: the Recoupling has played` : "💘 The Recoupling has played",
       body: label
         ? row.question === "newcomer"
           ? `The audience sent ${label} to next season's cast. Watch how the night went.`
@@ -323,6 +357,20 @@ export async function runDueRecoupling(db: Db, now: Date = new Date()): Promise<
   const nightAt = nextRecouplingDay(def, now);
   if (!nightAt || nightAt !== dayId(now) || now.getUTCHours() < MIXER_FILL_HOUR_UTC) return null;
   return runRecouplingNight(db, def, nightAt, now);
+}
+
+/** The same for each second show on air (lib/show-run.ts): its season's nights, its cast, its votes, its money. */
+export async function runDueShowRecouplings(db: Db, now: Date = new Date()): Promise<{ show: string; run: RecouplingRun }[]> {
+  const out: { show: string; run: RecouplingRun }[] = [];
+  for (const run of await secondShows(db, now)) {
+    if (run.format.lead) continue; // a lead's season has ceremonies
+    const on = showNight(run);
+    await ensureRecouplingVote(db, run.format, now, on);
+    const nightAt = nextRecouplingDay(run.format, now, on.window);
+    if (!nightAt || nightAt !== dayId(now) || now.getUTCHours() < MIXER_FILL_HOUR_UTC) continue;
+    out.push({ show: run.show.id, run: await runRecouplingNight(db, run.format, nightAt, now, false, on) });
+  }
+  return out;
 }
 
 /** An admin stages a night now (off-cycle, /admin/season): today's ballot, the same run. */

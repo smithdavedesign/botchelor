@@ -239,10 +239,11 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
           picked={seasonDef && ballot?.winner && ballot.winner === seasonDef.slug ? { title: seasonDef.title, votes: ballot.votes, total: ballot.total } : null}
           recoupling={recoupling}
           now={now}
-          story={story}
+          // The vote below opens on the same words when the producer set it: said once, beside the vote.
+          story={situation?.headline ? null : story}
           seasonPage={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date(now))) : null}
         />
-        {showNews && <ShowSince card={showNews} />}
+        {showNews && <ShowSince card={{ ...showNews, story: null }} />}
         {/* The pilot (lib/sunday-premiere.ts), on its day until its room opens: then the room is listed below. A lead
             season's weekly premiere is on the Botchelor card all week. */}
         {premiere?.kind === "pilot" && premiere.state === "scheduled" && premiere.sunday === new Date(now).toISOString().slice(0, 10) && (

@@ -11,13 +11,18 @@
  *    someone comes back after RETURN_GAP_HOURS, so it holds still while they look around. On the very first page of a
  *    return the touch may not have landed yet, so a last_seen that's already that old is the last visit itself.
  *  - $0: counts and names from rows the show already has, no model call, nothing generated or stored.
+ *  - Only the show (David, 2026-12-08; lib/on-show.ts): in a season with a lead, the dates, moves, shifts and takes are the
+ *    lead's, and the house, the chat and the secrets are the lead's and the suitors'. What is the viewer's own stays: their
+ *    calls, their cast pick and the couples they follow.
  *  - Public only, like the graph's public layer: public dates, public stage moves between public characters.
  *  - Looks back at most LOOKBACK_DAYS, and shows nothing when nothing happened.
  *  - A season that closed since (lib/season-ref.ts): its finale, /seasons/<month-year>.
  */
 import { backingSince, type BackingSince } from "./backing";
 import { latestCastChat } from "./cast-chat";
+import { isOnShow, onShowWith } from "./on-show";
 import { storyToday } from "./producer";
+import { leadAndSuitors } from "./season-cast";
 import { houseLine, latestHouseScene, scenePath } from "./house-scenes";
 import { newestOwnSlip, newestSecretOut, type SecretOut } from "./cast-secrets";
 import type { Db } from "./db";
@@ -99,10 +104,11 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
   const floor = new Date(now.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const since = visit > floor ? visit : floor;
   const at = since.toISOString();
+  const lead = onShowWith(now);
   // The stage a pair moved to, in the reading the switch shows (lib/relationship-stages.ts).
   const moved = eventStageSql("r");
   const [aired, moves, calls, followed, night, diaryRows, shifts] = await Promise.all([
-    db.query<{ n: number }>(`select count(*)::int as n from episodes where revealed_at > $1 and visibility = 'public'`, [at]),
+    db.query<{ n: number }>(`select count(*)::int as n from episodes where revealed_at > $1 and visibility = 'public' and ($2::text is null or $2 in (character_a, character_b))`, [at, lead]),
     db.query<{ lo: string; hi: string; a: string; b: string; to_stage: string; following: boolean }>(
       `select * from (
          select distinct on (r.character_a, r.character_b) r.character_a as lo, r.character_b as hi, ca.name as a, cb.name as b, ${moved.to} as to_stage,
@@ -114,8 +120,8 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
           where r.layer = 'public' and r.kind is null and r.at > $1 and ${moved.to} is not null and ${moved.from} is distinct from ${moved.to}
             and ca.visibility = 'public' and cb.visibility = 'public'
           order by r.character_a, r.character_b, r.at desc
-       ) x order by following desc, at desc limit $3`,
-      [at, viewerId, MOVES_SHOWN],
+       ) x where following or $4::text is null or $4 in (lo, hi) order by following desc, at desc limit $3`,
+      [at, viewerId, MOVES_SHOWN, lead],
     ),
     db.query<{ called: number; hits: number }>(
       `select count(*)::int as called, count(*) filter (where p.pick = e.ending)::int as hits
@@ -143,8 +149,9 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
         where e.revealed_at > $1 and e.visibility = 'public' and e.confessionals is not null
           and (ca.is_house or cb.is_house or e.confessionals_shared)
           and (select count(*) from reports r where r.episode_id = e.id) < $2
+          and ($3::text is null or $3 in (e.character_a, e.character_b))
         order by e.revealed_at desc limit 1`,
-      [at, REPORT_HIDE_THRESHOLD],
+      [at, REPORT_HIDE_THRESHOLD, lead],
     ),
     chemistryShifts(db, now).catch(() => ({ up: [], down: [] })),
   ]);
@@ -155,7 +162,8 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
     newestOwnSlip(db, since, viewerId, now).catch(() => null),
     backingSince(db, viewerId, at, now).catch(() => null),
   ]);
-  const secret = castSecret && ownSlip ? (ownSlip.at > castSecret.at ? ownSlip : castSecret) : (castSecret ?? ownSlip);
+  const newest = castSecret && ownSlip ? (ownSlip.at > castSecret.at ? ownSlip : castSecret) : (castSecret ?? ownSlip);
+  const secret = newest && onTheShow(now, [newest.character_id]) ? newest : null;
   const d = diaryRows.rows[0];
   const side = d ? ([0, 1] as const).find((i) => (i === 0 ? d.a_ok : d.b_ok) && d.lines?.[i]?.trim()) : undefined;
   const c = calls.rows[0];
@@ -177,7 +185,7 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
       d && side !== undefined
         ? { name: side === 0 ? d.a : d.b, partner: side === 0 ? d.b : d.a, line: clipBody(d.lines[side].trim(), DIARY_SHOWN_MAX), episode_path: `/episodes/${d.id}` }
         : null,
-    shift: [...shifts.up, ...shifts.down].sort((x, y) => Math.abs(y.shift) - Math.abs(x.shift))[0] ?? null,
+    shift: [...shifts.up, ...shifts.down].filter((s) => isOnShow([{ id: s.lo }, { id: s.hi }], lead)).sort((x, y) => Math.abs(y.shift) - Math.abs(x.shift))[0] ?? null,
     secret,
     backing,
     season: seasonClosedSince(since, now),
@@ -188,7 +196,7 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
       .then((x) => (x ? { previously: x.previously, tonight: x.tonight, vote: x.vote } : null))
       .catch(() => null),
     overnights: overnightDatesOn()
-      ? (await overnightMarks(db, { since: at }, null, OVERNIGHTS_SHOWN).catch(() => [])).map((m) => ({ lo: m.lo, hi: m.hi, a: m.names[0], b: m.names[1], episode_path: `/episodes/${m.episode_id}` }))
+      ? (await overnightMarks(db, { since: at }, null, lead ? 50 : OVERNIGHTS_SHOWN).catch(() => [])).filter((m) => isOnShow([{ id: m.lo }, { id: m.hi }], lead)).slice(0, OVERNIGHTS_SHOWN).map((m) => ({ lo: m.lo, hi: m.hi, a: m.names[0], b: m.names[1], episode_path: `/episodes/${m.episode_id}` }))
       : [],
   };
   // The week's shift alone isn't news since a visit (it can predate it), so it never shows the card by itself.
@@ -198,6 +206,12 @@ export async function showSince(db: Db, viewerId: string | null, now: Date = new
   // An overnight date is one of the dates that aired (counted above), so it rides along too.
   const anything = card.aired || card.moves.length || card.calls || card.followed || card.situation || card.diary || card.secret || card.backing || card.season;
   return anything ? card : null;
+}
+
+/** Whether everyone named is the show's: in a season with a lead, the lead or a suitor. */
+function onTheShow(now: Date, ids: readonly string[]): boolean {
+  const s = leadAndSuitors(now);
+  return !s || ids.every((id) => id === s.lead || s.suitors.includes(id));
 }
 
 /** This week's twist ("This week on Botchelor"), when its week began after their last visit; otherwise null. */
@@ -213,6 +227,7 @@ async function twistSince(db: Db, since: Date, now: Date): Promise<{ label: stri
 async function houseSince(db: Db, since: Date, now: Date): Promise<ShowSince["house"]> {
   const scene = await latestHouseScene(db, now).catch(() => null);
   if (!scene || new Date(scene.written_at) <= since) return null;
+  if (!onTheShow(now, scene.lines.map((l) => l.id))) return null;
   const first = scene.lines[0];
   return { who: houseLine(scene), name: first.name, text: first.text, path: scenePath(scene.id) };
 }
@@ -221,6 +236,7 @@ async function houseSince(db: Db, since: Date, now: Date): Promise<ShowSince["ho
 async function chatSince(db: Db, since: Date, now: Date): Promise<ShowSince["chat"]> {
   const chat = await latestCastChat(db, now).catch(() => null);
   if (!chat || new Date(chat.written_at) <= since) return null;
+  if (!onTheShow(now, chat.lines.map((l) => l.character_id))) return null;
   const first = chat.lines[0];
   return { code: chat.code, name: first.name, text: first.text, more: chat.lines.length - 1 };
 }
