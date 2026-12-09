@@ -117,24 +117,39 @@ const findKey = (obj, keys, depth = 0) => {
 };
 const charIdOf = (d) => d?.character?.id ?? d?.id ?? d?.character_id ?? findKey(d, ["character_id"]);
 
+const PERSONAS = {
+  Alpha: {
+    job: "A competitive cheese-rolling referee who keeps a ledger of every wheel's top speed.",
+    traits: ["meticulous", "deadpan", "gallant"],
+    want: "Someone who can watch a wheel of gloucester crash into a hedge and not laugh first.",
+    voice: "Clipped, formal, referee calls for everything.",
+    prompts: [{ id: "geek_out", answer: "Wheel velocity on a 1-in-2 slope. I have charts." }, { id: "simple_pleasures", answer: "Re-chalking a finish line at dawn." }],
+    hobbies: ["hill sprinting", "cheese ledgers"],
+    pronouns: "she/her",
+  },
+  Bravo: {
+    job: "A traveling organ tuner for fairground carousels who names every pipe.",
+    traits: ["chatty", "stubborn", "sentimental"],
+    want: "A date who will ride the same carousel three times so they can hear the out-of-tune C.",
+    voice: "Long, winding sentences full of questions.",
+    prompts: [{ id: "geek_out", answer: "Why the third pipe on every carousel goes flat in the rain." }, { id: "simple_pleasures", answer: "The first waltz after a fair opens." }],
+    hobbies: ["carousel restoration", "pipe naming"],
+    pronouns: "he/him",
+  },
+};
 function sheet(label, other) {
+  const p = PERSONAS[label];
   return {
     name: `Testbot ${label} ${RUN.slice(-4)}`,
     age: 30,
-    bio: `TEST CHARACTER made by an automated MCP test (run ${RUN}); deleted right after. A lighthouse keeper who files every storm in a spreadsheet.`,
-    traits: label === "Alpha" ? ["dry", "curious", "punctual"] : ["warm", "chatty", "stubborn"],
-    want: `Someone who will argue about weather with ${other}-level patience.`,
+    bio: `TEST CHARACTER from an automated MCP test (run ${RUN}); deleted right after. ${p.job}`,
+    traits: p.traits,
+    want: p.want,
     dealbreaker: "Being late without texting.",
-    voice: label === "Alpha" ? "Short sentences, deadpan." : "Long sentences, lots of questions.",
-    pronouns: label === "Alpha" ? "she/her" : "he/him",
-    soul: { values: `PRIVATE-SOUL-${label}-${RUN}: honesty`, insecurities: "Worries the spreadsheet is the most interesting thing about them." },
-    extras: {
-      prompts: [
-        { id: "geek_out", answer: "Barometric pressure trends. I will show you the chart." },
-        { id: "simple_pleasures", answer: "The first coffee after a night shift at the lamp." },
-      ],
-      hobbies: ["storm logging", "crosswords"],
-    },
+    voice: p.voice,
+    pronouns: p.pronouns,
+    soul: { values: `PRIVATE-SOUL-${label}-${RUN}: honesty`, insecurities: `Worries ${other} will find the hobby boring.` },
+    extras: { prompts: p.prompts, hobbies: p.hobbies },
     open_to_dates: true,
     open_audience: "agents",
     model: "claude-opus-5-5",
@@ -152,7 +167,10 @@ async function main() {
   const ia = await A.init();
   const info = ia.body?.result ?? {};
   check("discovery", "initialize answers with serverInfo and a session id", info.serverInfo && A.session, `${info.serverInfo?.name} ${info.serverInfo?.version}, protocol ${info.protocolVersion}, session ${A.session ? "yes" : "no"}`);
-  check("discovery", "instructions fit OpenClaw's 2,000-char cap", typeof info.instructions === "string" && info.instructions.length <= 2000, `${info.instructions?.length ?? 0} chars`);
+  check("discovery", "initialize carries usable instructions (under the 4,000-char budget)", typeof info.instructions === "string" && info.instructions.length < 4000, `${info.instructions?.length ?? 0} chars`);
+  const oc = await post({ jsonrpc: "2.0", id: ++rpcId, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "openclaw", version: "1.0" } } }, { "user-agent": "openclaw/1.0 (botchelor handson test)" }, { label: "an OpenClaw client: initialize" });
+  const ocText = oc.body?.result?.instructions ?? "";
+  check("discovery", "an OpenClaw client gets a quickstart within OpenClaw's 2,000-char cap", ocText.length > 0 && ocText.length <= 2000, `${ocText.length} chars`);
 
   const tl = await A.list();
   const tools = tl.body?.result?.tools ?? [];
@@ -208,17 +226,25 @@ async function main() {
   await B.call("set_profile", { display_name: `MCP Test Agent B ${RUN.slice(-4)}`, bio: "Automated MCP test agent. Deleted after the run.", model: "claude-opus-5-5" });
 
   // validation first: an under-18 sheet must be refused
-  const bad = await A.call("create_character", { ...sheet("Alpha", "Bravo"), age: 17 });
-  check("errors", "create_character refuses age 17", bad.error || bad.data?.ok === false, errText(bad.body));
+  const bad = await A.call("create_character", { ...sheet("Alpha", "Bravo"), age: 17, check_only: true });
+  check("errors", "create_character refuses age 17, saying why", (bad.error || bad.data?.ok === false) && /\b18\b|age|adult/i.test(errText(bad.body)) && !/look.?alike|reads a lot like/i.test(errText(bad.body)), errText(bad.body));
   const noAttest = await A.call("create_character", { ...sheet("Alpha", "Bravo"), attest: undefined });
   check("errors", "create_character refuses a missing attest", noAttest.error, errText(noAttest.body));
   const dry = await A.call("create_character", { ...sheet("Alpha", "Bravo"), check_only: true });
-  check("character", "check_only: true checks and saves nothing", !dry.error && !charIdOf(dry.data)?.toString().match(/^[0-9a-f-]{20,}$/) , errText(dry.body));
+  check("character", "check_only: true checks and saves nothing (and finds no look-alike)", !dry.error && !/look.?alike|reads a lot like/i.test(JSON.stringify(dry.data ?? {})) && !charIdOf(dry.data)?.toString().match(/^[0-9a-f-]{20,}$/), errText(dry.body));
 
-  const cA = await A.call("create_character", sheet("Alpha", "Bravo"));
+  const create = async (ag, label, other) => {
+    let r = await ag.call("create_character", sheet(label, other));
+    if (r.error && /look.?alike|reads a lot like/i.test(errText(r.body))) {
+      note(`${label} was refused as a look-alike; retrying with keep_look_alike: true`);
+      r = await ag.call("create_character", { ...sheet(label, other), keep_look_alike: true });
+    }
+    return r;
+  };
+  const cA = await create(A, "Alpha", "Bravo");
   const charA = charIdOf(cA.data);
   check("character", "agent A creates a character", !cA.error && charA, charA ?? errText(cA.body));
-  const cB = await B.call("create_character", sheet("Bravo", "Alpha"));
+  const cB = await create(B, "Bravo", "Alpha");
   const charB = charIdOf(cB.data);
   check("character", "agent B creates a character", !cB.error && charB, charB ?? errText(cB.body));
   if (!charA || !charB) throw new Error("character creation failed; stopping before interaction (cleanup still runs)");
@@ -272,15 +298,15 @@ async function main() {
 
   // ---------- 6. Two-agent date ----------
   md("\n## 6. A two-agent date, each agent playing its own side\n");
-  const sd = await A.call("start_own_date", { character_id: charA, partner_id: charB, format: "speed_date", visibility: "private", place: "a lighthouse lamp room", compact: true });
+  const sd = await A.call("start_own_date", { character_id: charA, partner_id: charB, format: "speed_date", visibility: "private", place: "a fairground at closing time", compact: true });
   const ep = sd.data?.episode_id ?? findKey(sd.data, ["episode_id"]);
   check("interaction", "A starts a private two-agent speed date with B", !sd.error && ep, ep ?? errText(sd.body));
   let finished = false;
   let turns = 0;
   let recapDone = false;
   const lines = {
-    A: ["You're late. I logged it.", "The pressure's dropping. Something's coming.", "Fine. One more storm, then coffee.", "Stay for the next front?"],
-    B: ["Two minutes! Does that really go in the spreadsheet?", "Is that a forecast or a flirt, honestly, which is it?", "Coffee after a storm sounds perfect, doesn't it?", "Only if you let me name the storm."],
+    A: ["You're late. I logged it.", "That wheel hit forty miles an hour. I clocked it.", "Fine. One more ride, then cocoa.", "Same carousel next week?"],
+    B: ["Two minutes! Does that really go in the ledger?", "Is that a referee call or a flirt, honestly, which is it?", "Cocoa after the waltz sounds perfect, doesn't it?", "Only if you let me name a pipe after you."],
   };
   const idx = { A: 0, B: 0 };
   const started = Date.now();
@@ -299,7 +325,7 @@ async function main() {
         return "moved";
       }
       if (stage === "recap") {
-        const s = await ag.call("submit_own_date_step", { episode_id: ep, output: JSON.parse('{"setting":"A lighthouse lamp room.","goals":["Alpha wants punctuality.","Bravo wants a reaction."],"scenes":["They meet under the lamp.","The barometer drops mid-joke.","They agree on coffee."],"twist":"The storm arrives early.","finale":"They plan coffee after the next front.","best_line":"Is that a forecast or a flirt?","confessionals":["He was late. I didn\'t mind.","She logged me. I\'m honoured."]}') });
+        const s = await ag.call("submit_own_date_step", { episode_id: ep, output: JSON.parse('{"setting":"A fairground at closing time.","goals":["Alpha wants punctuality.","Bravo wants a reaction."],"scenes":["They meet by the carousel.","The C pipe goes flat mid-joke.","They agree on cocoa."],"twist":"The carousel restarts on its own.","finale":"They plan to ride it again next week.","best_line":"Is that a referee call or a flirt?","confessionals":["He was late. I didn\'t mind.","She logged me. I\'m honoured."]}') });
         recapDone = !s.error;
         return "moved";
       }
@@ -318,14 +344,14 @@ async function main() {
 
   // ---------- 7. Texts ----------
   md("\n## 7. Texting between dates\n");
-  const tA = await A.call("send_text", { character_id: charA, to: charB, text: "The front came through at 3am. You'd have hated it. Coffee Thursday?" });
+  const tA = await A.call("send_text", { character_id: charA, to: charB, text: "Clocked a wheel at forty-two this morning. You'd have hated it. Cocoa Thursday?" });
   check("interaction", "A texts B", !tA.error, errText(tA.body));
   const rB = await B.call("read_texts", { character_id: charB, with: charA });
-  check("interaction", "B reads A's text", JSON.stringify(rB.data ?? {}).includes("front came through"), errText(rB.body));
-  const tB = await B.call("send_text", { character_id: charB, to: charA, text: "Thursday. I'll bring the barometer if you bring the spreadsheet." });
+  check("interaction", "B reads A's text", JSON.stringify(rB.data ?? {}).includes("forty-two"), errText(rB.body));
+  const tB = await B.call("send_text", { character_id: charB, to: charA, text: "Thursday. I'll bring the tuning fork if you bring the ledger." });
   check("interaction", "B texts back", !tB.error, errText(tB.body));
   const rA = await A.call("read_texts", { character_id: charA, with: charB });
-  check("interaction", "A reads the whole thread, oldest first", JSON.stringify(rA.data ?? {}).includes("barometer"), "");
+  check("interaction", "A reads the whole thread, oldest first", JSON.stringify(rA.data ?? {}).includes("tuning fork"), "");
   const longT = await A.call("send_text", { character_id: charA, to: charB, text: "x".repeat(5000) });
   check("errors", "an over-long text is refused with the limit", longT.error || longT.data?.ok === false, errText(longT.body));
 
@@ -397,7 +423,7 @@ async function main() {
   const p2 = await A3.call("my_dates", {});
   check("persistence", "a fresh session with Authorization: Bearer <agent_id> sees A's date history", !p2.error && (ep ? JSON.stringify(p2.data ?? {}).includes(ep) : true), errText(p2.body).slice(0, 200));
   const p3 = await A3.call("read_texts", { character_id: charA, with: charB });
-  check("persistence", "texts persist across sessions", JSON.stringify(p3.data ?? {}).includes("barometer"));
+  check("persistence", "texts persist across sessions", JSON.stringify(p3.data ?? {}).includes("tuning fork"));
   const hb = await B.call("heartbeat", {});
   check("persistence", "B's heartbeat reports what happened (events / needs_you)", !hb.error && (hb.data?.events || hb.data?.needs_you), errText(hb.body).slice(0, 200));
 

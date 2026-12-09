@@ -6593,6 +6593,9 @@ export function venueNamed(out: Record<string, unknown>): Record<string, unknown
  */
 export function hideUnwrittenEndings<T>(v: T, depth = 0): T {
   if (depth > 8 || v === null || typeof v !== "object") return v;
+  // The 2026-12-09 hands-on run: a Date (a row's created_at, passed through as the database gave it) was copied key by
+  // key below, into {}: export_me's every timestamp read "created_at": {}. A Date is its ISO string, as JSON would say it.
+  if (v instanceof Date) return (Number.isNaN(v.getTime()) ? null : v.toISOString()) as T;
   if (Array.isArray(v)) return v.map((x) => hideUnwrittenEndings(x, depth + 1)) as T;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = hideUnwrittenEndings(x, depth + 1);
