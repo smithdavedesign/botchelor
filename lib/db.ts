@@ -5056,6 +5056,13 @@ create table if not exists show_seasons (
   created_at timestamptz not null default now(),
   check (ends_at > starts_at)
 );
+-- What a second show spent a UTC day, held before it's made (lib/show-run.ts holdShowBudget).
+create table if not exists show_spend (
+  show_id text not null references shows(id),
+  day text not null,
+  usd double precision not null default 0,
+  primary key (show_id, day)
+);
 create index if not exists show_seasons_span_idx on show_seasons (show_id, starts_at, ends_at);
 -- A date knows the season and show it aired in: stamped when it airs (lib/air.ts, lib/watch.ts), older ones filled by
 -- the hourly job a batch at a time (backfillEpisodeSeasons). Null until a date airs. No foreign key: additive only.

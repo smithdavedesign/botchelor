@@ -185,6 +185,12 @@ async function newcomers(db: Db, season: string, places: number, last: string[],
   return [...generated, ...fresh, ...rest].slice(0, places);
 }
 
+/** Who's on another show while this season runs (lib/show-run.ts): a character is on one running show at a time. */
+async function onAnotherShow(db: Db, season: string): Promise<string[]> {
+  const { castElsewhere } = await import("./show-run");
+  return castElsewhere(db, season);
+}
+
 /**
  * Picks a season's cast: the first monthly season keeps its dealt cast; after it, two survivors, then the shortlisted
  * auditions by votes (lib/auditions.ts) up to what leaves the house HOUSE_MIN places, then house newcomers.
@@ -198,7 +204,8 @@ async function pickCast(db: Db, now: Date, size: number): Promise<CastSlot[]> {
   const lastKinds = await castKinds(db, lastId);
   const lastCast = [...lastKinds.house, ...lastKinds.fans];
   const last = lastCast.length ? lastCast : dealt(lastId, size);
-  const ranked = await popularity(db, last, lastStart, start);
+  const busy = await onAnotherShow(db, season);
+  const ranked = (await popularity(db, last, lastStart, start)).filter((p) => !busy.includes(p.id));
   // A lead format (The Botchelor): the lead, then the suitors; imported here, lib/season-format-store.ts reads the ballot.
   const { seasonFormatSlug } = await import("./season-format-store");
   const { seasonFormat } = await import("./season-format");
@@ -206,14 +213,14 @@ async function pickCast(db: Db, now: Date, size: number): Promise<CastSlot[]> {
   const def = seasonFormat(await seasonFormatSlug(db, season));
   if (def.lead) {
     const houseRanked = ranked.map((p) => p.id).filter((id) => lastKinds.house.includes(id) || ROSTER.includes(id));
-    return pickLeadCast(db, season, def.lead, houseRanked.length ? houseRanked : dealt(lastId, size));
+    return pickLeadCast(db, season, def.lead, houseRanked.length ? houseRanked : dealt(lastId, size).filter((id) => !busy.includes(id)));
   }
   const survivors = ranked.slice(0, Math.min(SURVIVORS, size)).map((p) => p.id);
   const fanSurvivors = survivors.filter((id) => lastKinds.fans.includes(id)).length;
   const { shortlist } = await import("./auditions");
-  const fans = (await shortlist(db, season)).filter((id) => !survivors.includes(id)).slice(0, Math.max(0, size - HOUSE_MIN - fanSurvivors));
+  const fans = (await shortlist(db, season)).filter((id) => !survivors.includes(id) && !busy.includes(id)).slice(0, Math.max(0, size - HOUSE_MIN - fanSurvivors));
   const taken = [...survivors, ...fans];
-  const added = await newcomers(db, season, size - taken.length, last, taken);
+  const added = await newcomers(db, season, size - taken.length, last, [...taken, ...busy]);
   return [
     ...survivors.map((character_id, slot) => ({ character_id, slot, source: "survivor" as const })),
     ...fans.map((character_id, i) => ({ character_id, slot: survivors.length + i, source: "fan" as const })),
@@ -231,7 +238,9 @@ async function pickCast(db: Db, now: Date, size: number): Promise<CastSlot[]> {
  *    of them is the lead's opposite (LeadRule.suitors, lib/season-format.ts suitorPronouns). The lead is never a suitor.
  */
 async function pickLeadCast(db: Db, season: string, rule: { places: number; suitorsMin: number }, houseRanked: string[]): Promise<CastSlot[]> {
-  const lead = (await leadOverride(db, season)) ?? houseRanked[0] ?? dealt(season, 1)[0];
+  const picked = await leadOverride(db, season);
+  const free = picked && !(await onAnotherShow(db, season)).includes(picked) ? picked : null;
+  const lead = free ?? houseRanked[0] ?? dealt(season, 1)[0];
   const suitors = await suitorQueue(db, season, lead, Math.max(rule.suitorsMin, rule.places - 1));
   return [{ character_id: lead, slot: 0, source: "lead" as const }, ...suitors.map((character_id, i) => ({ character_id, slot: i + 1, source: "suitor" as const }))];
 }
@@ -253,11 +262,12 @@ export async function leadSuitorPronouns(db: Db, lead: string): Promise<"she/her
  */
 export async function suitorQueue(db: Db, season: string, lead: string, n: number): Promise<string[]> {
   const pronouns = await leadSuitorPronouns(db, lead);
+  const busy = await onAnotherShow(db, season);
   const { shortlist } = await import("./auditions");
-  const fans = await matching(db, (await shortlist(db, season)).filter((id) => id !== lead), pronouns);
-  const picks = (await suitorPicks(db, season, pronouns)).filter((id) => id !== lead && !fans.includes(id));
+  const fans = await matching(db, (await shortlist(db, season)).filter((id) => id !== lead && !busy.includes(id)), pronouns);
+  const picks = (await suitorPicks(db, season, pronouns)).filter((id) => id !== lead && !fans.includes(id) && !busy.includes(id));
   const out = [...fans, ...picks].slice(0, n);
-  return out.length < n ? [...out, ...(await houseSuitorFill(db, [lead, ...out], n - out.length, pronouns))] : out;
+  return out.length < n ? [...out, ...(await houseSuitorFill(db, [lead, ...out, ...busy], n - out.length, pronouns))] : out;
 }
 
 /** `ids` kept in order, but only those with `pronouns` (all of them when it's null). */

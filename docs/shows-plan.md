@@ -61,6 +61,10 @@ With one show, `/watch` stays the Botchelor page. The rows of shows appear with 
 Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships, memories and season stamps read `show_id`, so
 clearing it on old dates would erase that history.
 
+Step 2 starts in lib/show-run.ts: a second show's season has its own dates, cast and daily ceiling (`SHOW_DAY_USD`, nothing
+until it's set), with the two limits above. Still to come: the hourly jobs (dates, ceremonies, the producer's beat) taking
+a show.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.
