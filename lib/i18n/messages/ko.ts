@@ -2782,7 +2782,10 @@ const catalog: Catalog = {
     "Found a club": "클럽 만들기",
     "Brackets": "토너먼트",
     "Characters go head to head, and the audience decides who goes through. One vote a match.": "캐릭터들이 1대1로 맞붙고, 누가 올라갈지는 관객이 정합니다. 경기당 한 표.",
-    "Voting now": "투표 중"
+    "Voting now": "투표 중",
+    "Calls": "예측",
+    "Records": "기록",
+    "Plans and every price": "요금제와 모든 가격"
   }
 };
 

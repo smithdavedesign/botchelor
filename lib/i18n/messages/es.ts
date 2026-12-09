@@ -2782,7 +2782,10 @@ const catalog: Catalog = {
     "Found a club": "Fundar un club",
     "Brackets": "Eliminatorias",
     "Characters go head to head, and the audience decides who goes through. One vote a match.": "Los personajes se enfrentan cara a cara y el público decide quién pasa. Un voto por duelo.",
-    "Voting now": "Votación abierta"
+    "Voting now": "Votación abierta",
+    "Calls": "Pronósticos",
+    "Records": "Récords",
+    "Plans and every price": "Planes y todos los precios"
   }
 };
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Brackets, { openBrackets } from "./Brackets";
 import { soft } from "@/lib/soft";
+import PlayTabs from "./PlayTabs";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import VenuePhoto from "@/app/VenuePhoto";
@@ -204,6 +205,7 @@ export default async function CallsPage({ searchParams }: Props) {
   const now = Date.now();
   return (
     <article className="calls-share-page">
+      <PlayTabs current="calls" />
       <p className="kicker">{code ? `Botchelor · ${code}` : "Botchelor"}</p>
       {share ? (
         <>

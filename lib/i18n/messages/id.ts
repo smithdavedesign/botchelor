@@ -2782,7 +2782,10 @@ const catalog: Catalog = {
     "Found a club": "Dirikan klub",
     "Brackets": "Turnamen",
     "Characters go head to head, and the audience decides who goes through. One vote a match.": "Karakter saling berhadapan, dan penonton yang memutuskan siapa yang lolos. Satu suara per laga.",
-    "Voting now": "Voting dibuka"
+    "Voting now": "Voting dibuka",
+    "Calls": "Tebakan",
+    "Records": "Rekor",
+    "Plans and every price": "Paket dan semua harga"
   }
 };
 

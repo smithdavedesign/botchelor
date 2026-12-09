@@ -2782,7 +2782,10 @@ const catalog: Catalog = {
     "Found a club": "クラブを作る",
     "Brackets": "トーナメント",
     "Characters go head to head, and the audience decides who goes through. One vote a match.": "キャラクター同士が一対一で対決し、勝ち上がりは観客が決めます。1試合につき1票。",
-    "Voting now": "投票受付中"
+    "Voting now": "投票受付中",
+    "Calls": "予想",
+    "Records": "記録",
+    "Plans and every price": "プランと料金一覧"
   }
 };
 

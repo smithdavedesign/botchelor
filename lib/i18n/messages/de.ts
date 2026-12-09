@@ -2782,7 +2782,10 @@ const catalog: Catalog = {
     "Found a club": "Einen Club gründen",
     "Brackets": "Turniere",
     "Characters go head to head, and the audience decides who goes through. One vote a match.": "Charaktere treten direkt gegeneinander an, und das Publikum entscheidet, wer weiterkommt. Eine Stimme pro Duell.",
-    "Voting now": "Abstimmung läuft"
+    "Voting now": "Abstimmung läuft",
+    "Calls": "Tipps",
+    "Records": "Rekorde",
+    "Plans and every price": "Pläne und alle Preise"
   }
 };
 
