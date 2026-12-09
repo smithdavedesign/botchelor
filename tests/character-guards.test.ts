@@ -141,3 +141,16 @@ describe("the prompt's layers", () => {
     expect(l.state).toBeGreaterThan(0);
   });
 });
+
+describe("the dials in After Dark (David, 2026-12-09)", () => {
+  it("reads in the second person for Step in and the third for a scene, and is empty without a bible", async () => {
+    const { dialSheetLine, dialLinesThirdPerson } = await import("@/lib/character-bible");
+    expect(dialSheetLine("house-teo", "you")).toContain("you tell the true story, but always in the version that makes you look best");
+    const they = dialSheetLine("house-teo", "they");
+    expect(they).toContain("they tell the true story, but always in the version that makes them look best");
+    expect(they).toContain("when they're hurt, they explain too much");
+    expect(they).toContain("never overrides consent");
+    expect(dialLinesThirdPerson(teo.dials).join(" ")).not.toMatch(/\byou\b/);
+    expect(dialSheetLine("c1", "they")).toBe("");
+  });
+});

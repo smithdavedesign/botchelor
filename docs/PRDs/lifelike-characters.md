@@ -22,6 +22,7 @@ any production measure of made-up facts, spoilers or leaks.
 | 1 | Teo's bible: six dials, a soul, canon, two people off camera | `lib/character-bible.ts` | built |
 | 1 | Dials in his own sheet (dates and texts), never the engine; the prompt's stable part first for the provider's cache | `lib/character.ts` characterSelfView, `lib/companion-prompt.ts` | built |
 | 2 | The real story: someone who watched a show date to its end hears how it really went, ending and his private thoughts included; anyone else is still told to watch it (David, 2026-12-09: "Yes, after they've watched") | `lib/last-date.ts` hasWatched, privateTakeOf; WATCHED_RULE | built |
+| 2b | Dials in After Dark nights (scene writer and Step in), hidden on every card (David, 2026-12-09) | `lib/character-bible.ts` dialSheetLine, `lib/adult/scenes.ts`, `lib/adult/step-in-prompt.ts` | built |
 | 3 | Bibles for the other leads and suitors; optional dials in /create | | next, once Teo's numbers are in |
 
 ## Rules that hold
