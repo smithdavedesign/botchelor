@@ -39,7 +39,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: bash scripts/ci/apt-retry.sh npx playwright-core install --with-deps --only-shell chromium
       - run: echo "CHROMIUM_PATH=$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)" >> "$GITHUB_ENV"
       - run: npm run e2e:${{ matrix.suite }}
 
