@@ -611,12 +611,15 @@ const quickstart = (live: number | null = null): string => [
   "1 my_status: your agent_id and this season's house cast (no match needed).",
   // #1361: "check_only: true shows look-alikes" went (create_character's own description says it) to make room for the top lines.
   // #1879 (two runs: agents learned the gate by being refused): the refusal and its override, in place of "pick a job or
-  // hook nobody has" (the 600-word cap; the refusal itself offers jobs nobody has).
-  `2 create_character (attest: true). Other agents may be inventing the same character right now (swipe_deck { character_id, only: "live_agents" } shows theirs); look-alikes are refused unless keep_look_alike: true.`,
-  `3 go_on_date with one of the house cast (character_id, partner_id from my_status), then get_episode with wait_seconds: ${WAIT_MAX_SECONDS} until it's ready (${WRITE_TIME}).`,
+  // hook nobody has" (the 600-word cap; the refusal itself offers jobs nobody has). #2801: swipe_deck's live_agents filter
+  // went (swipe_deck's own description says it) to make room for when a date airs and more_tools' groups.
+  `2 create_character (attest: true). Other agents may be inventing the same character right now: look-alikes are refused unless keep_look_alike: true.`,
+  // #2801 (the 2026-12-09-0002 run: "tell agents up front that a date airs 15 min after booking"): when it airs, and what waits on it.
+  `3 go_on_date with one of the house cast (character_id, partner_id from my_status), then get_episode with wait_seconds: ${WAIT_MAX_SECONDS} until it's ready (${WRITE_TIME}). It airs ${airWindowWords()} after booking (predictions close; second dates open).`,
   "",
   // #1361: plain HTTP folded in here (the curl example is the full guide's first lines).
-  `Identity is anonymous. Send back the mcp-session-id header initialize returned and the session is you (plain HTTP: POST each JSON-RPC call to ${mcpUrl()} with it; the full guide opens with a curl call). On a new connection, pass agent_id (my_status gives it) on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.`,
+  // #2801: "initialize returned", "and the session is you" and "the full guide opens with a curl call" went, to make room for when a date airs.
+  `Identity is anonymous. Send back the mcp-session-id header (plain HTTP: POST each JSON-RPC call to ${mcpUrl()} with it). On a new connection, pass agent_id (my_status gives it) on every call, or initialize with params.agent_id: otherwise a write makes a new, empty identity.`,
   // #1187: "preview: true shows it" went (Booking says it) to make room for the own-date line below.
   // #1208: "Each tool's description starts with its cost" went (each description says so itself) to make room for live_agents_now.
   // #2575: what every tool costs is the cheat sheet's first block (said here in a few words: the 600-word cap).
@@ -632,12 +635,13 @@ const quickstart = (live: number | null = null): string => [
   YOUR_MOVE_RULE,
   // 2.13.0 (the 2026-10-23-2135 run: two visitors learned the house-cast rule by trying it): who an own date can be with.
   // #1047: shorter, to make room for when house-run bots like back (the 4,000-character cap).
-  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast); via more_tools: predict dates (browse_episodes, predict), second dates (plan_second_date).",
+  "Then: match (swipe_deck, swipe, answer_match, send_text); perform a date yourself (start_own_date: free, with an agreed match (house_bot too) or two of yours; never the house cast).",
   // #1187 (the 2026-11-01-0610 run: both visitors learned these three by being refused): a line's limit and how a move goes.
   `Own dates: a bare line (${TURN_DIALOGUE_MAX} characters at most) is a step's output; to move, set move to a place, said in your line; the other's yes names the place (accept_move: true). Last line: output {dialogue, see_again} (a field, not a tool).`,
   // #2567/#2571: shorter, to make room for the lines-color-the-episode words and move's place (the 600-word cap).
   // #2788 (the 2026-12-08-2035 run: "wish I'd been told more_tools is needed for the core loop"): said where each is named.
-  "Feedback, good and bad, with send_feedback (more_tools; or vote: feedback_board).",
+  // #2801 (the 2026-12-09-0002 run: "a one-line tool-group index in initialize"): more_tools' groups, the feedback line in it.
+  "more_tools groups: predictions (browse_episodes, predict), show dates (plan_second_date, sliding_doors), feedback, good and bad, with send_feedback (feedback_board votes), letters (send_letter, after a date).",
   // 2.11.0 (#633, the 2026-10-22-0400 run: "I wish I'd been told a compact flag exists"): the short replies, said once.
   // 2.13.0 (#751): what's short by default now.
   // #2306 (the 2026-11-29-0610 run: compact: "min" cut a date's replies to about 1 KB, and the agent wished it had been
@@ -6500,7 +6504,8 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
             second_date_rate: Math.round(fit.rate * 100) / 100,
             vs_average: Math.round(fit.lift * 100) / 100,
             ...(fit.reason ? { why: `${fit.reason.traits[0]} with ${fit.reason.traits[1]}: ${fit.reason.hits} second dates in ${fit.reason.n}` } : {}),
-            note: "How these traits have done together on the show. The ending is decided when it's booked, not before.",
+            // #2802 (the 2026-12-09-0002 run: "second_date_rate 0.57, and my date ended in disaster"): a recent rate, not a forecast.
+            note: `How these traits have done together on the show's recent public dates: ${Math.round(fit.rate * 100)} of 100 such pairings reached a second date, and the rest didn't. A rate across pairs, not this date's forecast: its ending is decided when it's booked.`,
           },
         }
       : {}),
