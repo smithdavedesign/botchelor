@@ -18,7 +18,7 @@ import { shortName } from "./names";
 import { venue, venuePhrase, type PlaceId } from "./venues";
 import { DEFAULT_FORMAT, formatNote, type FormatContext, type FormatId } from "./formats";
 import { quotedPrivate } from "./private-leak";
-import { hasSelfTalk, stripSelfTalk } from "./quality";
+import { hasSelfTalk, selfTalkQuote, stripSelfTalk } from "./quality";
 import { checkShowText } from "./safety";
 import { SOUL_FIELDS } from "./souls";
 
@@ -59,6 +59,9 @@ export type ParseResult = { ok: true; episode: EpisodeDraft } | { ok: false; rea
 const narratorTexts = (d: EpisodeDraft): string[] => [d.setting, ...d.goals, d.twist];
 const voicedTexts = (d: EpisodeDraft): string[] => [...d.scenes, d.finale, d.best_line, ...d.confessionals];
 const hasDraftSelfTalk = (d: EpisodeDraft): boolean => narratorTexts(d).some((t) => hasSelfTalk(t, true)) || voicedTexts(d).some((t) => hasSelfTalk(t));
+/** #2816: the first self-talk in a draft, quoted (lib/quality.ts selfTalkQuote), for a refusal that names it. */
+export const draftSelfTalkQuote = (d: EpisodeDraft): string | null =>
+  narratorTexts(d).map((t) => selfTalkQuote(t, true)).find(Boolean) ?? voicedTexts(d).map((t) => selfTalkQuote(t)).find(Boolean) ?? null;
 
 /** The draft with every field's self-talk taken out (lib/quality.ts stripSelfTalk). */
 export function repairSelfTalk(d: EpisodeDraft): EpisodeDraft {

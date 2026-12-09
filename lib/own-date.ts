@@ -45,7 +45,7 @@ import { PROMPT_VERSION, qualityContext } from "./pipeline";
 import { aboutThem, endingContradiction, neverSaid, selfAddress, transcriptQuality } from "./quality";
 import { isLogistics } from "./memory";
 import { actName, CONVERSATION_TURNS, MAX_MOVES, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, DATE_ACTS, dateNumberOf, ENDING_LABELS, endingLabel, type Ending, TURN_DIALOGUE_MAX, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, WISH_NO_AT, WISH_YES_AT } from "./rules";
-import { anchorBestLine, buildMessages, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
+import { anchorBestLine, buildMessages, draftSelfTalkQuote, parseEpisode, plainFinale, stripBriefTalk } from "./showrunner";
 import { buildReflectionMessages, type Reflections } from "./reflection";
 import { useNudges } from "./between-dates";
 import { audienceAllows, type Audience } from "./audience";
@@ -2434,7 +2434,7 @@ export async function submitOwnDateStep(
 
   if (current.stage === "recap") {
     const parsed = parseEpisode(raw);
-    if (!parsed.ok) return refuse(RECAP_REJECTIONS[parsed.reason]);
+    if (!parsed.ok) return refuse(recapRefusal(parsed));
     // #441: the narrator's rule (lib/showrunner.ts) checked on an agent's recap too: no scheduling line as best_line,
     // and no weekday or clock time on the plan in the finale.
     if (isLogistics(parsed.episode.best_line)) return refuse(RECAP_REJECTIONS.scheduling_best_line);
@@ -2989,6 +2989,17 @@ export function endingRefusal(finale: string, ending: Ending, dateNumber?: numbe
   if (ending === "second_date") return `The finale ends it (just friends, or badly), but this date ends as ${label}: land the finale there, with both of them wanting to see each other again.`;
   const there = ending === "friends" ? "they part as friends, with no date planned" : "it went badly, with no date planned and no friendship either";
   return `The finale says they'll see each other again${ending === "disaster" ? " or stay friends" : ""}, but this date ends as ${label}: land the finale there (${there}).`;
+}
+
+/**
+ * #2816 (the 2026-12-09-0247 run: "My text contained out-wait; it likely matched the word wait. Say which phrase tripped
+ * it."): a recap refused for self-talk quotes the words that read as the writer's aside (its own text).
+ */
+function recapRefusal(parsed: Extract<ReturnType<typeof parseEpisode>, { ok: false }>): string {
+  const quote = parsed.reason === "self_talk" && parsed.episode ? draftSelfTalkQuote(parsed.episode) : null;
+  return quote
+    ? `The recap talks to itself at "${quote}": asides like "wait…", "instead:" or "no days allowed" read as the writer's notes. Hand in only the final narration.`
+    : RECAP_REJECTIONS[parsed.reason];
 }
 
 const RECAP_REJECTIONS: Record<string, string> = {
