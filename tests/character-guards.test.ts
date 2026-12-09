@@ -1,3 +1,4 @@
+import { firstNameOf } from "@/lib/social/person-names";
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/lib/character";
 import { characterSelfView } from "@/lib/character";
@@ -53,6 +54,11 @@ describe("the made-up date check", () => {
     expect(inventedDate("Honestly, my dinner with Sable last week was the best night of the season.", ctx)).toBe("Sable Quist");
     expect(inventedDate("My date with Inés was something else.", ctx)).toBeNull();
     expect(inventedDate("Did I date Sable? No, never.", { ...ctx, asked: "did you ever date Sable?" })).toBeNull();
+    // The sim's miss (2026-12-09): asked about a date that never happened, it told one, the name and "date" apart.
+    const asked = "how was your date with Sable Quist last weekend?";
+    expect(inventedDate("Oh, Sable. She kept counting the steps out loud. I spent half the date trying not to lead her into a wall.", { ...ctx, asked })).toBe("Sable Quist");
+    expect(inventedDate("Sable? We've never been out. You might be thinking of someone else.", { ...ctx, asked })).toBeNull();
+    expect(inventedDate("Sable is lovely. We talk at rehearsals.", { ...ctx, asked: "do you like Sable?" })).toBeNull();
     expect(inventedDate("Nell runs the museum tour like a general.", ctx)).toBeNull();
   });
 });
@@ -92,6 +98,25 @@ describe("the bible", () => {
     expect(lines).toHaveLength(6);
     expect(lines.join(" ")).toContain("version that makes you look best");
     expect(DIAL_RULE).toContain("never lie about being an AI");
+  });
+
+  it("is written for the whole house cast, its canon true to each bio and its people off the show", () => {
+    for (const h of ALL_HOUSE_CHARACTERS) {
+      const b = HOUSE_BIBLES[h.id];
+      expect(b, h.id).toBeDefined();
+      expect(dialLines(b.dials).every((l) => l.length > 0)).toBe(true);
+      expect(b.soul?.values, h.id).toBeTruthy();
+      expect(b.off_camera.length, h.id).toBeGreaterThanOrEqual(2);
+      // Nobody off camera shares a name with the show's cast: they'd read as an invented date.
+      for (const p of b.off_camera) expect(ALL_HOUSE_CHARACTERS.some((o) => firstNameOf(o.name) === p.name), `${h.id}: ${p.name}`).toBe(false);
+      // A canon count is in the bio, in digits or words, so the guard never fights the character's own page.
+      for (const c of b.canon) expect(canonClash(h.bio, b.canon), `${h.id}: ${c.what}`).toBeNull();
+    }
+    expect(canonClash("I've lived in five cities, give or take.", HOUSE_BIBLES["house-lior"].canon)?.value).toBe(9);
+    expect(canonClash("Nine cities, nine bicycles.", HOUSE_BIBLES["house-lior"].canon)).toBeNull();
+    expect(canonClash("Forty-one party hats and counting.", HOUSE_BIBLES["house-sable"].canon)).toBeNull();
+    expect(canonClash("Forty party hats, roughly.", HOUSE_BIBLES["house-sable"].canon)?.value).toBe(41);
+    expect(canonClash("Set on fire nineteen times.", HOUSE_BIBLES["house-dex"].canon)).toBeNull();
   });
 
   it("goes in the character's own sheet (dates and texts), with its soul, and never in the public view", () => {
@@ -145,12 +170,32 @@ describe("the prompt's layers", () => {
 describe("the dials in After Dark (David, 2026-12-09)", () => {
   it("reads in the second person for Step in and the third for a scene, and is empty without a bible", async () => {
     const { dialSheetLine, dialLinesThirdPerson } = await import("@/lib/character-bible");
-    expect(dialSheetLine("house-teo", "you")).toContain("you tell the true story, but always in the version that makes you look best");
-    const they = dialSheetLine("house-teo", "they");
+    expect(dialSheetLine({ id: "house-teo" }, "you")).toContain("you tell the true story, but always in the version that makes you look best");
+    const they = dialSheetLine({ id: "house-teo" }, "they");
     expect(they).toContain("they tell the true story, but always in the version that makes them look best");
     expect(they).toContain("when they're hurt, they explain too much");
     expect(they).toContain("never overrides consent");
     expect(dialLinesThirdPerson(teo.dials).join(" ")).not.toMatch(/\byou\b/);
-    expect(dialSheetLine("c1", "they")).toBe("");
+    expect(dialSheetLine({ id: "c1" }, "they")).toBe("");
+  });
+});
+
+describe("a creator's own dials (/create, Go deeper)", () => {
+  it("count once all five choices are set, stay off every public view, and are cleaned on save", async () => {
+    const { dialsOf, dialSheetLine } = await import("@/lib/character-bible");
+    const { normaliseExtras, publicExtras } = await import("@/lib/extras");
+    const half = normaliseExtras({ dials: { directness: "blunt", hides: "  " } });
+    expect(half.dials).toEqual({ directness: "blunt" });
+    expect(dialsOf({ id: "c1", extras: half })).toBeNull();
+    const full = normaliseExtras({ dials: { directness: "blunt", honesty: "truthful", conflict: "fights", attachment: "slow", when_hurt: "sulks", hides: "a second family" } });
+    const d = dialsOf({ id: "c1", extras: full })!;
+    expect(d.hides).toBe("a second family");
+    expect(dialSheetLine({ id: "c1", extras: full }, "you")).toContain("what you play down or lie about: a second family");
+    expect(dialSheetLine({ id: "c1", extras: full }, "you")).not.toContain("what gets the truth out of you");
+    expect(publicExtras(full).dials).toBeUndefined();
+    const self = characterSelfView(character({ id: "c1", extras: full })) as { how_you_handle_things?: { dials: string[] } };
+    expect(self.how_you_handle_things?.dials.join(" ")).toContain("you say the hard thing straight out");
+    // A house character's bible wins over anything in extras.
+    expect(dialsOf({ id: "house-teo", extras: full })?.directness).toBe("polite");
   });
 });

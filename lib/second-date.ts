@@ -388,11 +388,13 @@ const PLAN_WHERE: Record<PlanSource, string> = {
  * it): the plan that puts the next date somewhere, by whose words they were and where they were said (plan_from's
  * sources), quoted, and whether the show read them as one of its own sets or kept them as their own place.
  */
-export function plannedPlaceNote(plan: PlannedPlan, names: Record<End, string>): string {
+export function plannedPlaceNote(plan: PlannedPlan, names: Record<End, string>, booked = false): string {
   const where = plan.from ? PLAN_WHERE[plan.from] : "their plans after the date";
   const words = plan.text.trim().replace(/\s+/g, " ");
   const quoted = `"${words.length > 90 ? `${words.slice(0, 89)}…` : words}"`;
   const said = `${shortName(names[plan.by])}'s plan in ${where} (${quoted})`;
+  // #2814: said by start_own_date once it's booked, the plan won over the show's deal, as plan_second_date reads it.
+  if (booked) return `${said} ${plan.place.includes("@") ? "puts it at" : "reads as the show's set"} ${venueName(plan.place)}, so that's where it was booked: a plan wins over the show's deal, as plan_second_date reads it.`;
   return plan.place.includes("@")
     ? `${said} puts it at ${venueName(plan.place)}, so that's where it's booked (unless you pass place).`
     : `${said} reads as the show's set ${venueName(plan.place)}, so that's where it's booked (unless you pass place to choose somewhere else).`;

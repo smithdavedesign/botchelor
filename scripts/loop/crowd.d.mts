@@ -105,8 +105,12 @@ export function lineProblem(
     firstDate?: boolean;
     /** #2613: a closing line from a bot whose see_again isn't a yes: a promise of another meeting is a problem. */
     noPromise?: boolean;
+    /** #2849: where tonight's date is (a step's `where`): a line set at another kind of place is a problem. */
+    where?: string | null;
   },
 ): string | null;
+/** #2849: the kind of place a date line puts them at ("this café") when the dealt place `where` isn't one, or null. */
+export function placeElsewhere(line: string, where: string | null | undefined): string | null;
 /** #2613: the see_again the server reads for a house-run bot's side (its scripted interest): true, false or null. */
 export function botSeeAgain(step: { ending?: string } | null | undefined): boolean | null;
 /** #2613: whether a line promises or plans another meeting. */

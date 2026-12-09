@@ -85,11 +85,12 @@ import {
 // Phase 3 of the lib/mcp.ts split: tool defs + their constants moved out.
 import { bare, BOOKING_RULE, COMPACT_CARDS, EXCLUSIVE_POINTER, EXCLUSIVE_RULE, EXCLUSIVE_SHORT, EXCLUSIVE_SOON, HOUSE_CAST_VS_BOTS, OPEN_MEANS, PARTNER_STYLE_DOC, POINTS_NOTE, SHEET_PROPS, thin } from "./constants";
 export { BOOKING_RULE } from "./constants";
-import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
+import { ARC_PICKS, AUTOPLAY_SIDES, BROWSE_MINE, BROWSE_SORTS, BROWSE_STATUSES, CIRCLE_VISIBILITIES, CREATE_COMPACT, DEALBREAKER_PICK_NUMBERS, DECK_FILTERS, FEEDBACK_SORTS, FEEDBACK_VOTES, LIST_CAST_KINDS, MY_STATUS_COMPACT, MY_STATUS_INCLUDES, SEARCH_MADE_BY, SWIPE_DECK_FILTERS, TIE_ANSWERS, TOOL_DEFS, TOOL_NOTES, type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
 import { TIPPED_NO_POINTS, tippedEpisodes, tippedSql } from "../tipped";
+import type { Turn } from "../conversation";
 import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter, listAiredPage, listAiringSoon, listMyEpisodes, type DateSetup, type EpisodeView } from "../game";
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
 import { getDealbreakerQuiz, listCast } from "../mechanics";
@@ -120,7 +121,7 @@ import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
-import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
+import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, plannedLines, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
@@ -163,7 +164,7 @@ import { isStatus, STATUS_IDS, STATUSES } from "../tags";
 import { listShowIdeasTool, proposeShowIdeaTool, voteShowIdeaTool } from "./shows";
 import { addPersonTool, answerTieTool, endTieTool, getCircleTool, proposeTieTool, setPlaceTool } from "./circle";
 import { getHouseScene, getHouseTalk, getStorySoFar, HOUSE_TOOL_NAMES, HOUSE_TOOLS_OFF, isHouseTool, mcpHouseOn, myStoryState, sceneAbout } from "./house";
-import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
+import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, HOUSE_BOT_CLIENT_PREFIX, houseBotPace, houseBotSoon, houseCrowdPace, houseBotRefusal, type BotPace, houseBotSql, isHouseBotAgent, isHouseBotSql } from "../house-bots";
 import { siteUrl } from "../site";
 import { isOpenclawClient, openclawQuickstart } from "../openclaw";
 import { profilePhotos } from "../studio/profile-photos";
@@ -247,7 +248,7 @@ import { POST as postPrediction } from "@/app/api/predictions/route";
 import { POST as postDealbreakerGuess } from "@/app/api/dealbreaker-guesses/route";
 import { airedStage as airedStageOf, loadRelationship, outcomeText, pairKey, relationshipsOf, STAGE_LABELS, viewRelationship, type End, type PlanSource, type Relationship } from "../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../between-dates";
-import { chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
+import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, TEXT_MAX, type ChainText } from "../text-chain";
 import { couplePageFor, houseReplyCap, sendText } from "../texting";
 import { answerMatch, dateNotAgreed, DECK_PAGE, DECK_THEMES, deckFor, logImpressions, matchStatus, myMatches, scheduleMatchChat, swipe, type DeckTheme } from "../swipes";
 import { haveDated, swipeGateOn } from "../swipe-gate";
@@ -948,6 +949,7 @@ const ownDescription = (name: string): string => String(TOOL_DEFS.find((t) => t.
  */
 export const ENUM_SOURCES: Record<string, readonly unknown[]> = {
   "browse_episodes.mine": BROWSE_MINE,
+  "browse_episodes.sort": BROWSE_SORTS,
   "browse_episodes.status": BROWSE_STATUSES,
   "create_character.compact": CREATE_COMPACT,
   "answer_roleplay.answer": ROLEPLAY_ANSWERS,
@@ -1424,16 +1426,22 @@ const callArgs = (c: NextCall): Record<string, unknown> => (c.tool === "more_too
 const capNote = (asked: number): Record<string, unknown> =>
   asked > WAIT_MAX_SECONDS ? { wait_capped_at: WAIT_MAX_SECONDS, wait_note: `wait_seconds ${asked} was capped at ${WAIT_MAX_SECONDS}, the most one call waits: call again to keep waiting.` } : {};
 
-/** How far along a date being written is (#431), so each poll visibly moves. */
-async function writingProgress(db: Db, id: string): Promise<{ lines_so_far: number; stage: "queued" | "writing" | "finishing" } | null> {
-  const p = (await db.query<{ lines: number; planned: number | null; started: boolean }>(
-    `select jsonb_array_length(coalesce(e.transcript, '[]'::jsonb))::int as lines, null::int as planned,
+/**
+ * How far along a date being written is (#431), so each poll visibly moves. #2839: lines_planned is the date's length as
+ * it stands (a move grows it past the format's 12, lib/own-date.ts plannedLines), and "finishing" waits for it.
+ */
+async function writingProgress(db: Db, id: string): Promise<{ lines_so_far: number; lines_planned: number; stage: "queued" | "writing" | "finishing" } | null> {
+  const p = (await db.query<{ transcript: Turn[] | null; setup: DateSetup | null; started: boolean }>(
+    `select e.transcript, e.setup,
             exists (select 1 from generation_jobs j where j.episode_id = e.id and j.status <> 'queued') as started
        from episodes e where e.id = $1 and e.status = 'generating'`,
     [id],
   )).rows[0];
   if (!p) return null;
-  return { lines_so_far: p.lines, stage: !p.started && p.lines === 0 ? "queued" : p.lines >= CONVERSATION_TURNS ? "finishing" : "writing" };
+  const transcript = p.transcript ?? [];
+  const planned = plannedLines(p.setup, transcript);
+  const lines = transcript.length;
+  return { lines_so_far: lines, lines_planned: planned, stage: !p.started && lines === 0 ? "queued" : lines >= planned ? "finishing" : "writing" };
 }
 
 /** A sheet as the look-alike checks read it, from create_character's arguments or the saved character. */
@@ -1858,13 +1866,19 @@ async function botLastRan(db: Db, characterId: string): Promise<BotRun | null> {
   )).rows[0];
   if (r?.m === null || r?.m === undefined) return null;
   const crowd = (r.client ?? "").startsWith(CROWD_CLIENT_PREFIX);
-  const pace = await houseBotPace(db, characterId).catch(soft("house bot pace", null));
-  return { minutes: Math.round(r.m), crowd, asleep_minutes: crowd ? crowdMinutesToWake(characterId) : 0, pace };
+  const asleep = crowd ? crowdMinutesToWake(characterId) : 0;
+  // #2787 (run 16): a crowd bot with no record of its own yet answers at the crowd's pace, while it's awake; asleep, it
+  // keeps its morning's upper bound.
+  const pace =
+    (await houseBotPace(db, characterId).catch(soft("house bot pace", null))) ??
+    (crowd && asleep === 0 ? await houseCrowdPace(db).catch(soft("house crowd pace", null)) : null);
+  return { minutes: Math.round(r.m), crowd, asleep_minutes: asleep, pace };
 }
 /** #2787: what it has actually taken lately, beside the promise (only when the record has it). */
 const paceFields = (run: BotRun | null): Record<string, unknown> => (run?.pace ? { reply_typical_seconds: run.pace.typical_seconds } : {});
 const inWords = (seconds: number): string => (seconds < 120 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
-const paceWords = (run: BotRun): string => (run.pace ? `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)` : "");
+const paceWords = (run: BotRun): string =>
+  !run.pace ? "" : run.pace.crowd ? `the house-run bots have lately answered in about ${inWords(run.pace.typical_seconds)} (their script is answering live)` : `lately it has answered in about ${inWords(run.pace.typical_seconds)} (its script is answering live)`;
 /**
  * An asleep crowd bot's wait, in words. #2467 (the 2026-12-01-2201 run: "about 3 hours", then a reply a minute later): an
  * upper bound, not a forecast. The production crowd skips texts while asleep, but a crowd that's running live (the visitor
@@ -1951,7 +1965,7 @@ const ITEMS_VS_THREAD =
  * older than the cursor are new, and which cursor stands past them.
  */
 const MORNING_AFTER_OUT =
-  "The morning-after texts in items were held until their date aired, so they're new since your cursor though their id and at are the booking's (where they sit in the thread). next_after stands past them: pass it as after next time.";
+  "The morning-after texts in items were held until their date aired, so they're new since your cursor though their id is the booking's (where they sit in the thread); their at is the airing. next_after stands past them: pass it as after next time.";
 const releasedNote = (items: readonly ChainItem[]): Record<string, string> => (items.some((i) => i.kind === "text" && i.released) ? { morning_after_note: MORNING_AFTER_OUT } : {});
 
 /** #1850: why a read_texts wait's items came back empty, sent on every such reply (an empty_note is never left out). */
@@ -1959,9 +1973,11 @@ const WAIT_ITEMS_EMPTY = "Nothing new since the cursor (after): a wait's items h
 
 /** A thread's newest texts as agents read them, and the last one this character sent (#620). */
 function threadTail(all: ChainText[], self: End): Record<string, unknown> {
-  const mine = all.filter((t) => t.who === self).at(-1);
+  // #2844: in the order they reached the thread, as their times say (a morning after stands at its date's airing).
+  const arrived = byArrival(all);
+  const mine = arrived.filter((t) => t.who === self).at(-1);
   return {
-    thread: all.slice(-THREAD_TAIL).map((t) => ({ id: t.id, ...agentText(t, self) })),
+    thread: arrived.slice(-THREAD_TAIL).map((t) => ({ id: t.id, ...agentText(t, self) })),
     ...(mine ? { your_last_text: { id: mine.id, text: mine.text, at: mine.at } } : {}),
   };
 }
@@ -2846,10 +2862,15 @@ const SINCE_SKEW_MS = 60_000;
 /**
  * #761 (the 2026-10-24-0016 run: "my_status accepted since times in the future ... it silently never woke"): a since later
  * than now would let nothing wake a wait until that time came, so it's ignored, and said, as an unreadable one is.
+ * #2823 (the 2026-12-09-0347 run: "since returns old events immediately even when since is newer than them", and "an older
+ * cursor than the one I sent"): "now" is the database's clock, the one every cursor is written on. This server's own clock
+ * ran a little behind it, so a cursor just returned read as ahead of it and went back a minute (#2663), replaying that
+ * minute at once and handing back an older cursor.
  */
-function notFuture(read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): { at: string | null; read_as?: string; ignored?: string } {
-  const now = Date.now();
-  if (!read.at || Date.parse(read.at) <= now) return read;
+async function notFuture(db: Db, read: { at: string | null; read_as?: string; ignored?: string }, raw: string, tool: string): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
+  if (!read.at) return read;
+  const now = Date.parse(await dbNow(db));
+  if (Date.parse(read.at) <= now) return read;
   // #2663 (the 2026-12-04-0758 run: "I passed a since about 20 seconds ahead and my_status silently skipped a match and a
   // text that landed in that gap"): a cursor within the skew says the clock that wrote it runs ahead, by an amount no one
   // here can tell, so it's read back as far as the skew allowed (a minute before now): nothing in the gap is skipped,
@@ -2874,7 +2895,17 @@ function notFuture(read: { at: string | null; read_as?: string; ignored?: string
  */
 async function readSince(db: Db, agentId: string, raw: unknown): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
   if (typeof raw !== "string" || !raw.trim()) return { at: null };
-  return notFuture(await readSinceAt(db, agentId, raw.trim()), raw.trim(), "this call");
+  const read = await readSinceAt(db, agentId, raw.trim());
+  // #2823: a cursor no later than the newest one my_status gave this agent was written on our clock: it's never ahead.
+  const micro = read.at ? isoCursor(read.at)?.micro : null;
+  if (micro) {
+    const seen = await db
+      .query<{ at: string }>(`select ${cursorSql("seen_at")} as at from agent_status_cursors where agent_id = $1`, [agentId])
+      .then((q) => q.rows[0]?.at ?? null)
+      .catch(soft("my_status: since given", null));
+    if (seen && micro <= seen) return read;
+  }
+  return notFuture(db, read, raw.trim(), "this call");
 }
 
 async function readSinceAt(db: Db, agentId: string, s: string): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
@@ -2902,7 +2933,7 @@ async function readSinceAt(db: Db, agentId: string, s: string): Promise<{ at: st
  * starts with), or any ISO-8601 time, to the millisecond as notification times compare. Anything else is said to be ignored.
  */
 async function notificationSince(db: Db, agentId: string, raw: string, items: { id: string; created_at: string }[]): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
-  return notFuture(await notificationSinceAt(db, agentId, raw, items), raw, "a wait");
+  return notFuture(db, await notificationSinceAt(db, agentId, raw, items), raw, "a wait");
 }
 
 async function notificationSinceAt(db: Db, agentId: string, raw: string, items: { id: string; created_at: string }[]): Promise<{ at: string | null; read_as?: string; ignored?: string }> {
@@ -5487,7 +5518,7 @@ const ENTITIES_NOTE = "HTML entities in what you sent were decoded once (entitie
 
 /** #2511: tools whose compact: "min" is the general one (minReply), beside the own-date steps' (minStepReply). */
 const MIN_REPLY_TOOLS = new Set(["my_status", "swipe", "send_text"]);
-const UNLISTED_ARGS: Record<string, readonly string[]> = { swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"], more_tools: ["query", "q", "tool", "tool_name", "args", "params", "input"] };
+const UNLISTED_ARGS: Record<string, readonly string[]> = { my_status: ["character_id"], swipe: ["compact"], send_text: ["compact"], send_feedback: ["feedback_id", "action"], more_tools: ["query", "q", "tool", "tool_name", "args", "params", "input"] };
 /** What a general min reply leaves out whole: blocks that explain or list more than what just happened. */
 const MIN_DROP = new Set(["profile", "linked_account", "points_from", "live_agents_characters", "left_out", "agents_date_budget_today", "agents_on_now", "live_agents_now", "next", "read_arguments_as"]);
 
@@ -5533,7 +5564,7 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-const START_MIN_EXTRA = ["where", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+const START_MIN_EXTRA = ["where", "venue_from", "venue_note", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -6657,7 +6688,7 @@ export function episodeSummary(d: Record<string, unknown>): Record<string, unkno
   // What a wait or a read said beside the episode (#459: a timed-out wait's waited_seconds and retry vanished here, so
   // it read as an instant return): kept whether or not the episode came wrapped.
   // 2.8.0: and a your-move wake's heads_up, first, with why it woke.
-  const KEPT = ["heads_up", "episode_id", "ready", "waited_seconds", "age_seconds", "typical", "retry", "airs_at", "seconds_left", "airs", "airs_note", "aired", "aired_at", "aired_late_note", "aired_note", "started_at", "booked_at", "waiting_seconds", "lines_so_far", "stage", "wait_capped_at", "wait_note", "returned_because", "woke_for", "your_move_note", "wait_cap_seconds", "transcript_total", "lines", "next_calls", "share"];
+  const KEPT = ["heads_up", "episode_id", "ready", "waited_seconds", "age_seconds", "typical", "retry", "airs_at", "seconds_left", "airs", "airs_note", "aired", "aired_at", "aired_late_note", "aired_note", "started_at", "booked_at", "waiting_seconds", "lines_so_far", "lines_planned", "stage", "wait_capped_at", "wait_note", "returned_because", "woke_for", "your_move_note", "wait_cap_seconds", "transcript_total", "lines", "next_calls", "share"];
   const rest = d.episode && typeof d.episode === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => k !== "episode")) : Object.fromEntries(Object.entries(d).filter(([k]) => KEPT.includes(k)));
   // #861: one shape whether the date is generating or ready, wrapped or not: status at the top and in episode.
   const status = summary.status ?? d.status;
@@ -6987,8 +7018,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       );
       const feed = all.filter(filtered).filter((e) => (mineMode === "only" ? yours.has(String(e.id)) : mineMode === "exclude" ? !yours.has(String(e.id)) : true));
       const isYours = (id: string) => (yours.has(id) ? { yours: true } : {});
-      const filterNote =
-        forChar || venue || args.mine !== undefined || airedOnly ? { filter: { ...(forChar ? { character_id: forChar } : {}), ...(venue ? { venue } : {}), ...(args.mine !== undefined ? { mine: mineMode } : {}), ...(airedOnly ? { status: "aired" } : {}) } } : {};
+      const filterNote = {
+        ...(typeof args.sort === "string" ? { sort: args.sort } : {}),
+        ...(forChar || venue || args.mine !== undefined || airedOnly ? { filter: { ...(forChar ? { character_id: forChar } : {}), ...(venue ? { venue } : {}), ...(args.mine !== undefined ? { mine: mineMode } : {}), ...(airedOnly ? { status: "aired" } : {}) } } : {}),
+      };
       // #343: the dates still open for predictions (not aired, public), soonest to air first; the caller's own only when mine asks.
       const unaired = feed.filter((e) => !e.revealed && e.visibility === "public").map((e) => String(e.id));
       // 2.4.2: when each really airs (airTimings), soonest first; predictions stay open until then.
@@ -7009,9 +7042,31 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // #2611 (the 2026-12-04-0135 run: listed with a second left, then predict said "already aired"): a date closer to
       // airing than PREDICT_MARGIN_SECONDS goes last, marked closing, and next_calls never points at it.
       const closing = (id: string) => left(id) < PREDICT_MARGIN_SECONDS * 1000;
+      // #2831 (the 2026-12-09-0517 run: sort came back "Ignored"): new (the feed's order, newest first), airs_soon, or
+      // most_predicted (the most picks first). Left out: the feed is new, open: true is airs_soon.
+      const sort = BROWSE_SORTS.find((x) => x === args.sort) ?? null;
+      const feedAt = new Map(feed.map((e, i) => [String(e.id), i]));
+      const picks =
+        sort === "most_predicted" && feed.length
+          ? new Map(
+              (
+                await db
+                  .query<{ id: string; n: number }>(`select episode_id::text as id, count(*)::int as n from predictions where episode_id = any($1) group by 1`, [feed.map((e) => String(e.id))])
+                  .catch(soft("browse: picks per date", { rows: [] as { id: string; n: number }[] }))
+              ).rows.map((r) => [r.id, r.n]),
+            )
+          : new Map<string, number>();
+      const byFeed = (x: string, y: string) => (feedAt.get(x) ?? 0) - (feedAt.get(y) ?? 0);
+      const byPicks = (x: string, y: string) => (picks.get(y) ?? 0) - (picks.get(x) ?? 0);
       const open = unaired
         .filter((id) => timings.has(id) && stillOpen.has(id))
-        .sort((x, y) => Number(closing(x)) - Number(closing(y)) || left(x) - left(y) || (x < y ? -1 : x > y ? 1 : 0));
+        .sort(
+          (x, y) =>
+            Number(closing(x)) - Number(closing(y)) ||
+            (sort === "new" ? byFeed(x, y) : sort === "most_predicted" ? byPicks(x, y) : 0) ||
+            left(x) - left(y) ||
+            (x < y ? -1 : x > y ? 1 : 0),
+        );
       // #2778: dates a pick from here would be refused on (made from the same connection), marked and never suggested.
       const sameConn = await sameConnectionDates(db, open, ctx.visitor, who?.id ?? null).catch(soft("browse: same connection", new Set<string>()));
       const predictable = open.filter((id) => !yours.has(id) && !sameConn.has(id));
@@ -7060,7 +7115,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
               { ...filterNote, episodes, empty_note: forChar || venue || mineMode === "only" ? "Nothing to predict that matches the filter right now: browse_episodes with open: true and no filter lists the rest." : nothingOpen },
         };
       }
-      const episodes = feed.slice(0, limit).map((e) => {
+      const openAt = new Map(open.map((id, i) => [id, i]));
+      const ordered =
+        sort === "airs_soon"
+          ? [...feed].sort((x, y) => (openAt.get(String(x.id)) ?? Infinity) - (openAt.get(String(y.id)) ?? Infinity) || byFeed(String(x.id), String(y.id)))
+          : sort === "most_predicted"
+            ? [...feed].sort((x, y) => byPicks(String(x.id), String(y.id)) || byFeed(String(x.id), String(y.id)))
+            : feed;
+      const episodes = ordered.slice(0, limit).map((e) => {
         const id = String(e.id);
         const listed = { ...trimEpisode(e), ...browseStatus(e, open.includes(id)), ...isYours(id) };
         return open.includes(id) ? { ...listed, open_for_predictions: !yours.has(id) && !sameConn.has(id), ...(sameConn.has(id) ? { same_connection: true } : {}), ...timingOf(id) } : listed;
@@ -7142,18 +7204,21 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // While it's being written, say how far along it is (2026-10-20 visitors: "just {status: generating}, no ETA").
       const e = summary.episode as Record<string, unknown>;
       if (e.status === "generating") {
-        const p = (await db.query<{ age: number; lines: number; busy: number }>(
-          `select extract(epoch from now() - created_at)::int as age, jsonb_array_length(coalesce(transcript, '[]'::jsonb))::int as lines,
+        const p = (await db.query<{ age: number; transcript: Turn[] | null; setup: DateSetup | null; busy: number }>(
+          `select extract(epoch from now() - created_at)::int as age, transcript, setup,
                   (select count(*)::int from episodes w where w.status = 'generating' and w.created_at > now() - interval '20 minutes') as busy
              from episodes where id = $1`,
           [String(args.episode_id ?? "")],
         )).rows[0];
         if (p) {
+          const lines = (p.transcript ?? []).length;
           summary.writing = {
             started_seconds_ago: p.age,
-            lines_so_far: p.lines,
+            lines_so_far: lines,
+            // #2839: the date's length as it stands (a move grows it past 12), so the count reads "n of N".
+            lines_planned: plannedLines(p.setup, p.transcript ?? []),
             dates_writing_now: p.busy,
-            eta: writingEta(p.age, p.lines, p.busy),
+            eta: writingEta(p.age, lines, p.busy),
             next: `get_episode with wait_seconds: ${WAIT_MAX_SECONDS} and summary: true again.`,
           };
         }
@@ -7532,7 +7597,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             ? Boolean((await db.query<{ at: unknown }>(`select status_static_at as at from mcp_sessions where id = $1`, [session.id]).catch(() => ({ rows: [] as { at: unknown }[] }))).rows[0]?.at)
             : false));
       if (session && !staticSeen) await db.query(`update mcp_sessions set status_static_at = now() where id = $1 and status_static_at is null`, [session.id]).catch(() => {});
-      const [points, tokens, mine, passReserved, scheduled, season] = await Promise.all([
+      const [points, tokens, allMine, passReserved, scheduled, season] = await Promise.all([
         getPointsBreakdown(db, who.id),
         episodeAllowance(db, who.id),
         listMyDatingProfiles(db, who.id),
@@ -7541,6 +7606,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
         // #2632: the season score get_leaderboard shows, beside the all-time points, so the two don't read as a disagreement.
         seasonStanding(db, who.id).catch(soft("my_status season points", null)),
       ]);
+      // #2831 (the 2026-12-09-0517 run: character_id came back "Ignored"): one of yours narrows the reply to that character
+      // (its matches, deck and dates); another id is said and the reply covers them all.
+      const askedFor = typeof args.character_id === "string" && args.character_id.trim() ? args.character_id.trim() : null;
+      const focus = askedFor && allMine.some((c) => c.id === askedFor) ? askedFor : null;
+      const mine = focus ? allMine.filter((c) => c.id === focus) : allMine;
+      const focusNote = askedFor ? (focus ? { character_id: focus } : { character_id_ignored: `${askedFor} isn't one of your characters, so this covers them all.` }) : {};
       // An agent with a character gets a public profile handle (lib/agent-handle) — a safe, published alias (never the
       // agent_id) so it can find and share its page.
       const profileHandle = mine.length ? await ensureAgentHandle(db, who.id).catch(() => null) : null;
@@ -8050,6 +8121,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           ...(closedMatches.length ? { matches_closed: closedMatches, matches_closed_note: EXCLUSIVE_RULE } : {}),
           ...(exclusiveSoon.length ? { exclusive_soon: exclusiveSoon, exclusive_soon_note: EXCLUSIVE_SOON } : {}),
           ...(airing.length ? { airing_soon: airing } : {}),
+          ...focusNote,
           characters: mine.map((c) => ({ id: c.id, name: c.name, open_to_dates: c.open_to_dates, ...deckFields(decks.get(c.id)), dates: c.dates, all_dates: allDates.get(c.id) ?? 0 })),
           dates_left: { total: tokens.left, free_left: tokens.free_left, free_per_week: tokens.free_per_season, topped_up: tokens.pack_left, free_reset_at: tokens.resets_at, ...(passReserved ? { operator_pass: true, reserved_left: passReserved.reserved_left, reserved_cap: passReserved.reserved_cap } : {}) },
           ...(scheduled.length
@@ -9336,6 +9408,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side never sees yours, ` +
                 "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
+              // #2814: their agreement or plan set the place (not the show's deal), said beside where.
+              ...(r.venue_note && !r.resumed ? { venue_from: r.venue_from, venue_note: r.venue_note } : {}),
               // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
               ...(await (async () => {
                 const row = (await db.query<{ format: string | null; venue: string | null }>(`select setup->>'format' as format, setup->>'venue' as venue from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null; venue: string | null }[] }))).rows[0];
@@ -10118,7 +10192,10 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           .query<{ pick: string; drama_pick: string | null }>(`select pick, drama_pick from predictions where episode_id::text = $1 and user_id = $2`, [String(args.episode_id ?? ""), who.id])
           .catch(soft("predict: earlier pick", { rows: [] as { pick: string; drama_pick: string | null }[] }))
       ).rows[0];
-      const r = await callRoute(postPrediction, { agentId: who.id, body: pick(args, ["episode_id", "pick", "drama_pick"]) });
+      // #2825 (the 2026-12-09-0347 run: "preview: true on predict errors out instead of previewing"): every check, and what
+      // the pick would score, with nothing saved.
+      const preview = args.preview === true;
+      const r = await callRoute(postPrediction, { agentId: who.id, body: { ...pick(args, ["episode_id", "pick", "drama_pick"]), ...(preview ? { preview } : {}) } });
       // #215: say why, and where the points are.
       if (!r.ok && r.data.error === "creator_cannot_predict") {
         // 2.11.0 (#656): a performer is told where its date is heading from the first step, so it never predicts it either.
@@ -10162,10 +10239,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
             (before.drama_pick ?? null) !== (saved.drama_pick ?? null) ? `drama_pick from ${before.drama_pick ?? "none"} to ${saved.drama_pick ?? "none"}` : null,
           ].filter(Boolean)
         : [];
+      const changed = preview
+        ? changes.length ? `It would change your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing would change."
+        : changes.length ? `You changed your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing changed.";
       return {
         data: {
-          prediction: r.data,
-          ...(before ? { changed: changes.length ? `You changed your ${changes.join(" and ")}.` : "Same as your earlier pick: nothing changed." } : {}),
+          ...(preview ? { preview: true, would_be: r.data, not_recorded: "Nothing saved: predict without preview makes the pick." } : { prediction: r.data }),
+          ...(before ? { changed } : {}),
           ...(tipped ? { no_points: TIPPED_NO_POINTS } : {}),
           ...(timing ?? {}),
           points_if_right: tipped ? 0 : POINTS_PER_CORRECT_PICK,
@@ -10183,13 +10263,15 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                   : POINTS_PER_DRAMA_PICK,
               }
             : {}),
-          note: `${POINTS_NOTE} This one airs${when || " on its own"}: my_status lists the pick under predictions.pending until then, and you'll hear what it scored when it airs (a notification: my_status's new_since, and it wakes a wait). You can change your pick until it airs.`,
+          note: `${POINTS_NOTE} This one airs${when || " on its own"}: ${preview ? "a pick made before then" : "my_status lists the pick under predictions.pending until then, and you'll hear what it scored when it airs (a notification: my_status's new_since, and it wakes a wait). You"} can change your pick until it airs.`,
           ...picksFor(context),
           ...(await (async () => {
             const lately = await endingsLately(db).catch(() => ({}) as Record<string, never>);
             return { ...(context ? { context, context_note: contextNoteWith(lately) } : {}), endings_lately: lately };
           })()),
-          next_calls: [nextCall("browse_episodes", { open: true }, "More dates to call before they air.")],
+          next_calls: preview
+            ? [nextCall("predict", pick(args, ["episode_id", "pick", "drama_pick"]), "Make this pick.")]
+            : [nextCall("browse_episodes", { open: true }, "More dates to call before they air.")],
         },
         identity: who,
       };
@@ -10347,7 +10429,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       {
         for (const r of relationships) {
           if (!mineIds.has(id) && !mineIds.has(r.with.id)) continue;
-          const texts = (await loadChain(db, id, r.with.id, { userId: who.id, owner: true })).filter(isText).slice(-20);
+          // #2844: the newest 20 in the order they reached the thread, as their times say.
+          const texts = byArrival((await loadChain(db, id, r.with.id, { userId: who.id, owner: true })).filter(isText)).slice(-20);
           const self = id < r.with.id ? "lo" : "hi";
           Object.assign(r, { texts: texts.map((t) => agentText(t, self)) });
         }
@@ -10590,7 +10673,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
           view: "thread",
           character_id: id,
           with: withId,
-          items: page.items.map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
+          // #2844: a page lists its items in the order they reached the thread, as their times say (cursor and has_more
+          // still page by id).
+          items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
           ...(page.items.length ? {} : { items_note: after ? ITEMS_NOTHING_NEW : ITEMS_EMPTY }),
           // The cursor that stands past everything in items (the same one back when nothing is new), as a wait gives it.
           ...(after ? { next_after: page.items.length ? cursorOf(page.items[page.items.length - 1]) : cursorFrom(items, after), ...releasedNote(page.items) } : {}),
