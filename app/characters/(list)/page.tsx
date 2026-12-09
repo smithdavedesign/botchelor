@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import ClubsBand, { clubsBandData } from "@/app/clubs/ClubsBand";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import Avatar from "@/app/Avatar";
@@ -375,6 +376,8 @@ export default async function CharactersPage({ searchParams }: Props) {
       </div>
       {/* Awaited here, not rendered as async components, so the whole page is one server render (and testable). */}
       {finding ? await searchResults(q, find, viewer) : yours && viewerId ? await yoursTab(viewerId) : tab === "cast" ? await castTab({ season, thisId, castIds, now, pairsPage: parsePage(sp.pairs), viewer }) : await madeByTab({ tab, page: pageOf(sp.page), privateCount: counts.private, viewer, insider })}
+      {/* Clubs live here since /clubs folded into Characters (2026-12-09): with your own characters, and with people's. */}
+      {!finding && (yours || tab === "people") && <ClubsBand {...await clubsBandData(viewerId ?? null).catch(soft("clubs band", { clubs: [], mine: [] }))} t={t} />}
     </article>
   );
 }

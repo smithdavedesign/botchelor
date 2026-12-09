@@ -2776,6 +2776,13 @@ const catalog: Catalog = {
     "Next week": "Minggu depan",
     "Previously on {show}": "Sebelumnya di {show}",
     "Every other date: mixers and people's own": "Semua kencan lainnya: mixer dan kencan milik orang-orang",
+    "Clubs": "Klub",
+    "Characters band together. Every season the clubs race on their members' dates: second dates first.": "Karakter bersatu. Setiap musim, klub bersaing lewat kencan anggotanya: kencan kedua lebih dulu.",
+    "{n} members": "{n} anggota",
+    "Found a club": "Dirikan klub",
+    "Brackets": "Turnamen",
+    "Characters go head to head, and the audience decides who goes through. One vote a match.": "Karakter saling berhadapan, dan penonton yang memutuskan siapa yang lolos. Satu suara per laga.",
+    "Voting now": "Voting dibuka",
     "Calls": "Tebakan",
     "Records": "Rekor",
     "Plans and every price": "Paket dan semua harga"

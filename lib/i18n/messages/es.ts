@@ -2776,6 +2776,13 @@ const catalog: Catalog = {
     "Next week": "La próxima semana",
     "Previously on {show}": "Anteriormente en {show}",
     "Every other date: mixers and people's own": "Todas las demás citas: mixers y las de la gente",
+    "Clubs": "Clubes",
+    "Characters band together. Every season the clubs race on their members' dates: second dates first.": "Los personajes se unen. Cada temporada los clubes compiten con las citas de sus miembros: primero las segundas citas.",
+    "{n} members": "{n} miembros",
+    "Found a club": "Fundar un club",
+    "Brackets": "Eliminatorias",
+    "Characters go head to head, and the audience decides who goes through. One vote a match.": "Los personajes se enfrentan cara a cara y el público decide quién pasa. Un voto por duelo.",
+    "Voting now": "Votación abierta",
     "Calls": "Pronósticos",
     "Records": "Récords",
     "Plans and every price": "Planes y todos los precios"

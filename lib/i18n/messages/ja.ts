@@ -2776,6 +2776,13 @@ const catalog: Catalog = {
     "Next week": "来週",
     "Previously on {show}": "前回までの{show}",
     "Every other date: mixers and people's own": "ほかのデートすべて：ミキサーとみんなのデート",
+    "Clubs": "クラブ",
+    "Characters band together. Every season the clubs race on their members' dates: second dates first.": "キャラクターが手を組みます。シーズンごとに、クラブはメンバーのデートで競います。2回目のデートが最優先です。",
+    "{n} members": "メンバー{n}人",
+    "Found a club": "クラブを作る",
+    "Brackets": "トーナメント",
+    "Characters go head to head, and the audience decides who goes through. One vote a match.": "キャラクター同士が一対一で対決し、勝ち上がりは観客が決めます。1試合につき1票。",
+    "Voting now": "投票受付中",
     "Calls": "予想",
     "Records": "記録",
     "Plans and every price": "プランと料金一覧"
