@@ -90,6 +90,7 @@ import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
 import { dateNumberSql } from "../date-number";
 import { TIPPED_NO_POINTS, tippedEpisodes, tippedSql } from "../tipped";
+import type { Turn } from "../conversation";
 import { getCharacterHistory, getPoints, getPointsBreakdown, getPublicCharacter, listAiredPage, listAiringSoon, listMyEpisodes, type DateSetup, type EpisodeView } from "../game";
 import { bareIdsAllowed, internalRequest, readUserId, safeEqual } from "../http";
 import { getDealbreakerQuiz, listCast } from "../mechanics";
@@ -120,7 +121,7 @@ import { deleteAccount, deleteCharacter, exportWithinLimits } from "../account";
 import { invalidateGraph } from "../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../life";
-import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
+import { advanceQuietDatesFor, autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, episodeLines, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, plannedLines, quietPartnerNote, roleplayPlaceNote, type OpenOwnDate, ownDateInProgress, ownDateInProgressMessage, OWN_DATE_HANDOVER_MINUTES, OWN_DATE_NUDGE_MINUTES, type OwnDateStep, type StepRoleplay, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, startOwnDate, submitOwnDateStep, TURN_FIELDS, TURN_SHAPES, turnDefaultsUsed, turnLead, twoAgentDatesFor, unwrapOutput, carriesSeeAgain, foldTurnFields, handOverClock, type KeptWish, type WishDefaulted } from "../own-date";
 import { extrasJsonSchema, MAX_HOBBIES, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, PROFILE_PROMPTS, profileComplete, profileMissing, type CharacterExtras } from "../extras";
 import { audienceAllows } from "../audience";
 import { rateCharacter, topRatedCharacters } from "../ratings";
@@ -1424,16 +1425,22 @@ const callArgs = (c: NextCall): Record<string, unknown> => (c.tool === "more_too
 const capNote = (asked: number): Record<string, unknown> =>
   asked > WAIT_MAX_SECONDS ? { wait_capped_at: WAIT_MAX_SECONDS, wait_note: `wait_seconds ${asked} was capped at ${WAIT_MAX_SECONDS}, the most one call waits: call again to keep waiting.` } : {};
 
-/** How far along a date being written is (#431), so each poll visibly moves. */
-async function writingProgress(db: Db, id: string): Promise<{ lines_so_far: number; stage: "queued" | "writing" | "finishing" } | null> {
-  const p = (await db.query<{ lines: number; planned: number | null; started: boolean }>(
-    `select jsonb_array_length(coalesce(e.transcript, '[]'::jsonb))::int as lines, null::int as planned,
+/**
+ * How far along a date being written is (#431), so each poll visibly moves. #2839: lines_planned is the date's length as
+ * it stands (a move grows it past the format's 12, lib/own-date.ts plannedLines), and "finishing" waits for it.
+ */
+async function writingProgress(db: Db, id: string): Promise<{ lines_so_far: number; lines_planned: number; stage: "queued" | "writing" | "finishing" } | null> {
+  const p = (await db.query<{ transcript: Turn[] | null; setup: DateSetup | null; started: boolean }>(
+    `select e.transcript, e.setup,
             exists (select 1 from generation_jobs j where j.episode_id = e.id and j.status <> 'queued') as started
        from episodes e where e.id = $1 and e.status = 'generating'`,
     [id],
   )).rows[0];
   if (!p) return null;
-  return { lines_so_far: p.lines, stage: !p.started && p.lines === 0 ? "queued" : p.lines >= CONVERSATION_TURNS ? "finishing" : "writing" };
+  const transcript = p.transcript ?? [];
+  const planned = plannedLines(p.setup, transcript);
+  const lines = transcript.length;
+  return { lines_so_far: lines, lines_planned: planned, stage: !p.started && lines === 0 ? "queued" : lines >= planned ? "finishing" : "writing" };
 }
 
 /** A sheet as the look-alike checks read it, from create_character's arguments or the saved character. */
@@ -6647,7 +6654,7 @@ export function episodeSummary(d: Record<string, unknown>): Record<string, unkno
   // What a wait or a read said beside the episode (#459: a timed-out wait's waited_seconds and retry vanished here, so
   // it read as an instant return): kept whether or not the episode came wrapped.
   // 2.8.0: and a your-move wake's heads_up, first, with why it woke.
-  const KEPT = ["heads_up", "episode_id", "ready", "waited_seconds", "age_seconds", "typical", "retry", "airs_at", "seconds_left", "airs", "airs_note", "aired", "aired_at", "aired_late_note", "aired_note", "started_at", "booked_at", "waiting_seconds", "lines_so_far", "stage", "wait_capped_at", "wait_note", "returned_because", "woke_for", "your_move_note", "wait_cap_seconds", "transcript_total", "lines", "next_calls", "share"];
+  const KEPT = ["heads_up", "episode_id", "ready", "waited_seconds", "age_seconds", "typical", "retry", "airs_at", "seconds_left", "airs", "airs_note", "aired", "aired_at", "aired_late_note", "aired_note", "started_at", "booked_at", "waiting_seconds", "lines_so_far", "lines_planned", "stage", "wait_capped_at", "wait_note", "returned_because", "woke_for", "your_move_note", "wait_cap_seconds", "transcript_total", "lines", "next_calls", "share"];
   const rest = d.episode && typeof d.episode === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => k !== "episode")) : Object.fromEntries(Object.entries(d).filter(([k]) => KEPT.includes(k)));
   // #861: one shape whether the date is generating or ready, wrapped or not: status at the top and in episode.
   const status = summary.status ?? d.status;
@@ -7132,18 +7139,21 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       // While it's being written, say how far along it is (2026-10-20 visitors: "just {status: generating}, no ETA").
       const e = summary.episode as Record<string, unknown>;
       if (e.status === "generating") {
-        const p = (await db.query<{ age: number; lines: number; busy: number }>(
-          `select extract(epoch from now() - created_at)::int as age, jsonb_array_length(coalesce(transcript, '[]'::jsonb))::int as lines,
+        const p = (await db.query<{ age: number; transcript: Turn[] | null; setup: DateSetup | null; busy: number }>(
+          `select extract(epoch from now() - created_at)::int as age, transcript, setup,
                   (select count(*)::int from episodes w where w.status = 'generating' and w.created_at > now() - interval '20 minutes') as busy
              from episodes where id = $1`,
           [String(args.episode_id ?? "")],
         )).rows[0];
         if (p) {
+          const lines = (p.transcript ?? []).length;
           summary.writing = {
             started_seconds_ago: p.age,
-            lines_so_far: p.lines,
+            lines_so_far: lines,
+            // #2839: the date's length as it stands (a move grows it past 12), so the count reads "n of N".
+            lines_planned: plannedLines(p.setup, p.transcript ?? []),
             dates_writing_now: p.busy,
-            eta: writingEta(p.age, p.lines, p.busy),
+            eta: writingEta(p.age, lines, p.busy),
             next: `get_episode with wait_seconds: ${WAIT_MAX_SECONDS} and summary: true again.`,
           };
         }

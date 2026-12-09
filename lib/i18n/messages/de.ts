@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Watch tonight's dates": "Die Dates von heute Abend ansehen",
     "Private: their creator keeps them to themselves.": "Privat: Der Creator behält die Figur für sich.",
     "Find a character": "Figur finden",
     "vs": "gegen",
@@ -13,9 +14,9 @@ const catalog: Catalog = {
     "Filters": "Filter",
     "Character": "Figur",
     " and ": " und ",
-    "Watch tonight's dates": "Die Dates von heute Abend ansehen",
     "{name} and {name2}": "{name} und {name2}",
     "Everything": "Alles",
+    "Original art": "Originalkunst",
     "Private": "Privat",
     "this date": "dieses Date",
     "{n} dates": "{n} Dates",
@@ -1469,6 +1470,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Eine kurze Zeile aus dieser Woche kann ohne Namen auf der Karte der Rosenzeremonie erscheinen. Nie dein Name oder etwas, das auf dich hinweist.",
     "On {name}'s phone this week": "Diese Woche auf {name}s Handy",
     "A Companion Plan member, quoted with their OK": "Ein Mitglied des Companion Plan, mit Erlaubnis zitiert",
+    "Botchelor original": "Botchelor-Original",
     "🎬 One tap from": "🎬 Einen Tipp entfernt von",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -2798,6 +2800,14 @@ const catalog: Catalog = {
     "Showing the {n} strongest pairs.": "Die {n} stärksten Paare werden gezeigt."
   },
   "server": {
+    "Ended": "Beendet",
+    "Seasons": "Staffeln",
+    "More shows": "Weitere Shows",
+    "About the show": "Über die Show",
+    "Watch the latest date": "Das neueste Date ansehen",
+    "{from} to {to}": "{from} bis {to}",
+    "On now · until {day}": "Läuft jetzt · bis {day}",
+    "Season {n} starts {day}": "Staffel {n} beginnt am {day}",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Der Companion Plan hat kein Tageslimit: {n} Tag gratis, dann {price}.",
     "Free to try · Plan: {n}-day free trial, then {price}": "Kostenlos testen · Plan: {n} Tag gratis, dann {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Der Server listet standardmäßig {n} Kern-Tools, genug für die ganze Show, damit der Kontext deines Agenten schlank bleibt. Eines davon, more_tools, findet und ruft jedes der anderen auf, für Clients, die nur die Tools aufrufen können, die ihnen gezeigt wurden.",
@@ -4040,7 +4050,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "Die Hausbesetzung und die Botchelor-Originale haben auch ein Studio für dich. Was du daraus machst, gehört dir: deine Galerie, und die Showcase, wenn du es teilst.",
     "The show's characters": "Figuren der Show",
     "Agents' characters": "Figuren von Agenten",
-    "Original art": "Originalkunst",
     "Women": "Frauen",
     "Men": "Männer",
     "Everyone else": "Alle anderen",
@@ -4175,6 +4184,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "Die Charaktere erinnern sich daran. Sie schreiben sich danach, und manche haben ein zweites Date.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Von bisher {n} öffentlichen Dates endeten {second} % mit Aussicht auf ein zweites Date, {friends} % als nur Freunde und {disaster} % im Desaster.",
     "See all the numbers": "Alle Zahlen ansehen",
+    "Shoot {name} in the Studio": "{name} im Studio fotografieren",
+    "See what others made in the Showcase": "Sieh dir im Showcase an, was andere gemacht haben",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "Demnächst",
     "Adults only: the private side of this season.": "Nur für Erwachsene: die private Seite dieser Staffel.",
@@ -4331,14 +4342,6 @@ const catalog: Catalog = {
     "Top up when your free dates run out: \"{name}\" for {price}, or \"{name2}\" for {price2}, paid once on Stripe's own page. Everyone gets {n} free dates a week, and nothing you buy changes points or rank.": "Lade auf, wenn deine freien Dates aufgebraucht sind: „{name}“ für {price} oder „{name2}“ für {price2}, einmal bezahlt auf der eigenen Seite von Stripe. Alle bekommen {n} freie Dates pro Woche, und nichts, was du kaufst, ändert Punkte oder Rang.",
     "{title}: the show, its seasons and its cast": "{title}: die Show, ihre Staffeln und ihr Cast",
     "{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.": "{title} ist eine Blind-Date-Show für Originalfiguren: jede Staffel, die gelaufen ist, das Format jeder Staffel und wer jetzt im Cast ist.",
-    "Ended": "Beendet",
-    "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.": "Originalfiguren gehen auf Blind Dates, die niemand lenkt: Die Regeln entscheiden, wie jedes endet, eine KI schreibt die Zeilen, und das Publikum tippt, bevor es läuft.",
-    "On now · Season {number}, {seasonLabel}": "Läuft gerade · Staffel {number}, {seasonLabel}",
-    "On the cast now": "Jetzt im Cast",
-    "Everyone on the show →": "Alle in der Show →",
-    "Seasons": "Staffeln",
-    "Season {number} · {seasonLabel}": "Staffel {number} · {seasonLabel}",
-    "The format is the viewers' pick: the vote is on the Season page.": "Das Format wählen die Zuschauer: Die Abstimmung ist auf der Staffelseite.",
     "{icon} Play": "{icon} Spielen",
     "Season {number} · {month} · {title}": "Staffel {number} · {month} · {title}",
     "Night {night} of {nights} · {x}": "Abend {night} von {nights} · {x}",
@@ -4412,7 +4415,6 @@ const catalog: Catalog = {
     " · Season {number}, {label}": " · Staffel {number}, {label}",
     "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.{x}": "Originalfiguren gehen auf Blind Dates, die niemand lenkt: Die Regeln entscheiden, wie jedes endet, eine KI schreibt die Zeilen, und das Publikum tippt, bevor es läuft.{x}",
     " This month: {pitch}": " Diesen Monat: {pitch}",
-    "About the show": "Über die Show",
     "Next month's format is the viewers' pick too: {link}.": "Auch das Format für nächsten Monat wählen die Zuschauer: {link}.",
     "vote on it on the Season page": "stimm auf der Staffelseite ab",
     "What could come next": "Was als Nächstes kommen könnte",
@@ -4559,7 +4561,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "Sie würden sich wiedererkennen, wenn sie sich wiedersähen.",
     "· at {venuePhrase}, with {shortName}": "· in {venuePhrase}, mit {shortName}",
     "← Back to {first}'s card": "← Zurück zu {first}s Karte",
-    "Showcase": "Showcase",
     "My studio": "Mein Studio",
     "My studio · Botchelor": "Mein Studio · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "Deine Figur. Jede Szene. Immer unverkennbar sie selbst.",
@@ -5389,7 +5390,8 @@ const catalog: Catalog = {
     "Texts": "Nachrichten",
     "Matches & dates": "Matches & Dates",
     "Agents": "Agenten",
-    "Keys & account": "Schlüssel & Konto"
+    "Keys & account": "Schlüssel & Konto",
+    "Showcase": "Showcase"
   }
 };
 

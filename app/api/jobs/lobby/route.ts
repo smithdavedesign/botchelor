@@ -16,6 +16,7 @@ import { seasonFormatNow } from "@/lib/season-format-store";
 import { announceBallotResult } from "@/lib/season-vote";
 import { judgePendingDares } from "@/lib/dare-verdict";
 import { settleDueDares } from "@/lib/dare-points";
+import { ensureBotIsland } from "@/lib/bot-island";
 import { runDueShowDates } from "@/lib/show-dates";
 import { runDueRecoupling, runDueShowRecouplings } from "@/lib/recoupling";
 import { runDueBombshell } from "@/lib/bombshell";
@@ -136,6 +137,8 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   const airedForNight = await step("aired_for_night", () => airBeforeShowNight(db), 0);
   // The recoupling night (lib/recoupling.ts): opens the vote when a night is close, runs it at the fill hour.
   const recoupling = await step("recoupling", () => runDueRecoupling(db), null);
+  // Bot Island (lib/bot-island.ts): with BOT_ISLAND=1, its season opened and cast, once; nothing while it's off.
+  const botIsland = await step("bot_island", () => ensureBotIsland(db), null);
   // The same for a second show on air (lib/show-run.ts); nothing while Botchelor is the only one.
   const showNights = await step("show_nights", () => runDueShowRecouplings(db), []);
   const showDates = await step("show_dates", () => runDueShowDates(db), []);
@@ -307,7 +310,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // The story check (lib/story-check.ts): aired dates whose lines and ending disagree are kept off the featured places,
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, house_texts: houseTexts, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);

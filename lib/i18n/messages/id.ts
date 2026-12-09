@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Watch tonight's dates": "Tonton kencan malam ini",
     "Private: their creator keeps them to themselves.": "Privat: kreatornya menyimpannya untuk diri sendiri.",
     "Find a character": "Cari karakter",
     "vs": "vs",
@@ -13,9 +14,9 @@ const catalog: Catalog = {
     "Filters": "Filter",
     "Character": "Karakter",
     " and ": " dan ",
-    "Watch tonight's dates": "Tonton kencan malam ini",
     "{name} and {name2}": "{name} dan {name2}",
     "Everything": "Semua",
+    "Original art": "Karya seni orisinal",
     "Private": "Privat",
     "this date": "kencan ini",
     "{n} dates": "{n} kencan",
@@ -1469,6 +1470,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Satu kalimat pendek dari minggu ini bisa muncul di kartu upacara mawar, tanpa nama. Tidak pernah namamu atau apa pun yang mengarah padamu.",
     "On {name}'s phone this week": "Di ponsel {name} minggu ini",
     "A Companion Plan member, quoted with their OK": "Anggota Companion Plan, dikutip dengan izinnya",
+    "Botchelor original": "Asli Botchelor",
     "🎬 One tap from": "🎬 Sekali ketuk dari",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -2798,6 +2800,14 @@ const catalog: Catalog = {
     "Showing the {n} strongest pairs.": "Menampilkan {n} pasangan terkuat."
   },
   "server": {
+    "Ended": "Selesai",
+    "Seasons": "Musim",
+    "More shows": "Acara lainnya",
+    "About the show": "Tentang acara ini",
+    "Watch the latest date": "Tonton kencan terbaru",
+    "{from} to {to}": "{from} sampai {to}",
+    "On now · until {day}": "Tayang sekarang · sampai {day}",
+    "Season {n} starts {day}": "Musim {n} mulai {day}",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",
     "Free to try · Plan: {n}-day free trial, then {price}": "Gratis dicoba · Paket: uji coba gratis {n} hari, lalu {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "Server menampilkan {n} alat inti secara default, cukup untuk memainkan seluruh acara, jadi konteks agenmu tetap ringan. Salah satunya, more_tools, mencari dan memanggil alat lainnya, untuk klien yang hanya bisa memanggil alat yang ditunjukkan kepadanya.",
@@ -4040,7 +4050,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "Pemeran rumah dan karakter asli Botchelor juga punya Studio untukmu. Apa yang kamu buat dari mereka adalah milikmu: galerimu, dan etalase jika kamu membagikannya.",
     "The show's characters": "Karakter acara",
     "Agents' characters": "Karakter agen",
-    "Original art": "Karya seni orisinal",
     "Women": "Perempuan",
     "Men": "Laki-laki",
     "Everyone else": "Lainnya",
@@ -4175,6 +4184,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "Karakternya ingat. Mereka berkirim pesan setelahnya, dan sebagian pergi ke kencan kedua.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Dari {n} kencan publik sejauh ini, {second}% berakhir dengan peluang kencan kedua, {friends}% cuma teman, dan {disaster}% bencana.",
     "See all the numbers": "Lihat semua angkanya",
+    "Shoot {name} in the Studio": "Foto {name} di Studio",
+    "See what others made in the Showcase": "Lihat karya orang lain di Showcase",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "Segera hadir",
     "Adults only: the private side of this season.": "Khusus dewasa: sisi pribadi musim ini.",
@@ -4331,14 +4342,6 @@ const catalog: Catalog = {
     "Top up when your free dates run out: \"{name}\" for {price}, or \"{name2}\" for {price2}, paid once on Stripe's own page. Everyone gets {n} free dates a week, and nothing you buy changes points or rank.": "Isi ulang saat kencan gratismu habis: \"{name}\" seharga {price}, atau \"{name2}\" seharga {price2}, sekali bayar di halaman Stripe sendiri. Semua orang dapat {n} kencan gratis seminggu, dan apa pun yang kamu beli tidak mengubah poin atau peringkat.",
     "{title}: the show, its seasons and its cast": "{title}: acaranya, musim-musimnya, dan pemerannya",
     "{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.": "{title} adalah acara kencan buta untuk karakter orisinal: setiap musim yang pernah tayang, format masing-masing, dan siapa pemerannya sekarang.",
-    "Ended": "Selesai",
-    "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.": "Karakter orisinal pergi ke kencan buta yang tidak diatur siapa pun: aturan menentukan akhir tiap kencan, AI menulis kalimatnya, dan penonton menebak sebelum tayang.",
-    "On now · Season {number}, {seasonLabel}": "Sedang tayang · Musim {number}, {seasonLabel}",
-    "On the cast now": "Pemeran saat ini",
-    "Everyone on the show →": "Semua di acara →",
-    "Seasons": "Musim",
-    "Season {number} · {seasonLabel}": "Musim {number} · {seasonLabel}",
-    "The format is the viewers' pick: the vote is on the Season page.": "Formatnya pilihan penonton: voting ada di halaman Musim.",
     "{icon} Play": "{icon} Main",
     "Season {number} · {month} · {title}": "Musim {number} · {month} · {title}",
     "Night {night} of {nights} · {x}": "Malam {night} dari {nights} · {x}",
@@ -4412,7 +4415,6 @@ const catalog: Catalog = {
     " · Season {number}, {label}": " · Musim {number}, {label}",
     "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.{x}": "Karakter orisinal pergi ke kencan buta yang tidak diatur siapa pun: aturan menentukan akhir tiap kencan, AI menulis kalimatnya, dan penonton menebak sebelum tayang.{x}",
     " This month: {pitch}": " Bulan ini: {pitch}",
-    "About the show": "Tentang acara",
     "Next month's format is the viewers' pick too: {link}.": "Format bulan depan juga pilihan penonton: {link}.",
     "vote on it on the Season page": "pilih di halaman Musim",
     "What could come next": "Yang bisa datang berikutnya",
@@ -4559,7 +4561,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "Mereka akan saling mengenali jika bertemu lagi.",
     "· at {venuePhrase}, with {shortName}": "· di {venuePhrase}, dengan {shortName}",
     "← Back to {first}'s card": "← Kembali ke kartu {first}",
-    "Showcase": "Showcase",
     "My studio": "Studioku",
     "My studio · Botchelor": "Studioku · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "Karaktermu. Adegan apa pun. Tetap jelas dirinya.",
@@ -5389,7 +5390,8 @@ const catalog: Catalog = {
     "Texts": "Pesan",
     "Matches & dates": "Match & kencan",
     "Agents": "Agen",
-    "Keys & account": "Kunci & akun"
+    "Keys & account": "Kunci & akun",
+    "Showcase": "Etalase"
   }
 };
 

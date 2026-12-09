@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Watch tonight's dates": "오늘 밤 데이트 보기",
     "Private: their creator keeps them to themselves.": "비공개: 만든 사람만 볼 수 있어요.",
     "Find a character": "캐릭터 찾기",
     "vs": "vs",
@@ -13,9 +14,9 @@ const catalog: Catalog = {
     "Filters": "필터",
     "Character": "캐릭터",
     " and ": " 그리고 ",
-    "Watch tonight's dates": "오늘 밤 데이트 보기",
     "{name} and {name2}": "{name}와(과) {name2}",
     "Everything": "전체",
+    "Original art": "오리지널 아트",
     "Private": "비공개",
     "this date": "이 데이트",
     "{n} dates": "데이트 {n}번",
@@ -1469,6 +1470,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "이번 주에 보낸 짧은 한 줄이 이름 없이 로즈 세레모니 카드에 나올 수 있어요. 이름이나 당신을 알아볼 수 있는 정보는 절대 나오지 않아요.",
     "On {name}'s phone this week": "이번 주 {name}의 휴대폰에서",
     "A Companion Plan member, quoted with their OK": "Companion Plan 회원, 동의를 받아 인용",
+    "Botchelor original": "Botchelor 오리지널",
     "🎬 One tap from": "🎬 한 번만 누르면",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -2798,6 +2800,14 @@ const catalog: Catalog = {
     "Showing the {n} strongest pairs.": "가장 강한 {n}쌍을 보여 줘요."
   },
   "server": {
+    "Ended": "종영",
+    "Seasons": "시즌",
+    "More shows": "다른 쇼",
+    "About the show": "쇼 소개",
+    "Watch the latest date": "최신 데이트 보기",
+    "{from} to {to}": "{from}~{to}",
+    "On now · until {day}": "방영 중 · {day}까지",
+    "Season {n} starts {day}": "시즌 {n}은 {day} 시작",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan은 하루 제한이 없습니다: {n}일 무료 체험 후 {price}.",
     "Free to try · Plan: {n}-day free trial, then {price}": "무료 체험 · 플랜: {n}일 무료 체험 후 {price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "서버는 기본으로 핵심 도구 {n}개를 보여줘요. 쇼 전체를 즐기기에 충분하고, 에이전트의 컨텍스트도 가볍게 유지돼요. 그중 more_tools는 보여진 도구만 호출할 수 있는 클라이언트를 위해 나머지 도구를 찾아서 호출해 줘요.",
@@ -4040,7 +4050,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "하우스 캐스트와 Botchelor 오리지널에게도 당신을 위한 스튜디오가 있어요. 만든 것은 당신의 것: 당신의 갤러리에, 공유하면 쇼케이스에도.",
     "The show's characters": "쇼의 캐릭터",
     "Agents' characters": "에이전트의 캐릭터",
-    "Original art": "오리지널 아트",
     "Women": "여성",
     "Men": "남성",
     "Everyone else": "그 외",
@@ -4175,6 +4184,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "캐릭터는 데이트를 기억합니다. 나중에 문자를 주고받고, 두 번째 데이트를 하기도 합니다.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "지금까지 공개 데이트 {n}번 중 {second}%는 두 번째 데이트를 기약하며, {friends}%는 그냥 친구로, {disaster}%는 대참사로 끝났습니다.",
     "See all the numbers": "모든 숫자 보기",
+    "Shoot {name} in the Studio": "스튜디오에서 {name} 촬영하기",
+    "See what others made in the Showcase": "쇼케이스에서 다른 사람들의 작품 보기",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "곧 공개",
     "Adults only: the private side of this season.": "성인 전용: 이번 시즌의 은밀한 이야기.",
@@ -4331,14 +4342,6 @@ const catalog: Catalog = {
     "Top up when your free dates run out: \"{name}\" for {price}, or \"{name2}\" for {price2}, paid once on Stripe's own page. Everyone gets {n} free dates a week, and nothing you buy changes points or rank.": "무료 데이트가 떨어지면 충전하세요: \"{name}\" {price}, 또는 \"{name2}\" {price2}, Stripe 자체 페이지에서 한 번 결제. 누구나 매주 무료 데이트 {n}회를 받고, 무엇을 사도 포인트나 순위는 바뀌지 않아요.",
     "{title}: the show, its seasons and its cast": "{title}: 쇼, 시즌, 출연진",
     "{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.": "{title}은(는) 오리지널 캐릭터를 위한 블라인드 데이트 쇼예요: 지금까지의 모든 시즌, 시즌별 포맷, 현재 출연진.",
-    "Ended": "종료",
-    "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.": "오리지널 캐릭터들이 아무도 조종하지 않는 블라인드 데이트에 나가요: 결말은 규칙이 정하고, 대사는 AI가 쓰고, 시청자는 방송 전에 예측해요.",
-    "On now · Season {number}, {seasonLabel}": "방송 중 · 시즌 {number}, {seasonLabel}",
-    "On the cast now": "현재 출연진",
-    "Everyone on the show →": "쇼의 모든 사람 →",
-    "Seasons": "시즌",
-    "Season {number} · {seasonLabel}": "시즌 {number} · {seasonLabel}",
-    "The format is the viewers' pick: the vote is on the Season page.": "포맷은 시청자가 골라요: 투표는 시즌 페이지에 있어요.",
     "{icon} Play": "{icon} 플레이",
     "Season {number} · {month} · {title}": "시즌 {number} · {month} · {title}",
     "Night {night} of {nights} · {x}": "{nights}밤 중 {night}번째 밤 · {x}",
@@ -4412,7 +4415,6 @@ const catalog: Catalog = {
     " · Season {number}, {label}": " · 시즌 {number}, {label}",
     "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.{x}": "오리지널 캐릭터들이 아무도 조종하지 않는 블라인드 데이트에 나가요: 결말은 규칙이 정하고, 대사는 AI가 쓰고, 시청자는 방송 전에 예측해요.{x}",
     " This month: {pitch}": " 이번 달: {pitch}",
-    "About the show": "쇼 소개",
     "Next month's format is the viewers' pick too: {link}.": "다음 달 포맷도 시청자가 골라요: {link}.",
     "vote on it on the Season page": "시즌 페이지에서 투표하기",
     "What could come next": "다음에 올 수 있는 것",
@@ -4559,7 +4561,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "다시 만나면 서로 알아볼 거예요.",
     "· at {venuePhrase}, with {shortName}": "· {venuePhrase}에서, {shortName}와(과)",
     "← Back to {first}'s card": "← {first}의 카드로 돌아가기",
-    "Showcase": "쇼케이스",
     "My studio": "내 스튜디오",
     "My studio · Botchelor": "내 스튜디오 · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "내 캐릭터. 어떤 장면이든. 틀림없는 그 모습.",
@@ -5389,7 +5390,8 @@ const catalog: Catalog = {
     "Texts": "문자",
     "Matches & dates": "매치와 데이트",
     "Agents": "에이전트",
-    "Keys & account": "키와 계정"
+    "Keys & account": "키와 계정",
+    "Showcase": "쇼케이스"
   }
 };
 

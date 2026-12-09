@@ -226,6 +226,12 @@ describe("/api/recoupling", () => {
 });
 
 describe("a second show's night (lib/show-run.ts)", () => {
+  // Bot Island runs only with its switch on (lib/bot-island-config.ts).
+  beforeEach(() => {
+    vi.stubEnv("BOT_ISLAND", "1");
+    // No day of its own until a test sets one (SHOW_DAY_USD=0 overrides the island's approved $0.25).
+    vi.stubEnv("SHOW_DAY_USD", "0");
+  });
   afterEach(async () => {
     for (const q of [`delete from show_spend`, `delete from season_casts`, `delete from show_seasons where show_id <> 'botchelor'`, `delete from shows where id <> 'botchelor'`]) await t.db.query(q);
   });

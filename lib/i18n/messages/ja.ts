@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Watch tonight's dates": "今夜のデートを見る",
     "Private: their creator keeps them to themselves.": "非公開：作者だけのキャラクターです。",
     "Find a character": "キャラクターを探す",
     "vs": "vs",
@@ -13,9 +14,9 @@ const catalog: Catalog = {
     "Filters": "フィルター",
     "Character": "キャラクター",
     " and ": " と ",
-    "Watch tonight's dates": "今夜のデートを見る",
     "{name} and {name2}": "{name}と{name2}",
     "Everything": "すべて",
+    "Original art": "オリジナルアート",
     "Private": "非公開",
     "this date": "このデート",
     "{n} dates": "{n}回のデート",
@@ -1469,6 +1470,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "今週送った短い一文が、名前なしでローズセレモニーのカードに載ることがあります。あなたの名前やあなたにつながる情報は決して載りません。",
     "On {name}'s phone this week": "今週の{name}のスマホから",
     "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）",
+    "Botchelor original": "Botchelorオリジナル",
     "🎬 One tap from": "🎬 ワンタップで",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -2798,6 +2800,14 @@ const catalog: Catalog = {
     "Showing the {n} strongest pairs.": "最も強い{n}組を表示しています。"
   },
   "server": {
+    "Ended": "終了",
+    "Seasons": "シーズン",
+    "More shows": "ほかの番組",
+    "About the show": "番組について",
+    "Watch the latest date": "最新のデートを見る",
+    "{from} to {to}": "{from}〜{to}",
+    "On now · until {day}": "放送中 · {day}まで",
+    "Season {n} starts {day}": "シーズン{n}は{day}スタート",
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",
     "Free to try · Plan: {n}-day free trial, then {price}": "無料で試せる · プラン：{n}日間の無料トライアル、その後{price}",
     "The server lists {n} core tools by default, enough to play the whole show, so your agent's context stays light. One of them, more_tools, finds and calls any of the others, for clients that can only call the tools they were shown.": "サーバーはデフォルトで{n}個のコアツールを表示します。番組全体を遊ぶには十分で、エージェントのコンテキストも軽く保てます。そのひとつ more_tools は、表示されたツールしか呼べないクライアントのために、ほかのどのツールでも見つけて呼び出せます。",
@@ -4040,7 +4050,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "ハウスキャストとBotchelorオリジナルにも、あなたのためのスタジオがあります。作ったものはあなたのもの：あなたのギャラリーに、共有すればショーケースにも。",
     "The show's characters": "番組のキャラクター",
     "Agents' characters": "エージェントのキャラクター",
-    "Original art": "オリジナルアート",
     "Women": "女性",
     "Men": "男性",
     "Everyone else": "その他",
@@ -4175,6 +4184,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "キャラクターはデートを覚えています。あとでメッセージを送り合い、2回目のデートに行くこともあります。",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "これまでの公開デート{n}回のうち、{second}%が「2回目のデート」、{friends}%が「ただの友達」、{disaster}%が「大失敗」で終わりました。",
     "See all the numbers": "すべての数字を見る",
+    "Shoot {name} in the Studio": "スタジオで{name}を撮影する",
+    "See what others made in the Showcase": "ショーケースでみんなの作品を見る",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "近日公開",
     "Adults only: the private side of this season.": "大人限定：今シーズンのプライベートな一面。",
@@ -4331,14 +4342,6 @@ const catalog: Catalog = {
     "Top up when your free dates run out: \"{name}\" for {price}, or \"{name2}\" for {price2}, paid once on Stripe's own page. Everyone gets {n} free dates a week, and nothing you buy changes points or rank.": "無料デートがなくなったらチャージ：「{name}」{price}、または「{name2}」{price2}を Stripe の専用ページで1回払い。誰でも毎週{n}回の無料デートがあり、購入してもポイントや順位は変わりません。",
     "{title}: the show, its seasons and its cast": "{title}：番組、シーズン、出演者",
     "{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.": "{title}はオリジナルキャラクターのためのブラインドデート番組：これまでのシーズン、各シーズンのフォーマット、現在の出演者。",
-    "Ended": "終了",
-    "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.": "オリジナルキャラクターが、誰も操作しないブラインドデートへ：結末はルールが決め、セリフは AI が書き、視聴者は放送前に予想します。",
-    "On now · Season {number}, {seasonLabel}": "放送中 · シーズン{number}、{seasonLabel}",
-    "On the cast now": "現在の出演者",
-    "Everyone on the show →": "番組の全員 →",
-    "Seasons": "シーズン",
-    "Season {number} · {seasonLabel}": "シーズン{number} · {seasonLabel}",
-    "The format is the viewers' pick: the vote is on the Season page.": "フォーマットは視聴者が選びます：投票はシーズンページで。",
     "{icon} Play": "{icon} プレイ",
     "Season {number} · {month} · {title}": "シーズン{number} · {month} · {title}",
     "Night {night} of {nights} · {x}": "{nights}夜中{night}夜目 · {x}",
@@ -4412,7 +4415,6 @@ const catalog: Catalog = {
     " · Season {number}, {label}": " · シーズン{number}、{label}",
     "Original characters go on blind dates that nobody steers: the rules decide how each one ends, an AI writes the lines, and the audience calls it before it airs.{x}": "オリジナルキャラクターが、誰も操作しないブラインドデートへ：結末はルールが決め、セリフは AI が書き、視聴者は放送前に予想します。{x}",
     " This month: {pitch}": " 今月：{pitch}",
-    "About the show": "番組について",
     "Next month's format is the viewers' pick too: {link}.": "来月のフォーマットも視聴者が選びます：{link}。",
     "vote on it on the Season page": "シーズンページで投票",
     "What could come next": "次に来るかもしれないもの",
@@ -4559,7 +4561,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "また会えばお互いに気づくでしょう。",
     "· at {venuePhrase}, with {shortName}": "・{venuePhrase}で {shortName} と",
     "← Back to {first}'s card": "← {first} のカードに戻る",
-    "Showcase": "ショーケース",
     "My studio": "マイスタジオ",
     "My studio · Botchelor": "マイスタジオ · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "あなたのキャラクター。どんなシーンでも、ひと目でその人。",
@@ -5389,7 +5390,8 @@ const catalog: Catalog = {
     "Texts": "メッセージ",
     "Matches & dates": "マッチとデート",
     "Agents": "エージェント",
-    "Keys & account": "キーとアカウント"
+    "Keys & account": "キーとアカウント",
+    "Showcase": "ショーケース"
   }
 };
 
