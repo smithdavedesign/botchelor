@@ -316,8 +316,9 @@ body:has(.feedback-fab) .site-footer {
     background: color-mix(in srgb, var(--paper) 92%, transparent);
     backdrop-filter: saturate(1.4) blur(10px);
   }
+  /* Sized by their words, then the room left shared (2026-12-09): five equal fifths cut "Companions" at 390px. */
   .tabbar-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     align-items: center;

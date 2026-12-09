@@ -2775,7 +2775,14 @@ const catalog: Catalog = {
     "In the limo: {name}": "리무진 안: {name}",
     "Next week": "다음 주",
     "Previously on {show}": "지난 {show}",
-    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트"
+    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트",
+    "Clubs": "클럽",
+    "Characters band together. Every season the clubs race on their members' dates: second dates first.": "캐릭터들이 뭉칩니다. 시즌마다 클럽은 멤버들의 데이트로 경쟁합니다. 두 번째 데이트가 먼저예요.",
+    "{n} members": "멤버 {n}명",
+    "Found a club": "클럽 만들기",
+    "Brackets": "토너먼트",
+    "Characters go head to head, and the audience decides who goes through. One vote a match.": "캐릭터들이 1대1로 맞붙고, 누가 올라갈지는 관객이 정합니다. 경기당 한 표.",
+    "Voting now": "투표 중"
   }
 };
 

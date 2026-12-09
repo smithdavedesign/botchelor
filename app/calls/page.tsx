@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Brackets, { openBrackets } from "./Brackets";
+import { soft } from "@/lib/soft";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
 import VenuePhoto from "@/app/VenuePhoto";
@@ -256,6 +258,8 @@ export default async function CallsPage({ searchParams }: Props) {
       </section>
 
       {callers && <CallersBoardPanel board={callers} nameless={viewerId !== null && profileName === null} insider={insider} />}
+
+      <Brackets open={await openBrackets().catch(soft("brackets", []))} />
 
       <section className="calls-leagues" id="leagues" aria-labelledby="leagues-head">
         <h2 id="leagues-head">Leagues</h2>

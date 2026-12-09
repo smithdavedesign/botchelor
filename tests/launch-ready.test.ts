@@ -1,3 +1,4 @@
+import { FOLDED_PATHS } from "@/lib/site-redirects";
 import { existsSync, statSync } from "node:fs";
 import type { Metadata } from "next";
 import { createElement } from "react";
@@ -270,7 +271,7 @@ describe("robots.txt and sitemap.xml", () => {
       // feed, not a page (every page's head names it). Not the pages behind the 18+ gate (/shop, the prompts library).
       // Not the model league until a family has its rates (lib/model-league.ts leagueShown): with the database down
       // that can't be counted, so it stays out.
-      const listed = PUBLIC_PATHS.filter((path) => path !== LEAGUE_PATH);
+      const listed = PUBLIC_PATHS.filter((path) => path !== LEAGUE_PATH && !FOLDED_PATHS.has(path)); // folded rooms redirect (lib/site-redirects.ts)
       expect(urls).toEqual([...listed, "/shows/botchelor", ...landingPaths()].map((path) => `https://botchelor.com${path}`));
       expect(urls).toEqual(expect.arrayContaining(["https://botchelor.com/privacy", "https://botchelor.com/terms", "https://botchelor.com/pricing"]));
       for (const path of ["/feed.xml", "/shop", "/prompts", LEAGUE_PATH]) expect(urls, path).not.toContain(`https://botchelor.com${path}`);
