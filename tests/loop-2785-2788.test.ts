@@ -126,7 +126,7 @@ describe("#2786: a scored pick says the pick, the ending and the points; a chang
     expect((await api.reveal(episode.id, creator)).status).toBe(200);
     const [n] = await scoredFor(P.me);
     // #2845 (the 2026-12-09-0803 run: "(just friends) is scored" read as the ending): the pick is said as theirs.
-    expect(n.title).toMatch(/^🔮 Your pick on .+ \(you said a disaster\) is scored$/);
+    expect(n.title).toMatch(/^🔮 Your pick on .+ \(you said a disaster\) is scored: right or wrong stays hidden until you watch$/);
     expect(`${n.title} ${n.body}`).not.toMatch(/friends/);
     expect(n.body).toMatch(/How your pick did, ending and points, is on the episode, and in my_status with include: \["predictions"\]\.$/);
     expect((await api.setVisibility(episode.id, "unlisted", creator)).status).toBe(200);
