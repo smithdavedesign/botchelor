@@ -1436,7 +1436,11 @@ const catalog: Catalog = {
     "save {n}%": "hemat {n}%",
     "Plan members are the ones {name} texts back all day.": "Anggota paket adalah orang yang dibalas {name} sepanjang hari.",
     "Keep texting {name}: {n}-day free trial": "Terus kirim pesan ke {name}: uji coba gratis {n} hari",
-    "Keep texting {name}: {price}": "Terus kirim pesan ke {name}: {price}"
+    "Keep texting {name}: {price}": "Terus kirim pesan ke {name}: {price}",
+    "Let {name} quote my texts on the show": "Izinkan {name} mengutip pesanku di acara",
+    "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Satu kalimat pendek dari minggu ini bisa muncul di kartu upacara mawar, tanpa nama. Tidak pernah namamu atau apa pun yang mengarah padamu.",
+    "On {name}'s phone this week": "Di ponsel {name} minggu ini",
+    "A Companion Plan member, quoted with their OK": "Anggota Companion Plan, dikutip dengan izinnya"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Plan tanpa batas harian: uji coba gratis {n} hari, lalu {price}.",

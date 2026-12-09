@@ -1256,3 +1256,14 @@ button.voice-note-play {
 .companion-out-pitch {
   font-weight: 600;
 }
+
+/* A plan member's text to the lead, quoted on the ceremony card (lib/viewer-quotes.ts, 2026-12-09). */
+.botchelor-viewer-quote {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+.botchelor-viewer-quote p {
+  margin: var(--space-1) 0;
+  font-style: italic;
+}

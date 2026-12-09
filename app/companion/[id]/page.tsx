@@ -16,6 +16,7 @@ import { liveCallsOn } from "@/lib/companion-live";
 import { liveFaceOffer } from "@/lib/live-face";
 import { callVoiceOn } from "@/lib/companion-call-voice";
 import { faceKitOf } from "@/lib/face-kit";
+import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import type { CharacterExtras } from "@/lib/extras";
@@ -93,6 +94,8 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       messageDelete={companionMessageDelete()}
       lockedDoors={doors}
       ideas={companionIdeasOn()}
+      // A plan member texting the season's lead may let the lead quote them on the show, unsigned (lib/viewer-quotes.ts).
+      quoteOffer={!access.guest && allowance.unlimited && leadAndSuitors()?.lead === r.view.character.id}
     />
   );
 }

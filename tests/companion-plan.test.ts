@@ -10,6 +10,7 @@ import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, companionAllowanc
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { grantPlan, planLink, planPrice, planState, plansOn, PLANS, prunePlanCheckouts, sendPlanReminders, subscriptionOwner, yearSaving } from "@/lib/paid-plans";
+import { quotable, VIEWER_QUOTE_MAX, viewerQuote } from "@/lib/viewer-quotes";
 import { invoicePeriodEnd, invoiceSubscription, paidAtLeast, RENEWAL_GRACE_MS, subscriptionEnding, subscriptionPeriodEnd } from "@/lib/stripe";
 import { BASE_URL, FAKE_WEBHOOK_SECRET, signedInCookie, startTestDb, stripeSignature, TEST_SESSION_SECRET } from "./helpers";
 
@@ -530,5 +531,34 @@ describe("pruning", () => {
     );
     await prunePlanCheckouts(t.db);
     expect((await t.db.query<{ id: string }>(`select id from plan_checkouts`)).rows.map((r) => r.id)).toEqual(["new"]);
+  });
+});
+
+describe("subscribers' texts on the show (lib/viewer-quotes.ts, 2026-12-09)", () => {
+  it("quotes only a short, clean line with nothing that points back at them", () => {
+    expect(quotable("Keep Sable, she actually listens to you.")).toBe("Keep Sable, she actually listens to you.");
+    expect(quotable("hi")).toBeNull();
+    expect(quotable("Call me on 555 123 4567 tonight please")).toBeNull();
+    expect(quotable("follow me @somebody for more of this")).toBeNull();
+    expect(quotable("check out https://example.com it is great")).toBeNull();
+    expect(quotable("x".repeat(VIEWER_QUOTE_MAX + 1))).toBeNull();
+  });
+
+  it("reads a plan member's text to the lead only once they've switched it on", async () => {
+    vi.stubEnv("COMPANION_PLAN_LINK", LINK);
+    const me = await person();
+    const id = await openThread(me.cookie);
+    await grantPlan(t.db, me.id, "companion", "initial", { subscriptionId: "sub_q" });
+    expect((await say(me.cookie, id, { action: "send", text: "Keep Sable, she actually listens to you." })).status).toBe(200);
+    const since = new Date(Date.now() - 86_400_000);
+    // Off until they turn it on.
+    expect(await viewerQuote(t.db, CAST.id, since)).toBeNull();
+    const on = await say(me.cookie, id, { action: "quote", on: true });
+    expect(on.status).toBe(200);
+    expect(on.body.view.quote_ok).toBe(true);
+    expect((await viewerQuote(t.db, CAST.id, since))?.text).toBe("Keep Sable, she actually listens to you.");
+    // A lapsed plan isn't quoted.
+    await grantPlan(t.db, me.id, "companion", "expiry", { subscriptionId: "sub_q" });
+    expect(await viewerQuote(t.db, CAST.id, since)).toBeNull();
   });
 });

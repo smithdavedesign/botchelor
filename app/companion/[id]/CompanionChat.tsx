@@ -144,6 +144,7 @@ export default function CompanionChat({
   messageDelete = false,
   lockedDoors = null,
   ideas = false,
+  quoteOffer = false,
 }: {
   initial: CompanionThreadView;
   /** Who they are, beside the thread; null renders the thread alone (older callers, tests). */
@@ -171,6 +172,8 @@ export default function CompanionChat({
   lockedDoors?: Record<string, LockedDoor> | null;
   /** Ideas for what to say under the newest reply (lib/companion-ideas.ts companionIdeasOn): the row and its Settings switch. */
   ideas?: boolean;
+  /** Let this character (the season's lead) quote their texts on the show, unsigned (lib/viewer-quotes.ts): plan members only. */
+  quoteOffer?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -917,6 +920,26 @@ export default function CompanionChat({
             <p className="muted small">
               {t("Only when something happens to them: a date airs, or the house talks about them. Never just to check in.")}
             </p>
+            {quoteOffer && (
+              // Subscribers' texts on the show (lib/viewer-quotes.ts): off until they turn it on, never signed.
+              <>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={view.quote_ok === true}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setView((v) => ({ ...v, quote_ok: on }));
+                      void post({ action: "quote", on });
+                    }}
+                    disabled={busy}
+                    data-track="companion-quote-switch"
+                  />
+                  <span>{t("Let {name} quote my texts on the show", { name: first })}</span>
+                </label>
+                <p className="muted small">{t("One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.")}</p>
+              </>
+            )}
             {ideas && (
               // Ideas for what to say (lib/companion-ideas.ts): this device's choice, remembered for every thread. No note
               // under it: the menu has to fit the chat on a 360 px phone, and the row it switches explains itself.

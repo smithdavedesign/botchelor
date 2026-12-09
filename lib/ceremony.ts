@@ -554,6 +554,8 @@ export type CeremonyBoard = {
    * lead since the last ceremony, and the week's two-on-one once its pair is set (the winner and loser once both aired).
    */
   date_cards: { face: CeremonyFace; dated: boolean }[];
+  /** One of this week's texts to the lead from a plan member who let it be quoted, unsigned (lib/viewer-quotes.ts). */
+  viewer_quote?: { text: string; at: string } | null;
   two_on_one: { day: string; pair: [CeremonyFace, CeremonyFace]; kept: CeremonyFace | null; sent: CeremonyFace | null } | null;
   /** The newest ceremony held, in the show's words. */
   last: {
@@ -770,11 +772,15 @@ export async function ceremonyBoard(db: Db, viewerId: string | null, now: Date =
   }
   // The week's challenge prize, from the loaded cast (lib/season-cast.ts housePrizes): no read of its own.
   const today = dayId(now);
+  // A plan member's text to the lead this week, quoted unsigned with their say-so (lib/viewer-quotes.ts); not after the finale.
+  const viewer_quote = next
+    ? await import("./viewer-quotes").then((m) => m.viewerQuote(db, lead, new Date(now.getTime() - 7 * DAY_MS), now)).catch(soft("board: a viewer's text", null))
+    : null;
   const prize = housePrizes(now).find((p) => p.kind === "lead_date" && p.day >= today && suitors.includes(p.winner)) ?? null;
   const challenge: CeremonyBoard["challenge"] = prize
     ? { winner: face(prize.winner), title: prize.title, day: prize.day, scene_path: prize.scene ? `/house?scene=${encodeURIComponent(prize.scene)}#scene-${prize.scene}` : null }
     : null;
-  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null, textable: textable.includes(lead) }, suitors: suitorCards, next, vote, date_cards, two_on_one, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), tell_all: tellAllOn() && Boolean(last?.finale && (await db.query(`select 1 from tell_alls where season_id = $1`, [seasonId])).rows.length), players };
+  return { title: def.title, lead: { ...face(lead), rose: roses.get(lead) ?? null, textable: textable.includes(lead) }, suitors: suitorCards, next, vote, date_cards, two_on_one, viewer_quote, last, walk_ons: await walkOnsP, challenge, bombshell: await bombshellP, previously: await previouslyP, staged: ceremonyRevealOn(), season_path: seasonPath(seasonId), tell_all: tellAllOn() && Boolean(last?.finale && (await db.query(`select 1 from tell_alls where season_id = $1`, [seasonId])).rows.length), players };
 }
 
 /**

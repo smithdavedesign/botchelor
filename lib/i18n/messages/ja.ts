@@ -1436,7 +1436,11 @@ const catalog: Catalog = {
     "save {n}%": "{n}%お得",
     "Plan members are the ones {name} texts back all day.": "プランのメンバーには、{name}が一日中返信します。",
     "Keep texting {name}: {n}-day free trial": "{name}とのやりとりを続ける：{n}日間の無料体験",
-    "Keep texting {name}: {price}": "{name}とのやりとりを続ける：{price}"
+    "Keep texting {name}: {price}": "{name}とのやりとりを続ける：{price}",
+    "Let {name} quote my texts on the show": "{name}が番組で私のメッセージを引用してもよい",
+    "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "今週送った短い一文が、名前なしでローズセレモニーのカードに載ることがあります。あなたの名前やあなたにつながる情報は決して載りません。",
+    "On {name}'s phone this week": "今週の{name}のスマホから",
+    "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Companion Planは1日の上限なし：{n}日間の無料トライアル、その後{price}。",

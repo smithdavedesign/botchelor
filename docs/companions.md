@@ -1650,3 +1650,11 @@ string match. Now the row carries the key.
   whether it's sold as an add-on (per-plan entitlements) or stays inside the subscription's scene steps.
 - **P6, live calls: built** (above). Once the key is set, check it live on a phone and a laptop: the first-audio time, a
   barge-in, and that a quiet minute pauses it.
+
+## Quoted on the show (2026-12-09)
+
+A Companion Plan member texting the season's lead can turn on "Let <lead> quote my texts on the show" in that chat's
+settings (`companion_threads.quote_ok`, off by default). The rose ceremony card on /watch then shows the newest line
+from this week that passes `lib/viewer-quotes.ts quotable` (12 to 160 characters, no links, handles or long numbers,
+the show's airing check, the crisis and under-18 checks), unsigned. A lapsed plan, a paused thread, a reported or
+replaced message is never read. The privacy notice says so (9 December).

@@ -1436,7 +1436,11 @@ const catalog: Catalog = {
     "save {n}%": "économisez {n} %",
     "Plan members are the ones {name} texts back all day.": "Les membres du plan sont ceux à qui {name} répond toute la journée.",
     "Keep texting {name}: {n}-day free trial": "Continuer avec {name} : essai gratuit de {n} jour(s)",
-    "Keep texting {name}: {price}": "Continuer avec {name} : {price}"
+    "Keep texting {name}: {price}": "Continuer avec {name} : {price}",
+    "Let {name} quote my texts on the show": "Laisser {name} citer mes messages dans l'émission",
+    "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Une courte phrase de cette semaine peut apparaître sur la carte de la cérémonie des roses, sans signature. Jamais votre nom ni rien qui mène à vous.",
+    "On {name}'s phone this week": "Sur le téléphone de {name} cette semaine",
+    "A Companion Plan member, quoted with their OK": "Un membre du Companion Plan, cité avec son accord"
   },
   "server": {
     "The Companion Plan has no daily limit: a {n}-day free trial, then {price}.": "Le Companion Plan n'a pas de limite quotidienne : un essai gratuit de {n} jour, puis {price}.",

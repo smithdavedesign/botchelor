@@ -1153,6 +1153,8 @@ alter table companion_threads add column if not exists adult_attested_at timesta
 -- 2026-11-28: when the person said they're under 18 in this thread. Any one of a person's threads with it closes every
 -- companion chat of theirs, old and new (lib/companion.ts declaredMinor).
 alter table companion_threads add column if not exists minor_declared_at timestamptz;
+-- 2026-12-09: the person let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). Off until turned on.
+alter table companion_threads add column if not exists quote_ok boolean not null default false;
 create index if not exists companion_threads_user_idx on companion_threads (user_id, last_at desc);
 create table if not exists companion_messages (
   id text primary key,

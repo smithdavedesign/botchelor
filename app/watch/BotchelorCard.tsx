@@ -142,6 +142,14 @@ export default function BotchelorCard({
           </Link>
         </p>
       ) : null}
+      {/* A text the lead got this week (lib/viewer-quotes.ts): a plan member's, quoted with their say-so, never signed. */}
+      {board.viewer_quote ? (
+        <blockquote className="botchelor-line botchelor-viewer-quote small" data-viewer-quote>
+          <span className="kicker">{t("On {name}'s phone this week", { name: shortName(board.lead.name) })}</span>
+          <p>“{board.viewer_quote.text}”</p>
+          <span className="muted">{t("A Companion Plan member, quoted with their OK")}</span>
+        </blockquote>
+      ) : null}
       {/* This week's date cards (lib/date-cards.ts): who has had their one-on-one with the lead since the last ceremony. */}
       {board.date_cards.length ? (
         <div className="botchelor-line small" data-date-cards>
