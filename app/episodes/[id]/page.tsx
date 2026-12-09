@@ -82,6 +82,9 @@ import EpisodeActions from "./EpisodeActions";
 import DatePhotos from "./DatePhotos";
 import DateGallery from "./DateGallery";
 import { shortName } from "@/lib/names";
+import { soft } from "@/lib/soft";
+import { companionAllowance } from "@/lib/companion-plan";
+import { COMPANION_TRIAL_DAYS } from "@/lib/companion-shared";
 import { DATE_PHOTO_STYLES, datePhotoState, episodeDatePhotos, type ShownDatePhoto } from "@/lib/studio/date-photos";
 import RecapToggle from "./RecapToggle";
 import ShowSpoilerFold from "./ShowSpoilerFold";
@@ -549,6 +552,14 @@ export default async function EpisodePage({
   // Without an account: a guest tries a few replies first (lib/companion-access.ts), else a sign-in link.
   const guest = companionGuestFromCookies(auth, cookieStore);
   const talk = talkable.map((c) => ({ ...c, signIn: !auth?.authenticated && !guest }));
+  // The end of the episode path (2026-12-08 site frame): your call, then text them about it, then the plan. Offered under
+  // the texts to a signed-in viewer who can buy it and hasn't (one read, only when there's someone to text).
+  const planOffer =
+    talk.length > 0 && auth?.authenticated
+      ? await companionAllowance(db, auth.userId)
+          .then((a) => !a.unlimited && !a.admin && a.on_sale)
+          .catch(soft("episode plan offer", false))
+      : false;
   const mixer = sibling ? null : mixerTable;
   // Step into the date (lib/step-in.ts): a person played one side live, the show's model the cast member's.
   const steppedIn = performer?.step_in === true;
@@ -1161,6 +1172,14 @@ export default async function EpisodePage({
               </>
             )}
           </p>
+          {/* Your call, then the next step: ask them how it went (the band in the rail, #episode-talk-head). */}
+          {talk.length > 0 && (
+            <p className="small">
+              <a href="#episode-talk-head" data-track="episode-call-to-text">
+                {talk.length === 1 ? t("Ask {name} how it went", { name: shortName(talk[0].name) }) : t("Ask them how it went")} →
+              </a>
+            </p>
+          )}
         </section>
         </ShowSpoilerFold>
       )}
@@ -1243,6 +1262,13 @@ export default async function EpisodePage({
                   );
                 })}
               </div>
+              {planOffer && (
+                <p className="small episode-talk-plan">
+                  <Link href="/companion/plan" data-track="episode-plan-offer">
+                    {t("Talk without a limit: {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}
+                  </Link>
+                </p>
+              )}
             </section>
           )}
           <WatchPartyLaunch episodeId={episode.id} isHost={episode.is_host} partyId={partyId} />

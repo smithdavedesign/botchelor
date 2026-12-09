@@ -191,14 +191,16 @@ describe("the phone's tab bar", () => {
   const labels = (html: string) => [...html.matchAll(/class="tabbar-label">([^<]+)</g)].map((m) => m[1]);
   const current = (html: string) => /aria-current="page"[^>]*>[\s\S]*?class="tabbar-label">([^<]+)</.exec(html)?.[1] ?? null;
 
-  it("has five tabs, always: Watch · Chat · Characters · Studio · You, the header's doors", () => {
-    expect(tabBarTabs(true).map((t) => t.href)).toEqual(["/watch", "/chat", "/characters", "/studio", "/account"]);
-    expect(tabBarTabs(false).map((t) => t.href)).toEqual(["/watch", "/chat", "/characters", "/studio", "/account"]);
-    expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true })))).toEqual(["Watch", "Chat", "Characters", "Studio", "You"]);
-    expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, {})))).toEqual(["Watch", "Chat", "Characters", "Studio", "You"]);
+  it("has five tabs, always: Watch · Companions · Characters · Create · You, the header's doors", () => {
+    expect(tabBarTabs(true).map((t) => t.href)).toEqual(["/watch", "/companion", "/characters", "/studio", "/account"]);
+    expect(tabBarTabs(false).map((t) => t.href)).toEqual(["/watch", "/companion", "/characters", "/studio", "/account"]);
+    // Nobody to dress up yet: the Create tab makes one.
+    expect(tabBarTabs(true, true, false).map((t) => t.href)).toEqual(["/watch", "/companion", "/characters", "/create", "/account"]);
+    expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true })))).toEqual(["Watch", "Companions", "Characters", "Create", "You"]);
+    expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, {})))).toEqual(["Watch", "Companions", "Characters", "Create", "You"]);
   });
 
-  it("marks the tab you're on by the header's rule: Chat on every list of threads", () => {
+  it("marks the tab you're on by the header's rule: Companions on every list of threads", () => {
     const here = () => current(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true })));
     nav.path = "/watch";
     expect(here()).toBe("Watch");
@@ -208,7 +210,7 @@ describe("the phone's tab bar", () => {
     expect(here()).toBe("You");
     for (const path of ["/chat", "/matches", "/companion", "/companion/plan"]) {
       nav.path = path;
-      expect(here(), path).toBe("Chat");
+      expect(here(), path).toBe("Companions");
     }
     // The show's own tabs and a season's page are the Watch door (app/ShowTabs.tsx).
     for (const path of ["/house", "/reunion", "/shows", "/shows/botchelor", "/seasons/october-2026"]) {
@@ -219,10 +221,10 @@ describe("the phone's tab bar", () => {
     expect(here()).toBeNull();
   });
 
-  it("dots Chat while there are unread texts", () => {
+  it("dots Companions while there are unread texts", () => {
     nav.path = "/watch";
     const html = renderToStaticMarkup(createElement(PhoneTabBar, { unread: 3 }));
-    expect(html).toMatch(/href="\/chat"[^>]*>(?:(?!<\/a>)[\s\S])*<span class="tabbar-dot" aria-label="3 unread"><\/span>/);
+    expect(html).toMatch(/href="\/companion"[^>]*>(?:(?!<\/a>)[\s\S])*<span class="tabbar-dot" aria-label="3 unread"><\/span>/);
     expect(html.match(/tabbar-dot/g)).toHaveLength(1);
     expect(renderToStaticMarkup(createElement(PhoneTabBar, { unread: 0 }))).not.toContain("tabbar-dot");
   });

@@ -1457,6 +1457,31 @@ details.recap-toggle[open] .recap-toggle-hide {
   gap: var(--space-2) var(--space-1);
   margin-top: var(--space-2);
 }
+/* The character hub (app/characters/[id]/CharacterHub.tsx): a door to each product about them, as one row of pills
+   that scrolls sideways on a phone rather than wrapping into a second block. */
+.character-hub {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.character-hub a {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line, currentColor);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  color: inherit;
+}
+.character-hub a:hover,
+.character-hub a:focus-visible {
+  background: var(--surface-2, rgba(255, 255, 255, 0.08));
+}
 /* What a tap did (or why it couldn't) goes under the whole row, whichever control said it. */
 .contestant-actions > p {
   order: 1;
