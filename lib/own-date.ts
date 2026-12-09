@@ -69,7 +69,9 @@ import { soft } from "./soft";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { loadChain } from "./text-chain";
-import { pairKey } from "./relationships";
+import { loadRelationship, pairKey, type End } from "./relationships";
+import { nextDatePlace, plannedPlanOf, type PlannedPlan } from "./next-date-place";
+import { plannedPlaceNote } from "./second-date";
 import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, totalIfYes, type DateShape } from "./moves";
 import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venueName, venuePhrase, type PlaceId } from "./venues";
 import { applyPlay } from "./step-in-play";
@@ -496,6 +498,9 @@ export type OwnDateResult =
       speaker_ignored?: string;
       /** #1205: start_own_date set a roleplay, so its reply can say the roleplay sets the story, not the place. */
       roleplay?: string;
+      /** #2814: start_own_date booked where their agreement or plan put it (not a place named, not the show's deal), and said so. */
+      venue_from?: "you" | "their_texts" | "last_date" | "plans";
+      venue_note?: string;
       /** #1362: the turn an accepted line went to, and whose line it is now. */
       filled?: { turn_number: number; who: string; label_dropped?: string };
       /** #1362: a wrong_speaker refusal's pinned character, by name (null: not on this date). */
@@ -798,15 +803,42 @@ async function ownDateVenue(
   a: OwnCharacter,
   b: OwnCharacter,
   chosen: PlaceId | null,
-): Promise<{ place: PlaceId; by: "you" | "their_texts" | "last_date"; lines?: { who: string; said: string }[] } | null> {
+): Promise<OwnDateVenue | null> {
   if (chosen) return { place: chosen, by: "you" };
   const [lo] = pairKey(a.id, b.id);
-  const names = a.id === lo ? { lo: a.name, hi: b.name } : { lo: b.name, hi: a.name };
-  const agreed = await loadChain(db, a.id, b.id, { usableBy: userId })
-    .then((chain) => planFromChain(db, chain, lo, names))
-    .catch(() => null);
+  const names: Record<End, string> = a.id === lo ? { lo: a.name, hi: b.name } : { lo: b.name, hi: a.name };
+  const [agreed, rel] = await Promise.all([
+    loadChain(db, a.id, b.id, { usableBy: userId })
+      .then((chain) => planFromChain(db, chain, lo, names))
+      .catch(soft("own date agreed plan", null)),
+    loadRelationship(db, a.id, b.id).catch(soft("own date plans", null)),
+  ]);
+  // #2814 (the 2026-12-09-0217 run: plan_second_date's preview said the karaoke booth, and start_own_date for the same pair
+  // dealt a comedy open mic): the plans after their last date count too, by the rule plan_second_date reads
+  // (lib/next-date-place.ts nextDatePlace), so what one promises the other books.
+  const last = rel?.history.slice(-1)[0] ?? null;
+  const plan = last ? plannedPlanOf(rel!.plans, last.episode_id, names) : null;
+  const pick = nextDatePlace({ agreed, planned: plan?.place ?? null, lastVenue: last?.venue });
   // #2508: the lines that set it, and who said each, so a false agreement shows before the date starts.
-  return agreed?.place ? { place: agreed.place, by: agreed.from ?? "their_texts", lines: agreed.texts.map((t) => ({ who: names[t.who], said: t.text })) } : null;
+  if (pick.from === "agreed" && pick.agreed) return { place: pick.agreed.place, by: pick.agreed.from ?? "their_texts", lines: pick.agreed.texts.map((t) => ({ who: names[t.who], said: t.text })) };
+  if (pick.from === "plans" && plan) return { place: plan.place, by: "plans", plan, names };
+  return null;
+}
+type OwnDateVenue = {
+  place: PlaceId;
+  by: "you" | "their_texts" | "last_date" | "plans";
+  lines?: { who: string; said: string }[];
+  /** #2814: the plan after their last date that set it (by: "plans"), and the pair's names by end, for its note. */
+  plan?: PlannedPlan;
+  names?: Record<End, string>;
+};
+
+/** #2814: where a place their plan or agreement set came from, said by the preview (booked: false) and the start (true). */
+function ownVenueNote(at: OwnDateVenue, booked: boolean): string {
+  if (at.by === "plans" && at.plan && at.names) return plannedPlaceNote(at.plan, at.names, booked);
+  const where = venueName(at.place);
+  const lines = at.lines?.length ? `, from ${at.lines.map((l) => `${shortName(l.who)}: “${l.said.slice(0, 120)}”`).join(" / ")}` : "";
+  return `Where the two agreed ${at.by === "last_date" ? "on their last date" : "in their texts"}: ${where}${lines}. ${booked ? "An agreed place wins over the show's deal." : "Not what was meant? place sets somewhere else."}`;
 }
 
 /**
@@ -908,7 +940,7 @@ export async function previewOwnDate(
         ? `The show deals the venue as it starts, away from the places of either one's last two dates; the first step names it (where). place ("a night train", a few words) sets it instead, even one of those two: a place you name wins over that rule.`
         : at.by === "you"
           ? `Where you said (place): ${isPlaceholder(at.place) || at.place.startsWith("home@") ? where : placeLabel(at.place) ? `"${input.place!.trim()}", kept in your words, on the show's "${venueName(placeParts(at.place).id)}" set (its backdrop)` : `"${input.place!.trim()}" is dealt as ${where}, the closest set the show has`}. A place you name wins over the show's rule of avoiding either one's last two venues.`
-          : `Where the two agreed ${at.by === "last_date" ? "on their last date" : "in their texts"}: ${where}${at.lines?.length ? `, from ${at.lines.map((l) => `${shortName(l.who)}: “${l.said.slice(0, 120)}”`).join(" / ")}` : ""}. Not what was meant? place sets somewhere else.`,
+          : ownVenueNote(at, false),
       ...(at && at.by !== "you" ? { venue_from: at.by } : {}),
       roleplay: rp.roleplay ? { title: rp.roleplay.title, premise: fillPremise(rp.roleplay, two), roles: rolesLine(rp.roleplay, two), agreed: rp.roleplay.agreed } : null,
       ...(rp.roleplay ? { roleplay_note: roleplayPlaceNote(where, false) } : {}),
@@ -950,7 +982,10 @@ export async function startOwnDate(
   if (input.place?.trim() && !chosenPlace) return err(422, "place_not_allowed", `That place can't host a date on the show. ${placeRefusedWhy(input.place)}`);
   const rp = await ownDateRoleplay(db, userId, a, b, input);
   if (!rp.ok) return err(rp.status, rp.error, rp.message);
-  const built = await buildDate(db, episodeId, toDate(a), toDate(b), request, undefined, undefined, { creatorId: userId, chosenPlace, roleplay: rp.roleplay });
+  // #2814: where the preview said (a place named, else their agreement, else the plans after their last date, as
+  // plan_second_date reads them), so the plan wins over the show's deal.
+  const at = chosenPlace ? null : await ownDateVenue(db, userId, a, b, null).catch(soft("own date venue", null));
+  const built = await buildDate(db, episodeId, toDate(a), toDate(b), request, undefined, undefined, { creatorId: userId, chosenPlace: chosenPlace ?? at?.place ?? null, roleplay: rp.roleplay });
   built.setup.met_via = "own_date"; // how it came about (data plan Tier 2): agents performing it themselves
   // The outcome, and why (episodes.engine_trace): decided before any line, as every date is.
   const { outcome: decided, trace } = decideTraced(built.input, built.seed, built.setup.engine_version);
@@ -1033,6 +1068,7 @@ export async function startOwnDate(
     ok: true,
     step: forViewer(step, userId, { a: userId, b: partnerPerformer ?? userId }, partnerPerformer !== null, since),
     ...(rp.roleplay ? { roleplay: rp.roleplay.title } : {}),
+    ...(at && built.setup.venue === at.place ? { venue_from: at.by, venue_note: ownVenueNote(at, true) } : {}),
   };
 }
 

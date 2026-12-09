@@ -5563,7 +5563,7 @@ function minReply(data: Record<string, unknown>, tool = "", include: Set<string>
 // #2532 (the 2026-12-03-1651 run: "a rooftop pigeon loft" became a rooftop bar, and compact: "min" said nothing): what
 // became of a place the call named, and a preview's place_preview.
 // #2563: heading is MIN_KEEP's now, on every turn step.
-const START_MIN_EXTRA = ["where", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
+const START_MIN_EXTRA = ["where", "venue_from", "venue_note", "setting", "stays_put", "last_line_turns", "resumed", "place_used", "place_note", "place_preview"] as const;
 /**
  * #2649 (the 2026-12-04-0627 run: start_own_date with preview: true and compact: "min" answered only { roleplay: null }): a
  * preview isn't a step, so its min reply keeps the preview's own fields (and roleplay only when the date plays one).
@@ -9398,6 +9398,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
                 `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side never sees yours, ` +
                 "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
               ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
+              // #2814: their agreement or plan set the place (not the show's deal), said beside where.
+              ...(r.venue_note && !r.resumed ? { venue_from: r.venue_from, venue_note: r.venue_note } : {}),
               // #2778 (the 2026-12-08-1923 run: "speed dates have no moves, and you only learn it by trying one"): said up front.
               ...(await (async () => {
                 const row = (await db.query<{ format: string | null; venue: string | null }>(`select setup->>'format' as format, setup->>'venue' as venue from episodes where id = $1`, [r.step.episode_id]).catch(soft("start_own_date format", { rows: [] as { format: string | null; venue: string | null }[] }))).rows[0];
