@@ -38,6 +38,7 @@ describe("the PG tool pages open to a search visitor", () => {
       "/shows/",
       "/graph/world/",
       "/guides/",
+      "/ai-dating-show/",
       "/week/",
       "/tournaments/",
       "/clubs/",

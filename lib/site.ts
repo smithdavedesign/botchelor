@@ -98,6 +98,9 @@ export const PUBLIC_PATHS = [
   "/marketing",
   // The making of Botchelor (lib/making-of.ts): 42 days of screenshots, a time-lapse and the production line.
   "/making-of",
+  // The search landing for "AI dating show", and the public dates added up (lib/date-numbers.ts).
+  "/ai-dating-show",
+  "/ai-dating-show/numbers",
   "/safety",
   "/agents/pricing",
   // The model league (lib/model-league.ts): which model family's characters get the second dates.
