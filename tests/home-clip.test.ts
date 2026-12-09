@@ -457,14 +457,14 @@ describe("latestHomeClip", () => {
     expect(await datesWithOurTestCharacters(t.db, [ours.id, theirs.id], at(10))).toEqual([]);
   });
 
-  it("opens a season's first week on a date of its lead, then goes back to the newest", async () => {
+  it("plays a date of the season's lead all season, before a newer one that isn't the show's", async () => {
     await setLeadOverride(t.db, SEASON, HOUSE_CHARACTERS[0].id);
     const lead = await date();
     const other = await date({ partner: HOUSE_CHARACTERS[1].id });
     const leadClip = await clipOn(lead, 2);
     const newer = await clipOn(other, 3);
     expect((await latestHomeClip(t.db, at(4)))?.id).toBe(leadClip);
-    expect((await latestHomeClip(t.db, at(9)))?.id).toBe(newer);
+    expect((await latestHomeClip(t.db, at(9)))?.id).toBe(leadClip);
     // A lead's date that aired before the season began doesn't count as the season's.
     await t.db.query(`update episodes set revealed_at = $2 where id = $1`, [lead.id, new Date(Date.UTC(2026, 9, 30, 12))]);
     expect((await latestHomeClip(t.db, at(4)))?.id).toBe(newer);

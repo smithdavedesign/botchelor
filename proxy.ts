@@ -205,6 +205,8 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   // the import and the builder (the builder's own 18+ box is the attestation).
   "/",
   "/watch",
+  // Everyone else's dates and the mixers: they were Watch's until 2026-12-08, as open as it is.
+  "/dates",
   "/characters",
   "/reunion",
   "/shows",
@@ -267,7 +269,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "alternatives",
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
-  "date", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
+  "date", "dates", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
   "graph", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",

@@ -12,6 +12,7 @@ import { pageMetadata, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { episodeAllowance, freshAllowance } from "@/lib/allowance";
 import { PACK_5 } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
+import { isOnShow, onShowWith } from "@/lib/on-show";
 import { listAiredFeed, listAiringSoon, listMyCharacters, listStandoutDates } from "@/lib/game";
 import { feedEpisodes } from "@/lib/feed-items";
 import { balancedColumns } from "@/lib/grid-balance";
@@ -148,6 +149,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const conn = db ?? (await getDb());
   // Open casting (lib/casting.ts): who a new character's first date goes to while a Botchelor lead is taking walk-ons.
   // Started here so it rides alongside the reads below; the same few seconds' shared copy for everyone.
+  // Only the show's dates on its front page (lib/on-show.ts): on a lead season, the lead's; the rest are on /dates.
+  const lead = onShowWith();
   const castingP = shared("casting-lead", () => castingLead(conn)).catch(() => null);
   // The viewer's own cards and the show's boards, all at once (2026-11-04 performance audit: one after another they were
   // eleven database round trips in a row, ~70 ms each from New York to the database in Oregon).
@@ -190,9 +193,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     // Someone signed out sees what everyone does: from a few seconds' shared copy (lib/shared-cache.ts).
     Promise.all([
       // A mixer night is one card (2026-11-08 UI audit, item 2). Its own key: the gate caches listAiredPage as "home:aired".
-      forViewer(viewerId, "home:feed", () => listAiredFeed(conn, viewerId, 1, 6)).catch(() => null),
+      forViewer(viewerId, "home:feed", () => listAiredFeed(conn, viewerId, 1, 6, { with: lead })).catch(() => null),
       // The hero's sample date: the week's best-rated dates (lib/game.ts listStandoutDates), shared with the 18+ gate.
-      forViewer(viewerId, "home:standout", () => listStandoutDates(conn, viewerId)).catch(() => []),
+      forViewer(viewerId, "home:standout", () => listStandoutDates(conn, viewerId, undefined, undefined, { with: lead })).catch(() => []),
       // Two counts for the Constellation link, not the whole sky (2026-11-19): a few seconds' shared copy.
       shared("home:sky-counts", () => skyCounts(conn)).catch(() => null),
       // Tonight's situation: an owner's Tonight card and band. A first visit's one screen has neither (the votes are on
@@ -201,9 +204,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       myCharactersP.then((mine) => (mine.length ? forViewer(viewerId, "home:dares", () => dareBoard(conn, viewerId)).catch(() => null) : null)),
       // Your calls (lib/streaks.ts): your record and run, and how many dates you could still call.
       myCharactersP.then((mine) => (mine.length ? forViewer(viewerId, "home:calls", () => callRecord(conn, viewerId)).catch(() => null) : null)),
-      forViewer(viewerId, "home:airing", () => listAiringSoon(conn, viewerId, airWindowMinutes())).catch(() => []),
+      forViewer(viewerId, "home:airing", () => listAiringSoon(conn, viewerId, airWindowMinutes(), undefined, { with: lead })).catch(() => []),
       // The tonight band's live rooms (lib/watch.ts): what's on the air right now.
-      forViewer(viewerId, "lobby", () => listLobby(conn)).catch(() => []),
+      forViewer(viewerId, "lobby", () => listLobby(conn))
+        .then((all) => all.filter((r) => isOnShow(r.characters, lead)))
+        .catch(() => []),
       // This season's handful of house characters (lib/season-cast.ts), the same for everyone.
       shared("season-cast", () => seasonCastCards(conn)),
       // Sunday's reveal (lib/weekly-reveal.ts): the tonight band points at it while its vote is open, for everyone.

@@ -41,6 +41,7 @@ import { airedPublicSql } from "./ml-consent";
 import { OUR_TEST_NAMES, TEST_NAME_SQL } from "./our-traffic";
 import { venueBackdrop } from "./portraits";
 import { dateBadge } from "./rules";
+import { isOnShow, onShowWith } from "./on-show";
 import { seasonCastIds } from "./season-cast";
 import type { SeasonFormatDef } from "./season-format";
 import { seasonFormatNow } from "./season-format-store";
@@ -230,12 +231,14 @@ export async function episodeDigest(db: Db, from: Date, to: Date, now: Date = ne
 /**
  * The best `n` items that aired in [from, to), by the digest's own rules (the same dates may be posted, the same
  * ranking), whatever Discord featured: the Sunday letter's week (lib/newsletter-issue.ts). Read a day at a time, so a busy
- * week isn't cut short by dropRows' limit.
+ * week isn't cut short by dropRows' limit. Only the show's own dates (lib/on-show.ts), unless none aired.
  */
 export async function bestAired(db: Db, from: Date, to: Date, n: number, now: Date = new Date()): Promise<DropItem[]> {
   const rows: DropRow[] = [];
   for (let at = from.getTime(); at < to.getTime(); at += DAY_MS) rows.push(...(await dropRows(db, new Date(at), new Date(Math.min(at + DAY_MS, to.getTime())))));
-  return rankDrops(groupDrops(rows, new Set(seasonCastIds(now)))).slice(0, n);
+  const lead = onShowWith(now);
+  const shown = rows.filter((r) => isOnShow([{ id: r.a_id }, { id: r.b_id }], lead));
+  return rankDrops(groupDrops(shown.length ? shown : rows, new Set(seasonCastIds(now)))).slice(0, n);
 }
 
 const pairOf = (d: DropDate): string => `${d.a.name} × ${d.b.name}`;

@@ -51,7 +51,7 @@ export const AI_HEADERS: Readonly<Record<string, string>> = {
  */
 export const AI_TEXT_PAGES = [
   "/", "after-dark", "calls", "cast", "casting", "characters", "chat", "clubs", "companion", "confessionals", "couples",
-  "date", "double", "doubles", "episodes", "feed", "graph", "hall-of-fame", "house", "leagues", "letters", "market",
+  "date", "dates", "double", "doubles", "episodes", "feed", "graph", "hall-of-fame", "house", "leagues", "letters", "market",
   "matches", "messages", "mixers", "reunion", "reviews", "seasons", "showcase", "shows", "stage", "step-in", "studio",
   "swipe", "tournaments", "vote", "watch", "week",
 ] as const;

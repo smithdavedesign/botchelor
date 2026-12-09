@@ -7,6 +7,7 @@ import { airWindowMinutes } from "@/lib/air";
 import { showCrowd, isInsider } from "@/lib/crowd-threshold";
 import { getDb } from "@/lib/db";
 import { listAiringSoon, type AiringSoon } from "@/lib/game";
+import { onShowWith } from "@/lib/on-show";
 import { userIdFromCookieStore } from "@/lib/http";
 import { dateNumberOf, endingLabel } from "@/lib/rules";
 import { nightCode, parseRecordShare, recordGrid, recordWords, sharedByOf, type RecordShare } from "@/lib/share-record";
@@ -168,7 +169,7 @@ export default async function CallsPage({ searchParams }: Props) {
       .then((db) => revealBoard(db, null))
       .catch(() => null),
     getDb()
-      .then((db) => forViewer(viewerId, "home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes())))
+      .then((db) => forViewer(viewerId, "home:airing", () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { with: onShowWith() })))
       .catch(() => [] as AiringSoon[]),
     viewerId
       ? getDb()

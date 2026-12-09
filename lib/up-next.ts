@@ -14,6 +14,7 @@
 import type { Db } from "./db";
 import { dateNumberSql } from "./date-number";
 import { NOT_THE_VIEWERS, PUBLIC_FEED_WHERE, type EpisodeView } from "./game";
+import { onShowWith } from "./on-show";
 import { portraitPathSql } from "./portrait-sql";
 import { REPORT_HIDE_THRESHOLD } from "./rules";
 import { sentenceCase } from "./sentence-case";
@@ -77,6 +78,8 @@ export async function upNextFor(db: Db, episodeId: string, viewerId: string | nu
          from cur, ${LISTED}
         where e.id <> cur.id and not ${PAIR("e", "cur")} and (cur.group_id is null or e.group_id is distinct from cur.group_id)
           and ${PUBLIC_FEED_WHERE} and e.revealed_at is not null and e.varies_episode_id is null and ${NOT_THE_VIEWERS}
+          -- After one of the show's dates, the show's dates (lib/on-show.ts).
+          and ($5::text is null or $5 not in (cur.character_a, cur.character_b) or $5 in (e.character_a, e.character_b))
         order by e.revealed_at desc, e.id
         limit $4::int * 4),
      others as (
@@ -100,7 +103,7 @@ export async function upNextFor(db: Db, episodeId: string, viewerId: string | nu
        join characters b on b.id = e.character_b
       order by p.slot, p.at desc nulls first, e.id
       limit $4::int`,
-    [viewerId, REPORT_HIDE_THRESHOLD, episodeId, limit],
+    [viewerId, REPORT_HIDE_THRESHOLD, episodeId, limit, onShowWith()],
   );
   return rows.map((r) => ({
     id: r.id,
