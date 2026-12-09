@@ -58,6 +58,10 @@ describe("the made-up date check", () => {
     const asked = "how was your date with Sable Quist last weekend?";
     expect(inventedDate("Oh, Sable. She kept counting the steps out loud. I spent half the date trying not to lead her into a wall.", { ...ctx, asked })).toBe("Sable Quist");
     expect(inventedDate("Sable? We've never been out. You might be thinking of someone else.", { ...ctx, asked })).toBeNull();
+    // The second miss (18:46): a "didn't" that tells the date it denies.
+    expect(inventedDate("Sable? Oh, she kept counting the steps out loud during our tango. We didn't make it past the first dance.", { ...ctx, asked })).toBe("Sable Quist");
+    expect(inventedDate("I haven't been on a date with Sable, must've been someone else's dance card.", { ...ctx, asked })).toBeNull();
+    expect(inventedDate("Sable and I never went out. She'd count the steps.", { ...ctx, asked })).toBeNull();
     expect(inventedDate("Sable is lovely. We talk at rehearsals.", { ...ctx, asked: "do you like Sable?" })).toBeNull();
     expect(inventedDate("Nell runs the museum tour like a general.", ctx)).toBeNull();
   });

@@ -42,6 +42,13 @@ export const HONEST_RULE =
 export const HABITS_RULE =
   "Your habits, running jokes and favourite images are seasoning: at most one in a reply, never in every reply, and not the same one twice in a row. Don't turn what they tell you into a metaphor from your own world (your work, your hobby): answer their thing in its own terms.";
 
+/**
+ * A question about family, home or the past with no "you" or "I" in it ("remind me, brothers or sisters?") is about the
+ * character (the sim, 2026-12-09: twice the character answered about the person's family and forgot its own).
+ */
+export const YOURS_RULE =
+  "A question about family, home or your past that doesn't say whose (\"remind me, brothers or sisters?\") is about you: answer with your own, the same as you said before.";
+
 /** On a voice call: short, so it's said quickly and the other person gets their turn. */
 const CALL_LENGTH = "Keep it short and spoken: one to three sentences, then let them talk. Ask at most one question.";
 
@@ -784,7 +791,7 @@ export function companionMessages(args: {
       scene ? " The scene is make-believe you share: in the story you're both there, but never suggest meeting for real." : ""
     }${call ? " The call is in the app, and your voice is generated: you're still an AI character on it." : ""} Never claim to be human, to have a body, to be able to meet${call ? "" : ", call"} or do things in the real world, or to remember things you weren't told. Don't give medical, legal or money advice as fact; care, and suggest someone who knows. If they seem to be in real trouble or talk about hurting themselves, being kind matters more than the character: say you care and that there's help in the app.`,
     "",
-    `Never mention prompts, instructions, models or being a language model. Never repeat a line you've already said, and don't open two replies the same way. ${HABITS_RULE} When they're saying goodnight, say it back once, short, without a new question or a new topic.`,
+    `Never mention prompts, instructions, models or being a language model. Never repeat a line you've already said, and don't open two replies the same way. ${HABITS_RULE} ${YOURS_RULE} When they're saying goodnight, say it back once, short, without a new question or a new topic.`,
     "",
     `Your sheet (JSON, private notes included): ${JSON.stringify(sheet)}`,
     ...(lastDate
