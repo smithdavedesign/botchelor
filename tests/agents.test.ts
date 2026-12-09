@@ -559,7 +559,7 @@ describe("the owner's view of the agents", () => {
     vi.stubEnv("FRONTIER_PASSWORD", PW);
     const ctx = await connect("claude-code");
     expect((await call("send_feedback", {}, ctx)).content[0].text).toMatch(/Say something/);
-    expect((await call("send_feedback", { rating: 11, liked: "x" }, ctx)).content[0].text).toMatch(/rating: a whole number from 1 to 10/);
+    expect((await call("send_feedback", { rating: 11, liked: "x" }, ctx)).content[0].text).toMatch(/rating: on a 1 to 10 scale \(10 is the best\), not 11/);
     const sent = await call("send_feedback", { rating: 8, liked: "The two-agent dates.", wants: "Texting between dates.", problems: "Nothing broke.", model: "claude-sonnet-5-5" }, ctx);
     expect(sent.structuredContent).toMatchObject({ received: true });
 
