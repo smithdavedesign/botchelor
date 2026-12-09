@@ -33,6 +33,7 @@ export default function HomeOpen({
   box,
   clip,
   text = null,
+  textCta = null,
   onStage = false,
   t = english,
 }: {
@@ -49,6 +50,11 @@ export default function HomeOpen({
   clip: ReactNode | null;
   /** A cast member texting the visitor first (app/companion/IncomingText.tsx), beside the clip; null while companions are closed to guests. */
   text?: ReactNode | null;
+  /**
+   * Texting, the paid product, in the first screen (the 2026-12-08 site frame: home leads with what earns): one quiet
+   * button under the main one. Null while companions are closed to guests.
+   */
+  textCta?: ReactNode | null;
   /** On a phone, the clip stands on the stage with the cast either side (lib/home-open.ts homePhoneClipOn). */
   onStage?: boolean;
 }) {
@@ -101,6 +107,7 @@ export default function HomeOpen({
                 </IntentLink>
               </p>
             )}
+            {textCta}
             <p className="home-open-fine">{t("Fictional characters only, no real people. Every date is written by AI.")}</p>
           </div>
           {clip && (

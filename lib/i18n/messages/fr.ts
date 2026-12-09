@@ -2778,7 +2778,10 @@ const catalog: Catalog = {
     "Every other date: mixers and people's own": "Tous les autres rendez-vous : mixers et ceux des gens",
     "Calls": "Pronostics",
     "Records": "Records",
-    "Plans and every price": "Les offres et tous les prix"
+    "Plans and every price": "Les offres et tous les prix",
+    "Or text {name} now": "Ou écrivez à {name} maintenant",
+    "First replies free, then a {n}-day free trial": "Premières réponses gratuites, puis un essai gratuit de {n} jour",
+    "Date them": "Un rendez-vous"
   }
 };
 

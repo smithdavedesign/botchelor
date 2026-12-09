@@ -2778,7 +2778,10 @@ const catalog: Catalog = {
     "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트",
     "Calls": "예측",
     "Records": "기록",
-    "Plans and every price": "요금제와 모든 가격"
+    "Plans and every price": "요금제와 모든 가격",
+    "Or text {name} now": "아니면 지금 {name}에게 문자하기",
+    "First replies free, then a {n}-day free trial": "첫 답장은 무료, 그다음 {n}일 무료 체험",
+    "Date them": "데이트하기"
   }
 };
 

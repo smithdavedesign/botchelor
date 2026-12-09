@@ -75,7 +75,8 @@ import { runningSeasonCard } from "./seasons/season-poster";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
-import { companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
+import { shortName } from "@/lib/names";
+import { COMPANION_TRIAL_DAYS, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
 import { getLocale, getT, urlLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
@@ -337,6 +338,14 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           onStage={open.stage}
           t={t}
           box={expressBox ? <HomeExpressBox /> : null}
+          textCta={
+            incoming ? (
+              <p className="home-open-text">
+                <TalkButton characterId={incoming.id} name={shortName(incoming.name)} label={t("Or text {name} now", { name: shortName(incoming.name) })} className="button-ghost" track="home-open-text" />{" "}
+                <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>
+              </p>
+            ) : null
+          }
           text={
             incoming ? (
               <IncomingText id={incoming.id} name={incoming.name} hue={incoming.hue} portrait={incoming.portrait} lines={incoming.lines.slice(0, 2)} className="is-home">
