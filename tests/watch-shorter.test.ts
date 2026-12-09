@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 // Watch was about 15 phone screens (David, 2026-10-21: "it's a long scroll, keep the IA smart and clean").
 const page = readFileSync(new URL("../app/watch/page.tsx", import.meta.url), "utf8");
+/** The cards Watch and /dates share. */
+const cards = readFileSync(new URL("../app/watch/WatchCards.tsx", import.meta.url), "utf8");
 
 describe("Watch stays short", () => {
   it("links the season so far in one line, never the whole special", () => {
@@ -55,7 +57,7 @@ describe("Watch stays short", () => {
   });
 
   it("keeps the latest episodes paged and crawlable", () => {
-    expect(page).toContain("<Pager page={page} pages={latest.pages} label={t(\"Latest episodes pages\")} href={(n) => `${listPath(n)}#latest`}");
+    expect(page).toContain("<Pager page={page} pages={latest.pages} label={t(\"Latest episodes pages\")} href={(n) => `${pagePath(n)}#latest`}");
   });
 });
 
@@ -71,7 +73,7 @@ describe("the Reunion has its own page again (2026-10-21: the Watch card's link 
 // its room twice, once for its title and once for the page.
 describe("Watch loads lightly", () => {
   it("never prefetches a room from a lobby card, and a room page reads its room once a request", () => {
-    expect(page).toMatch(/<Link href=\{room\.status === "ready" \? `\$\{room\.room_path\}\?start=1` : room\.room_path\} prefetch=\{false\}/);
+    expect(cards).toMatch(/<Link href=\{room\.status === "ready" \? `\$\{room\.room_path\}\?start=1` : room\.room_path\} prefetch=\{false\}/);
     const room = readFileSync(new URL("../app/watch/[id]/page.tsx", import.meta.url), "utf8");
     expect(room).toContain("const roomFor = cache(async (id: string, viewerId: string | null) => getRoomState(");
     expect(room.match(/getRoomState\(/g)).toHaveLength(1);
@@ -91,7 +93,7 @@ describe("Watch's first screens", () => {
   it("lists one room a pair to start, whichever way round, with a short badge", () => {
     expect(page).toContain('const pairKey = (r: LobbyEntry) => r.characters.map((c) => c.id).sort().join(" ");');
     // "Date 7", not "SEVENTH DATE" cut off on a phone.
-    expect(page).toContain('<span className="badge watch-lobby-second">{dateBadge(room.date_number)}</span>');
+    expect(cards).toContain('<span className="badge watch-lobby-second">{dateBadge(room.date_number)}</span>');
   });
 
   it("on a phone, the lead date shows two lines then its button, and tonight's votes sit side by side, a swipe apart", () => {

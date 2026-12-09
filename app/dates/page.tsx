@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { soft } from "@/lib/soft";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { FeedEntry } from "@/app/EpisodeItem";
@@ -53,9 +54,9 @@ export default async function DatesPage({ searchParams }: { searchParams: Search
   const first = page === 1 && !mixers;
   const [feed, airing, lobby] = await Promise.all([
     forViewer(viewerId, `dates:${mixers ? "mixers" : "all"}:${page}:${without ?? "all"}`, () => listAiredFeed(db, viewerId, page, undefined, { without, mixers })),
-    first ? forViewer(viewerId, `dates:airing:${without ?? "all"}`, () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { without })).catch(() => []) : [],
+    first ? forViewer(viewerId, `dates:airing:${without ?? "all"}`, () => listAiringSoon(db, viewerId, airWindowMinutes(), undefined, { without })).catch(soft("dates:airing", [])) : [],
     // The rooms Watch leaves out: a creator's premiere of their own characters' date.
-    first && without ? forViewer(viewerId, "lobby", () => listLobby(db)).catch(() => []) : [],
+    first && without ? forViewer(viewerId, "lobby", () => listLobby(db)).catch(soft("dates:lobby", [])) : [],
   ]);
   const now = Date.now();
   const rooms = lobby.filter((r) => !isOnShow(r.characters, without) && (r.status === "live" || r.status === "upcoming"));
