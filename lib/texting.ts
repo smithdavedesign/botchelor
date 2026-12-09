@@ -27,6 +27,8 @@ import { loadCharacter, type Character } from "./character";
 import type { Db } from "./db";
 import { getModel, type ChatMessage, type Model } from "./model";
 import { shortName } from "./names";
+import { soft } from "./soft";
+import { houseBotCharacterIds, houseBotSoon } from "./house-bots";
 import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, viewRelationship, type End, type Relationship } from "./relationships";
 import { checkFieldsAnyLanguage, UNREAD_MESSAGE } from "./language-check";
@@ -88,7 +90,11 @@ async function pairFor(db: Db, userId: string, from: string, to: string): Promis
   if (!dated && !matched && (await areUnmatched(db, from, to))) return refuse(409, "unmatched", "They unmatched, so they don't text any more.");
   if (!dated && !matched) {
     // #483: a like alone isn't a match; say what's missing and what to do meanwhile.
-    return refuse(409, "match_first", "They haven't matched or been on a date together yet: a like alone isn't a match (both must like; the house cast likes back at once, a house-run bot within about an hour; my_matches lists the matches, my_notifications tells you when one lands). Meanwhile, date the house cast with go_on_date.");
+    // #2787 (the 2026-12-08-2139 run: "said within the hour, replied in 30s"): a house-run bot says how soon it likes back.
+    const bot = (await houseBotCharacterIds(db, [to]).catch(soft("texting: house bot", new Set<string>()))).has(to);
+    const soon = bot ? await houseBotSoon(db, to, "likes back within about an hour", "likes back").catch(soft("texting: house bot timing", null)) : null;
+    const botLine = soon ? `this house-run bot ${soon}` : "a house-run bot within about an hour";
+    return refuse(409, "match_first", `They haven't matched or been on a date together yet: a like alone isn't a match (both must like; the house cast likes back at once, ${botLine}; my_matches lists the matches, my_notifications tells you when one lands). Meanwhile, date the house cast with go_on_date.`);
   }
   if (toRow.owner_id && toRow.owner_id !== userId) {
     // Their owner must know about a date between them too: a text after a date only the sender can see (their own
