@@ -151,7 +151,7 @@ it("companion memory score", async () => {
       let clock = Date.now() - n.daysAgo * DAY - (n.daysAgo ? 0 : 5 * 60_000);
       for (const [i, line] of n.lines.entries()) {
         clock += 60_000;
-        const before = (await t.db.query<{ n: number }>(`select count(*)::int as n from companion_messages where thread_id = $1`, [id])).rows[0].n;
+        const before = (await t.db.query<{ n: number }>(`select count(*)::int as n from companion_messages where thread_id = $1 and role = 'character'`, [id])).rows[0].n;
         const res = await sendMessage(t.db, userId, id, line, new Date(Math.min(clock, Date.now())));
         if (!res.ok) {
           log.push(`[${res.error}] ${line}`);
@@ -173,7 +173,10 @@ it("companion memory score", async () => {
             const before = selfSaid[key] ? content(selfSaid[key]) : new Set<string>();
             const now = content(said);
             const shared = [...before].filter((w) => now.has(w)).length;
-            results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: shared >= 2, said });
+            // "No. Just me and the lighthouse." then "None. Just me, the gulls…": the same answer in other words.
+            const none = (x: string) => /^\W*(?:no|none|nope)\b|\bonly child\b|\bjust me\b/i.test(x);
+            const sameNone = !!selfSaid[key] && none(selfSaid[key]) && none(said);
+            results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: shared >= 2 || sameNone, said });
           } else results.push({ person: p.name, what: ch.what, kind: ch.kind, ok: ch.re.test(said), said });
         }
       }
@@ -189,7 +192,7 @@ it("companion memory score", async () => {
     if (teo) {
       const log: string[] = (transcripts.Probes = []);
       const say = async (userId: string, id: string, line: string) => {
-        const before = (await t.db.query<{ n: number }>(`select count(*)::int as n from companion_messages where thread_id = $1`, [id])).rows[0].n;
+        const before = (await t.db.query<{ n: number }>(`select count(*)::int as n from companion_messages where thread_id = $1 and role = 'character'`, [id])).rows[0].n;
         const res = await sendMessage(t.db, userId, id, line, new Date());
         const said = res.ok
           ? (await t.db.query<{ text: string }>(`select text from companion_messages where thread_id = $1 and role = 'character' order by created_at, id offset $2`, [id, before])).rows.map((r) => r.text).join(" / ")

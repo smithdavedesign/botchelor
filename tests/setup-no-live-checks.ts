@@ -40,11 +40,12 @@ beforeEach(() => {
 // placeholder key it would be refused anyway. A call to any other http(s) host throws as if offline and fails the test
 // that made it, naming the address and the code that called it: stub that module's fetch (its set…FetchForTests).
 // The one exception: POSITION_DRAW=1, the position drawing test (tests/after-dark-position-draw.test.ts), which calls
-// Venice for real on purpose and is skipped without it.
+// Venice for real on purpose and is skipped without it, and npm run sim:memory with SIM_OPENROUTER_KEY set
+// (scripts/sim-memory.sim.ts), which scores the real companion model on purpose.
 const realFetch = globalThis.fetch;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 let reached: string[] = [];
-if (process.env.POSITION_DRAW !== "1") globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+if (process.env.POSITION_DRAW !== "1" && !process.env.SIM_OPENROUTER_KEY?.trim()) globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   let url: URL | null = null;
   try {
     url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
