@@ -30,6 +30,8 @@ export const LANDING_CHANGES: readonly LandingChange[] = [
   { path: "/tools/relationship-trope-generator", changedAt: "2026-11-24T00:00:00Z" },
   // The making of Botchelor (2026-11-23, lib/making-of.ts): a new page. The day after the merge.
   { path: "/making-of", changedAt: "2026-11-24T00:00:00Z" },
+  // The AI dating show landing and its numbers (2026-12-09): new pages. The day after the merge.
+  ...["/ai-dating-show", "/ai-dating-show/numbers"].map((path) => ({ path, changedAt: "2026-12-10T00:00:00Z" })),
 ];
 
 const DAY_MS = 86_400_000;

@@ -334,6 +334,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <li><Link prefetch={false} href="/about">{t("How it's built")}</Link></li>
                 {/* The site growing day by day: the proof page a launch post points at, linked from every page since 2026-11-28. */}
                 <li><Link prefetch={false} href="/making-of">{t("The making of")}</Link></li>
+                <li><Link prefetch={false} href="/ai-dating-show">{t("AI dating show")}</Link></li>
                 <li><Link prefetch={false} href="/costs">{t("What it costs")}</Link></li>
                 <li><Link prefetch={false} href="/faq">{t("FAQ")}</Link></li>
                 <li><Link prefetch={false} href="/press">{t("Press kit")}</Link></li>

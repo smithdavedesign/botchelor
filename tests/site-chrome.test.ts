@@ -47,7 +47,7 @@ describe("the footer", () => {
     expect(group("Tools")).toContain("{FREE_TOOLS.map((tool) => (");
     expect(hrefs("Tools")).toEqual(["/import", "/tools", "/agents", "/llms.txt"]);
     expect(group("Tools")).toContain('{!adHost && <li><Link prefetch={false} href="/import">{t("Bring a character from another app")}</Link></li>}');
-    expect(hrefs("Company")).toEqual(["/about", "/making-of", "/costs", "/faq", "/press", "/contact", "/security", "/accessibility"]);
+    expect(hrefs("Company")).toEqual(["/about", "/making-of", "/ai-dating-show", "/costs", "/faq", "/press", "/contact", "/security", "/accessibility"]);
     // Terms and privacy once each: the page with both (/legal) is on /everything (the 2026-11-22 audit: three entries for two documents).
     expect(hrefs("Help and legal")).toEqual(["/report", "/content-policy", "/safety", "/terms", "/privacy", "/2257", "/cancel"]);
     expect(group("Help and legal")).toContain('<FeedbackLink label={t("Give us feedback")} />');
