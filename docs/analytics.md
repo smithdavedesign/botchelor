@@ -284,6 +284,12 @@ numbers (`lib/metrics-digest.ts`):
   opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
+- product health (2026-12-09, `loadHealth`): **activation** (of the last 7 days' new visitors, how many made a
+  character), **engagement** (the day's visitors who did anything beyond reading, and people's Companion messages and
+  how many people sent them), **came back** within 7 and 30 days (of the visitors first seen in the 7 or 30 days whose
+  window has fully passed: D-13..D-7 and D-59..D-30), and **trials** (Companion Plan trials started, trials that became
+  a first paid month, plans paid with no trial, from `plan_events` outcomes; and of trials started 30 to 2 days ago, how
+  many paid). A share under 10 shows its counts with "too few for a rate", never a percentage.
 
 They come from `loadEngagement` (the Engagement tab's own numbers, show host only), so the two always agree, and our own
 browsers and accounts are left out of both the visits and the money. Counts only: no visitor id or email.

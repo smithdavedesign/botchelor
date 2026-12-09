@@ -1,6 +1,6 @@
 // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources, once a UTC day.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { digestDay, digestFailed, digestPending, formatDigest, metricsDigestOn, sendMetricsDigest, type Digest } from "@/lib/metrics-digest";
+import { digestDay, digestFailed, digestPending, formatDigest, loadHealth, metricsDigestOn, sendMetricsDigest, shareText, type Digest } from "@/lib/metrics-digest";
 import { emailRoom } from "@/lib/email";
 import { startTestDb } from "./helpers";
 
@@ -18,6 +18,7 @@ beforeEach(async () => {
   await t.db.query(`delete from orders`);
   await t.db.query(`delete from plan_checkouts`);
   await t.db.query(`delete from email_sends`);
+  await t.db.query(`delete from plan_events`);
 });
 
 const NOW = new Date("2026-12-02T16:20:00Z");
@@ -68,6 +69,14 @@ describe("the message", () => {
     money: { orders: 1, order_cents: 1000, by_kind: { episode_pack: 1 }, new_plans: 1, checkouts: 3 },
     sources: [{ source: "producthunt", visitors: 80, created: 9 }],
     top_pages: [{ path: "/", visitors: 110 }],
+    health: {
+      activation_7d: { of: 40, n: 10 },
+      engaged_visitors: 70,
+      companion: { messages: 25, people: 3 },
+      d7: { of: 30, n: 6 },
+      d30: { of: 4, n: 1 },
+      trials: { started: 2, converted: 1, paid_direct: 0, conversion_30d: { of: 0, n: 0 } },
+    },
   };
   it("says the numbers plainly", () => {
     const text = formatDigest(base, "https://botchelor.com");
@@ -76,6 +85,15 @@ describe("the message", () => {
     expect(text).toContain("1 paid order ($10: 1 episode pack), 1 new plan");
     expect(text).toContain("producthunt 80 (9 made a character)");
     expect(text).toContain("https://botchelor.com/admin/analytics");
+    expect(text).toContain("*Activation:* 10 of 40 (25%) of the last 7 days' new visitors made a character");
+    expect(text).toContain("*Engagement:* 70 of 120 visitors did something beyond reading · 25 Companion messages from 3 people");
+    expect(text).toContain("*Came back:* within 7 days 6 of 30 (20%) · within 30 days 1 of 4 (too few for a rate)");
+    expect(text).toContain("*Trials:* 2 started · 1 became paid · 0 paid without a trial · last 30 days none yet trials paid");
+  });
+  it("gives a rate only from ten up", () => {
+    expect(shareText({ of: 0, n: 0 })).toBe("none yet");
+    expect(shareText({ of: 9, n: 3 })).toBe("3 of 9 (too few for a rate)");
+    expect(shareText({ of: 10, n: 3 })).toBe("3 of 10 (30%)");
   });
   it("says nothing came in when nothing did", () => {
     const text = formatDigest({ ...base, money: { orders: 0, order_cents: 0, by_kind: {}, new_plans: 0, checkouts: 0 }, previous_visitors: 0 }, "x");
@@ -180,5 +198,46 @@ describe("sending", () => {
     const full = { everyday: 75, alerts: 0, account: 0 };
     expect(emailRoom("daily_digest", full, {})).toBe(false);
     expect(emailRoom("metrics_digest", full, {})).toBe(true);
+  });
+
+  it("works out activation, returns, Companion use and trials from the rows, ours left out", async () => {
+    // Activation: two new this week, one made a character. An older visitor doesn't count.
+    await visit("v-act-aaaaaa", ["character_created"], "direct", "2026-11-28T10:00:00Z");
+    await visit("v-act-bbbbbb", ["click"], "direct", `${DAY}T10:00:00Z`);
+    // 7-day cohort (first seen 11-18 .. 11-24): one came back on day 3, one on day 9 (too late), one never.
+    await visit("v-d7-cccccc", ["click"], "direct", "2026-11-20T10:00:00Z");
+    await visit("v-d7-cccccc", ["click"], "direct", "2026-11-23T10:00:00Z");
+    await visit("v-d7-dddddd", ["click"], "direct", "2026-11-20T10:00:00Z");
+    await visit("v-d7-dddddd", ["click"], "direct", "2026-11-29T10:00:00Z");
+    await visit("v-d7-eeeeee", ["click"], "direct", "2026-11-22T10:00:00Z");
+    // Companion: a person's two messages, the character's reply, and an admin's message.
+    await t.db.query(`insert into admins (user_id) values ('admin-1') on conflict do nothing`);
+    await t.db.query(
+      `insert into characters (id, is_house, name, age, bio, traits, want, dealbreaker) values ('ch-health', true, 'Mira', 30, 'b', '[]', 'w', 'd') on conflict do nothing`,
+    );
+    const ch = { id: "ch-health" };
+    {
+      await t.db.query(`insert into companion_threads (id, user_id, character_id) values ('th-1', 'buyer-1', $1), ('th-2', 'admin-1', $1)`, [ch.id]);
+      await t.db.query(
+        `insert into companion_messages (id, thread_id, role, text, created_at) values
+           ('m1', 'th-1', 'user', 'hi', $1), ('m2', 'th-1', 'character', 'hey', $1), ('m3', 'th-1', 'user', 'again', $1), ('m4', 'th-2', 'user', 'test', $1)`,
+        [`${DAY}T12:00:00Z`],
+      );
+    }
+    // Trials: one started on the day; an older one (11-20) that paid on the day; one paid straight away; an admin's trial.
+    await t.db.query(
+      `insert into plan_events (event_id, type, plan, user_id, stripe_subscription_id, outcome, received_at) values
+         ('e1', 'checkout.session.completed', 'companion', 'buyer-2', 'sub-2', 'trial', $1),
+         ('e2', 'checkout.session.completed', 'companion', 'buyer-3', 'sub-3', 'trial', '2026-11-20T10:00:00Z'),
+         ('e3', 'invoice.paid', 'companion', 'buyer-3', 'sub-3', 'rebill', $1),
+         ('e4', 'checkout.session.completed', 'companion', 'buyer-4', 'sub-4', 'initial', $1),
+         ('e5', 'checkout.session.completed', 'companion', 'admin-1', 'sub-5', 'trial', $1)`,
+      [`${DAY}T13:00:00Z`],
+    );
+    const h = await loadHealth(t.db, DAY, ["admin-1"], 5);
+    expect(h.activation_7d).toEqual({ of: 2, n: 1 });
+    expect(h.d7).toEqual({ of: 3, n: 1 });
+    expect(h.companion).toEqual({ messages: 2, people: 1 });
+    expect(h.trials).toEqual({ started: 1, converted: 1, paid_direct: 1, conversion_30d: { of: 1, n: 1 } });
   });
 });
