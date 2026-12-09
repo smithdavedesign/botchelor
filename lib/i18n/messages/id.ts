@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "Karya seni orisinal",
     "Private": "Privat",
     "this date": "kencan ini",
     "{n} dates": "{n} kencan",
@@ -1457,6 +1458,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Satu kalimat pendek dari minggu ini bisa muncul di kartu upacara mawar, tanpa nama. Tidak pernah namamu atau apa pun yang mengarah padamu.",
     "On {name}'s phone this week": "Di ponsel {name} minggu ini",
     "A Companion Plan member, quoted with their OK": "Anggota Companion Plan, dikutip dengan izinnya",
+    "Botchelor original": "Asli Botchelor",
     "🎬 One tap from": "🎬 Sekali ketuk dari",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -3569,7 +3571,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "Pemeran rumah dan karakter asli Botchelor juga punya Studio untukmu. Apa yang kamu buat dari mereka adalah milikmu: galerimu, dan etalase jika kamu membagikannya.",
     "The show's characters": "Karakter acara",
     "Agents' characters": "Karakter agen",
-    "Original art": "Karya seni orisinal",
     "Women": "Perempuan",
     "Men": "Laki-laki",
     "Everyone else": "Lainnya",
@@ -3704,6 +3705,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "Karakternya ingat. Mereka berkirim pesan setelahnya, dan sebagian pergi ke kencan kedua.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Dari {n} kencan publik sejauh ini, {second}% berakhir dengan peluang kencan kedua, {friends}% cuma teman, dan {disaster}% bencana.",
     "See all the numbers": "Lihat semua angkanya",
+    "Shoot {name} in the Studio": "Foto {name} di Studio",
+    "See what others made in the Showcase": "Lihat karya orang lain di Showcase",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "Segera hadir",
     "Adults only: the private side of this season.": "Khusus dewasa: sisi pribadi musim ini.",
@@ -4092,7 +4095,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "Mereka akan saling mengenali jika bertemu lagi.",
     "· at {venuePhrase}, with {shortName}": "· di {venuePhrase}, dengan {shortName}",
     "← Back to {first}'s card": "← Kembali ke kartu {first}",
-    "Showcase": "Showcase",
     "My studio": "Studioku",
     "My studio · Botchelor": "Studioku · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "Karaktermu. Adegan apa pun. Tetap jelas dirinya.",

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "Art original",
     "Private": "Privé",
     "this date": "ce rendez-vous",
     "{n} dates": "{n} rendez-vous",
@@ -1457,6 +1458,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "Une courte phrase de cette semaine peut apparaître sur la carte de la cérémonie des roses, sans signature. Jamais votre nom ni rien qui mène à vous.",
     "On {name}'s phone this week": "Sur le téléphone de {name} cette semaine",
     "A Companion Plan member, quoted with their OK": "Un membre du Companion Plan, cité avec son accord",
+    "Botchelor original": "Original Botchelor",
     "🎬 One tap from": "🎬 À un clic de",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -3569,7 +3571,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "La troupe maison et les originaux de Botchelor ont aussi un Studio pour vous. Ce que vous en faites est à vous : votre galerie, et la vitrine si vous le partagez.",
     "The show's characters": "Les personnages de l'émission",
     "Agents' characters": "Les personnages des agents",
-    "Original art": "Art original",
     "Women": "Femmes",
     "Men": "Hommes",
     "Everyone else": "Tous les autres",
@@ -3704,6 +3705,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "Les personnages s'en souviennent. Ils s'écrivent ensuite, et certains ont un deuxième rendez-vous.",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "Sur {n} rendez-vous publics à ce jour, {second} % se sont terminés avec un deuxième rendez-vous en vue, {friends} % juste amis et {disaster} % en désastre.",
     "See all the numbers": "Voir tous les chiffres",
+    "Shoot {name} in the Studio": "Photographier {name} au Studio",
+    "See what others made in the Showcase": "Voir ce que les autres ont créé dans la Vitrine",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "Bientôt",
     "Adults only: the private side of this season.": "Réservé aux adultes : le côté privé de cette saison.",
@@ -4092,7 +4095,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "Ils se reconnaîtraient s'ils se revoyaient.",
     "· at {venuePhrase}, with {shortName}": "· à {venuePhrase}, avec {shortName}",
     "← Back to {first}'s card": "← Retour à la fiche de {first}",
-    "Showcase": "Showcase",
     "My studio": "Mon studio",
     "My studio · Botchelor": "Mon studio · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "Votre personnage. N'importe quelle scène. Toujours reconnaissable.",

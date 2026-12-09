@@ -2579,12 +2579,6 @@ main:has(> .couple-page) {
   text-decoration: underline;
 }
 
-/* The Studio door (app/studio/StudioTabs.tsx): its two rooms above the Gallery and My studio. */
-.my-studio-page .studio-tabs,
-.showcase-page .studio-tabs {
-  margin-top: 0;
-}
-
 /* My studio's way to the After Dark Studio (2026-11-16, lib/adult/studio-door.ts): a quiet card under the Studio, words
    and a link only. */
 .pg-studio-ad-door {
@@ -2747,4 +2741,12 @@ main:has(> .couple-page) {
 .bombshell-vote {
   border-top: 1px solid var(--line);
   padding-top: var(--space-2);
+}
+
+/* Each door's way to the other (2026-12-09): the Showcase's "make your own" and the Studio's "see what others made". */
+.showcase-head .showcase-make-link {
+  margin-inline-start: var(--space-2);
+}
+.studio-showcase-link {
+  margin-block: var(--space-2);
 }

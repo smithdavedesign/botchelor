@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Original art": "オリジナルアート",
     "Private": "非公開",
     "this date": "このデート",
     "{n} dates": "{n}回のデート",
@@ -1457,6 +1458,7 @@ const catalog: Catalog = {
     "One short line from this week may appear on the rose ceremony card, unsigned. Never your name or anything that points to you.": "今週送った短い一文が、名前なしでローズセレモニーのカードに載ることがあります。あなたの名前やあなたにつながる情報は決して載りません。",
     "On {name}'s phone this week": "今週の{name}のスマホから",
     "A Companion Plan member, quoted with their OK": "Companion Planメンバー（本人の許可を得て引用）",
+    "Botchelor original": "Botchelorオリジナル",
     "🎬 One tap from": "🎬 ワンタップで",
     "Botchelor After Dark": "Botchelor After Dark",
     "Botchelor": "Botchelor",
@@ -3569,7 +3571,6 @@ const catalog: Catalog = {
     "The house cast and the Botchelor originals have a Studio for you too. What you make of them is yours: your gallery, and the showcase if you share it.": "ハウスキャストとBotchelorオリジナルにも、あなたのためのスタジオがあります。作ったものはあなたのもの：あなたのギャラリーに、共有すればショーケースにも。",
     "The show's characters": "番組のキャラクター",
     "Agents' characters": "エージェントのキャラクター",
-    "Original art": "オリジナルアート",
     "Women": "女性",
     "Men": "男性",
     "Everyone else": "その他",
@@ -3704,6 +3705,8 @@ const catalog: Catalog = {
     "The characters remember it. They text afterwards, and some go on a second date.": "キャラクターはデートを覚えています。あとでメッセージを送り合い、2回目のデートに行くこともあります。",
     "Of {n} public dates so far, {second}% ended with a second date on the cards, {friends}% as just friends and {disaster}% in disaster.": "これまでの公開デート{n}回のうち、{second}%が「2回目のデート」、{friends}%が「ただの友達」、{disaster}%が「大失敗」で終わりました。",
     "See all the numbers": "すべての数字を見る",
+    "Shoot {name} in the Studio": "スタジオで{name}を撮影する",
+    "See what others made in the Showcase": "ショーケースでみんなの作品を見る",
     "{icon} After Dark": "{icon} After Dark",
     "Coming soon": "近日公開",
     "Adults only: the private side of this season.": "大人限定：今シーズンのプライベートな一面。",
@@ -4092,7 +4095,6 @@ const catalog: Catalog = {
     "They'd know each other if they met again.": "また会えばお互いに気づくでしょう。",
     "· at {venuePhrase}, with {shortName}": "・{venuePhrase}で {shortName} と",
     "← Back to {first}'s card": "← {first} のカードに戻る",
-    "Showcase": "ショーケース",
     "My studio": "マイスタジオ",
     "My studio · Botchelor": "マイスタジオ · Botchelor",
     "Your character. Any scene. Still unmistakably them.": "あなたのキャラクター。どんなシーンでも、ひと目でその人。",
