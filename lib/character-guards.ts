@@ -153,6 +153,19 @@ export function spoils(reply: string, ctx: Pick<GuardContext, "guarded">): strin
   return null;
 }
 
+/**
+ * The plain line sent when a redraw still fails a check that must not fail open: a date it never had, or a show date's
+ * ending in a stranger's thread. Null for a canon slip, which keeps the redraw (fails open).
+ */
+export function guardFallback(g: { hit: GuardHit; note: string }): string | null {
+  if (g.hit === "invented_date") {
+    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "") ?? "them";
+    return `I've never been on a date with ${who}. You might be thinking of someone else.`;
+  }
+  if (g.hit === "spoiler") return "Not telling. You'll have to watch it.";
+  return null;
+}
+
 /** The first check a reply fails, with the note its redraw carries, or null when it passes all three. */
 export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; note: string } | null {
   const clash = canonClash(reply, ctx.canon, ctx.asked);

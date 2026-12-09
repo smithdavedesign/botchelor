@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Character } from "@/lib/character";
 import { characterSelfView } from "@/lib/character";
 import { bibleFor, dialLines, DIAL_RULE, HOUSE_BIBLES, offCameraLines } from "@/lib/character-bible";
-import { canonClash, guardContextFor, inventedDate, replyGuard, spoils } from "@/lib/character-guards";
+import { canonClash, guardContextFor, guardFallback, inventedDate, replyGuard, spoils } from "@/lib/character-guards";
 import { companionMessages, promptLayers, WATCHED_RULE, type PromptLastDate } from "@/lib/companion-prompt";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 
@@ -201,5 +201,16 @@ describe("a creator's own dials (/create, Go deeper)", () => {
     expect(self.how_you_handle_things?.dials.join(" ")).toContain("you say the hard thing straight out");
     // A house character's bible wins over anything in extras.
     expect(dialsOf({ id: "house-teo", extras: full })?.directness).toBe("polite");
+  });
+});
+
+describe("when the redraw still fails", () => {
+  it("sends a plain denial for a made-up date or a spoiler, and keeps the redraw for a canon slip", () => {
+    const ctx = { asked: "how was your date with Sable Quist?", dated: [], cast: ["Sable Quist"], canon: bibleFor("house-teo")!.canon };
+    const g = replyGuard("Sable? Oh, the one who kept counting the steps out loud during the tango.", ctx)!;
+    expect(g.hit).toBe("invented_date");
+    expect(guardFallback(g)).toBe("I've never been on a date with Sable. You might be thinking of someone else.");
+    expect(guardFallback({ hit: "spoiler", note: "" })).toContain("watch it");
+    expect(guardFallback({ hit: "canon", note: "" })).toBeNull();
   });
 });
