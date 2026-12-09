@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation";
 import Icon from "@/app/Icon";
 import EmptyState from "@/app/EmptyState";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * The inbox's clearing (the design system's Notifications screen, 2026-11-21: Clear all sat in ⚙ Settings behind a
@@ -38,6 +40,7 @@ function sendClear(pending: Pending, type: string | null, keepalive = false): Pr
 
 /** Holds what's been cleared on this screen and the Undo bar. `total` is how many the filter has across every page. */
 export function InboxProvider({ ids, total, type, children }: { ids: string[]; total: number; type: string | null; children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
   const [failed, setFailed] = useState(false);
@@ -126,12 +129,12 @@ export function InboxProvider({ ids, total, type, children }: { ids: string[]; t
       {(pending || failed) && (
         <div className="undo-bar" role="status" aria-live="polite">
           {failed ? (
-            <p>Couldn&apos;t clear them. Try again.</p>
+            <p>{t("Couldn't clear them. Try again.")}</p>
           ) : (
             <>
-              <p>{cleared === 1 ? "Notification cleared." : `${cleared} notifications cleared.`}</p>
+              <p>{cleared === 1 ? t("Notification cleared.") : t("{cleared} notifications cleared.", { cleared })}</p>
               <button type="button" className="link-button undo-bar-undo" onClick={undo}>
-                <Icon name="undo" /> Undo
+                {fillNodes(t("{icon} Undo"), { icon: <Icon name="undo" /> })}
               </button>
             </>
           )}
@@ -148,11 +151,12 @@ function useInbox(): InboxState {
 
 /** Clear all, beside the heading. On a filtered page it clears that type, and says so to a screen reader. */
 export function ClearAllButton({ typeLabel }: { typeLabel: string | null }) {
+  const t = useT();
   const { allGone, clearAll } = useInbox();
   if (allGone) return null;
   return (
-    <button type="button" className="link-button notif-clear-all" onClick={clearAll} aria-label={typeLabel ? `Clear all ${typeLabel} notifications` : undefined}>
-      Clear all
+    <button type="button" className="link-button notif-clear-all" onClick={clearAll} aria-label={typeLabel ? t("Clear all {typeLabel} notifications", { typeLabel }) : undefined}>
+      {t("Clear all")}
     </button>
   );
 }
@@ -168,12 +172,13 @@ export function InboxRow({ id, className, children }: { id: string; className: s
 
 /** A row's ×: clears it, then hands focus to the next row's × (or the one before) so a keyboard can keep going. */
 export function DismissButton({ id }: { id: string }) {
+  const t = useT();
   const { dismiss } = useInbox();
   return (
     <button
       type="button"
       className="notif-x"
-      aria-label="Clear this notification"
+      aria-label={t("Clear this notification")}
       onClick={(e) => {
         const row = e.currentTarget.closest("li");
         const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLButtonElement>(".notif-x");
@@ -188,11 +193,12 @@ export function DismissButton({ id }: { id: string }) {
 
 /** The list and its pager, or, once everything on it is cleared, the caught-up line in their place. */
 export function InboxList({ children }: { children: ReactNode }) {
+  const t = useT();
   const { allGone } = useInbox();
   if (allGone)
     return (
-      <EmptyState emoji="🔔" title="You're all caught up" secondary={{ href: "/watch", label: "Watch tonight's dates" }}>
-        New texts, matches and reveals land here.
+      <EmptyState emoji="🔔" title={t("You're all caught up")} secondary={{ href: "/watch", label: t("Watch tonight's dates") }}>
+        {t("New texts, matches and reveals land here.")}
       </EmptyState>
     );
   return <>{children}</>;

@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import { REPORT_HIDE_THRESHOLD, REPORT_REASON_LABELS, REPORT_REASONS } from "@/lib/rules";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Line = { n: number; name: string; text: string };
 
@@ -13,6 +15,7 @@ type Line = { n: number; name: string; text: string };
  * it told the cast is taken back.
  */
 export default function ReportScene({ sceneId, lines }: { sceneId: string; lines: Line[] }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const [done, setDone] = useState(false);
 
@@ -30,13 +33,13 @@ export default function ReportScene({ sceneId, lines }: { sceneId: string; lines
 
   return (
     <details className="house-report">
-      <summary>Something wrong with a line?</summary>
+      <summary>{t("Something wrong with a line?")}</summary>
       {done ? (
-        <p className="notice notice-ok">Thanks, it&apos;s reported. After {REPORT_HIDE_THRESHOLD} reports a line is hidden until it&apos;s reviewed.</p>
+        <p className="notice notice-ok">{fillNodes(t("Thanks, it's reported. After {n} reports a line is hidden until it's reviewed."), { n: REPORT_HIDE_THRESHOLD })}</p>
       ) : (
         <form className="report" onSubmit={report}>
           <label>
-            Which line
+            {t("Which line")}
             <select name="line" defaultValue={lines[0]?.n}>
               {lines.map((l) => (
                 <option key={l.n} value={l.n}>
@@ -46,7 +49,7 @@ export default function ReportScene({ sceneId, lines }: { sceneId: string; lines
             </select>
           </label>
           <label>
-            Why
+            {t("Why")}
             <select name="reason" defaultValue="other">
               {REPORT_REASONS.map((reason) => (
                 <option key={reason} value={reason}>
@@ -56,7 +59,7 @@ export default function ReportScene({ sceneId, lines }: { sceneId: string; lines
             </select>
           </label>
           <button type="submit" className="secondary" disabled={busy}>
-            Report
+            {t("Report")}
           </button>
         </form>
       )}

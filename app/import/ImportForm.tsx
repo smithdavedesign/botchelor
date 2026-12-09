@@ -34,6 +34,8 @@ import {
   type HistoryItem,
   type KeptHistory,
 } from "@/lib/import-history";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** A small card to try it with (an original sample, written for this page). */
 const EXAMPLE = JSON.stringify(
@@ -98,6 +100,7 @@ type Review = { result: Imported; readBy: ReadBy; rows: HistoryRow[]; dropped: n
  * `history`: "Bring their history" is on (IMPORT_MEMORIES, lib/import-history.ts): the second box, and the checklist.
  */
 export default function ImportForm({ from = null, history = false }: { from?: string | null; history?: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,22 +125,22 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     setError(null);
     setFileNote(null);
     if (file.size > IMPORT_TEXT_MAX * 20) {
-      setError("That file is too big to be a character card.");
+      setError(t("That file is too big to be a character card."));
       return;
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (file.type === "image/png" || /\.png$/i.test(file.name)) {
       const json = cardJsonFromPng(bytes);
       if (!json) {
-        setError("That PNG has no character card inside it. Export the card as JSON, or paste its fields.");
+        setError(t("That PNG has no character card inside it. Export the card as JSON, or paste its fields."));
         return;
       }
       setText(json);
-      setFileNote(`Read the card inside ${file.name}.`);
+      setFileNote(t("Read the card inside {name}.", { name: file.name }));
       return;
     }
     setText(new TextDecoder().decode(bytes).slice(0, IMPORT_TEXT_MAX));
-    setFileNote(`Read ${file.name}.`);
+    setFileNote(t("Read {name}.", { name: file.name }));
   }
 
   async function bringIn() {
@@ -180,7 +183,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
     // Nothing pasted and a card with a line or two of its own: not worth a reading or a second screen.
     if (!historyText.trim() && source.total < HISTORY_CARD_MIN) return false;
     if (source.total < HISTORY_MIN) {
-      setError("That's too short to be a history. Paste more of it, or clear the box.");
+      setError(t("That's too short to be a history. Paste more of it, or clear the box."));
       return true;
     }
     const started = historyStartedEvent({ pasted: historyText.trim().length > 0, card: (fromCard?.has.length ?? 0) > 0, trimmed: source.trimmed }, from);
@@ -279,35 +282,33 @@ export default function ImportForm({ from = null, history = false }: { from?: st
         void bringIn();
       }}
     >
-      <label htmlFor="import-text">Your character</label>
+      <label htmlFor="import-text">{t("Your character")}</label>
       <textarea
         id="import-text"
         name="text"
         rows={10}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={"Name: …\nTagline: …\nDescription: …\nGreeting: …\nDefinition: …\n\nor a character card's JSON"}
+        placeholder={t("Name: …\nTagline: …\nDescription: …\nGreeting: …\nDefinition: …\n\nor a character card's JSON")}
         spellCheck={false}
       />
       <div className="import-actions">
         <label className="import-file button-ghost">
-          Open a card file (.json or .png)
+          {t("Open a card file (.json or .png)")}
           <input type="file" accept=".json,.png,.txt,application/json,image/png,text/plain" onChange={(e) => void readFile(e.target.files?.[0])} />
         </label>
         <button type="button" className="link-button" onClick={() => setText(EXAMPLE)}>
-          Try an example card
+          {t("Try an example card")}
         </button>
       </div>
       {fileNote && <p className="muted small">{fileNote}</p>}
       {history && (
         <div className="import-history" data-private>
           <label htmlFor="import-history">
-            Bring their history <span className="muted">(optional)</span>
+            {fillNodes(t("Bring their history {span}"), { span: <span className="muted">{t("(optional)")}</span> })}
           </label>
           <p className="muted small" id="import-history-help">
-            A chat log, a lorebook, a scenario, example dialogue: whatever holds what the two of you built. The show&apos;s reader
-            turns it into at most eight short lines, and you choose which to keep. Your paste is sent once to the show&apos;s AI
-            model to be read; we never store or log it, and only the lines you keep are saved.
+            {t("A chat log, a lorebook, a scenario, example dialogue: whatever holds what the two of you built. The show's reader turns it into at most eight short lines, and you choose which to keep. Your paste is sent once to the show's AI model to be read; we never store or log it, and only the lines you keep are saved.")}
           </p>
           <textarea
             id="import-history"
@@ -315,14 +316,14 @@ export default function ImportForm({ from = null, history = false }: { from?: st
             rows={5}
             value={historyText}
             onChange={(e) => setHistoryText(e.target.value.slice(0, IMPORT_TEXT_MAX))}
-            placeholder={"You: do you remember the storm in March?\nMarisol: The night we fixed the radio. You held the torch.\n…"}
+            placeholder={t("You: do you remember the storm in March?\nMarisol: The night we fixed the radio. You held the torch.\n…")}
             aria-describedby="import-history-help"
             spellCheck={false}
           />
           {card && card.has.length > 0 && (
             <label className="import-history-card">
               <input type="checkbox" name="history_card" checked={useCard} onChange={(e) => setUseCard(e.target.checked)} />
-              <span>Read this card&apos;s own {listWords(card.has)} too</span>
+              <span>{fillNodes(t("Read this card's own {listWords} too"), { listWords: listWords(card.has) })}</span>
             </label>
           )}
           {pending && trimNote(pending) && <p className="muted small">{trimNote(pending)}</p>}
@@ -334,7 +335,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
         </p>
       )}
       <button type="submit" disabled={busy || !text.trim()}>
-        {busy ? "Reading…" : "Bring them in"}
+        {busy ? t("Reading…") : t("Bring them in")}
       </button>
     </form>
   );

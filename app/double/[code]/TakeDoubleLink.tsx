@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { trackConversion } from "@/app/conversion";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Option ={ character_id: string; name: string; partner_id: string; partner_name: string };
 
@@ -13,6 +15,7 @@ const firstName = (name: string) => name.split(/\s+/)[0] || name;
  * book and you're taken to yours, playing.
  */
 export default function TakeDoubleLink({ code, options, datesLeft }: { code: string; options: Option[]; datesLeft: number }) {
+  const t = useT();
   const router = useRouter();
   const [pick, setPick] = useState(options[0]?.character_id ?? "");
   const [busy, setBusy] = useState(false);
@@ -35,10 +38,10 @@ export default function TakeDoubleLink({ code, options, datesLeft }: { code: str
         router.push(body.watch);
         return;
       }
-      setError(body.message ?? "That didn't work; try again in a moment.");
+      setError(body.message ?? t("That didn't work; try again in a moment."));
       setBusy(false);
     } catch {
-      setError("That didn't work; try again in a moment.");
+      setError(t("That didn't work; try again in a moment."));
       setBusy(false);
     }
   }
@@ -53,24 +56,24 @@ export default function TakeDoubleLink({ code, options, datesLeft }: { code: str
     >
       {options.length > 1 && (
         <label>
-          <span className="small">Who do you bring?</span>
+          <span className="small">{t("Who do you bring?")}</span>
           <select value={pick} onChange={(e) => setPick(e.target.value)}>
             {options.map((o) => (
               <option key={o.character_id} value={o.character_id}>
-                {o.name}, with {firstName(o.partner_name)}
+                {fillNodes(t("{name}, with {firstName}"), { name: o.name, firstName: firstName(o.partner_name) })}
               </option>
             ))}
           </select>
         </label>
       )}
       <button type="submit" className="primary" disabled={busy || !pick || datesLeft < 1}>
-        {busy ? "Booking both tables…" : `💞💞 Book the double${options.length === 1 && chosen ? ` as ${firstName(chosen.name)}` : ""}`}
+        {busy ? t("Booking both tables…") : (options.length === 1 && chosen ? t("💞💞 Book the double as {firstName}", { firstName: firstName(chosen.name) }) : t("💞💞 Book the double"))}
       </button>
       <p className="muted small">
-        {chosen ? `${firstName(chosen.name)}'s date is ${chosen.partner_name}, from this season's cast. ` : ""}
+        {chosen ? t("{firstName}'s date is {partner_name}, from this season's cast. ", { firstName: firstName(chosen.name), partner_name: chosen.partner_name }) : ""}
         {datesLeft < 1
-          ? "It spends one of your dates, and you have none left right now."
-          : `It spends one of your dates (${datesLeft} left).`}
+          ? t("It spends one of your dates, and you have none left right now.")
+          : t("It spends one of your dates ({datesLeft} left).", { datesLeft })}
       </p>
       {error && (
         <p className="thread-action-error" role="alert">

@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BETA_DAYS, getInvite, inviteSourceCounts, sourceLabel, verifyReviewToken } from "@/lib/adult/invites";
 import { getDb } from "@/lib/db";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Invite request · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Invite request · Botchelor"), robots: { index: false, follow: false } };
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -13,6 +18,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * an action on opening, so a mail scanner that opens links can't decide anything.
  */
 export default async function InviteReview({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const p = await searchParams;
   const token = typeof p.t === "string" ? p.t : null;
   const userId = verifyReviewToken(token);
@@ -21,14 +27,14 @@ export default async function InviteReview({ searchParams }: { searchParams: Sea
   if (!token || !invite || p.invalid) {
     return (
       <>
-        <h1>Invite request</h1>
+        <h1>{t("Invite request")}</h1>
         <p className="error" role="alert">
-          That link doesn&apos;t work: it&apos;s expired or wasn&apos;t for a request we have.
+          {t("That link doesn't work: it's expired or wasn't for a request we have.")}
         </p>
-        <p className="muted small">The newest request email has a working link; nothing was approved or declined.</p>
+        <p className="muted small">{t("The newest request email has a working link; nothing was approved or declined.")}</p>
         <p>
           <Link className="button" href="/">
-            Back to the show
+            {t("Back to the show")}
           </Link>
         </p>
       </>
@@ -39,50 +45,47 @@ export default async function InviteReview({ searchParams }: { searchParams: Sea
   const bySource = db ? await inviteSourceCounts(db).catch(() => []) : [];
   return (
     <section data-invite-review>
-      <h1>Invite request</h1>
+      <h1>{t("Invite request")}</h1>
       <ul>
         <li>
           <strong>{invite.email}</strong>
         </li>
-        <li className="muted small">Account {invite.user_id}</li>
-        <li>Connecting from: {invite.country ?? "unknown"}</li>
-        <li>Their note: {invite.note ?? "(none)"}</li>
-        <li data-invite-source>Came from: {sourceLabel(invite.source)}</li>
-        <li className="muted small">Asked {new Date(invite.requested_at).toUTCString()}</li>
+        <li className="muted small">{fillNodes(t("Account {user_id}"), { user_id: invite.user_id })}</li>
+        <li>{fillNodes(t("Connecting from: {x}"), { x: invite.country ?? t("unknown") })}</li>
+        <li>{fillNodes(t("Their note: {x}"), { x: invite.note ?? t("(none)") })}</li>
+        <li data-invite-source>{fillNodes(t("Came from: {sourceLabel}"), { sourceLabel: sourceLabel(invite.source) })}</li>
+        <li className="muted small">{fillNodes(t("Asked {toUTCString}"), { toUTCString: new Date(invite.requested_at).toUTCString() })}</li>
       </ul>
       {done === "approved" ? (
         <p className="notice notice-ok" data-invite-done="approved">
-          Approved: they have {BETA_DAYS} days of After Dark.{" "}
-          {p.welcomed ? "The welcome email is on its way." : "The welcome email didn't go out (email is off or capped): let them know yourself."}
+          {fillNodes((p.welcomed ? t("Approved: they have {n} days of After Dark. The welcome email is on its way.") : t("Approved: they have {n} days of After Dark. The welcome email didn't go out (email is off or capped): let them know yourself.")), { n: BETA_DAYS })}
         </p>
       ) : done === "declined" ? (
         <p className="notice" data-invite-done="declined">
-          Declined. Nothing was sent to them.
+          {t("Declined. Nothing was sent to them.")}
         </p>
       ) : invite.status !== "pending" ? (
         <p className="notice" data-invite-done={invite.status}>
-          Already {invite.status}.
+          {fillNodes(t("Already {status}."), { status: invite.status })}
         </p>
       ) : (
         <form method="post" action={`/api/invites/review?t=${encodeURIComponent(token)}`}>
           <p>
-            Approving gives them {BETA_DAYS} days free: scenes and pictures on you, video on them. The welcome email says so.
+            {fillNodes(t("Approving gives them {n} days free: scenes and pictures on you, video on them. The welcome email says so."), { n: BETA_DAYS })}
           </p>
           <button type="submit" name="action" value="approve" className="primary">
-            Approve
+            {t("Approve")}
           </button>{" "}
           <button type="submit" name="action" value="decline">
-            Decline
+            {t("Decline")}
           </button>
         </form>
       )}
       {bySource.length > 0 && (
         <p className="muted small" data-invite-sources>
-          Requests so far, by where they came from:{" "}
-          {bySource
+          {fillNodes(t("Requests so far, by where they came from: {join}."), { join: bySource
             .map((s) => `${sourceLabel(s.source)} ${s.requests}${s.pending ? ` (${s.pending} waiting)` : ""}`)
-            .join(" · ")}
-          .
+            .join(" · ") })}
         </p>
       )}
     </section>

@@ -15,11 +15,14 @@ import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "The house: what the cast is saying about tonight's dates · Botchelor",
-  description: "Every evening a few of this season's cast talk over the dates that aired, somewhere in the show's house. What they say travels: the others carry it into their next dates.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("The house: what the cast is saying about tonight's dates · Botchelor"),
+  description: t("Every evening a few of this season's cast talk over the dates that aired, somewhere in the show's house. What they say travels: the others carry it into their next dates."),
   path: "/house",
 });
+}
 
 /**
  * The house (/house; lib/house-scenes.ts): today's scene first, the earlier ones under it. A spectator page like the

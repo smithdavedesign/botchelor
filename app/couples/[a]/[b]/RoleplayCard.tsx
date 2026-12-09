@@ -10,6 +10,8 @@ import RoleplayPicker, { choiceReady, roleplayFields, type RoleplayChoice } from
 import type { RoleplayView } from "@/lib/date-roleplays";
 import { shortName } from "@/lib/names";
 import { ROLEPLAY_NOTE_MAX } from "@/lib/roleplays";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 
 /**
@@ -35,6 +37,7 @@ export default function RoleplayCard({
   /** Where the two stand, as this viewer may see it: the picker's "For these two" shelf (lib/tags.ts SETUPS_FOR_STAGE). */
   stage?: Stage | null;
 }) {
+  const t = useT();
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [mode, setMode] = useState<"idle" | "pick" | "counter">("idle");
@@ -51,7 +54,7 @@ export default function RoleplayCard({
     setMessage(null);
     const res = await requestJson(route, { character_id: me.id, ...body }, method).catch(() => null);
     setBusy(false);
-    if (!res) return setMessage({ text: "Network error. Try again.", error: true });
+    if (!res) return setMessage({ text: t("Network error. Try again."), error: true });
     if (!res.ok) return setMessage({ text: res.message, error: true });
     setView((res.data.roleplay as RoleplayView | null) ?? null);
     setMode("idle");
@@ -100,21 +103,18 @@ export default function RoleplayCard({
   return (
     <details ref={fold} className="card ux-fold roleplay-card" id="roleplay" open={startOpen || undefined}>
       <summary>
-        <h2 id="roleplay-title">🎭 A roleplay</h2>
+        <h2 id="roleplay-title">{t("🎭 A roleplay")}</h2>
         <span className="muted small fold-status">{status}</span>
       </summary>
 
       {!view && !picking && (
         <>
           <p className="muted">
-            {auto
-              ? `Pick one and ${mine} and ${theirs} play it on their next date.`
-              : `Suggest one to ${theirs}'s creator: if they agree, ${mine} and ${theirs} play it on their next date.`}{" "}
-            It&apos;s a game the two of them share for the evening; the show still decides how it ends.
+            {fillNodes((auto ? t("Pick one and {mine} and {theirs} play it on their next date. It's a game the two of them share for the evening; the show still decides how it ends.") : t("Suggest one to {theirs}'s creator: if they agree, {mine} and {theirs2} play it on their next date. It's a game the two of them share for the evening; the show still decides how it ends.")), { mine, theirs, theirs2: theirs })}
           </p>
           <p>
             <button type="button" className="secondary" onClick={() => setMode("pick")}>
-              Choose a roleplay
+              {t("Choose a roleplay")}
             </button>
           </p>
         </>
@@ -124,37 +124,36 @@ export default function RoleplayCard({
         <div className="roleplay-current">
           {view.status === "agreed" && (
             <p className="notice">
-              {view.terms.icon} <strong>{view.terms.title}</strong> plays on their next date{view.auto ? "." : ": both creators agreed."}
+              {fillNodes((view.auto ? t("{icon} {b} plays on their next date.") : t("{icon} {b} plays on their next date: both creators agreed.")), { icon: view.terms.icon, b: <strong>{view.terms.title}</strong> })}
             </p>
           )}
           {view.status === "pending" && view.your_move && (
             <p>
               💌{" "}
               <strong>
-                {shortName(view.proposed_by.name)}&apos;s creator suggests {view.round > 1 ? "another roleplay" : "a roleplay"}: {view.terms.icon} {view.terms.title}
+                {fillNodes((view.round > 1 ? t("{shortName}'s creator suggests another roleplay: {icon} {title}") : t("{shortName}'s creator suggests a roleplay: {icon} {title}")), { shortName: shortName(view.proposed_by.name), icon: view.terms.icon, title: view.terms.title })}
               </strong>
             </p>
           )}
           {view.status === "pending" && view.from_you && (
             <p>
-              You suggested {view.terms.icon} <strong>{view.terms.title}</strong>. Waiting for {theirs}&apos;s creator to agree, suggest another or pass
-              (until <When iso={view.lapses_at} style="date" />).
+              {fillNodes(t("You suggested {icon} {b}. Waiting for {theirs}'s creator to agree, suggest another or pass (until {when})."), { icon: view.terms.icon, b: <strong>{view.terms.title}</strong>, theirs, when: <When iso={view.lapses_at} style="date" /> })}
             </p>
           )}
           <p className="roleplay-premise">{view.premise}</p>
           {view.roles_line && <p className="muted small">{view.roles_line}.</p>}
           {view.note && (
             <p className="small">
-              {view.from_you ? "Your note" : "Their note"}: “{view.note}”
+              {view.from_you ? t("Your note") : t("Their note")}: “{view.note}”
             </p>
           )}
           {view.earlier.length > 0 && (
             <details className="small">
-              <summary>How they got here ({view.earlier.length === 1 ? "one round before" : `${view.earlier.length} rounds before`})</summary>
+              <summary>{fillNodes((view.earlier.length === 1 ? t("How they got here (one round before)") : t("How they got here ({length} rounds before)")), { length: view.earlier.length })}</summary>
               <ol className="list">
                 {view.earlier.map((e, i) => (
                   <li key={i}>
-                    {e.by}&apos;s side suggested “{e.title}”{e.note ? `: “${e.note}”` : ""}
+                    {fillNodes(t("{by}'s side suggested “{title}”{x}"), { by: e.by, title: e.title, x: e.note ? `: “${e.note}”` : "" })}
                   </li>
                 ))}
               </ol>
@@ -165,10 +164,10 @@ export default function RoleplayCard({
             <p className="muted small">
               {view.playing_now ? (
                 <>
-                  They&apos;re playing it now. <Link href={`/episodes/${view.playing_now}`}>Watch their date</Link>
+                  {fillNodes(t("They're playing it now. {link}"), { link: <Link href={`/episodes/${view.playing_now}`}>{t("Watch their date")}</Link> })}
                 </>
               ) : (
-                <>Book their next date and they&apos;ll play it. Unused, it lapses <When iso={view.lapses_at} style="date" />.</>
+                <>{fillNodes(t("Book their next date and they'll play it. Unused, it lapses {when}."), { when: <When iso={view.lapses_at} style="date" /> })}</>
               )}
             </p>
           )}
@@ -177,23 +176,23 @@ export default function RoleplayCard({
             {view.status === "pending" && view.your_move && (
               <>
                 <button type="button" className="primary" disabled={busy} onClick={() => void answer("agree", "Agreed: it plays on their next date.")}>
-                  Agree
+                  {t("Agree")}
                 </button>{" "}
                 {view.rounds_left > 0 && (
                   <>
                     <button type="button" className="secondary" disabled={busy} onClick={startCounter}>
-                      Suggest another
+                      {t("Suggest another")}
                     </button>{" "}
                   </>
                 )}
                 <button type="button" className="button-ghost" disabled={busy} onClick={() => void answer("decline", "Passed: their next date plays without one.")}>
-                  Not this time
+                  {t("Not this time")}
                 </button>
               </>
             )}
             {view.status === "pending" && view.from_you && (
               <button type="button" className="link-button" disabled={busy} onClick={() => void answer("withdraw", "Taken back.")}>
-                Take it back
+                {t("Take it back")}
               </button>
             )}
             {view.status === "agreed" && !view.playing_now && (
@@ -201,18 +200,18 @@ export default function RoleplayCard({
                 {auto && (
                   <>
                     <button type="button" className="link-button" disabled={busy} onClick={() => setMode("pick")}>
-                      Choose another
+                      {t("Choose another")}
                     </button>
                     {" · "}
                   </>
                 )}
                 <button type="button" className="link-button" disabled={busy} onClick={() => void answer("withdraw", "Called off: their next date plays without one.")}>
-                  Call it off
+                  {t("Call it off")}
                 </button>
               </>
             )}
           </p>
-          {view.status === "pending" && view.your_move && <p className="muted small">Round {view.round} of {view.round + view.rounds_left}.</p>}
+          {view.status === "pending" && view.your_move && <p className="muted small">{fillNodes(t("Round {round} of {x}."), { round: view.round, x: view.round + view.rounds_left })}</p>}
         </div>
       )}
 
@@ -221,8 +220,8 @@ export default function RoleplayCard({
           <RoleplayPicker me={me.name} them={them.name} value={choice} onChange={setChoice} signedIn={signedIn} stage={stage} />
           {!auto && (
             <label className="roleplay-note">
-              A line to {theirs}&apos;s creator <span className="muted small">(optional)</span>
-              <input type="text" maxLength={ROLEPLAY_NOTE_MAX} value={note} placeholder="I think they'd love this one" onChange={(e) => setNote(e.target.value)} />
+              {t("A line to {theirs}'s creator", { theirs })}{" "}<span className="muted small">{t("(optional)")}</span>
+              <input type="text" maxLength={ROLEPLAY_NOTE_MAX} value={note} placeholder={t("I think they'd love this one")} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
           <p className="action-hint">
@@ -232,10 +231,10 @@ export default function RoleplayCard({
               disabled={busy || !choiceReady(choice)}
               onClick={() => void (mode === "counter" ? answer("counter", `Sent to ${theirs}'s creator instead.`) : propose())}
             >
-              {busy ? "Sending…" : auto ? "Play this on their next date" : mode === "counter" ? "Suggest this instead" : `Suggest it to ${theirs}'s creator`}
+              {busy ? t("Sending…") : auto ? t("Play this on their next date") : mode === "counter" ? t("Suggest this instead") : t("Suggest it to {theirs}'s creator", { theirs })}
             </button>{" "}
             <button type="button" className="button-ghost" disabled={busy} onClick={() => (setMode("idle"), setChoice(null))}>
-              Cancel
+              {t("Cancel")}
             </button>
           </p>
         </>

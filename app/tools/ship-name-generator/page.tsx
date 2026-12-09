@@ -5,6 +5,7 @@ import ShipForm from "../../ship/ShipForm";
 import MoreTools from "../MoreTools";
 import JsonLd from "@/app/JsonLd";
 import { toolJsonLd } from "@/lib/seo";
+import { getMetaT } from "@/lib/i18n/server";
 
 const PATH = SHIP_TOOL_PATH;
 const TITLE = "OC ship name generator";
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
  * The OC ship name generator (lib/ship-names.ts): a page for people searching "ship name generator". Two names go
  * to their own shareable /ship/<a>/<b> page, which ends one click from /create.
  */
-export default function ShipNameGeneratorPage() {
+export default async function ShipNameGeneratorPage() {
+  const t = await getMetaT();
   return (
     <>
       <section className="card ship-tool">
@@ -33,7 +35,7 @@ export default function ShipNameGeneratorPage() {
           Type two names and get their ship names: the start of one blended into the end of the other, both ways round,
           best first.
         </p>
-        <ShipForm />
+        <ShipForm t={t} />
         <p className="muted small">
           Free, no sign-up. The same two names always make the same ship names, so the page they land on is a link you
           can share. Try <Link href="/ship/juniper/dex">Juniper × Dex</Link>. No pair in mind? The{" "}

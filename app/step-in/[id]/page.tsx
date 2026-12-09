@@ -6,8 +6,12 @@ import { authFromCookieStore } from "@/lib/http";
 import { getStepIn } from "@/lib/step-in";
 import { stepInAccessFromCookies } from "@/lib/step-in-access";
 import StepInStage from "./StepInStage";
+import { getMetaT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "On a date · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("On a date · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /**
  * Your step-in date (lib/step-in.ts), live: yours to play line by line, then the reveal and your choice to air it. Only

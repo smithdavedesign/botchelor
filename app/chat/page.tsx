@@ -18,14 +18,20 @@ import { shortName } from "@/lib/names";
 import { pageHref, pageOf, parsePage } from "@/lib/paging";
 import { seasonCastCards } from "@/lib/season-cast";
 import { shared } from "@/lib/shared-cache";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Chat · Botchelor",
-  description: "Every text in one place: the characters texting you, and your characters' own threads.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("Chat · Botchelor"),
+  description: t("Every text in one place: the characters texting you, and your characters' own threads."),
   robots: { index: false, follow: false },
 };
+}
 
 type Props = { searchParams?: Promise<{ show?: string | string[]; page?: string | string[]; character?: string | string[] }> };
 
@@ -46,7 +52,7 @@ const castFaces = async (): Promise<ChatFace[]> =>
       .map((c) => ({ id: c.id, name: c.name, hue: c.hue, house: true, portrait: c.portrait })),
   ).catch(() => []);
 
-function Row({ r }: { r: ChatRow }) {
+function Row({ r, t }: { r: ChatRow; t: T }) {
   const news = r.unread > 0 || r.new_match;
   return (
     <li>
@@ -66,18 +72,18 @@ function Row({ r }: { r: ChatRow }) {
           </span>
           {/* "New match" leads the preview line rather than squeezing the name (2026-11-20 mobile audit, B3). */}
           <span className="matches-row-preview">
-            {r.new_match && <span className="badge matches-new">New match</span>}
+            {r.new_match && <span className="badge matches-new">{t("New match")}</span>}
             {r.last ? (
               <>
                 {r.last.by && <span className="muted">{r.last.by}: </span>}
                 {r.last.text}
               </>
             ) : (
-              <span className="muted">{r.kind === "dating" ? "Matched, no texts yet" : "No texts yet"}</span>
+              <span className="muted">{r.kind === "dating" ? t("Matched, no texts yet") : t("No texts yet")}</span>
             )}
           </span>
         </span>
-        {news && <span className="matches-dot" aria-label={r.unread > 0 ? `${r.unread} new` : "New match"} />}
+        {news && <span className="matches-dot" aria-label={r.unread > 0 ? t("{unread} new", { unread: r.unread }) : t("New match")} />}
       </Link>
     </li>
   );
@@ -95,6 +101,7 @@ function Row({ r }: { r: ChatRow }) {
  * for each of the others is the header's to say.
  */
 export default async function ChatPage({ searchParams }: Props = {}) {
+  const t = await getT();
   const sp = (await searchParams) ?? {};
   const filter = chatFilter(sp.show);
   const store = await cookies();
@@ -130,29 +137,29 @@ export default async function ChatPage({ searchParams }: Props = {}) {
     <article className="chat-page matches-page">
       <CompanionsTabs current="chats" />
       <header className="matches-head">
-        <h1>Chat</h1>
+        <h1>{t("Chat")}</h1>
         {/* The ways to start something, beside a list; an empty inbox carries its own below, once. */}
         {inbox.counts.all > 0 && (
           <p className="chat-start">
             {textDoor && (
               <Link className="button" href="/companion" data-track="chat-text-someone">
-                Text someone
+                {t("Text someone")}
               </Link>
             )}
             {findMatch ? (
               <Link className="button secondary" href={findMatch} data-track="chat-find-match">
-                Find a match
+                {t("Find a match")}
               </Link>
             ) : (
               <Link className="button secondary" href="/create?next=%2Fchat" data-track="chat-make">
-                Make your character
+                {t("Make your character")}
               </Link>
             )}
           </p>
         )}
       </header>
       <p className="muted small chat-lede">
-        Every text in one place: the characters texting you, and {first ? `${inbox.characters.length > 1 ? "your characters'" : `${first}'s`} own threads` : "your character's own threads once you have one"}.
+        {!first ? t("Every text in one place: the characters texting you, and your character's own threads once you have one.") : inbox.characters.length > 1 ? t("Every text in one place: the characters texting you, and your characters' own threads.") : t("Every text in one place: the characters texting you, and {name}'s own threads.", { name: first })}
       </p>
       {only && <RememberCharacter id={only.id} />}
       {/* Whose chats (lib/current-character.ts): nothing for someone with one character or none. */}
@@ -161,23 +168,21 @@ export default async function ChatPage({ searchParams }: Props = {}) {
           {only ? (
             <>
               <span className="chat-who-chip" aria-current="true">
-                <Avatar seed={lead.id} name={lead.name} hue={lead.hue} portraitSrc={lead.portrait} size={20} decorative round />
-                Just {first}&apos;s chats
+                {fillNodes(t("{avatar}Just {first}'s chats"), { avatar: <Avatar seed={lead.id} name={lead.name} hue={lead.hue} portraitSrc={lead.portrait} size={20} decorative round />, first })}
               </span>
               <Link href={pageHref("/chat", { show: filter === "all" ? undefined : filter }, "page", 1)} className="chat-who-clear" scroll={false}>
-                Show every character&apos;s
+                {t("Show every character's")}
               </Link>
             </>
           ) : (
             <Link href={pageHref("/chat", { character: lead.id, show: filter === "all" ? undefined : filter }, "page", 1)} className="chat-who-chip" scroll={false}>
-              <Avatar seed={lead.id} name={lead.name} hue={lead.hue} portraitSrc={lead.portrait} size={20} decorative round />
-              Just {first}&apos;s
+              {fillNodes(t("{avatar}Just {first}'s"), { avatar: <Avatar seed={lead.id} name={lead.name} hue={lead.hue} portraitSrc={lead.portrait} size={20} decorative round />, first })}
             </Link>
           )}
         </p>
       )}
       {inbox.counts.all > 0 && (
-        <nav className="segmented chat-filter" aria-label="Which chats">
+        <nav className="segmented chat-filter" aria-label={t("Which chats")}>
           {CHAT_FILTERS.map((f) => (
             <Link key={f} href={href(f)} className="segmented-tab" aria-current={f === filter ? "page" : undefined} scroll={false}>
               {FILTER_LABEL[f]} <span className="segmented-count">{counts[f]}</span>
@@ -190,28 +195,28 @@ export default async function ChatPage({ searchParams }: Props = {}) {
         <>
           <ul className="matches-list chat-list">
             {shown.items.map((r) => (
-              <Row key={r.key} r={r} />
+              <Row t={t} key={r.key} r={r} />
             ))}
           </ul>
-          <Pager page={shown.page} pages={shown.pages} label="Chat pages" href={(n) => href(filter, n)} prev="Newer" next="Older" scroll={false} />
+          <Pager page={shown.page} pages={shown.pages} label={t("Chat pages")} href={(n) => href(filter, n)} prev="Newer" next="Older" scroll={false} />
         </>
       ) : inbox.counts.all > 0 ? (
         // Threads of the other kind only: say what this kind is and how one starts.
         filter === "dating" ? (
-          <EmptyState emoji="💌" title={hasCharacter ? "No matches texting yet" : "This is where your character's texts go"} action={findMatch ? { href: findMatch, label: "Find a match" } : { href: "/create?next=%2Fchat", label: "Make your character" }} secondary={{ href: href("all"), label: "All chats" }}>
-            {hasCharacter ? "A like both ways is a match, and the two start texting. Every date partner texts here too." : "Make a character and its matches and date partners text each other here."}
+          <EmptyState emoji="💌" title={hasCharacter ? t("No matches texting yet") : t("This is where your character's texts go")} action={findMatch ? { href: findMatch, label: t("Find a match") } : { href: "/create?next=%2Fchat", label: t("Make your character") }} secondary={{ href: href("all"), label: t("All chats") }}>
+            {hasCharacter ? t("A like both ways is a match, and the two start texting. Every date partner texts here too.") : t("Make a character and its matches and date partners text each other here.")}
           </EmptyState>
         ) : (
-          <EmptyState emoji="💬" title="Nobody is texting you yet" action={textDoor ? { href: "/companion", label: "Text someone" } : undefined} secondary={{ href: href("all"), label: "All chats" }}>
-            Text any of the cast, or your own character: it texts you after its dates.
+          <EmptyState emoji="💬" title={t("Nobody is texting you yet")} action={textDoor ? { href: "/companion", label: t("Text someone") } : undefined} secondary={{ href: href("all"), label: t("All chats") }}>
+            {t("Text any of the cast, or your own character: it texts you after its dates.")}
           </EmptyState>
         )
       ) : (
         <section className="card chat-empty" aria-labelledby="chat-empty-title">
-          <h2 id="chat-empty-title">No texts yet</h2>
+          <h2 id="chat-empty-title">{t("No texts yet")}</h2>
           <p className="muted">
-            {faces.length > 0 && textDoor ? "Text one of the cast now. They're AI characters on a dating show, and they'll tell you how their week is going." : "Texts land here once you have someone to text."}
-            {!hasCharacter && " Or make your own character: it goes on dates, and texts you after each one."}
+            {faces.length > 0 && textDoor ? t("Text one of the cast now. They're AI characters on a dating show, and they'll tell you how their week is going.") : t("Texts land here once you have someone to text.")}
+            {!hasCharacter && t(" Or make your own character: it goes on dates, and texts you after each one.")}
           </p>
           {faces.length > 0 && (
             <ul className="chat-cast">
@@ -223,7 +228,7 @@ export default async function ChatPage({ searchParams }: Props = {}) {
                     <TalkButton
                       characterId={c.id}
                       name={shortName(c.name)}
-                      label={`Text ${shortName(c.name)}`}
+                      label={t("Text {shortName}", { shortName: shortName(c.name) })}
                       className="chat-cast-talk"
                       track="verb-text"
                       face={
@@ -241,7 +246,7 @@ export default async function ChatPage({ searchParams }: Props = {}) {
                       </Link>
                       {textDoor && (
                         <Link className="button secondary small" href="/account?next=%2Fchat">
-                          Sign in to text
+                          {t("Sign in to text")}
                         </Link>
                       )}
                     </>
@@ -255,16 +260,16 @@ export default async function ChatPage({ searchParams }: Props = {}) {
                 (2026-12-06 designer's-eye audit, item 3); making or matching a character is the second. */}
             {textDoor && (
               <Link className="button" href="/companion" data-track="chat-text-someone">
-                Text someone
+                {t("Text someone")}
               </Link>
             )}
             {hasCharacter && findMatch ? (
               <Link className={textDoor ? "button secondary" : "button"} href={findMatch} data-track="chat-find-match">
-                Find {first} a match
+                {fillNodes(t("Find {first} a match"), { first })}
               </Link>
             ) : (
               <Link className={textDoor ? "button secondary" : "button"} href="/create?next=%2Fchat" data-track="chat-make">
-                Make your character
+                {t("Make your character")}
               </Link>
             )}
           </p>
@@ -273,12 +278,12 @@ export default async function ChatPage({ searchParams }: Props = {}) {
 
       {inbox.unlisted > 0 && (
         <p className="muted small chat-foot">
-          Showing your {inbox.characters.length - inbox.unlisted} most recently active characters&apos; threads. <Link href="/matches">Every character&apos;s matches →</Link>
+          {fillNodes(t("Showing your {x} most recently active characters' threads. {link}"), { x: inbox.characters.length - inbox.unlisted, link: <Link href="/matches">{t("Every character's matches →")}</Link> })}
         </p>
       )}
       {hasCharacter && inbox.counts.dating > 0 && inbox.unlisted === 0 && (
         <p className="muted small chat-foot">
-          Matches that didn&apos;t work out are kept on <Link href="/matches">{first && inbox.characters.length === 1 ? `${first}'s matches` : "Matches"}</Link>.
+          {fillNodes(t("Matches that didn't work out are kept on {link}."), { link: <Link href="/matches">{first && inbox.characters.length === 1 ? t("{first}'s matches", { first }) : t("Matches")}</Link> })}
         </p>
       )}
     </article>

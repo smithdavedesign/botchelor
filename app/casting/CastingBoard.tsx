@@ -8,6 +8,7 @@ import VoteCast from "@/app/motion/VoteCast";
 import type { CastingBoard as Board } from "@/lib/auditions";
 import { showCrowd } from "@/lib/crowd-threshold";
 import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * The auditions as cards, each with its votes and a vote button (one vote a viewer, moved by voting again). The vote
@@ -22,12 +23,12 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
   if (!board.auditions.length) {
     return (
       <section className="card">
-        <p>No auditions yet for {board.label}. Be the first: open one of your characters and press <em>Audition</em>.</p>
+        <p>{fillNodes(t("No auditions yet for {label}. Be the first: open one of your characters and press {em}."), { label: board.label, em: <em>{t("Audition")}</em> })}</p>
       </section>
     );
   }
   return (
-    <section aria-label={`Auditions for ${board.label}`}>
+    <section aria-label={t("Auditions for {label}", { label: board.label })}>
       {error && <p className="error small" role="alert">{error}</p>}
       <ul className="casting-grid">
         {board.auditions.map((a) => {
@@ -51,16 +52,15 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
               </Link>
               {a.creator_handle && a.creator_name && (
                 <p className="small muted casting-credit">
-                  by <Link href={`/creators/${a.creator_handle}`}>{a.creator_name}</Link>
+                  {fillNodes(t("by {link}"), { link: <Link href={`/creators/${a.creator_handle}`}>{a.creator_name}</Link> })}
                 </p>
               )}
               <p className="muted small casting-bio">{a.bio}</p>
               <p className="small">
-                {a.status === "approved" && <span className="chip">Shortlisted</span>}{" "}
+                {a.status === "approved" && <span className="chip">{t("Shortlisted")}</span>}{" "}
                 {board.prize && a.status === "approved" && a.tape_url && a.posted && <span className="chip">{t("In the running for the ${usd}", { usd: board.prize.usd })}</span>}{" "}
                 <span className="muted">
-                  {counts ? `${a.votes} vote${a.votes === 1 ? "" : "s"} · ` : ""}
-                  {a.aired} {a.aired === 1 ? "date" : "dates"} aired
+                  {fillNodes((counts ? (a.aired === 1 ? (a.votes === 1 ? t("{votes} vote · {aired} date aired") : t("{votes} votes · {aired} date aired")) : (a.votes === 1 ? t("{votes} vote · {aired} dates aired") : t("{votes} votes · {aired} dates aired"))) : (a.aired === 1 ? t("{aired} date aired") : t("{aired} dates aired"))), { aired: a.aired, votes: a.votes, x: a.votes === 1 ? "" : "s" })}
                 </span>
               </p>
               <button
@@ -70,9 +70,9 @@ export default function CastingBoard({ board, viewer, insider = false }: { board
                 disabled={busy || mine}
                 onClick={() => vote(a.character_id)}
                 data-track="audition-vote"
-                title={viewer ? undefined : "Votes are one a viewer."}
+                title={viewer ? undefined : t("Votes are one a viewer.")}
               >
-                {mine ? "Your vote" : board.my_vote ? "Move my vote here" : "Vote"}
+                {mine ? t("Your vote") : board.my_vote ? t("Move my vote here") : t("Vote")}
               </button>
             </li>
           );

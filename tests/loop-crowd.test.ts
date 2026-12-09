@@ -102,14 +102,14 @@ describe("the loop arena's crowd", () => {
     // Each agent its own client name, one per personality, under the loop's "botchelor-loop-" prefix: house-run, and said so.
     const clients = (await t.db.query<{ client_name: string }>(`select distinct client_name from mcp_sessions where client_name is not null`)).rows.map((r) => r.client_name);
     expect(clients.sort()).toEqual([
-      "botchelor-loop-crowd-fieldnote",
-      "botchelor-loop-crowd-lanternfish",
-      "botchelor-loop-crowd-nightjar",
-      "botchelor-loop-crowd-orrery",
-      "botchelor-loop-crowd-quillon",
-      "botchelor-loop-crowd-tessellate",
+      "botchelor-loop-live-fieldnote",
+      "botchelor-loop-live-lanternfish",
+      "botchelor-loop-live-nightjar",
+      "botchelor-loop-live-orrery",
+      "botchelor-loop-live-quillon",
+      "botchelor-loop-live-tessellate",
     ]);
-    expect(agents.map((a: CrowdAgent) => a.userAgent)).toContain("botchelor-loop-crowd-lanternfish/2.1.0 (house-run: Lanternfish)");
+    expect(agents.map((a: CrowdAgent) => a.userAgent)).toContain("botchelor-loop-live-lanternfish/2.1.0 (house-run: Lanternfish)");
 
     const v = await visitor();
     const mine = (await call("create_character", validCharacter({ name: "Vera Atlas", extras: profile, open_to_dates: true }), v)).structuredContent.character.id;
@@ -323,7 +323,7 @@ describe("the crowd's brain", () => {
   }
 
   it("labels: every crowd agent connects under the house-run prefix, with its own name", () => {
-    expect(CROWD.every((d) => d.client.startsWith("botchelor-loop-crowd-") && d.name.length > 0)).toBe(true);
+    expect(CROWD.every((d) => d.client.startsWith("botchelor-loop-live-") && d.name.length > 0)).toBe(true);
     expect(new Set(CROWD.map((d) => d.client)).size).toBe(CROWD.length);
   });
 

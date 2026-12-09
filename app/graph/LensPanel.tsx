@@ -17,6 +17,8 @@ import { placeGlyph, type SkyEdge, type SkyNode } from "./lens";
 import LineSwatch from "./LineSwatch";
 import PairTiesPanel from "./PairTiesPanel";
 import { PANEL_PAGE, Tile, WorldLink } from "./SidePanel";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = {
   lens: SkyLens;
@@ -103,14 +105,15 @@ function Stars({ rows, label, onFocus }: { rows: { node: SkyNode; note?: string 
  * pair's lines in it, then everything between them in any view, with what made each tie (./PairTiesPanel.tsx).
  */
 export default function LensPanel({ lens, selection, nodes, edges, onClose, onFocus, world = null, onWorld, worlds = false, colorBy, clusterNames = null }: Props) {
+  const t = useT();
   if (!selection) return null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const close = (
-    <button type="button" className="constellation-close" onClick={onClose} aria-label="Close">
+    <button type="button" className="constellation-close" onClick={onClose} aria-label={t("Close")}>
       ×
     </button>
   );
-  const view = LENS_LABEL[lens];
+  const view = t(LENS_LABEL[lens]);
 
   // A place's spoke opens the place.
   const placeId = selection.kind === "node" ? (byId.get(selection.id)?.place ? selection.id : null) : byId.get(selection.a_id)?.place ? selection.a_id : null;
@@ -126,12 +129,11 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
           <div>
             <h2>{info.words}</h2>
             <p className="muted small">
-              {info.count} {info.count === 1 ? "character shares" : "characters share"} it
-              {info.count > members.length ? ` · ${members.length} on the sky` : ""}
+              {fillNodes((info.count === 1 ? (info.count > members.length ? t("{count} character shares it · {length} on the sky") : t("{count} character shares it")) : (info.count > members.length ? t("{count} characters share it · {length} on the sky") : t("{count} characters share it"))), { count: info.count, length: members.length })}
             </p>
           </div>
         </header>
-        <Stars key={placeId} rows={members} label={`${place.name} pages`} onFocus={onFocus} />
+        <Stars key={placeId} rows={members} label={t("{name} pages", { name: place.name })} onFocus={onFocus} />
       </aside>
     );
   }
@@ -152,30 +154,29 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
     const clusterColor = colorBy === "community" && node.community !== null ? communityColor(node.community) : null;
     const ties = mine.length;
     return (
-      <aside className="constellation-panel card" aria-label={`About ${node.name}`}>
+      <aside className="constellation-panel card" aria-label={t("About {name}", { name: node.name })}>
         {close}
         <header className="constellation-panel-head">
           <Tile node={node} />
           <div>
             <h2>{node.name}</h2>
             {node.private ? (
-              <p className="muted small">Private: their creator keeps them to themselves.</p>
+              <p className="muted small">{t("Private: their creator keeps them to themselves.")}</p>
             ) : (
               <p className="muted small">
-                {node.kind_label && <span className="badge">{node.kind_label}</span>} {node.origin ? `${ORIGIN_LABEL[node.origin]} · ` : ""}
-                {ties} {ties === 1 ? "tie" : "ties"} in {view}
+                {fillNodes((ties === 1 ? t("{x} {x2}{ties} tie in {view}") : t("{x} {x2}{ties} ties in {view}")), { x: node.kind_label && <span className="badge">{node.kind_label}</span>, x2: node.origin ? `${ORIGIN_LABEL[node.origin]} · ` : "", ties, view })}
               </p>
             )}
             {colorBy === "community" && node.community !== null && (
               <p className="muted small constellation-cluster-name">
                 <span className={`constellation-swatch${clusterColor ? "" : " is-grey"}`} style={clusterColor ? { background: clusterColor } : undefined} aria-hidden />{" "}
                 {clusterLine(node.community, clusterNames)}
-                {clusterColor ? "" : " (a smaller one, in grey)"}
+                {clusterColor ? "" : t(" (a smaller one, in grey)")}
               </p>
             )}
           </div>
         </header>
-        {!node.private && rows.length > 0 && <Stars key={`${lens}:${node.id}`} rows={rows} label={`${node.name}'s ties pages`} onFocus={onFocus} />}
+        {!node.private && rows.length > 0 && <Stars key={`${lens}:${node.id}`} rows={rows} label={t("{name}'s ties pages", { name: node.name })} onFocus={onFocus} />}
         {!node.private && (
           <p className="constellation-panel-links">
             {worlds && <WorldLink id={node.id} name={node.name} />}
@@ -185,15 +186,15 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
                   type="button"
                   className="button-ghost small"
                   onClick={() => onWorld(world === node.id ? null : node.id)}
-                  title={world === node.id ? "Back to the whole sky" : "Them, their ties here, and those people's ties"}
+                  title={world === node.id ? t("Back to the whole sky") : t("Them, their ties here, and those people's ties")}
                   data-track={world === node.id ? "graph-world-off" : "graph-world"}
                 >
-                  {world === node.id ? "Show everyone" : "Just their corner of the sky"}
+                  {world === node.id ? t("Show everyone") : t("Just their corner of the sky")}
                 </button>{" "}
               </>
             )}
             <Link className="button-ghost small" href={`/characters/${node.id}`}>
-              Their card →
+              {t("Their card →")}
             </Link>
           </p>
         )}
@@ -208,7 +209,7 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
   const anyPrivate = a.private || b.private;
   const dated = (edge.lines ?? []).some((l) => l.k.includes("dated"));
   return (
-    <aside className="constellation-panel card" aria-label={`${a.name} and ${b.name}`}>
+    <aside className="constellation-panel card" aria-label={t("{name} and {name2}", { name: a.name, name2: b.name })}>
       {close}
       <header className="constellation-panel-head">
         <span className="constellation-pair">
@@ -221,7 +222,7 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
             {a.name} × {b.private ? "🔒 " : ""}
             {b.name}
           </h2>
-          {edge.masked && <p className="muted small">One of them is private: what&apos;s between them stays between them.</p>}
+          {edge.masked && <p className="muted small">{t("One of them is private: what's between them stays between them.")}</p>}
         </div>
       </header>
       {!edge.masked && (
@@ -241,7 +242,7 @@ export default function LensPanel({ lens, selection, nodes, edges, onClose, onFo
           {dated && (
             <>
               <Link className="button-ghost small" href={`/couples/${edge.a_id}/${edge.b_id}`}>
-                Their story →
+                {t("Their story →")}
               </Link>{" "}
             </>
           )}

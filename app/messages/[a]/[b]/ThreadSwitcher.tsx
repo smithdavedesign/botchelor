@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * Switch to another of this character's chats, like a dating app's (David, 2026-10-18): a ▾ beside the name, the
@@ -8,11 +9,12 @@ import { useRouter } from "next/navigation";
  * one screen back, on Matches. Shown only when there's another chat to switch to.
  */
 export default function ThreadSwitcher({ chats, current }: { chats: { href: string; name: string }[]; current: string }) {
+  const t = useT();
   const router = useRouter();
   if (chats.length < 2) return null;
   return (
-    <label className="thread-switcher" title="Switch chat">
-      <span className="sr-only">Switch chat</span>
+    <label className="thread-switcher" title={t("Switch chat")}>
+      <span className="sr-only">{t("Switch chat")}</span>
       <span className="thread-switcher-arrow" aria-hidden="true">
         ▾
       </span>

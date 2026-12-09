@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { namesArtist } from "@/lib/prompt-artists";
 import { type LibraryPrompt, type PromptTag, sourceOf } from "@/lib/prompts-library";
 import PromptText from "./PromptText";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * The tone a card's swatch takes from its tags (app/ux/prompts.css paints each from the brand's two accents): the first
@@ -36,7 +37,7 @@ type Props = {
  * row): the dataset beside a swatch in the tags' tone, the text, its tags, then one button row on the right. The `li`
  * keeps `class="prompt-item"` exactly: the screenshot scripts and tests count it.
  */
-export default function PromptCard({ prompt, tags, tagHref, currentTag = null, clamp = false, actions }: Props) {
+export default function PromptCard({ prompt, tags, tagHref, currentTag = null, clamp = false, actions, t = english }: Props & { t?: T }) {
   const source = sourceOf(prompt);
   return (
     <li className="prompt-item" data-tone={promptTone(tags)}>
@@ -46,14 +47,14 @@ export default function PromptCard({ prompt, tags, tagHref, currentTag = null, c
         {/* The datasets' prompts often ask for a living artist's style (lib/prompt-artists.ts): said on the card, and the
             library can leave these out. */}
         {namesArtist(prompt.prompt) && (
-          <span className="chip prompt-artist" title="This prompt asks for a real artist's style. The library can hide these: tick the box above the list.">
-            names an artist
+          <span className="chip prompt-artist" title={t("This prompt asks for a real artist's style. The library can hide these: tick the box above the list.")}>
+            {t("names an artist")}
           </span>
         )}
       </p>
       {clamp ? <PromptText text={prompt.prompt} /> : <p className="prompt-text">{prompt.prompt}</p>}
       {tags.length > 0 && (
-        <ul className="prompt-tags" aria-label="Tags">
+        <ul className="prompt-tags" aria-label={t("Tags")}>
           {tags.map((t) => (
             <li key={t.id}>
               <Link className={`prompt-tag${t.studio ? "" : " is-facet"}${t.nsfw ? " is-nsfw" : ""}`} href={tagHref(t.id)} aria-current={t.id === currentTag ? "true" : undefined}>

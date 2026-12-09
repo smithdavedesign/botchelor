@@ -7,6 +7,8 @@ import { trackConversion } from "@/app/conversion";
 import { queueEvent } from "@/app/engagement";
 import Icon from "@/app/Icon";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Credit = { handle: string; display_name: string };
 
@@ -29,6 +31,7 @@ export default function InviteApply({
   lead: string | null;
   retry?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pick, setPick] = useState(characters[0]?.id ?? "");
   const [form, setForm] = useState<Credit>({ handle: "", display_name: "" });
@@ -63,7 +66,7 @@ export default function InviteApply({
       router.refresh();
       setBusy(false);
     } catch {
-      setError("That didn't reach the server. Try again in a moment.");
+      setError(t("That didn't reach the server. Try again in a moment."));
       setBusy(false);
     }
   }
@@ -78,7 +81,7 @@ export default function InviteApply({
     >
       {!retry && characters.length > 1 && (
         <label>
-          <span className="small">Which character?</span>
+          <span className="small">{t("Which character?")}</span>
           <select value={pick} onChange={(e) => setPick(e.target.value)}>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>
@@ -91,27 +94,27 @@ export default function InviteApply({
       {!retry &&
         (credit ? (
           <p className="muted small">
-            We credit you as <Link href={`/creators/${credit.handle}`}>{credit.display_name}</Link> (@{credit.handle}).
+            {fillNodes(t("We credit you as {link} (@{handle})."), { link: <Link href={`/creators/${credit.handle}`}>{credit.display_name}</Link>, handle: credit.handle })}
           </p>
         ) : (
           <fieldset className="casting-invite-credit">
-            <legend className="small">Your creator name (optional)</legend>
-            <input type="text" maxLength={40} placeholder="Name to credit you by" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} aria-label="Name to credit you by" />
-            <input type="text" maxLength={24} placeholder="handle (letters, numbers, _)" value={form.handle} onChange={(e) => setForm({ ...form, handle: e.target.value })} aria-label="Handle for your creator page" />
-            <p className="muted small">It goes on your character&apos;s page and its casting card, linked to your own creator page. Public, and never your login name or email. Leave it empty to stay unnamed.</p>
+            <legend className="small">{t("Your creator name (optional)")}</legend>
+            <input type="text" maxLength={40} placeholder={t("Name to credit you by")} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} aria-label={t("Name to credit you by")} />
+            <input type="text" maxLength={24} placeholder={t("handle (letters, numbers, _)")} value={form.handle} onChange={(e) => setForm({ ...form, handle: e.target.value })} aria-label={t("Handle for your creator page")} />
+            <p className="muted small">{t("It goes on your character's page and its casting card, linked to your own creator page. Public, and never your login name or email. Leave it empty to stay unnamed.")}</p>
           </fieldset>
         ))}
       <button type="submit" className="primary" disabled={busy || !pick || half} data-track={retry ? "casting-invite-retry" : "casting-invite-apply"}>
         {busy ? (
-          retry ? "Booking…" : "Applying…"
+          retry ? t("Booking…") : t("Applying…")
         ) : (
           <>
-            <Icon name="rose" /> {retry ? `Book ${first}'s date${lead ? ` with ${lead}` : ""}` : `Apply with ${first}`}
+            <Icon name="rose" /> {retry ? (lead ? t("Book {first}'s date with {lead}", { first, lead }) : t("Book {first}'s date", { first })) : t("Apply with {first}", { first })}
           </>
         )}
       </button>
-      {!retry && <p className="muted small">Applying means you agree to the terms below.</p>}
-      {half && <p className="muted small">Fill in both the name and the handle, or neither.</p>}
+      {!retry && <p className="muted small">{t("Applying means you agree to the terms below.")}</p>}
+      {half && <p className="muted small">{t("Fill in both the name and the handle, or neither.")}</p>}
       {error && (
         <p className="error small" role="alert">
           {error}

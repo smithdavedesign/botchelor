@@ -70,12 +70,18 @@ describe("#1154: create_character refuses a look-alike unless keep_look_alike: t
     const out = r.structuredContent;
     expect(out).toMatchObject({ code: "look_alike", saved: false, look_alikes: [expect.objectContaining({ id: first.id, name: "Ingeborg Salvesen", why: expect.stringMatching(/Ingeborg Salvesen/) })] });
     // #1879: the way to keep it comes first, before the details (what matched, names and jobs to try).
-    expect(out.error).toMatch(/^Nothing was saved: it reads a lot like Ingeborg Salvesen\. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook\. It reads a lot like Ingeborg Salvesen \(/);
+    expect(out.error).toMatch(/^Nothing was saved: it reads a lot like Ingeborg Salvesen\. To create it as it is anyway, call again with keep_look_alike: true; or change the job in its bio \(or extras\.occupation\) or its hook\. It reads a lot like Ingeborg Salvesen \(/);
     expect(out.error).toMatch(/What matched: .*Names nobody's first name matches: /);
     expect(out.try_names.length).toBeGreaterThan(0);
     expect(out.try_instead.length).toBeGreaterThan(0);
     expect(out.originality.verdict).toBe("consider changing");
     expect(out.keep_look_alike_note).toMatch(/keep_look_alike: true/);
+    // #2843 (the 2026-12-09-0733 run): create_character has no job field, so every way out names where a job goes.
+    for (const words of [out.error, out.keep_look_alike_note, out.try_note, out.originality.verdict_note]) {
+      expect(words).not.toMatch(/change its job/);
+    }
+    expect(out.keep_look_alike_note).toMatch(/the job in its bio \(or extras\.occupation\)/);
+    expect(out.try_note).toMatch(/put one in bio .* or extras\.occupation; there's no job field/);
     expect(await count("Vesna Horvat")).toBe(0);
   });
 

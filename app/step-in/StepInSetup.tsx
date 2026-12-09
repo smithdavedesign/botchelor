@@ -8,6 +8,8 @@ import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
 import { trackConversion } from "@/app/conversion";
 import type { CrisisResources } from "@/lib/crisis";
 import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_PRONOUNS, type Persona } from "@/lib/step-in-shared";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Mine = { id: string; name: string; hue: number | null; portrait: string | null };
 /** Where a refusal sends them (lib/step-in.ts StepInNext): each a link under the sentence. */
@@ -57,6 +59,7 @@ export default function StepInSetup({
   lengths: { speed_date: number; classic: number };
   attest?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [as, setAs] = useState<"you" | string>(characters.length && !persona ? characters[0].id : "you");
   const [name, setName] = useState(persona?.name ?? "");
@@ -73,7 +76,7 @@ export default function StepInSetup({
     return (
       <p className="cta-row">
         <button type="button" className="button" onClick={() => router.push(`/step-in/${resumeId}`)} data-track="step-in-resume">
-          Back to your date with {castFirst}
+          {fillNodes(t("Back to your date with {castFirst}"), { castFirst })}
         </button>
       </p>
     );
@@ -94,14 +97,14 @@ export default function StepInSetup({
         return;
       }
       if (!res.ok || !data?.path) {
-        setError({ message: data?.message ?? "That didn't work. Try again in a moment.", next: Array.isArray(data?.next) ? data.next : [] });
+        setError({ message: data?.message ?? t("That didn't work. Try again in a moment."), next: Array.isArray(data?.next) ? data.next : [] });
         return;
       }
       // Stepping into a date is starting one: the funnel's "Started a date" and RepoHQ's activation (app/conversion.ts).
       if (!data.resumed) trackConversion("step_in_started", { as: as === "you" ? "you" : "character", length });
       router.push(data.path);
     } catch {
-      setError({ message: "That didn't work. Try again in a moment.", next: [] });
+      setError({ message: t("That didn't work. Try again in a moment."), next: [] });
     } finally {
       setBusy(false);
     }
@@ -111,10 +114,10 @@ export default function StepInSetup({
     <form className="stepin-form card" onSubmit={start}>
       {crisis && <CrisisNotice resources={crisis} onClose={() => setCrisis(null)} />}
       <fieldset className="stepin-as">
-        <legend>Who are you on this date?</legend>
+        <legend>{t("Who are you on this date?")}</legend>
         <label className={`stepin-as-option${as === "you" ? " on" : ""}`}>
           <input type="radio" name="as" value="you" checked={as === "you"} onChange={() => setAs("you")} />
-          <span>🙋 Me, as myself</span>
+          <span>{t("🙋 Me, as myself")}</span>
         </label>
         {characters.map((c) => (
           <label key={c.id} className={`stepin-as-option${as === c.id ? " on" : ""}`}>
@@ -128,12 +131,12 @@ export default function StepInSetup({
       {as === "you" && (
         <div className="stepin-persona">
           <label>
-            Your name on the date
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={PERSONA_NAME_MAX} placeholder="A first name or a nickname" required autoComplete="nickname" />
+            {t("Your name on the date")}
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={PERSONA_NAME_MAX} placeholder={t("A first name or a nickname")} required autoComplete="nickname" />
           </label>
           <div className="stepin-persona-row">
             <label>
-              Pronouns
+              {t("Pronouns")}
               <select value={pronouns} onChange={(e) => setPronouns(e.target.value)}>
                 {PERSONA_PRONOUNS.map((p) => (
                   <option key={p} value={p}>
@@ -143,34 +146,34 @@ export default function StepInSetup({
               </select>
             </label>
             <label>
-              Age
+              {t("Age")}
               <input type="number" inputMode="numeric" min={18} max={120} value={age} onChange={(e) => setAge(e.target.value)} required />
             </label>
           </div>
           <label>
-            One line about you
-            <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={PERSONA_ABOUT_MAX} placeholder="Bakes too much bread, laughs at their own jokes" required />
+            {t("One line about you")}
+            <input value={about} onChange={(e) => setAbout(e.target.value)} maxLength={PERSONA_ABOUT_MAX} placeholder={t("Bakes too much bread, laughs at their own jokes")} required />
           </label>
-          <p className="muted small">{castFirst} hears only this. Use a first name or a nickname: if you air the date, it shows.</p>
+          <p className="muted small">{fillNodes(t("{castFirst} hears only this. Use a first name or a nickname: if you air the date, it shows."), { castFirst })}</p>
         </div>
       )}
 
       <fieldset className="stepin-length">
-        <legend>How long?</legend>
+        <legend>{t("How long?")}</legend>
         <label className={`stepin-as-option${length === "speed_date" ? " on" : ""}`}>
           <input type="radio" name="length" checked={length === "speed_date"} onChange={() => setLength("speed_date")} />
-          <span>A quick one ({Math.ceil(lengths.speed_date / 2)} lines each)</span>
+          <span>{fillNodes(t("A quick one ({ceil} lines each)"), { ceil: Math.ceil(lengths.speed_date / 2) })}</span>
         </label>
         <label className={`stepin-as-option${length === "classic" ? " on" : ""}`}>
           <input type="radio" name="length" checked={length === "classic"} onChange={() => setLength("classic")} />
-          <span>A full date ({Math.ceil(lengths.classic / 2)} lines each)</span>
+          <span>{fillNodes(t("A full date ({ceil} lines each)"), { ceil: Math.ceil(lengths.classic / 2) })}</span>
         </label>
       </fieldset>
 
       {attest && !blocked && (
         <label className="check stepin-attest">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
-          <span>I&apos;m 18 or over. Botchelor is an 18+ show.</span>
+          <span>{t("I'm 18 or over. Botchelor is an 18+ show.")}</span>
         </label>
       )}
       <p className="muted small">{cost}</p>
@@ -179,7 +182,7 @@ export default function StepInSetup({
       {!blocked && (
         <p className="cta-row">
           <button type="submit" className="button" disabled={busy} data-track="step-in-start">
-            {busy ? "Setting the scene…" : `Step in with ${castFirst}`}
+            {busy ? t("Setting the scene…") : t("Step in with {castFirst}", { castFirst })}
           </button>
         </p>
       )}

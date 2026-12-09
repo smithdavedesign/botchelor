@@ -74,7 +74,7 @@ export default function VerdictCard({ episodeId, endingLabel, you, partner, prev
       setError(message);
       setSignIn(data.error === "sign_in" || data.error === "guest_used_up");
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     }
     setBusy(false);
   }

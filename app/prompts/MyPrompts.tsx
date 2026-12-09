@@ -4,6 +4,8 @@ import { useState } from "react";
 import { PROMPT_MAX } from "@/lib/studio/library-limits";
 import CopyPrompt from "./CopyPrompt";
 import { useMyPrompts } from "./MyPromptsContext";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Your own prompts, at the top of the library (David, 2026-10-25: "allow them to create and save prompts to this
@@ -12,6 +14,7 @@ import { useMyPrompts } from "./MyPromptsContext";
  * browser). The list is the page's own (MyPromptsContext.tsx), shared with every card's Save.
  */
 export default function MyPrompts() {
+  const t = useT();
   const my = useMyPrompts();
   const [text, setText] = useState("");
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -19,7 +22,7 @@ export default function MyPrompts() {
   if (!my?.signedIn) {
     return (
       <p className="muted small my-prompts-signin">
-        <a href="/account">Sign in</a> to save prompts of your own, and use them in your character&apos;s Studio.
+        {fillNodes(t("{link} to save prompts of your own, and use them in your character's Studio."), { link: <a href="/account">{t("Sign in")}</a> })}
       </p>
     );
   }
@@ -27,7 +30,7 @@ export default function MyPrompts() {
   if (!mine) return null;
   return (
     <section className="card my-prompts" aria-labelledby="my-prompts-title">
-      <h2 id="my-prompts-title">✨ Your prompts</h2>
+      <h2 id="my-prompts-title">{t("✨ Your prompts")}</h2>
       <form
         className="my-prompts-form"
         onSubmit={async (e) => {
@@ -38,12 +41,12 @@ export default function MyPrompts() {
           setBusy(false);
           if (!res.ok) return setNote({ text: res.message, error: true });
           setText("");
-          setNote({ text: "Saved: it's in your Studio's Your prompts row." });
+          setNote({ text: t("Saved: it's in your Studio's Your prompts row.") });
         }}
       >
-        <textarea rows={2} value={text} maxLength={PROMPT_MAX} placeholder="Write your own: golden-hour portrait on a rooftop, wind in their hair…" onChange={(e) => setText(e.target.value)} aria-label="Your own prompt" />
+        <textarea rows={2} value={text} maxLength={PROMPT_MAX} placeholder={t("Write your own: golden-hour portrait on a rooftop, wind in their hair…")} onChange={(e) => setText(e.target.value)} aria-label={t("Your own prompt")} />
         <button type="submit" className="primary" disabled={busy || !text.trim()}>
-          Save prompt
+          {t("Save prompt")}
         </button>
       </form>
       {note && (
@@ -57,17 +60,17 @@ export default function MyPrompts() {
             <li key={p.id} className="prompt-item">
               <p className="prompt-text">{p.text}</p>
               <div className="prompt-meta">
-                <span className="muted small">{p.mode === "safe" ? "🛡 Safe" : "🌙 After Dark"}</span>
+                <span className="muted small">{p.mode === "safe" ? t("🛡 Safe") : t("🌙 After Dark")}</span>
                 <CopyPrompt text={p.text} />
                 <button type="button" className="linklike" onClick={() => void my.remove(p.id)}>
-                  delete
+                  {t("delete")}
                 </button>
               </div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="muted small">None yet: write one above, or Save one from the library below.</p>
+        <p className="muted small">{t("None yet: write one above, or Save one from the library below.")}</p>
       )}
     </section>
   );

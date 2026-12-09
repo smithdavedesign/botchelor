@@ -29,9 +29,15 @@ import TieAnswer from "./TieAnswer";
 import { openProposals, proposalOfLink } from "@/lib/social/declare";
 import When from "@/app/When";
 import EmptyState from "@/app/EmptyState";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Notifications · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Notifications · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /** A title's leading emoji ("💬 Dex texted Sam"), kept outside its link so the underline runs under words only. */
 const LEAD_EMOJI = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:[\uFE0F\u200D]|\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s+/u;
@@ -47,21 +53,21 @@ const NOTIFICATIONS_PAGE = 10;
  * The type filter's chips: All, then each type someone has any of (the design system's Notifications screen: the
  * words alone; a type with something new carries a dot, read out as "new").
  */
-function TypeFilter({ active, counts }: { active: NotificationType | null; counts: Map<NotificationType, { n: number; unread: number }> }) {
+function TypeFilter({ active, counts, t }: { active: NotificationType | null; counts: Map<NotificationType, { n: number; unread: number }>; t: T }) {
   const href = (type: NotificationType | null) => (type ? `/notifications?type=${type}` : "/notifications");
   return (
-    <nav className="filter-pills notif-filter" aria-label="Filter notifications by type">
+    <nav className="filter-pills notif-filter" aria-label={t("Filter notifications by type")}>
       <Link href={href(null)} aria-current={active === null ? "true" : undefined}>
-        All
+        {t("All")}
       </Link>
-      {NOTIFICATION_TYPES.filter((t) => (counts.get(t)?.n ?? 0) > 0 || t === active).map((t) => {
-        const c = counts.get(t) ?? { n: 0, unread: 0 };
+      {NOTIFICATION_TYPES.filter((ty) => (counts.get(ty)?.n ?? 0) > 0 || ty === active).map((ty) => {
+        const c = counts.get(ty) ?? { n: 0, unread: 0 };
         return (
-          <Link key={t} href={href(t)} aria-current={active === t ? "true" : undefined}>
-            {NOTIFICATION_TYPE_LABELS[t]}
-            {c.unread > 0 && active !== t && (
+          <Link key={ty} href={href(ty)} aria-current={active === ty ? "true" : undefined}>
+            {t(NOTIFICATION_TYPE_LABELS[ty])}
+            {c.unread > 0 && active !== ty && (
               <span className="notif-filter-dot">
-                <span className="sr-only">, new</span>
+                <span className="sr-only">{t(", new")}</span>
               </span>
             )}
           </Link>
@@ -79,6 +85,7 @@ function TypeFilter({ active, counts }: { active: NotificationType | null; count
  * tap anywhere on it (2026-10-31 UX audit).
  */
 export default async function NotificationsPage({ searchParams }: { searchParams?: Promise<{ page?: string | string[]; type?: string | string[] }> } = {}) {
+  const t = await getT();
   const viewerId = userIdFromCookieStore(await cookies());
   const db = await getDb();
   const params = (await searchParams) ?? {};
@@ -123,40 +130,40 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     <InboxProvider ids={items.map((n) => n.id)} total={total} type={type}>
       <div className="section-head notif-head">
         <div>
-          <p className="kicker">Inbox</p>
-          <h1>Notifications</h1>
+          <p className="kicker">{t("Inbox")}</p>
+          <h1>{t("Notifications")}</h1>
         </div>
         <div className="notif-head-actions">
-          {items.length > 0 && <ClearAllButton typeLabel={type ? NOTIFICATION_TYPE_LABELS[type] : null} />}
+          {items.length > 0 && <ClearAllButton typeLabel={type ? t(NOTIFICATION_TYPE_LABELS[type]) : null} />}
           <NotificationSettings>
             {push && <PushToggle publicKey={push.publicKey} />}
             {viewerId && <NotificationMutes initial={muted} />}
             <div className="notif-setting">
-              <h3>Email</h3>
+              <h3>{t("Email")}</h3>
               <p className="muted">
-                Rather hear by email? Turn it on in your <Link href="/account">account</Link>.
+                {fillNodes(t("Rather hear by email? Turn it on in your {link}."), { link: <Link href="/account">{t("account")}</Link> })}
               </p>
             </div>
           </NotificationSettings>
         </div>
       </div>
       {push && <PushToggle publicKey={push.publicKey} prompt />}
-      {all > 0 && <TypeFilter active={type} counts={typeCounts} />}
+      {all > 0 && <TypeFilter t={t} active={type} counts={typeCounts} />}
       <section className="card notif-card">
         {items.length === 0 && type ? (
-          <EmptyState emoji={NOTIFICATION_TYPE_EMOJI[type]} title={`No ${NOTIFICATION_TYPE_LABELS[type].toLowerCase()} notifications`} action={{ href: "/notifications", label: "See them all" }} />
+          <EmptyState emoji={NOTIFICATION_TYPE_EMOJI[type]} title={t("No {type} notifications", { type: t(NOTIFICATION_TYPE_LABELS[type]).toLowerCase() })} action={{ href: "/notifications", label: t("See them all") }} />
         ) : items.length === 0 ? (
           <EmptyState
             emoji="🔔"
-            title="Nothing yet"
-            action={hasCharacter ? { href: "/swipe", label: "Swipe for a match" } : { href: "/create", label: "Make a character" }}
-            secondary={{ href: "/watch", label: "Watch tonight's dates" }}
+            title={t("Nothing yet")}
+            action={hasCharacter ? { href: "/swipe", label: t("Swipe for a match") } : { href: "/create", label: t("Make a character") }}
+            secondary={{ href: "/watch", label: t("Watch tonight's dates") }}
           >
-            Texts between your characters and the people they&apos;re seeing, second dates, couples moving up a stage and how your votes went all land here.
+            {t("Texts between your characters and the people they're seeing, second dates, couples moving up a stage and how your votes went all land here.")}
           </EmptyState>
         ) : (
           <InboxList>
-          <ul className="list" aria-label="Notifications">
+          <ul className="list" aria-label={t("Notifications")}>
             {items.map((n) => {
               const [emoji, title] = splitEmoji(n.title);
               // A stored body can end on its date's id, for agents (lib/notification-types.ts withoutRawIds): not for
@@ -180,7 +187,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                 )}
                 <span className="notif-main">
                   <strong className="notif-title">
-                    {!n.read && <span className="sr-only">New: </span>}
+                    {!n.read && <span className="sr-only">{t("New:")} </span>}
                     {n.link ? (
                       <Link className="stretch" href={n.link}>
                         {title}
@@ -192,7 +199,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   {n.booked ? (
                     // A "Book it" notice whose date has been booked since (lib/notifications.ts withBookings).
                     <span className="notification-booked">
-                      ✓ {n.body} <Link href={`/episodes/${n.booked.episode_id}`}>{n.booked.status === "ready" ? "Watch it" : n.booked.performed === "show" ? "Watch it being filmed" : "See the date"}</Link>
+                      ✓ {n.body} <Link href={`/episodes/${n.booked.episode_id}`}>{n.booked.status === "ready" ? t("Watch it") : n.booked.performed === "show" ? t("Watch it being filmed") : t("See the date")}</Link>
                     </span>
                   ) : (
                     body && <span className="notif-body">{body}</span>
@@ -202,7 +209,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     return p && waiting.has(p.tieId) ? <TieAnswer characterId={p.characterId} tieId={p.tieId} /> : null;
                   })()}
                   <span className="muted small">
-                    <span className="notif-type">{NOTIFICATION_TYPE_LABELS[kind]}</span> · <When iso={n.created_at} />
+                    <span className="notif-type">{t(NOTIFICATION_TYPE_LABELS[kind])}</span> · <When iso={n.created_at} />
                   </span>
                 </span>
                 <span className="notif-end">
@@ -213,7 +220,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               );
             })}
           </ul>
-          <Pager page={page} pages={pages} label="Notifications pages" href={(n) => pageHref("/notifications", type ? { type } : {}, "page", n)} prev="Newer" next="Older" />
+          <Pager page={page} pages={pages} label={t("Notifications pages")} href={(n) => pageHref("/notifications", type ? { type } : {}, "page", n)} prev="Newer" next="Older" />
           </InboxList>
         )}
       </section>

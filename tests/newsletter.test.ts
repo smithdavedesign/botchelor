@@ -289,11 +289,11 @@ describe("signing up", () => {
       return html.slice(html.indexOf('<footer class="site-footer"'));
     };
     const { default: NewsletterPage } = await import("@/app/newsletter/page");
-    const page = () => renderToStaticMarkup(NewsletterPage());
+    const page = async () => renderToStaticMarkup(await NewsletterPage());
     const ask = async () => renderToStaticMarkup(await ConfirmNewsletterPage("a-token"));
     // ON has the address: one email a week, after Sunday's reveal.
     expect(await footer()).toContain("One email a week, after Sunday&#x27;s reveal");
-    expect(page()).toContain("Every Sunday");
+    expect(await page()).toContain("Every Sunday");
     expect(await ask()).toContain("One email a week, after Sunday&#x27;s reveal.");
     // No address yet, so no letter has gone out (2026-11-22 audit: the footer promised one every week): it says so.
     for (const unset of ["", "CHANGE_ME"]) {
@@ -301,9 +301,9 @@ describe("signing up", () => {
       expect(await footer()).not.toContain("One email a week");
       expect(await footer()).toContain("It hasn&#x27;t started yet: sign up to get an email when it does");
       expect(await footer()).toContain('<input id="newsletter-footer-email" type="email"');
-      expect(page()).not.toContain("One email a week");
-      expect(page()).toContain("Not started yet");
-      expect(page()).not.toContain("Every Sunday");
+      expect(await page()).not.toContain("One email a week");
+      expect(await page()).toContain("Not started yet");
+      expect(await page()).not.toContain("Every Sunday");
       expect(await ask()).not.toContain("One email a week");
       expect(await ask()).toContain("It hasn&#x27;t started yet: the first one comes when it does");
     }

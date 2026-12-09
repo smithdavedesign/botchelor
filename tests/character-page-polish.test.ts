@@ -87,7 +87,7 @@ describe("swipes and texts", () => {
     expect(css).toMatch(/@media \(max-width: 480px\) \{\s*\.invite-row \{\s*grid-template-columns: auto minmax\(0, 1fr\);\s*\}\s*\.invite-row > :is\(button, a\) \{\s*grid-column: 2;/);
     expect(css).toMatch(/\.swipe-match-card \.push-prompt \{[^}]*text-align: left;/);
     // That row's action is a link (PushToggle's Email me).
-    expect(read("app/notifications/PushToggle.tsx")).toMatch(/<Link className="button-ghost small" href=\{signedIn \? "\/account#email-notifications" : "\/account"\}>\s*Email me/);
+    expect(read("app/notifications/PushToggle.tsx")).toMatch(/<Link className="button-ghost small" href=\{signedIn \? "\/account#email-notifications" : "\/account"\}>\s*\{t\("Email me"\)\}/);
   });
 
   it("a date's photo shows a light 'Developing…' placeholder under the picture while it's composed", () => {

@@ -6,6 +6,7 @@ import Avatar from "@/app/Avatar";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import type { TournamentChar, TournamentMatch } from "@/lib/tournaments";
+import { useT } from "@/app/I18nProvider";
 
 function Side({ c, votes, share, mine, won, open, busy, onVote }: {
   c: TournamentChar | null;
@@ -17,15 +18,16 @@ function Side({ c, votes, share, mine, won, open, busy, onVote }: {
   busy: boolean;
   onVote: () => void;
 }) {
-  if (!c) return <div className="tn-side tn-empty">To be decided</div>;
+  const t = useT();
+  if (!c) return <div className="tn-side tn-empty">{t("To be decided")}</div>;
   const face = <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} decorative />;
   const body = (
     <>
       {face}
       <span className="tn-name">
         <span className="tn-seed">{c.seed}</span> {c.name}
-        {mine && <span className="chip">Your pick</span>}
-        {won && <span className="chip">Through</span>}
+        {mine && <span className="chip">{t("Your pick")}</span>}
+        {won && <span className="chip">{t("Through")}</span>}
       </span>
       {votes !== null && (
         <span className="tn-count">
@@ -52,6 +54,7 @@ function Side({ c, votes, share, mine, won, open, busy, onVote }: {
 
 /** One match: two characters, a vote while it's open (counts once you've voted), and who went through once it closed. */
 export default function MatchVote({ tournamentId, m }: { tournamentId: string; m: TournamentMatch }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const open = m.state === "open";
   const total = m.votes ? m.votes.a + m.votes.b : 0;
@@ -70,7 +73,7 @@ export default function MatchVote({ tournamentId, m }: { tournamentId: string; m
         onVote={() => m.a && vote(m.a.id)}
       />
       <span className="tn-vs" aria-hidden="true">
-        vs
+        {t("vs")}
       </span>
       <Side
         c={m.b}

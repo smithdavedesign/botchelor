@@ -8,6 +8,9 @@ import ShipPage from "@/app/ship/[a]/[b]/page";
 import { readName, shipMerge, shipPair } from "@/lib/ship-names";
 import type { ReunionAward } from "@/lib/reunion";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 // The ship page looks up a real couple by the two names (lib/ship-couple.ts); there's no database here.
 vi.mock("@/lib/ship-couple", () => ({ shipCouple: async () => null }));
 

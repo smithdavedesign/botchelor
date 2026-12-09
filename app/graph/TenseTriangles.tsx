@@ -9,27 +9,31 @@ import { kindPairWords, styleOf } from "@/lib/social/lenses";
 // Types only: lib/social/tense.ts reads the database, and this runs in the browser.
 import type { TenseHook, TenseSide, TenseSky } from "@/lib/social/tense";
 import LineSwatch from "./LineSwatch";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Names = Record<string, string>;
 
 /** A name, linked to their world. */
 function Who({ id, names }: { id: string; names: Names }) {
+  const t = useT();
   return (
     <Link href={`/graph/world/${encodeURIComponent(id)}`} className="tense-name">
-      {names[id] ?? "someone"}
+      {names[id] ?? t("someone")}
     </Link>
   );
 }
 
 /** "Cal", "Cal and Dee", "Cal, Dee and Eve", "Cal, Dee, Eve, Fay and 3 more": each name linked. */
 function Thirds({ ids, more, names }: { ids: readonly string[]; more: number; names: Names }) {
+  const t = useT();
   const parts = ids.map((id) => <Who key={id} id={id} names={names} />);
-  const all: ReactNode[] = more > 0 ? [...parts, <span key="more">{more} more</span>] : parts;
+  const all: ReactNode[] = more > 0 ? [...parts, <span key="more">{fillNodes(t("{more} more"), { more })}</span>] : parts;
   return (
     <>
       {all.map((p, i) => (
         <span key={i}>
-          {i === 0 ? "" : i === all.length - 1 ? " and " : ", "}
+          {i === 0 ? "" : i === all.length - 1 ? t(" and ") : ", "}
           {p}
         </span>
       ))}
@@ -40,6 +44,7 @@ function Thirds({ ids, more, names }: { ids: readonly string[]; more: number; na
 /** A sour side: its line's swatch, the two (on a three-way hook, where the card doesn't already say), what's between
  * them and what made it. */
 function Side({ s, named, names, seasons }: { s: TenseSide; named: boolean; names: Names; seasons: ReadonlySet<string> }) {
+  const t = useT();
   const kind = s.kinds[0];
   const def = kind ? TIE_KINDS[kind] : null;
   const links = evidenceLinks(s.evidence, { limit: 2, closedSeasons: seasons });
@@ -52,7 +57,7 @@ function Side({ s, named, names, seasons }: { s: TenseSide; named: boolean; name
             <Who id={s.a} names={names} /> × <Who id={s.b} names={names} />
           </span>
         )}
-        <span className="muted">{s.kinds.map(kindPairWords).join(" · ") || "at odds"}</span>
+        <span className="muted">{s.kinds.map(kindPairWords).join(" · ") || t("at odds")}</span>
         {links.map((e) =>
           e.href ? (
             <Link key={e.href} href={e.href} className="tap-link">
@@ -70,6 +75,7 @@ function Side({ s, named, names, seasons }: { s: TenseSide; named: boolean; name
 }
 
 function Hook({ h, names, seasons }: { h: TenseHook; names: Names; seasons: ReadonlySet<string> }) {
+  const t = useT();
   // Two who both dated the same people is the show's own kind of triangle, so it says so.
   const both = h.warm.length && h.warm.every((k) => k === "dated") ? "both dated" : "both are close to";
   return (
@@ -77,11 +83,11 @@ function Hook({ h, names, seasons }: { h: TenseHook; names: Names; seasons: Read
       <p className="tense-hook">
         {h.shape === "three" ? (
           <>
-            <Who id={h.a} names={names} />, <Who id={h.b} names={names} /> and <Who id={h.about[0]} names={names} /> are all at odds.
+            {fillNodes(t("{who}, {who2} and {who3} are all at odds."), { who: <Who id={h.a} names={names} />, who2: <Who id={h.b} names={names} />, who3: <Who id={h.about[0]} names={names} /> })}
           </>
         ) : (
           <>
-            <Who id={h.a} names={names} /> and <Who id={h.b} names={names} /> are at odds, and {both} <Thirds ids={h.about} more={h.more} names={names} />.
+            {fillNodes(t("{who} and {who2} are at odds, and {both} {thirds}."), { who: <Who id={h.a} names={names} />, who2: <Who id={h.b} names={names} />, both, thirds: <Thirds ids={h.about} more={h.more} names={names} /> })}
           </>
         )}
       </p>
@@ -100,6 +106,7 @@ function Hook({ h, names, seasons }: { h: TenseHook; names: Names; seasons: Read
  * /graph's first load; each name links to their world and each side to what made it.
  */
 export default function TenseTriangles() {
+  const t = useT();
   const ref = useRef<HTMLElement | null>(null);
   const [near, setNear] = useState(false);
   const [got, setGot] = useState<TenseSky | null | "error" | undefined>(undefined);
@@ -132,23 +139,23 @@ export default function TenseTriangles() {
   const seasons = new Set(closedSeasons().map((s) => s.id));
   return (
     <section ref={ref} className="constellation-tense" aria-labelledby="tense-title">
-      <h2 id="tense-title">Tense triangles</h2>
+      <h2 id="tense-title">{t("Tense triangles")}</h2>
       <p className="muted small">
-        Where the network can&apos;t stay as it is: two at odds who are both close to someone, or three all at odds. Something has to give. From the public record only.
+        {t("Where the network can't stay as it is: two at odds who are both close to someone, or three all at odds. Something has to give. From the public record only.")}
       </p>
       {got === undefined ? (
         // Fetched once the section nears the screen: until then it says nothing (the 2026-11-22 audit's page capture
         // found "Loading…" under the heading of a section that hadn't started loading).
-        near && <p className="muted small">Loading…</p>
+        near && <p className="muted small">{t("Loading…")}</p>
       ) : got === "error" ? (
-        <p className="muted small">The triangles didn&apos;t load. Try again in a minute.</p>
+        <p className="muted small">{t("The triangles didn't load. Try again in a minute.")}</p>
       ) : !got || !got.hooks.length ? (
-        <p className="muted small">No tense triangles yet. One appears when two characters at odds share a friend, a relative or a coworker.</p>
+        <p className="muted small">{t("No tense triangles yet. One appears when two characters at odds share a friend, a relative or a coworker.")}</p>
       ) : (
         <>
           <p className="small">
             {/* Not the love triangles the numbers above count: these are friends, relatives and coworkers (2026-11-22 audit). */}
-            <strong>{got.unbalanced}</strong> of the {got.unbalanced + got.balanced} triangles of friends, relatives and coworkers are tense.{got.groups > got.hooks.length ? " The ones that moved most recently:" : ""}
+            {fillNodes((got.groups > got.hooks.length ? t("{b} of the {x} triangles of friends, relatives and coworkers are tense. The ones that moved most recently:") : t("{b} of the {x} triangles of friends, relatives and coworkers are tense.")), { b: <strong>{got.unbalanced}</strong>, x: got.unbalanced + got.balanced })}
           </p>
           <ol className="list tense-list">
             {got.hooks.map((h) => (
