@@ -120,7 +120,7 @@ export const houseBotLatelyWords = (lately: { minutes: number; likes_back: numbe
  * BOT_PACE_MIN, or when none came in the last hour (a script that's paused or asleep isn't answering at that pace now).
  */
 const BOT_PACE_MIN = 3;
-export type BotPace = { typical_seconds: number; p90_seconds: number; samples: number };
+export type BotPace = { typical_seconds: number; p90_seconds: number; samples: number; /** houseCrowdPace: the house-run bots', not its own. */ crowd?: true };
 export async function houseBotPace(db: Db, characterId: string): Promise<BotPace | null> {
   const r = (
     await db.query<{ typical: number | string | null; p90: number | string | null; n: number; recent: boolean | null }>(
@@ -146,6 +146,35 @@ export async function houseBotPace(db: Db, characterId: string): Promise<BotPace
   ).rows[0];
   if (!r || r.n < BOT_PACE_MIN || !r.recent || r.typical === null || r.p90 === null) return null;
   return { typical_seconds: Math.max(1, Math.round(Number(r.typical))), p90_seconds: Math.max(1, Math.round(Number(r.p90))), samples: r.n };
+}
+
+/**
+ * #2787 (run 16, 2026-12-09: reply_expected_within_seconds 2940, then a reply in about a minute): a bot just matched has
+ * no record of its own yet (houseBotPace), but the crowd runs every house-run bot from one script, so how fast the house-run
+ * bots have answered texts in the last hour is its pace too. Null with fewer than BOT_PACE_MIN (a crowd on its passes,
+ * asleep or paused). The day filter rides couple_texts' day index.
+ */
+export async function houseCrowdPace(db: Db): Promise<BotPace | null> {
+  const r = (
+    await db.query<{ typical: number | string | null; p90: number | string | null; n: number }>(
+      `with texts as (
+         select ct.character_lo, ct.character_hi, ct.who, ct.via, ct.created_at,
+                lag(ct.who) over w as prev_who, lag(ct.created_at) over w as prev_at
+           from couple_texts ct
+          where ct.day >= (now() at time zone 'utc')::date - 1 and ct.created_at > now() - interval '2 hours'
+         window w as (partition by ct.character_lo, ct.character_hi order by ct.created_at, ct.day, ct.seq)
+       ), answers as (
+         select extract(epoch from t.created_at - t.prev_at) as secs
+           from texts t join characters c on c.id = case when t.who = 'lo' then t.character_lo else t.character_hi end
+          where t.via = 'agent' and t.prev_who is not null and t.prev_who <> t.who and t.created_at > now() - interval '1 hour'
+            and not c.is_house and ${isHouseBotSql("c.owner_id")}
+       )
+       select percentile_cont(0.5) within group (order by secs) as typical, percentile_cont(0.9) within group (order by secs) as p90, count(*)::int as n
+         from answers`,
+    )
+  ).rows[0];
+  if (!r || r.n < BOT_PACE_MIN || r.typical === null || r.p90 === null) return null;
+  return { typical_seconds: Math.max(1, Math.round(Number(r.typical))), p90_seconds: Math.max(1, Math.round(Number(r.p90))), samples: r.n, crowd: true };
 }
 
 /** Whether an agent identity is the show's own cast script, so what it makes are Botchelor originals (originalSql). */
