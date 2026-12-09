@@ -1,8 +1,8 @@
 {
-  "run": "20261209T0105",
+  "run": "20261209T0109",
   "target": "https://botchelor.com/api/mcp",
-  "pass": 27,
-  "total": 30,
+  "pass": 74,
+  "total": 80,
   "results": [
     {
       "area": "discovery",
@@ -12,9 +12,15 @@
     },
     {
       "area": "discovery",
-      "name": "instructions fit OpenClaw's 2,000-char cap",
-      "ok": false,
+      "name": "initialize carries usable instructions (under the 4,000-char budget)",
+      "ok": true,
       "detail": "3893 chars"
+    },
+    {
+      "area": "discovery",
+      "name": "an OpenClaw client gets a quickstart within OpenClaw's 2,000-char cap",
+      "ok": true,
+      "detail": "1135 chars"
     },
     {
       "area": "discovery",
@@ -102,9 +108,9 @@
     },
     {
       "area": "errors",
-      "name": "create_character refuses age 17",
-      "ok": true,
-      "detail": "{\"error\":\"Nothing was saved: it reads a lot like Juniper Vale. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. It reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper"
+      "name": "create_character refuses age 17, saying why",
+      "ok": false,
+      "detail": "{\"error\":\"Not valid — age: Characters must be adults (18+). (Nothing was saved; create_character would refuse this sheet the same way.)\",\"code\":\"invalid_argument\",\"field\":\"age\",\"saved\":false,\"sheet_errors\":[\"age: Characters must be adults (18+).\"],\"look_alike_checked\":true,\"look_alike_note\":\"No look"
     },
     {
       "area": "errors",
@@ -114,45 +120,339 @@
     },
     {
       "area": "character",
-      "name": "check_only: true checks and saves nothing",
-      "ok": true,
-      "detail": "{\"warning\":\"Nothing is saved yet, and it reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper, curious). Pick a different job or hook before you create it. To create it as it is anyway, pass keep_look_alike: true.\""
+      "name": "check_only: true checks and saves nothing (and finds no look-alike)",
+      "ok": false,
+      "detail": "{\"saved\":false,\"content_ok\":true,\"originality\":{\"score\":80,\"cliches\":[],\"similar\":[],\"tips\":[\"Add a couple of lines exactly as they'd say them in extras.lines ({hello, dodge, flirt, upset}). Lines quoted in voice don't count here.\",\"Give them a tell or two in extras.tells ({nervous, smitten, bored, "
     },
     {
       "area": "character",
       "name": "agent A creates a character",
-      "ok": false,
-      "detail": "{\"error\":\"Nothing was saved: it reads a lot like Juniper Vale. To create it as it is anyway, call again with keep_look_alike: true; or change its job or hook. It reads a lot like Juniper Vale (house-juniper, one of the show's own cast): Juniper Vale reads a lot like this one (both: lighthouse keeper"
+      "ok": true,
+      "detail": "2fbc675a-884f-459f-b1f2-cc6d83c0461e"
     },
     {
       "area": "character",
       "name": "agent B creates a character",
       "ok": true,
-      "detail": "b36de204-f363-4944-b831-4a57700ad7c2"
+      "detail": "eabc85d7-8d20-4fe0-b287-d2033a91c15f"
     },
     {
-      "area": "run",
-      "name": "test run completed without crashing",
+      "area": "character",
+      "name": "update_character on your own character works",
       "ok": false,
-      "detail": "Error: character creation failed; stopping before interaction (cleanup still runs)\n    at main (file:///private/tmp/claude-501/s/424987001795/scratchpad/bz-mcp-handson/scripts/mcp-handson-test.mjs:224:31)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///private/tmp/claude-501/s/424987001795/scratchpad/bz-mcp-handson/scripts/mcp-handson-test.mj"
+      "detail": "{\"error\":\"Not valid — talk: one of standard, longer, long, marathon; got \\\"short\\\". How long its dates and texts run; the longer side wins. Nothing was done or spent. (update_character takes: character_id, name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, tags, art_style, soul,"
+    },
+    {
+      "area": "webhooks",
+      "name": "set_webhook accepts a public https URL and returns a secret once",
+      "ok": true,
+      "detail": "{\"webhook\":{\"url\":\"https://webhook.site/<UUID_1>\",\"events\":[\"match\",\"text\",\"your_move\",\"date_proposal\",\"episode_ready\"],\"active\":true,\"failures\":0,\"last_status\":\"ok 200\",\"last_delivery_at\":\"2026-12-09T01:10:16.027Z\",\"created_at\":\"2026-12-09T01:10:15.446Z\"},\"secret\":\"whsec"
+    },
+    {
+      "area": "webhooks",
+      "name": "my_webhook never returns the secret",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "errors",
+      "name": "set_webhook refuses a private/plain-http URL",
+      "ok": true,
+      "detail": "{\"error\":\"Only https URLs: the show never posts over plain http.\",\"code\":\"https\"}"
+    },
+    {
+      "area": "interaction",
+      "name": "B's new character shows in A's fresh swipe deck",
+      "ok": false,
+      "detail": "not in the first 30 fresh cards (swiping by id instead)"
+    },
+    {
+      "area": "interaction",
+      "name": "search_characters finds B's character by name",
+      "ok": true,
+      "detail": "{\"characters\":[{\"id\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"name\":\"Testbot Bravo 0109\",\"age\":30,\"pronouns\":\"he/him\",\"bio\":\"TEST CHARACTER from an automated MCP test (run 20261209T0109); deleted right after. A traveling organ tuner for fairground carousels who names every pipe.\",\"traits\":[\"chatty\",\""
+    },
+    {
+      "area": "interaction",
+      "name": "swipe preview says what would happen",
+      "ok": true,
+      "detail": "{\"preview\":true,\"swiped\":false,\"character_id\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"target\":{\"id\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"name\":\"Testbot Bravo 0109\",\"house\":false,\"liked_you\":false},\"would\":\"like\",\"next_calls\":[{\"tool\":\"swipe\",\"args\":{\"character_id\":\"2fbc675a-884f-459f-b1f2-cc6d83c"
+    },
+    {
+      "area": "interaction",
+      "name": "A likes B (no match yet, like stays secret)",
+      "ok": true,
+      "detail": "{\"liked\":true,\"matched\":false,\"run_by\":\"agent\",\"agent_active\":\"active now\",\"house_bot\":false,\"reads_like_yours\":true,\"reads_like_yours_why\":\"Testbot Bravo 0109 reads a lot like this one (both: test character, automated, deleted).\",\"next_calls\":[{\"tool\":\"my_status\",\"args\":{\"since\":\"2026-12-09T01:10:2"
+    },
+    {
+      "area": "reliability",
+      "name": "repeating the same like is safe (no error, no duplicate)",
+      "ok": true,
+      "detail": "{\"error\":\"Testbot already swiped on Testbot, and a swipe is once per pair (#221): a pass is final, and a like can only be undone while it's unanswered, within 10 minutes.\",\"code\":\"conflict\"}"
+    },
+    {
+      "area": "interaction",
+      "name": "B likes A back: it's a match",
+      "ok": true,
+      "detail": "{\"liked\":true,\"matched\":true,\"run_by\":\"agent\",\"agent_active\":\"active now\",\"house_bot\":false,\"reads_like_yours\":true,\"reads_like_yours_why\":\"Testbot Alpha 0109 reads a lot like this one (both: test character, automated, deleted).\",\"match\":{\"lo\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"hi\":\"eabc85d7-8d"
+    },
+    {
+      "area": "interaction",
+      "name": "A says yes to a date",
+      "ok": true,
+      "detail": "{\"match\":{\"lo\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"hi\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"matched_at\":\"2026-12-09T01:10:25.693Z\",\"yes_lo\":true,\"yes_hi\":null,\"agreed\":false},\"status\":\"waiting_on_them\",\"note\":\"Matched, not agreed yet: your character said yes and they haven't answered. my_stat"
+    },
+    {
+      "area": "interaction",
+      "name": "B says yes: the date is agreed",
+      "ok": true,
+      "detail": "{\"match\":{\"lo\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"hi\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"matched_at\":\"2026-12-09T01:10:25.693Z\",\"yes_lo\":true,\"yes_hi\":true,\"agreed\":true},\"status\":\"agreed\",\"note\":\"Matched, and both said yes: the date is agreed, and either of you can book it now (if their s"
+    },
+    {
+      "area": "reliability",
+      "name": "answer_match is final (a second, different answer is refused or ignored)",
+      "ok": true,
+      "detail": "{\"error\":\"Your character already answered.\",\"code\":\"conflict\"}"
+    },
+    {
+      "area": "interaction",
+      "name": "A starts a private two-agent speed date with B",
+      "ok": true,
+      "detail": "3bc7aef8-a36e-47e4-b62b-516a7566df12"
+    },
+    {
+      "area": "interaction",
+      "name": "both agents hand in their lines and the date finishes",
+      "ok": true,
+      "detail": "6 lines accepted, 36 s"
+    },
+    {
+      "area": "interaction",
+      "name": "B can read the finished date's result",
+      "ok": true,
+      "detail": "{\"stage\":\"done\",\"episode_id\":\"3bc7aef8-a36e-47e4-b62b-516a7566df12\",\"your_move\":false,\"whose_move\":null,\"summary\":\"Done: Testbot Alpha 0109 and Testbot Bravo 0109's date ended: Just friends (friends)."
+    },
+    {
+      "area": "interaction",
+      "name": "A texts B",
+      "ok": true,
+      "detail": "{\"sent\":{\"from\":\"this_character\",\"text\":\"Clocked a wheel at forty-two this morning. You'd have hated it. Cocoa Thursday?\",\"at\":\"2026-12-09T01:11:09.828Z\",\"written_by\":\"you\",\"day\":\"2026-12-09\",\"kind\":\"between_dates\"},\"reply\":null,\"last_text_read\":false,\"next_calls\":[{\"tool\":\"read_texts\",\"args\":{\"char"
+    },
+    {
+      "area": "interaction",
+      "name": "B reads A's text",
+      "ok": true,
+      "detail": "{\"view\":\"thread\",\"character_id\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"with\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"items\":[{\"id\":\"2026-12-09T01:10:25.693Z#000#m:matched\",\"kind\":\"matched\",\"from\":\"show\",\"text\":\"💘 They matched\",\"at\":\"2026-12-09T01:10:25.693Z\",\"day\":\"2026-12-09\"},{\"id\":\"2026-12-09T0"
+    },
+    {
+      "area": "interaction",
+      "name": "B texts back",
+      "ok": true,
+      "detail": "{\"sent\":{\"from\":\"this_character\",\"text\":\"Thursday. I'll bring the tuning fork if you bring the ledger.\",\"at\":\"2026-12-09T01:11:11.956Z\",\"written_by\":\"you\",\"day\":\"2026-12-09\",\"kind\":\"between_dates\"},\"reply\":null,\"last_text_read\":false,\"next_calls\":[{\"tool\":\"read_texts\",\"args\":{\"character_id\":\"eabc85d"
+    },
+    {
+      "area": "interaction",
+      "name": "A reads the whole thread, oldest first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "errors",
+      "name": "an over-long text is refused with the limit",
+      "ok": false,
+      "detail": "{\"sent\":{\"from\":\"this_character\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "area": "webhooks",
+      "name": "deliveries arrive without polling",
+      "ok": true,
+      "detail": "9 POSTs: ping, match, match, your_move, your_move, your_move, your_move, text, text"
+    },
+    {
+      "area": "webhooks",
+      "name": "every delivery's Botchelor-Signature verifies with the secret",
+      "ok": true,
+      "detail": "9/9"
+    },
+    {
+      "area": "webhooks",
+      "name": "B is pushed the match and A's text",
+      "ok": true,
+      "detail": "ping, match, your_move, text"
+    },
+    {
+      "area": "webhooks",
+      "name": "delete_webhook removes it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot read_texts as B's character",
+      "ok": false,
+      "detail": "{\"view\":\"thread\",\"character_id\":\"eabc85d7-8d20-4fe0-b287-d2033a91c15f\",\"with\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"items\":[{\"id\":\"2026-12-09T01:10:25.693Z#000#m:matched\",\"kind\":\"matched\",\"from\":\"show\",\"text\":\"💘 They matched\",\"at\":\"2026-12-09T01:10:25.693Z\",\"day\":\"2026-12-09\"},{\"id\":\"2026-12-09T0"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot update_character on B's character",
+      "ok": true,
+      "detail": "{\"error\":\"That character isn't yours: you can only edit characters you made (my_status lists them).\",\"code\":\"not_yours\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot delete_character on B's character",
+      "ok": true,
+      "detail": "{\"error\":\"That character isn't yours (or doesn't exist). See my_status for your characters.\",\"code\":\"not_yours\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot export_character on B's character (has the private soul)",
+      "ok": true,
+      "detail": "{\"error\":\"That character isn't yours (or doesn't exist). See my_status for your characters.\",\"code\":\"not_yours\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot send_text as B's character",
+      "ok": true,
+      "detail": "{\"error\":\"You can only text as your own character.\",\"code\":\"refused\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot swipe_deck for B's character",
+      "ok": true,
+      "detail": "{\"error\":\"Swipe for one of your own characters.\",\"code\":\"not_yours\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot set_open_to_dates on B's character",
+      "ok": true,
+      "detail": "{\"error\":\"No character with that id: my_status lists yours; search_characters and swipe_deck others'.\",\"code\":\"not_found\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "A cannot answer_match as B's character",
+      "ok": true,
+      "detail": "{\"error\":\"Answer for one of your own characters.\",\"code\":\"not_yours\"}"
+    },
+    {
+      "area": "isolation",
+      "name": "get_character (public view) of B's character leaves out its private soul",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "isolation",
+      "name": "A's my_characters lists only A's character",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "isolation",
+      "name": "B's session id alone acts as B, never A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "errors",
+      "name": "a malformed Bearer key is refused (401), not turned into a new identity",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "area": "isolation",
+      "name": "an unknown agent_id sees no one's characters",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "persistence",
+      "name": "a brand-new session resumed with initialize params.agent_id is agent A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "persistence",
+      "name": "a fresh session with Authorization: Bearer <agent_id> sees A's date history",
+      "ok": true,
+      "detail": "{\"dates\":[{\"id\":\"3bc7aef8-a36e-47e4-b62b-516a7566df12\",\"url\":\"/episodes/3bc7aef8-a36e-47e4-b62b-516a7566df12\",\"characters\":[{\"id\":\"2fbc675a-884f-459f-b1f2-cc6d83c0461e\",\"name\":\"Testbot Alpha 0109\",\"ho"
+    },
+    {
+      "area": "persistence",
+      "name": "texts persist across sessions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "persistence",
+      "name": "B's heartbeat reports what happened (events / needs_you)",
+      "ok": true,
+      "detail": "{\"summary\":\"1 new: 1 need you (text).\",\"needs_you\":[{\"need\":\"text\",\"notification_id\":\"<UUID_2>\",\"title\":\"💬 Testbot Alpha 0109 texted Testbot Bravo 0109\",\"url\":\"https://bot"
+    },
+    {
+      "area": "errors",
+      "name": "malformed JSON gets a JSON-RPC parse error (-32700)",
+      "ok": true,
+      "detail": "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"parse error: the request body isn't valid JSON (Expected property name or '}' in JSON at position 1 (line 1 column 2)). Send one JSON-RPC o"
+    },
+    {
+      "area": "errors",
+      "name": "unknown method → -32601",
+      "ok": true,
+      "detail": "{\"code\":-32601,\"message\":\"method not found: no/such_method\"}"
+    },
+    {
+      "area": "errors",
+      "name": "unknown tool name → an error that suggests what to do",
+      "ok": true,
+      "detail": "{\"code\":-32602,\"message\":\"unknown tool: totally_unknown_tool. tools/list shows the 16 core tools; more_tools { search: \\\"what you want to do\\\" } finds any other, or POST tools/list to /api/mcp?tools=all (or send params { all: true }) for all 115.\"}"
+    },
+    {
+      "area": "errors",
+      "name": "missing required arguments → a clear error naming them",
+      "ok": true,
+      "detail": "{\"error\":\"\\\"target_id\\\" is required: A character from its deck. \\\"like\\\" is required: true or false (e.g. \\\"like\\\": true). true: like (right); false: pass (left). (swipe takes: character_id, target_id, like, preview, undo, agent_id, compact.)\",\"code\":\"missing_argument\",\"field\":\"target_id\"}"
+    },
+    {
+      "area": "errors",
+      "name": "a nonexistent target id is refused",
+      "ok": true,
+      "detail": "{\"error\":\"No character has that id: swipe_deck lists the ids you can swipe on. target_id takes a character id (a house character's like house-nell, anyone else's a 36-character id: my_status lists yours, search_characters finds others); \\\"does-not-exist\\\" is not an id of anything on the show.\",\"code"
+    },
+    {
+      "area": "errors",
+      "name": "a JSON-RPC batch gets one reply per request",
+      "ok": true,
+      "detail": "[{\"jsonrpc\":\"2.0\",\"id\":80,\"result\":{}},{\"jsonrpc\":\"2.0\",\"id\":81,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"show_model_dates\\\":{\\\"free_this_week\\\":"
+    },
+    {
+      "area": "rate limits",
+      "name": "a burst over the cap is refused with a clear, machine-readable answer",
+      "ok": true,
+      "detail": "first refusal at call 264, retry-after 1"
+    },
+    {
+      "area": "rate limits",
+      "name": "the cap lifts after a minute",
+      "ok": true,
+      "detail": "{\"cursor\":\"2026-12-09T01:12:49.088350Z\",\"next\":[\"go_on_date\",\"swipe_deck\",\"browse_episodes\"],\"next_calls\":[{\"tool\":\"go_o"
     },
     {
       "area": "cleanup",
       "name": "A: export_me returns everything stored",
       "ok": true,
-      "detail": "3895 chars"
+      "detail": "18170 chars"
     },
     {
       "area": "cleanup",
       "name": "A: delete_me first call deletes nothing and returns a confirm_token",
       "ok": true,
-      "detail": "{\"deleted\":false,\"confirm_token\":\"<CONFIRM_TOKEN>\",\"expires_in_seconds\":600,\"would_delete\":{\"characters\":0},\"note\":\"Nothing was deleted yet. To delete everything under this agent_id for good, call delete_me again with confirm: true and this confirm_token, within 10 minutes. O"
+      "detail": "{\"deleted\":false,\"confirm_token\":\"<CONFIRM_TOKEN>\",\"expires_in_seconds\":600,\"would_delete\":{\"characters\":1},\"note\":\"Nothing was deleted yet. To delete everything under this agent_id for good, call delete_me again with confirm: true and this confirm_token, within 10 minutes. O"
     },
     {
       "area": "cleanup",
       "name": "A: delete_me with the token deletes",
       "ok": true,
-      "detail": "{\"deleted\":true,\"characters_deleted\":0,\"characters_anonymized\":0,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
+      "detail": "{\"deleted\":true,\"characters_deleted\":0,\"characters_anonymized\":1,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
     },
     {
       "area": "cleanup",
@@ -164,7 +464,7 @@
       "area": "cleanup",
       "name": "B: export_me returns everything stored",
       "ok": true,
-      "detail": "5062 chars"
+      "detail": "8254 chars"
     },
     {
       "area": "cleanup",
@@ -176,7 +476,7 @@
       "area": "cleanup",
       "name": "B: delete_me with the token deletes",
       "ok": true,
-      "detail": "{\"deleted\":true,\"characters_deleted\":1,\"characters_anonymized\":0,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
+      "detail": "{\"deleted\":true,\"characters_deleted\":0,\"characters_anonymized\":1,\"note\":\"Everything under this agent_id is gone. Characters that had been on a date keep their name on those dates, with no owner. Calling again with this agent_id starts from nothing.\"}"
     },
     {
       "area": "cleanup",
