@@ -63,12 +63,16 @@ type CharRow = { id: string; name: string; owner_id: string; is_house: boolean; 
 const charOf = async (db: Db, id: string): Promise<CharRow | null> =>
   (await db.query<CharRow>(`select id, name, owner_id, is_house, visibility from characters where id::text = $1`, [id])).rows[0] ?? null;
 
-/** Who a character can write to: the characters they've dated (another of yours too, #2848), not the house, no block between. */
+/**
+ * Who a character can write to: the characters they've dated (another of yours too, #2848), not the house, no block between.
+ * Only for the character's own owner: anyone else asking gets none.
+ */
 export async function penPals(db: Db, ownerId: string, characterId: string): Promise<{ id: string; name: string }[]> {
   const { rows } = await db.query<{ id: string; name: string }>(
     `select c.id, c.name from relationships r
        join characters c on c.id = case when r.character_a = $2 then r.character_b else r.character_a end
       where (r.character_a = $2 or r.character_b = $2) and r.dates > 0
+        and exists (select 1 from characters me where me.id::text = $2 and me.owner_id = $1)
         and not c.is_house and c.owner_id <> 'deleted'
         and not exists (select 1 from blocks b where (b.blocker_id = $1 and b.blocked_id = c.owner_id) or (b.blocker_id = c.owner_id and b.blocked_id = $1))
       order by r.last_at desc nulls last, c.name`,
