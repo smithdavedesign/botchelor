@@ -2,15 +2,17 @@ import Link from "next/link";
 import { invitePath } from "@/lib/leagues";
 import { badgeLabel } from "@/lib/rules";
 import { seasonLabel, type Badge, type PodiumEntry } from "@/lib/seasons";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /** A closed season's top 3 in one league (M4). Badges are free and carry no prizes. */
-export function Podium({ entries }: { entries: PodiumEntry[] }) {
+export function Podium({ entries, t = english }: { entries: PodiumEntry[]; t?: T }) {
   return (
     <ol className="podium">
       {entries.map((entry, i) => (
         <li key={i} className={entry.me ? "me" : undefined}>
           <span className={`medal medal-${entry.place}`}>{badgeLabel(entry.place)}</span> <strong>{entry.name}</strong>
-          {entry.me && " (you)"} <span className="muted">· {entry.points} points</span>
+          {entry.me && t(" (you)")} <span className="muted">{fillNodes(t("· {points} points"), { points: entry.points })}</span>
         </li>
       ))}
     </ol>
@@ -18,18 +20,16 @@ export function Podium({ entries }: { entries: PodiumEntry[] }) {
 }
 
 /** The viewer's own badges, across their leagues, newest season first. */
-export function BadgeList({ badges }: { badges: Badge[] }) {
+export function BadgeList({ badges, t = english }: { badges: Badge[]; t?: T }) {
   return (
     <ul className="list">
       {badges.map((badge) => (
         <li key={`${badge.season_id}-${badge.league_id}`} className="card">
-          <span className={`medal medal-${badge.place}`}>{badgeLabel(badge.place)}</span> in{" "}
-          <Link href={invitePath(badge.league_id)}>
+          {fillNodes(t("{span} in {link} {span2}"), { span: <span className={`medal medal-${badge.place}`}>{badgeLabel(badge.place)}</span>, link: <Link href={invitePath(badge.league_id)}>
             <strong>{badge.league_name}</strong>
-          </Link>{" "}
-          <span className="muted">
-            · {seasonLabel(badge.season_id)} · {badge.points} points
-          </span>
+          </Link>, span2: <span className="muted">
+            {fillNodes(t("· {seasonLabel} · {points} points"), { seasonLabel: seasonLabel(badge.season_id), points: badge.points })}
+          </span> })}
         </li>
       ))}
     </ul>

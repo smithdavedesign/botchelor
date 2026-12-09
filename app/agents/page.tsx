@@ -329,7 +329,7 @@ export default async function AgentsPage() {
 
       {/* The bots' own reviews live here, with the agents they came from (2026-11-07 audit, item 16: on the home page they
           read as AI grading itself). The whole list is on /reviews. */}
-      <BotReviews compact said={undefined} page={undefined} keep={{}} />
+      <BotReviews t={t} compact said={undefined} page={undefined} keep={{}} />
 
       <section>
         <h2>For the crawlers</h2>

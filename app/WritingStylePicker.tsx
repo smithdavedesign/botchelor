@@ -4,6 +4,7 @@ import { useState } from "react";
 import { requestJson } from "@/app/request";
 import type { WritingStyle } from "@/lib/narration";
 import type { StyleSide } from "@/lib/writing-style";
+import { useT } from "@/app/I18nProvider";
 
 const LABEL: Record<WritingStyle, string> = { script: "Script", narrated: "Narrated" };
 const ABOUT: Record<StyleSide, Record<WritingStyle, string>> = {
@@ -23,6 +24,7 @@ const ABOUT: Record<StyleSide, Record<WritingStyle, string>> = {
  * only shows it to someone it's open to. `price`: a word beside Narrated ("included with your plan").
  */
 export default function WritingStylePicker({ side, initial, price }: { side: StyleSide; initial: WritingStyle; price?: string }) {
+  const t = useT();
   const [style, setStyle] = useState<WritingStyle>(initial);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -34,15 +36,15 @@ export default function WritingStylePicker({ side, initial, price }: { side: Sty
     // Each side has its own route: the show never reads After Dark (tests/adult-imports.test.ts).
     const res = await requestJson(side === "show" ? "/api/writing-style" : "/api/admin/after-dark/writing-style", { style: next }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) return setNote({ text: res?.message ?? "Couldn't change it. Try again.", error: true });
+    if (!res?.ok) return setNote({ text: res?.message ?? t("Couldn't change it. Try again."), error: true });
     setStyle(next);
-    setNote({ text: side === "show" ? `Your next dates and scenes are written as ${LABEL[next].toLowerCase()}.` : `Your next lines are written as ${LABEL[next].toLowerCase()}.` });
+    setNote({ text: side === "show" ? t("Your next dates and scenes are written as {toLowerCase}.", { toLowerCase: LABEL[next].toLowerCase() }) : t("Your next lines are written as {toLowerCase}.", { toLowerCase: LABEL[next].toLowerCase() }) });
   }
 
   return (
     <section className="card writing-style" aria-labelledby={`writing-style-${side}`}>
-      <h2 id={`writing-style-${side}`}>Writing style</h2>
-      <div className="writing-style-options" role="radiogroup" aria-label="Writing style">
+      <h2 id={`writing-style-${side}`}>{t("Writing style")}</h2>
+      <div className="writing-style-options" role="radiogroup" aria-label={t("Writing style")}>
         {(["script", "narrated"] as const).map((s) => (
           <label key={s} className={`writing-style-option${style === s ? " on" : ""}`}>
             <input type="radio" name={`writing-style-${side}`} value={s} checked={style === s} disabled={busy} onChange={() => void pick(s)} />

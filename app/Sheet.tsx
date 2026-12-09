@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * A modal for a step that needs room or asks first (2026-10-31 UX audit, David: "if its too complicated make a model"):
@@ -22,6 +23,7 @@ export default function Sheet({ open, onClose, title, children, wide = false, fi
 /** `wide`: room for a picker of pictures (the looks builder): wider on a desktop, the whole screen on a phone. */
 /** `fit`: short content that never scrolls; the sheet grows to hold it. */
 function SheetDialog({ onClose, title, children, wide, fit }: { onClose: () => void; title: ReactNode; children: ReactNode; wide: boolean; fit: boolean }) {
+  const t = useT();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
@@ -52,7 +54,7 @@ function SheetDialog({ onClose, title, children, wide, fit }: { onClose: () => v
       <div className="sheet-body">
         <div className="sheet-head">
           <h2 id={`${id}-title`}>{title}</h2>
-          <button type="button" className="sheet-x" aria-label="Close" onClick={onClose}>
+          <button type="button" className="sheet-x" aria-label={t("Close")} onClick={onClose}>
             ×
           </button>
         </div>

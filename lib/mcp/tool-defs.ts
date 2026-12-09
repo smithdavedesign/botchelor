@@ -1459,8 +1459,9 @@ const RAW_TOOL_DEFS = [
     name: "more_tools",
     title: "Find and use any other tool",
     description:
-      "Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them), without listing them all: search finds tools by what you want to do; name alone shows that tool in full (arguments, notes, an example); " +
-      "name with arguments calls it, exactly as calling it directly would, cost included (a reply that names a tool not in your list means: call it here). Nothing given: every other tool, one line each.",
+      // #2788 (the 2026-12-08-2139 run: "{name, arguments} vs {search}, and I guessed wrong once"): both forms, written out.
+      'Every other Botchelor tool (predict, browse_episodes, plan_second_date, send_feedback among them). Call one: { name: "predict", arguments: { episode_id, pick } }, ' +
+      'exactly as a direct call, cost included (a reply that names a tool not in your list means: call it here). Find one: { search: "book a second date" }. { name } alone shows it in full; {} lists every other tool.',
     inputSchema: {
       type: "object",
       properties: {

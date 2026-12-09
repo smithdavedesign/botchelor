@@ -2,6 +2,7 @@
 
 import { venueBackdrop } from "@/lib/portraits";
 import { venue, venueBackdropCss, type VenueId } from "@/lib/venues";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * Where to play a scene: the show's places (lib/venues.ts), each on its own backdrop, the one you're at marked. Any
@@ -22,12 +23,13 @@ export default function PlacePicker({
   busy: boolean;
   title?: string;
 }) {
+  const t = useT();
   return (
     <section className="place-picker" aria-label={title}>
       <header className="place-picker-head">
         <h2>{title}</h2>
         <button type="button" className="button-ghost small place-picker-cancel" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
       </header>
       <ul className="place-grid">

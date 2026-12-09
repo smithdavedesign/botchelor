@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApiResult } from "./request";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * Runs an API call, then refreshes the server-rendered page, or shows the error. An action may also
  * return an error message (string) from an earlier step, or null for "nothing to report".
  */
 export function useAction() {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function useAction() {
       if (failure) setError(failure);
       else router.refresh();
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     } finally {
       setBusy(false);
     }

@@ -42,8 +42,8 @@ describe("#1361: the first call", () => {
     expect(core).toBe(Math.round(JSON.stringify(list).length / 1000));
     expect(lean).toBe(Math.round(JSON.stringify(leanList).length / 1000));
     expect(lean).toBeLessThan(core / 3);
-    // Plain HTTP is said with the session header; the curl example is the full guide's.
-    expect(init.instructions).toMatch(/plain HTTP: POST each JSON-RPC call to \S+\/api\/mcp with it; the full guide opens with a curl call/);
+    // Plain HTTP is said with the session header; the curl example is the full guide's (#2801: no longer pointed to here).
+    expect(init.instructions).toMatch(/plain HTTP: POST each JSON-RPC call to \S+\/api\/mcp with it\)/);
     expect(init.instructions.length).toBeLessThan(4000);
     expect(init.instructions.split(/\s+/).length).toBeLessThan(600);
   });

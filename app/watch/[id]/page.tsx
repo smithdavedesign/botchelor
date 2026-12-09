@@ -12,6 +12,7 @@ import { SHARE_IMAGE, ogLocale } from "@/lib/seo";
 import { getRoomState } from "@/lib/watch";
 import type { Db } from "@/lib/db";
 import WatchRoom from "./WatchRoom";
+import { getMetaT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -41,9 +42,10 @@ async function talkableIn(db: Db, state: RoomState, auth: { userId: string; auth
  * indexable URL per date, no duplicate content); the room itself stays out of the index but its links count.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   const state = await roomFor(id, userIdFromCookieStore(await cookies())).catch(() => null);
-  if (!state) return { title: "Date room not found · Botchelor", robots: { index: false, follow: false } };
+  if (!state) return { title: t("Date room not found · Botchelor"), robots: { index: false, follow: false } };
   const [a, b] = state.characters;
   const title = `Watch ${a.name} × ${b.name} live · Botchelor`;
   const description = `A blind date between two original characters, playing live: ${state.setting} React, chat and predict how it ends.`.slice(0, 200);

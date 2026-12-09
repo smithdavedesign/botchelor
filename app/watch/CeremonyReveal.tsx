@@ -12,6 +12,7 @@ import { useT } from "@/app/I18nProvider";
 import { textPath } from "@/lib/clip-text-path";
 import { shortName } from "@/lib/names";
 import { revealSteps, type NightFace, type RevealInput, type RevealStep } from "@/lib/ceremony-night";
+import { fillNodes } from "@/app/fillNodes";
 
 /** How long each step holds before the next, while it plays. */
 const STEP_MS = 2400;
@@ -46,7 +47,7 @@ function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> })
       return (
         <div className="ceremony-step is-home">
           <Face f={s.face} />
-          <p className="small">{s.line ?? `The audience sent ${s.face.name} home.`}</p>
+          <p className="small">{s.line ?? t("The audience sent {name} home.", { name: s.face.name })}</p>
         </div>
       );
     case "rose":
@@ -57,12 +58,11 @@ function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> })
           </span>
           <Face f={s.face} />
           <span className="ceremony-count muted small">
-            <span className="ceremony-pips" aria-hidden="true">
+            {fillNodes(t("{span}rose {n} of {of}"), { span: <span className="ceremony-pips" aria-hidden="true">
               {Array.from({ length: s.of }, (_, i) => (
                 <span key={i} className={i < s.n ? "is-given" : undefined} />
               ))}
-            </span>
-            rose {s.n} of {s.of}
+            </span>, n: s.n, of: s.of })}
           </span>
         </div>
       );
@@ -93,21 +93,21 @@ function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> })
             <Icon name="rose" />
           </span>
           <Face f={s.face} size={56} />
-          <p className="small ceremony-verdict">{s.line ?? `The last rose goes to ${s.face.name}.`}</p>
+          <p className="small ceremony-verdict">{s.line ?? t("The last rose goes to {name}.", { name: s.face.name })}</p>
         </div>
       );
     case "home":
       return (
         <div className="ceremony-step is-home">
           <Face f={s.face} />
-          <p className="small">{s.line ?? `${s.face.name} goes home.`}</p>
+          <p className="small">{s.line ?? t("{name} goes home.", { name: s.face.name })}</p>
         </div>
       );
     case "limo":
       return (
         <figure className="ceremony-step ceremony-limo">
           <span className="ceremony-limo-lights" aria-hidden="true" />
-          <figcaption className="kicker">In the limo · {s.face.name}</figcaption>
+          <figcaption className="kicker">{fillNodes(t("In the limo · {name}"), { name: s.face.name })}</figcaption>
           {s.lines.map((l, i) => (
             <blockquote key={i} className="small" style={{ "--i": i } as CSSProperties}>
               “{l}”
@@ -130,6 +130,7 @@ function Step({ s, textable }: { s: RevealStep; textable: ReadonlySet<string> })
  * seen it (or prefers it all at once) gets every step at once. `staged` false (CEREMONY_REVEAL=0): every step, no play.
  */
 export default function CeremonyReveal({ last, staged }: { last: RevealInput; staged: boolean }) {
+  const t = useT();
   const steps = revealSteps(last);
   const textable = new Set(last.textable ?? []);
   // Staged: the result waits behind the play button from the first paint, so it never flashes before hydration.
@@ -187,10 +188,10 @@ export default function CeremonyReveal({ last, staged }: { last: RevealInput; st
       {n === 0 && !playing ? (
         <p className="cta-row">
           <button type="button" className="primary small" onClick={play} data-track="ceremony-reveal-play">
-            <Icon name="rose" /> Watch the roses go out
+            {fillNodes(t("{icon} Watch the roses go out"), { icon: <Icon name="rose" /> })}
           </button>{" "}
           <button type="button" className="button-ghost small" onClick={all} data-track="ceremony-reveal-skip">
-            Just tell me
+            {t("Just tell me")}
           </button>{" "}
           <SoundToggle />
         </p>
@@ -210,8 +211,8 @@ export default function CeremonyReveal({ last, staged }: { last: RevealInput; st
         <p className="ceremony-share">
           <ShareButton
             path={`/watch?ceremony=${last.held_on}#rose-ceremony`}
-            title={last.finale ? "The final rose · The Botchelor" : `Week ${last.week}'s rose ceremony · The Botchelor`}
-            label="Share the result"
+            title={last.finale ? t("The final rose · The Botchelor") : t("Week {week}'s rose ceremony · The Botchelor", { week: last.week })}
+            label={t("Share the result")}
             track="ceremony-share"
           />
         </p>
@@ -219,7 +220,7 @@ export default function CeremonyReveal({ last, staged }: { last: RevealInput; st
       {playing && n < steps.length && (
         <p>
           <button type="button" className="button-ghost small" onClick={all} data-track="ceremony-reveal-skip">
-            Skip to the end
+            {t("Skip to the end")}
           </button>
         </p>
       )}

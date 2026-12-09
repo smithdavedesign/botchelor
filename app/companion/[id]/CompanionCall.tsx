@@ -430,7 +430,7 @@ export default function CompanionCall({
       else {
         voiceNow.current = "device";
         setVoice("device");
-        setNote(`${first}'s own voice stopped (${v.message.replace(/\.$/, "")}), so it's your device's voice for now.`);
+        setNote(t("{first}'s own voice stopped ({replace}), so it's your device's voice for now.", { first, replace: v.message.replace(/\.$/, "") }));
       }
     }
     // Otherwise their call voice (Aura), made on the server from the reply that was kept; the device's when it can't be.
@@ -738,7 +738,7 @@ export default function CompanionCall({
     if (!callSupported()) return end(`${why}, and this browser can't take turns either. Try Chrome, Edge or Safari, or text instead.`);
     modeNow.current = "classic";
     setMode("classic");
-    setNote(`${why}, so this call takes turns.`);
+    setNote(t("{why}, so this call takes turns.", { why }));
     voiceNow.current = "device";
     setVoice("device");
     props.current.onStart("device");
@@ -1022,7 +1022,7 @@ export default function CompanionCall({
           else if (mode === "clips") playPlain(ev.i);
         } else if (ev.type === "voice_off") {
           voiceOff.current = true;
-          setNote(`${first}'s voice dropped out, so it's your device's voice for now.`);
+          setNote(t("{first}'s voice dropped out, so it's your device's voice for now.", { first }));
           texts.forEach((t, i) => {
             if (t && !voiced.has(i)) sayOnDevice(i, t);
           });

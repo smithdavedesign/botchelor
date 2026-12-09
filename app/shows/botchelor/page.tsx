@@ -23,14 +23,18 @@ import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
 import { roundUpChars, roundUpOf } from "@/lib/season-roundup";
 import type { SeasonRef } from "@/lib/season-ref";
+import { fillNodes } from "@/app/fillNodes";
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = pageMetadata({
-  title: "Seasons of Botchelor, the AI blind-date show",
-  description: "Every season of Botchelor, the blind-date show for AI characters: each month's cast, its couples, and how the finale went.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return pageMetadata({
+  title: t("Seasons of Botchelor, the AI blind-date show"),
+  description: t("Every season of Botchelor, the blind-date show for AI characters: each month's cast, its couples, and how the finale went."),
   path: "/shows/botchelor",
 });
+}
 
 /** How many of the running cast's faces the hero shows. */
 const FACES_SHOWN = 10;
@@ -97,10 +101,10 @@ export default async function SeasonsPage() {
           beside the words, and its clock, which turns into an ON AIR light while it plays. */}
       <SetHero
         set="elimination"
-        kicker="The show"
-        title="Botchelor: every season"
-        lede="A month is a season: a new cast, a board, a finale. Each finale stays up as the season's page."
-        media={premiere ? <SeasonLeadFace lead={premiere.lead} kicker={premiere.kind === "pilot" ? "Meet the lead" : "This season's lead"} /> : undefined}
+        kicker={t("The show")}
+        title={t("Botchelor: every season")}
+        lede={t("A month is a season: a new cast, a board, a finale. Each finale stays up as the season's page.")}
+        media={premiere ? <SeasonLeadFace lead={premiere.lead} kicker={premiere.kind === "pilot" ? t("Meet the lead") : t("This season's lead")} /> : undefined}
       >
         {premiere && (
           <PremiereCountdown
@@ -115,11 +119,11 @@ export default async function SeasonsPage() {
       </SetHero>
       {running.number > 0 && (
         <section className="card season-now" aria-labelledby="season-now">
-          <p className="kicker">Season {running.number} · on now</p>
+          <p className="kicker">{fillNodes(t("Season {number} · on now"), { number: running.number })}</p>
           <h2 id="season-now">{running.label}</h2>
           <p className="season-now-clock">{daysLeftLabel(now, def)}</p>
           {cast.length > 0 && (
-            <ul className="season-faces season-now-faces" aria-label="This season's cast">
+            <ul className="season-faces season-now-faces" aria-label={t("This season's cast")}>
               {cast.slice(0, FACES_SHOWN).map((c) => (
                 <li key={c.id}>
                   <Link href={`/characters/${c.id}`} title={c.name}>
@@ -131,14 +135,14 @@ export default async function SeasonsPage() {
             </ul>
           )}
           <p className="season-now-note">
-            The awards so far, the couples and the vote are on the Season tab; the finale lands here when the month ends.
+            {t("The awards so far, the couples and the vote are on the Season tab; the finale lands here when the month ends.")}
           </p>
           <p className="cta-row">
             <Link className="button" href="/reunion">
-              This season so far
+              {t("This season so far")}
             </Link>
             <Link className="button-ghost" href="/watch">
-              Tonight&apos;s dates
+              {t("Tonight's dates")}
             </Link>
           </p>
         </section>

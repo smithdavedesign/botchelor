@@ -1,3 +1,4 @@
+import { clientMsg } from "./i18n/translate";
 /**
  * The site's theme (docs/brand.md, Themes). The system's by default: the stylesheet follows prefers-color-scheme.
  * A viewer who picks Light or Dark on /account gets that everywhere, in every browser they're signed in on this
@@ -7,7 +8,7 @@
 export const THEME_COOKIE = "bz_theme";
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];
-export const THEME_LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
+export const THEME_LABELS: Record<Theme, string> = { light: clientMsg("Light"), dark: clientMsg("Dark"), system: clientMsg("System") };
 /** A year: the pick stays until it's changed. */
 export const THEME_MAX_AGE = 60 * 60 * 24 * 365;
 

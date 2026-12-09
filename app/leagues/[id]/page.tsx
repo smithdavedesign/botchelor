@@ -54,7 +54,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         <section className="card">
           <h2>Latest podium</h2>
           <p className="muted">{seasonLabel(lastSeason.id)}</p>
-          <Podium entries={lastSeason.podium} />
+          <Podium t={t} entries={lastSeason.podium} />
         </section>
       )}
 
@@ -107,7 +107,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           {earlierSeasons.map((season) => (
             <div key={season.id} className="card">
               <strong>{seasonLabel(season.id)}</strong>
-              <Podium entries={season.podium} />
+              <Podium t={t} entries={season.podium} />
             </div>
           ))}
         </section>

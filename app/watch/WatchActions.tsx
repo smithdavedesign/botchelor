@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ProfileFields, saveProfileFrom } from "@/app/ProfileFields";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
 
 /** Starts a league and goes to its page, where the invite link is. */
 export function CreateLeagueForm({ hasName }: { hasName: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function CreateLeagueForm({ hasName }: { hasName: boolean }) {
       if (!result.ok) return setError(result.message);
       router.push(String(result.data.invite_path));
     } catch {
-      setError("Network error. Try again.");
+      setError(t("Network error. Try again."));
     } finally {
       setBusy(false);
     }
@@ -31,15 +33,15 @@ export function CreateLeagueForm({ hasName }: { hasName: boolean }) {
 
   return (
     <form className="card" onSubmit={create}>
-      <h3>Start a league with friends</h3>
-      <p className="muted">A monthly leaderboard for your group. Share its link to invite people.</p>
+      <h3>{t("Start a league with friends")}</h3>
+      <p className="muted">{t("A monthly leaderboard for your group. Share its link to invite people.")}</p>
       <label>
-        League name
+        {t("League name")}
         <input type="text" name="league_name" required maxLength={40} />
       </label>
       {!hasName && <ProfileFields />}
       <button type="submit" disabled={busy}>
-        Start a league
+        {t("Start a league")}
       </button>
       {error && <p className="error">{error}</p>}
     </form>
@@ -47,6 +49,7 @@ export function CreateLeagueForm({ hasName }: { hasName: boolean }) {
 }
 
 export function UnblockButton({ episodeId }: { episodeId: string }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -61,7 +64,7 @@ export function UnblockButton({ episodeId }: { episodeId: string }) {
         router.refresh();
       }}
     >
-      Unblock
+      {t("Unblock")}
     </button>
   );
 }

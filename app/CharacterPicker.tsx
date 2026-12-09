@@ -9,6 +9,8 @@ import { useOverlay } from "@/app/useOverlay";
 import { CHARACTER_EVENT, PICKER_OPEN_EVENT, pickedHref, rememberCharacterInBrowser, rememberedFromCookieString } from "@/lib/current-character";
 import type { PickerCharacter } from "@/lib/my-characters";
 import { shortName } from "@/lib/names";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** "Dex", "Dex and Sam", "Dex, Sam and Ro". */
 const andList = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -35,6 +37,7 @@ export const pickerOrder = (characters: readonly PickerCharacter[]): PickerChara
  * so (app/RememberCharacter.tsx), and the cookie is read once the page is up (the layout can't see the address).
  */
 export default function CharacterPicker({ characters, initial, variant = "nav" }: { characters: PickerCharacter[]; initial: string | null; variant?: "nav" | "bar" }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const menuId = useId();
@@ -93,8 +96,8 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
         className="char-picker-button"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`Your character: ${first}.${elsewhere.length ? ` ${elsewhere.length === 1 ? `${shortName(elsewhere[0].name)} has` : `${elsewhere.length} others have`} news.` : ""} ${several ? "Switch" : "Open"}`}
-        title={several ? `${first}: switch character` : first}
+        aria-label={t("Your character: {first}.{x} {x2}", { first, x: elsewhere.length ? ` ${elsewhere.length === 1 ? `${shortName(elsewhere[0].name)} has` : `${elsewhere.length} others have`} news.` : "", x2: several ? "Switch" : "Open" })}
+        title={several ? t("{first}: switch character", { first }) : first}
         onClick={() => setOpen((v) => !v)}
       >
         <Avatar seed={me.id} name={me.name} hue={me.hue} portraitSrc={me.portrait} size={variant === "bar" ? 24 : 28} decorative round />
@@ -104,14 +107,14 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
           ▾
         </span>
       </button>
-      <div id={menuId} className="char-picker-menu" role="dialog" aria-label="Your characters" hidden={!open}>
+      <div id={menuId} className="char-picker-menu" role="dialog" aria-label={t("Your characters")} hidden={!open}>
         <p className="char-picker-head">
-          <span className="muted">Playing as</span> <strong>{first}</strong>
-          {me.taken.length > 0 && <span className="badge taken-tag">💍 Taken</span>}
+          <span className="muted">{t("Playing as")}</span> <strong>{first}</strong>
+          {me.taken.length > 0 && <span className="badge taken-tag">{t("💍 Taken")}</span>}
           <Link href={`/characters/${encodeURIComponent(me.id)}`} className="char-picker-page">
-            {first}&apos;s page
+            {fillNodes(t("{first}'s page"), { first })}
           </Link>
-          <OverlayClose onClose={close} label="Close your characters" className="char-picker-x" />
+          <OverlayClose onClose={close} label={t("Close your characters")} className="char-picker-x" />
         </p>
         {several && (
           <ul className="char-picker-grid">
@@ -124,7 +127,7 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
                     type="button"
                     className={`char-picker-tile${c.taken.length ? " is-taken" : ""}`}
                     aria-current={current ? "true" : undefined}
-                    aria-label={current ? `${label} (playing as)` : label}
+                    aria-label={current ? t("{label} (playing as)", { label }) : label}
                     title={label}
                     onClick={() => choose(c.id)}
                   >
@@ -132,7 +135,7 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
                     <span className="char-picker-tile-name">{shortName(c.name)}</span>
                     {c.taken.length > 0 && (
                       <span className="badge taken-tag" aria-hidden="true">
-                        💍 Taken
+                        {t("💍 Taken")}
                       </span>
                     )}
                     {c.news > 0 && (
@@ -147,8 +150,8 @@ export default function CharacterPicker({ characters, initial, variant = "nav" }
           </ul>
         )}
         <p className="char-picker-foot">
-          {several && <Link href="/characters?tab=yours">All of yours</Link>}
-          <Link href="/create">+ Make another character</Link>
+          {several && <Link href="/characters?tab=yours">{t("All of yours")}</Link>}
+          <Link href="/create">{t("+ Make another character")}</Link>
         </p>
       </div>
     </div>

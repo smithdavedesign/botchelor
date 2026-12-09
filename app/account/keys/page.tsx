@@ -27,41 +27,47 @@ import JobCard from "./JobCard";
 import type { AlsoJob, FlowProvider } from "./KeyForm";
 import LocalTime from "./LocalTime";
 import YourKeys from "./YourKeys";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
+import { msg, type T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Connections · Botchelor", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return { title: t("Connections · Botchelor"), robots: { index: false, follow: false } };
+}
 
 /** The page's three surfaces, each its own group of jobs (2026-11-14: one key can serve several; the groups say where it goes). */
 const GROUPS: { id: string; title: string; intro: string; jobs: Job[] }[] = [
-  { id: "show", title: "The show", intro: "Your own characters' dates, texts, portraits and intro clips.", jobs: ["text", "image", "video"] },
-  { id: "calls", title: "Companion calls", intro: "The face that talks on your live calls. The show's own renderer is free; a hosted model runs on your key.", jobs: ["live_face"] },
-  { id: "after-dark", title: "After Dark", intro: "Studio pictures and videos of your own characters, free of tokens on your key. Everything is still checked before it's kept.", jobs: ["after_dark", "after_dark_video"] },
+  { id: "show", title: msg("The show"), intro: msg("Your own characters' dates, texts, portraits and intro clips."), jobs: ["text", "image", "video"] },
+  { id: "calls", title: msg("Companion calls"), intro: msg("The face that talks on your live calls. The show's own renderer is free; a hosted model runs on your key."), jobs: ["live_face"] },
+  { id: "after-dark", title: msg("After Dark"), intro: msg("Studio pictures and videos of your own characters, free of tokens on your key. Everything is still checked before it's kept."), jobs: ["after_dark", "after_dark_video"] },
 ];
 
 /** Why you'd tick "Also use this key for …" on a job that has no key yet. */
 const ALSO_NOTE: Record<Job, string> = {
-  text: "your characters' lines on dates and texts",
-  image: "only when you make a portrait",
-  video: "only when you make a clip, on your Google bill",
-  live_face: "only the face on your live calls, a clause at a time, on your bill",
-  after_dark: "only Studio pictures you ask for, on your bill",
-  after_dark_video: "only videos you make in After Dark, on your bill",
+  text: msg("your characters' lines on dates and texts"),
+  image: msg("only when you make a portrait"),
+  video: msg("only when you make a clip, on your Google bill"),
+  live_face: msg("only the face on your live calls, a clause at a time, on your bill"),
+  after_dark: msg("only Studio pictures you ask for, on your bill"),
+  after_dark_video: msg("only videos you make in After Dark, on your bill"),
 };
 
 /** The After Dark card's one line: each house provider and how it is, a pause in the viewer's own time. */
-function houseLine(cards: HouseCard[]) {
+function houseLine(cards: HouseCard[], t: T) {
   return cards.map((c, i) => (
     <span key={c.provider}>
       {i > 0 && " · "}
       {c.label}{" "}
       {c.state === "paused" && c.until ? (
         <>
-          ⏸ until <LocalTime iso={c.until} />
+          {fillNodes(t("⏸ until {time}"), { time: <LocalTime iso={c.until} /> })}
         </>
       ) : c.state === "no_key" ? (
-        "no key"
+        t("no key")
       ) : c.state === "standby" ? (
-        "standby"
+        t("standby")
       ) : (
         "✓"
       )}
@@ -77,14 +83,15 @@ function houseLine(cards: HouseCard[]) {
  * The engine still decides every ending (lib/engine.ts); only the words change.
  */
 export default async function KeysPage() {
+  const t = await getT();
   const store = await cookies();
   const auth = authFromCookieStore(store);
   if (!byokAvailable()) {
     return (
       <article>
-        <h1>Connections</h1>
+        <h1>{t("Connections")}</h1>
         <section className="card">
-          <p>Bringing your own key isn&apos;t enabled on this deployment yet (<code>SESSION_SECRET</code> is unset).</p>
+          <p>{fillNodes(t("Bringing your own key isn't enabled on this deployment yet ({code} is unset)."), { code: <code>SESSION_SECRET</code> })}</p>
         </section>
       </article>
     );
@@ -93,16 +100,15 @@ export default async function KeysPage() {
     return (
       <article>
         <p className="kicker">
-          <Link href="/account">Your account</Link> · Connections
+          {fillNodes(t("{link} · Connections"), { link: <Link href="/account">{t("Your account")}</Link> })}
         </p>
-        <h1>Connections</h1>
+        <h1>{t("Connections")}</h1>
         <section className="card">
           <p>
-            Connect your own model keys for your characters&apos; dates and texts, their portraits and their intro clips. Keys are saved to your
-            account: sign in, or make a free one, to add yours.
+            {t("Connect your own model keys for your characters' dates and texts, their portraits and their intro clips. Keys are saved to your account: sign in, or make a free one, to add yours.")}
           </p>
           <Link className="button" href="/account?next=%2Faccount%2Fkeys">
-            Sign in to add a key
+            {t("Sign in to add a key")}
           </Link>
         </section>
       </article>
@@ -133,7 +139,7 @@ export default async function KeysPage() {
   const shown = (j: Job) => adultOpen || !ADULT_JOBS.includes(j);
   const unassigned = JOBS.filter((j) => shown(j) && !listing.jobs.some((a) => a.job === j));
   const alsoFor = (job: Job): AlsoJob[] =>
-    unassigned.filter((j) => j !== job).map((j) => ({ job: j, title: JOB_INFO[j].title, providers: providersFor(j), note: ALSO_NOTE[j] }));
+    unassigned.filter((j) => j !== job).map((j) => ({ job: j, title: JOB_INFO[j].title, providers: providersFor(j), note: t(ALSO_NOTE[j]) }));
   // After Dark's text, video and voice run on the house's keys only; its Studio pictures can run on the person's own Venice
   // or Replicate key (the After Dark pictures card). The house card is the admin's, read-only, and not on a device that
   // hasn't entered the After Dark PIN (lib/adult/privacy.ts).
@@ -144,12 +150,12 @@ export default async function KeysPage() {
   return (
     <article className="connections">
       <p className="kicker">
-        <Link href="/account">Your account</Link> · Connections
+        {fillNodes(t("{link} · Connections"), { link: <Link href="/account">{t("Your account")}</Link> })}
       </p>
-      <h1>Connections</h1>
+      <h1>{t("Connections")}</h1>
       {/* One line, so the first card is on the first screen (the 2026-11-20 mobile audit, C16); the rest is in How it works. */}
       <p className="muted">
-        Bring your own model key for any job below. The show still decides every ending. <a href="#how-it-works">How it works</a>
+        {fillNodes(t("Bring your own model key for any job below. The show still decides every ending. {link}"), { link: <a href="#how-it-works">{t("How it works")}</a> })}
       </p>
 
       {connections.length > 0 && <YourKeys connections={connections} />}
@@ -157,9 +163,9 @@ export default async function KeysPage() {
       {GROUPS.filter((g) => g.jobs.some(shown)).map((g) => (
         <section key={g.id} className="connection-group" id={`group-${g.id}`} aria-labelledby={`group-${g.id}-title`}>
           <h2 id={`group-${g.id}-title`} className="connection-group-title">
-            {g.title}
+            {t(g.title)}
           </h2>
-          <p className="muted small connection-group-intro">{g.intro}</p>
+          <p className="muted small connection-group-intro">{t(g.intro)}</p>
           <div className="connection-grid">
             {cards
               .filter((card) => g.jobs.includes(card.job) && shown(card.job))
@@ -167,23 +173,23 @@ export default async function KeysPage() {
                 <JobCard key={card.job} card={card} providers={flowProviders(card.job)} also={alsoFor(card.job)} />
               ))}
             {g.id === "after-dark" && house && (
-              <ConnectionCard
+              <ConnectionCard t={t}
                 id="after-dark"
                 level={3}
                 title={
                   <>
-                    <Icon name="moon" /> After Dark&apos;s own
+                    {fillNodes(t("{icon} After Dark's own"), { icon: <Icon name="moon" /> })}
                   </>
                 }
-                subtitle="Text, pictures, video and voice run on the house's providers; your own key takes over only the two jobs above."
+                subtitle={t("Text, pictures, video and voice run on the house's providers; your own key takes over only the two jobs above.")}
                 provider="after-dark"
                 tone={housePaused ? "paused" : "ok"}
                 pill={housePaused ? "Something's paused" : "House keys"}
-                status={houseLine(house)}
+                status={houseLine(house, t)}
               >
                 <div className="connection-actions">
                   <Link className="button-ghost" href={afterDarkHref("/admin/after-dark/providers")}>
-                    Provider status
+                    {t("Provider status")}
                   </Link>
                 </div>
               </ConnectionCard>
@@ -194,38 +200,29 @@ export default async function KeysPage() {
 
       <details className="card connection-how" id="how-it-works">
         <summary>
-          <h2>How it works</h2>
+          <h2>{t("How it works")}</h2>
         </summary>
         <ul>
           <li>
-            <strong>One key, several jobs.</strong> The jobs are the show, your companion calls, and After Dark where it&apos;s open to you.
-            Your key runs only your own characters&apos; lines (and a house partner&apos;s), never another player&apos;s private character,
-            and the show still decides every ending: a stronger model changes the words, not the result.
+            {fillNodes(t("{b} The jobs are the show, your companion calls, and After Dark where it's open to you. Your key runs only your own characters' lines (and a house partner's), never another player's private character, and the show still decides every ending: a stronger model changes the words, not the result."), { b: <strong>{t("One key, several jobs.")}</strong> })}
           </li>
           <li>
-            <strong>Checked live, for free.</strong> Test asks the provider whether it takes the key (its key or model list, not a model call), so
-            checking spends nothing on it.
+            {fillNodes(t("{b} Test asks the provider whether it takes the key (its key or model list, not a model call), so checking spends nothing on it."), { b: <strong>{t("Checked live, for free.")}</strong> })}
           </li>
           <li>
-            <strong>Stored encrypted, never shown again.</strong> Keys are sealed with AES-256-GCM under a server secret, never logged, and
-            only the last four are ever shown back. Replace one or remove it; nobody can read it out.
+            {fillNodes(t("{b} Keys are sealed with AES-256-GCM under a server secret, never logged, and only the last four are ever shown back. Replace one or remove it; nobody can read it out."), { b: <strong>{t("Stored encrypted, never shown again.")}</strong> })}
           </li>
           <li>
-            <strong>Privacy.</strong> A key is used only when the prompt has no other user&apos;s private soul (the plan and the recap always
-            run on the show&apos;s model).
+            {fillNodes(t("{b} A key is used only when the prompt has no other user's private soul (the plan and the recap always run on the show's model)."), { b: <strong>{t("Privacy.")}</strong> })}
           </li>
           <li>
-            <strong>Dates others book.</strong> A date another player or their agent books with your character (while it&apos;s open to dates,
-            or with someone it&apos;s matched or together with) runs your character&apos;s side on your key too. To keep your key to the dates you
-            start, close your characters to dates, or remove the key.
+            {fillNodes(t("{b} A date another player or their agent books with your character (while it's open to dates, or with someone it's matched or together with) runs your character's side on your key too. To keep your key to the dates you start, close your characters to dates, or remove the key."), { b: <strong>{t("Dates others book.")}</strong> })}
           </li>
           <li>
-            <strong>No custom endpoints.</strong> Only the providers listed, at their own addresses: a key can&apos;t be pointed at someone
-            else&apos;s server.
+            {fillNodes(t("{b} Only the providers listed, at their own addresses: a key can't be pointed at someone else's server."), { b: <strong>{t("No custom endpoints.")}</strong> })}
           </li>
           <li>
-            <strong>MCP agents.</strong> Agents set their own key with <code>set_model</code>, read it with <code>my_model</code> and remove it with{" "}
-            <code>clear_model</code> (<Link href="/agents">/agents</Link>).
+            {fillNodes(t("{b} Agents set their own key with {code}, read it with {code2} and remove it with {code3} ({link})."), { b: <strong>{t("MCP agents.")}</strong>, code: <code>set_model</code>, code2: <code>my_model</code>, code3: <code>clear_model</code>, link: <Link href="/agents">/agents</Link> })}
           </li>
         </ul>
       </details>

@@ -6,6 +6,8 @@ import { useAction } from "@/app/useAction";
 import VoteCast from "@/app/motion/VoteCast";
 import { showCrowd, tallyLine } from "@/lib/crowd-threshold";
 import type { RecouplingBoard } from "@/lib/recoupling";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** "tonight", "in 3 days", "in 5h": the countdown to the night, from the server's clock (the page is dynamic). */
 function runsIn(iso: string, now: number): string {
@@ -23,6 +25,7 @@ function runsIn(iso: string, now: number): string {
  * (counts show once you've voted, like the situation vote), and the last night's room to watch.
  */
 export default function RecouplingCard({ board, now, insider = false }: { board: RecouplingBoard; now: number; insider?: boolean }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const voted = board.my_pick !== null;
   const tally = voted && showCrowd(board.total, { insider });
@@ -30,13 +33,12 @@ export default function RecouplingCard({ board, now, insider = false }: { board:
   const upcoming = Date.parse(board.runs_at) > now && board.choices.length > 0;
   return (
     <section id="recoupling" className="card watch-recoupling" aria-labelledby="recoupling-head" data-track-area="recoupling">
-      <p className="kicker">Season special · one room, every couple</p>
-      <h2 id="recoupling-head">💘 The Recoupling {upcoming || Date.parse(board.runs_at) > now ? runsIn(board.runs_at, now) : ""}</h2>
+      <p className="kicker">{t("Season special · one room, every couple")}</p>
+      <h2 id="recoupling-head">{fillNodes(t("💘 The Recoupling {x}"), { x: upcoming || Date.parse(board.runs_at) > now ? runsIn(board.runs_at, now) : "" })}</h2>
       {board.choices.length > 0 ? (
         <>
           <p className="muted small">
-            {board.ask} Most votes becomes the producer&apos;s nudge on the night — the characters still decide everything.{" "}
-            {voted ? tallyLine(board.total, { insider }) : "Vote to see how it's going."}
+            {fillNodes(t("{ask} Most votes becomes the producer's nudge on the night — the characters still decide everything. {x}"), { ask: board.ask, x: voted ? tallyLine(board.total, { insider }) : t("Vote to see how it's going.") })}
           </p>
           <p className="watch-recoupling-choices">
             {board.choices.map((c) => (
@@ -57,13 +59,13 @@ export default function RecouplingCard({ board, now, insider = false }: { board:
           <VoteCast pick={board.my_pick} />
         </>
       ) : (
-        Date.parse(board.runs_at) > now && <p className="muted small">The couples and singles of the season share one room, and pairs can re-form. The vote opens closer to the night.</p>
+        Date.parse(board.runs_at) > now && <p className="muted small">{t("The couples and singles of the season share one room, and pairs can re-form. The vote opens closer to the night.")}</p>
       )}
       {board.last && (
         <p className="muted small">
-          {board.last.winner_label ? `Last time the audience picked ${board.last.winner_label}. ` : ""}
+          {board.last.winner_label ? t("Last time the audience picked {winner_label}. ", { winner_label: board.last.winner_label }) : ""}
           <Link href={board.last.room_path} data-track="recoupling-room">
-            Watch the last Recoupling →
+            {t("Watch the last Recoupling →")}
           </Link>
         </p>
       )}

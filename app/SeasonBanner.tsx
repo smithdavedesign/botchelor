@@ -3,6 +3,8 @@ import Icon from "@/app/Icon";
 import { seasonArc, type SeasonFormatDef } from "@/lib/season-format";
 import { isMonthlySeason, seasonBanner, seasonNumber } from "@/lib/season-ref";
 import { nextSeasonStart, seasonIdOf, seasonLabel } from "@/lib/season-window";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
@@ -27,12 +29,14 @@ export default function SeasonBanner({
   def = null,
   href = "/reunion",
   next = null,
+  t = english,
 }: {
   now?: Date;
   format?: string | null;
   def?: SeasonFormatDef | null;
   href?: string;
   next?: string | null;
+  t?: T;
 }) {
   // A lead format's first week opens on its own lead, not on last month's recap (2026-12-02, Season 3: "Season 2 is
   // over" sat over Teo's season all week). The recap stays on /seasons and the season's page.
@@ -42,9 +46,9 @@ export default function SeasonBanner({
       <IntentLink href={closed.path} className="season-banner">
         <Icon name="clapper" />
         <span className="season-banner-text">
-          <strong>Season {closed.number} is over</strong> <span className="season-banner-sub">{closed.label}: how it all went</span>
+          <strong>{fillNodes(t("Season {number} is over"), { number: closed.number })}</strong> <span className="season-banner-sub">{fillNodes(t("{label}: how it all went"), { label: closed.label })}</span>
         </span>
-        <span className="season-banner-cta">Watch the recap →</span>
+        <span className="season-banner-cta">{t("Watch the recap →")}</span>
       </IntentLink>
     );
   }
@@ -59,7 +63,7 @@ export default function SeasonBanner({
   return (
     <IntentLink href={href} className="season-arc" aria-label={label} data-track="season-arc">
       <span className="season-arc-name">
-        <span className="season-arc-long">Season {number}</span>
+        <span className="season-arc-long">{fillNodes(t("Season {number}"), { number })}</span>
         <span className="season-arc-short">S{number}</span>
       </span>
       <span className="season-arc-sep" aria-hidden="true">
@@ -69,23 +73,23 @@ export default function SeasonBanner({
       <span className="season-arc-sep" aria-hidden="true">
         ·
       </span>
-      <span className="season-arc-night">Night {night}</span>
+      <span className="season-arc-night">{fillNodes(t("Night {night}"), { night })}</span>
       <span className="season-arc-track" aria-hidden="true">
         <span style={{ width: `${pct}%` }} />
       </span>
       <span className="season-arc-left">
         {after ? (
           left === 0 ? (
-            "Last night"
+            t("Last night")
           ) : (
-            `${days(left)} left`
+            t("{days} left", { days: days(left) })
           )
         ) : left === 0 ? (
-          "Finale tonight"
+          t("Finale tonight")
         ) : (
           <>
-            <span className="season-arc-long">{`${days(left)} to the finale`}</span>
-            <span className="season-arc-short">{`${days(left)} left`}</span>
+            <span className="season-arc-long">{t("{days} to the finale", { days: days(left) })}</span>
+            <span className="season-arc-short">{t("{days} left", { days: days(left) })}</span>
           </>
         )}
       </span>

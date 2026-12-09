@@ -4,6 +4,8 @@ import CharacterName from "@/app/CharacterName";
 import { avatarPalette, initials } from "@/lib/avatar";
 import { characterPortrait } from "@/lib/portraits";
 import { mapView, TIE_KIND_LABELS, TIE_KINDS, type StoryMap as StoryMapData, type StoryPerson, type StoryTie, type TieKind } from "@/lib/story-map";
+import { fillNodes } from "@/app/fillNodes";
+import { english, type T } from "@/lib/i18n/translate";
 
 /**
  * This week's story map (lib/story-map.ts), drawn on the server: an SVG with fixed places (the lead in the middle, the
@@ -80,13 +82,13 @@ export function layout(people: readonly StoryPerson[], ties: readonly Pick<Story
 const safe = (s: string): string => s.replace(/[^a-zA-Z0-9]/g, "");
 
 /** One face in an SVG: the portrait in a circle, or the hue tile with initials; a ring for the lead. */
-export function Face({ p, x, y, r, scope, named = true }: { p: StoryPerson; x: number; y: number; r: number; scope: string; named?: boolean }) {
+export function Face({ p, x, y, r, scope, named = true, t = english }: { p: StoryPerson; x: number; y: number; r: number; scope: string; named?: boolean; t?: T }) {
   const id = `${scope}-${safe(p.id)}`;
   const pal = avatarPalette(p.id, p.hue);
   const src = characterPortrait(p.id) ?? sized(p.portrait, r * 2);
   return (
     <a href={`/characters/${p.id}`} className={`story-face${p.lead ? " is-lead" : ""}${p.cast ? " is-cast" : ""}`} tabIndex={-1}>
-      <title>{p.lead ? `${p.full_name}, the lead` : p.full_name}</title>
+      <title>{p.lead ? t("{full_name}, the lead", { full_name: p.full_name }) : p.full_name}</title>
       <defs>
         <clipPath id={`${id}-clip`}>
           <circle cx={x} cy={y} r={r} />
@@ -192,7 +194,7 @@ type Props = {
   id?: string;
 };
 
-export default function StoryMap({ map, title = "This week in the house", lede = null, allTimeHref = "/graph", id = "story-map" }: Props) {
+export default function StoryMap({ map, title = "This week in the house", lede = null, allTimeHref = "/graph", id = "story-map", t = english }: Props & { t?: T }) {
   const view = mapView(map);
   const cast = map.people.filter((p) => p.cast);
   const placed = layout(view.people, view.lines);
@@ -200,7 +202,7 @@ export default function StoryMap({ map, title = "This week in the house", lede =
   const kinds = TIE_KINDS.filter((k) => view.lines.some((t) => t.kind === k));
   const headId = `${id}-head`;
   return (
-    <section id={id} className="story-map" aria-labelledby={title ? headId : undefined} aria-label={title ? undefined : "This week's story map"} data-track-area="story-map">
+    <section id={id} className="story-map" aria-labelledby={title ? headId : undefined} aria-label={title ? undefined : t("This week's story map")} data-track-area="story-map">
       {title && (
         <h2 id={headId} className="section">
           {title}
@@ -208,7 +210,7 @@ export default function StoryMap({ map, title = "This week in the house", lede =
       )}
       {lede && <p className="muted small story-map-lede">{lede}</p>}
       {cast.length > 0 && (
-        <ul className="chips story-cast" aria-label="This season's cast">
+        <ul className="chips story-cast" aria-label={t("This season's cast")}>
           {cast.map((p) => (
             <li key={p.id} className="chip">
               <CharacterName character={{ id: p.id, name: p.full_name, hue: p.hue, house: p.house, portrait: p.portrait }} label={p.name} size={22} />
@@ -219,8 +221,7 @@ export default function StoryMap({ map, title = "This week in the house", lede =
       )}
       {view.ties.length === 0 ? (
         <p className="story-map-empty muted">
-          A quiet week so far: nobody on the cast has a date booked, a rival or anything to settle. The map fills in as dates air and the house talks.{" "}
-          <Link href="/watch">Watch a date →</Link>
+          {fillNodes(t("A quiet week so far: nobody on the cast has a date booked, a rival or anything to settle. The map fills in as dates air and the house talks. {link}"), { link: <Link href="/watch">{t("Watch a date →")}</Link> })}
         </p>
       ) : (
         <div className="story-map-body">
@@ -231,14 +232,14 @@ export default function StoryMap({ map, title = "This week in the house", lede =
             {view.ties.length > LIST_FIRST && (
               <details className="ux-fold story-map-rest">
                 <summary>
-                  {view.ties.length - LIST_FIRST} more this week
+                  {fillNodes(t("{x} more this week"), { x: view.ties.length - LIST_FIRST })}
                 </summary>
                 <TieList ties={view.ties.slice(LIST_FIRST)} />
               </details>
             )}
             {view.left_out > 0 && (
               <p className="muted small story-map-more">
-                And {view.left_out} more {view.left_out === 1 ? "tie" : "ties"} with people outside the cast this week.
+                {fillNodes(t("And {left_out} more {x} with people outside the cast this week."), { left_out: view.left_out, x: view.left_out === 1 ? t("tie") : t("ties") })}
               </p>
             )}
           </div>
@@ -250,7 +251,7 @@ export default function StoryMap({ map, title = "This week in the house", lede =
                 return a && b ? <TieLine key={t.id} tie={t} from={a} to={b} /> : null;
               })}
               {placed.map((p) => (
-                <Face key={p.person.id} p={p.person} x={p.x} y={p.y} r={p.r} scope={id} />
+                <Face t={t} key={p.person.id} p={p.person} x={p.x} y={p.y} r={p.r} scope={id} />
               ))}
               {/* Words only between two of the cast: a line to someone outside is told by its colour, the key and the list. */}
               {view.lines.map((t) => {
@@ -273,13 +274,12 @@ export default function StoryMap({ map, title = "This week in the house", lede =
         </div>
       )}
       <p className="muted small story-map-foot">
-        Only what has aired or been said in the house in the last seven days, between public characters. The map shows the story; it never changes how a date ends.
-        {allTimeHref && (
+        {fillNodes(t("Only what has aired or been said in the house in the last seven days, between public characters. The map shows the story; it never changes how a date ends.{x}"), { x: allTimeHref && (
           <>
             {" "}
-            <Link href={allTimeHref}>Everyone, all time →</Link>
+            <Link href={allTimeHref}>{t("Everyone, all time →")}</Link>
           </>
-        )}
+        ) })}
       </p>
     </section>
   );

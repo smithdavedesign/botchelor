@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { seasonEpisode } from "@/lib/season-episode";
 import { seasonIdFromSlug, seasonRef } from "@/lib/season-ref";
 import EpisodePlayer from "./EpisodePlayer";
@@ -18,10 +18,11 @@ const parse = async (params: Props["params"]) => {
 
 // The week and the season, never what happened. Not indexed: the page's own words are the ending.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const at = await parse(params);
   if (!at) notFound();
   const s = seasonRef(at.id);
-  return { title: `Week ${at.week}, ${s.label} · Botchelor`, description: "The week's dates, the cocktail party and the rose ceremony, in one sitting.", robots: { index: false, follow: true } };
+  return { title: t("Week {week}, {label} · Botchelor", { week: at.week, label: s.label }), description: t("The week's dates, the cocktail party and the rose ceremony, in one sitting."), robots: { index: false, follow: true } };
 }
 
 /** The week's episode of a lead season (lib/season-episode.ts): press play. Nothing of how it ends before that. */

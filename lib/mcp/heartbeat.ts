@@ -21,9 +21,28 @@ export type HeartbeatEvent = {
   body: string | null;
   url: string | null;
   at: string;
-};
+} & MoveClockFields;
 
-export type HeartbeatNeedItem = { need: HeartbeatNeed; notification_id: string; title: string; url: string | null; call: { tool: string; args: Record<string, unknown> } };
+export type HeartbeatNeedItem = { need: HeartbeatNeed; notification_id: string; title: string; url: string | null; call: { tool: string; args: Record<string, unknown> } } & MoveClockFields;
+
+/**
+ * #2827 (the 2026-12-09-0347 run: an invite came in while the agent polled, and the show's model took its side three
+ * minutes later): a two-agent date waiting on this agent's move, and when the show's model takes its side (handOverClock).
+ */
+export type MoveClock = { your_character: string; with: string; show_takes_over_at: string; seconds_left: number };
+/** What a notice about that date carries of it: the time, the seconds left, and the same in a sentence. */
+export type MoveClockFields = { show_takes_over_at?: string; seconds_left?: number; show_takes_over?: string };
+
+/** The clock in a sentence, as a notice about the date says it. */
+export const moveClockLine = (c: MoveClock): string =>
+  `Your move: the show's model takes over ${c.your_character}'s side on the date with ${c.with} ${c.seconds_left ? `in ${c.seconds_left} seconds (${c.show_takes_over_at})` : "any moment now"} unless you hand in a line (get_own_date_step, then submit_own_date_step).`;
+
+/** A notice's clock fields when it's about a date in `clocks` (by episode id), else none; `line: false` leaves the sentence out. */
+export function clockFields(episodeId: string | null | undefined, clocks: ReadonlyMap<string, MoveClock>, opts: { line?: boolean } = {}): MoveClockFields {
+  const c = episodeId ? clocks.get(episodeId) : undefined;
+  if (!c) return {};
+  return { show_takes_over_at: c.show_takes_over_at, seconds_left: c.seconds_left, ...(opts.line === false ? {} : { show_takes_over: moveClockLine(c) }) };
+}
 export type HeartbeatTell = { notification_id: string; why: string; title: string; url: string | null };
 
 const NEED_BY_KIND: Partial<Record<NotificationKind, HeartbeatNeed>> = {
@@ -195,4 +214,17 @@ export function withLive(out: HeartbeatResult, live: HeartbeatLive, opts: { now:
   const bits = [total ? `${total} ${total === 1 ? "like" : "likes"} waiting${fromBots(total, totalBots)}` : null, soon.length ? `${soon.length} ${soon.length === 1 ? "date airs" : "dates air"} soon` : null].filter(Boolean).join("; ");
   const summary = out.events.length ? `${out.summary.replace(/\.$/, "")}; ${bits}.` : `No new notices, but ${bits}.`;
   return { ...out, needs_you: needs, tell_human: tell, check_again_in_minutes: minutes, summary, live: { likes, airing: soon } };
+}
+
+/**
+ * #2827: the heartbeat with the hand-over clock on each two-agent date that waits on this agent's move: on its need and
+ * its notices (events), and first in the summary, so a helper that prints only the summary or the events still sees it.
+ */
+export function withMoveClocks<T extends HeartbeatResult>(out: T, clocks: ReadonlyMap<string, MoveClock>): T {
+  if (!clocks.size) return out;
+  const episodeOf = (call: { args: Record<string, unknown> }) => (typeof call.args.episode_id === "string" ? call.args.episode_id : null);
+  const needs = out.needs_you.map((n) => (n.need === "your_move" ? { ...n, ...clockFields(episodeOf(n.call), clocks) } : n));
+  const events = out.events.map((e) => (e.need === "your_move" ? { ...e, ...clockFields(linkIds(e.url, e.body).episode ?? null, clocks) } : e));
+  const told = [...new Set(needs.flatMap((n) => (n.show_takes_over ? [n.show_takes_over] : [])))];
+  return told.length ? { ...out, needs_you: needs, events, summary: `${told.join(" ")} ${out.summary}` } : { ...out, needs_you: needs, events };
 }

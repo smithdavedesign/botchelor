@@ -5,6 +5,7 @@ import { contactEmail, OPERATOR_FULL, REPORT_RESPONSE } from "@/lib/legal-entity
 import { pageMetadata } from "@/lib/seo";
 import { FeedbackLink } from "../FeedbackDock";
 import SocialLinks from "../SocialLinks";
+import { english } from "@/lib/i18n/translate";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact Botchelor: support, reports, press and security",
@@ -78,7 +79,7 @@ export default function ContactPage() {
       <section aria-labelledby="follow">
         <h2 id="follow">Follow the show</h2>
         <p>New dates, Sunday&apos;s reveal and the board, where you already are.</p>
-        <SocialLinks links={socialLinks()} labels area="contact" />
+        <SocialLinks t={english} links={socialLinks()} labels area="contact" />
       </section>
 
       <section aria-labelledby="who">

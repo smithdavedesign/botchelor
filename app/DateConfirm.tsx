@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import OutOfDates, { type OutOfDatesData } from "@/app/OutOfDates";
 import Sheet from "@/app/Sheet";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * The one step before a date is spent (2026-10-31 UX audit, B5 and C2): every Send and Book opens this sheet, which says
@@ -44,17 +45,18 @@ export default function DateConfirm({
   /** The date's optional settings, folded where there are several. */
   children?: ReactNode;
 }) {
+  const t = useT();
   const left = useDatesLeft(open);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <p>{lede}</p>
       {children}
       <p className="muted small date-confirm-cost">
-        {left === null ? "Uses 1 date." : left > 0 ? `Uses 1 of your ${left === 1 ? "1 date" : `${left} dates`} left.` : "You have no dates left this week."}
+        {left === null ? t("Uses 1 date.") : left > 0 ? left === 1 ? t("Uses your last date.") : t("Uses 1 of your {n} dates left.", { n: left }) : t("You have no dates left this week.")}
         {left !== null && left <= 0 && (
           <>
             {" "}
-            <Link href="/shop">Get more</Link>
+            <Link href="/shop">{t("Get more")}</Link>
           </>
         )}
       </p>
@@ -71,7 +73,7 @@ export default function DateConfirm({
           {error.shop && (
             <>
               {" "}
-              <Link href="/shop">Get more dates</Link>
+              <Link href="/shop">{t("Get more dates")}</Link>
             </>
           )}
         </p>
@@ -80,7 +82,7 @@ export default function DateConfirm({
           in reach, any refusal just above it. */}
       <div className="sheet-actions sheet-actions-pinned">
         <button type="button" className="button-ghost" onClick={onClose} disabled={busy}>
-          Not yet
+          {t("Not yet")}
         </button>
         {/* Not disabled at 0: the server decides (an admin's or a pass's dates don't run out), and says why if not. */}
         <button type="button" className="primary" onClick={onSend} disabled={busy || disabled}>

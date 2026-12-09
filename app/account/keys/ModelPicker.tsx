@@ -2,6 +2,8 @@
 
 import { useId, useMemo, useState } from "react";
 import { TAG_LABEL, type ModelOption, type ModelTag } from "@/lib/connections-shared";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /** The most rows shown at once: OpenRouter lists hundreds, and the filter narrows them. */
 export const SHOWN = 40;
@@ -26,6 +28,7 @@ export default function ModelPicker({
   loading?: boolean;
   source?: "provider" | "curated";
 }) {
+  const t = useT();
   const ids = useId();
   const [query, setQuery] = useState("");
   const [tags, setTags] = useState<Set<ModelTag>>(new Set());
@@ -43,11 +46,11 @@ export default function ModelPicker({
       {long && (
         <div className="model-filter">
           <label>
-            <span className="sr-only">Filter models</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Filter ${options.length} models`} autoComplete="off" />
+            <span className="sr-only">{t("Filter models")}</span>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Filter {length} models", { length: options.length })} autoComplete="off" />
           </label>
           {present.length > 0 && (
-            <div className="model-filter-tags" role="group" aria-label="Show only">
+            <div className="model-filter-tags" role="group" aria-label={t("Show only")}>
               {present.map((t) => (
                 <button
                   key={t}
@@ -72,11 +75,10 @@ export default function ModelPicker({
       )}
       {chosen && long && (
         <p className="muted small model-chosen">
-          Picked: <strong>{chosen.id}</strong>
-          {chosen.perDate ? ` · ${chosen.perDate}` : ""}
+          {fillNodes(t("Picked: {b}{x}"), { b: <strong>{chosen.id}</strong>, x: chosen.perDate ? ` · ${chosen.perDate}` : "" })}
         </p>
       )}
-      <div className="model-list" role="radiogroup" aria-label="Model" aria-busy={loading}>
+      <div className="model-list" role="radiogroup" aria-label={t("Model")} aria-busy={loading}>
         {shown.map((o) => (
           <label key={o.id} className={`model-row${o.id === value ? " is-picked" : ""}`}>
             <input type="radio" name={`${ids}-model`} value={o.id} checked={o.id === value} onChange={() => onChange(o.id)} />
@@ -94,17 +96,17 @@ export default function ModelPicker({
             </span>
           </label>
         ))}
-        {shown.length === 0 && <p className="muted small">No model matches. Clear the filter to see them all.</p>}
+        {shown.length === 0 && <p className="muted small">{t("No model matches. Clear the filter to see them all.")}</p>}
       </div>
       <p className="muted small" aria-live="polite">
         {loading
-          ? "Loading the models this key can use…"
+          ? t("Loading the models this key can use…")
           : matches.length > SHOWN
-            ? `Showing ${SHOWN} of ${matches.length}: type to narrow it down.`
+            ? t("Showing {n} of {length}: type to narrow it down.", { n: SHOWN, length: matches.length })
             : source === "curated"
-              ? "Our picks for this job (the provider didn't list its models)."
+              ? t("Our picks for this job (the provider didn't list its models).")
               : null}
-        {!loading && options.some((o) => o.perDate) ? " Prices are estimates for one date's worth of lines on your key." : null}
+        {!loading && options.some((o) => o.perDate) ? t(" Prices are estimates for one date's worth of lines on your key.") : null}
       </p>
     </div>
   );

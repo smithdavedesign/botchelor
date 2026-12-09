@@ -30,9 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const show = await liveShow(id);
   // No such show: the not-found page's title and robots, as the page itself turns it away (app/not-found.tsx).
   if (!show) notFound();
+  const t = await getT();
   return pageMetadata({
-    title: `${show.title}: the show, its seasons and its cast`,
-    description: `${show.title} is a dating show for original characters on Botchelor: its season, its cast and every date it has aired.`,
+    title: t("{title}: the show, its seasons and its cast", { title: show.title }),
+    description: t("{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.", { title: show.title }),
     path: `/shows/${show.id}`,
   });
 }
