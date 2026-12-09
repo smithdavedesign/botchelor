@@ -1,6 +1,6 @@
 // The morning numbers (lib/metrics-digest.ts): yesterday's visitors, funnel, money and sources, once a UTC day.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { digestDay, digestFailed, digestPending, formatDigest, loadHealth, metricsDigestOn, sendMetricsDigest, shareText, type Digest } from "@/lib/metrics-digest";
+import { digestDay, digestFailed, digestPending, formatDigest, loadBusiness, loadHealth, metricsDigestOn, sendMetricsDigest, shareText, type Digest } from "@/lib/metrics-digest";
 import { emailRoom } from "@/lib/email";
 import { startTestDb } from "./helpers";
 
@@ -77,6 +77,13 @@ describe("the message", () => {
       d30: { of: 4, n: 1 },
       trials: { started: 2, converted: 1, paid_direct: 0, conversion_30d: { of: 0, n: 0 } },
     },
+    business: {
+      paywall: { limit_hit: 4, guests: 3, offer_seen: 6, checkouts: 2, started: 1 },
+      cancels: { trial: 1, paid: 0, ended: 0 },
+      cost: { fixed_usd: 2.4, metered_usd: 3.1, providers: ["openrouter", "venice"], plan_charges: 1, plan_usd: 9.99 },
+      sources: { signups: [{ source: "reddit", n: 2 }], plans: [] },
+      agents: { agents: 3, new_agents: 1, calls: 40, failed: 2 },
+    },
   };
   it("says the numbers plainly", () => {
     const text = formatDigest(base, "https://botchelor.com");
@@ -88,6 +95,11 @@ describe("the message", () => {
     expect(text).toContain("*Activation:* 10 of 40 (25%) of the last 7 days' new visitors made a character");
     expect(text).toContain("*Engagement:* 70 of 120 visitors did something beyond reading · 25 Companion messages from 3 people");
     expect(text).toContain("*Came back:* within 7 days 6 of 30 (20%) · within 30 days 1 of 4 (too few for a rate)");
+    expect(text).toContain("*Paywall:* 4 used up their free replies (3 without an account) · 6 saw a plan offer · 2 opened checkout · 1 started a plan");
+    expect(text).toContain("*Cancels:* 1 trial cancelled before paying · 0 paid plans cancelled · 0 ended");
+    expect(text).toContain("*Cost vs money in:* $2.40 fixed + $3.10 metered (openrouter, venice) against $19.99 in (1 order, 1 plan charge)");
+    expect(text).toContain("*Who buys (7 days), by first source:* sign-ups reddit 2 · plans none");
+    expect(text).toContain("*Agents (MCP):* 3 outside agents (1 new) · 40 tool calls, 5% failed");
     expect(text).toContain("*Trials:* 2 started · 1 became paid · 0 paid without a trial · last 30 days none yet trials paid");
   });
   it("gives a rate only from ten up", () => {
@@ -239,5 +251,73 @@ describe("sending", () => {
     expect(h.d7).toEqual({ of: 3, n: 1 });
     expect(h.companion).toEqual({ messages: 2, people: 1 });
     expect(h.trials).toEqual({ started: 1, converted: 1, paid_direct: 1, conversion_30d: { of: 1, n: 1 } });
+  });
+
+  it("works out the paywall, cancels, cost, sources and agents from the rows", async () => {
+    await t.db.query(`delete from companion_usage`);
+    await t.db.query(`delete from mcp_calls`);
+    await t.db.query(`delete from spend_snapshots`);
+    await t.db.query(`delete from money_entries`);
+    await t.db.query(`delete from accounts where user_id in ('acct-cap', 'acct-low')`);
+    await t.db.query(`insert into accounts (user_id, handle) values ('acct-cap', 'acct_cap'), ('acct-low', 'acct_low')`);
+    // An account at the daily cap, one under it; a guest who used their last free reply that day, one who ran out earlier.
+    await t.db.query(
+      `insert into companion_usage (user_id, day, replies) values
+         ('acct-cap', $1, 30), ('acct-low', $1, 4), ('guest-new', $1, 3), ('guest-new', '2026-11-30', 2), ('guest-old', '2026-11-29', 5), ('guest-old', $1, 0)`,
+      [DAY],
+    );
+    // Offers seen by one visitor (twice), checkouts, a trial cancelled before paying and a paid plan cancelled.
+    await t.db.query(
+      `insert into web_events (at, visitor, session, event, path, props) values
+         ($1, 'v-off-aaaaaa', 's1', 'section_seen', '/pricing', '{"area":"plan-companion"}'),
+         ($1, 'v-off-aaaaaa', 's1', 'section_seen', '/companion/x', '{"area":"companion-plan-offer"}'),
+         ($1, 'v-off-bbbbbb', 's2', 'section_seen', '/', '{"area":"home-hero"}')`,
+      [`${DAY}T09:00:00Z`],
+    );
+    await t.db.query(
+      `insert into plan_events (event_id, type, plan, user_id, stripe_subscription_id, outcome, received_at) values
+         ('c1', 'x', 'companion', 'b-1', 'sub-a', 'trial', '2026-11-30T10:00:00Z'),
+         ('c2', 'x', 'companion', 'b-1', 'sub-a', 'cancel', $1),
+         ('c3', 'x', 'companion', 'b-2', 'sub-b', 'initial', '2026-11-01T10:00:00Z'),
+         ('c4', 'x', 'companion', 'b-2', 'sub-b', 'cancel', $1),
+         ('c5', 'x', 'companion', 'b-3', 'sub-c', 'rebill', $1),
+         ('c6', 'x', 'companion', 'b-4', 'sub-d', 'expiry', $1)`,
+      [`${DAY}T12:00:00Z`],
+    );
+    // Cost: a $31 monthly bill (December has 31 days: $1 a day), a yearly one, and two readings a day apart.
+    await t.db.query(
+      `insert into money_entries (id, kind, category, provider, label, usd, every, starts_on) values
+         ('me1', 'cost', 'infra', 'do', 'app', 31, 'month', '2026-11-01'), ('me2', 'cost', 'other', 'x', 'domain', 36.5, 'year', '2026-01-01'),
+         ('me3', 'cost', 'api', 'venice', 'top-up', 50, 'once', $1)`,
+      [DAY],
+    );
+    await t.db.query(
+      `insert into spend_snapshots (day, provider, balance_usd, used_total_usd) values
+         ('2026-11-30', 'openrouter', 20, null), ($1, 'openrouter', 18.5, null),
+         ('2026-11-30', 'fal', null, 10), ($1, 'fal', null, 10.75)`,
+      [DAY],
+    );
+    // A sign-up from reddit (first visit), and a plan whose buyer first came from a clip.
+    await event("v-src-cccccc", "page_view", "2026-11-27T10:00:00Z", { source: "reddit" });
+    await event("v-src-cccccc", "sign_up", `${DAY}T10:00:00Z`, { source: "direct" });
+    await event("v-src-dddddd", "page_view", "2026-11-28T10:00:00Z", { source: "clip", user_id: "b-1" });
+    // Agents: one new with two calls (one failed), one seen before; an agent of ours left out.
+    await t.db.query(
+      `insert into mcp_calls (agent_id, method, tool, ok, created_at) values
+         ('ag-new', 'tools/call', 'x', true, $1), ('ag-new', 'tools/call', 'x', false, $1),
+         ('ag-old', 'tools/call', 'x', true, '2026-11-20T10:00:00Z'), ('ag-old', 'tools/call', 'x', true, $1),
+         ('ag-ours', 'tools/call', 'x', true, $1)`,
+      [`${DAY}T11:00:00Z`],
+    );
+    const b = await loadBusiness(t.db, DAY, ["ag-ours"], {});
+    expect(b.paywall).toEqual({ limit_hit: 2, guests: 1, offer_seen: 1, checkouts: 0, started: 0 });
+    expect(b.cancels).toEqual({ trial: 1, paid: 1, ended: 1 });
+    expect(b.cost.fixed_usd).toBeCloseTo(1.1, 2);
+    expect(b.cost.metered_usd).toBeCloseTo(2.25, 2);
+    expect(b.cost.providers).toEqual(["fal", "openrouter"]);
+    expect(b.cost.plan_charges).toBe(1);
+    expect(b.cost.plan_usd).toBeCloseTo(9.99, 2);
+    expect(b.sources.signups).toEqual([{ source: "reddit", n: 1 }]);
+    expect(b.agents).toEqual({ agents: 2, new_agents: 1, calls: 3, failed: 1 });
   });
 });

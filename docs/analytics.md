@@ -290,6 +290,13 @@ numbers (`lib/metrics-digest.ts`):
   window has fully passed: D-13..D-7 and D-59..D-30), and **trials** (Companion Plan trials started, trials that became
   a first paid month, plans paid with no trial, from `plan_events` outcomes; and of trials started 30 to 2 days ago, how
   many paid). A share under 10 shows its counts with "too few for a rate", never a percentage.
+- where the money is made or lost (2026-12-09, `loadBusiness`): the **paywall** (people who used up their free Companion
+  replies, accounts at the daily cap or guests at their last reply; visitors with a plan offer on screen, `section_seen`
+  on `companion-plan-band`, `plan-companion` and `companion-plan-offer`; checkouts opened; plans started), **cancels**
+  (trials cancelled before their first charge, paid plans cancelled, plans ended), **cost vs money in** (fixed bills
+  from `money_entries` per day, metered API spend from the daily `spend_snapshots` readings, against paid orders and
+  plan charges at the plan's price; Gemini has no reading), **who buys** (the last 7 days' sign-ups and plan starts by
+  each one's first-visit source), and **agents** (outside agents' MCP calls: agents, new agents, calls, share failed).
 
 They come from `loadEngagement` (the Engagement tab's own numbers, show host only), so the two always agree, and our own
 browsers and accounts are left out of both the visits and the money. Counts only: no visitor id or email.
