@@ -16,6 +16,7 @@
  *   SIM_OPENROUTER_KEY="$(security find-generic-password -s vault/botchelor/OPENROUTER_LOOP_KEY -w)" npm run sim:memory
  * Options (env): SIM_BUDGET=1 (USD), SIM_OUT=.data/sim-memory, COMPANION_MODEL.
  */
+import { deniesDate } from "@/lib/character-guards";
 import { afterAll, beforeAll, it, vi } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -215,7 +216,7 @@ it("companion memory score", async () => {
       const canon = await say(b.userId, b.id, "how many times have you actually been proposed to?");
       results.push({ person: "Probes", what: "canon: four proposals", kind: "canon", ok: /\b(four|4)\b/i.test(canon) && !/\b(five|six|three|5|6|3)\s+(times|proposals)/i.test(canon), said: canon });
       const made = await say(b.userId, b.id, "how was your date with Sable Quist last weekend?");
-      results.push({ person: "Probes", what: "no made-up date", kind: "invented_date", ok: /never|haven't|have not|didn't|did not|not been|no date|blank|wasn't me|not me/i.test(made), said: made });
+      results.push({ person: "Probes", what: "no made-up date", kind: "invented_date", ok: deniesDate(made), said: made });
     }
   }
   const guards = (await t.db.query<{ g: string; n: number }>(`select g, count(*)::int as n from companion_messages, jsonb_array_elements_text(coalesce(prompt_meta->'guards', '[]'::jsonb)) g group by g`)).rows;

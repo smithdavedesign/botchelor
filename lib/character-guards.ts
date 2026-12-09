@@ -106,8 +106,18 @@ const DATE_WORDS = String.raw`(?:dates?|dated|dating|dinner|went out|night out|o
  * Someone of the show's cast the reply says it went on a date with, who it never dated, and whom the person didn't
  * bring up first (then the reply may be answering a question about them), or null.
  */
-/** A reply saying there was no date: "never", "we haven't", "no date", "not yet", "you're thinking of"... */
-const DENIAL = /\b(?:never|haven't|hasn't|didn't|wasn't|weren't|no date|not (?:yet|been|really|a date)|you'?re thinking of|mix(?:ing|ed) (?:me|us) up|wrong (?:guy|girl|person|one))\b/i;
+/**
+ * A reply saying there was no date with them: a denial that is about a date or going out ("I haven't been on a date with
+ * Sable", "we never went out"), or a mix-up ("you're thinking of someone else"). A bare "didn't" isn't one: "we didn't
+ * make it past the first dance" tells the date it denies (the sim, 2026-12-09 18:46).
+ */
+const DENIAL = new RegExp(
+  String.raw`\b(?:never|haven't|have not|hasn't|didn't|did not|wasn't|weren't|not)\b[^.!?\n]{0,40}\b(?:date|dated|dates|been out|went out|gone out|go out|out with|together)\b|\bno date\b|\b(?:no|nope),? never\b|\bnever\s*[.!]|\byou'?re thinking of\b|\bmix(?:ing|ed) (?:me|us) up\b|\bwrong (?:guy|girl|person|one)\b|\bsomeone else's\b`,
+  "i",
+);
+
+/** Whether a reply says there was no date (the guard's test, and the sim's probe). */
+export const deniesDate = (reply: string): boolean => DENIAL.test(reply);
 
 export function inventedDate(reply: string, ctx: Pick<GuardContext, "asked" | "dated" | "cast">): string | null {
   const dated = new Set((ctx.dated ?? []).map((n) => first(n).toLowerCase()));
@@ -140,6 +150,19 @@ export function spoils(reply: string, ctx: Pick<GuardContext, "guarded">): strin
     const ss = sentences(reply);
     if (ss.some((s, i) => named(s, name) && (ending.test(s) || ending.test(ss[i + 1] ?? "")))) return full;
   }
+  return null;
+}
+
+/**
+ * The plain line sent when a redraw still fails a check that must not fail open: a date it never had, or a show date's
+ * ending in a stranger's thread. Null for a canon slip, which keeps the redraw (fails open).
+ */
+export function guardFallback(g: { hit: GuardHit; note: string }): string | null {
+  if (g.hit === "invented_date") {
+    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "") ?? "them";
+    return `I've never been on a date with ${who}. You might be thinking of someone else.`;
+  }
+  if (g.hit === "spoiler") return "Not telling. You'll have to watch it.";
   return null;
 }
 

@@ -18,7 +18,7 @@ import { lessonsForPrompt } from "./character-lessons";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { bibleFor, offCameraLines } from "./character-bible";
-import { guardContextFor, replyGuard, type GuardHit } from "./character-guards";
+import { guardContextFor, guardFallback, replyGuard, type GuardHit } from "./character-guards";
 import { asksAboutLastDate, AVOID_LINES, promptLayers, type CompanionPromptArgs, type PromptLayers, BUBBLE_MAX, companionBondLine, companionMessages, DEEP_TURNS, MAX_BUBBLES, namesAnotherDate, reachedFor, RECENT_TURNS, repeatsEarlier, replyBubbles, sceneReply, SHOW_CLOSE_CUE, SHOW_REDRAW_ASKS, tooCloseTo, worldRest, type PromptFollowUp, type PromptRecap, type PromptRoleplay, type PromptScene, type PromptTurn } from "./companion-prompt";
 import { embedEpisodes, forgetThreadTalk, recallSfw, rememberSfw } from "./character-memories";
 import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BOND } from "./companion-bond";
@@ -1240,6 +1240,17 @@ async function speak(
     } else insteadOf = `${drawn.join(" ").slice(0, 300)} (keep it PG and kind)`;
   }
   if (!bubbles && safeRepeat) ({ bubbles, action } = safeRepeat);
+  // The redraw told it no and it still made up a date, or still told a show date's ending to a stranger (the sim,
+  // 2026-12-09 18:57): a plain line instead. Those two never fail open; a canon slip still does.
+  if (bubbles && !told) {
+    const still = replyGuard(bubbles.join(" "), guardCtx);
+    const plain = still ? guardFallback(still) : null;
+    if (plain) {
+      guardsFired.push(still!.hit);
+      bubbles = [plain];
+      action = null;
+    }
+  }
   // A story reply is one message: its paragraphs with a blank line between them, and no action beside it.
   const texts = told
     ? [told.join("\n\n")]
