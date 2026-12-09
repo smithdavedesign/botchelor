@@ -11,6 +11,7 @@ import { requestJson } from "@/app/request";
 // Types and the block sentences only: the picks are worked out on the server (lib/auditions.ts auditionPicks).
 import type { AuditionPick } from "@/lib/auditions";
 import { AUDITION_BLOCKS } from "@/lib/audition-words";
+import { fillNodes } from "@/app/fillNodes";
 
 const SIGN_IN = "/account?next=%2Fcasting";
 const first = (name: string) => name.split(/\s+/)[0];
@@ -38,7 +39,7 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
     setError(null);
     const r = await requestJson(`/api/characters/${p.id}/audition`, { consent: true }).catch(() => null);
     setBusy(null);
-    if (!r?.ok) return setError(r?.message || "That didn't go through. Try again.");
+    if (!r?.ok) return setError(r?.message || t("That didn't go through. Try again."));
     // The board redraws only once they close this: refreshing now would turn the page into the voting board, which
     // has no open places, and take this sheet (and the word that it worked) away with them.
     setApplied(p.name);
@@ -55,13 +56,13 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
         <Link className="casting-slot-pick" href={SIGN_IN} data-track="casting-slot-sign-in">
           <SlotFace />
           <SlotText noun={noun} />
-          <span className="sr-only">: sign in to put your character up</span>
+          <span className="sr-only">{t(": sign in to put your character up")}</span>
         </Link>
       ) : (
         <button type="button" className="casting-slot-pick" onClick={() => { setError(null); setApplied(null); setOpen(true); }} aria-haspopup="dialog" data-track="casting-slot-pick">
           <SlotFace />
           <SlotText noun={noun} />
-          <span className="sr-only">: choose one of your characters</span>
+          <span className="sr-only">{t(": choose one of your characters")}</span>
         </button>
       )}
     </li>
@@ -70,24 +71,24 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
   return (
     <>
       {Array.from({ length: count }, (_, i) => slot(i))}
-      <Sheet open={open} onClose={close} title={applied ? `${first(applied)} is in` : `Put up ${role} for ${label}`}>
+      <Sheet open={open} onClose={close} title={applied ? t("{first} is in", { first: first(applied) }) : t("Put up {role} for {label}", { role, label })}>
         {applied ? (
           <>
             <p>
-              {applied} is up for {label}. The producers look at every one, and the votes decide who takes the places. You can withdraw it from its page any time.
+              {fillNodes(t("{applied} is up for {label}. The producers look at every one, and the votes decide who takes the places. You can withdraw it from its page any time."), { applied, label })}
             </p>
             <p className="cta-row">
               <button type="button" className="primary" onClick={close}>
-                See the board
+                {t("See the board")}
               </button>
             </p>
           </>
         ) : !picks?.length ? (
           <>
-            <p>You don&apos;t have a character yet. Make one in a sentence, take it on a few dates, then put it up here.</p>
+            <p>{t("You don't have a character yet. Make one in a sentence, take it on a few dates, then put it up here.")}</p>
             <p className="cta-row">
               <Link className="button primary" href="/create" data-track="casting-slot-create">
-                Make a character
+                {t("Make a character")}
               </Link>
             </p>
           </>
@@ -95,9 +96,7 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
           <>
             {ready.length > 0 && (
               <p className="small">
-                Applying puts your character up as {role} for {label}. If the producers shortlist it and it gets the votes, for that month anyone can take
-                it on a date by name (the show pays), the show books it into its dates and the cast group chat, and its sheet is locked until the month
-                ends. You can withdraw it any time.
+                {fillNodes(t("Applying puts your character up as {role} for {label}. If the producers shortlist it and it gets the votes, for that month anyone can take it on a date by name (the show pays), the show books it into its dates and the cast group chat, and its sheet is locked until the month ends. You can withdraw it any time."), { role, label })}
               </p>
             )}
             <ul className="casting-pick-list">
@@ -110,15 +109,15 @@ export default function OpenSlots({ count, picks, noun, label }: { count: number
                   </span>
                   {p.blocks.length === 0 ? (
                     <button type="button" className="primary small" disabled={busy !== null} onClick={() => void apply(p)} data-track="audition" data-track-from="casting-slot">
-                      {busy === p.id ? "Applying…" : `Apply ${first(p.name)}`}
+                      {busy === p.id ? t("Applying…") : t("Apply {first}", { first: first(p.name) })}
                     </button>
                   ) : p.blocks[0] === "sign_in" ? (
                     <Link className="button secondary small" href={SIGN_IN}>
-                      Sign in
+                      {t("Sign in")}
                     </Link>
                   ) : (
                     <Link className="button secondary small" href={`/characters/${p.id}`}>
-                      Open {first(p.name)}
+                      {fillNodes(t("Open {first}"), { first: first(p.name) })}
                     </Link>
                   )}
                 </li>
@@ -145,10 +144,11 @@ function SlotFace() {
 }
 
 function SlotText({ noun }: { noun: string | null }) {
+  const t = useT();
   return (
     <span className="casting-slot-text">
-      <strong>Open</strong>
-      <span className="muted small">{noun ? `a ${noun}: your character?` : "your character?"}</span>
+      <strong>{t("Open")}</strong>
+      <span className="muted small">{noun ? t("a {noun}: your character?", { noun }) : t("your character?")}</span>
     </span>
   );
 }

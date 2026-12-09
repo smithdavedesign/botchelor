@@ -18,7 +18,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import AlternativePage from "@/app/alternatives/AlternativePage";
 import CaiGuide from "@/app/guides/save-character-ai/CaiGuide";
-import GuidePage, { metadata } from "@/app/guides/save-character-ai/page";
+import GuidePage, { generateMetadata } from "@/app/guides/save-character-ai/page";
 import ImportPage from "@/app/import/page";
 import { alternativeBySlug } from "@/lib/alternatives";
 import { llmsText } from "@/lib/agents";
@@ -163,12 +163,13 @@ describe("the guide", () => {
     expect(visible(render(BEFORE))).toContain("Character.AI is a trademark of its owner. Botchelor isn't affiliated with or endorsed by Character.AI.");
   });
 
-  it("has its own title, description and canonical address", () => {
-    expect(metadata.title).toBe("How to save your Character.AI characters and chats · Botchelor");
-    expect((metadata.title as string).length).toBeLessThanOrEqual(65);
-    expect(metadata.description).toMatch(/3–4 weeks/);
-    expect((metadata.description as string).length).toBeLessThanOrEqual(155);
-    expect(metadata.alternates?.canonical).toBe(CAI_GUIDE_PATH);
+  it("has its own title, description and canonical address", async () => {
+    const meta = await generateMetadata();
+    expect(meta.title).toBe("How to save your Character.AI characters and chats · Botchelor");
+    expect((meta.title as string).length).toBeLessThanOrEqual(65);
+    expect(meta.description).toMatch(/3–4 weeks/);
+    expect((meta.description as string).length).toBeLessThanOrEqual(155);
+    expect(meta.alternates?.canonical).toBe(CAI_GUIDE_PATH);
   });
 });
 
@@ -182,7 +183,7 @@ describe("CAI_GUIDE", () => {
   it("is on by default: the page renders, the two quiet links point to it, and it's in the sitemap and llms.txt", async () => {
     expect(caiGuideOn({})).toBe(true);
     expect(nav.notFound).toBe(0);
-    expect(renderToStaticMarkup(GuidePage())).toContain("Save your Character.AI characters and chats");
+    expect(renderToStaticMarkup(await GuidePage())).toContain("Save your Character.AI characters and chats");
     expect(altPage()).toContain(`<a href="${CAI_GUIDE_PATH}">How to save your characters and chats first</a>`);
     const imp = await importCai();
     expect(imp).toContain(`href="${CAI_GUIDE_PATH}"`);
@@ -204,7 +205,7 @@ describe("CAI_GUIDE", () => {
   it("=0 makes the page a 404 and takes away both links, the sitemap entry and the llms.txt line", async () => {
     vi.stubEnv("CAI_GUIDE", "0");
     expect(caiGuideOn()).toBe(false);
-    expect(() => GuidePage()).toThrow("NEXT_NOT_FOUND");
+    await expect(GuidePage()).rejects.toThrow("NEXT_NOT_FOUND");
     expect(nav.notFound).toBe(1);
     const alternatives = altPage();
     expect(alternatives).toContain("alt-note");

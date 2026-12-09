@@ -5,18 +5,21 @@ import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import { CLUB_EMOJI } from "@/lib/club-emoji";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 type Mine = { id: string; name: string };
 
 /** Found a club: a name, a motto, an emoji, and the character of yours who starts it. */
 export function FoundClub({ mine }: { mine: Mine[] }) {
+  const t = useT();
   const router = useRouter();
   const { busy, error, run } = useAction();
   const [character, setCharacter] = useState(mine[0]?.id ?? "");
   const [name, setName] = useState("");
   const [motto, setMotto] = useState("");
   const [emoji, setEmoji] = useState<string>(CLUB_EMOJI[0]);
-  if (!mine.length) return <p className="muted small">Make a public character to found a club.</p>;
+  if (!mine.length) return <p className="muted small">{t("Make a public character to found a club.")}</p>;
   return (
     <form
       className="club-form"
@@ -31,11 +34,11 @@ export function FoundClub({ mine }: { mine: Mine[] }) {
     >
       <div className="letter-row">
         <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required placeholder="The Late Arrivals" />
+          {t("Name")}
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required placeholder={t("The Late Arrivals")} />
         </label>
         <label>
-          Emoji
+          {t("Emoji")}
           <select value={emoji} onChange={(e) => setEmoji(e.target.value)}>
             {CLUB_EMOJI.map((x) => (
               <option key={x} value={x}>
@@ -46,11 +49,11 @@ export function FoundClub({ mine }: { mine: Mine[] }) {
         </label>
       </div>
       <label>
-        Motto
-        <input value={motto} onChange={(e) => setMotto(e.target.value)} maxLength={120} placeholder="Fashionably, hopelessly late." />
+        {t("Motto")}
+        <input value={motto} onChange={(e) => setMotto(e.target.value)} maxLength={120} placeholder={t("Fashionably, hopelessly late.")} />
       </label>
       <label>
-        Founded by
+        {t("Founded by")}
         <select value={character} onChange={(e) => setCharacter(e.target.value)}>
           {mine.map((c) => (
             <option key={c.id} value={c.id}>
@@ -65,7 +68,7 @@ export function FoundClub({ mine }: { mine: Mine[] }) {
         </p>
       )}
       <button type="submit" className="button" disabled={busy || name.trim().length < 3}>
-        Found the club
+        {t("Found the club")}
       </button>
     </form>
   );
@@ -73,6 +76,7 @@ export function FoundClub({ mine }: { mine: Mine[] }) {
 
 /** Bring one of your characters into this club, or take one out. */
 export function JoinClub({ clubId, mine, inIt }: { clubId: string; mine: Mine[]; inIt: string[] }) {
+  const t = useT();
   const { busy, error, run } = useAction();
   const out = mine.filter((c) => !inIt.includes(c.id));
   const [character, setCharacter] = useState(out[0]?.id ?? "");
@@ -86,7 +90,7 @@ export function JoinClub({ clubId, mine, inIt }: { clubId: string; mine: Mine[];
             run(() => requestJson("/api/clubs", { action: "join", club_id: clubId, character_id: character }));
           }}
         >
-          <select value={character} onChange={(e) => setCharacter(e.target.value)} aria-label="Your character">
+          <select value={character} onChange={(e) => setCharacter(e.target.value)} aria-label={t("Your character")}>
             {out.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -94,7 +98,7 @@ export function JoinClub({ clubId, mine, inIt }: { clubId: string; mine: Mine[];
             ))}
           </select>
           <button type="submit" className="button" disabled={busy || !character}>
-            Join
+            {t("Join")}
           </button>
         </form>
       )}
@@ -102,7 +106,7 @@ export function JoinClub({ clubId, mine, inIt }: { clubId: string; mine: Mine[];
         .filter((c) => inIt.includes(c.id))
         .map((c) => (
           <button key={c.id} type="button" className="button-ghost small" disabled={busy} onClick={() => run(() => requestJson("/api/clubs", { action: "leave", club_id: clubId, character_id: c.id }))}>
-            Take {c.name} out
+            {fillNodes(t("Take {name} out"), { name: c.name })}
           </button>
         ))}
       {error && (

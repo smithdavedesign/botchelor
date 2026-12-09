@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { requestJson } from "@/app/request";
 import { PROMPT_MAX, type MyPrompt } from "@/lib/studio/library-limits";
 import { okJson } from "@/lib/ok-json";
+import { useT } from "@/app/I18nProvider";
 
 /** What saving one said: kept, or why not (`signIn`: they need an account first). */
 export type SaveOutcome = { ok: true } | { ok: false; message: string; signIn?: boolean };
@@ -30,6 +31,7 @@ const MyPromptsContext = createContext<MyPromptsState | null>(null);
  * top at once.
  */
 export function MyPromptsArticle({ signedIn, className, children }: { signedIn: boolean; className?: string; children: ReactNode }) {
+  const t = useT();
   const [prompts, setPrompts] = useState<MyPrompt[] | null>(null);
   // A session that ran out after the page was drawn: the library's 401 says so, and the page reads as signed out.
   const [expired, setExpired] = useState(false);
@@ -52,12 +54,12 @@ export function MyPromptsArticle({ signedIn, className, children }: { signedIn: 
   const account = signedIn && !expired;
   const save = useCallback(
     async (text: string): Promise<SaveOutcome> => {
-      if (!account) return { ok: false, message: "Sign in to keep prompts.", signIn: true };
+      if (!account) return { ok: false, message: t("Sign in to keep prompts."), signIn: true };
       const res = await requestJson("/api/library", { action: "save_prompt", text, mode: "safe" }).catch(() => null);
-      if (!res) return { ok: false, message: "That didn't reach the server." };
+      if (!res) return { ok: false, message: t("That didn't reach the server.") };
       if (res.status === 401) {
         setExpired(true);
-        return { ok: false, message: "Sign in to keep prompts.", signIn: true };
+        return { ok: false, message: t("Sign in to keep prompts."), signIn: true };
       }
       if (!res.ok) return { ok: false, message: res.message };
       // The same words again come back as the one they kept (the library keeps one copy): it stays where it was.
@@ -65,7 +67,7 @@ export function MyPromptsArticle({ signedIn, className, children }: { signedIn: 
       setPrompts((cur) => (cur?.some((p) => p.id === item.id) ? cur.map((p) => (p.id === item.id ? item : p)) : [item, ...(cur ?? [])]));
       return { ok: true };
     },
-    [account],
+    [account, t],
   );
   const remove = useCallback(async (id: string) => {
     const res = await requestJson("/api/library", { action: "delete", kind: "prompt", id }).catch(() => null);

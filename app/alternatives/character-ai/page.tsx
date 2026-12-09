@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AlternativePage, { alternativeMetadata } from "@/app/alternatives/AlternativePage";
 import { alternativeBySlug } from "@/lib/alternatives";
+import { getMetaT } from "@/lib/i18n/server";
 
 const ALT = alternativeBySlug("character-ai")!;
 
@@ -20,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * The first search landing (#1391, 2026-11-08), now one of several from the same template (lib/alternatives.ts,
  * app/alternatives/AlternativePage.tsx): the same words, the same address.
  */
-export default function CharacterAiAlternativePage() {
-  return <AlternativePage alt={ALT} />;
+export default async function CharacterAiAlternativePage() {
+  const t = await getMetaT();
+  return <AlternativePage t={t} alt={ALT} />;
 }

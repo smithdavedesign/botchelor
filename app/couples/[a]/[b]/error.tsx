@@ -1,6 +1,7 @@
 "use client";
 
 import PageError from "@/app/PageError";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * When a couple page can't load at all: its two characters or their record didn't read (the database pool busy, #1948).
@@ -8,5 +9,6 @@ import PageError from "@/app/PageError";
  * instead (page.tsx orElse).
  */
 export default function CoupleError({ retry }: { error: unknown; retry: () => void }) {
-  return <PageError title="This couple didn't load" retry={retry} />;
+  const t = useT();
+  return <PageError title={t("This couple didn't load")} retry={retry} />;
 }

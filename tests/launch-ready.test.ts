@@ -195,7 +195,7 @@ describe("search and sharing: every public page", () => {
       ["/legal", (await import("@/app/legal/page")).metadata],
       ["/shop", await (await import("@/app/shop/page")).generateMetadata()],
       ["/companion/plan", await (await import("@/app/companion/plan/page")).generateMetadata()],
-      ["/prompts", (await import("@/app/prompts/page")).metadata],
+      ["/prompts", await (await import("@/app/prompts/page")).generateMetadata()],
       [promptTagPath(tag.id), await tagPage.generateMetadata({ params: Promise.resolve({ id: tag.id }) })],
     ] as [string, Metadata][]) {
       expect(m.robots, path).toEqual({ index: false, follow: true });

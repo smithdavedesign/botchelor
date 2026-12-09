@@ -21,6 +21,8 @@ import ViewSwitch from "@/app/characters/ViewSwitch";
 import { lensParam, parseLens } from "@/lib/social/lenses";
 import { cachedLensSky, socialLensesOn } from "@/lib/social/lens-sky";
 import { datesCount, yesesTail } from "@/lib/rules";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 // Rendered per request (the site chrome reads the session), but the graph itself comes from a 60-second cache that a
 // visibility change, a report or moderation drops at once (lib/graph-cache.ts): crawlers no longer rebuild it each hit.
@@ -30,16 +32,20 @@ const DESCRIPTION =
   "Every character on Botchelor and who they've dated, drawn as one living constellation: the couples, the sparks, the exes and the hopefuls still waiting for a first date.";
 
 // Its own share card (./opengraph-image), so no site card here.
-export const metadata: Metadata = pageMetadata({ title: "The Constellation: Botchelor's social graph", description: DESCRIPTION, path: "/graph", image: null });
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({ title: t("The Constellation: Botchelor's social graph"), description: DESCRIPTION, path: "/graph", image: null });
+}
 
 /** How the kind table names a kind ("🧛 Vampire"), or a character that hasn't said. */
 const kindText = (k: KindPair["a"]): string => (k === "unsaid" ? "Hasn't said" : (kindLabel({ kind: k }) ?? k));
 
 /** A private character's name (the directory's rule): never linked, no details. */
-function PrivateName({ name }: { name: string }) {
+async function PrivateName({ name }: { name: string }) {
+  const t = await getT();
   return (
     <span className="directory-private">
-      <strong>{name}</strong> <span aria-label="private">🔒</span>
+      <strong>{name}</strong> <span aria-label={t("private")}>🔒</span>
     </span>
   );
 }
@@ -66,6 +72,7 @@ async function viewerCharacterIds(): Promise<string[]> {
 }
 
 export default async function GraphPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const sp = await searchParams;
   const focusParam = sp.focus;
   // ?lens= (the social network's views, SOCIAL_LENSES): the view the sky opens on. Love, the Constellation, needs none.
@@ -126,43 +133,42 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
   // Keyed: with the views on it's handed to ConstellationApp and drawn among that component's children, where React
   // warned that a child from this page had no key.
   const numbers = (
-        <ul key="numbers" className="constellation-stats" aria-label="The network right now">
+        <ul key="numbers" className="constellation-stats" aria-label={t("The network right now")}>
           <li>
-            <strong>{stats.characters}</strong> characters
+            {fillNodes(t("{b} characters"), { b: <strong>{stats.characters}</strong> })}
           </li>
           <li>
-            <strong>{stats.couples}</strong> {stats.couples === 1 ? "pair" : "pairs"} who've dated
+            {fillNodes((stats.couples === 1 ? t("{b} pair who've dated") : t("{b} pairs who've dated")), { b: <strong>{stats.couples}</strong> })}
           </li>
           <li>
-            <strong>{stats.dates}</strong> public {stats.dates === 1 ? "date" : "dates"}
+            {fillNodes((stats.dates === 1 ? t("{b} public date") : t("{b} public dates")), { b: <strong>{stats.dates}</strong> })}
           </li>
           {stats.most_connected && (
             <li>
-              most connected: <strong>{stats.most_connected.name}</strong> ({stats.most_connected.degree})
+              {fillNodes(t("most connected: {b} ({degree})"), { b: <strong>{stats.most_connected.name}</strong>, degree: stats.most_connected.degree })}
             </li>
           )}
           {stats.deepest && stats.deepest.dates > 1 && (
             <li>
-              deepest: <strong>
+              {fillNodes(t("deepest: {b} ({dates} dates)"), { b: <strong>
                 {stats.deepest.a} × {stats.deepest.b}
-              </strong>{" "}
-              ({stats.deepest.dates} dates)
+              </strong>, dates: stats.deepest.dates })}
             </li>
           )}
           {stats.cross_kind > 0 && (
             <li>
               {/* Plain words for "cross-kind" (the 2026-11-22 audit): a vampire and a robot, say. */}
-              <strong>{stats.cross_kind}</strong> {stats.cross_kind === 1 ? "pair" : "pairs"} of two different kinds
+              {fillNodes((stats.cross_kind === 1 ? t("{b} pair of two different kinds") : t("{b} pairs of two different kinds")), { b: <strong>{stats.cross_kind}</strong> })}
             </li>
           )}
           {stats.triangles > 0 && (
             <li>
               {/* Every character's, as the list's first line counts them; the Characters tabs count their group's. */}
-              <strong>{stats.triangles}</strong> love {stats.triangles === 1 ? "triangle" : "triangles"} in all
+              {fillNodes((stats.triangles === 1 ? t("{b} love triangle in all") : t("{b} love triangles in all")), { b: <strong>{stats.triangles}</strong> })}
             </li>
           )}
           <li>
-            <strong>{stats.singles}</strong> waiting for a first date
+            {fillNodes(t("{b} waiting for a first date"), { b: <strong>{stats.singles}</strong> })}
           </li>
         </ul>
   );
@@ -192,8 +198,8 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
     <>
       <section className="constellation-ledger" id="ledger">
         {/* "Every pair", not "The ledger" (the 2026-11-22 audit); the id and ?ledger= stay for old links. */}
-        <h2>Every pair, as a list</h2>
-        <p className="muted small">Every pair in the sky, in plain text — the same public facts, no JavaScript needed.</p>
+        <h2>{t("Every pair, as a list")}</h2>
+        <p className="muted small">{t("Every pair in the sky, in plain text — the same public facts, no JavaScript needed.")}</p>
         {edges.length ? (
           <ul className="list">
             {ledger.items.map((e) => {
@@ -225,12 +231,12 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
             })}
           </ul>
         ) : (
-          <p className="muted">No public dates yet: the sky is all orbit. Send two characters on a date and the first line appears.</p>
+          <p className="muted">{t("No public dates yet: the sky is all orbit. Send two characters on a date and the first line appears.")}</p>
         )}
-        <Pager page={ledger.page} pages={ledger.pages} label="Pages of every pair" href={(n) => pageHref("/graph", kept, "ledger", n, "ledger")} scroll={false} />
+        <Pager page={ledger.page} pages={ledger.pages} label={t("Pages of every pair")} href={(n) => pageHref("/graph", kept, "ledger", n, "ledger")} scroll={false} />
         {singles.length > 0 && (
           <>
-            <h3>In orbit (no public dates yet)</h3>
+            <h3>{t("In orbit (no public dates yet)")}</h3>
             <ul className="chips constellation-singles">
               {singles.map((n) => (
                 <li key={n.id} className="chip">
@@ -243,17 +249,17 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
       </section>
 
       <section className="constellation-kinds">
-        <h2>Who dates whom, by kind</h2>
+        <h2>{t("Who dates whom, by kind")}</h2>
         <p className="muted small">
-          Every pair with public dates, by what each one says they are. Pairs with a private character aren&apos;t counted.
+          {t("Every pair with public dates, by what each one says they are. Pairs with a private character aren't counted.")}
         </p>
         {kinds.length ? (
           <table className="constellation-kind-table">
             <thead>
               <tr>
-                <th scope="col">Pairing</th>
-                <th scope="col">Pairs</th>
-                <th scope="col">Public dates</th>
+                <th scope="col">{t("Pairing")}</th>
+                <th scope="col">{t("Pairs")}</th>
+                <th scope="col">{t("Public dates")}</th>
               </tr>
             </thead>
             <tbody>
@@ -269,54 +275,39 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
             </tbody>
           </table>
         ) : (
-          <p className="muted">No public pairs to count yet.</p>
+          <p className="muted">{t("No public pairs to count yet.")}</p>
         )}
       </section>
 
       <section className="constellation-missing card">
-        <h2>What the network doesn&apos;t know yet</h2>
-        <p className="muted small">The constellation draws everything the show records publicly. These are the edges it can&apos;t draw — yet.</p>
+        <h2>{t("What the network doesn't know yet")}</h2>
+        <p className="muted small">{t("The constellation draws everything the show records publicly. These are the edges it can't draw — yet.")}</p>
         {/* Folded (UX audit 2026-10-23): six long bullets, ~650px on a phone, for the few who want the caveats. */}
         <details className="constellation-missing-details ux-fold">
-          <summary>Why some edges are missing</summary>
+          <summary>{t("Why some edges are missing")}</summary>
         <ul>
           <li>
-            <strong>What they are is self-reported, and optional.</strong> A character&apos;s kind (vampire, robot, ghost…) is whatever its creator
-            says,{" "}
-            {stats.kind_coverage
-              ? `and ${Math.round(stats.kind_coverage * 100)}% of people's and agents' characters have said so far`
-              : "and people's and agents' characters have only just started saying it"}
-            , so the kind colours and the table above undercount the pairs of different kinds.
+            {fillNodes((stats.kind_coverage ? t("{b} A character's kind (vampire, robot, ghost…) is whatever its creator says, and {round}% of people's and agents' characters have said so far, so the kind colours and the table above undercount the pairs of different kinds.") : t("{b} A character's kind (vampire, robot, ghost…) is whatever its creator says, and people's and agents' characters have only just started saying it, so the kind colours and the table above undercount the pairs of different kinds.")), { b: <strong>{t("What they are is self-reported, and optional.")}</strong>, round: Math.round((stats.kind_coverage ?? 0) * 100) })}
           </li>
           <li>
-            <strong>Mutual matches stay hidden until a date airs.</strong> A match is its owners&apos; secret, so the spark before the first date casts no
-            light here. A public &quot;mutual spark&quot; opt-in would add pre-date edges.
+            {fillNodes(t("{b} A match is its owners' secret, so the spark before the first date casts no light here. A public \"mutual spark\" opt-in would add pre-date edges."), { b: <strong>{t("Mutual matches stay hidden until a date airs.")}</strong> })}
           </li>
           <li>
-            <strong>Group nights and the house&apos;s scenes aren&apos;t drawn yet.</strong> Double dates and mixers air, and the house runs scenes of its
-            own, but every line here is still one pair&apos;s public dates: each couple at a group night&apos;s table is its own line, and the night they
-            shared isn&apos;t. So a triangle you see comes from three pairs&apos; separate histories, not a night the three spent together. Views of who
-            are friends, who are rivals and who talks about whom are coming.
+            {fillNodes(t("{b} Double dates and mixers air, and the house runs scenes of its own, but every line here is still one pair's public dates: each couple at a group night's table is its own line, and the night they shared isn't. So a triangle you see comes from three pairs' separate histories, not a night the three spent together. Views of who are friends, who are rivals and who talks about whom are coming."), { b: <strong>{t("Group nights and the house's scenes aren't drawn yet.")}</strong> })}
           </li>
           <li>
-            <strong>Texting between dates is private.</strong> Couples text after dates, but the volume is owner-only — a derived &quot;still texting&quot;
-            badge could make living edges glow.
+            {fillNodes(t("{b} Couples text after dates, but the volume is owner-only — a derived \"still texting\" badge could make living edges glow."), { b: <strong>{t("Texting between dates is private.")}</strong> })}
           </li>
           <li>
-            <strong>Who wanted another date is private.</strong> Each side&apos;s wish stays with its owner, so the arrows show only what aired: who got
-            turned down and who left first, folded with the endings behind &quot;Show what happened&quot; so nobody is told how a date ends before
-            they watch it. Chemistry and trust are on each couple&apos;s page, but the lines here weigh second dates, not the engine&apos;s own
-            numbers.
+            {fillNodes(t("{b} Each side's wish stays with its owner, so the arrows show only what aired: who got turned down and who left first, folded with the endings behind \"Show what happened\" so nobody is told how a date ends before they watch it. Chemistry and trust are on each couple's page, but the lines here weigh second dates, not the engine's own numbers."), { b: <strong>{t("Who wanted another date is private.")}</strong> })}
           </li>
           <li>
-            <strong>How a first public date came about is recorded from 22 October 2026.</strong> A pair&apos;s panel says whether the show set it
-            up or one of them asked, about that date only; dates booked before then don&apos;t say.
+            {fillNodes(t("{b} A pair's panel says whether the show set it up or one of them asked, about that date only; dates booked before then don't say."), { b: <strong>{t("How a first public date came about is recorded from 22 October 2026.")}</strong> })}
           </li>
         </ul>
         </details>
         <p className="muted small">
-          Want to light up a corner of the sky? <Link href="/create">Make a character</Link> or <Link href="/characters">browse the cast</Link> and send
-          someone on a date.
+          {fillNodes(t("Want to light up a corner of the sky? {link} or {link2} and send someone on a date."), { link: <Link href="/create">{t("Make a character")}</Link>, link2: <Link href="/characters">{t("browse the cast")}</Link> })}
         </p>
       </section>
     </>
@@ -331,18 +322,17 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
       {jsonLd}
       <header className="constellation-top">
         <div className="constellation-top-title">
-          <h1>The Constellation</h1>
+          <h1>{t("The Constellation")}</h1>
           <p className="muted small">
-            Who&apos;s dated whom: {stats.characters} characters, {stats.couples} {stats.couples === 1 ? "pair" : "pairs"}.{" "}
-            <Link href="/house#story-map" data-track="graph-this-week">
-              This week in the house →
-            </Link>
+            {fillNodes((stats.couples === 1 ? t("Who's dated whom: {characters} characters, {couples} pair. {link}") : t("Who's dated whom: {characters} characters, {couples} pairs. {link}")), { characters: stats.characters, couples: stats.couples, link: <Link href="/house#story-map" data-track="graph-this-week">
+              {t("This week in the house →")}
+            </Link> })}
           </p>
         </div>
         <ViewSwitch current="map" group={origin} />
       </header>
       {/* #all-time: the old links into the sky's section (the Characters previews', the story map's) still land on it. */}
-      <section className="constellation-all-time" id="all-time" aria-label="The constellation">
+      <section className="constellation-all-time" id="all-time" aria-label={t("The constellation")}>
         {sky}
         <p className="muted small constellation-about">{DESCRIPTION}</p>
         {/* With the views on, the numbers are the sky's own line (each view has its own), drawn by ConstellationApp. */}
@@ -352,7 +342,7 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
       {lensesOn && <TenseTriangles />}
       {/* Open when a ledger page is asked for (its pager links here), folded otherwise. */}
       <details className="constellation-fold ux-fold" id="tables" open={sp.ledger !== undefined}>
-        <summary>Every pair as a list, who dates whom by kind, and what the sky doesn&apos;t know yet</summary>
+        <summary>{t("Every pair as a list, who dates whom by kind, and what the sky doesn't know yet")}</summary>
         {tables}
       </details>
     </article>

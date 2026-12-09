@@ -1,6 +1,6 @@
 import { fillNodes } from "@/app/fillNodes";
 import NewsletterInline from "@/app/NewsletterInline";
-import { getT } from "@/lib/i18n/server";
+import { getT, getMetaT } from "@/lib/i18n/server";
 import { english, type T } from "@/lib/i18n/translate";
 import type { Metadata } from "next";
 import StoryButton from "@/app/StoryButton";
@@ -120,6 +120,7 @@ const PREMIUM_IDS = new Set(PREMIUM_HOUSE_CHARACTERS.map((c) => c.id));
  * Setting openGraph.images here is what puts it ahead of ./opengraph-image (the box score card, still served).
  */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const t = await getMetaT();
   const { id } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownEpisodeOnce(id));
@@ -136,7 +137,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
       ]),
     ([view]) => episodeShareable(view),
   );
-  if (!episode || episode.hidden) return { title: "Episode · Botchelor", robots: { index: false, follow: false } };
+  if (!episode || episode.hidden) return { title: t("Episode · Botchelor"), robots: { index: false, follow: false } };
   const [a, b] = episode.characters;
   const names: [string, string] = [a.name, b.name];
   const indexable = episode.visibility === "public" && listed && authored;
@@ -152,10 +153,10 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const dateNo = wentWell ? dateNumberOf(episode) : null;
   const description = wentWell ? `${wentWellTitle(names, dateNo)} Watch how it happened, then send a character of your own.` : shareDescription(names, episode.setting, episode.revealed);
   const card = momentTurn
-    ? { url: `/api/og/moment/${encodeURIComponent(id)}/${momentAt}`, width: 1200, height: 630, alt: `${momentTurn.side === "a" ? a.name : b.name} on their date with ${momentTurn.side === "a" ? b.name : a.name}: “${momentTurn.dialogue}”` }
+    ? { url: `/api/og/moment/${encodeURIComponent(id)}/${momentAt}`, width: 1200, height: 630, alt: t("{x} on their date with {x2}: “{dialogue}”", { x: momentTurn.side === "a" ? a.name : b.name, x2: momentTurn.side === "a" ? b.name : a.name, dialogue: momentTurn.dialogue }) }
     : wentWell
     ? { url: `${episodeCardPath(id)}?card=${ENDING_CARD}`, width: 1200, height: 630, alt: wentWellTitle(names, dateNo) }
-    : { url: episodeCardPath(id), width: 1200, height: 630, alt: `${a.name} × ${b.name}: ${SHARE_QUESTION} A poll with three answers.` };
+    : { url: episodeCardPath(id), width: 1200, height: 630, alt: t("{name} × {name2}: {n} A poll with three answers.", { name: a.name, name2: b.name, n: SHARE_QUESTION }) };
   const headline = momentTurn ? `${a.name} × ${b.name}: the moment` : wentWell ? wentWellTitle(names, dateNo) : shareTitle(names);
   // The place in words ("the night market"), never its id (2026-10-23: titles read "at night_market").
   const venue = typeof episode.venue === "string" ? venuePhrase(episode.venue) : null;
@@ -740,7 +741,7 @@ export default async function EpisodePage({
               : {}),
             ...(episode.aired_at ? { datePublished: episode.aired_at } : {}),
             name: `${a.name} × ${b.name}`,
-            headline: `${a.name} × ${b.name}: an AI blind date`,
+            headline: t("{name} × {name2}: an AI blind date", { name: a.name, name2: b.name }),
             description: episode.setting,
             url: `${base}/episodes/${episode.id}`,
             genre: ["Comedy", "Reality", "Interactive fiction"],

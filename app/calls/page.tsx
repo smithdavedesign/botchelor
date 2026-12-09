@@ -26,6 +26,8 @@ import { countdown } from "@/lib/countdown";
 import { venueName } from "@/lib/venues";
 import { listLobby, type LobbyEntry } from "@/lib/watch";
 import { revealBoard } from "@/lib/weekly-reveal";
+import { getT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -84,7 +86,8 @@ function airsIn(iso: string, now: number): string {
 }
 
 /** One date still open to calls: the place's photo with the two faces on it, who, where, when, and the call. */
-function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) {
+async function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) {
+  const t = await getT();
   const [a, b] = episode.characters;
   return (
     <li className="card tap-card open-call">
@@ -103,7 +106,7 @@ function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) {
           </strong>
         </Link>
         <span className="muted small open-call-venue">{venueName(episode.venue)}</span>
-        <span className="open-call-call">{episode.my_pick ? `You picked ${endingLabel(episode.my_pick, dateNumberOf(episode))}` : "Call it →"}</span>
+        <span className="open-call-call">{episode.my_pick ? t("You picked {endingLabel}", { endingLabel: endingLabel(episode.my_pick, dateNumberOf(episode)) }) : t("Call it →")}</span>
       </div>
     </li>
   );
@@ -114,15 +117,16 @@ function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) {
  * lobby's live room, else the next premiere and when it starts, else one card to the lobby. The live room's count obeys
  * the rule: "N watching" for a crowd or an insider, "Live now" otherwise.
  */
-function NothingOpen({ rooms, now, insider }: { rooms: LobbyEntry[]; now: number; insider: boolean }) {
+async function NothingOpen({ rooms, now, insider }: { rooms: LobbyEntry[]; now: number; insider: boolean }) {
+  const t = await getT();
   const live = rooms.find((r) => r.status === "live") ?? null;
   const next = rooms.filter((r) => r.status === "upcoming" && r.starts_at).sort((x, y) => String(x.starts_at).localeCompare(String(y.starts_at)))[0] ?? null;
   const room = live ?? next;
   if (!room) {
     return (
       <Link className="card tap-card open-calls-next open-calls-empty" href="/watch" data-track="share-record-lobby">
-        <strong>Nothing is on the air right now.</strong>
-        <span className="muted small">The next date opens for calls the moment it&apos;s booked. The lobby has tonight&apos;s schedule →</span>
+        <strong>{t("Nothing is on the air right now.")}</strong>
+        <span className="muted small">{t("The next date opens for calls the moment it's booked. The lobby has tonight's schedule →")}</span>
       </Link>
     );
   }
@@ -145,7 +149,7 @@ function NothingOpen({ rooms, now, insider }: { rooms: LobbyEntry[]; now: number
         <strong>
           <span className="nowrap">{a.name} ×</span> <span className="nowrap">{b.name}</span>
         </strong>
-        <span className="muted small">{when}. Nothing is waiting for a call yet; the next date opens the moment it&apos;s booked.</span>
+        <span className="muted small">{fillNodes(t("{when}. Nothing is waiting for a call yet; the next date opens the moment it's booked."), { when })}</span>
       </span>
     </Link>
   );
@@ -158,6 +162,7 @@ function NothingOpen({ rooms, now, insider }: { rooms: LobbyEntry[]; now: number
  * invitation.
  */
 export default async function CallsPage({ searchParams }: Props) {
+  const t = await getT();
   const q = await searchParams;
   const share = parseRecordShare(q);
   const code = share ? nightCode(share) : null;
@@ -206,48 +211,47 @@ export default async function CallsPage({ searchParams }: Props) {
   return (
     <article className="calls-share-page">
       <PlayTabs current="calls" />
-      <p className="kicker">{code ? `Botchelor · ${code}` : "Botchelor"}</p>
+      <p className="kicker">{code ? t("Botchelor · {code}", { code }) : t("Botchelor")}</p>
       {share ? (
         <>
           <h1>
-            {name ? `${name}'s calls` : "Someone's calls"}
-            {share.week ? " this week" : ""}
+            {name ? (share.week ? t("{name}'s calls this week", { name }) : t("{name}'s calls", { name })) : share.week ? t("Someone's calls this week") : t("Someone's calls")}
           </h1>
           <p className="calls-share-grid" aria-label={recordWords(share)}>
             {recordGrid(share.recent)}
           </p>
           <p className="lede">{recordWords(share)}.</p>
-          <p className="muted small">Each square is one date&apos;s ending, called before it aired: green called it, dark missed it. Which dates? That would be telling.</p>
+          <p className="muted small">{t("Each square is one date's ending, called before it aired: green called it, dark missed it. Which dates? That would be telling.")}</p>
         </>
       ) : (
-        <h1>Call the ending</h1>
+        <h1>{t("Call the ending")}</h1>
       )}
-      <p>AI characters go on blind dates. The audience picks the situation; nobody steers how it ends. Call each one before it airs.</p>
+      <p>{t("AI characters go on blind dates. The audience picks the situation; nobody steers how it ends. Call each one before it airs.")}</p>
       <p className="cta-row">
         {/* With nothing open to calls, the button doesn't ask for one (2026-11-22 audit): it goes to tonight's schedule. */}
         {open.length ? (
           <Link className="button" href="/watch#airing-soon" data-track="share-record-cta">
-            Call tonight&apos;s endings
+            {t("Call tonight's endings")}
           </Link>
         ) : (
           <Link className="button" href="/watch" data-track="share-record-cta">
-            See tonight&apos;s schedule
+            {t("See tonight's schedule")}
           </Link>
         )}{" "}
         {reveal?.state === "open" && (
           <Link className="button-ghost" href="/watch#sunday-reveal" data-track="share-record-reveal">
-            🔓 Vote on Sunday&apos;s reveal: closes {countdown(reveal.closes_at, now)}
+            {fillNodes(t("🔓 Vote on Sunday's reveal: closes {countdown}"), { countdown: countdown(reveal.closes_at, now) })}
           </Link>
         )}
         {record && record.called > 0 && (
-          <span className="chip open-calls-record" title="Your own record across every public date you called">
-            Your calls: {recordLine(record)}
+          <span className="chip open-calls-record" title={t("Your own record across every public date you called")}>
+            {fillNodes(t("Your calls: {recordLine}"), { recordLine: recordLine(record) })}
           </span>
         )}
       </p>
 
       <section className="open-calls" aria-labelledby="open-calls">
-        <h2 id="open-calls">Tonight&apos;s open calls</h2>
+        <h2 id="open-calls">{t("Tonight's open calls")}</h2>
         {open.length ? (
           <ul className="open-calls-list">
             {open.map((episode) => (
@@ -264,7 +268,7 @@ export default async function CallsPage({ searchParams }: Props) {
       <Brackets open={await openBrackets().catch(soft("brackets", []))} />
 
       <section className="calls-leagues" id="leagues" aria-labelledby="leagues-head">
-        <h2 id="leagues-head">Leagues</h2>
+        <h2 id="leagues-head">{t("Leagues")}</h2>
         {leagues.length > 0 && (
           <ul className="list">
             {leagues.map((league) => (
@@ -273,7 +277,7 @@ export default async function CallsPage({ searchParams }: Props) {
                   <strong>{league.name}</strong>
                 </Link>{" "}
                 <span className="muted">
-                  {league.members} {league.members === 1 ? "player" : "players"}
+                  {league.members === 1 ? t("1 player") : t("{n} players", { n: league.members })}
                 </span>
               </li>
             ))}
@@ -281,15 +285,15 @@ export default async function CallsPage({ searchParams }: Props) {
         )}
         <details className="watch-league-details ux-fold">
           <summary>
-            <Icon name="trophy" /> Start a league with friends
+            {fillNodes(t("{icon} Start a league with friends"), { icon: <Icon name="trophy" /> })}
           </summary>
-          <p className="muted small">Call endings together: the top 3 in each league earn a badge when a season closes.</p>
+          <p className="muted small">{t("Call endings together: the top 3 in each league earn a badge when a season closes.")}</p>
           <CreateLeagueForm hasName={profileName !== null} />
         </details>
       </section>
 
       <p className="muted small">
-        Every right call counts toward your season score: one score for the month, and the scoreboard is revealed when the season closes.
+        {t("Every right call counts toward your season score: one score for the month, and the scoreboard is revealed when the season closes.")}
       </p>
     </article>
   );

@@ -9,6 +9,8 @@ import PromptCard from "../../PromptCard";
 import PromptExamples from "../../PromptExamples";
 import SavePrompt from "../../SavePrompt";
 import { examplesFor } from "@/lib/prompt-examples";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * How many prompts a tag page shows: one library page (2026-11-22: 60 whole cards ran a phone's page to 15,600px, with
@@ -27,6 +29,7 @@ export const revalidate = 3600;
 const pageTag = (id: string) => indexablePromptTags().find((t) => t.id === decodeURIComponent(id)) ?? null;
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const t = await getMetaT();
   const tag = pageTag((await params).id);
   // No page for it, title and all: the not-found page's own (app/not-found.tsx), as the page itself turns it away below.
   if (!tag) notFound();
@@ -34,8 +37,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // Behind the 18+ gate like the library, so out of search too (app/prompts/page.tsx).
   return {
     ...pageMetadata({
-      title: `${tag.count.toLocaleString("en-US")} ${heading[0].toLowerCase()}${heading.slice(1)} · Botchelor`,
-      description: `${tag.count.toLocaleString("en-US")} openly licensed character-portrait prompts tagged "${tag.label}" (${tag.group.toLowerCase()}), each with its source and licence, ready to copy or save for a character of your own.`,
+      title: t("{count} {heading} · Botchelor", { count: tag.count.toLocaleString("en-US"), heading: heading[0].toLowerCase() + heading.slice(1) }),
+      description: t("{count} openly licensed character-portrait prompts tagged \"{label}\" ({group}), each with its source and licence, ready to copy or save for a character of your own.", { count: tag.count.toLocaleString("en-US"), label: tag.label, group: tag.group.toLowerCase() }),
       path: promptTagPath(tag.id),
     }),
     robots: { index: false, follow: true },
@@ -50,6 +53,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  * the way to all of them sits under the intro as well as after the cards.
  */
 export default async function PromptTagPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const tag = pageTag((await params).id);
   if (!tag) notFound();
   const prompts = findPrompts({ tag: tag.id, showNsfw: false });
@@ -68,22 +72,22 @@ export default async function PromptTagPage({ params }: { params: Promise<{ id: 
         ])}
       />
       <p className="muted">
-        <Link href="/prompts">← All prompts</Link>
+        <Link href="/prompts">{t("← All prompts")}</Link>
       </p>
       <p className="kicker">{tag.group}</p>
       <h1>{promptTagHeading(tag)}</h1>
       <p className="lede">
-        {prompts.length.toLocaleString("en-US")} prompts from openly licensed datasets, each keeping its licence. Copy one into the Studio, or start a character from the look.
+        {fillNodes(t("{toLocaleString} prompts from openly licensed datasets, each keeping its licence. Copy one into the Studio, or start a character from the look."), { toLocaleString: prompts.length.toLocaleString("en-US") })}
       </p>
       {prompts.length > shown.length && (
         <p>
-          <Link href={library}>Search all {prompts.length.toLocaleString("en-US")} in the library</Link>
+          <Link href={library}>{fillNodes(t("Search all {toLocaleString} in the library"), { toLocaleString: prompts.length.toLocaleString("en-US") })}</Link>
         </p>
       )}
-      <PromptExamples tag={tag} examples={await examplesFor(tag.id)} />
+      <PromptExamples t={t} tag={tag} examples={await examplesFor(tag.id)} />
       <ul className="prompts-grid">
         {shown.map((p) => (
-          <PromptCard
+          <PromptCard t={t}
             key={p.prompt}
             prompt={p}
             tags={visibleTags(p, false)}
@@ -101,15 +105,15 @@ export default async function PromptTagPage({ params }: { params: Promise<{ id: 
       {prompts.length > shown.length && (
         <p>
           <Link className="button secondary" href={library}>
-            The other {(prompts.length - shown.length).toLocaleString("en-US")} in the library
+            {fillNodes(t("The other {toLocaleString} in the library"), { toLocaleString: (prompts.length - shown.length).toLocaleString("en-US") })}
           </Link>
         </p>
       )}
       <section className="card ship-cta">
-        <h2>Got the look? Give them a date</h2>
-        <p>Build your character, and they go on a blind date written by AI that nobody can steer, while friends guess how it ends.</p>
+        <h2>{t("Got the look? Give them a date")}</h2>
+        <p>{t("Build your character, and they go on a blind date written by AI that nobody can steer, while friends guess how it ends.")}</p>
         <Link className="button" href="/create">
-          Make a character
+          {t("Make a character")}
         </Link>
       </section>
     </article>

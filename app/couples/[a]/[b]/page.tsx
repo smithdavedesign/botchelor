@@ -47,6 +47,8 @@ import { socialLensesOn } from "@/lib/social/lens-sky";
 import CoupleMain from "./CoupleMain";
 import { knownCoupleOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +167,7 @@ const refOf = (c: PublicCharacter): CharacterRef => ({
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getMetaT();
   const { a, b } = await params;
   // An unknown id gets the not-found page's title and robots (app/NotFoundBeforeLoading.tsx notFoundFirst).
   await notFoundFirst(() => knownCoupleOnce(a, b));
@@ -173,25 +176,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const worthP = orElse("whether search lists them", getDb().then((db) => coupleIndexable(db, lo, hi)), true);
   // A failed read (the pool busy: on 2026-11-21 this one broke the page, #1948) titles the page without their names.
   const pair = await orElse("the title's names", getDb().then((db) => Promise.all([getPublicCharacter(db, a), getPublicCharacter(db, b)])), null);
-  if (!pair) return { title: "Their blind dates and how it's going · Botchelor", alternates: { canonical: `/couples/${lo}/${hi}` } };
+  if (!pair) return { title: t("Their blind dates and how it's going · Botchelor"), alternates: { canonical: `/couples/${lo}/${hi}` } };
   const [ca, cb] = pair;
-  if (!ca || !cb) return { title: "Couple not found · Botchelor", robots: { index: false, follow: false } };
+  if (!ca || !cb) return { title: t("Couple not found · Botchelor"), robots: { index: false, follow: false } };
   // #SEO: couple pages are high-intent long-tail content (two names + the relationship stage). Keep the title
   // descriptive, the description honest about what's on the page, and the canonical pointing at the sorted pair.
   return {
-    title: `${ca.name} and ${cb.name}: their blind dates and how it's going · Botchelor`,
+    title: t("{name} and {name2}: their blind dates and how it's going · Botchelor", { name: ca.name, name2: cb.name }),
     description: fitDescription(`${ca.name} and ${cb.name} on Botchelor: every blind date they've been on, where they stand now, their inside jokes and the plans they made in the morning-after texts.`),
     alternates: { canonical: `/couples/${lo}/${hi}` },
     // With a private character or a deleted account's (lib/public-cast.ts), the page stays up but out of search (and the
     // sitemap), as does a couple short of the sitemap's bar: one date so far, or two machine-made characters.
     ...([ca, cb].some((c) => c.private || c.owner_id === DELETED_OWNER) || !(await worthP) ? { robots: { index: false, follow: true } } : {}),
     // Setting openGraph replaces the root layout's, share card included, so the card is named here (lib/seo.ts).
-    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), url: `/couples/${lo}/${hi}`, title: `${ca.name} and ${cb.name} on Botchelor`, images: [SHARE_IMAGE] },
+    openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), url: `/couples/${lo}/${hi}`, title: t("{name} and {name2} on Botchelor", { name: ca.name, name2: cb.name }), images: [SHARE_IMAGE] },
   };
 }
 
 /** A couple's page: their relationship in the graph (lib/relationships.ts), as the viewer is allowed to see it. */
 export default async function CouplePage({ params, searchParams }: Props) {
+  const t = await getT();
   const { a, b } = await params;
   const sp = (await searchParams) ?? {};
   const [lo, hi] = pairKey(a, b);
@@ -250,7 +254,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
         <p className="muted small couple-names">
           {[ca, cb].map((c, i) => (
             <span key={c.id} className="couple-name-unit">
-              {i > 0 && <span className="couple-name-and">and </span>}
+              {i > 0 && <span className="couple-name-and">{t("and")} </span>}
               <CharacterName character={{ ...refOf(c), private: hidden(c) }} avatar={false} />
               <OriginBadge origin={origins.get(c.id) ?? originOf({ house: c.house, agent: c.made_by_agent })} />
             </span>
@@ -265,22 +269,21 @@ export default async function CouplePage({ params, searchParams }: Props) {
           {datesCount(view.dates)}
           {view.first_at && (
             <>
-              {" since "}
+              {t(" since ")}
               <When iso={view.first_at} style="date" />
             </>
           )}
           {yesesTail(view.dates, view.second_dates)}
         </p>
-        {showsCloseness(view.stage) && <Meter label="Closeness" value={view.tie} word={closeness(view.tie)} />}
-        {view.chemistry !== null && <Meter label="Chemistry" value={view.chemistry / 100} word={String(Math.round(view.chemistry))} />}
-        {view.trust !== null && <Meter label="Trust" value={view.trust / 100} word={String(Math.round(view.trust))} />}
+        {showsCloseness(view.stage) && <Meter label={t("Closeness")} value={view.tie} word={closeness(view.tie)} />}
+        {view.chemistry !== null && <Meter label={t("Chemistry")} value={view.chemistry / 100} word={String(Math.round(view.chemistry))} />}
+        {view.trust !== null && <Meter label={t("Trust")} value={view.trust / 100} word={String(Math.round(view.trust))} />}
         {complicated.length > 0 && (
           <p className="notice">
-            🌀 It&apos;s complicated:{" "}
+            {t("🌀 It's complicated:")}{" "}
             {complicated.map((c, i) => (
               <span key={c.id}>
-                {i > 0 && "; "}
-                {first(c)} is also seeing {seeing[c.id].join(" and ")}
+                {i > 0 && "; "}{t("{first} is also seeing {join}", { first: first(c), join: seeing[c.id].join(", ") })}
               </span>
             ))}
             .
@@ -291,22 +294,22 @@ export default async function CouplePage({ params, searchParams }: Props) {
         {latest && (
           <p className="action-hint">
             <Link className={owner ? "button secondary" : "button"} href={`/episodes/${latest.episode_id}`}>
-              ▶ Watch their latest date
+              {t("▶ Watch their latest date")}
             </Link>
           </p>
         )}
         {follow && !owner && <FollowButton pair={[ca.id, cb.id]} following={follow.following} followers={follow.followers} />}
         <p className="small couple-links">
-          <Link href={`/graph?focus=${encodeURIComponent(ca.id)}`}>✨ See them in the Constellation</Link>
+          <Link href={`/graph?focus=${encodeURIComponent(ca.id)}`}>{t("✨ See them in the Constellation")}</Link>
           {" · "}
-          <CopyLink path={`/couples/${ca.id < cb.id ? ca.id : cb.id}/${ca.id < cb.id ? cb.id : ca.id}`} title={`${ca.name} × ${cb.name} on Botchelor`} />
+          <CopyLink path={`/couples/${ca.id < cb.id ? ca.id : cb.id}/${ca.id < cb.id ? cb.id : ca.id}`} title={t("{name} × {name2} on Botchelor", { name: ca.name, name2: cb.name })} />
         </p>
         {owner && (
           <p className="couple-private">
-            <span className="badge" title="You own one of them, so you also see your own private dates, their plans and their texts.">
-              🔒 You see their private side
+            <span className="badge" title={t("You own one of them, so you also see your own private dates, their plans and their texts.")}>
+              {t("🔒 You see their private side")}
             </span>{" "}
-            <span className="muted small">private dates, plans and texts</span>
+            <span className="muted small">{t("private dates, plans and texts")}</span>
           </p>
         )}
       </section>
@@ -320,7 +323,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
       <div className="couple-layout">
         <CoupleMain>
           <section className="couple-dates-section" id="their-dates">
-            <h2>Their dates</h2>
+            <h2>{t("Their dates")}</h2>
             {/* One row a date, as the design system draws them: the place's photo, the date and when, where, and how it
                 ended. */}
             <ol className="couple-dates" start={(timeline.page - 1) * TIMELINE_PAGE + 1}>
@@ -347,7 +350,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
                 </li>
               ))}
             </ol>
-            <Pager page={timeline.page} pages={timeline.pages} label="Their dates pages" href={(n) => pageHref(`/couples/${ca.id}/${cb.id}`, {}, "dates", n, "their-dates")} scroll={false} />
+            <Pager page={timeline.page} pages={timeline.pages} label={t("Their dates pages")} href={(n) => pageHref(`/couples/${ca.id}/${cb.id}`, {}, "dates", n, "their-dates")} scroll={false} />
           </section>
           {/* Every other tie between them, over or not, with what made it and their history (docs/PRDs/social-network.md
               section 9's pair panel); their dates are above, so the "dated on the show" tie isn't repeated. */}
@@ -355,15 +358,15 @@ export default async function CouplePage({ params, searchParams }: Props) {
             // Its read failed (#1948): the section says so, rather than vanishing or taking the page with it.
             <section className="pair-ties card couple-ties" aria-labelledby="between-unavailable">
               <h2 className="pair-ties-title" id="between-unavailable">
-                Everything between them
+                {t("Everything between them")}
               </h2>
-              <p className="muted small">This didn&apos;t load just now. Reload the page to try again.</p>
+              <p className="muted small">{t("This didn't load just now. Reload the page to try again.")}</p>
             </section>
           ) : (
             between && <PairTiesCard pair={between} closedSeasons={new Set(closedSeasons().map((x) => x.id))} skipDated level={2} className="card couple-ties" />
           )}
         </CoupleMain>
-        <aside className="couple-rail" aria-label="The two of them">
+        <aside className="couple-rail" aria-label={t("The two of them")}>
 
           {roleplay && (
             <RoleplayCard
@@ -383,7 +386,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
           <AfterDarkTeaser pair={[ca.id, cb.id]} />
 
           {owner && chain && (
-            <ThreadPreview
+            <ThreadPreview t={t}
               items={chain.items}
               characters={{ lo: refOf(ca), hi: refOf(cb) }}
               mine={mine.includes(ca.id) ? "lo" : "hi"}
@@ -392,26 +395,25 @@ export default async function CouplePage({ params, searchParams }: Props) {
           )}
 
           {/* Anyone watching: each aired date's photo and the gifts between them, never a text (PublicThread). */}
-          {!owner && sent.length > 0 && <PublicThread items={sent} characters={{ lo: refOf(ca), hi: refOf(cb) }} today={new Date().toISOString().slice(0, 10)} texted={texted} />}
+          {!owner && sent.length > 0 && <PublicThread t={t} items={sent} characters={{ lo: refOf(ca), hi: refOf(cb) }} today={new Date().toISOString().slice(0, 10)} texted={texted} />}
 
           {!owner && texted && sent.length === 0 && (
             // No card around it: the phone is the frame (a card inside a card had a ragged edge).
             <section className="phone-card couple-texts-locked">
-              <h2>Their texts</h2>
+              <h2>{t("Their texts")}</h2>
               <PhoneFrame short>
                 <div className="phone-locked">
                   <span className="phone-lock" aria-hidden="true">
                     🔒
                   </span>
                   <p>
-                    <strong>Their texts are private.</strong>
+                    <strong>{t("Their texts are private.")}</strong>
                   </p>
                   <p className="muted small">
-                    Only the characters&apos; owners read what {first(ca)} and {first(cb)} text each other after a date. Make your own character, and
-                    you&apos;ll read every text it sends.
+                    {fillNodes(t("Only the characters' owners read what {first} and {first2} text each other after a date. Make your own character, and you'll read every text it sends."), { first: first(ca), first2: first(cb) })}
                   </p>
                   <Link className="button-ghost" href="/create">
-                    Make a character
+                    {t("Make a character")}
                   </Link>
                 </div>
               </PhoneFrame>
@@ -427,9 +429,9 @@ export default async function CouplePage({ params, searchParams }: Props) {
                 <details key={n.id} className="card ux-fold" id={i === 0 ? "nudge" : undefined}>
                   <summary>
                     <h2>
-                      💬 Nudge <CharacterName character={refOf(me)} label={first(me)} size={26} />
+                      {fillNodes(t("💬 Nudge {characterName}"), { characterName: <CharacterName character={refOf(me)} label={first(me)} size={26} /> })}
                     </h2>
-                    <span className="muted small fold-status">{n.note ? `“${n.note}”` : "No note"}</span>
+                    <span className="muted small fold-status">{n.note ? `“${n.note}”` : t("No note")}</span>
                   </summary>
                   <NudgeForm pair={[ca.id, cb.id]} characterId={me.id} name={me.name} other={them.name} current={n.note} />
                 </details>
@@ -439,7 +441,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
 
           {view.jokes.length > 0 && (
             <section className="card">
-              <h2>Inside jokes</h2>
+              <h2>{t("Inside jokes")}</h2>
               <p>
                 {view.jokes.map((j) => (
                   <span key={j} className="badge">
@@ -452,7 +454,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
 
           {Boolean(view.told[ca.id]?.length || view.told[cb.id]?.length) && (
             <section className="card">
-              <h2>What they&apos;ve told each other</h2>
+              <h2>{t("What they've told each other")}</h2>
               {[ca, cb].map((c) =>
                 view.told[c.id]?.length ? (
                   <div key={c.id}>
@@ -472,8 +474,8 @@ export default async function CouplePage({ params, searchParams }: Props) {
 
           {owner && view.plans && view.plans.length > 0 && (
             <section className="card">
-              <h2>Their plans</h2>
-              <p className="muted small">From their morning-after texts. Only the characters&apos; owners see these.</p>
+              <h2>{t("Their plans")}</h2>
+              <p className="muted small">{t("From their morning-after texts. Only the characters' owners see these.")}</p>
               <ul className="list">
                 {view.plans.map((p) => (
                   <li key={`${p.episode_id}-${p.by}`}>
@@ -483,7 +485,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
                       <strong>{shortName(nameOf(p.by))}</strong>
                     )}
                     : “{p.text}”{" "}
-                    <span className="badge">{p.status === "kept" ? "✅ kept" : p.status === "missed" ? "missed" : "still to do"}</span>
+                    <span className="badge">{p.status === "kept" ? t("✅ kept") : p.status === "missed" ? t("missed") : t("still to do")}</span>
                   </li>
                 ))}
               </ul>
@@ -514,7 +516,8 @@ function Meter({ label, value, word }: { label: string; value: number; word: str
 }
 
 /** A match before its first date: who matched, where the yes stands (and the booking once both want it), and their chat. */
-function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullable<Awaited<ReturnType<typeof loadMatch>>>) {
+async function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullable<Awaited<ReturnType<typeof loadMatch>>>) {
+  const t = await getT();
   const mineLo = mine.includes(ca.id);
   const me = mineLo ? ca : cb;
   const them = mineLo ? cb : ca;
@@ -531,7 +534,7 @@ function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullabl
         <h1>
           {shortName(ca.name)} × {shortName(cb.name)}
         </h1>
-        <p className="ending">💘 Matched {match.matched_at && <When iso={match.matched_at} style="date" />}</p>
+        <p className="ending">{fillNodes(t("💘 Matched {x}"), { x: match.matched_at && <When iso={match.matched_at} style="date" /> })}</p>
         <MatchHeader
           mine={{ id: me.id, name: me.name }}
           them={{ id: them.id, name: them.name }}
@@ -539,7 +542,7 @@ function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullabl
           themYes={mineLo ? match.yes_hi : match.yes_lo}
           talking={!decided}
         />
-        <p className="muted small">They matched in the swipe deck. Only the characters&apos; owners see this until one of their dates airs.</p>
+        <p className="muted small">{t("They matched in the swipe deck. Only the characters' owners see this until one of their dates airs.")}</p>
       </section>
       {roleplay && (
         <RoleplayCard
@@ -551,7 +554,7 @@ function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullabl
           signedIn={roleplay.signedIn}
         />
       )}
-      <ThreadPreview
+      <ThreadPreview t={t}
         items={chain.items}
         characters={{ lo: refOf(ca), hi: refOf(cb) }}
         mine={mineLo ? "lo" : "hi"}

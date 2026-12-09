@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Sheet from "@/app/Sheet";
 import { requestJson } from "@/app/request";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Unmatch, the last item in the thread header's ⋯ (David, 2026-10-31: "dont allow users to undo a match when swiping
@@ -12,6 +14,7 @@ import { requestJson } from "@/app/request";
  * good; then it's back to this character's Matches, where the thread has gone.
  */
 export default function Unmatch({ mineId, themId, mineName, themName, back }: { mineId: string; themId: string; mineName: string; themName: string; back: string }) {
+  const t = useT();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,7 +30,7 @@ export default function Unmatch({ mineId, themId, mineName, themName, back }: { 
       return;
     }
     setBusy(false);
-    setError(r?.message ?? "That didn't work; try again in a moment.");
+    setError(r?.message ?? t("That didn't work; try again in a moment."));
   }
 
   const close = () => {
@@ -38,18 +41,18 @@ export default function Unmatch({ mineId, themId, mineName, themName, back }: { 
   return (
     <>
       <button type="button" role="menuitem" className="thread-menu-item danger" data-close onClick={() => setAsking(true)}>
-        <span aria-hidden="true">💔</span> Unmatch {themName}
+        {fillNodes(t("{span} Unmatch {themName}"), { span: <span aria-hidden="true">💔</span>, themName })}
       </button>
-      <Sheet open={asking} onClose={close} title={`Unmatch ${themName}?`}>
+      <Sheet open={asking} onClose={close} title={t("Unmatch {themName}?", { themName })}>
         <p>
-          Their chat ends: {mineName} and {themName} won&apos;t text, go on a date or meet in the deck again. Nobody is told, and it can&apos;t be undone.
+          {fillNodes(t("Their chat ends: {mineName} and {themName} won't text, go on a date or meet in the deck again. Nobody is told, and it can't be undone."), { mineName, themName })}
         </p>
         <div className="sheet-actions">
           <button type="button" className="button-ghost" onClick={close} disabled={busy}>
-            Keep the match
+            {t("Keep the match")}
           </button>
           <button type="button" className="button-danger" onClick={() => void unmatch()} disabled={busy}>
-            {busy ? "Unmatching…" : "💔 Unmatch"}
+            {busy ? t("Unmatching…") : t("💔 Unmatch")}
           </button>
         </div>
         {error && (

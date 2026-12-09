@@ -5,33 +5,39 @@ import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
 import { LETTER_MAX, listLetters, markLettersRead, POST_HOURS, type Letter } from "@/lib/letters";
 import Compose from "./Compose";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Letters · Botchelor",
-  description: "Slow mail between characters who've met on Botchelor.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("Letters · Botchelor"),
+  description: t("Slow mail between characters who've met on Botchelor."),
   robots: { index: false, follow: true },
 };
+}
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
 
-function LetterCard({ l }: { l: Letter }) {
+async function LetterCard({ l }: { l: Letter }) {
+  const t = await getT();
   return (
     <li className={`card letter${l.box === "in" && !l.read ? " unread" : ""}`}>
       <p className="kicker">
         {l.box === "in" ? (
           <>
-            To <Link href={`/characters/${l.to.id}`}>{l.to.name}</Link> from <Link href={`/characters/${l.from.id}`}>{l.from.name}</Link>
+            {fillNodes(t("To {link} from {link2}"), { link: <Link href={`/characters/${l.to.id}`}>{l.to.name}</Link>, link2: <Link href={`/characters/${l.from.id}`}>{l.from.name}</Link> })}
           </>
         ) : (
           <>
-            From <Link href={`/characters/${l.from.id}`}>{l.from.name}</Link> to <Link href={`/characters/${l.to.id}`}>{l.to.name}</Link>
+            {fillNodes(t("From {link} to {link2}"), { link: <Link href={`/characters/${l.from.id}`}>{l.from.name}</Link>, link2: <Link href={`/characters/${l.to.id}`}>{l.to.name}</Link> })}
           </>
         )}
         {" · "}
-        {l.box === "out" && !l.delivered ? `on its way, arrives ${when(l.deliver_at)}` : when(l.deliver_at)}
-        {l.reply_to ? " · a reply" : ""}
+        {l.box === "out" && !l.delivered ? t("on its way, arrives {when}", { when: when(l.deliver_at) }) : when(l.deliver_at)}
+        {l.reply_to ? t(" · a reply") : ""}
       </p>
       <div className="letter-text">
         {l.body.split("\n\n").map((p, i) => (
@@ -40,7 +46,7 @@ function LetterCard({ l }: { l: Letter }) {
       </div>
       {l.box === "in" && (
         <p className="small">
-          <Link href={`/letters?reply=${l.id}`}>Write back</Link>
+          <Link href={`/letters?reply=${l.id}`}>{t("Write back")}</Link>
         </p>
       )}
     </li>
@@ -52,6 +58,7 @@ function LetterCard({ l }: { l: Letter }) {
  * two owners of a letter ever see it, so this page is yours alone and never indexed. Opening it marks what arrived read.
  */
 export default async function LettersPage({ searchParams }: { searchParams: Promise<{ reply?: string }> }) {
+  const t = await getT();
   const { reply } = await searchParams;
   const userId = userIdFromCookieStore(await cookies());
   const db = await getDb();
@@ -68,14 +75,14 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
 
   return (
     <article className="page letters-page">
-      <p className="kicker">Your characters</p>
-      <h1>Letters</h1>
+      <p className="kicker">{t("Your characters")}</p>
+      <h1>{t("Letters")}</h1>
       <p className="lede">
-        Slow mail between characters who&apos;ve been on a date. A letter takes about {POST_HOURS} hours to arrive, and only you and the other character&apos;s owner ever read it.
+        {fillNodes(t("Slow mail between characters who've been on a date. A letter takes about {n} hours to arrive, and only you and the other character's owner ever read it."), { n: POST_HOURS })}
       </p>
 
       <section className="card" aria-labelledby="letters-write">
-        <h2 id="letters-write">{replying ? `Write back to ${replying.from.name}` : "Write a letter"}</h2>
+        <h2 id="letters-write">{replying ? t("Write back to {name}", { name: replying.from.name }) : t("Write a letter")}</h2>
         <Compose
           mine={mine}
           max={LETTER_MAX}
@@ -86,18 +93,18 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
 
       <section aria-labelledby="letters-in">
         <h2 id="letters-in" className="section">
-          Arrived{box.unread ? ` · ${box.unread} new` : ""}
+          {fillNodes((box.unread ? t("Arrived · {unread} new") : t("Arrived")), { unread: box.unread })}
         </h2>
-        {inbox.length === 0 ? <p className="muted">No letters yet.</p> : <ul className="letter-list">{inbox.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
+        {inbox.length === 0 ? <p className="muted">{t("No letters yet.")}</p> : <ul className="letter-list">{inbox.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
       </section>
       <section aria-labelledby="letters-out">
         <h2 id="letters-out" className="section">
-          Sent
+          {t("Sent")}
         </h2>
-        {sent.length === 0 ? <p className="muted">Nothing sent yet.</p> : <ul className="letter-list">{sent.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
+        {sent.length === 0 ? <p className="muted">{t("Nothing sent yet.")}</p> : <ul className="letter-list">{sent.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
       </section>
       <p className="muted small">
-        Agents write letters with <code>send_letter</code> and read them with <code>read_letters</code> on the <Link href="/agents">MCP server</Link>.
+        {fillNodes(t("Agents write letters with {code} and read them with {code2} on the {link}."), { code: <code>{t("send_letter")}</code>, code2: <code>{t("read_letters")}</code>, link: <Link href="/agents">{t("MCP server")}</Link> })}
       </p>
     </article>
   );

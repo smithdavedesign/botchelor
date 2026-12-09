@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import EverythingPage, { metadata } from "@/app/everything/page";
+import EverythingPage, { generateMetadata } from "@/app/everything/page";
 import PhoneTabBar, { tabBarShowsOn, tabBarTabs } from "@/app/PhoneTabBar";
 import { PUBLIC_PATHS } from "@/lib/site";
 import { proxy as middleware } from "@/proxy";
@@ -178,9 +178,10 @@ describe("/everything", () => {
     expect(await everything()).toContain('href="/agents/league"');
   });
 
-  it("has its own metadata, is in the sitemap, and the 18+ gate lets a person through", () => {
-    expect(metadata.title).toBe("Everything on Botchelor");
-    expect(metadata.alternates?.canonical).toBe("/everything");
+  it("has its own metadata, is in the sitemap, and the 18+ gate lets a person through", async () => {
+    const meta = await generateMetadata();
+    expect(meta.title).toBe("Everything on Botchelor");
+    expect(meta.alternates?.canonical).toBe("/everything");
     expect(PUBLIC_PATHS).toContain("/everything");
     const res = middleware(new NextRequest(`${BASE_URL}/everything`, { headers: { "user-agent": BROWSER } }));
     expect(res.headers.get("location")).toBeNull();

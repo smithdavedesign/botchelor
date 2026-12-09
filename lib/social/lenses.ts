@@ -15,13 +15,14 @@
  * conflict that cleared the air, and exes, are drawn grey.
  */
 import type { GraphNode } from "../graph";
+import { clientMsg } from "../i18n/translate";
 import { TIE_KINDS, type TieKindId } from "./kinds";
 import type { Layer, PlaceKind, SharedRole, SkyLens, Valence } from "./types";
 
 export const LENSES = ["love", "friends", "rivals", "gossip", "all"] as const;
 export type Lens = (typeof LENSES)[number];
 
-export const LENS_LABEL: Record<Lens, string> = { love: "Love", friends: "Friends and family", rivals: "Rivals", gossip: "Gossip", all: "Everything" };
+export const LENS_LABEL: Record<Lens, string> = { love: clientMsg("Love"), friends: clientMsg("Friends and family"), rivals: clientMsg("Rivals"), gossip: clientMsg("Gossip"), all: clientMsg("Everything") };
 
 export const isLens = (x: unknown): x is Lens => typeof x === "string" && (LENSES as readonly string[]).includes(x);
 

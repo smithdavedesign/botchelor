@@ -10,12 +10,15 @@ import { saySpent } from "@/app/spent";
 import { SecondDate } from "@/app/episodes/[id]/Afterglow";
 import type { NextDate as NextDateData } from "@/lib/date-proposals";
 import { shortName } from "@/lib/names";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * An owner's next move for this couple (lib/date-proposals.ts): book their second date, send them on another date,
  * or propose one to the other character's creator (and answer theirs).
  */
 export default function NextDate({ pair, next, hasNudge }: { pair: [string, string]; next: NextDateData; hasNudge: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean; shop?: boolean } | null>(null);
@@ -32,7 +35,7 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
     setMessage(null);
     const res = await call().catch(() => null);
     setBusy(false);
-    if (!res) return setMessage({ text: "Network error. Try again.", error: true });
+    if (!res) return setMessage({ text: t("Network error. Try again."), error: true });
     if (!res.ok) return setMessage({ text: res.message, error: true, shop: res.status === 429 || res.status === 402 });
     onOk(res.data);
   }
@@ -52,15 +55,14 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
 
   return (
     <section className="card next-date" aria-labelledby="next-date-title">
-      <h2 id="next-date-title">Their next date</h2>
+      <h2 id="next-date-title">{t("Their next date")}</h2>
       {next.plan.length > 0 && o.kind !== "second_date" && (
         <p className="muted">
-          {next.plan_place ? "They agreed by text: " : "Their plan from last time: "}
+          {next.plan_place ? t("They agreed by text: ") : t("Their plan from last time: ")}
           {next.plan.map((p) => `“${p}”`).join(" ")}
           {next.plan_place && (
             <>
-              {" "}
-              Their next date happens there: <strong>{next.plan_place}</strong>.
+              {fillNodes(t("Their next date happens there: {b}."), { b: <strong>{next.plan_place}</strong> })}
             </>
           )}
         </p>
@@ -70,7 +72,7 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
 
       {o.kind === "planned" && (
         <p className="notice">
-          💞 Their next date is booked. <Link href={`/episodes/${o.episode_id}`}>Watch it</Link>
+          {fillNodes(t("💞 Their next date is booked. {link}"), { link: <Link href={`/episodes/${o.episode_id}`}>{t("Watch it")}</Link> })}
         </p>
       )}
 
@@ -78,14 +80,14 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
         <>
           <p className="muted">
             {o.after === "not_mutual"
-              ? `They didn't both want another date last time. You can still send ${me} out with ${them}: they'll remember last time.`
+              ? t("They didn't both want another date last time. You can still send {me} out with {them}: they'll remember last time.", { me, them })
               : o.after === "not_ready"
-                ? "Their last date is still being filmed. You can book the next one now."
-                : `${them} is ${next.them.house ? "on the show" : "open to dates"}, and they'll remember every date so far.`}
+                ? t("Their last date is still being filmed. You can book the next one now.")
+                : (next.them.house ? t("{them} is on the show, and they'll remember every date so far.", { them }) : t("{them} is open to dates, and they'll remember every date so far.", { them }))}
           </p>
           <p className="action-hint">
             <button type="button" className="primary" onClick={() => setConfirm({ kind: "date" })}>
-              📅 Plan {me}&apos;s date with {them}
+              {fillNodes(t("📅 Plan {me}'s date with {them}"), { me, them })}
             </button>
           </p>
         </>
@@ -94,14 +96,14 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
       {o.kind === "propose" && o.theirs_pending && (
         <>
           <p>
-            💌 <strong>{them}&apos;s creator proposed a date with {me}.</strong>
+            💌 <strong>{fillNodes(t("{them}'s creator proposed a date with {me}."), { them, me })}</strong>
           </p>
           <p className="action-hint">
             <button type="button" className="primary" onClick={() => setConfirm({ kind: "accept", id: o.theirs_pending!.id })} disabled={busy}>
-              Accept and book it
+              {t("Accept and book it")}
             </button>{" "}
             <button type="button" className="button-ghost" onClick={() => void close(o.theirs_pending!.id)} disabled={busy}>
-              Not this time
+              {t("Not this time")}
             </button>{" "}
           </p>
         </>
@@ -109,9 +111,9 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
 
       {o.kind === "propose" && !o.theirs_pending && o.mine_pending && (
         <p className="muted">
-          You proposed a date. Waiting for {them}&apos;s creator to accept (they have a week).{" "}
+          {t("You proposed a date. Waiting for {them}'s creator to accept (they have a week).", { them })}{" "}
           <button type="button" className="link-button" onClick={() => void close(o.mine_pending!.id)} disabled={busy}>
-            Take it back
+            {t("Take it back")}
           </button>
         </p>
       )}
@@ -119,12 +121,11 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
       {o.kind === "propose" && !o.theirs_pending && !o.mine_pending && (
         <>
           <p className="muted">
-            {them} isn&apos;t open to dates, so their creator decides. Propose one: they accept to book it (and pay its token), or
-            say not this time.
+            {fillNodes(t("{them} isn't open to dates, so their creator decides. Propose one: they accept to book it (and pay its token), or say not this time."), { them })}
           </p>
           <p>
             <button type="button" className="primary" onClick={() => void propose()} disabled={busy}>
-              {busy ? "Proposing…" : `Propose a date with ${them}`}
+              {busy ? t("Proposing…") : t("Propose a date with {them}", { them })}
             </button>
           </p>
         </>
@@ -134,8 +135,8 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
         (o.taken ? (
           // One of theirs is with someone else and wants only them: the badge, why, and where to change it.
           <p className="taken-note" role="note">
-            <span className="badge taken-tag">💍 {o.taken.partner ? `With ${shortName(o.taken.partner.name)}` : "Taken"}</span> {o.message}{" "}
-            <Link href={`/characters/${o.taken.id}#partners-${o.taken.id}`}>Change it on {me}&apos;s page</Link>
+            <span className="badge taken-tag">💍 {o.taken.partner ? t("With {shortName}", { shortName: shortName(o.taken.partner.name) }) : t("Taken")}</span> {o.message}{" "}
+            <Link href={`/characters/${o.taken.id}#partners-${o.taken.id}`}>{fillNodes(t("Change it on {me}'s page"), { me })}</Link>
           </p>
         ) : (
           <p className="muted">{o.message}</p>
@@ -143,16 +144,15 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
 
       {o.kind !== "unavailable" && o.kind !== "planned" && hasNudge && (
         <p className="muted small">
-          <a
+          {fillNodes(t("{link}: it goes into their next date together."), { link: <a
             href="#nudge"
             onClick={() => {
               const fold = document.getElementById("nudge");
               if (fold instanceof HTMLDetailsElement) fold.open = true;
             }}
           >
-            Leave {me} a nudge first
-          </a>
-          : it goes into their next date together.
+            {fillNodes(t("Leave {me} a nudge first"), { me })}
+          </a> })}
         </p>
       )}
 
@@ -162,7 +162,7 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
           {message.shop && (
             <>
               {" "}
-              <Link href="/shop">Get more dates</Link>
+              <Link href="/shop">{t("Get more dates")}</Link>
             </>
           )}
         </p>
@@ -174,10 +174,10 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
           setConfirm(null);
           setMessage(null);
         }}
-        title={confirm?.kind === "accept" ? "Book the date they proposed?" : `Plan ${me}'s date`}
+        title={confirm?.kind === "accept" ? t("Book the date they proposed?") : t("Plan {me}'s date", { me })}
         lede={
           <>
-            <strong>{me}</strong> meets <strong>{them}</strong> again, and they&apos;ll remember every date so far. The show films it and decides how it ends.
+            {fillNodes(t("{b} meets {b2} again, and they'll remember every date so far. The show films it and decides how it ends."), { b: <strong>{me}</strong>, b2: <strong>{them}</strong> })}
           </>
         }
         sendLabel={confirm?.kind === "accept" ? "Accept and book it" : `Send ${me} on the date`}
@@ -188,13 +188,13 @@ export default function NextDate({ pair, next, hasNudge }: { pair: [string, stri
       >
         {confirm?.kind === "date" && (
           <label className="next-date-place">
-            Where? <span className="muted small">(optional)</span>
+            {t("Where?")}{" "}<span className="muted small">{t("(optional)")}</span>
             <input
               type="text"
               name="place"
               maxLength={80}
               value={place}
-              placeholder={next.plan_place ?? "the night market, my place, under the old footbridge…"}
+              placeholder={next.plan_place ?? t("the night market, my place, under the old footbridge…")}
               onChange={(e) => setPlace(e.target.value)}
             />
           </label>

@@ -46,6 +46,8 @@ import {
 import type { SkyLens } from "@/lib/social/types";
 import CharacterName from "@/app/CharacterName";
 import Sheet from "@/app/Sheet";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 // The canvas needs the browser (rAF, ResizeObserver, pointers). Next 16: ssr:false must live in a client file.
 const ConstellationCanvas = dynamic(() => import("./ConstellationCanvas"), {
@@ -152,6 +154,7 @@ export default function ConstellationApp({
   /** Love's numbers line (the page renders it): under the sky in Love; another view shows its own there. */
   loveNumbers?: ReactNode;
 }) {
+  const t = useT();
   // The strongest pairs first; "Show the whole sky" swaps in all of it (/api/graph/sky). 2026-11-07 audit, item 17.
   const [data, setData] = useState<GraphData>(first);
   const [whole, setWhole] = useState(total === null);
@@ -428,14 +431,14 @@ export default function ConstellationApp({
   );
   const whenOptions = WHENS.map((w) => ({ id: w, label: WHEN_LABEL[w] }));
   const kindSelect = (
-    <select value={kind} onChange={(e) => setKind(e.target.value as KindFilter)} aria-label="What they are">
-      <option value="all">Every kind</option>
+    <select value={kind} onChange={(e) => setKind(e.target.value as KindFilter)} aria-label={t("What they are")}>
+      <option value="all">{t("Every kind")}</option>
       {kindsPresent.map((k) => (
         <option key={k.id} value={k.id}>
           {k.emoji} {k.label}
         </option>
       ))}
-      <option value="unsaid">Hasn&apos;t said</option>
+      <option value="unsaid">{t("Hasn't said")}</option>
     </select>
   );
   const originControl = choice("Who made them", originFilters, origin, setOrigin);
@@ -449,15 +452,15 @@ export default function ConstellationApp({
       {/* One bar on a desktop (the two rows below laid out as one, app/globals.css .constellation-bar), two on a phone. */}
       <div className="constellation-bar">
       {/* Find someone, the filters, full screen. */}
-      <div className="constellation-hud" role="toolbar" aria-label="Find and filter the constellation">
+      <div className="constellation-hud" role="toolbar" aria-label={t("Find and filter the constellation")}>
         {/* The whole screen for the sky (2026-10-25): the browser's full screen where it has one, a fixed overlay either way. */}
         <button
           type="button"
           className="constellation-full-btn"
           aria-pressed={full}
-          aria-label={full ? "Exit full screen" : "Full screen"}
+          aria-label={full ? t("Exit full screen") : t("Full screen")}
           onClick={() => setFull((v) => !v)}
-          title={full ? "Leave full screen (Esc)" : "Full screen"}
+          title={full ? t("Leave full screen (Esc)") : t("Full screen")}
         >
           {full ? "✕" : "⛶"}
         </button>
@@ -466,8 +469,8 @@ export default function ConstellationApp({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a character…"
-            aria-label="Find a character"
+            placeholder={t("Find a character…")}
+            aria-label={t("Find a character")}
           />
           {matches.length > 0 && (
             <ul className="constellation-search-results card">
@@ -483,30 +486,29 @@ export default function ConstellationApp({
         </div>
         {/* Who the sky is narrowed to, in sight (a Map link from a Characters tab opens on its group): one tap for everyone. */}
         {origin !== "all" && (
-          <button type="button" className="constellation-scope" onClick={() => setOrigin("all")} title="Show everyone" data-track="graph-scope-clear">
+          <button type="button" className="constellation-scope" onClick={() => setOrigin("all")} title={t("Show everyone")} data-track="graph-scope-clear">
             {SCOPE_LABEL[origin]}
-            {!social && partners && " & who they dated"}
+            {!social && partners && t(" & who they dated")}
             <span aria-hidden="true"> ✕</span>
-            <span className="sr-only">, show everyone</span>
+            <span className="sr-only">{t(", show everyone")}</span>
           </button>
         )}
         <button type="button" className="constellation-filters-btn" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-          Filters
-          {active > 0 && (
+          {fillNodes(t("Filters{x}"), { x: active > 0 && (
             <span className="constellation-filters-count">
               {" "}
               · {active}
-              <span className="sr-only"> on</span>
+              <span className="sr-only"> {t("on")}</span>
             </span>
-          )}
+          ) })}
         </button>
       </div>
       {/* Which lines. The views first (Love · Friends and family · Rivals · Gossip · Everything): they pick which lines
           exist, and the chips after them filter within. The chips: one per kind of line, drawn as its line is, so the row
           is the sky's legend and its filter. */}
-      <div className="constellation-lines" role="group" aria-label="Which pairs to draw">
+      <div className="constellation-lines" role="group" aria-label={t("Which pairs to draw")}>
         {lensesOn && (
-          <nav className="segmented constellation-lenses scroll-row" aria-label="Views of the sky">
+          <nav className="segmented constellation-lenses scroll-row" aria-label={t("Views of the sky")}>
             {LENSES.map((l) => (
               <a
                 key={l}
@@ -521,7 +523,7 @@ export default function ConstellationApp({
                   pickLens(l);
                 }}
               >
-                {LENS_LABEL[l]}
+                {t(LENS_LABEL[l])}
               </a>
             ))}
           </nav>
@@ -545,7 +547,7 @@ export default function ConstellationApp({
                     {n !== null && (
                       <span className="constellation-stage-count">
                         {n}
-                        <span className="sr-only"> {n === 1 ? "line" : "lines"}</span>
+                        <span className="sr-only"> {n === 1 ? t("line") : t("lines")}</span>
                       </span>
                     )}
                   </button>
@@ -569,7 +571,7 @@ export default function ConstellationApp({
                 {GROUP_LABEL[g]}
                 <span className="constellation-stage-count">
                   {counts[g]}
-                  <span className="sr-only"> {counts[g] === 1 ? "pair" : "pairs"}</span>
+                  <span className="sr-only"> {counts[g] === 1 ? t("pair") : t("pairs")}</span>
                 </span>
               </button>
             </li>
@@ -578,54 +580,54 @@ export default function ConstellationApp({
         )}
       </div>
       </div>
-      <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
+      <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t("Filters")}>
         <div className="constellation-sheet">
           {!social && (
             <fieldset>
-              <legend>When they last dated</legend>
+              <legend>{t("When they last dated")}</legend>
               {choice("When they last dated", whenOptions, when, setWhen)}
               {stillControl}
             </fieldset>
           )}
           <fieldset>
-            <legend>Who made them</legend>
+            <legend>{t("Who made them")}</legend>
             {originControl}
             {partnersControl}
           </fieldset>
           <fieldset>
-            <legend>What they are</legend>
+            <legend>{t("What they are")}</legend>
             {kindSelect}
           </fieldset>
           {!social && (
             <fieldset>
-              <legend>Who&apos;s on the sky</legend>
+              <legend>{t("Who's on the sky")}</legend>
               {orbitControl}
             </fieldset>
           )}
           <fieldset>
-            <legend>Colour the stars by</legend>
+            <legend>{t("Colour the stars by")}</legend>
             {colourControl}
           </fieldset>
           <div className="sheet-actions sheet-actions-pinned">
             <button type="button" className="button-ghost" onClick={resetFilters} disabled={active === 0 && colorBy === "character"}>
-              Reset
+              {t("Reset")}
             </button>
             <button type="button" className="primary" onClick={() => setFiltersOpen(false)}>
-              {social ? `Show ${tiesShown} ${tiesShown === 1 ? "tie" : "ties"}` : `Show ${pairsShown} ${pairsShown === 1 ? "pair" : "pairs"}`}
+              {social ? (tiesShown === 1 ? t("Show {tiesShown} tie", { tiesShown }) : t("Show {tiesShown} ties", { tiesShown })) : (pairsShown === 1 ? t("Show {pairsShown} pair", { pairsShown }) : t("Show {pairsShown} pairs", { pairsShown }))}
             </button>
           </div>
         </div>
       </Sheet>
       {social && lensData && lensData.shown < lensData.ties && (
         <p className="constellation-more small">
-          Showing {lensData.shown} of {lensData.ties} ties in {LENS_LABEL[lens]}: the strongest of every kind.
+          {fillNodes(t("Showing {shown} of {ties} ties in {view}: the strongest of every kind."), { shown: lensData.shown, ties: lensData.ties, view: t(LENS_LABEL[lens]) })}
         </p>
       )}
       {!social && !whole && total && (
         <p className="constellation-more small">
-          Showing the {first.edges.filter((e) => !e.masked).length} strongest pairs.{" "}
+          {t("Showing the {n} strongest pairs.", { n: first.edges.filter((e) => !e.masked).length })}{" "}
           <button type="button" className="button-ghost small" onClick={() => void loadWholeSky()} disabled={loadingSky} data-track="graph-whole-sky">
-            {loadingSky ? "Lighting the rest…" : `Show the whole sky: ${total.characters} characters, ${total.pairs} pairs`}
+            {loadingSky ? t("Lighting the rest…") : t("Show the whole sky: {characters} characters, {pairs} pairs", { characters: total.characters, pairs: total.pairs })}
           </button>
         </p>
       )}
@@ -633,22 +635,20 @@ export default function ConstellationApp({
         <p className="constellation-more constellation-world small" role="status">
           {social ? (
             <span>
-              Just <strong>{worldNode.name}</strong>&apos;s corner of {LENS_LABEL[lens]}: their ties here, and those people&apos;s (
-              {skyNodes.filter((n) => !n.place).length} {skyNodes.filter((n) => !n.place).length === 1 ? "character" : "characters"}).
+              {fillNodes((skyNodes.filter((n) => !n.place).length === 1 ? t("Just {b}'s corner of {view}: their ties here, and those people's ({length} character).") : t("Just {b}'s corner of {view}: their ties here, and those people's ({length} characters).")), { b: <strong>{worldNode.name}</strong>, view: t(LENS_LABEL[lens]), length: skyNodes.filter((n) => !n.place).length })}
             </span>
           ) : (
             <span>
-              Just <strong>{worldNode.name}</strong>&apos;s corner of the sky: who they dated, and who those dated ({nodes.length}{" "}
-              {nodes.length === 1 ? "character" : "characters"}).
+              {fillNodes((nodes.length === 1 ? t("Just {b}'s corner of the sky: who they dated, and who those dated ({length} character).") : t("Just {b}'s corner of the sky: who they dated, and who those dated ({length} characters).")), { b: <strong>{worldNode.name}</strong>, length: nodes.length })}
             </span>
           )}{" "}
           <button type="button" className="button-ghost small" onClick={() => setWorld(null)} data-track="graph-world-off">
-            Show everyone
+            {t("Show everyone")}
           </button>
           {/* Their whole world, every kind of tie, is a page of its own (/graph/world/[id]). */}
           {lensesOn && (
             <Link className="tap-link constellation-world-link" href={`/graph/world/${encodeURIComponent(worldNode.id)}`} data-track="graph-world-page">
-              See {shortName(worldNode.name)}&apos;s world →
+              {fillNodes(t("See {shortName}'s world →"), { shortName: shortName(worldNode.name) })}
             </Link>
           )}
         </p>
@@ -663,20 +663,20 @@ export default function ConstellationApp({
           fit={fit}
           colorBy={colorBy}
           showOutcomes={showOutcomes}
-          label={social ? `The Botchelor constellation: ${LENS_LABEL[lens]}` : undefined}
+          label={social ? t("The Botchelor constellation: {view}", { view: t(LENS_LABEL[lens]) }) : undefined}
         />
         {social && (lensLoading || lensFailed === social || lensEmpty || worldAbsent || lensNothing) && (
           <div className="constellation-empty" role="status">
             <p>
               {lensLoading
-                ? `Drawing ${LENS_LABEL[lens]}…`
+                ? t("Drawing {view}…", { view: t(LENS_LABEL[lens]) })
                 : lensFailed === social
-                  ? `${LENS_LABEL[lens]} didn't load.`
+                  ? t("{view} didn't load.", { view: t(LENS_LABEL[lens]) })
                   : lensEmpty
                     ? LENS_EMPTY[social]
                     : worldAbsent
-                      ? `${worldName ?? "They"} ${worldName ? "has" : "have"} no ties in ${LENS_LABEL[lens]} yet.`
-                      : `No ties like that in ${LENS_LABEL[lens]}.`}
+                      ? (worldName ? t("{name} has no ties in {lens} yet.", { name: worldName, lens: t(LENS_LABEL[lens]) }) : t("They have no ties in {lens} yet.", { lens: t(LENS_LABEL[lens]) }))
+                      : t("No ties like that in {view}.", { view: t(LENS_LABEL[lens]) })}
             </p>
             {!lensLoading && (
               <button
@@ -695,7 +695,7 @@ export default function ConstellationApp({
                   }
                 }}
               >
-                {lensFailed === social ? "Try again" : lensEmpty ? "Back to Love" : worldAbsent ? "Show everyone" : "Show every tie"}
+                {lensFailed === social ? t("Try again") : lensEmpty ? t("Back to Love") : worldAbsent ? t("Show everyone") : t("Show every tie")}
               </button>
             )}
           </div>
@@ -704,12 +704,12 @@ export default function ConstellationApp({
           <div className="constellation-empty" role="status">
             <p>
               {loadingSky
-                ? "Looking across the whole sky…"
+                ? t("Looking across the whole sky…")
                 : worldGone
-                  ? `${worldNode.name} isn't on the sky with these filters.`
+                  ? t("{name} isn't on the sky with these filters.", { name: worldNode.name })
                   : worldNode
-                    ? `No pairs like that in ${worldNode.name}'s world.`
-                    : "No pairs like that on the sky."}
+                    ? t("No pairs like that in {name}'s world.", { name: worldNode.name })
+                    : t("No pairs like that on the sky.")}
             </p>
             {!loadingSky && (
               <button
@@ -722,7 +722,7 @@ export default function ConstellationApp({
                   setStill(false);
                 }}
               >
-                {worldGone ? "Clear the filters" : "Show every pair"}
+                {worldGone ? t("Clear the filters") : t("Show every pair")}
               </button>
             )}
           </div>
@@ -760,19 +760,19 @@ export default function ConstellationApp({
           />
         )}
         {colorBy === "kind" && (
-          <ul className="constellation-key small" aria-label="Kinds">
+          <ul className="constellation-key small" aria-label={t("Kinds")}>
             {kindsPresent.map((k) => (
               <li key={k.id}>
                 <span className="constellation-swatch" style={{ background: `hsl(${kindHue(k.id)} 72% 58%)` }} aria-hidden /> {k.emoji} {k.label}
               </li>
             ))}
             <li>
-              <span className="constellation-swatch is-grey" aria-hidden /> Hasn&apos;t said
+              {fillNodes(t("{span} Hasn't said"), { span: <span className="constellation-swatch is-grey" aria-hidden /> })}
             </li>
           </ul>
         )}
         {colorBy === "community" && (
-          <ul className="constellation-key small" aria-label="Clusters">
+          <ul className="constellation-key small" aria-label={t("Clusters")}>
             {coloured.map((c) => (
               <li key={c}>
                 <span className="constellation-swatch" style={{ background: communityColor(c)! }} aria-hidden /> {clusterLabel(c, clusterNames)}
@@ -780,11 +780,11 @@ export default function ConstellationApp({
             ))}
             {smaller > 0 && (
               <li>
-                <span className="constellation-swatch is-grey" aria-hidden /> +{smaller} smaller
+                {fillNodes(t("{span} +{smaller} smaller"), { span: <span className="constellation-swatch is-grey" aria-hidden />, smaller })}
               </li>
             )}
-            {clusters.length === 0 && <li>{social ? "No clusters yet." : "No clusters yet: every pair dates alone."}</li>}
-            <li className="muted">{social ? "Each colour is a circle with most of its ties among itself." : "Each colour is a circle that dates mostly among itself."}</li>
+            {clusters.length === 0 && <li>{social ? t("No clusters yet.") : t("No clusters yet: every pair dates alone.")}</li>}
+            <li className="muted">{social ? t("Each colour is a circle with most of its ties among itself.") : t("Each colour is a circle that dates mostly among itself.")}</li>
           </ul>
         )}
       </div>
@@ -792,15 +792,14 @@ export default function ConstellationApp({
         <p className="constellation-legend small">{LENS_LEGEND[social]}</p>
       ) : (
         <p className="constellation-legend small">
-          Bigger stars have dated more · brighter, thicker lines run deeper · grey dashes keep a pair private
-          {showOutcomes ? " · a chevron points at who got turned down" : ""} · the outer ring is still waiting for a first date
+          {fillNodes((showOutcomes ? t("Bigger stars have dated more · brighter, thicker lines run deeper · grey dashes keep a pair private · a chevron points at who got turned down · the outer ring is still waiting for a first date") : t("Bigger stars have dated more · brighter, thicker lines run deeper · grey dashes keep a pair private · the outer ring is still waiting for a first date")), {})}
         </p>
       )}
       {/* The view's numbers: Love's from the page, another view's from its own build. */}
       {social
         ? lensData &&
           lensData.numbers.length > 0 && (
-            <ul className="constellation-stats" aria-label={`${LENS_LABEL[lens]} right now`}>
+            <ul className="constellation-stats" aria-label={t("{view} right now", { view: t(LENS_LABEL[lens]) })}>
               {lensData.numbers.map((x) => (
                 <li key={x.words}>
                   {x.who ? (

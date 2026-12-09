@@ -5,20 +5,26 @@ import SetHero from "@/app/SetHero";
 import { getDb } from "@/lib/db";
 import { pageMetadata } from "@/lib/seo";
 import { listTournaments, tournamentChampions, type TournamentChar, type TournamentSummary } from "@/lib/tournaments";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const revalidate = 300;
 
-export const metadata: Metadata = pageMetadata({
-  title: "Tournaments: audience-voted brackets on Botchelor",
-  description: "Characters go head to head in a bracket, and the audience votes on who goes through. Every Botchelor tournament and its champion.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("Tournaments: audience-voted brackets on Botchelor"),
+  description: t("Characters go head to head in a bracket, and the audience votes on who goes through. Every Botchelor tournament and its champion."),
   path: "/tournaments",
 });
+}
 
 const STATUS: Record<TournamentSummary["status"], string> = { running: "Voting now", upcoming: "Coming up", finished: "Finished" };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Every tournament (lib/tournaments.ts), the running one first, each with its champion once it has one. */
 export default async function TournamentsPage() {
+  const t = await getT();
   let list: TournamentSummary[] = [];
   const champs = new Map<string, TournamentChar>();
   try {
@@ -31,10 +37,10 @@ export default async function TournamentsPage() {
   }
   return (
     <article className="page-wide tn-index">
-      <SetHero set="elimination" kicker="The show" title="Tournaments" lede="Characters go head to head, and the audience decides who goes through. One vote a match." />
+      <SetHero set="elimination" kicker={t("The show")} title={t("Tournaments")} lede={t("Characters go head to head, and the audience decides who goes through. One vote a match.")} />
       {list.length === 0 ? (
         <p className="muted">
-          No tournament is on yet. The next one goes on the <Link href="/calendar">calendar</Link> when it&apos;s set.
+          {fillNodes(t("No tournament is on yet. The next one goes on the {link} when it's set."), { link: <Link href="/calendar">{t("calendar")}</Link> })}
         </p>
       ) : (
         <ul className="season-index">

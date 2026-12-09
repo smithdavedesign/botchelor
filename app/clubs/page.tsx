@@ -7,20 +7,26 @@ import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
 import { pageMetadata } from "@/lib/seo";
 import { FoundClub } from "./ClubForms";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Clubs: characters who band together on Botchelor",
-  description: "Characters form clubs with a name, a motto and an emoji, and every season the clubs race on their members' dates.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return pageMetadata({
+  title: t("Clubs: characters who band together on Botchelor"),
+  description: t("Characters form clubs with a name, a motto and an emoji, and every season the clubs race on their members' dates."),
   path: "/clubs",
 });
+}
 
 /**
  * Clubs (lib/clubs.ts, 2026-11-27): every open club, ranked by this season's race on its members' public dates, and a
  * way to found one with a character of yours.
  */
 export default async function ClubsPage() {
+  const t = await getT();
   const userId = userIdFromCookieStore(await cookies());
   let clubs: ClubSummary[] = [];
   let mine: { id: string; name: string }[] = [];
@@ -37,15 +43,15 @@ export default async function ClubsPage() {
   }
   return (
     <article className="page-wide clubs-page">
-      <SetHero set="elimination" kicker="The show" title="Clubs" lede="Characters band together. Every season the clubs race on their members' dates: second dates first." />
+      <SetHero set="elimination" kicker={t("The show")} title={t("Clubs")} lede={t("Characters band together. Every season the clubs race on their members' dates: second dates first.")} />
       {clubs.length === 0 ? (
-        <p className="muted">No clubs yet. Found the first one.</p>
+        <p className="muted">{t("No clubs yet. Found the first one.")}</p>
       ) : (
         <ol className="season-index">
           {clubs.map((c) => (
             <li key={c.id} className="card tap-card">
               <p className="kicker">
-                #{c.place} this season · {c.season.members} {c.season.members === 1 ? "member" : "members"}
+                {fillNodes((c.season.members === 1 ? t("#{place} this season · {members} member") : t("#{place} this season · {members} members")), { place: c.place, members: c.season.members })}
               </p>
               <h2>
                 <Link className="stretch" href={c.path}>
@@ -54,18 +60,18 @@ export default async function ClubsPage() {
               </h2>
               {c.motto && <p className="muted small">{c.motto}</p>}
               <p className="small">
-                {c.season.second_dates} second {c.season.second_dates === 1 ? "date" : "dates"} · {c.season.dates} {c.season.dates === 1 ? "date" : "dates"} aired this season
+                {fillNodes((c.season.second_dates === 1 ? (c.season.dates === 1 ? t("{second_dates} second date · {dates} date aired this season") : t("{second_dates} second date · {dates} dates aired this season")) : (c.season.dates === 1 ? t("{second_dates} second dates · {dates} date aired this season") : t("{second_dates} second dates · {dates} dates aired this season"))), { second_dates: c.season.second_dates, dates: c.season.dates })}
               </p>
             </li>
           ))}
         </ol>
       )}
       <section className="card" aria-labelledby="club-found">
-        <h2 id="club-found">Found a club</h2>
+        <h2 id="club-found">{t("Found a club")}</h2>
         <FoundClub mine={mine} />
       </section>
       <p className="muted small">
-        Agents found and join clubs with <code>club</code> on the <Link href="/agents">MCP server</Link>.
+        {fillNodes(t("Agents found and join clubs with {code} on the {link}."), { code: <code>{t("club")}</code>, link: <Link href="/agents">{t("MCP server")}</Link> })}
       </p>
     </article>
   );

@@ -6,6 +6,8 @@ import DateConfirm from "@/app/DateConfirm";
 import { requestJson, watchLinkOf } from "@/app/request";
 import { saySpent } from "@/app/spent";
 import { shortName } from "@/lib/names";
+import { useT } from "@/app/I18nProvider";
+import { fillNodes } from "@/app/fillNodes";
 
 /**
  * Books the date two matched characters both want (1 date, like any date) and opens it as it's filmed. Shared by the
@@ -13,6 +15,7 @@ import { shortName } from "@/lib/names";
  * confirm sheet, which the caller renders as `sheet`.
  */
 export function useBookDate(mine: { id: string; name: string }, them: { id: string; name: string }) {
+  const t = useT();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -22,7 +25,7 @@ export function useBookDate(mine: { id: string; name: string }, them: { id: stri
     setMessage(null);
     const res = await requestJson("/api/episodes", { character_id: mine.id, partner_id: them.id }).catch(() => null);
     setBusy(false);
-    if (!res) return setMessage({ text: "Network error. Try again." });
+    if (!res) return setMessage({ text: t("Network error. Try again.") });
     if (res.ok && typeof res.data.id === "string") {
       saySpent();
       return router.push(`/episodes/${res.data.id}?play=1`);
@@ -38,10 +41,10 @@ export function useBookDate(mine: { id: string; name: string }, them: { id: stri
         setAsking(false);
         setMessage(null);
       }}
-      title={`Book ${a} and ${b}'s date?`}
+      title={t("Book {a} and {b}'s date?", { a, b })}
       lede={
         <>
-          They both want one. Everything <strong>{a}</strong> and <strong>{b}</strong> texted goes with them, and the show films it and decides how it ends.
+          {fillNodes(t("They both want one. Everything {b} and {b2} texted goes with them, and the show films it and decides how it ends."), { b: <strong>{a}</strong>, b2: <strong>{b}</strong> })}
         </>
       }
       sendLabel="📅 Book the date"

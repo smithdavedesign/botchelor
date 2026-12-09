@@ -31,13 +31,17 @@ import PromptCard from "./PromptCard";
 import PromptExamples from "./PromptExamples";
 import { examplesFor } from "@/lib/prompt-examples";
 import SavePrompt from "./SavePrompt";
+import { getT, getMetaT } from "@/lib/i18n/server";
+import { fillNodes } from "@/app/fillNodes";
 
 const PATH = "/prompts";
 const TITLE = "Prompts library";
 const DESCRIPTION = `${ALL_PROMPTS.length.toLocaleString("en-US")} openly licensed image prompts for portraits of adults: search them, filter by dataset and copy one to draw your character. Free, no sign-up.`;
 
-export const metadata: Metadata = {
-  title: `${TITLE}: portrait prompts for drawing your character · Botchelor`,
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMetaT();
+  return {
+  title: t("{n}: portrait prompts for drawing your character · Botchelor", { n: TITLE }),
   description: DESCRIPTION,
   alternates: { canonical: PATH },
   // Behind the 18+ gate (its words are an open dataset's, kept for grown-ups), so a search result landed people on the
@@ -47,6 +51,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: "Botchelor", locale: ogLocale(), title: TITLE, description: DESCRIPTION, url: PATH, images: [SHARE_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -77,6 +82,7 @@ async function hasAccount(): Promise<boolean> {
 }
 
 export default async function PromptsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const sp = await searchParams;
   const showNsfw = await showsNsfw();
   const signedIn = await hasAccount();
@@ -101,21 +107,20 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
   return (
     <MyPromptsArticle className="page-wide prompts-page" signedIn={signedIn}>
       <section className="card prompts-intro">
-        <p className="kicker">A free library for drawing your character</p>
+        <p className="kicker">{t("A free library for drawing your character")}</p>
         <h1>{TITLE}</h1>
         <p className="lede">
-          {ALL_PROMPTS.length.toLocaleString("en-US")} image prompts for portraits of adults, from openly licensed
-          datasets. Find one close to the face you have in mind, copy it, and make it yours.
+          {fillNodes(t("{toLocaleString} image prompts for portraits of adults, from openly licensed datasets. Find one close to the face you have in mind, copy it, and make it yours."), { toLocaleString: ALL_PROMPTS.length.toLocaleString("en-US") })}
         </p>
         <form className="prompts-search" action={PATH} method="get" role="search">
           <label className="prompts-field">
-            <span>Search</span>
-            <input type="search" name="q" defaultValue={q} maxLength={PROMPT_QUERY_MAX} placeholder="red hair, oil painting, astronaut…" />
+            <span>{t("Search")}</span>
+            <input type="search" name="q" defaultValue={q} maxLength={PROMPT_QUERY_MAX} placeholder={t("red hair, oil painting, astronaut…")} />
           </label>
           <label className="prompts-field">
-            <span>Dataset</span>
+            <span>{t("Dataset")}</span>
             <select name="source" defaultValue={source ?? ""}>
-              <option value="">All datasets</option>
+              <option value="">{t("All datasets")}</option>
               {PROMPT_SOURCES.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -124,9 +129,9 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
             </select>
           </label>
           <label className="prompts-field">
-            <span>Tag</span>
+            <span>{t("Tag")}</span>
             <select name="tag" defaultValue={tag ?? ""}>
-              <option value="">Any tag</option>
+              <option value="">{t("Any tag")}</option>
               {groups.map((g) => (
                 <optgroup key={g} label={g}>
                   {tags
@@ -140,12 +145,11 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
               ))}
             </select>
           </label>
-          <button type="submit">Search</button>
+          <button type="submit">{t("Search")}</button>
           <label className="check prompts-artists">
             <input type="checkbox" name="artists" value="hide" defaultChecked={artists === "hide"} />
             <span>
-              Leave out prompts that name a real artist{" "}
-              <span className="muted">({naming.toLocaleString("en-US")} {artists ? "left out" : "of these do"})</span>
+              {fillNodes(t("Leave out prompts that name a real artist {span}"), { span: <span className="muted">{artists ? t("({n} left out)", { n: naming.toLocaleString("en-US") }) : t("({n} of these do)", { n: naming.toLocaleString("en-US") })}</span> })}
             </span>
           </label>
         </form>
@@ -154,24 +158,24 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
       <MyPrompts />
 
       {/* A tag picked: pictures people made in the Studio with it (lib/prompt-examples.ts), over the prompts. */}
-      {tag && tagById(tag) && <PromptExamples tag={tagById(tag)!} examples={await examplesFor(tag)} />}
+      {tag && tagById(tag) && <PromptExamples t={t} tag={tagById(tag)!} examples={await examplesFor(tag)} />}
 
       <section className="card" id="prompts" aria-labelledby="prompts-count">
         <p className="muted small" id="prompts-count" aria-live="polite">
           {found.length === 0
-            ? "No prompts match that."
+            ? t("No prompts match that.")
             : `${found.length.toLocaleString("en-US")} ${found.length === 1 ? "prompt" : "prompts"}${filtered ? " match" : ""}`}
           {filtered && (
             <>
               {" · "}
-              <Link href={PATH}>Show all</Link>
+              <Link href={PATH}>{t("Show all")}</Link>
             </>
           )}
         </p>
         {list.items.length > 0 && (
           <ul className="prompts-grid">
             {list.items.map((p) => (
-              <PromptCard
+              <PromptCard t={t}
                 key={p.prompt}
                 prompt={p}
                 tags={visibleTags(p, showNsfw)}
@@ -188,11 +192,11 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
             ))}
           </ul>
         )}
-        <Pager page={list.page} pages={list.pages} label="Prompt pages" href={(n) => pageHref(PATH, keep, "page", n, "prompts")} />
+        <Pager page={list.page} pages={list.pages} label={t("Prompt pages")} href={(n) => pageHref(PATH, keep, "page", n, "prompts")} />
       </section>
 
       <section className="card prompts-by-tag" aria-labelledby="prompts-by-tag-title">
-        <h2 id="prompts-by-tag-title">Prompts by tag</h2>
+        <h2 id="prompts-by-tag-title">{t("Prompts by tag")}</h2>
         {pagedGroups.map((g) => (
           <div key={g}>
             <h3>{g}</h3>
@@ -212,16 +216,12 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
       </section>
 
       <section className="card prompts-credits">
-        <h2>Where these come from</h2>
+        <h2>{t("Where these come from")}</h2>
         <p>
-          Every prompt is from an openly licensed dataset and keeps its licence. We only cleaned them up: one line of plain
-          words, no model weights or flags, plain misspellings fixed, nothing under 40 or over 400 characters, no repeats.
-          Anything about minors, anything sexual or violent, anything with a real person as its subject, and anything
-          describing a picture that already exists rather than one to make was left out.
+          {t("Every prompt is from an openly licensed dataset and keeps its licence. We only cleaned them up: one line of plain words, no model weights or flags, plain misspellings fixed, nothing under 40 or over 400 characters, no repeats. Anything about minors, anything sexual or violent, anything with a real person as its subject, and anything describing a picture that already exists rather than one to make was left out.")}
         </p>
         <p>
-          The tags are the Studio&apos;s own: its framing, angle, pose, wardrobe, accessories, place, light and expression
-          choices, read from each prompt&apos;s words. Style and who&apos;s in it are extra context, shown in grey.
+          {t("The tags are the Studio's own: its framing, angle, pose, wardrobe, accessories, place, light and expression choices, read from each prompt's words. Style and who's in it are extra context, shown in grey.")}
         </p>
         <ul>
           {PROMPT_SOURCES.map((s) => (
@@ -234,16 +234,15 @@ export default async function PromptsPage({ searchParams }: { searchParams: Sear
           ))}
         </ul>
         <p className="muted small">
-          Prompts often ask for a real artist&apos;s style, as the datasets had them: those cards say so, and the box above the
-          list leaves them out. The pictures you make are covered by the <Link href="/content-policy">content policy</Link>.
+          {fillNodes(t("Prompts often ask for a real artist's style, as the datasets had them: those cards say so, and the box above the list leaves them out. The pictures you make are covered by the {link}."), { link: <Link href="/content-policy">{t("content policy")}</Link> })}
         </p>
       </section>
 
       <section className="card ship-cta">
-        <h2>Got the look? Give them a date</h2>
-        <p>Build your character, and they go on a blind date written by AI that nobody can steer, while friends guess how it ends.</p>
+        <h2>{t("Got the look? Give them a date")}</h2>
+        <p>{t("Build your character, and they go on a blind date written by AI that nobody can steer, while friends guess how it ends.")}</p>
         <Link className="button" href="/create">
-          Make your character
+          {t("Make your character")}
         </Link>
       </section>
     </MyPromptsArticle>

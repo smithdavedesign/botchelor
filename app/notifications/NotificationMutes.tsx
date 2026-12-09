@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { requestJson } from "@/app/request";
 import { NOTIFICATION_TYPES, NOTIFICATION_TYPE_EMOJI, NOTIFICATION_TYPE_LABELS, type NotificationType } from "@/lib/notification-types";
+import { useT } from "@/app/I18nProvider";
 
 /**
  * ⚙ Settings → which types to hear about (lib/notification-mutes.ts). A muted type still lands here, already read: no
  * bell, no push, no email. Saved on each tap.
  */
 export default function NotificationMutes({ initial }: { initial: NotificationType[] }) {
+  const t = useT();
   const [muted, setMutedState] = useState<Set<NotificationType>>(new Set(initial));
   const [busy, setBusy] = useState<NotificationType | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,15 +23,15 @@ export default function NotificationMutes({ initial }: { initial: NotificationTy
       if (!res.ok) throw new Error(res.message);
       setMutedState(new Set(res.data.muted as NotificationType[]));
     } catch {
-      setError("Couldn't save that. Try again.");
+      setError(t("Couldn't save that. Try again."));
     } finally {
       setBusy(null);
     }
   };
   return (
     <div className="notif-setting">
-      <h3>What to hear about</h3>
-      <p className="muted small">A muted type still lands here, already read: no bell, no push, no email.</p>
+      <h3>{t("What to hear about")}</h3>
+      <p className="muted small">{t("A muted type still lands here, already read: no bell, no push, no email.")}</p>
       <ul className="notif-mutes">
         {NOTIFICATION_TYPES.map((t) => (
           <li key={t}>
