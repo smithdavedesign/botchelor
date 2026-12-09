@@ -949,8 +949,6 @@ const catalog: Catalog = {
     "They/them": "they/them",
     "Suggested": "추천",
     "A to Z": "이름순",
-    "Youngest": "어린 순",
-    "Oldest": "나이 많은 순",
     "A creator's": "크리에이터가 만든",
     "AI character · on the show": "AI 캐릭터 · 쇼에 출연 중",
     "{name}'s first message": "{name}의 첫 메시지",

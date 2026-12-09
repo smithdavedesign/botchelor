@@ -109,6 +109,7 @@ const PAGES: Record<(typeof PUBLIC_PATHS)[number] | "/legal", () => Promise<Meta
   "/import": meta(() => import("@/app/import/page")),
   "/step-in": meta(() => import("@/app/step-in/page")),
   "/alternatives/character-ai": meta(() => import("@/app/alternatives/character-ai/page")),
+  "/companion": meta(() => import("@/app/companion/(list)/page")),
   "/pricing": meta(() => import("@/app/pricing/page")),
   "/faq": meta(() => import("@/app/faq/page")),
   "/contact": meta(() => import("@/app/contact/page")),
@@ -261,6 +262,8 @@ describe("robots.txt and sitemap.xml", () => {
   it("sitemap.xml lists the public pages, the policy pages among them, even when the database is down", async () => {
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     vi.stubEnv("SITE_URL", "https://botchelor.com");
+    // Companions open, as in production: /companion is listed then (lib/seo.ts staticSitemap).
+    vi.stubEnv("COMPANION_OPEN", "1");
     setDbForTests(DOWN);
     try {
       const all = (await sitemap()).map((entry) => entry.url);
@@ -437,5 +440,16 @@ describe("the visit beacon (RepoHQ)", () => {
     expect(isProductionBuild({ NEXT_PUBLIC_VERCEL_ENV: "preview" }, true)).toBe(false); // a Vercel preview
     expect(isProductionBuild({}, true)).toBe(true); // DigitalOcean: DEPLOY_ENV=production on the server
     expect(isProductionBuild({}, false)).toBe(false); // a local run
+  });
+});
+
+describe("the Companions page in search (2026-12-09 site audit, item 4)", () => {
+  it("is listed while companions are open, and not while they're closed", async () => {
+    const { staticSitemap } = await import("@/lib/seo");
+    vi.stubEnv("COMPANION_OPEN", "1");
+    expect(staticSitemap("https://botchelor.com").map((e) => e.url)).toContain("https://botchelor.com/companion");
+    vi.stubEnv("COMPANION_OPEN", "");
+    expect(staticSitemap("https://botchelor.com").map((e) => e.url)).not.toContain("https://botchelor.com/companion");
+    vi.unstubAllEnvs();
   });
 });

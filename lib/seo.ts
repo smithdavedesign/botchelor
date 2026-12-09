@@ -27,6 +27,7 @@ import { originalSql } from "./house-bots";
 import { LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
+import { companionOpen } from "./companion-shared";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
 import { OG_LOCALE, type Locale } from "./i18n/locales";
@@ -130,7 +131,7 @@ export function pageMetadata({
 /** The policy pages: they change when the rules do, not daily. */
 const POLICY_PATHS: ReadonlySet<string> = new Set(["/terms", "/privacy", "/content-policy", "/report", "/cancel", "/2257", "/safety", "/security", "/accessibility"]);
 // /import and the Character.AI landing are the rescue door (2026-11-14): as findable as the agents page.
-const PRIORITY: Record<string, number> = { "/": 1, "/create": 0.9, "/watch": 0.9, "/agents": 0.8, "/import": 0.8, "/alternatives/character-ai": 0.8, [CAI_GUIDE_PATH]: 0.8, "/characters": 0.7 };
+const PRIORITY: Record<string, number> = { "/": 1, "/companion": 0.8, "/create": 0.9, "/watch": 0.9, "/agents": 0.8, "/import": 0.8, "/alternatives/character-ai": 0.8, [CAI_GUIDE_PATH]: 0.8, "/characters": 0.7 };
 
 /**
  * The search landings beside PUBLIC_PATHS: the other /alternatives pages, the OC and place name generators' style pages and
@@ -146,7 +147,7 @@ export function landingPaths(): string[] {
 export function staticSitemap(base: string = siteUrl(), now: Date = new Date()): MetadataRoute.Sitemap {
   // A switch that takes a page away takes it out of the sitemap too: MODEL_LEAGUE=0 the league (lib/model-league.ts),
   // SHOW_IDEAS=0 /shows, STEP_IN_OPEN=0 /step-in (each 404s for people then).
-  const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"]), ...FOLDED_PATHS]);
+  const off = new Set<string>([...(modelLeagueOn() ? [] : [LEAGUE_PATH]), ...(showIdeasOn() ? [] : ["/shows"]), ...(stepInOpen() ? [] : ["/step-in"]), ...FOLDED_PATHS, ...(companionOpen() ? [] : ["/companion"])]);
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
   const paths = [...PUBLIC_PATHS, ...landingPaths()].filter((path) => !off.has(path));
   return paths.flatMap((path): MetadataRoute.Sitemap => {

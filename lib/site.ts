@@ -110,6 +110,8 @@ export const PUBLIC_PATHS = [
   // Step into the date's cast picker (2026-11-15): open to everyone, the one playable thing that needs no character.
   "/step-in",
   "/alternatives/character-ai",
+  // The Companions, the paid product's own page (2026-12-09 site audit, item 4); off the sitemap while COMPANION_OPEN isn't 1.
+  "/companion",
   // The company pages (2026-11-10, lib/company.ts).
   "/pricing",
   "/faq",

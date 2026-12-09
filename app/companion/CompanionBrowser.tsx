@@ -57,9 +57,8 @@ const SORTS = [
   { id: "suggested", label: clientMsg("Suggested") },
   { id: "az", label: clientMsg("A to Z") },
   { id: "newest", label: clientMsg("Newest") },
-  { id: "youngest", label: clientMsg("Youngest") },
-  { id: "oldest", label: clientMsg("Oldest") },
 ] as const;
+// No sort by age (2026-12-09 site audit, item 9): on a dating product with an adult side, "Youngest" reads badly.
 type Sort = (typeof SORTS)[number]["id"];
 
 /**
@@ -85,8 +84,6 @@ export function sorted(list: CompanionListItem[], sort: Sort): CompanionListItem
   const out = [...list];
   if (sort === "az") out.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "newest") out.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-  if (sort === "youngest") out.sort((a, b) => (a.age ?? 99) - (b.age ?? 99));
-  if (sort === "oldest") out.sort((a, b) => (b.age ?? 0) - (a.age ?? 0));
   return out;
 }
 
