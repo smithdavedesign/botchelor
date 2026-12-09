@@ -2733,7 +2733,8 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "(ihr Gesicht bewegt sich beim Sprechen)",
     "Then {n} more live minutes for one bought date.": "Danach {n} weitere Live-Minuten für ein gekauftes Date.",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor wird von einer Person und einem Team aus KI-Agenten betrieben. Wie es online bleibt und wie du deine Daten mitnimmst: {link}.",
-    "how it keeps running": "wie es am Laufen bleibt"
+    "how it keeps running": "wie es am Laufen bleibt",
+    "Every other date: mixers and people's own": "Alle anderen Dates: Mixer und die eigenen der Leute"
   }
 };
 

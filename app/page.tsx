@@ -26,7 +26,7 @@ import { rememberedCharacter } from "@/lib/current-character";
 import When from "@/app/When";
 import { skyCounts } from "@/lib/graph";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
-import { seasonCastCards } from "@/lib/season-cast";
+import { leadAndSuitors, seasonCastCards } from "@/lib/season-cast";
 import { seasonFormatNow } from "@/lib/season-format-store";
 import { ceremonyBoard } from "@/lib/ceremony";
 import { castingFirstDateLine, castingHeroLine, castingLead } from "@/lib/casting";
@@ -146,6 +146,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const viewerId = userIdFromCookieStore(cookieStore);
   const db = viewerId ? await getDb() : null;
   const conn = db ?? (await getDb());
+  // A Botchelor season (lib/ceremony.ts; loaded by getDb): the front door shows only the show, the lead's dates, as
+  // /watch does (Dave 2026-12-08: "make sure we only show relevant things to the show"). Every other date (mixers,
+  // people's own dates) lives on /watch?all=1, one press away. Any other month shows every date, as before.
+  const showLead = leadAndSuitors()?.lead ?? null;
   // Open casting (lib/casting.ts): who a new character's first date goes to while a Botchelor lead is taking walk-ons.
   // Started here so it rides alongside the reads below; the same few seconds' shared copy for everyone.
   const castingP = shared("casting-lead", () => castingLead(conn)).catch(() => null);
@@ -190,7 +194,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     // Someone signed out sees what everyone does: from a few seconds' shared copy (lib/shared-cache.ts).
     Promise.all([
       // A mixer night is one card (2026-11-08 UI audit, item 2). Its own key: the gate caches listAiredPage as "home:aired".
-      forViewer(viewerId, "home:feed", () => listAiredFeed(conn, viewerId, 1, 6)).catch(() => null),
+      forViewer(viewerId, `home:feed:${showLead ?? "all"}`, () => listAiredFeed(conn, viewerId, 1, 6, { with: showLead })).catch(() => null),
       // The hero's sample date: the week's best-rated dates (lib/game.ts listStandoutDates), shared with the 18+ gate.
       forViewer(viewerId, "home:standout", () => listStandoutDates(conn, viewerId)).catch(() => []),
       // Two counts for the Constellation link, not the whole sky (2026-11-19): a few seconds' shared copy.
@@ -240,7 +244,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const airedEpisodes = feedEpisodes(aired?.items ?? []);
   // The hero's real date (lib/featured-date.ts): the best moment of one of the week's best-rated dates (2026-11-11
   // bounce review: the newest one was often hard to follow cold), else the newest date's opening.
-  const best = pickFeaturedDate(standout, undefined, { best: true });
+  const best = pickFeaturedDate(showLead ? standout.filter((e) => e.characters.some((c) => c.id === showLead)) : standout, undefined, { best: true });
   const featured = best ?? pickFeaturedDate(airedEpisodes);
   // Next month's newcomers are written from the 20th (lib/season-gen.ts): from then, the cast strip points at them.
   const candidatesOut = new Date().getUTCDate() >= GENERATE_FROM_DAY;
@@ -486,6 +490,13 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           {/* A shelf of small title cards, not rows (docs/show-style.md: faces first). Three: the hero already plays the
               latest and /watch has the rest (the audit, 2026-11-11, 2.1: six cards, two of them the same mixer). */}
           <EpisodeShelf items={aired.items.slice(0, 3)} t={t} prefetch={false} />
+          {showLead ? (
+            <p className="muted small">
+              <IntentLink href="/watch?all=1#latest" data-track="every-date" data-track-where="home">
+                {t("Every other date: mixers and people's own")} →
+              </IntentLink>
+            </p>
+          ) : null}
         </section>
       )}
 

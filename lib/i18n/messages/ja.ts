@@ -2733,7 +2733,8 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "（話すと顔が動きます）",
     "Then {n} more live minutes for one bought date.": "その後は、購入したデート1回分でライブ通話{n}分を追加できます。",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelorは1人の運営者とAIエージェントのチームで動いています。サービスを支えるしくみとデータの持ち出し方：{link}。",
-    "how it keeps running": "運営を続けるしくみ"
+    "how it keeps running": "運営を続けるしくみ",
+    "Every other date: mixers and people's own": "ほかのデートすべて：ミキサーとみんなのデート"
   }
 };
 

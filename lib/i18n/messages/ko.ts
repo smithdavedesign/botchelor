@@ -2733,7 +2733,8 @@ const catalog: Catalog = {
     "(their face moves as they talk)": "(말할 때 얼굴이 움직여요)",
     "Then {n} more live minutes for one bought date.": "그 뒤에는 구매한 데이트 1회로 라이브 통화 {n}분을 더 쓸 수 있습니다.",
     "Botchelor is run by one person and a team of AI agents. How it stays up, and how to take your data with you: {link}.": "Botchelor는 한 사람과 AI 에이전트 팀이 운영합니다. 서비스를 지탱하는 방법과 데이터를 가져가는 방법: {link}.",
-    "how it keeps running": "운영을 이어가는 방법"
+    "how it keeps running": "운영을 이어가는 방법",
+    "Every other date: mixers and people's own": "다른 모든 데이트: 믹서와 사람들의 데이트"
   }
 };
 
