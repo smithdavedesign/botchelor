@@ -44,4 +44,14 @@ describe("untranslated text on the site's pages", () => {
     const src = `export default () => (<div title="A tip"><p>Hello there</p>{ok ? "Yes it is" : t("No")}<img alt={\`Photo of \${name}\`} />{t("Fine")}<span>{" · "}</span></div>);`;
     expect(untranslated("x.tsx", src).map((u) => u.text)).toEqual(["A tip", "Hello there", "Yes it is", "Photo of …"]);
   });
+
+  it("sees words written in an object's text fields and in a setter that shows them (2026-12-09)", () => {
+    const src = `const LINKS = [{ href: "/watch", label: "Watch", icon: "tv" }, { href: "/x", label: msg("Fine") }];
+export const metadata = pageMetadata({ title: "The show · Botchelor", description: ok ? "One thing" : "Another thing", path: "/show" });
+const FAQ = { q: "Is it free?", a: ["Yes, ", { text: "see pricing", href: "/pricing" }] };
+setError("Something went wrong");
+setError(t("Fine"));
+const x = { className: "card card--big", title: "button-primary" };`;
+    expect(untranslated("x.ts", src).map((u) => u.text)).toEqual(["Watch", "The show · Botchelor", "One thing", "Another thing", "Is it free?", "Yes,", "see pricing", "Something went wrong"]);
+  });
 });

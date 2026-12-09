@@ -44,7 +44,10 @@ off, abuse, takedowns, data breaches, payments, a full database pool). Dated sec
   pull request adds them to all seven catalogs: `npx tsx scripts/i18n-missing.ts` lists what's missing as a JSON to
   fill in, you write the translations (by hand, $0), and `--apply` puts them in the right half.
   `tests/i18n-coverage.test.ts` fails when a page gains untranslated text, and a new page must have none; when you
-  translate some of an old page, lower its count with `npx tsx scripts/i18n-untranslated.ts --baseline`. After
+  translate some of an old page, lower its count with `npx tsx scripts/i18n-untranslated.ts --baseline`. Never
+  refresh the baseline to let new English through: CI's `tests/i18n-fence.test.ts` compares every changed page with
+  itself one commit back, so it fails anyway. Words in a list or an object (a link's `label`, a card's `title`, a
+  page's metadata `title` and `description`, `setError("…")`) count too: `msg()` them where written. After
   Dark, admin and the legal pages stay English (`ENGLISH_ONLY` in that script).
 - **Tests that catch new work** (met while shipping the 2026-11-26/27 memory and MCP work):
   - a new table with a person's id column is registered in `lib/person-columns.ts` and in the export and delete in
