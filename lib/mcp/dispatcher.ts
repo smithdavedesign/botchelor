@@ -5717,7 +5717,7 @@ function withStepNext(data: Record<string, unknown>): Record<string, unknown> {
               // #1362: you play both sides, so the call names whose line it is: one that lands on the other's turn is refused.
               ...(step.ending ? { character_id: step.speaker.id } : { wait_seconds: WAIT_MAX_SECONDS }),
             },
-            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
+            `Your move: turn ${step.turn_number} of ${step.of}, ${step.speaker.name} speaks${step.answer_their_suggestion ? ", answering their suggested move: accept_move true goes, false stays (answer_their_suggestion has the place and the lines)" : ""}${step.see_again ? `, its last line${step.answer_their_suggestion ? " on a no (a yes moves it later: step.see_again)" : ""}: see_again (private) says whether ${step.speaker.name} wants another date, and with theirs it can tip the ending` : ""}${step.ending ? "" : "; wait_seconds then waits for their reply"}.`,
           ),
         ]
       : step.stage === "recap"
