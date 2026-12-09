@@ -733,7 +733,6 @@ const sheetOf = (c: Character | null, side: "a" | "b", catchphraseUsed = false) 
         `Traits: ${c.persona.traits.join(", ")}. Wants: ${c.persona.want}.`,
         c.voice ? `Voice: ${c.voice}` : "",
         tellsOf(c).length ? `Tells: ${tellsOf(c).join("; ")}` : "",
-        dialSheetLine(c.id, "they"),
         catchphraseLine(c, catchphraseUsed),
         c.look.appearance ? `Looks: ${c.look.appearance}` : "",
       ]

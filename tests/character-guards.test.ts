@@ -1,3 +1,4 @@
+import { firstNameOf } from "@/lib/social/person-names";
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/lib/character";
 import { characterSelfView } from "@/lib/character";
@@ -97,6 +98,25 @@ describe("the bible", () => {
     expect(lines).toHaveLength(6);
     expect(lines.join(" ")).toContain("version that makes you look best");
     expect(DIAL_RULE).toContain("never lie about being an AI");
+  });
+
+  it("is written for the whole house cast, its canon true to each bio and its people off the show", () => {
+    for (const h of ALL_HOUSE_CHARACTERS) {
+      const b = HOUSE_BIBLES[h.id];
+      expect(b, h.id).toBeDefined();
+      expect(dialLines(b.dials).every((l) => l.length > 0)).toBe(true);
+      expect(b.soul?.values, h.id).toBeTruthy();
+      expect(b.off_camera.length, h.id).toBeGreaterThanOrEqual(2);
+      // Nobody off camera shares a name with the show's cast: they'd read as an invented date.
+      for (const p of b.off_camera) expect(ALL_HOUSE_CHARACTERS.some((o) => firstNameOf(o.name) === p.name), `${h.id}: ${p.name}`).toBe(false);
+      // A canon count is in the bio, in digits or words, so the guard never fights the character's own page.
+      for (const c of b.canon) expect(canonClash(h.bio, b.canon), `${h.id}: ${c.what}`).toBeNull();
+    }
+    expect(canonClash("I've lived in five cities, give or take.", HOUSE_BIBLES["house-lior"].canon)?.value).toBe(9);
+    expect(canonClash("Nine cities, nine bicycles.", HOUSE_BIBLES["house-lior"].canon)).toBeNull();
+    expect(canonClash("Forty-one party hats and counting.", HOUSE_BIBLES["house-sable"].canon)).toBeNull();
+    expect(canonClash("Forty party hats, roughly.", HOUSE_BIBLES["house-sable"].canon)?.value).toBe(41);
+    expect(canonClash("Set on fire nineteen times.", HOUSE_BIBLES["house-dex"].canon)).toBeNull();
   });
 
   it("goes in the character's own sheet (dates and texts), with its soul, and never in the public view", () => {
