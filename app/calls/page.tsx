@@ -28,6 +28,7 @@ import { listLobby, type LobbyEntry } from "@/lib/watch";
 import { revealBoard } from "@/lib/weekly-reveal";
 import { getT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -86,8 +87,7 @@ function airsIn(iso: string, now: number): string {
 }
 
 /** One date still open to calls: the place's photo with the two faces on it, who, where, when, and the call. */
-async function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) {
-  const t = await getT();
+function OpenCall({ episode, now, t }: { episode: AiringSoon; now: number; t: T }) {
   const [a, b] = episode.characters;
   return (
     <li className="card tap-card open-call">
@@ -117,8 +117,7 @@ async function OpenCall({ episode, now }: { episode: AiringSoon; now: number }) 
  * lobby's live room, else the next premiere and when it starts, else one card to the lobby. The live room's count obeys
  * the rule: "N watching" for a crowd or an insider, "Live now" otherwise.
  */
-async function NothingOpen({ rooms, now, insider }: { rooms: LobbyEntry[]; now: number; insider: boolean }) {
-  const t = await getT();
+function NothingOpen({ rooms, now, insider, t }: { rooms: LobbyEntry[]; now: number; insider: boolean; t: T }) {
   const live = rooms.find((r) => r.status === "live") ?? null;
   const next = rooms.filter((r) => r.status === "upcoming" && r.starts_at).sort((x, y) => String(x.starts_at).localeCompare(String(y.starts_at)))[0] ?? null;
   const room = live ?? next;
@@ -255,11 +254,11 @@ export default async function CallsPage({ searchParams }: Props) {
         {open.length ? (
           <ul className="open-calls-list">
             {open.map((episode) => (
-              <OpenCall key={episode.id} episode={episode} now={now} />
+              <OpenCall t={t} key={episode.id} episode={episode} now={now} />
             ))}
           </ul>
         ) : (
-          <NothingOpen rooms={rooms} now={now} insider={insider} />
+          <NothingOpen t={t} rooms={rooms} now={now} insider={insider} />
         )}
       </section>
 

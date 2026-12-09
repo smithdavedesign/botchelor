@@ -38,7 +38,7 @@ describe("Watch stays short", () => {
     const calls = readFileSync(new URL("../app/calls/page.tsx", import.meta.url), "utf8");
     expect(calls).toContain("<CallersBoardPanel");
     expect(calls).toContain('id="leagues"');
-    expect(calls).toMatch(/<details className="watch-league-details[^"]*">\s*<summary>\s*<Icon name="trophy" \/> Start a league with friends\s*<\/summary>/);
+    expect(calls).toMatch(/<details className="watch-league-details[^"]*">\s*<summary>\s*\{fillNodes\(t\("\{icon\} Start a league with friends"\), \{ icon: <Icon name="trophy" \/> \}\)\}\s*<\/summary>/);
   });
 
   it("puts rooms (ready, premieres, replays) in sideways strips, and caps the replays", () => {

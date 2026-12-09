@@ -8,6 +8,7 @@ import { loadFeed, type ChannelStatus, type MarketingChannel, type MarketingFeed
 import { pageMetadata } from "@/lib/seo";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -74,8 +75,7 @@ function Summary({ feed }: { feed: MarketingFeed | null }) {
   );
 }
 
-async function LatestPosts({ feed }: { feed: MarketingFeed | null }) {
-  const t = await getT();
+function LatestPosts({ feed, t }: { feed: MarketingFeed | null; t: T }) {
   const channels = new Map((feed?.channels ?? []).map((c) => [c.id, c]));
   const posts = (feed?.posts ?? [])
     .filter((p) => p.status !== "removed" && !isReply(p) && !isReddit(channels.get(p.channel) ?? { kind: "", name: p.channel_name }))
@@ -105,8 +105,7 @@ async function LatestPosts({ feed }: { feed: MarketingFeed | null }) {
   );
 }
 
-async function Channels({ feed }: { feed: MarketingFeed | null }) {
-  const t = await getT();
+function Channels({ feed, t }: { feed: MarketingFeed | null; t: T }) {
   const channels = feed?.channels ?? [];
   if (!channels.length) return null;
   return (
@@ -190,7 +189,7 @@ export default async function MarketingPage() {
           <section id="posts">
             <h2>{t("Latest posts")}</h2>
             <p className="muted">{t("The newest on our own accounts and listings, with their links.")}</p>
-            <LatestPosts feed={feed} />
+            <LatestPosts t={t} feed={feed} />
           </section>
 
           <section id="channels">
@@ -198,7 +197,7 @@ export default async function MarketingPage() {
             <p className="muted">
               {t("Each community's own rules on self-promotion come first: we say we built it and that it's AI, never ask for votes, and keep anything adult out of general spaces.")}
             </p>
-            <Channels feed={feed} />
+            <Channels t={t} feed={feed} />
           </section>
 
           <section id="money">

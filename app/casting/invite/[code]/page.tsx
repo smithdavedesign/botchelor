@@ -20,6 +20,7 @@ import Icon from "@/app/Icon";
 import InviteApply from "./InviteApply";
 import InviteCookie from "./InviteCookie";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +40,7 @@ const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const count = (n: number) => WORDS[n] ?? String(n);
 
 /** A code that can't be used (closed, unknown, expired, used): one friendly line and the way to the casting. */
-async function Gone({ code, state }: { code: string; state: "closed" | "invalid" | "expired" | "used" }) {
-  const t = await getT();
+function Gone({ code, state, t }: { code: string; state: "closed" | "invalid" | "expired" | "used"; t: T }) {
   const words = {
     closed: { title: t("Creator invites are closed right now"), line: t("The casting is still open the usual way.") },
     invalid: { title: t("We can't find that invite"), line: t("Check the link, or ask whoever sent it. The casting is open to everyone too.") },
@@ -64,8 +64,7 @@ async function Gone({ code, state }: { code: string; state: "closed" | "invalid"
 }
 
 /** The terms, above the button that applies, with the site's own. */
-async function Terms() {
-  const t = await getT();
+function Terms({ t }: { t: T }) {
   return (
     <section className="card casting-invite-terms" aria-labelledby="invite-terms">
       <h2 id="invite-terms">{t("The terms")}</h2>
@@ -78,8 +77,7 @@ async function Terms() {
 }
 
 /** The offer, in the words of the phase: next month's lead before the season, this month's (a walk-on) during it. */
-async function Offer({ casting, def, label }: { casting: Casting | null; def: SeasonFormatDef; label: string }) {
-  const t = await getT();
+function Offer({ casting, def, label, t }: { casting: Casting | null; def: SeasonFormatDef; label: string; t: T }) {
   const suitors = def.lead ? `${count(def.lead.places - 1)} suitors` : null;
   if (!casting) {
     return (
@@ -183,7 +181,7 @@ export default async function CastingInvitePage({ params }: Props) {
   // A code we've never made is a real 404 (2026-11-22 audit); a read that failed keeps the friendly page.
   if (view.state === "invalid" && read) notFound();
   if (view.state === "yours" && auth) return await yours(db, code, view, auth);
-  if (view.state !== "open") return <Gone code={code} state={view.state === "yours" ? "used" : view.state} />;
+  if (view.state !== "open") return <Gone t={t} code={code} state={view.state === "yours" ? "used" : view.state} />;
 
   const now = new Date();
   const season = auditionSeasonId(now);
@@ -223,7 +221,7 @@ export default async function CastingInvitePage({ params }: Props) {
       <p className="kicker">
         {fillNodes(t("{icon} A casting invite from Botchelor"), { icon: <Icon name="rose" /> })}</p>
       <h1>{title}</h1>
-      <Offer casting={casting} def={def} label={label} />
+      <Offer t={t} casting={casting} def={def} label={label} />
       <p className="small muted">
         {t("Applying with this invite puts it on the shortlist at once (the show can still say no). A public, PG character you made or brought here, with a portrait; no dates needed first.")}
       </p>
@@ -272,7 +270,7 @@ export default async function CastingInvitePage({ params }: Props) {
           </>
         )}
       </section>
-      <Terms />
+      <Terms t={t} />
     </article>
   );
 }

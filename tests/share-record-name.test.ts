@@ -7,6 +7,9 @@ import { sharerOf, signShare, verifiedSharerName } from "@/lib/share-record-name
 import { recordOf } from "@/lib/streaks";
 import { startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 // /calls carries the league form now (the 2026-11-14 design audit), and the form asks for the router.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),

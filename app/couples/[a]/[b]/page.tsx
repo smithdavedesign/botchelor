@@ -49,6 +49,7 @@ import { knownCoupleOnce } from "@/app/known-once";
 import { notFoundFirst } from "@/app/NotFoundBeforeLoading";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -210,7 +211,7 @@ export default async function CouplePage({ params, searchParams }: Props) {
   if (!data) {
     const match = await loadMatch(lo, hi);
     if (!match) notFound();
-    return <MatchPage {...match} />;
+    return <MatchPage t={t} {...match} />;
   }
   const { ca, cb, view, owner, mine, seeing, chain, sent, texted, nudges, follow, arc, next, roleplay, placeOf } = data;
   const latest = [...view.timeline].reverse().find((t) => t.aired) ?? view.timeline.at(-1) ?? null;
@@ -516,8 +517,7 @@ function Meter({ label, value, word }: { label: string; value: number; word: str
 }
 
 /** A match before its first date: who matched, where the yes stands (and the booking once both want it), and their chat. */
-async function MatchPage({ ca, cb, mine, match, chain, roleplay, decided }: NonNullable<Awaited<ReturnType<typeof loadMatch>>>) {
-  const t = await getT();
+function MatchPage({ ca, cb, mine, match, chain, roleplay, decided, t }: NonNullable<Awaited<ReturnType<typeof loadMatch>>> & { t: T }) {
   const mineLo = mine.includes(ca.id);
   const me = mineLo ? ca : cb;
   const them = mineLo ? cb : ca;

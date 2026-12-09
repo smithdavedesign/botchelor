@@ -20,6 +20,7 @@ import { seasonCastCards } from "@/lib/season-cast";
 import { shared } from "@/lib/shared-cache";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -51,8 +52,7 @@ const castFaces = async (): Promise<ChatFace[]> =>
       .map((c) => ({ id: c.id, name: c.name, hue: c.hue, house: true, portrait: c.portrait })),
   ).catch(() => []);
 
-async function Row({ r }: { r: ChatRow }) {
-  const t = await getT();
+function Row({ r, t }: { r: ChatRow; t: T }) {
   const news = r.unread > 0 || r.new_match;
   return (
     <li>
@@ -195,7 +195,7 @@ export default async function ChatPage({ searchParams }: Props = {}) {
         <>
           <ul className="matches-list chat-list">
             {shown.items.map((r) => (
-              <Row key={r.key} r={r} />
+              <Row t={t} key={r.key} r={r} />
             ))}
           </ul>
           <Pager page={shown.page} pages={shown.pages} label={t("Chat pages")} href={(n) => href(filter, n)} prev="Newer" next="Older" scroll={false} />

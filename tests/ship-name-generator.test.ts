@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +30,7 @@ const TOOL = "/tools/ship-name-generator";
 
 /** React escapes quotes and apostrophes; tests compare against the plain text. */
 const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-const renderTool = () => text(renderToStaticMarkup(createElement(ToolPage)));
+const renderTool = async () => text(renderToStaticMarkup(await ToolPage()));
 const params = (a: string, b: string) => ({ params: Promise.resolve({ a, b }) });
 const renderShip = async (a: string, b: string) => text(renderToStaticMarkup(await ShipPage(params(a, b))));
 /** The ship names a result page shows, in order. */
@@ -72,8 +71,8 @@ afterEach(() => {
 });
 
 describe("1. the tool page: /tools/ship-name-generator", () => {
-  it("renders an h1 naming the ship name generator and a form with exactly two name inputs that submits to /ship", () => {
-    const html = renderTool();
+  it("renders an h1 naming the ship name generator and a form with exactly two name inputs that submits to /ship", async () => {
+    const html = await renderTool();
     // In sentence case, as the footer names the tools (the 2026-11-22 audit).
     expect(html).toMatch(/<h1[^>]*>[^<]*ship name generator[^<]*<\/h1>/i);
     const inputs = [...html.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
@@ -114,12 +113,12 @@ describe("1. the tool page: /tools/ship-name-generator", () => {
     expect(new URL(date.headers.get("location")!).searchParams.get("from")).toBe("/swipe");
   });
 
-  it("links an example result, so crawlers find a ship page from the tool", () => {
-    expect(renderTool()).toContain('href="/ship/juniper/dex"');
+  it("links an example result, so crawlers find a ship page from the tool", async () => {
+    expect(await renderTool()).toContain('href="/ship/juniper/dex"');
   });
 
-  it("only promises blends the generator really makes (the page's examples are Junipex and Dexiper)", () => {
-    const html = renderTool();
+  it("only promises blends the generator really makes (the page's examples are Junipex and Dexiper)", async () => {
+    const html = await renderTool();
     const names = shipNames("Juniper", "Dex").map((n) => n.name);
     for (const example of ["Junipex", "Dexiper"]) {
       expect(html).toContain(example);

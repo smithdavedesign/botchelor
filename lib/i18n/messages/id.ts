@@ -5216,7 +5216,6 @@ const catalog: Catalog = {
     "Inbox": "Kotak masuk",
     "Rather hear by email? Turn it on in your {link}.": "Lebih suka lewat email? Aktifkan di {link}-mu.",
     "account": "akun",
-    "No notifications of this kind": "Tidak ada notifikasi jenis ini",
     "See them all": "Lihat semua",
     "Nothing yet": "Belum ada apa-apa",
     "Swipe for a match": "Geser untuk match",
@@ -5384,7 +5383,13 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.": "Yang kamu salin adalah teks biasa: bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di sini, tempel di {link} dan pembuat karakter terbuka dengan isian lengkap; tempel obrolan di kotak kedua agar mereka mengingatnya.",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in.": "Yang kamu salin adalah teks biasa: bisa ditempel ke aplikasi apa pun yang mengimpor karakter. Di sini, tempel di {link} dan pembuat karakter terbuka dengan isian lengkap.",
     "({n} left out)": "({n} dikecualikan)",
-    "({n} of these do)": "({n} di antaranya begitu)"
+    "({n} of these do)": "({n} di antaranya begitu)",
+    ", new": ", baru",
+    "No {type} notifications": "Tidak ada notifikasi {type}",
+    "Texts": "Pesan",
+    "Matches & dates": "Match & kencan",
+    "Agents": "Agen",
+    "Keys & account": "Kunci & akun"
   }
 };
 

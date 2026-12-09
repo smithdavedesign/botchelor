@@ -90,7 +90,7 @@ describe("the footer", () => {
   // /everything, which the row links on every page.
   it("links pricing, contact and /everything, where every company page is under Company, and closes with the © line", () => {
     for (const href of ["/pricing", "/contact", "/everything"]) expect(layout).toContain(`href="${href}"`);
-    expect(everything).toMatch(/<h2 id="company">Company<\/h2>/);
+    expect(everything).toMatch(/<h2 id="company">\{t\("Company"\)\}<\/h2>/);
     for (const href of COMPANY_PAGES) expect(everything).toContain(`href="${href}"`);
     expect(layout).toContain("<SocialLinks links={socials}");
     expect(layout).toMatch(/className="footer-legal"[\s\S]*©/);

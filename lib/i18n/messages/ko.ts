@@ -5216,7 +5216,6 @@ const catalog: Catalog = {
     "Inbox": "받은편지함",
     "Rather hear by email? Turn it on in your {link}.": "이메일로 받고 싶다면 {link}에서 켜세요.",
     "account": "계정",
-    "No notifications of this kind": "이 유형의 알림이 없어요",
     "See them all": "모두 보기",
     "Nothing yet": "아직 없어요",
     "Swipe for a match": "스와이프해서 매치하기",
@@ -5384,7 +5383,13 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.": "복사한 건 일반 텍스트라 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. 여기서는 {link}에 붙여 넣으면 내용이 채워진 채 빌더가 열려요. 두 번째 칸에 채팅을 붙여 넣으면 그 대화를 기억해요.",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in.": "복사한 건 일반 텍스트라 캐릭터를 가져올 수 있는 어떤 앱에도 붙여 넣을 수 있어요. 여기서는 {link}에 붙여 넣으면 내용이 채워진 채 빌더가 열려요.",
     "({n} left out)": "({n}개 제외)",
-    "({n} of these do)": "(이 중 {n}개가 해당)"
+    "({n} of these do)": "(이 중 {n}개가 해당)",
+    ", new": ", 새 알림",
+    "No {type} notifications": "{type} 알림이 없어요",
+    "Texts": "문자",
+    "Matches & dates": "매치와 데이트",
+    "Agents": "에이전트",
+    "Keys & account": "키와 계정"
   }
 };
 

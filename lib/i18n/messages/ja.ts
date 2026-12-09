@@ -5216,7 +5216,6 @@ const catalog: Catalog = {
     "Inbox": "受信箱",
     "Rather hear by email? Turn it on in your {link}.": "メールで受け取りたい場合は{link}でオンにしてください。",
     "account": "アカウント",
-    "No notifications of this kind": "この種類の通知はありません",
     "See them all": "すべて見る",
     "Nothing yet": "まだ何もありません",
     "Swipe for a match": "スワイプでマッチ",
@@ -5384,7 +5383,13 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.": "コピーしたのはただのテキストなので、キャラクターを取り込める任意のアプリに貼り付けられます。ここでは{link}に貼り付けると、入力済みの状態で作成画面が開きます。2つ目の欄にチャットを貼ると、それを覚えてくれます。",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in.": "コピーしたのはただのテキストなので、キャラクターを取り込める任意のアプリに貼り付けられます。ここでは{link}に貼り付けると、入力済みの状態で作成画面が開きます。",
     "({n} left out)": "({n}件を除外)",
-    "({n} of these do)": "(うち{n}件が該当)"
+    "({n} of these do)": "(うち{n}件が該当)",
+    ", new": "、新着",
+    "No {type} notifications": "{type}の通知はありません",
+    "Texts": "メッセージ",
+    "Matches & dates": "マッチとデート",
+    "Agents": "エージェント",
+    "Keys & account": "キーとアカウント"
   }
 };
 

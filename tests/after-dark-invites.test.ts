@@ -10,6 +10,9 @@ import { setPlaceForTests } from "@/lib/place";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BASE_URL, jsonRequest, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 // David, 2026-10-31: "Make it invite only, email me and I approve. Free for starters, I'll foot the bill, but not video
 // generation, that's on them. Include that in the welcome email."
 const KEY = ["re", "test", "invites", "key"].join("_");

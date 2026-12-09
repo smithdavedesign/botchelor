@@ -16,7 +16,7 @@ import { BASE_URL } from "./helpers";
 vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (s: string) => s }));
 
 const nav = vi.hoisted(() => ({ path: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), usePathname: () => nav.path }));
 // Whether the model league has its rates yet (lib/model-league.ts leagueShown reads the database; tests/model-league.test.ts
 // covers it): /everything links it only then.
 const league = vi.hoisted(() => ({ shown: false }));

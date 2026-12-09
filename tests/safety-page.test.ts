@@ -1,11 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import SafetyPage from "@/app/safety/page";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 
+// The page reads the visitor's language (lib/i18n/server.ts): English here, outside a request.
+vi.mock("@/lib/i18n/server", async (original) => ({ ...(await original<object>()), getT: async () => (await import("@/lib/i18n/translate")).english }));
+
 /** /safety (2026-11-13 live review): where to get help comes before the protocol, as a card of buttons. */
 describe("the safety page", () => {
-  const html = renderToStaticMarkup(SafetyPage());
+  let html = "";
+  beforeAll(async () => {
+    html = renderToStaticMarkup(await SafetyPage());
+  });
 
   it("puts the help card right under the title, before the protocol, with every line as a link", () => {
     const help = html.indexOf('id="help"');

@@ -23,6 +23,7 @@ import { cachedLensSky, socialLensesOn } from "@/lib/social/lens-sky";
 import { datesCount, yesesTail } from "@/lib/rules";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 // Rendered per request (the site chrome reads the session), but the graph itself comes from a 60-second cache that a
 // visibility change, a report or moderation drops at once (lib/graph-cache.ts): crawlers no longer rebuild it each hit.
@@ -41,8 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const kindText = (k: KindPair["a"]): string => (k === "unsaid" ? "Hasn't said" : (kindLabel({ kind: k }) ?? k));
 
 /** A private character's name (the directory's rule): never linked, no details. */
-async function PrivateName({ name }: { name: string }) {
-  const t = await getT();
+function PrivateName({ name, t }: { name: string; t: T }) {
   return (
     <span className="directory-private">
       <strong>{name}</strong> <span aria-label={t("private")}>🔒</span>
@@ -208,8 +208,8 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
               if (!a || !b) return null;
               return e.masked ? (
                 <li key={`${e.a_id}~${e.b_id}`} className="card is-private graph-row">
-                  {a.private ? <PrivateName name={a.name} /> : <CharacterName character={a} strong />} ×{" "}
-                  {b.private ? <PrivateName name={b.name} /> : <CharacterName character={b} strong />}
+                  {a.private ? <PrivateName t={t} name={a.name} /> : <CharacterName character={a} strong />} ×{" "}
+                  {b.private ? <PrivateName t={t} name={b.name} /> : <CharacterName character={b} strong />}
                 </li>
               ) : (
                 <li key={`${e.a_id}~${e.b_id}`} className="card graph-row tap-card">
@@ -240,7 +240,7 @@ export default async function GraphPage({ searchParams }: { searchParams: Search
             <ul className="chips constellation-singles">
               {singles.map((n) => (
                 <li key={n.id} className="chip">
-                  {n.private ? <PrivateName name={n.name} /> : <CharacterName character={n} size={20} />}
+                  {n.private ? <PrivateName t={t} name={n.name} /> : <CharacterName character={n} size={20} />}
                 </li>
               ))}
             </ul>

@@ -33,11 +33,11 @@ export default function NotificationMutes({ initial }: { initial: NotificationTy
       <h3>{t("What to hear about")}</h3>
       <p className="muted small">{t("A muted type still lands here, already read: no bell, no push, no email.")}</p>
       <ul className="notif-mutes">
-        {NOTIFICATION_TYPES.map((t) => (
-          <li key={t}>
+        {NOTIFICATION_TYPES.map((ty) => (
+          <li key={ty}>
             <label>
-              <input type="checkbox" checked={!muted.has(t)} disabled={busy !== null} onChange={() => toggle(t)} />
-              <span aria-hidden="true">{NOTIFICATION_TYPE_EMOJI[t]}</span> {NOTIFICATION_TYPE_LABELS[t]}
+              <input type="checkbox" checked={!muted.has(ty)} disabled={busy !== null} onChange={() => toggle(ty)} />
+              <span aria-hidden="true">{NOTIFICATION_TYPE_EMOJI[ty]}</span> {t(NOTIFICATION_TYPE_LABELS[ty])}
             </label>
           </li>
         ))}

@@ -31,6 +31,7 @@ import When from "@/app/When";
 import EmptyState from "@/app/EmptyState";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -52,22 +53,21 @@ const NOTIFICATIONS_PAGE = 10;
  * The type filter's chips: All, then each type someone has any of (the design system's Notifications screen: the
  * words alone; a type with something new carries a dot, read out as "new").
  */
-async function TypeFilter({ active, counts }: { active: NotificationType | null; counts: Map<NotificationType, { n: number; unread: number }> }) {
-  const t = await getT();
+function TypeFilter({ active, counts, t }: { active: NotificationType | null; counts: Map<NotificationType, { n: number; unread: number }>; t: T }) {
   const href = (type: NotificationType | null) => (type ? `/notifications?type=${type}` : "/notifications");
   return (
     <nav className="filter-pills notif-filter" aria-label={t("Filter notifications by type")}>
       <Link href={href(null)} aria-current={active === null ? "true" : undefined}>
         {t("All")}
       </Link>
-      {NOTIFICATION_TYPES.filter((t) => (counts.get(t)?.n ?? 0) > 0 || t === active).map((t) => {
-        const c = counts.get(t) ?? { n: 0, unread: 0 };
+      {NOTIFICATION_TYPES.filter((ty) => (counts.get(ty)?.n ?? 0) > 0 || ty === active).map((ty) => {
+        const c = counts.get(ty) ?? { n: 0, unread: 0 };
         return (
-          <Link key={t} href={href(t)} aria-current={active === t ? "true" : undefined}>
-            {NOTIFICATION_TYPE_LABELS[t]}
-            {c.unread > 0 && active !== t && (
+          <Link key={ty} href={href(ty)} aria-current={active === ty ? "true" : undefined}>
+            {t(NOTIFICATION_TYPE_LABELS[ty])}
+            {c.unread > 0 && active !== ty && (
               <span className="notif-filter-dot">
-                <span className="sr-only">, new</span>
+                <span className="sr-only">{t(", new")}</span>
               </span>
             )}
           </Link>
@@ -134,7 +134,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <h1>{t("Notifications")}</h1>
         </div>
         <div className="notif-head-actions">
-          {items.length > 0 && <ClearAllButton typeLabel={type ? NOTIFICATION_TYPE_LABELS[type] : null} />}
+          {items.length > 0 && <ClearAllButton typeLabel={type ? t(NOTIFICATION_TYPE_LABELS[type]) : null} />}
           <NotificationSettings>
             {push && <PushToggle publicKey={push.publicKey} />}
             {viewerId && <NotificationMutes initial={muted} />}
@@ -148,10 +148,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         </div>
       </div>
       {push && <PushToggle publicKey={push.publicKey} prompt />}
-      {all > 0 && <TypeFilter active={type} counts={typeCounts} />}
+      {all > 0 && <TypeFilter t={t} active={type} counts={typeCounts} />}
       <section className="card notif-card">
         {items.length === 0 && type ? (
-          <EmptyState emoji={NOTIFICATION_TYPE_EMOJI[type]} title={t("No notifications of this kind")} action={{ href: "/notifications", label: t("See them all") }} />
+          <EmptyState emoji={NOTIFICATION_TYPE_EMOJI[type]} title={t("No {type} notifications", { type: t(NOTIFICATION_TYPE_LABELS[type]).toLowerCase() })} action={{ href: "/notifications", label: t("See them all") }} />
         ) : items.length === 0 ? (
           <EmptyState
             emoji="🔔"
@@ -209,7 +209,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     return p && waiting.has(p.tieId) ? <TieAnswer characterId={p.characterId} tieId={p.tieId} /> : null;
                   })()}
                   <span className="muted small">
-                    <span className="notif-type">{NOTIFICATION_TYPE_LABELS[kind]}</span> · <When iso={n.created_at} />
+                    <span className="notif-type">{t(NOTIFICATION_TYPE_LABELS[kind])}</span> · <When iso={n.created_at} />
                   </span>
                 </span>
                 <span className="notif-end">

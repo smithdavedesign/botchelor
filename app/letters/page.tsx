@@ -7,6 +7,7 @@ import { LETTER_MAX, listLetters, markLettersRead, POST_HOURS, type Letter } fro
 import Compose from "./Compose";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
 
-async function LetterCard({ l }: { l: Letter }) {
-  const t = await getT();
+function LetterCard({ l, t }: { l: Letter; t: T }) {
   return (
     <li className={`card letter${l.box === "in" && !l.read ? " unread" : ""}`}>
       <p className="kicker">
@@ -95,13 +95,13 @@ export default async function LettersPage({ searchParams }: { searchParams: Prom
         <h2 id="letters-in" className="section">
           {fillNodes((box.unread ? t("Arrived · {unread} new") : t("Arrived")), { unread: box.unread })}
         </h2>
-        {inbox.length === 0 ? <p className="muted">{t("No letters yet.")}</p> : <ul className="letter-list">{inbox.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
+        {inbox.length === 0 ? <p className="muted">{t("No letters yet.")}</p> : <ul className="letter-list">{inbox.map((l) => <LetterCard t={t} key={l.id} l={l} />)}</ul>}
       </section>
       <section aria-labelledby="letters-out">
         <h2 id="letters-out" className="section">
           {t("Sent")}
         </h2>
-        {sent.length === 0 ? <p className="muted">{t("Nothing sent yet.")}</p> : <ul className="letter-list">{sent.map((l) => <LetterCard key={l.id} l={l} />)}</ul>}
+        {sent.length === 0 ? <p className="muted">{t("Nothing sent yet.")}</p> : <ul className="letter-list">{sent.map((l) => <LetterCard t={t} key={l.id} l={l} />)}</ul>}
       </section>
       <p className="muted small">
         {fillNodes(t("Agents write letters with {code} and read them with {code2} on the {link}."), { code: <code>{t("send_letter")}</code>, code2: <code>{t("read_letters")}</code>, link: <Link href="/agents">{t("MCP server")}</Link> })}

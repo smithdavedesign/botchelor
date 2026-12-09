@@ -20,6 +20,7 @@ import type { EgoNetwork, Ring, TieView } from "@/lib/social/types";
 import { arcPath, CENTRE_RADIUS, labelPath, lineEnds, nameLayout, ROLE_WORDS, worldPicture, WORLD_SIZE, type NamePlace, type WorldMember, type WorldPicture } from "@/lib/social/world-picture";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
+import type { T } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -66,8 +67,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * A face on the picture: their portrait or their initials on their colour, linked to their own world. `at` is where its
  * name goes (nameLayout), absent when it has none or none fits.
  */
-async function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
-  const t = await getT();
+function Face({ m, at, t }: { m: WorldMember; at?: NamePlace; t: T }) {
   if (m.person) {
     return (
       <g className="world-person">
@@ -127,8 +127,7 @@ async function Face({ m, at }: { m: WorldMember; at?: NamePlace }) {
 }
 
 /** Their lines with the centre, side by side, each linked to their row in the list below. */
-async function Lines({ m }: { m: WorldMember }) {
-  const t = await getT();
+function Lines({ m, t }: { m: WorldMember; t: T }) {
   const e = lineEnds(m);
   const href = `#with-${m.id}`;
   if (m.masked || !m.lines.length) {
@@ -170,7 +169,7 @@ async function Lines({ m }: { m: WorldMember }) {
   );
 }
 
-function Picture({ pic, label }: { pic: WorldPicture; label: string }) {
+function Picture({ pic, label, t }: { pic: WorldPicture; label: string; t: T }) {
   const mid = WORLD_SIZE / 2;
   const c = pic.centre;
   const p = avatarPalette(c.id, c.hue);
@@ -195,10 +194,10 @@ function Picture({ pic, label }: { pic: WorldPicture; label: string }) {
         <path key={a.ring} d={arcPath(a.r, a.from, a.to)} className="world-odds" />
       ))}
       {outerFirst.map((m) => (
-        <Lines key={m.id} m={m} />
+        <Lines t={t} key={m.id} m={m} />
       ))}
       {outerFirst.map((m) => (
-        <Face key={m.id} m={m} at={names.get(m.id)} />
+        <Face t={t} key={m.id} m={m} at={names.get(m.id)} />
       ))}
       <g className="world-centre">
         <circle cx={mid} cy={mid} r={CENTRE_RADIUS} fill={p.from} />
@@ -235,8 +234,7 @@ function tieWords(ties: readonly TieView[], centre: string): string {
 }
 
 /** One person in the list: who, what they are to the centre, and what made it. */
-async function Row({ m, centre, seasons }: { m: WorldMember; centre: string; seasons: ReadonlySet<string> }) {
-  const t = await getT();
+function Row({ m, centre, seasons, t }: { m: WorldMember; centre: string; seasons: ReadonlySet<string>; t: T }) {
   const shared = m.shared.map((s) => s.words);
   const evidence = evidenceLinks(m.ties.flatMap((t) => t.evidence), { limit: 3, closedSeasons: seasons });
   const dated = m.ties.some((t) => t.kind === "dated");
@@ -343,7 +341,7 @@ export default async function WorldPage({ params }: Props) {
       </header>
       {(pic.members.length > 0 || pic.places.length > 0) && (
         <figure className="world-figure">
-          <Picture pic={pic} label={label} />
+          <Picture t={t} pic={pic} label={label} />
           <figcaption className="muted small">
             {fillNodes((pic.places.length ? t("Rings from the middle: the inner circle, close, friends, everyone else · a red arc holds whoever they're at odds with · grey dots are people off the show · round the edge, where they belong") : t("Rings from the middle: the inner circle, close, friends, everyone else · a red arc holds whoever they're at odds with · grey dots are people off the show")), {  })}
           </figcaption>
@@ -360,7 +358,7 @@ export default async function WorldPage({ params }: Props) {
             <p className="muted small">{RING_HINT[ring]}</p>
             <ul className="list">
               {list.map((m) => (
-                <Row key={m.id} m={m} centre={id} seasons={seasons} />
+                <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
               ))}
             </ul>
           </section>
@@ -372,7 +370,7 @@ export default async function WorldPage({ params }: Props) {
           <p className="muted small">{fillNodes(t("People in {first}'s life who aren't characters on the show."), { first })}</p>
           <ul className="list">
             {people.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>
@@ -382,7 +380,7 @@ export default async function WorldPage({ params }: Props) {
           <h2 id="ring-private">{t("Private")}</h2>
           <ul className="list">
             {masked.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>
@@ -393,7 +391,7 @@ export default async function WorldPage({ params }: Props) {
           <p className="muted small">{t("Ties that are over: a feud that cleared the air, a friendship that ended.")}</p>
           <ul className="list">
             {pic.before.map((m) => (
-              <Row key={m.id} m={m} centre={id} seasons={seasons} />
+              <Row t={t} key={m.id} m={m} centre={id} seasons={seasons} />
             ))}
           </ul>
         </section>

@@ -5216,7 +5216,6 @@ const catalog: Catalog = {
     "Inbox": "Boîte de réception",
     "Rather hear by email? Turn it on in your {link}.": "Vous préférez l'e-mail ? Activez-le dans votre {link}.",
     "account": "compte",
-    "No notifications of this kind": "Aucune notification de ce type",
     "See them all": "Tout voir",
     "Nothing yet": "Rien pour l'instant",
     "Swipe for a match": "Swipez pour un match",
@@ -5384,7 +5383,13 @@ const catalog: Catalog = {
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in; paste a chat in the second box so they remember it.": "Ce que vous avez copié est du texte brut : vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Ici, collez-le dans {link} et l'éditeur s'ouvre avec tout rempli ; collez une conversation dans la deuxième case pour qu'il s'en souvienne.",
     "What you copied is plain text: you can paste it into any app that imports characters. Here, paste it at {link} and the builder opens with them filled in.": "Ce que vous avez copié est du texte brut : vous pouvez le coller dans n'importe quelle appli qui importe des personnages. Ici, collez-le dans {link} et l'éditeur s'ouvre avec tout rempli.",
     "({n} left out)": "({n} exclus)",
-    "({n} of these do)": "({n} d'entre eux le font)"
+    "({n} of these do)": "({n} d'entre eux le font)",
+    ", new": ", nouveau",
+    "No {type} notifications": "Aucune notification « {type} »",
+    "Texts": "Textos",
+    "Matches & dates": "Matchs et rendez-vous",
+    "Agents": "Agents",
+    "Keys & account": "Clés et compte"
   }
 };
 

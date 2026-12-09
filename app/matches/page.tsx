@@ -21,7 +21,7 @@ import CastPreview from "@/app/CastPreview";
 import Pager from "@/app/Pager";
 import { pageHref, pageOf, parsePage } from "@/lib/paging";
 import CharacterName from "@/app/CharacterName";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +78,7 @@ const ELSEWHERE_NAMED = 3;
  * header's face (lib/current-character.ts, 2026-11-18), which also says which of the others has news.
  */
 export default async function MatchesPage({ searchParams }: Props) {
-  const t = await getT();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const { character, page, show, all } = await searchParams;
   const db = await getDb();
   const store = await cookies();
@@ -163,7 +163,12 @@ export default async function MatchesPage({ searchParams }: Props) {
             <span className="heading-face">
               <Avatar seed={me.id} name={me.name} hue={me.hue} portraitSrc={me.portrait} size={32} decorative round />
               <span>
-                {fillNodes(t("{switchCharacter} matches"), { switchCharacter: <SwitchCharacter name={first} suffix="'s" /> })}
+                {locale === "en" ? (
+                  // English keeps the name and its 's on one line (the switcher's suffix); other languages word the possessive their own way.
+                  <><SwitchCharacter name={first} suffix="'s" /> matches</> // i18n-ok: the English form of the line below
+                ) : (
+                  fillNodes(t("{switchCharacter} matches"), { switchCharacter: <SwitchCharacter name={first} /> })
+                )}
               </span>
             </span>
           ) : (
