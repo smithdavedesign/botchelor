@@ -416,6 +416,8 @@ export type CompanionCharacterRef = {
   yours: boolean;
   /** For a voice that fits when their lines are read aloud (app/theater/useSpeech.ts). */
   pronouns?: "she/her" | "he/him" | "they/them" | null;
+  /** The kind of voice they're read aloud in when their pronouns don't say it (lib/voice-side.ts: their looks). */
+  sounds?: "she" | "he";
 };
 
 export type CompanionThreadView = {

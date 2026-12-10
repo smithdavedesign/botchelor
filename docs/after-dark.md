@@ -1850,8 +1850,9 @@ reads the rest, audiobook style (`lib/narrator.ts`; every surface splits a line 
   style, a line's actions, briefly ("Juniper pours two cups."), where they were silent. With the narrator off, Listen is
   what it always was, the same kept audio.
 - **📖 Narrator**, beside 🔈 Listen (the theater's player, Step in's ⋯ menu beside Read aloud, the companion's Voice
-  button, the show theater's transport): on by default whenever the scene has narration, then remembered per side in the
-  browser. The theater holds the next line until the narrator's passage and the line have both played.
+  button, the show theater's transport): on by default everywhere since 2026-12-10 (David: "the sub text isn't read out
+  loud like it should be"; it used to start on only when the scene had prose, so a script date's actions were silent),
+  then remembered per side in the browser (`bz_narrator_v2`, `bz_ad_narrator_v2`). The theater holds the next line until the narrator's passage and the line have both played.
 - **The rules are the lines' own:** the voice route gets `narrator: true` and answers each line as its `parts` in order
   (Step in: piece n of `readPieces`); the server splits the stored line, never words a browser sends. Each part passes
   `checkAdultText` before TTS (a part that doesn't is left silent, the rest plays), is made once and kept in
@@ -1859,6 +1860,18 @@ reads the rest, audiobook style (`lib/narrator.ts`; every surface splits a line 
 - **The cap:** a narrator passage counts half a voiced line (`NARRATOR_WEIGHT`; `adult_usage.voice_narration`, and every
   second one adds one to `voice_lines`). Admins aren't capped. At Kokoro's $3.50 per million characters a narrated night
   of about 40 lines (some 12,000 characters of prose) adds about 4 cents; a script night's actions under half a cent.
+
+### One rule for whose voice (2026-12-10)
+
+David: "sometimes you get a man's voice for a women ... make sure we follow the same rules across sfw, step in, and
+companions". A character with no pronouns (or they/them) used to get either kind of voice by a hash of their id: Kokoro's
+"they" list is half men's, Aura flipped a coin, and the browser picked from every device voice. Now every picker asks
+`lib/voice-side.ts` `voiceSide`: pronouns first, then the looks builder's gender, then the words of their appearance;
+only when none says is it either kind. Kokoro and the Venice models (`lib/voice.ts`), Aura (`auraVoiceFor`), the daily
+clip (`scripts/clips/voice.mjs`, from the episode's `sounds`) and the device's voices (`app/stage/useSpeech.ts`) all use
+it. On the device, a voice's kind is read from its name (Apple's, Edge's incl. "AvaMultilingual", Google's, Android's
+codes); with no voice of the right kind, one whose name says nothing, never the other kind; fun and child voices (Zarvox,
+Junior, Edge's Ana) never. A character with pronouns keeps the voice they had, so kept audio stays theirs.
 
 ## The media UI: clips, pictures and Listen on the page and in the theater (2026-10-22)
 

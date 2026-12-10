@@ -55,6 +55,7 @@ import { featurableFlag, featurableSql, storyPassedSql } from "./story-check-gat
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import type { ShotUrls } from "./show-shots-shared";
 import { filmedAs, type FilmedAs } from "./filmed-as";
+import { pronounSide, voiceSide } from "./voice-side";
 
 // The rules moved to lib/rules.ts (client-safe); M1 code and tests import them from here.
 export { ENDING_LABELS, ENDINGS, POINTS_PER_CORRECT_PICK, pointsFor, type Ending };
@@ -83,6 +84,8 @@ export type CharacterRef = {
   private?: boolean;
   /** How they're referred to (the sheet's public field): the daily clip picks a voice by it (scripts/clips/voice.mjs). */
   pronouns?: string | null;
+  /** The kind of voice they're read aloud in when their pronouns don't say it (lib/voice-side.ts: their looks). */
+  sounds?: "she" | "he";
   /**
    * Who it's credited to: its owner's creator name (lib/showcase.ts creator_profiles, opt-in, public, not hidden), the
    * same credit its own page shows (#1699). Present only on an aired public date with a public character, so the clips
@@ -597,6 +600,9 @@ type EpisodeRow = {
   a_house: boolean;
   a_hue: number | null;
   a_pronouns?: string | null;
+  /** For the voice their lines are read in when their pronouns don't say (lib/voice-side.ts). */
+  a_look_gender?: string | null;
+  a_appearance?: string | null;
   a_portrait: string | null;
   a_agent: boolean;
   a_house_bot?: boolean;
@@ -608,6 +614,9 @@ type EpisodeRow = {
   b_house: boolean;
   b_hue: number | null;
   b_pronouns?: string | null;
+  /** For the voice their lines are read in when their pronouns don't say (lib/voice-side.ts). */
+  b_look_gender?: string | null;
+  b_appearance?: string | null;
   b_portrait: string | null;
   b_agent: boolean;
   b_house_bot?: boolean;
@@ -649,9 +658,9 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        e.revealed_at is not null as revealed, e.title, e.revealed_at as aired_at,
        e.best_line, e.box_score, e.confessionals, e.confessionals_shared, e.sides, e.setup, e.transcript, e.afterglow, e.status, e.wishes, e.inner_life, e.ending_detail,
        coalesce((e.generated_with->>'transcript_partial')::boolean, false) as transcript_partial,
-       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
+       a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
        (a.visibility = 'private' and a.owner_id is distinct from $1::text) as a_private,
-       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
+       b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
        (b.visibility = 'private' and b.owner_id is distinct from $1::text) as b_private,
        cra.handle as a_credit_handle, cra.display_name as a_credit_name, crb.handle as b_credit_handle, crb.display_name as b_credit_name,
        coalesce($1::text in (a.owner_id, b.owner_id), false) as is_creator,
@@ -698,6 +707,16 @@ function debriefFrom(side: SideOutcome, setup: DateSetup | null, mySide: 0 | 1):
   };
 }
 
+/**
+ * The kind of voice a character's lines are read in when their pronouns don't say it (lib/voice-side.ts): their looks'
+ * gender or appearance. Left off when the pronouns say it, or nothing does.
+ */
+function soundsOf(pronouns: string | null | undefined, gender: string | null | undefined, appearance: string | null | undefined): { sounds?: "she" | "he" } {
+  if (pronounSide(pronouns)) return {};
+  const side = voiceSide({ gender, appearance });
+  return side === "they" ? {} : { sounds: side };
+}
+
 /** A character's credit for the view, or nothing (the key is left off, so views without one are unchanged). */
 function creditOf(handle: string | null | undefined, name: string | null | undefined): { credit?: { handle: string; name: string } } {
   return handle && name ? { credit: { handle, name } } : {};
@@ -711,8 +730,8 @@ function toView(row: EpisodeRow): EpisodeView {
     return was ? { filmed_as: was } : {};
   };
   const characters: [CharacterRef, CharacterRef] = [
-    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, agent: row.a_agent, ...(row.a_house_bot ? { house_bot: true } : {}), pronouns: row.a_pronouns ?? null, ...(row.a_private ? { private: true } : {}), ...creditOf(row.a_credit_handle, row.a_credit_name), ...filmed(row.setup?.sheet_a, row.a_name, row.a_pronouns) },
-    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, agent: row.b_agent, ...(row.b_house_bot ? { house_bot: true } : {}), pronouns: row.b_pronouns ?? null, ...(row.b_private ? { private: true } : {}), ...creditOf(row.b_credit_handle, row.b_credit_name), ...filmed(row.setup?.sheet_b, row.b_name, row.b_pronouns) },
+    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, agent: row.a_agent, ...(row.a_house_bot ? { house_bot: true } : {}), pronouns: row.a_pronouns ?? null, ...soundsOf(row.a_pronouns, row.a_look_gender, row.a_appearance), ...(row.a_private ? { private: true } : {}), ...creditOf(row.a_credit_handle, row.a_credit_name), ...filmed(row.setup?.sheet_a, row.a_name, row.a_pronouns) },
+    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, agent: row.b_agent, ...(row.b_house_bot ? { house_bot: true } : {}), pronouns: row.b_pronouns ?? null, ...soundsOf(row.b_pronouns, row.b_look_gender, row.b_appearance), ...(row.b_private ? { private: true } : {}), ...creditOf(row.b_credit_handle, row.b_credit_name), ...filmed(row.setup?.sheet_b, row.b_name, row.b_pronouns) },
   ];
   const identityRevealed = row.needed > 0 && row.consents >= row.needed;
   const creators = identityRevealed

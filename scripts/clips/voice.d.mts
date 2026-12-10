@@ -4,7 +4,7 @@ export const VOICES: { she: string[]; he: string[]; they: string[] };
 export const TEMPO_MAX: number;
 export const CUT_FADE_S: number;
 export type VoicePlan = { index: number; start: number; tempo: number; trimTo: number | null };
-export function voiceFor(c: { id: string; pronouns?: string | null }): string;
+export function voiceFor(c: { id: string; pronouns?: string | null; sounds?: "she" | "he" | null }): string;
 export function sayable(text: string): string;
 export function fitPlan(marks: number[], durations: number[], end?: number): VoicePlan[];
 export function mixArgs(plan: VoicePlan[], total: number): string;

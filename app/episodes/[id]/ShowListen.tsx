@@ -7,13 +7,13 @@ import { useSpeech, type Speaker, type SpeechPart } from "@/app/stage/useSpeech"
 import type { Turn } from "@/lib/conversation";
 import type { CharacterRef } from "@/lib/game";
 import { shortName } from "@/lib/names";
-import { hasNarration, turnParts } from "@/lib/narrator";
+import { turnParts } from "@/lib/narrator";
 
-/** A character as the device's voices know them: their id, and their pronouns when they're one of the three. */
-function speakerOf(c: Pick<CharacterRef, "id" | "pronouns">): Speaker {
-  const p = (c.pronouns ?? "").toLowerCase();
-  return { id: c.id, pronouns: p.startsWith("she") ? "she/her" : p.startsWith("he") ? "he/him" : p.startsWith("they") ? "they/them" : null };
-}
+/** A character as the device's voices know them: their id, pronouns, and the kind of voice their looks say (lib/voice-side.ts). */
+const speakerOf = (c: Pick<CharacterRef, "id" | "pronouns" | "sounds">): Speaker => ({ id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null });
+
+/** Lines that come on together and are all read (more is a jump, not read). */
+const QUEUE_MAX = 3;
 
 /**
  * 🔈 Listen in a show date's theater (2026-12-01, with the narrator: lib/narrator.ts): each line, as it comes on stage,
@@ -40,7 +40,7 @@ export default function ShowListen({
   const t = useT();
   // Its callbacks are stable from render to render; the object around them isn't.
   const { supported, speakParts, stop, unlock } = useSpeech();
-  const narrator = useNarrator("show", hasNarration(transcript));
+  const narrator = useNarrator("show");
   const [on, setOn] = useState(false);
   const onRef = useRef(on);
   onRef.current = on;
@@ -55,11 +55,12 @@ export default function ShowListen({
     onHold(false);
   }, [stop, onHold]);
 
+  /** Reads lines from..i (usually one; two or three that came on together are read in turn), holding the theater. */
   const say = useCallback(
-    async (i: number) => {
-      const turn = transcript[i];
-      if (!turn) return;
-      const parts: SpeechPart[] = turnParts(turn, names[turn.side], narrator.on).map((p) => ({ text: p.text, who: p.who === "narrator" ? null : cast[p.who === "a" ? 0 : 1] }));
+    async (i: number, from = i) => {
+      const parts: SpeechPart[] = transcript
+        .slice(Math.max(0, from), i + 1)
+        .flatMap((turn) => turnParts(turn, names[turn.side], narrator.on).map((p) => ({ text: p.text, who: p.who === "narrator" ? null : cast[p.who === "a" ? 0 : 1] })));
       if (!parts.length) return;
       saying.current = i;
       onHold(true);
@@ -71,13 +72,14 @@ export default function ShowListen({
     [transcript, names, narrator.on, cast, speakParts, onHold],
   );
 
-  // Each new line on stage, read as it comes; back to the top, or a jump of more than a line, quiet.
+  // Each new line on stage, read as it comes (a few that came on together, all of them, in turn); back to the top, or a
+  // jump (⏭), quiet.
   const before = useRef(shown);
   useEffect(() => {
     const was = before.current;
     before.current = shown;
     if (!on) return;
-    if (shown === was + 1 && shown > 0) void say(shown - 1);
+    if (shown > was && shown - was <= QUEUE_MAX) void say(shown - 1, was);
     else if (shown !== was) quiet();
   }, [shown, on, say, quiet]);
 

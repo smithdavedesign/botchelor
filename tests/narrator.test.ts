@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { narratorVoice, voiceFor } from "@/app/stage/useSpeech";
 import { readPieces, READ_PIECES_MAX, spokenPieces } from "@/lib/adult/step-in-shared";
-import { actionSentence, hasNarration, proseParts, replyParts, sceneLineParts, turnParts } from "@/lib/narrator";
+import { actionSentence, proseParts, replyParts, sceneLineParts, turnParts } from "@/lib/narrator";
 import { sayable } from "@/lib/voice";
 
 // The narrator (lib/narrator.ts; David, 2026-12-01): what's read aloud of a line, by whom, in order.
@@ -62,8 +62,6 @@ describe("an After Dark line", () => {
     ]);
     // The words are the same as with the narrator off: one kept audio for both.
     expect(parts[1].text).toBe(sceneLineParts(narrated, "Rafe", false)[0].text);
-    expect(hasNarration([script])).toBe(false);
-    expect(hasNarration([script, narrated])).toBe(true);
   });
 });
 
@@ -93,7 +91,6 @@ describe("a show date's line and a companion's reply", () => {
       { who: "narrator", text: "Bo leans back." },
       { who: "a", text: "Fine, one slice." },
     ]);
-    expect(hasNarration([{ form: "story" }])).toBe(true);
   });
 });
 

@@ -83,6 +83,7 @@ import { escapeRegExp } from "../text";
 import { GENERATE_TIMEOUT_MS, readCapped, timeoutSignal, TooLargeError } from "../fetch-limits";
 import { cleanProblems, fixLead, fixNegative, type VideoProblem } from "./video-fix-shared";
 import { assertGenerating } from "../compute";
+import { voiceSide, type VoiceSide } from "../voice-side";
 
 // A character's stock voice lives in the shared voice kit (lib/voice.ts) now; reels and their callers still import it from here.
 export { replicateVoice, voiceFor };
@@ -365,6 +366,8 @@ export function spoken(text: string): { speech: string; action: string } {
 export type ReelPerson = {
   id: string;
   pronouns: string | null;
+  /** The kind of voice they speak in (lib/voice-side.ts: pronouns, else their looks), as every voice of theirs is. */
+  sounds?: VoiceSide;
   noun: "woman" | "man" | "person";
   /** "the woman"; or, when both are women (or both men), by their hair: "the woman with wild curly copper hair". */
   tag: string;
@@ -473,6 +476,7 @@ export function reelPerson(c: Character, viewer?: string | null, tag: string | n
   return {
     id: c.id,
     pronouns: c.pronouns,
+    sounds: voiceSide(c),
     noun,
     tag: tag ?? `the ${noun}`,
     look: lookWords(c, false, viewer),

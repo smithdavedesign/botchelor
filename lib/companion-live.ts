@@ -13,11 +13,11 @@
  *    plan's included ones, then credits, then (only when the price was shown: `buy`) a token for a bundle. Admins free.
  */
 import { randomUUID } from "node:crypto";
-import type { Character } from "./character";
 import { LIVE_CONNECT_MS, minutesDue } from "./companion-live-shared";
 import { extraState, giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import type { Db } from "./db";
 import { LIVE_AUDIO_RATE } from "./companion-live-shared";
+import { voiceHash, voiceSide, type VoiceSideOf } from "./voice-side";
 
 type Env = Record<string, string | undefined>;
 type Fetch = typeof fetch;
@@ -123,12 +123,14 @@ const AURA_VOICES = {
   he: ["aura-2-apollo-en", "aura-2-arcas-en", "aura-2-orion-en", "aura-2-zeus-en", "aura-2-hermes-en", "aura-2-atlas-en", "aura-2-orpheus-en", "aura-2-jupiter-en"],
 } as const;
 
-/** A character's live voice: one Aura voice, picked once from their pronouns and id, the same every call. */
-export function auraVoiceFor(c: Pick<Character, "id" | "pronouns">): string {
-  const p = c.pronouns?.toLowerCase() ?? "";
-  let h = 0;
-  for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const list = p.startsWith("she") ? AURA_VOICES.she : p.startsWith("he") ? AURA_VOICES.he : h % 2 ? AURA_VOICES.she : AURA_VOICES.he;
+/**
+ * A character's live voice: one Aura voice, picked once from their side (lib/voice-side.ts: pronouns, else their looks)
+ * and id, the same every call. Only a character neither says anything of gets either kind, by their id.
+ */
+export function auraVoiceFor(c: { id: string } & VoiceSideOf): string {
+  const h = voiceHash(c.id);
+  const side = voiceSide(c);
+  const list = side === "she" ? AURA_VOICES.she : side === "he" ? AURA_VOICES.he : h % 2 ? AURA_VOICES.she : AURA_VOICES.he;
   return list[(h >>> 1) % list.length];
 }
 

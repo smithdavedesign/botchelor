@@ -186,7 +186,7 @@ export default function CompanionCall({
 }) {
   const t = useT();
   const first = character.name.split(/\s+/)[0] || character.name;
-  const who = { id: character.id, pronouns: character.pronouns ?? null };
+  const who = { id: character.id, pronouns: character.pronouns ?? null, sounds: character.sounds ?? null };
   const speech = useSpeech();
   const [phase, setPhase] = useState<Phase>("ready");
   const [voice, setVoice] = useState<CallVoice>("device");
