@@ -30,6 +30,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { auditPage } from "./layout-audit.mjs";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-after-dark-theater");
 const DB_DIR = join(DATA_DIR, "pglite");
@@ -139,6 +140,7 @@ function startProviderStub(media, seen) {
         }
       })();
       seen.calls.push(`${host}${path}`);
+      if (path.endsWith("/audio/speech")) seen.speech.push({ input: String(body.input ?? ""), voice: String(body.voice ?? "") });
       const json = (o, status = 200) => {
         res.writeHead(status, { "content-type": "application/json" });
         res.end(JSON.stringify(o));
@@ -208,6 +210,17 @@ function placeCookie(secret) {
   return `place.v1.${payload}.${createHmac("sha256", secret).update(`place:${payload}:`).digest("base64url")}`;
 }
 
+/**
+ * The layout rules (scripts/layout-audit.mjs) on the theater, at a phone's width: its findings, tagged with `state`, go
+ * into `into`. The page itself sideways too (h-overflow), not only the theater.
+ */
+async function phoneAudit(page, state, into, root = ".theater-after-dark") {
+  const found = await page.evaluate(auditPage, { phone: true, dark: true, width: 390, root });
+  const mine = found.filter((f) => ["clipped-control", "overlap", "ellipsis-cut", "offscreen", "h-overflow", "icon-only", "tap-target"].includes(f.rule));
+  for (const f of mine) into.push({ state, ...f });
+  for (const f of mine.filter((x) => x.level !== "error")) console.log(`      (${state}) ${f.rule}: ${f.el} ${f.detail}`);
+}
+
 async function main() {
   if (!process.env.CHROMIUM_PATH) throw new Error("Set CHROMIUM_PATH to a local Chromium; this script never downloads one.");
   rmSync(DATA_DIR, { recursive: true, force: true });
@@ -215,7 +228,7 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   if (!process.env.SKIP_BUILD) build();
   const media = placeholders();
-  const seen = { calls: [], briefs: [] };
+  const seen = { calls: [], briefs: [], speech: [] };
   const showrunner = await startShowrunner();
   const providers = await startProviderStub(media, seen);
   const env = appEnv(showrunner.address().port, DB_DIR);
@@ -405,20 +418,79 @@ async function main() {
       await page.click(".ad-talk-close");
     });
 
-    await step("🔈 Listen: each line in their own voice, and the place's own sound under them", async () => {
-      const speeches = seen.calls.filter((c) => c.endsWith("/audio/speech")).length;
-      await page.click('button[aria-label="Listen: each line in their own voice"]');
-      // The night opens at its newest line (#1214), which 🗣 Hear it has voiced already: ⏮ plays it again from the top, and
-      // each line is asked for in its voice as it comes on stage.
-      await page.click('button[aria-label="From the top"]');
-      await until("voices asked for", async () => seen.calls.filter((c) => c.endsWith("/audio/speech")).length > speeches, 30_000);
+    // Dave, 2026-12-10, on his phone: a woman read in a man's voice, the narration not read, lines skipped with Autoplay
+    // on. The page's audio is faked (scripts/fake-audio.mjs) so the test knows every part that played, and the provider
+    // stub keeps every voice asked for (its words and voice), so the test hears what was said, by whom, and what was left.
+    await step("🔈 Listen from the top: every line and its narration is played in turn, none skipped, each in a voice of the speaker's kind, and the place's sound under them", async () => {
+      const lp = await owner.newPage();
+      await lp.setViewportSize({ width: 1280, height: 860 });
+      watch(lp);
+      await lp.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      const given = [];
+      lp.on("response", async (r) => {
+        if (!r.url().endsWith("/api/admin/after-dark/voice") || r.request().method() !== "POST") return;
+        const v = await r.json().catch(() => null);
+        for (const one of v?.voices ?? []) given.push(one);
+      });
+      await lp.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
+      await lp.waitForSelector(".theater-after-dark", { timeout: 30_000 });
+      const speechFrom = seen.speech.length;
+      await lp.click('button[aria-label="Listen: each line in their own voice"]');
+      await lp.click('button[aria-label="From the top"]');
+      // Played to the end: nothing new for a few seconds after the last line came on.
+      let last = -1;
+      let still = 0;
+      await until("the night played through", async () => {
+        const n = await lp.evaluate(() => window.__audio.played.filter((s) => s.includes("/media/")).length);
+        still = n === last ? still + 1 : 0;
+        last = n;
+        return n > 0 && still >= 6 && (await lp.locator(".theater-after-dark").innerText()).includes("Prove it.");
+      }, 150_000, 1000);
+      const played = (await lp.evaluate(() => window.__audio.played)).filter((s) => s.includes("/media/")).map((s) => s.split("/media/")[1]);
+      // Every part the server gave, line by line, played, and in that order.
+      const byLine = new Map();
+      for (const v of given) byLine.set(v.i, v);
+      const want = [...byLine.keys()].sort((x, y) => x - y).flatMap((i) => {
+        const v = byLine.get(i);
+        return v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : [];
+      });
+      assert(byLine.size === NIGHT.length, `a voice asked for every line (${byLine.size} of ${NIGHT.length})`);
+      let at = 0;
+      const skipped = want.filter((id) => {
+        const j = played.indexOf(id, at);
+        if (j < 0) return true;
+        at = j + 1;
+        return false;
+      });
+      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn`);
+      // Who said it: Dex (he) in a man's voice, Juniper (she) in a woman's; the narrator read every *action*.
+      const made = seen.speech.slice(speechFrom);
+      const kind = (voice) => (/^(?:a|b)f_|^(?:orpheus:)?(?:tara|leah|jess|mia|zoe)$/.test(voice) ? "she" : /^(?:a|b)m_|^(?:orpheus:)?(?:leo|dan|zac)$/.test(voice) ? "he" : null);
+      const words = (t) => t.replace(/\*[^*]*\*/g, " ").replace(/\s+/g, " ").trim();
+      const norm = (t) => t.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
+      const wrong = [];
+      const unsaid = [];
+      const unnarrated = [];
+      NIGHT.forEach((l, i) => {
+        const said = norm(words(l.text));
+        const heard = made.filter((m) => norm(m.input).includes(said));
+        if (!heard.length) unsaid.push(`#${i + 1}`);
+        const want = l.who === "a" ? "he" : "she";
+        for (const m of heard) if (m.voice !== "bm_george" && kind(m.voice) && kind(m.voice) !== want) wrong.push(`#${i + 1} in ${m.voice}`);
+        const action = norm(l.text.match(/\*([^*]*)\*/)?.[1] ?? "").split(" ").slice(0, 2).join(" ");
+        if (action && !made.some((m) => m.voice === "bm_george" && norm(m.input).includes(action))) unnarrated.push(`#${i + 1} ${action}`);
+      });
+      // Voices made earlier (🗣 Hear it, or kept from before) aren't asked for again: only what was asked for now is checked.
+      assert(unsaid.length <= 1, `lines whose words were never voiced: ${unsaid.join(", ")}`);
+      assert(wrong.length === 0, `read in the other kind of voice: ${wrong.join(", ")}`);
+      assert(unnarrated.length <= 1, `actions the narrator never read: ${unnarrated.join(", ")}`);
       const sound = await until("the place's sound", async () => {
         const r = await (await api(owner, `/api/admin/after-dark/place-sound?venue=${encodeURIComponent("elsewhere@her living room")}`)).json();
         return r.status === "ready" ? r : null;
       }, 60_000, 2000);
       const file = await api(owner, `/api/admin/after-dark/place-sound/${sound.id}`);
       assert(file.ok() && (file.headers()["content-type"] ?? "").startsWith("audio/"), "it plays as audio");
-      await page.click('button[aria-label="Stop listening"]');
+      await lp.close();
     });
 
     await step("↻ Redraw from the gallery: the picture's context, then a new one of the same moment", async () => {
@@ -554,6 +626,84 @@ async function main() {
       assert(off.length === 0, `⋯ runs off the screen: ${off.join(", ")}`);
       await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone.png") });
       await phone.close();
+    });
+
+    // Dave, 2026-12-10, on his phone: the theater too crowded, controls spilling out of their row, the title and the
+    // roleplay cut with "…". The layout rules (scripts/layout-audit.mjs) at 390px, in the states he saw it in: at rest,
+    // listening (📖 beside 🔈), and while the next lines are still being written (Writing…).
+    const phoneFindings = [];
+    await step("the phone: the theater at rest, listening and writing has no control cut off or covered, and no title cut with …", async () => {
+      const phone = await owner.newPage();
+      await phone.setViewportSize({ width: 390, height: 844 });
+      watch(phone);
+      await phone.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      await phone.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
+      await phone.waitForSelector(".theater-after-dark", { timeout: 30_000 });
+      await phone.waitForTimeout(1500);
+      await phoneAudit(phone, "at rest", phoneFindings);
+      await phone.click('button[aria-label="Listen: each line in their own voice"]');
+      await phone.waitForTimeout(500);
+      await phoneAudit(phone, "listening", phoneFindings);
+      await phone.click('button[aria-label="Stop listening"]').catch(() => {});
+      // The next lines held back 8 s, so the page is caught while they're written.
+      await phone.route("**/api/admin/after-dark", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await new Promise((r) => setTimeout(r, 8000));
+        await route.continue().catch(() => {});
+      });
+      const nextButton = phone.locator(".ad-theater-bar button[type=submit]");
+      if (await nextButton.count()) {
+        await phone.locator(".theater .ad-player").getByRole("button", { name: "Catch up" }).click().catch(() => {});
+        await nextButton.click();
+        await phone.waitForTimeout(1200);
+        await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone-writing.png") });
+        await phoneAudit(phone, "writing", phoneFindings);
+      }
+      await phone.close();
+      const errs = phoneFindings.filter((f) => f.level === "error");
+      assert(errs.length === 0, errs.slice(0, 4).map((f) => `${f.state}: ${f.rule} ${f.el} ${f.detail}`).join(" | "));
+    });
+
+    // Step in on a phone (no browser test opened it before 2026-12-10): a scene with a line and a reply, at rest, reading
+    // aloud, and while the reply is written (Sending…).
+    await step("the phone: Step in at rest, reading aloud and sending has no control cut off or covered, and no title cut with …", async () => {
+      const call = async (path, data) => {
+        const res = data === undefined ? await owner.request.get(`${app.base}${path}`) : await owner.request.post(`${app.base}${path}`, { headers: { origin: app.base }, data });
+        assert(res.ok(), `${path}: HTTP ${res.status()}`);
+        return res.json();
+      };
+      const who = (await call("/api/admin/after-dark/step-in")).cast?.find((c) => c.id === HER)?.id ?? (await call("/api/admin/after-dark/step-in")).cast?.[0]?.id;
+      assert(who, "someone to step in with");
+      const made = await call("/api/admin/after-dark/step-in", { character_id: who, place: "venue:corner_cafe", roleplay: { id: "neighbours", you: 1 }, opening: 0 });
+      await call(`/api/admin/after-dark/step-in/${made.id}`, { action: "send", text: "I lean on the door frame and hold out the parcel." });
+      const phone = await owner.newPage();
+      await phone.setViewportSize({ width: 390, height: 844 });
+      watch(phone);
+      await phone.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      await phone.goto(`${app.base}/after-dark/step-in/${made.id}`, { waitUntil: "domcontentloaded" });
+      await phone.waitForSelector(".ad-si-scene", { timeout: 30_000 });
+      await phone.waitForTimeout(1500);
+      await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-step-in-phone.png") });
+      await phoneAudit(phone, "Step in", phoneFindings, ".ad-si-scene");
+      const aloud = phone.locator(".ad-si-scene button", { hasText: "Aloud" });
+      if (await aloud.count()) {
+        await aloud.first().click();
+        await phone.waitForTimeout(500);
+        await phoneAudit(phone, "Step in aloud", phoneFindings, ".ad-si-scene");
+      }
+      await phone.route(`**/api/admin/after-dark/step-in/${made.id}`, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await new Promise((r) => setTimeout(r, 8000));
+        await route.continue().catch(() => {});
+      });
+      await phone.locator("#ad-si-line").fill("I set the parcel down and ask what's in it.");
+      await phone.locator(".ad-si-scene button[type=submit]").click();
+      await phone.waitForTimeout(1200);
+      await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-step-in-phone-sending.png") });
+      await phoneAudit(phone, "Step in sending", phoneFindings, ".ad-si-scene");
+      await phone.close();
+      const errs = phoneFindings.filter((f) => f.level === "error" && f.state.startsWith("Step in"));
+      assert(errs.length === 0, errs.slice(0, 4).map((f) => `${f.state}: ${f.rule} ${f.el} ${f.detail}`).join(" | "));
     });
 
     await step("no page errors along the way", async () => {

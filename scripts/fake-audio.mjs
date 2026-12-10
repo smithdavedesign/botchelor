@@ -1,0 +1,44 @@
+/*
+ * A stand-in for the page's audio playback, loaded before it runs (Playwright's addInitScript) by the browser tests that
+ * check read-aloud with server voices: scripts/e2e-after-dark-theater.mjs's 🔈 Listen step. Headless Chromium on a CI
+ * runner has no sound card, and a real play() waits on the media's length, so a test couldn't tell a line that was played
+ * from one that was skipped.
+ *
+ * Every <audio> or new Audio() "plays" in 30 ms: play() resolves, then loadedmetadata and ended fire. window.__audio.played
+ * keeps each source in the order it played to its end (a pause() or a new src before then cuts it, and it isn't kept).
+ *
+ * Plain script, no imports: it runs as the page's first script.
+ */
+(() => {
+  const played = [];
+  window.__audio = { played };
+  const proto = HTMLMediaElement.prototype;
+  const timers = new WeakMap();
+  const fire = (el, type) => {
+    const ev = new Event(type);
+    el[`on${type}`]?.call(el, ev);
+    el.dispatchEvent(ev);
+  };
+  proto.play = function play() {
+    clearTimeout(timers.get(this));
+    const src = this.currentSrc || this.src || this.getAttribute("src") || "";
+    timers.set(
+      this,
+      setTimeout(() => {
+        fire(this, "loadedmetadata");
+        timers.set(
+          this,
+          setTimeout(() => {
+            played.push(src);
+            fire(this, "ended");
+          }, 30),
+        );
+      }, 0),
+    );
+    return Promise.resolve();
+  };
+  proto.pause = function pause() {
+    clearTimeout(timers.get(this));
+  };
+  proto.load = function load() {};
+})();

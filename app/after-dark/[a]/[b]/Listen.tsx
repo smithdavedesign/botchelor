@@ -241,11 +241,15 @@ export function TheaterListen({
     else for (let i = was; i < shown; i++) say(i);
   }, [shown, on, say, quiet]);
 
-  // Paused with the theater, and on again with it.
+  const atEnd = useRef(false);
+  atEnd.current = shown >= lines.length;
+  // Paused with the theater, and on again with it. Not when the night has played to its end: the theater stops by itself
+  // as its last line comes on, before that line is heard, and pausing then cut the last line off (2026-12-10, found by the
+  // read-aloud browser test).
   useEffect(() => {
     const el = audio.current;
     if (!el || !on) return;
-    if (!playing && !el.paused) el.pause();
+    if (!playing && !el.paused && !atEnd.current) el.pause();
     else if (playing && el.paused && !el.ended && el.currentTime > 0) void el.play().catch(() => {});
   }, [playing, on]);
 

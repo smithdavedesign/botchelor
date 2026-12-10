@@ -17,6 +17,7 @@
  *   h-overflow           the page scrolls sideways
  *   offscreen            a control hanging past the edge of the viewport
  *   clipped-text         text cut off by its box with no ellipsis
+ *   (and scripts/layout-audit.mjs's newer rules: clipped-control, overlap, ellipsis-cut, icon-only)
  *   broken-image         an image that failed to load
  *   console-error        a page error or console error
  *
@@ -31,6 +32,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { auditPage } from "./layout-audit.mjs";
 import { appEnv, build, CAST, client, freePort, persona, ROOT, seedDataset, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
 const OUT = join(ROOT, ".data", "visual");
@@ -46,129 +48,6 @@ const DEVICES = {
   phone: { viewport: { width: 390, height: 844 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
 const SCHEMES = ["light", "dark"];
-
-/** Runs inside the page: returns every finding as { rule, level, el, detail }. */
-function auditPage({ phone, dark, width }) {
-  const findings = [];
-  // The device width, not innerWidth: on a phone, content that overflows widens the layout viewport itself.
-  const vw = width;
-  const add = (rule, level, el, detail) => findings.push({ rule, level, el: el ? describe(el) : "", detail });
-  function describe(el) {
-    let s = el.tagName.toLowerCase();
-    if (el.id) s += `#${el.id}`;
-    const cls = [...el.classList].slice(0, 3).join(".");
-    if (cls) s += `.${cls}`;
-    const name = el.getAttribute("name") || el.getAttribute("aria-label") || el.getAttribute("type");
-    if (name) s += `[${name}]`;
-    const text = (el.innerText || el.value || el.placeholder || "").trim().replace(/\s+/g, " ").slice(0, 32);
-    return text ? `${s} "${text}"` : s;
-  }
-  const visible = (el) => {
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) return false;
-    const cs = getComputedStyle(el);
-    // A control that's inert for people isn't one to size or style: aria-hidden, or screen-reader-only (the password
-    // manager's username field in PasswordSettings is a pixel by design, #1436).
-    if (el.getAttribute("aria-hidden") === "true" || el.classList.contains("sr-only")) return false;
-    return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.01;
-  };
-  const px = (v) => parseFloat(v) || 0;
-  const luminance = (rgb) => {
-    const m = rgb.match(/[\d.]+/g);
-    if (!m) return 0;
-    const [r, g, b] = m.slice(0, 3).map((c) => {
-      const v = Number(c) / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-
-  const NON_TEXT = ["checkbox", "radio", "range", "file", "color", "hidden", "submit", "button", "reset", "image"];
-  const textInputs = [...document.querySelectorAll("input")].filter((i) => !NON_TEXT.includes(i.type) && visible(i));
-  const selects = [...document.querySelectorAll("select")].filter(visible);
-  const areas = [...document.querySelectorAll("textarea")].filter(visible);
-  const fields = [...textInputs, ...selects, ...areas];
-
-  const signatures = new Map();
-  for (const el of fields) {
-    const cs = getComputedStyle(el);
-    const r = el.getBoundingClientRect();
-    const isArea = el.tagName === "TEXTAREA";
-    if (["inset", "outset", "groove", "ridge"].includes(cs.borderTopStyle) || px(cs.borderTopLeftRadius) < 4 || px(cs.paddingLeft) < 8) {
-      add("control-unstyled", "error", el, `border ${cs.borderTopStyle} ${cs.borderTopWidth}, radius ${cs.borderTopLeftRadius}, padding-left ${cs.paddingLeft}`);
-    }
-    if (isArea ? r.height < 64 : r.height < 40) add("control-short", "error", el, `${Math.round(r.height)}px tall`);
-    if (dark && luminance(cs.backgroundColor) > 0.6) add("control-light-dark", "error", el, `background ${cs.backgroundColor} on the dark theme`);
-    if (phone && px(cs.fontSize) < 16) add("control-ios-zoom", "error", el, `font-size ${cs.fontSize}`);
-    if (!isArea) {
-      const sig = `${Math.round(r.height / 2) * 2}px tall / radius ${cs.borderTopLeftRadius} / border ${cs.borderTopWidth}`;
-      signatures.set(sig, [...(signatures.get(sig) || []), el]);
-    }
-    // A stacked field (a block label wrapping its control) whose control sits beside the label text.
-    const label = el.closest("label");
-    if (label && !label.classList.contains("check") && getComputedStyle(label).display === "block") {
-      const lr = label.getBoundingClientRect();
-      if (r.left - lr.left > 12 && r.width < lr.width * 0.75) {
-        add("label-inline", el.tagName === "SELECT" ? "warn" : "error", el, `control starts ${Math.round(r.left - lr.left)}px into its label, ${Math.round(r.width)}px of ${Math.round(lr.width)}px wide`);
-      }
-    }
-  }
-  if (signatures.size > 2) {
-    const sizes = [...signatures.entries()].map(([sig, els]) => `${sig} (${els.length}×)`).join("; ");
-    add("control-inconsistent", "warn", null, sizes);
-  }
-
-  for (const el of document.querySelectorAll('button, a.button, [role="button"], input, select, summary, [role="tab"]')) {
-    if (el.type === "hidden" || !visible(el)) continue;
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    if (el.type === "checkbox" || el.type === "radio") {
-      // A visually hidden input inside a styled chip is fine: the chip is the target.
-      if (r.width <= 2 && r.height <= 2) continue;
-      if (r.width < 16 || r.height < 16) add("check-unstyled", "warn", el, `${Math.round(r.width)}×${Math.round(r.height)}px`);
-      else if (cs.accentColor === "auto") add("check-unstyled", "warn", el, "browser-default accent colour");
-      continue;
-    }
-    if (r.width < 24 || r.height < 24) add("tap-target", "error", el, `${Math.round(r.width)}×${Math.round(r.height)}px`);
-    // Hanging past the viewport, unless inside a container that scrolls sideways on purpose.
-    if (r.right > vw + 1 || r.left < -1) {
-      let scroller = false;
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(p).overflowX) && p !== document.body && p !== document.documentElement) {
-          scroller = true;
-          break;
-        }
-      }
-      if (!scroller) add("offscreen", "error", el, `spans ${Math.round(r.left)}–${Math.round(r.right)}px of a ${vw}px viewport`);
-    }
-  }
-
-  const sw = document.documentElement.scrollWidth;
-  if (sw > vw + 1) {
-    const culprits = [...document.body.querySelectorAll("*")]
-      .filter((e) => visible(e) && e.getBoundingClientRect().right > vw + 1)
-      .filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 1))
-      .slice(0, 3)
-      .map(describe);
-    add("h-overflow", "error", null, `page is ${sw}px wide in a ${vw}px viewport; widest: ${culprits.join(", ")}`);
-  }
-
-  for (const el of document.body.querySelectorAll("*")) {
-    if (!visible(el) || el.childElementCount > 2) continue;
-    // Visually hidden text (.sr-only and the like: a 1px box that clips on purpose) is for screen readers, not clipped.
-    if (el.clientWidth <= 1 || el.clientHeight <= 1) continue;
-    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-    if (!ownText) continue;
-    const cs = getComputedStyle(el);
-    if (!["hidden", "clip"].includes(cs.overflowX) || cs.textOverflow === "ellipsis") continue;
-    if (el.scrollWidth > el.clientWidth + 2) add("clipped-text", "warn", el, `${el.scrollWidth}px of text in a ${el.clientWidth}px box`);
-  }
-
-  for (const img of document.images) {
-    if (img.complete && img.naturalWidth === 0 && visible(img)) add("broken-image", "error", img, img.currentSrc || img.src);
-  }
-  return findings;
-}
 
 async function settle(page) {
   await page.waitForLoadState("load");

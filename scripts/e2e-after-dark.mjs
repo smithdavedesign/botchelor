@@ -253,8 +253,9 @@ async function main() {
           } else {
             await picker.getByRole("button", { name: "Close" }).click();
           }
-          // Nudge or Direct is one control beside the steer box (#938: a select, not a row of radios).
-          await bar.getByRole("combobox", { name: "How strongly" }).selectOption("direct");
+          // Nudge or Direct: the "How to steer" menu beside the steer box (2026-12-10 declutter, PR 2869).
+          await bar.locator(".ad-steer-how").click();
+          await bar.getByRole("group", { name: "How strongly" }).getByRole("button", { name: /Direct/ }).click();
           await bar.getByRole("textbox", { name: "Steer it (optional)" }).fill("they kiss in the doorway");
           // Catch up is with the player's controls, bottom right.
           await page.locator(".theater .ad-player").getByRole("button", { name: "Catch up" }).click();
@@ -284,10 +285,10 @@ async function main() {
             if (r.url().endsWith("/api/admin/after-dark") && r.method() === "POST") posts++;
           });
           await page.goto(`${base}${scenePath}`);
-          const bar = ".ad-theater-bar";
           await startNight(page);
-          await page.locator(bar).getByRole("checkbox", { name: "Autoplay" }).check();
-          const box = `${bar} .ad-steer-mode input[type=checkbox]`;
+          // The Autoplay switch is in the player row, beside play and pause (2026-12-10 declutter, PR 2869).
+          const box = ".theater .ad-autoplay input[type=checkbox]";
+          await page.locator(box).check();
           await page.waitForFunction((sel) => document.querySelector(sel) && !document.querySelector(sel).checked, box, { timeout: 30_000 });
           const stopped = posts;
           await page.waitForTimeout(6_000);
@@ -314,8 +315,11 @@ async function main() {
         const page = await ctx.newPage();
         await page.goto(`${base}${scenePath}`);
         await startNight(page);
+        // The ideas are in the "How to steer" menu beside the steer box (2026-12-10 declutter, PR 2869).
+        await page.locator(".ad-theater-bar .ad-steer-how").click();
         await page.locator(".ad-theater-bar .ad-suggestion").first().waitFor({ timeout: 10_000 });
         assert((await page.locator(".ad-theater-bar .ad-suggestion").count()) === 3, "three suggested next moves should show in the theater");
+        await page.locator(".ad-theater-bar .ad-steer-pop").getByRole("button", { name: "Close" }).click();
         // Rewind is in the theater's ⋯.
         await page.locator(".theater").getByRole("button", { name: "More tools" }).click();
         await page.locator(".theater").getByRole("button", { name: "↺ Rewind" }).click();

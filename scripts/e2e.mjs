@@ -14,10 +14,11 @@
  *
  * Exits non-zero if any step fails. No model key, no real payments, no network beyond localhost.
  */
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, devices } from "playwright-core";
 import { randomBytes } from "node:crypto";
+import { speechCoverage } from "./speech-coverage.mjs";
 import {
   appEnv,
   build,
@@ -324,6 +325,45 @@ async function main() {
       assert(all > early, `the replay should reveal lines over time (had ${early}, skip showed ${all})`);
       await page.getByRole("button", { name: "Exit" }).click();
       await page.locator(".theater").waitFor({ state: "detached", timeout: 10_000 });
+    });
+
+    await step("🔈 Listen with the theater playing on its own reads every line and its narration, each in a voice of the speaker's kind", async () => {
+      // Dave, 2026-12-10, on his phone: a woman read in a man's voice, the narration not read, lines skipped with Autoplay
+      // on. The device's voices are faked (scripts/fake-speech.mjs) so the test hears exactly what was said, by whom.
+      const listen = settled(await page.context().newPage());
+      await listen.addInitScript({ path: join(ROOT, "scripts", "fake-speech.mjs") });
+      await listen.goto(episodeUrl, { waitUntil: "domcontentloaded" });
+      const id = new URL(episodeUrl).pathname.split("/").pop();
+      const view = await (await listen.request.get(`${base}/api/episodes/${id}`)).json();
+      const turns = view.transcript ?? [];
+      assert(turns.length >= 4, `the date has lines to read (${turns.length})`);
+      await listen.getByRole("button", { name: "Watch in theater" }).scrollIntoViewIfNeeded();
+      await listen.getByRole("button", { name: "Watch in theater" }).click();
+      await listen.locator(".theater .cold-open").getByRole("button", { name: /Start the date/ }).click();
+      await listen.locator(".theater").getByRole("button", { name: "Listen", exact: true }).click();
+      // It plays on by itself; a confessional cutaway between acts is tapped through, as a viewer would.
+      const end = Date.now() + 150_000;
+      let quietFor = 0;
+      let last = -1;
+      while (Date.now() < end) {
+        const cut = listen.locator(".theater-cutaway");
+        if (await cut.count()) await cut.first().click().catch(() => {});
+        const n = await listen.evaluate(() => window.__speech.said.length);
+        quietFor = n === last ? quietFor + 1 : 0;
+        last = n;
+        // Done: the last line is on stage and nothing more has been said for a while (a cutaway holds about 5 s).
+        if (n > 0 && quietFor >= 10 && (await listen.locator(".theater").innerText()).includes(turns.at(-1).dialogue.slice(0, 20))) break;
+        await listen.waitForTimeout(1000);
+      }
+      const { said, kinds } = await listen.evaluate(() => ({ said: window.__speech.said, kinds: window.__speech.kinds }));
+      const check = speechCoverage(turns, view.characters, said, kinds);
+      // What was heard, beside the lines, for a failure to be read (.data/e2e-listen.json).
+      writeFileSync(join(ROOT, ".data", "e2e-listen.json"), JSON.stringify({ check, turns: turns.map((t) => ({ side: t.side, dialogue: t.dialogue, action: t.action, beat: t.beat })), characters: view.characters.map((c) => ({ name: c.name, pronouns: c.pronouns, sounds: c.sounds })), said }, null, 2));
+      assert(check.missing.length === 0, `lines never read aloud: ${check.missing.slice(0, 3).join(" | ")}`);
+      assert(check.wrongVoice.length === 0, `read in the other kind of voice: ${check.wrongVoice.slice(0, 3).join(" | ")}`);
+      assert(check.noNarration.length === 0, `actions the narrator never read: ${check.noNarration.slice(0, 3).join(" | ")}`);
+      assert(check.outOfOrder === 0, `${check.outOfOrder} lines read out of order`);
+      await listen.close();
     });
 
     await step("Sliding Doors replays the date with one thing changed", async () => {

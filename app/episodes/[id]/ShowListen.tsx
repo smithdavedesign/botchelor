@@ -89,9 +89,12 @@ export default function ShowListen({
     const was = wasPlaying.current;
     wasPlaying.current = playing;
     if (!onRef.current || was === playing) return;
+    // The theater stops by itself as its last line comes on, before that line is read: that's no pause, and quieting
+    // then cut the last line off every time (2026-12-10, found by scripts/e2e.mjs's Listen step).
+    if (!playing && shown >= transcript.length) return;
     if (!playing) quiet();
     else if (shown > 0) void say(shown - 1);
-  }, [playing, shown, say, quiet]);
+  }, [playing, shown, transcript.length, say, quiet]);
 
   // Leaving the theater: quiet, and nothing held.
   useEffect(() => () => stop(), [stop]);

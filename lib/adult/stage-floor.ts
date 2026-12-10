@@ -20,12 +20,14 @@ const TOUCHES = 1;
  * with an everyday sense counts only with a body in it (#1145: "the sound penetrates the nave", "the climax of the chord"
  * and "a thrust of the organ" read as sex for an acoustician and a musician who'd talked about pitch). v2.3's filthy
  * heat (lib/adult/heat.ts) writes plainer talk, in the dialogue as much as the actions; a line is read whole, so its
- * words count wherever they are, and a few of the plain words that talk uses are signs too.
+ * words count wherever they are, and a few of the plain words that talk uses are signs too. A swear isn't one (2026-12-10:
+ * "this fucking parcel", "you dick" and "fuck, you're late" read as sex, so a dressed reply was drawn as sex and refused
+ * in public; Dave's content rules allow trash talk): "fuck", "dick" and "pussy" count only about a body or a person.
  */
 const SIGNS: [number, RegExp][] = [
   [
     SEX,
-    /\b(eat(s|ing)?\s+(her|him|me|you)\s+out|face\b.{0,25}\bsits?\s+on\b|go(es|ing)?\s+down\s+on|(takes?|taking|took)\s+(him|her)\s+(deep\s+)?in(to)?\s+(her|his|my|your)\s+mouth|sits?\s+on\s+(her|his|my|your)\s+face|rid(e|es|ing)\s+(her|his|my|your)\s+face|face[- ]?sit|inside\s+(her|him|me|you)\b|thrust(s|ing)?\s+(into|inside|deeper|harder|against)\s+(her|him|me|you)\b|(his|her|my|your)\s+thrusts\b|penetrat(es|ed|ing)?\s+(her|him|me|you)\b|fuck(s|ed|ing)?\b|cum(s|ming)?\b|orgasm|(she|he|i|you|they|we|let's|to|gonna)\s+climax(es|ed|ing)?\b|squirt(s|ed|ing)?\b(?!\s+(gun|bottle))|mak(e|es|ing)\s+love\b|pussy|cock\b|clit|grind(s|ing)?\s+(against|on|into)\s+(her|him|me|you)|dick\b|blow ?job|(ride|rides|riding)\s+(me|him|you)\b(?!\s+(home|to|there|back|over|out))|(make|makes|making|made)\s+(me|you|him|her)\s+come\b|come\s+(for|inside|in)\s+me\b)/,
+    /\b(eat(s|ing)?\s+(her|him|me|you)\s+out|face\b.{0,25}\bsits?\s+on\b|go(es|ing)?\s+down\s+on|(takes?|taking|took)\s+(him|her)\s+(deep\s+)?in(to)?\s+(her|his|my|your)\s+mouth|sits?\s+on\s+(her|his|my|your)\s+face|rid(e|es|ing)\s+(her|his|my|your)\s+face|face[- ]?sit|inside\s+(her|him|me|you)\b|thrust(s|ing)?\s+(into|inside|deeper|harder|against)\s+(her|him|me|you)\b|(his|her|my|your)\s+thrusts\b|penetrat(es|ed|ing)?\s+(her|him|me|you)\b|fuck(s|ed|ing)?\s+(her|him|them|each\s+other)\b|fuck(s|ed|ing)?\s+(me|you)\s+(harder|deeper|faster|slow(er|ly)?|now|please|like|until|right|so\b|again|properly)|(fucked|fucking)\s+(her|him|me|you|them)\s+(hard|deep|senseless|until|against|on|from)|(is|are|was|were|be|being|get|gets|getting|got)\s+fucked\b(?!\s+(up|over))|cum(s|ming)?\b|orgasm|(she|he|i|you|they|we|let's|to|gonna)\s+climax(es|ed|ing)?\b|squirt(s|ed|ing)?\b(?!\s+(gun|bottle))|mak(e|es|ing)\s+love\b|(her|your|my|their|wet|tight)\s+(\w+\s+)?pussy|cock\b|clit|grind(s|ing)?\s+(against|on|into)\s+(her|him|me|you)|(his|your|my|their|hard|stiff)\s+(\w+\s+)?dick\b|blow ?job|(ride|rides|riding)\s+(me|him|you)\b(?!\s+(home|to|there|back|over|out))|(make|makes|making|made)\s+(me|you|him|her)\s+come\b|come\s+(for|inside|in)\s+me\b)/,
   ],
   [
     UNDRESSING,
