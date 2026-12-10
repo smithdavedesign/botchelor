@@ -468,35 +468,54 @@ async function main() {
       // The night as it stands now (the steps before added to the seeded 12).
       const night = (((await (await api(owner, `/api/admin/after-dark?${q}`)).json()).scene ?? {}).lines ?? []).map((l) => ({ who: l.who, text: l.text }));
       const lastWords = night.at(-1).text.replace(/\*[^*]*\*/g, " ").trim().slice(0, 18);
-      await lp.click('button[aria-label="Listen: each line in their own voice"]');
-      await lp.click('button[aria-label="From the top"]');
-      // Played to the end: nothing new for a few seconds after the last line came on.
+      if (process.env.TOP_FIRST) {
+        await lp.click('button[aria-label="From the top"]');
+        await lp.click('button[aria-label="Listen: each line in their own voice"]');
+      } else {
+        await lp.click('button[aria-label="Listen: each line in their own voice"]');
+        await lp.click('button[aria-label="From the top"]');
+      }
+      // Played to the end: a voice given for every line and each of its parts played, or nothing new for 20 seconds once
+      // the last line is on (the theater shows the last line a beat before its voice starts: waiting only on the stage
+      // called the night done with the last part still to come).
       let last = -1;
       let still = 0;
       await until("the night played through", async () => {
-        const n = await lp.evaluate(() => window.__audio.played.filter((s) => s.includes("/media/")).length);
+        const playedNow = await lp.evaluate(() => window.__audio.played.filter((s) => s.includes("/media/")));
+        const n = playedNow.length;
         still = n === last ? still + 1 : 0;
         last = n;
-        return n > 0 && still >= 6 && (await lp.locator(".theater-after-dark").innerText()).includes(lastWords);
+        const heard = (v) => (v.parts ? v.parts.map((p) => p.id).filter(Boolean) : v.id ? [v.id] : []).every((id) => playedNow.some((s) => s.includes(id)));
+        const done = night.every((_, i) => given.some((v) => v.i === i && heard(v)));
+        if (done && still >= 2) return true;
+        return n > 0 && still >= 20 && (await lp.locator(".theater-after-dark").innerText()).includes(lastWords);
       }, 150_000, 1000);
       const played = (await lp.evaluate(() => window.__audio.played)).filter((s) => s.includes("/media/")).map((s) => s.split("/media/")[1]);
       // Every part the server gave, line by line, played, and in that order.
+      // A line can be answered twice (the line on stage when Listen was pressed, asked again from the top): either answer
+      // may be the one played, so each part counts as played in any of its answers' ids.
       const byLine = new Map();
-      for (const v of given) byLine.set(v.i, v);
-      const want = [...byLine.keys()].sort((x, y) => x - y).flatMap((i) => {
-        const v = byLine.get(i);
-        return v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : [];
+      const answers = new Map();
+      for (const v of given) {
+        byLine.set(v.i, v);
+        answers.set(v.i, [...(answers.get(v.i) ?? []), v]);
+      }
+      const partsOf = (v) => (v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : []);
+      const wantParts = [...byLine.keys()].sort((x, y) => x - y).flatMap((i) => {
+        const all = answers.get(i).map(partsOf);
+        return all[0].map((_, k) => all.map((ids) => ids[k]).filter(Boolean));
       });
+      const want = wantParts.map((ids) => ids[0]);
       assert(byLine.size === night.length, `a voice asked for every line (${byLine.size} of ${night.length})`);
       let at = 0;
-      const skipped = want.filter((id) => {
-        const j = played.indexOf(id, at);
-        if (j < 0) return true;
+      const skipped = wantParts.filter((ids) => {
+        const j = Math.min(...ids.map((id) => played.indexOf(id, at)).filter((x) => x >= 0));
+        if (!Number.isFinite(j)) return true;
         at = j + 1;
         return false;
-      });
+      }).map((ids) => ids[0]);
       const lineOf = (id) => [...byLine.entries()].find(([, v]) => v.id === id || v.parts?.some((p) => p.id === id))?.[0];
-      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}; played ${played.length}, last played ${played.slice(-3).join(",")}; wanted last ${want.slice(-3).join(",")}; answers ${asked.slice(-4).join(" | ")}`);
+      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}; played ${played.length}, last played ${played.slice(-3).join(",")}; wanted last ${want.slice(-3).join(",")}; answers ${asked.slice(-4).join(" | ")}; audio ${(await lp.evaluate(() => window.__audio.log)).slice(-12).join(", ")}`);
       // Who said it: Dex (he) in a man's voice, Juniper (she) in a woman's; the narrator read every *action*.
       const made = seen.speech.slice(speechFrom);
       const kind = (voice) => (/^(?:a|b)f_|^(?:orpheus:)?(?:tara|leah|jess|mia|zoe)$/.test(voice) ? "she" : /^(?:a|b)m_|^(?:orpheus:)?(?:leo|dan|zac)$/.test(voice) ? "he" : null);

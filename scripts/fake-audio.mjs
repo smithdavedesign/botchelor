@@ -12,7 +12,9 @@
  */
 (() => {
   const played = [];
-  window.__audio = { played };
+  // Every play, pause and end, in order, for a failed check to show what happened.
+  const log = [];
+  window.__audio = { played, log };
   const proto = HTMLMediaElement.prototype;
   const timers = new WeakMap();
   const fire = (el, type) => {
@@ -22,21 +24,25 @@
   };
   proto.play = function play() {
     clearTimeout(timers.get(this));
-    const src = this.currentSrc || this.src || this.getAttribute("src") || "";
+    // src first: currentSrc still names the last source until the real load gets to the new one, so a part played right
+    // after another was logged as the one before it (and the night's last part looked skipped).
+    const src = this.src || this.currentSrc || "";
     played.push(src);
+    log.push(`play ${src.split("/").pop().slice(0, 8)}`);
     timers.set(
       this,
       setTimeout(() => {
         fire(this, "loadedmetadata");
         timers.set(
           this,
-          setTimeout(() => fire(this, "ended"), 30),
+          setTimeout(() => (log.push("ended"), fire(this, "ended")), 30),
         );
       }, 0),
     );
     return Promise.resolve();
   };
   proto.pause = function pause() {
+    log.push("pause");
     clearTimeout(timers.get(this));
   };
   proto.load = function load() {};
