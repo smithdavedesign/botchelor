@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as mcpGet, POST as mcpPost } from "@/app/api/mcp/route";
 import { BASE_URL, startTestDb } from "./helpers";
+import { getDb, setDbForTests, type Db } from "@/lib/db";
+import { ORIGINAL_STATUS_HEADER } from "@/lib/http";
 import { attachStream, MAX_STREAMS_PER_VISITOR, openStream, queueFor, resetStreamsForTests, sseFrame } from "@/lib/mcp-stream";
 import { markResourceUpdated, resetSubscriptionsForTests, subscribe } from "@/lib/mcp-subscriptions";
 
@@ -99,6 +101,20 @@ describe("GET /api/mcp SSE", () => {
     const moved = await open(sid, "198.51.100.9");
     expect(moved.status).toBe(200);
     await moved.body?.cancel();
+  });
+
+  it("when the session can't be checked, says try again in a 409 (an edge swaps a 503 for its own 504), with 503 in the header", async () => {
+    const real = await getDb();
+    const broken: Db = { ...real, query: async () => { throw new Error("connection terminated"); } };
+    setDbForTests(broken);
+    try {
+      const res = await open("sid-the-db-cannot-check", "203.0.113.7");
+      expect(res.status).toBe(409);
+      expect(res.headers.get(ORIGINAL_STATUS_HEADER)).toBe("503");
+      expect((await res.json()).error).toBe("try_again");
+    } finally {
+      setDbForTests(real);
+    }
   });
 
   it("holds an address to a few open streams at once, and frees one when it closes", async () => {

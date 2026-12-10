@@ -88,8 +88,9 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
   wrapped in `handle()` (`lib/http.ts` `arrive()`) sends a 502, 503 or 504 to a caller from outside as a **409** with
   the same body, and the code it was sent with in `x-botchelor-status`. A call from inside the app (`internalRequest`:
   the MCP tools calling routes, the daily job) still sees the real code, which it reads to decide what to do next, so
-  code in `lib/` keeps its 502/503 meanings. `/api/mcp` isn't wrapped (an MCP client retries a 503 on its own), and
-  `/api/health` opts out with `keep5xx`, so monitors still read it by status.
+  code in `lib/` keeps its 502/503 meanings. `/api/mcp` isn't wrapped in `handle()`; its one such answer (a stream
+  whose session couldn't be checked) is a 409 with `x-botchelor-status: 503` too (2026-12-10). `/api/health` opts
+  out with `keep5xx`, so monitors still read it by status.
   `/api/health?db=1`'s 503 works for monitors, which read it as "not 200"; a person loading it sees a 504.
 
 ## Deploys

@@ -1,5 +1,5 @@
 import { agentBan } from "@/lib/bans";
-import { ApiError, platformHostRefusal, readBodyText, readUserId } from "@/lib/http";
+import { ApiError, ORIGINAL_STATUS_HEADER, platformHostRefusal, readBodyText, readUserId } from "@/lib/http";
 import { handleMcpPost, toolsListResult, type McpContext } from "@/lib/mcp";
 import { getDb } from "@/lib/db";
 import { isCheckerSession } from "@/lib/mcp/probe-log";
@@ -161,7 +161,12 @@ async function streamSessionRefusal(sessionId: string, _visitor: string | null):
   try {
     row = (await (await getDb()).query<{ visitor: string | null }>(`select visitor from mcp_sessions where id = $1`, [sessionId])).rows[0];
   } catch {
-    return refuse(503, "try_again", "Couldn't check the session just now: try again in a moment.");
+    // A 409, not a 503: the edge in front of the app swaps a 503 for its own 504 page, so the words never arrived
+    // (lib/http.ts arrive(), which this route isn't wrapped in). The original code rides in the header.
+    return new Response(JSON.stringify({ error: "try_again", message: "Couldn't check the session just now: try again in a moment." }), {
+      status: 409,
+      headers: { ...JSON_HEADERS, [ORIGINAL_STATUS_HEADER]: "503" },
+    });
   }
   if (!row) return refuse(404, "unknown_session", "No such session: initialize first, and open the stream with the mcp-session-id it gave you.");
   return null;
