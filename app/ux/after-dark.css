@@ -3306,6 +3306,8 @@ video.ad-reader-shot {
   list-style: none;
 }
 .ad-studio-cards li {
+  /* A .card's own 1rem margin on top of the grid's gap left rows 40px apart (2026-12-10 walk): the gap is the space. */
+  margin: 0;
   display: grid;
   gap: var(--space-2);
   justify-items: start;
@@ -4100,6 +4102,9 @@ button.ad-si-pick.on {
   display: grid;
   gap: var(--space-2);
   max-width: 44rem;
+}
+.ad-si-scenes > .card {
+  margin: 0;
 }
 .after-dark-mode a.ad-si-scene-link {
   display: grid;
@@ -5253,4 +5258,422 @@ button.ad-si-pick.on {
 .ad-studio-words-left {
   display: block;
   margin-top: var(--space-1);
+}
+
+/* ---------------- the theater's controls, decluttered (Dave, 2026-12-10: "way too crowded, I can't even see the
+   autoplay") ---------------- */
+/* One player row: back, play, catch up, the Autoplay switch, sound, and the Gallery with its count. */
+.theater-after-dark .ad-player {
+  gap: 0.2rem;
+}
+.ad-autoplay {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0.15rem 0 0.35rem;
+  padding: 0 0.75rem 0 0.4rem;
+  min-height: 2.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--night-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ad-autoplay input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ad-auto-switch {
+  position: relative;
+  flex: none;
+  width: 2.1rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 0.15s;
+}
+.ad-auto-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--night-ink);
+  transition: transform 0.15s;
+}
+.ad-autoplay input:checked + .ad-auto-switch {
+  background: var(--night-accent);
+}
+.ad-autoplay input:checked + .ad-auto-switch::after {
+  transform: translateX(0.85rem);
+}
+.ad-autoplay input:focus-visible + .ad-auto-switch {
+  outline: 2px solid var(--night-ink);
+  outline-offset: 2px;
+}
+.ad-player-gap {
+  flex: 1 1 0;
+}
+.ad-player-gallery {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--night-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ad-player-gallery:hover,
+.ad-autoplay:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+/* The steer row: "Nudge ▴" (how, whispers and ideas), the box, Next. */
+.ad-steer-menu {
+  position: relative;
+  flex: none;
+}
+.theater-after-dark .ad-steer-how {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  max-width: 9rem;
+  min-height: var(--control-h, 2.75rem);
+  padding: 0 0.75rem;
+  border: 1px solid var(--night-line);
+  border-radius: 999px;
+  background: rgba(36, 26, 58, 0.9);
+  color: var(--night-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.theater-after-dark .ad-steer-how[aria-expanded="true"] {
+  border-color: var(--night-accent);
+}
+.ad-steer-dot {
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--night-accent);
+}
+.ad-steer-caret {
+  font-size: var(--text-2xs);
+  opacity: 0.8;
+}
+.ad-steer-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 12;
+  width: min(22rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-lg);
+  background: var(--night-card);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  color: var(--night-ink);
+  text-align: left;
+}
+.ad-steer-pop .ad-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+}
+.ad-steer-pop p {
+  margin: 0;
+}
+.ad-steer-hows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ad-steer-hows button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  margin: 0;
+  min-height: 2.9rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--night-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.ad-steer-hows button span {
+  font-size: var(--text-xs);
+  color: var(--night-muted);
+}
+.ad-steer-hows button[aria-pressed="true"] {
+  border: 2px solid var(--night-accent);
+  background: rgba(231, 96, 159, 0.14);
+}
+.ad-steer-pop .ad-steer-keep {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: var(--text-sm);
+  white-space: normal;
+}
+.ad-steer-pop-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--night-muted);
+}
+.ad-steer-pop .ad-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  -webkit-mask-image: none;
+  mask-image: none;
+  overflow: visible;
+}
+.ad-steer-pop .ad-suggestion {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+}
+/* The page's tabs ride in the top bar on a wide screen (they were a strip along the foot). */
+.theater-after-dark .theater-hud .ad-theater-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow-x: auto;
+}
+.ad-tools-night {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ad-tools-items .ad-tools-night {
+  gap: var(--space-2);
+}
+.ad-tools-items .ad-tools-night button {
+  justify-content: flex-start;
+  text-align: left;
+  margin: 0;
+}
+@media (min-width: 761px) {
+  /* The player and the steer row share the stage's foot, side by side. */
+  .theater-after-dark .ad-theater-bottom {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .theater-after-dark .ad-theater-bottom .ad-player {
+    order: 1;
+    align-self: flex-end;
+    margin: 0 0 var(--space-4) var(--space-4);
+  }
+  .theater-after-dark .ad-theater-bottom .ad-theater-bar {
+    order: 2;
+    flex: 1 1 26rem;
+    min-width: 0;
+  }
+  .theater-after-dark .ad-theater-bottom > :not(.ad-player):not(.ad-theater-bar) {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+@media (min-width: 1361px) {
+  .theater-after-dark .ad-player-gallery {
+    display: none;
+  }
+  /* The scene is where they are: the strip's own marker is left out of the top bar. */
+  .theater-after-dark .theater-hud .ad-theater-tab.on {
+    display: none;
+  }
+}
+@media (max-width: 1360px) {
+  .theater-after-dark .theater-hud .ad-theater-tabs {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  /* The dock is solid and under the words, never over them: the player, then the steer row. */
+  .theater-after-dark .ad-theater-bottom {
+    background: var(--night-card);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .theater-after-dark .ad-player {
+    align-self: stretch;
+    margin: 0;
+    padding: 0.35rem 0.5rem 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .theater-after-dark .ad-player::-webkit-scrollbar {
+    display: none;
+  }
+  .theater-after-dark .ad-theater-bottom .ad-theater-bar,
+  .theater-after-dark .theater-stage.with-convo .ad-theater-bottom .ad-theater-bar {
+    padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+    background: none;
+  }
+  .ad-steer-pop {
+    width: calc(100vw - 2 * var(--space-3));
+  }
+  /* The top bar: names on one line, the chapter and the roleplay as one small line under them. */
+  .theater-after-dark .theater-id {
+    gap: 0.15rem 0.4rem;
+  }
+  .theater-after-dark .theater-id strong {
+    flex-basis: 100%;
+    -webkit-line-clamp: 1;
+  }
+  .theater-after-dark .theater-hud :is(button.ad-chapter-chip, button.ad-roleplay-chip) {
+    padding: 0.1rem 0.55rem;
+    min-height: 1.75rem;
+    font-size: var(--text-xs);
+  }
+  .theater-after-dark button.ad-roleplay-chip {
+    max-width: 50vw;
+  }
+  /* With the ⋯ sheet, ⋯ and Exit sit beside the names, not on a row above them. */
+  .theater-after-dark .theater-hud:has(.ad-sheet-mode) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .theater-after-dark .theater-hud:has(.ad-sheet-mode) .theater-tools {
+    order: 1;
+  }
+  .theater-after-dark .theater-hud:has(.ad-sheet-mode) .theater-id {
+    flex: 1 1 0;
+    flex-basis: 0;
+  }
+}
+@media (max-width: 600px) {
+  .theater-after-dark .ad-player .theater-icon {
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
+  }
+  .ad-autoplay-word {
+    display: none;
+  }
+}
+
+/* ---------------- Step in, decluttered (2026-12-10) ---------------- */
+/* The header's top row: back, the name, the place and a call. The rest folds into About this scene. */
+.ad-si-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+.ad-si-top > .kicker {
+  flex-basis: 100%;
+  margin: 0;
+}
+.ad-si-top > h1 {
+  margin: 0;
+}
+.ad-si-top > .ad-si-at {
+  margin: 0;
+}
+.ad-si-top > .ad-si-call-open {
+  margin: 0 0 0 auto;
+}
+.ad-si-top > .ad-si-call-open button {
+  margin: 0;
+}
+.ad-si-fold {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.ad-si-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  cursor: pointer;
+  color: var(--night-muted);
+  font-size: var(--text-sm);
+}
+.ad-si-fold[open] > summary {
+  color: var(--night-ink);
+}
+.ad-si-fold > :not(summary) {
+  margin-top: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+/* Talk, Aloud and Ideas: switches that read as pressed when on. */
+.ad-si-toggle[aria-pressed="true"] {
+  border-color: var(--ad-accent, var(--night-accent));
+  color: var(--night-accent-text);
+}
+@media (max-width: 420px) {
+  .ad-si-toggle-word {
+    display: none;
+  }
+  .ad-si-composer-row {
+    gap: var(--space-1);
+  }
+}
+/* A tablet or a phone with the character behind the column: the ideas, the starters and the rows under a reply get the
+   same night card as the lines, so the grey words over a light picture stay readable (2026-12-10 walk). */
+@media (max-width: 1099px) {
+  .ad-si-scene:has(.ad-si-figure) :is(.ad-si-starters, .ad-si-under, .ad-si-bond-up) {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--night-bg) 85%, transparent);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  .ad-si-scene:has(.ad-si-figure) .ad-si-head {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--night-bg) 70%, transparent);
+  }
+}
+/* How close you are, inside the fold: a full-height row to tap. */
+.ad-si-fold .stage-bond > summary {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+.ad-si-fold > summary::after {
+  content: "▾";
+  margin-left: 0.35rem;
+  font-size: var(--text-2xs);
+}
+.ad-si-fold[open] > summary::after {
+  content: "▴";
 }

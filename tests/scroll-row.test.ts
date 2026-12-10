@@ -17,7 +17,6 @@ describe(".scroll-row", () => {
     const rows: [string, string][] = [
       ["app/watch/page.tsx", '<ul className="watch-airing scroll-row">'],
       ["app/watch/StripPager.tsx", "watch-strip strip-paged scroll-row"],
-      ["app/after-dark/[a]/[b]/AfterDarkTheater.tsx", '<nav className="ad-theater-tabs scroll-row"'],
       ["app/after-dark/[a]/[b]/SetSceneModal.tsx", '<div className="ad-scenes-cats scroll-row"'],
       ["app/after-dark/[a]/[b]/SetSceneModal.tsx", '<div className="ad-scenes-tags scroll-row"'],
       ["app/after-dark/[a]/[b]/SceneWriter.tsx", '<div className="ad-studio-tabs ad-page-tabbar scroll-row"'],

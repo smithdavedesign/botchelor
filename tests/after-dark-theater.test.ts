@@ -14,14 +14,27 @@ const render = (props: Record<string, unknown>) =>
   renderToStaticMarkup(createElement(AfterDarkTheater, { scene, characters: chars, onExit: () => {}, ...props }));
 
 describe("After Dark theater steer (David, 2026-10-21: no direct way to steer from the theater)", () => {
-  it("has the page's Nudge/Direct choice beside the steer, one select showing the one in use (mobile audit C3)", () => {
+  it("has how it's steered in one button beside the box, saying the one in use (2026-12-10: the theater was too crowded)", () => {
     const html = render({ onWrite: async () => {}, steerMode: "direct", onSteerMode: () => {}, onWhisperTo: () => {} });
-    expect(html).toContain('aria-label="How strongly"');
-    expect(html).toMatch(/<select class="ad-steer-how"[^>]*>[\s\S]*<option value="direct" selected="">Direct<\/option>/);
-    expect(html).toMatch(/<option value="whisper-b">🤫 (<!-- -->)?Bo<\/option>/);
-    // In the steer row, not a row of its own.
+    expect(html).toMatch(/<button type="button" class="ad-steer-how" aria-expanded="false" aria-haspopup="dialog" aria-label="How to steer: Direct"[^>]*>Direct<span class="ad-steer-caret"/);
+    // In the steer row, before the box; no select and no second row of options.
     expect(html.indexOf('class="ad-steer-how"')).toBeGreaterThan(html.indexOf('class="ad-theater-steer"'));
-    expect(html).not.toContain("theater-steer-mode");
+    expect(html.indexOf('class="ad-steer-how"')).toBeLessThan(html.indexOf('aria-label="Steer it (optional)"'));
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("ad-theater-options");
+    // A whisper says who it's for.
+    expect(render({ onWrite: async () => {}, steerMode: "nudge", onSteerMode: () => {}, onWhisperTo: () => {}, whisperTo: "b" })).toMatch(/aria-label="How to steer: 🤫 Bo"/);
+  });
+
+  it("the suggested moves live in the same menu: its button marks that there are ideas", () => {
+    const suggestions = [
+      { heat: "mild", text: "A surprise" },
+      { heat: "flirty", text: "A flirt" },
+    ];
+    const html = render({ onWrite: async () => {}, steerMode: "nudge", onSteerMode: () => {}, suggestions, onSuggest: async () => {} });
+    expect(html).toContain('aria-label="How to steer: Nudge, and ideas"');
+    expect(html).toContain('class="ad-steer-dot"');
+    expect(html).not.toContain("ad-suggestion ");
   });
 
   it("a saved night's playback has no steer at all", () => {
@@ -134,10 +147,12 @@ describe("the first evening (the 2026-11-01 After Dark review: tabs hidden in �
   ];
   const writer = { models: [{ id: "deepseek/deepseek-chat-v3.1:nitro", label: "DeepSeek V3.1", note: "" }], chosen: "deepseek/deepseek-chat-v3.1:nitro", default: "deepseek/deepseek-chat-v3.1:nitro", picked: false };
 
-  it("the page's tabs are a strip along the theater's bottom, the scene first, and no longer in ⋯", () => {
+  it("the page's tabs ride in the top bar, the scene first, and the Gallery with its count is in the player's row", () => {
     const html = render({ onWrite: async () => {}, pageTabs: tabs, onPageTab: () => {}, steps: { canRewind: false, canReset: false, onRewind() {}, onRedo() {}, onReset() {} } });
-    expect(html).toMatch(/<nav class="ad-theater-tabs scroll-row" aria-label="Their night"><span class="ad-theater-tab on" aria-current="page">🎬 Scene<\/span><button[^>]*>🖼 Gallery \(2\)<\/button><button[^>]*>⚙️ Set up<\/button><\/nav>/);
-    expect(html).not.toContain("ad-tools-page-tab");
+    expect(html).toMatch(/<header class="theater-hud">[\s\S]*<nav class="ad-theater-tabs" aria-label="Their night"><span class="ad-theater-tab on" aria-current="page">🎬 Scene<\/span><button[^>]*>🖼 Gallery \(2\)<\/button><button[^>]*>⚙️ Set up<\/button><\/nav>[\s\S]*<\/header>/);
+    expect(html).toMatch(/<div class="ad-player"[\s\S]*<button type="button" class="ad-player-gallery"[^>]*aria-label="Gallery, 2"[^>]*>🖼<span>2<\/span><\/button><\/div>/);
+    // Nothing along the foot any more.
+    expect(html).not.toContain("scroll-row");
   });
 
   it("without the page (a saved night played back) there's no strip", () => {
