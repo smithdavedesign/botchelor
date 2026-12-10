@@ -441,7 +441,8 @@ function onward(req: NextRequest, lang?: Locale, edge = false): NextResponse {
   const res = lang ? NextResponse.rewrite(req.nextUrl, { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set(name, policy);
   if (edge) {
-    // Cloudflare's Cache Response Rule keeps a 200 carrying this mark; Next adds its own Vary to these.
+    // Cloudflare's Cache Response Rule keeps a 200 carrying this mark. Next replaces this Vary with its own when it
+    // renders the page; lib/edge-vary.ts adds EDGE_VARY back.
     res.headers.set(EDGE_MARK_HEADER, "public");
     res.headers.set("vary", EDGE_VARY);
   }

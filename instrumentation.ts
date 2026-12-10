@@ -15,7 +15,8 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
 };
 
 /**
- * Before either host serves a request (Next awaits register), it holds sharp to its memory limits (lib/sharp-limits.ts)
+ * Before either host serves a request (Next awaits register), it keeps the edge cache's Vary on marked pages
+ * (lib/edge-vary.ts), holds sharp to its memory limits (lib/sharp-limits.ts)
  * and brings the database schema up to date (lib/db.ts prepareDb), so a deploy's first visitors don't wait for it. Then,
  * on the same connection, it writes the start's row (lib/ops-log.ts: the commit and memory limit), so /admin can say
  * what's running and tell a deploy from a restart after the container's own log is gone.
@@ -25,6 +26,8 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV === "test") return;
+  const { keepEdgeVary } = await import("./lib/edge-vary");
+  keepEdgeVary();
   const { limitSharp } = await import("./lib/sharp-limits");
   await limitSharp();
   const { prepareDb } = await import("./lib/db");

@@ -17,7 +17,8 @@ pictures); every page was rendered by the show's one instance, for every visitor
   region), so the consent banner (EEA/UK/CH) and After Dark's blocked places stay right.
 - **Never:** After Dark, Companion, accounts, the shop, anything gated, `/api`, a non-200 answer.
 
-The app marks a page it may keep (`x-bz-edge: public`, `Vary: Accept-Language, X-Bz-Place`) in `proxy.ts`; the three
+The app marks a page it may keep (`x-bz-edge: public`, `Vary: Accept-Language, X-Bz-Place`) in `proxy.ts` (Next replaces
+that Vary when it renders, so `lib/edge-vary.ts` adds it back); the three
 rules below keep what's marked. Without the rules nothing is kept. A page without the place stamp is never marked, so a
 missing transform rule caches nothing rather than the wrong thing.
 
@@ -47,9 +48,11 @@ Open https://dash.cloudflare.com, sign in, click **botchelor.com**.
 4. **Cache eligibility**: **Eligible for cache**.
 5. **Edge TTL**: **Use cache-control header if present, bypass cache if not**.
 6. **Browser TTL**: **Respect origin TTL**.
-7. **Vary**: turn it on. Default action **Passthrough**. Add header `accept-language`, action **Normalize**, languages
-   `en`, `es`, `pt`, `fr`, `de`, `ja`, `ko`, `id`. Add header `accept-encoding`, action **Normalize**.
-8. **Place at**: **Last**. Click **Deploy**.
+7. **Vary** → **Add setting**: keep **Normalize values**. **Add request header** `accept-language`, **Normalize
+   values**, and under **Normalized languages** pick `en`, `es`, `pt`, `fr`, `de`, `ja`, `ko` from the list and type
+   `id` (it offers **Create "id"**). Don't press Enter in that box: it deploys the form.
+8. **Place at**: **First**, so the older rules for sitemaps and share pictures still win on their own paths. Click
+   **Deploy**.
 
 ```
 (http.host eq "botchelor.com" and http.request.method eq "GET" and http.request.uri.query eq "" and http.request.uri.path.extension eq "" and not starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/_next/") and not starts_with(http.request.uri.path, "/after-dark") and not http.cookie contains "bz_" and not http.cookie contains "repohq_notrack" and http.user_agent ne "" and not lower(http.user_agent) contains "bot" and not lower(http.user_agent) contains "crawl" and not lower(http.user_agent) contains "spider" and not lower(http.user_agent) contains "slurp" and not lower(http.user_agent) contains "preview" and not lower(http.user_agent) contains "facebookexternalhit" and not lower(http.user_agent) contains "externalagent" and not lower(http.user_agent) contains "whatsapp" and not lower(http.user_agent) contains "headless" and not lower(http.user_agent) contains "python" and not lower(http.user_agent) contains "curl" and not lower(http.user_agent) contains "wget" and not lower(http.user_agent) contains "http" and not lower(http.user_agent) contains "fetch" and not lower(http.user_agent) contains "gpt" and not lower(http.user_agent) contains "claude" and not lower(http.user_agent) contains "anthropic" and not lower(http.user_agent) contains "perplexity")
@@ -71,7 +74,8 @@ Open https://dash.cloudflare.com, sign in, click **botchelor.com**.
 curl.exe -s -o NUL -D - https://botchelor.com/watch -A "Mozilla/5.0 Chrome/131" | findstr /i "cf-cache-status x-bz-edge"
 ```
 
-Run it twice: the second says `cf-cache-status: HIT`. With `-H "Cookie: bz_uid=x"` added it says `DYNAMIC` or
+Run it twice: the second says `cf-cache-status: HIT`. The answer's `Vary` must list `Accept-Language, X-Bz-Place`;
+if it doesn't, turn rule 3 off (Spanish visitors would get the English copy). With `-H "Cookie: bz_uid=x"` added it says `DYNAMIC` or
 `BYPASS`, never `HIT`. With `-H "Accept-Language: es"` the first answer is a `MISS` again (Spanish is its own copy).
 
 ### Turn it off
