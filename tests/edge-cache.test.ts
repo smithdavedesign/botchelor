@@ -1,8 +1,11 @@
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { detectBot } from "@/lib/bots";
 import { EDGE_RULE_EXPRESSION, EDGE_SECONDS, edgeCacheable, isEdgePage, type EdgeRequest } from "@/lib/edge-cache";
+import { keepEdgeVary, withEdgeVary } from "@/lib/edge-vary";
 import { proxy } from "@/proxy";
 
 // Public show pages kept at Cloudflare's edge (lib/edge-cache.ts): only a page that is the same for everyone who'd get
@@ -113,7 +116,7 @@ describe("the proxy marks only what may be kept", () => {
     const res = load("https://botchelor.com/watch");
     expect(res.headers.get("x-bz-edge")).toBe("public");
     expect(res.headers.get("vary")).toBe("Accept-Language, X-Bz-Place");
-    expect(res.headers.get("x-middleware-request-x-bz-edge")).toBe("1");
+    expect(res.headers.get("x-middleware-request-x-bz-edge-page")).toBe("1");
     expect(load("https://botchelor.com/es/watch").headers.get("x-bz-edge")).toBe("public");
   });
   it("a signed-in visitor, a bot, a personal page or another host gets none", () => {
@@ -123,8 +126,8 @@ describe("the proxy marks only what may be kept", () => {
     expect(load("https://staging.botchelor.com/watch").headers.get("x-bz-edge")).toBeNull();
   });
   it("a forged flag from outside never reaches the layout", () => {
-    const res = load("https://botchelor.com/watch", { cookie: "bz_uid=x", "x-bz-edge": "1" });
-    expect(res.headers.get("x-middleware-request-x-bz-edge")).toBeNull();
+    const res = load("https://botchelor.com/watch", { cookie: "bz_uid=x", "x-bz-edge-page": "1" });
+    expect(res.headers.get("x-middleware-request-x-bz-edge-page")).toBeNull();
   });
 });
 
@@ -161,5 +164,30 @@ describe("a kept page's landing, counted from the browser (app/api/landing)", ()
     expect(await send({ path: "/watch", referrer: "https://www.reddit.com/" }, "Googlebot/2.1 (+http://www.google.com/bot.html)")).toEqual([]);
     expect(await send("not json")).toEqual([]);
     expect(await send({ path: "watch", referrer: "https://www.reddit.com/" })).toEqual([]);
+  });
+});
+
+describe("Next's own Vary keeps the edge's headers on marked pages (lib/edge-vary.ts)", () => {
+  keepEdgeVary();
+  const answer = (headers: Record<string, string>) => {
+    const req = new IncomingMessage(new Socket());
+    Object.assign(req.headers, headers);
+    return new ServerResponse(req);
+  };
+  it("adds Accept-Language and X-Bz-Place when Next sets Vary on a marked page", () => {
+    const res = answer({ "x-bz-edge-page": "1" });
+    res.setHeader("Vary", "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch");
+    expect(res.getHeader("vary")).toBe("rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Language, X-Bz-Place");
+    res.setHeader("vary", ["Accept-Encoding", "accept-language"]);
+    expect(res.getHeader("vary")).toBe("Accept-Encoding, accept-language, X-Bz-Place");
+  });
+  it("leaves every other answer alone, and patches once", () => {
+    keepEdgeVary();
+    const res = answer({ "x-bz-edge": "public" });
+    res.setHeader("Vary", "rsc");
+    expect(res.getHeader("vary")).toBe("rsc");
+    res.setHeader("x-other", "1");
+    expect(res.getHeader("x-other")).toBe("1");
+    expect(withEdgeVary("rsc, Accept-Language, x-bz-place")).toBe("rsc, Accept-Language, x-bz-place");
   });
 });

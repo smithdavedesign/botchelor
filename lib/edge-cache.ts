@@ -8,7 +8,7 @@
  *   a picked language or theme, the 18+ gate passed, a consent choice), not a bot, and not one of Next's own fetches.
  *   Cloudflare's Cache Response Rule caches a marked 200 for EDGE_SECONDS and leaves every other answer alone: Next
  *   says `private, no-store` on every page, so nothing unmarked is ever stored.
- * - What a marked page still depends on goes in `Vary`: the browser's languages (Accept-Language, which Cloudflare
+ * - What a marked page still depends on goes in `Vary` (added again after Next sets its own, lib/edge-vary.ts): the browser's languages (Accept-Language, which Cloudflare
  *   keys on after narrowing it to our eight) and where the visitor is (X-Bz-Place, the country and region Cloudflare's
  *   Request Header Transform Rule stamps on every request, read here from the same cf-ipcountry and cf-region-code the
  *   page reads). The place decides the consent banner (lib/consent.ts) and where After Dark isn't offered
@@ -29,8 +29,11 @@ export const EDGE_SECONDS = 300;
 
 /** The response header Cloudflare's Cache Response Rule matches on. */
 export const EDGE_MARK_HEADER = "x-bz-edge";
-/** The request header the proxy hands a marked page (never trusted from outside: the proxy drops it first). */
-export const EDGE_REQUEST_HEADER = "x-bz-edge";
+/**
+ * The request header the proxy hands a marked page (never trusted from outside: the proxy drops it first). Not the
+ * mark's own name: Next copies the proxy's response headers onto the request too, so "x-bz-edge" arrives as "public".
+ */
+export const EDGE_REQUEST_HEADER = "x-bz-edge-page";
 /** The request header Cloudflare's Request Header Transform Rule sets: concat(ip.src.country, "-", ip.src.region_code). */
 export const PLACE_HEADER = "x-bz-place";
 /** What a marked page varies on, added to Next's own Vary. */
