@@ -19,6 +19,8 @@ const first = (name: string | null) => (name ?? "").split(/\s+/)[0] || "Someone"
 /** Where it was made: the pair's night, or the Studio for a picture of one. */
 const homeOf = (m: GalleryItem): { href: string; label: string } | null => {
   if (!m.character_id) return null;
+  // A Step in picture is of one character but was drawn in a scene, not the Studio (2026-12-10 walk: "Night · their Studio").
+  if (m.step_in_scene) return { href: `/after-dark/step-in/${m.step_in_scene}`, label: "their scene" };
   if (m.character_b) return { href: `/after-dark/${m.character_id}/${m.character_b}`, label: "their night" };
   return { href: `/after-dark/studio/${m.character_id}`, label: "their Studio" };
 };

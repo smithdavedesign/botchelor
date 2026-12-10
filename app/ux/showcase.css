@@ -730,6 +730,15 @@ a.showcase-feature-second {
   font-weight: 600;
   pointer-events: none;
 }
+/* A clip's 🔇 sits top left too (.showcase-sound): the badge moves along past it rather than under it (2026-12-10). */
+.showcase-media:has(.showcase-sound) .showcase-origin {
+  left: calc(var(--space-2) + 2rem + var(--space-1));
+}
+@media (pointer: coarse) {
+  .showcase-media:has(.showcase-sound) .showcase-origin {
+    left: calc(var(--space-2) + 2.75rem + var(--space-1));
+  }
+}
 .showcase-origin.art {
   background: rgba(0, 0, 0, 0.6);
   color: var(--on-photo);
