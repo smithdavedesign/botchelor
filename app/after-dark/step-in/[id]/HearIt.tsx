@@ -11,6 +11,13 @@ import { fetchVoicePiece, playOn, type VoicePiece } from "./voice-client";
  * Every piece is asked for at once (each is made once and kept, so hearing it again is instant and free) and they play
  * in order; pressing again stops it. `auto`: it plays as it appears (the scene's "read aloud" switch), once.
  */
+/**
+ * Replies read aloud as they arrive go one after another, never over each other: two that land together (a reply and
+ * the next, or a reply in two parts) used to start at once on their own players, and one drowned the other out
+ * (David, 2026-12-10: "sometimes lines are just never said out loud").
+ */
+let arrivals: Promise<void> = Promise.resolve();
+
 export default function HearIt({
   sceneId,
   messageId,
@@ -68,9 +75,12 @@ export default function HearIt({
     if (run.current === mine) setState("idle");
   }
 
-  // Read aloud as it arrives, once; and nothing keeps playing once the reply is gone from the page.
+  // Read aloud as it arrives, once, after any reply that arrived before it; and nothing keeps playing once the reply is
+  // gone from the page (a reply gone before its turn is skipped).
   const readOnArrival = useEffectEvent(() => {
-    if (auto) void play();
+    if (!auto) return;
+    const queued = run.current;
+    arrivals = arrivals.then(() => (run.current === queued ? play() : undefined)).catch(() => undefined);
   });
   useEffect(() => {
     readOnArrival();

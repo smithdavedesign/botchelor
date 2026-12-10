@@ -5,14 +5,22 @@ import { requestJson } from "@/app/request";
 import { useNarrator } from "@/app/stage/useNarrator";
 import type { SceneLine } from "@/lib/adult/scenes";
 import type { LineVoice } from "@/lib/adult/voice-lines";
-import { hasNarration } from "@/lib/narrator";
 import { logSoft } from "@/lib/soft";
 
 const mediaUrl = (id: string) => `/api/admin/after-dark/media/${id}`;
 /** A line that's only an action (no voice) still takes this long, so it's seen. */
 const SILENT_MS = 700;
-/** The theater waits this long for a line's voice to come, at most; then the next line comes anyway. */
-const WAIT_FOR_VOICE_MS = 8000;
+/**
+ * The theater waits this long for a line's voice to come, at most; then the next line comes anyway. As long as the
+ * server gives a voice (lib/voice.ts VOICE_TIMEOUT_MS, 25 s) and a beat: a narrated line's parts on a better model take
+ * seconds each, and 8 s (until 2026-12-10) let Autoplay run past lines before they were heard (David: "not every line
+ * when we unmute is said, especially if auto is on").
+ */
+const WAIT_FOR_VOICE_MS = 30_000;
+/** Once a part's length is known, the theater holds that long and this much more in case its end never fires. */
+const PART_SLACK_MS = 3000;
+/** New lines that arrive together (two at once from a live step) are read in turn; more than this is a jump, not read. */
+const QUEUE_MAX = 3;
 
 /**
  * The voices of a night's lines (lib/adult/voice-lines.ts), asked for as they're about to play: the line and the next two
@@ -33,7 +41,12 @@ function useVoices(a: string, b: string, nightId: string | null, narrator: boole
       const asked = requestJson("/api/admin/after-dark/voice", { a, b, night_id: nightId, ...(narrator ? { narrator: true } : {}), lines: batch.map((j) => ({ i: j, text: lines[j].text })) })
         .then((res) => (res.ok ? ((res.data.voices as LineVoice[] | undefined) ?? []) : []))
         .catch((err: unknown) => (logSoft("after dark listen: voices", err), [] as LineVoice[]));
-      for (const j of batch) cache.current.set(keyOf(j), asked.then((vs) => vs.find((v) => v.i === j) ?? { i: j, id: null, reason: "failed" as const }));
+      for (const j of batch) {
+        const one = asked.then((vs) => vs.find((v) => v.i === j) ?? { i: j, id: null, reason: "failed" as const });
+        cache.current.set(keyOf(j), one);
+        // A voice that failed (a timeout, a busy provider) is asked for again the next time, never silent for good.
+        void one.then((v) => v.reason === "failed" && cache.current.get(keyOf(j)) === one && cache.current.delete(keyOf(j)));
+      }
       return cache.current.get(keyOf(i))!;
     },
     [a, b, nightId, narrator],
@@ -44,13 +57,24 @@ function useVoices(a: string, b: string, nightId: string | null, narrator: boole
 const audioOf = (v: LineVoice): string[] => (v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : []);
 
 /**
- * Plays a line's audio one after another on `el`, while `alive()`; `onLength` hears each one's length once it's known
- * (the theater holds the next line that long). Resolves when the last ends, fails, or it's no longer alive.
+ * Plays a line's audio one after another on `el`, while `alive()`; `onPart` hears as each one starts loading, and
+ * `onLength` its length once it's known (the theater holds the next line that long). Resolves when the last ends, fails,
+ * or it's no longer alive.
  */
-async function playInOrder(el: HTMLAudioElement, ids: readonly string[], alive: () => boolean, onLength?: (ms: number) => void): Promise<void> {
+async function playInOrder(
+  el: HTMLAudioElement,
+  ids: readonly string[],
+  alive: () => boolean,
+  onLength?: (ms: number) => void,
+  onPart?: () => void,
+  stopper?: { current: (() => void) | null },
+): Promise<void> {
   for (const id of ids) {
     if (!alive()) return;
+    onPart?.();
     await new Promise<void>((done) => {
+      // Stopped from outside (quiet): the part's wait ends now, never left hanging on an end that won't come.
+      if (stopper) stopper.current = done;
       el.onloadedmetadata = () => alive() && Number.isFinite(el.duration) && onLength?.(el.duration * 1000);
       el.onended = () => done();
       el.onerror = () => done();
@@ -63,7 +87,7 @@ async function playInOrder(el: HTMLAudioElement, ids: readonly string[], alive: 
   }
 }
 
-/** The Narrator switch beside 🔈 (lib/narrator.ts): on by default when the night has narration. */
+/** The Narrator switch beside 🔈 (lib/narrator.ts): on by default, as on every read-aloud (app/stage/useNarrator.ts). */
 function NarratorSwitch({ on, onToggle, className }: { on: boolean; onToggle: () => void; className: string }) {
   return (
     <button
@@ -109,7 +133,7 @@ export function TheaterListen({
   /** Told when listening starts and stops (the place's sound plays under it, PlaceSound.tsx). */
   onListening?: (on: boolean) => void;
 }) {
-  const narrator = useNarrator("adult", hasNarration(lines));
+  const narrator = useNarrator("adult");
   const voiceOf = useVoices(a, b, nightId, narrator.on);
   const [on, setOn] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -135,7 +159,13 @@ export function TheaterListen({
     [onHold, release],
   );
 
-  const say = useCallback(
+  // The lines waiting to be read, in order, and whether the reader is going (one line at a time, never two at once).
+  const queue = useRef<number[]>([]);
+  const reading = useRef(false);
+  const stopPart = useRef<(() => void) | null>(null);
+
+  /** Says line i, its parts in order, holding the theater until the last has played. */
+  const sayOne = useCallback(
     async (i: number) => {
       saying.current = i;
       holdFor(WAIT_FOR_VOICE_MS);
@@ -147,33 +177,69 @@ export function TheaterListen({
       const capped = () => {
         setNote(v.message ?? "This month's voiced lines are used up.");
         setOn(false);
+        queue.current = [];
         release();
       };
       if (v.reason === "cap" && !ids.length) return capped();
-      if (!ids.length) return release();
+      if (!ids.length) return;
       const alive = () => saying.current === i && onRef.current;
-      // Each part holds the next line as long as it lasts, and a beat more: the narrator's, then theirs, and so on.
-      await playInOrder((audio.current ??= new Audio()), ids, alive, (ms) => holdFor(ms + 1500));
+      // Each part holds the next line while it loads and as long as it lasts: the narrator's, then theirs, and so on, with
+      // no gap between them for the theater to slip a line through.
+      await playInOrder(
+        (audio.current ??= new Audio()),
+        ids,
+        alive,
+        (ms) => holdFor(ms + PART_SLACK_MS),
+        () => holdFor(WAIT_FOR_VOICE_MS),
+        stopPart,
+      );
       if (!alive()) return;
       // What there was room for has played; the month's voiced lines are used up now.
-      if (v.reason === "cap") return capped();
-      release();
+      if (v.reason === "cap") capped();
     },
     [voiceOf, holdFor, release],
   );
 
-  // Each new line on stage, said as it comes on; back to the top, quiet.
+  /** Reads what's queued, a line at a time, then lets the theater go on. */
+  const drain = useCallback(async () => {
+    if (reading.current) return;
+    reading.current = true;
+    while (onRef.current && queue.current.length) {
+      const i = queue.current.shift()!;
+      await sayOne(i);
+    }
+    reading.current = false;
+    saying.current = -1;
+    release();
+  }, [sayOne, release]);
+
+  const quiet = useCallback(() => {
+    queue.current = [];
+    saying.current = -1;
+    audio.current?.pause();
+    stopPart.current?.();
+    release();
+  }, [release]);
+
+  const say = useCallback(
+    (i: number) => {
+      if (!queue.current.includes(i) && saying.current !== i) queue.current.push(i);
+      holdFor(WAIT_FOR_VOICE_MS);
+      void drain();
+    },
+    [drain, holdFor],
+  );
+
+  // Each new line on stage, said as it comes on, in turn (two that land together are both read); back to the top, or a
+  // jump (⏭ catch up), quiet.
   const before = useRef(shown);
   useEffect(() => {
     const was = before.current;
     before.current = shown;
     if (!on) return;
-    if (shown < was) {
-      saying.current = -1;
-      audio.current?.pause();
-      release();
-    } else if (shown === was + 1 && shown > 0) void say(shown - 1);
-  }, [shown, on, say, release]);
+    if (shown < was || shown - was > QUEUE_MAX) quiet();
+    else for (let i = was; i < shown; i++) say(i);
+  }, [shown, on, say, quiet]);
 
   // Paused with the theater, and on again with it.
   useEffect(() => {
@@ -194,9 +260,7 @@ export function TheaterListen({
 
   function toggle() {
     if (on) {
-      saying.current = -1;
-      audio.current?.pause();
-      release();
+      quiet();
       setOn(false);
       onListening?.(false);
       return;
@@ -206,7 +270,7 @@ export function TheaterListen({
     onListening?.(true);
     onRef.current = true;
     // The line on stage now, so it's heard at once.
-    if (shown > 0) void say(shown - 1);
+    if (shown > 0) say(shown - 1);
   }
 
   return (
@@ -231,7 +295,7 @@ export function TheaterListen({
  * it's written. ⏮ reads from the top; with it on, tapping a line reads from there. The line being said is marked.
  */
 export default function ListenLines({ lines, a, b, names }: { lines: SceneLine[]; a: string; b: string; names: [string, string] }) {
-  const narrator = useNarrator("adult", hasNarration(lines));
+  const narrator = useNarrator("adult");
   const voiceOf = useVoices(a, b, null, narrator.on);
   const [on, setOn] = useState(false);
   const [at, setAt] = useState<number | null>(null);

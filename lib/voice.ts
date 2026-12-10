@@ -11,13 +11,13 @@
  *  - Callers keep what's said by a hash of the voice and the words (voiceKey), so a line is never paid for twice.
  */
 import { createHash } from "node:crypto";
-import type { Character } from "./character";
 import type { Db } from "./db";
 import { providerError, runMedia, type Ran } from "./adult/fallback";
 import { runModel } from "./adult/replicate";
 import { logRequest } from "./adult/request-log";
 import { adultKeys, getAdultSettings, type VoiceModel } from "./adult/settings";
 import { pickVoice, voicePick } from "./voice-picks";
+import { pickBySide, type VoiceSideOf } from "./voice-side";
 import { assertGenerating } from "./compute";
 
 const VENICE = "https://api.venice.ai/api/v1";
@@ -59,13 +59,12 @@ export function pickedVoice(c: { extras?: { voice?: string } | null }, env: Reco
   return pick ? pickVoice(pick) : null;
 }
 
-/** A character's voice: picked once from their pronouns and id, so it's the same in every reel, night and voice note. */
-export function voiceFor(c: Pick<Character, "id" | "pronouns">): string {
-  const p = c.pronouns?.toLowerCase() ?? "";
-  const list = p.startsWith("she") ? VOICES.she : p.startsWith("he") ? VOICES.he : VOICES.they;
-  let h = 0;
-  for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return list[h % list.length];
+/**
+ * A character's voice: picked once from their side (lib/voice-side.ts: pronouns, else their looks) and id, so it's the
+ * same in every reel, night and voice note, and a woman with no pronouns given never reads in a man's voice.
+ */
+export function voiceFor(c: { id: string } & VoiceSideOf): string {
+  return pickBySide(VOICES, c);
 }
 
 /**
@@ -108,14 +107,9 @@ const MODEL_VOICES: Record<Exclude<VoiceModel, "kokoro">, { she: readonly string
 };
 
 /** A character's voice in a model: Kokoro's as always (voiceFor), else one of that model's, "orpheus:tara". */
-export function modelVoice(model: VoiceModel, c: { id: string; pronouns: string | null }): string {
+export function modelVoice(model: VoiceModel, c: { id: string } & VoiceSideOf): string {
   if (model === "kokoro") return voiceFor(c);
-  const p = c.pronouns?.toLowerCase() ?? "";
-  const set = MODEL_VOICES[model];
-  const list = p.startsWith("she") ? set.she : p.startsWith("he") ? set.he : set.they;
-  let h = 0;
-  for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `${model}:${list[h % list.length]}`;
+  return `${model}:${pickBySide(MODEL_VOICES[model], c)}`;
 }
 
 /**

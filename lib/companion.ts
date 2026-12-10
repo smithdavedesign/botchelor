@@ -87,6 +87,7 @@ import { flagMinor, isFlaggedMinor } from "./minor-flags";
 import { countCrisis, lineInCrisis, PG_REDIRECT } from "./step-in";
 import { venue, venueName, type VenueId } from "./venues";
 import { storedWorldWords } from "./world-words";
+import { pronounSide, voiceSide } from "./voice-side";
 
 export * from "./companion-shared";
 
@@ -757,12 +758,15 @@ async function realDatePhotos(db: Db, threadId: string): Promise<Map<string, str
 }
 
 async function characterRef(db: Db, characterId: string, userId: string): Promise<CompanionCharacterRef | null> {
-  const { rows } = await db.query<{ id: string; name: string; portrait: string | null; avatar_hue: number | null; is_house: boolean; owner_id: string | null; pronouns: CompanionCharacterRef["pronouns"] }>(
-    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue, c.is_house, c.owner_id, c.pronouns from characters c where c.id = $1`,
+  const { rows } = await db.query<{ id: string; name: string; portrait: string | null; avatar_hue: number | null; is_house: boolean; owner_id: string | null; pronouns: CompanionCharacterRef["pronouns"]; look_gender: string | null; appearance: string | null }>(
+    `select c.id, c.name, ${portraitPathSql("c")} as portrait, c.avatar_hue, c.is_house, c.owner_id, c.pronouns, c.extras #>> '{looks,gender}' as look_gender, c.appearance from characters c where c.id = $1`,
     [characterId],
   );
   const r = rows[0];
-  return r ? { id: r.id, name: r.name, portrait: r.portrait, hue: r.avatar_hue, house: r.is_house, yours: r.owner_id === userId, pronouns: r.pronouns ?? null } : null;
+  if (!r) return null;
+  // Their voice's kind when the pronouns don't say it (lib/voice-side.ts), so a woman never reads in a man's voice.
+  const side = pronounSide(r.pronouns) ? "they" : voiceSide({ gender: r.look_gender, appearance: r.appearance });
+  return { id: r.id, name: r.name, portrait: r.portrait, hue: r.avatar_hue, house: r.is_house, yours: r.owner_id === userId, pronouns: r.pronouns ?? null, ...(side !== "they" ? { sounds: side } : {}) };
 }
 
 /** Where a companion comes from, for the companions page's filter: yours, the house cast, the show's agent-made cast, or another creator's opened one. */

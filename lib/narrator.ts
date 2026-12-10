@@ -152,6 +152,3 @@ export function replyParts(m: { text: string; form?: "story" | null; action?: st
       : turnParts({ side: "a", dialogue: m.text, action: m.action, beat: m.beat }, name, narrator);
   return merged(parts.map((p) => (p.who === "narrator" ? p : { who: p.who, text: withoutStageDirections(p.text) })));
 }
-
-/** Whether a scene has narration (the narrated style's prose): the Narrator switch is on by default for it. */
-export const hasNarration = (lines: readonly Record<string, unknown>[]): boolean => lines.some((l) => l.form === "story" || hasBeat(l.beat as BeatLike));

@@ -15,10 +15,14 @@ export const VOICES = {
   they: ["af_river", "am_echo", "af_sky", "am_liam"],
 };
 
-/** A character's voice from its pronouns (the public episode JSON carries them) and id; "they" when unknown. */
+/**
+ * A character's voice from its pronouns and id (lib/voice-side.ts's rule): the public episode JSON carries the pronouns,
+ * and `sounds` ("she"/"he") when they don't say it but the character's looks do; "they" when neither does.
+ */
 export function voiceFor(c) {
-  const p = String(c.pronouns ?? "").toLowerCase();
-  const list = p.startsWith("she") ? VOICES.she : p.startsWith("he") ? VOICES.he : VOICES.they;
+  const p = String(c.pronouns ?? "").trim().toLowerCase();
+  const side = /^she\b/.test(p) ? "she" : /^he\b/.test(p) ? "he" : c.sounds === "she" || c.sounds === "he" ? c.sounds : "they";
+  const list = VOICES[side];
   let h = 0;
   for (const ch of String(c.id ?? "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return list[h % list.length];

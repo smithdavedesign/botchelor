@@ -1,15 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { voiceSide, type VoiceSideOf } from "@/lib/voice-side";
 
 /** Remembered in this browser: whether lines are read aloud. */
 const KEY = "bz_read_aloud";
 
-// The device's voices say nothing of who they sound like but their names: the common ones, by platform.
-const FEMALE = /\b(samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zira|aria|jenny|serena|kate|veena|nicky|joanna|salli|kimberly|emma|amy|libby|sonia|natasha|michelle|ana|female)\b/i;
-const MALE = /\b(daniel|alex|fred|tom|rishi|oliver|guy|david|mark|aaron|arthur|gordon|reed|eddy|matthew|joey|justin|brian|ryan|thomas|william|andrew|christopher|eric|roger|steffan|male)\b/i;
+// The device's voices say nothing of who they sound like but their names: the common ones, by platform (Apple's,
+// Windows' and Edge's, including Edge's "AvaMultilingual"; Google's; Android's codes). A name can carry both
+// ("Google UK English Female"), so a voice is a woman's only when no man's word is in it too, and the other way round.
+const NAME_END = "(?=\\b|multilingual)";
+const FEMALE = new RegExp(
+  `\\b(?:samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zira|hazel|aria|jenny|serena|kate|veena|nicky|joanna|salli|kimberly|kendra|ivy|emma|amy|libby|sonia|natasha|michelle|catherine|martha|kathy|flo|sandy|shelley|zoe|noelle|joelle|evelyn|clara|emily|molly|neerja|leah|luna|yan|rosa|asilia|imani|ezinne|heera|female|woman)${NAME_END}|google us english|-x-(?:sfg|tpc|tpf|iob|iog)\\b`,
+  "i",
+);
+const MALE = new RegExp(
+  `\\b(?:daniel|alex|fred|tom|rishi|oliver|guy|david|mark|aaron|arthur|gordon|reed|eddy|rocko|ralph|evan|nathan|matthew|joey|justin|kevin|brian|ryan|thomas|william|andrew|christopher|eric|roger|steffan|liam|connor|mitchell|prabhat|wayne|luke|sam|ken|james|abeo|elimu|chilemba|george|lee|ravi|male|man)${NAME_END}|-x-(?:iol|iom|tpd)\\b`,
+  "i",
+);
+// Voices made for fun or for children (Apple's Bad News, Zarvox, Junior; Edge's Ana and Maisie): never a character's.
+const NOVELTY = /\b(?:albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|junior|ana|maisie|grandma|grandpa)\b/i;
 
-export type Speaker = { id: string; pronouns?: "she/her" | "he/him" | "they/them" | null };
+/** Who's speaking: their id, and what says which kind of voice they read in (lib/voice-side.ts). */
+export type Speaker = { id: string } & VoiceSideOf;
+
+/** What a device voice's name says it sounds like: a woman, a man, or nothing either way. */
+export function voiceKind(v: Pick<SpeechSynthesisVoice, "name" | "voiceURI">): "she" | "he" | null {
+  const name = `${v.name} ${v.voiceURI ?? ""}`;
+  const she = FEMALE.test(name);
+  const he = MALE.test(name);
+  // "Google UK English Female" says both "english" and "female": the gender word decides.
+  if (/\bfemale\b/i.test(name)) return "she";
+  if (/\bmale\b/i.test(name)) return "he";
+  return she && !he ? "she" : he && !she ? "he" : null;
+}
 
 /** FNV-1a: the same number for the same character on every device. */
 function hash(s: string): number {
@@ -24,14 +48,22 @@ const NATURAL = /\b(natural|neural|enhanced|premium)\b/i;
 const GOOD = /\b(google|samantha|ava)\b/i;
 
 /**
- * A character's voice among the device's English ones, always the same one: one that fits their pronouns when the names
- * tell, and of those the most natural there is; with none that fits (or no pronouns), the most natural of all.
+ * A character's voice among the device's English ones, always the same one. The kind is the shared rule's
+ * (lib/voice-side.ts voiceSide): a woman's voice for a woman, a man's for a man. With no voice the names say is that
+ * kind, one the names say nothing of, never one of the other kind while there's another; a fun or child's voice never.
+ * Of those, the most natural there is.
  */
 export function voiceFor(voices: readonly SpeechSynthesisVoice[], who: Speaker): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
-  const fits =
-    who.pronouns === "she/her" ? voices.filter((v) => FEMALE.test(v.name)) : who.pronouns === "he/him" ? voices.filter((v) => MALE.test(v.name) && !FEMALE.test(v.name)) : [];
-  const base = fits.length ? fits : voices;
+  const usable = voices.filter((v) => !NOVELTY.test(v.name));
+  const all = usable.length ? usable : [...voices];
+  const side = voiceSide(who);
+  let base = all;
+  if (side !== "they") {
+    const fits = all.filter((v) => voiceKind(v) === side);
+    const unsaid = all.filter((v) => voiceKind(v) === null);
+    base = fits.length ? fits : unsaid.length ? unsaid : all;
+  }
   const natural = base.filter((v) => NATURAL.test(v.name));
   const good = base.filter((v) => GOOD.test(v.name));
   const pool = natural.length ? natural : good.length ? good : base;
@@ -47,9 +79,11 @@ export function voiceFor(voices: readonly SpeechSynthesisVoice[], who: Speaker):
 export function narratorVoice(voices: readonly SpeechSynthesisVoice[], cast: readonly Speaker[] = []): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
   const taken = new Set(cast.map((c) => voiceFor(voices, c)?.name));
-  const free = voices.filter((v) => !taken.has(v.name));
-  let pool = free.length ? free : [...voices];
-  for (const prefer of [(v: SpeechSynthesisVoice) => /en[-_]gb/i.test(v.lang) || /\b(uk|british)\b/i.test(v.name), (v: SpeechSynthesisVoice) => MALE.test(v.name) && !FEMALE.test(v.name), (v: SpeechSynthesisVoice) => NATURAL.test(v.name), (v: SpeechSynthesisVoice) => GOOD.test(v.name)]) {
+  const usable = voices.filter((v) => !NOVELTY.test(v.name));
+  const all = usable.length ? usable : [...voices];
+  const free = all.filter((v) => !taken.has(v.name));
+  let pool = free.length ? free : all;
+  for (const prefer of [(v: SpeechSynthesisVoice) => /en[-_]gb/i.test(v.lang) || /\b(uk|british)\b/i.test(v.name), (v: SpeechSynthesisVoice) => voiceKind(v) === "he", (v: SpeechSynthesisVoice) => NATURAL.test(v.name), (v: SpeechSynthesisVoice) => GOOD.test(v.name)]) {
     const better = pool.filter(prefer);
     if (better.length) pool = better;
   }
@@ -72,6 +106,9 @@ export function useSpeech() {
   const [supported, setSupported] = useState(false);
   const [on, setOnState] = useState(false);
   const voices = useRef<SpeechSynthesisVoice[]>([]);
+  const held = useRef<SpeechSynthesisUtterance[]>([]);
+  // Which read is the latest: a stop, or a newer read, means a waiting one never starts.
+  const turn = useRef(0);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -131,6 +168,9 @@ export function useSpeech() {
       const said = parts.filter((p) => p.text.trim());
       if (typeof window === "undefined" || !("speechSynthesis" in window) || !said.length) return Promise.resolve();
       const synth = window.speechSynthesis;
+      // Chrome can drop what's spoken straight after a cancel() of something still going: a moment between them.
+      const busy = synth.speaking || synth.pending;
+      const mine = ++turn.current;
       synth.cancel();
       const words = said.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
       return new Promise<void>((resolve) => {
@@ -141,14 +181,19 @@ export function useSpeech() {
           clearTimeout(timer);
           resolve();
         };
-        // About two words a second, and some slack.
-        const timer = setTimeout(finish, (words / 2) * 1000 + 4000);
+        // In case the end never comes: about a word and a half a second (the narrator reads slower), and some slack. Too
+        // short, and the theater went on while a line was still being read, cutting it off (2026-12-10).
+        const timer = setTimeout(finish, (words / 1.5) * 1000 + 5000);
         const all = said.flatMap((p) => (p.text.match(/[^.!?…]+[.!?…]*["'”’)]*\s*/g) ?? [p.text]).map((t) => t.trim()).filter(Boolean).map((t) => (p.who ? utter(t, p.who) : utterNarrator(t, cast))));
-        all.forEach((u, i) => {
-          if (i === all.length - 1) u.onend = finish;
-          u.onerror = finish;
-          synth.speak(u);
-        });
+        // Kept until they're said: Safari lets go of an utterance nothing holds, and its end never comes.
+        held.current = all;
+        // Only the last one's end (or error) ends the line: one sentence that errors doesn't cut off the ones after it.
+        const last = all[all.length - 1];
+        last.onend = finish;
+        last.onerror = finish;
+        const go = () => (turn.current === mine ? all.forEach((u) => synth.speak(u)) : finish());
+        if (busy) setTimeout(go, 80);
+        else go();
       });
     },
     [utter, utterNarrator],
@@ -206,6 +251,7 @@ export function useSpeech() {
 
   /** Stops whatever is being said (a speakAll waiting on it resolves). */
   const stop = useCallback(() => {
+    turn.current++;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 

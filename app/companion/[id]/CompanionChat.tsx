@@ -29,7 +29,7 @@ import { openingField, type OpeningChoice } from "@/lib/opening-choice";
 import { storyParagraphs, storySegments, storySpeech } from "@/lib/story-reply";
 import { useSpeech, type Speaker, type SpeechPart } from "@/app/stage/useSpeech";
 import { useNarrator } from "@/app/stage/useNarrator";
-import { hasNarration, replyParts } from "@/lib/narrator";
+import { replyParts } from "@/lib/narrator";
 import type { CrisisResources } from "@/lib/crisis";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import {
@@ -243,11 +243,11 @@ export default function CompanionChat({
   const [ideasAsked, setIdeasAsked] = useState<string | null>(null);
   const ideasSlot = useRef<HTMLDivElement>(null);
   const speech = useSpeech();
-  // The narrator (lib/narrator.ts): on by default once the thread has narration in it, a story reply or a narrated one.
-  const narrator = useNarrator("show", hasNarration(view.messages.filter((m) => m.role === "character")));
+  // The narrator (lib/narrator.ts): on by default, as on every read-aloud (app/stage/useNarrator.ts).
+  const narrator = useNarrator("show");
   const c = view.character;
   const first = c.name.split(/\s+/)[0] || c.name;
-  const who = { id: c.id, pronouns: c.pronouns ?? null };
+  const who = { id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null };
   const nextTime = c.yours ? view.next_time ?? null : null;
   const partnerFirst = nextTime ? nextTime.partner.split(/\s+/)[0] || nextTime.partner : "";
 
