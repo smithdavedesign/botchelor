@@ -75,7 +75,7 @@ function NarratorSwitch({ on, onToggle, className }: { on: boolean; onToggle: ()
       title={on ? "Narrator on: a storyteller's voice reads the story between the lines (tap to turn off)" : "Narrator off: only what they say is read (tap to turn on)"}
       data-narrator
     >
-      📖
+      📖<span className="ad-narrator-word"> Narrator</span>
     </button>
   );
 }

@@ -225,6 +225,7 @@ export default function AfterDarkTheater({
   characters,
   busy = false,
   note = null,
+  noteShort = null,
   steerAgain = null,
   onWrite,
   steerDraft,
@@ -294,6 +295,8 @@ export default function AfterDarkTheater({
   characters: [CharacterRef, CharacterRef];
   busy?: boolean;
   note?: string | null;
+  /** The writing note in a few words, for a phone (writingShortFor). */
+  noteShort?: string | null;
   /** #1136: the last steer, when its lines followed it only partly or not at all, and sending it again (unfollowedNote). */
   steerAgain?: { text: string; followed: "partly" | "no"; onResend: () => void } | null;
   /** The crisis notice (app/CrisisNotice.tsx), when the viewer's own steer tripped lib/crisis.ts: shown over the stage. */
@@ -675,6 +678,9 @@ export default function AfterDarkTheater({
   const nightTabs = onPageTab && pageTabs?.length ? pageTabs : [];
   const galleryTab = nightTabs.find((t) => t.id === "gallery") ?? null;
   const galleryCount = galleryTab?.label.match(/\((\d+)\)/)?.[1] ?? null;
+  // The Gallery has its own button in the player's row, so ⋯ lists the other pages only (Dave, 2026-12-10: "we have two
+  // ways to get to the gallery").
+  const menuTabs = galleryTab ? nightTabs.filter((t) => t !== galleryTab) : nightTabs;
   const howLabel = whisperName ? `🤫 ${whisperName}` : steerMode === "direct" ? "Direct" : "Nudge";
   const ideas = onSuggest ? suggestions : [];
 
@@ -1110,6 +1116,9 @@ export default function AfterDarkTheater({
             <strong>
               <CharacterName character={a} /> <span className="vs">×</span> <CharacterName character={b} />
             </strong>
+            {/* The chapter and tonight's roleplay share one row; on a phone it runs the full width under the names and ⋯,
+                every word shown (Dave, 2026-12-10: "the role-playing shouldn't be ellipsed"). */}
+            <div className="ad-theater-chips">
             {/* The chapter, and every saved one to play again (David, 2026-10-25: "an icon to the chapter label"). */}
             <div className="ad-chapter">
               <button
@@ -1160,6 +1169,7 @@ export default function AfterDarkTheater({
                 {rpOf(scene.roleplay.id)!.icon} {rpOf(scene.roleplay.id)!.title}
               </button>
             )}
+            </div>
           </div>
           {nightTabs.length > 0 && (
             <nav className="ad-theater-tabs" aria-label="Their night">
@@ -1182,7 +1192,7 @@ export default function AfterDarkTheater({
                 {!makeMore && captureTool}
               </>
             )}
-            {(steps || sheet || (narrow && nightTabs.length > 0)) && (
+            {(steps || sheet || (narrow && menuTabs.length > 0)) && (
               <div className={`ad-tools-more${tools ? " open" : ""}${sheet ? " ad-sheet" : ""}`} ref={toolsRef}>
                 <button
                   type="button"
@@ -1213,9 +1223,21 @@ export default function AfterDarkTheater({
                       {storyTool}
                     </>
                   )}
-                  {narrow && nightTabs.length > 0 && (
+                  {/* On a phone ⏮ and ⏭ leave the player's row for here: play and pause are what's pressed (Dave,
+                      2026-12-10: "fast forward, rewind and pause don't seem critical enough to take that much space"). */}
+                  {!waiting && (
+                    <div className="ad-tools-night ad-tools-playback" role="group" aria-label="Playback">
+                      <button type="button" className="button-ghost small" onClick={() => (setTools(false), replay.restart())}>
+                        ⏮ From the top
+                      </button>
+                      <button type="button" className="button-ghost small" onClick={() => (setTools(false), replay.skip())}>
+                        ⏭ Catch up
+                      </button>
+                    </div>
+                  )}
+                  {narrow && menuTabs.length > 0 && (
                     <div className="ad-tools-night" role="group" aria-label="Their night">
-                      {nightTabs.map((t) => (
+                      {menuTabs.map((t) => (
                         <button key={t.id} type="button" className="button-ghost small" onClick={() => (setTools(false), onPageTab?.(t.id))}>
                           {t.label}
                         </button>
@@ -1239,13 +1261,13 @@ export default function AfterDarkTheater({
           {/* Nothing plays before the night starts, so Start the night is the one thing to press (mobile audit C2). */}
           {!waiting && (
           <div className="ad-player" role="group" aria-label="Playback">
-            <button type="button" className="theater-icon" onClick={replay.restart} aria-label="From the top" title="From the top">
+            <button type="button" className="theater-icon ad-player-jump" onClick={replay.restart} aria-label="From the top" title="From the top">
               ⏮
             </button>
             <button type="button" className="theater-icon ad-player-main" onClick={() => (replay.playing && autoplay && onAutoplay?.(false), replay.toggle())} aria-label={replay.playing ? "Pause" : "Play"} title={replay.playing ? "Pause" : "Play"}>
               {replay.playing ? "⏸" : "▶"}
             </button>
-            <button type="button" className="theater-icon" onClick={replay.skip} aria-label="Catch up" title="Catch up">
+            <button type="button" className="theater-icon ad-player-jump" onClick={replay.skip} aria-label="Catch up" title="Catch up">
               ⏭
             </button>
             {live && onAutoplay && (
@@ -1418,7 +1440,19 @@ export default function AfterDarkTheater({
               )}
               {(videoNote || note || presenceNote) && (
                 <p className="ad-theater-note" role="status">
-                  {busy && !videoNote && note && <Loading tone="current" size="sm" />} {videoNote || note || presenceNote}
+                  {busy && !videoNote && note && <Loading tone="current" size="sm" />}{" "}
+                  {/* While a step is written, a phone reads one short line, not three (Dave, 2026-12-10: "the status
+                      message scrunched things up"); the whole note is still there for a screen reader. */}
+                  {!videoNote && note && noteShort ? (
+                    <>
+                      <span className="ad-note-long">{note}</span>
+                      <span className="ad-note-short" aria-hidden="true">
+                        {noteShort}
+                      </span>
+                    </>
+                  ) : (
+                    videoNote || note || presenceNote
+                  )}
                 </p>
               )}
               {talkNote && (
