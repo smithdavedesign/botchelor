@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ThreadMenu from "@/app/couples/[a]/[b]/ThreadMenu";
 import { requestJson } from "@/app/request";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
@@ -71,11 +70,11 @@ export function FollowToggle({ characterId, name, following: initial, texts }: {
 }
 
 /**
- * ⋯ at the end of the header's row: what is rarely used there, folded away (the owner's standing rule: rarely used
- * controls stay off the main surface). The link to share or copy, which was a row of its own under the header, and how
- * many follow (a count, never who). The menu is the thread page's (app/couples/[a]/[b]/ThreadMenu.tsx).
+ * Share, the last of the header's row: one tap opens the phone's share sheet (or copies the link where there is none).
+ * It was a ⋯ menu holding only Share and a follower count (Dave, 2026-12-10: "opens and only shows share. Makes no
+ * sense"); the count is one of the header's number chips now.
  */
-export function HeaderMore({ path, title, name, followers }: { path: string; title: string; name: string; followers: number }) {
+export function ShareButton({ path, title, name }: { path: string; title: string; name: string }) {
   const [done, setDone] = useState(false);
   const t = useT();
   const [canShare, setCanShare] = useState(false);
@@ -88,17 +87,10 @@ export function HeaderMore({ path, title, name, followers }: { path: string; tit
     }
     setDone(await navigator.clipboard.writeText(url).then(() => true).catch(() => false));
   }
+  const label = done ? t("Link copied") : canShare ? t("Share") : t("Copy link");
   return (
-    <ThreadMenu label={t("More for {name}", { name })}>
-      <button type="button" role="menuitem" className="thread-menu-item" onClick={() => void share()} data-track="character-share" data-share="character-share">
-        <span aria-hidden="true">🔗</span>
-        {done ? `${t("Link copied")} ✓` : canShare ? t("Share") : t("Copy link")}
-      </button>
-      {followers > 0 && (
-        <p className="muted small thread-menu-note">
-          {followers === 1 ? t("1 person follows {name}.", { name }) : t("{n} people follow {name}.", { n: followers, name })}
-        </p>
-      )}
-    </ThreadMenu>
+    <button type="button" className="button-ghost small" onClick={() => void share()} title={t("Share {name}", { name })} data-track="character-share" data-share="character-share">
+      <Icon name={done ? "check" : "share"} /> {label}
+    </button>
   );
 }

@@ -524,12 +524,9 @@ const catalog: Catalog = {
     "Hear when something happens to {name}": "{name}에게 무슨 일이 생기면 알림 받기",
     "Following": "팔로잉",
     "Follow": "팔로우",
-    "More for {name}": "{name} 더 보기",
     "Link copied": "링크 복사됨",
     "Share": "공유",
     "Copy link": "링크 복사",
-    "1 person follows {name}.": "1명이 {name}를 팔로우해요.",
-    "{n} people follow {name}.": "{n}명이 {name}를 팔로우해요.",
     "{name} says hello": "{name}의 인사",
     "Play {name}'s hello": "{name}의 인사 재생",
     "Pause": "일시정지",
@@ -2827,7 +2824,8 @@ const catalog: Catalog = {
     "Sulks": "삐친다",
     "Goes polite and cold": "예의 바르게 차가워진다",
     "Explains too much": "설명을 너무 많이 한다",
-    "Snaps back": "날카롭게 맞받아친다"
+    "Snaps back": "날카롭게 맞받아친다",
+    "Share {name}": "{name} 공유하기"
   },
   "server": {
     "Ended": "종영",
@@ -5421,7 +5419,9 @@ const catalog: Catalog = {
     "Matches & dates": "매치와 데이트",
     "Agents": "에이전트",
     "Keys & account": "키와 계정",
-    "Showcase": "쇼케이스"
+    "Showcase": "쇼케이스",
+    "follower": "팔로워",
+    "followers": "팔로워"
   }
 };
 
