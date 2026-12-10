@@ -60,10 +60,20 @@ describe("#2605: a dealbreaker is read on what it means, not on one shared word 
     expect(m.friends).toBeLessThanOrEqual(0.35);
     expect(m.disaster).toBeGreaterThanOrEqual(0.17);
     expect(m.disaster).toBeLessThanOrEqual(0.3);
+    // #2895: v6 meets a mark to six decimals, so a date exactly on one (float noise just under it in v5) can end a step
+    // higher; that's the only difference, and it's rare.
+    let ties = 0;
     for (const { input, seed } of sample.slice(0, 1500)) {
       const [v5, v6] = [deterministicEngine.decide(input, seed, 5), deterministicEngine.decide(input, seed, 6)];
-      if (v5.sides.every((s, i) => s.dealbreaker_hit === v6.sides[i].dealbreaker_hit)) expect(v6).toEqual(v5);
+      if (!v5.sides.every((s, i) => s.dealbreaker_hit === v6.sides[i].dealbreaker_hit)) continue;
+      if (v6.ending !== v5.ending) {
+        ties++; // what follows from the ending (wants_another) moves with it
+        expect(v6.margin).toBe(v5.margin);
+        continue;
+      }
+      expect(v6).toEqual(v5);
     }
+    expect(ties).toBeLessThan(15);
   });
 });
 
