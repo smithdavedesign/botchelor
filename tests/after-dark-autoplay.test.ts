@@ -28,9 +28,10 @@ describe("autoplay stops by itself (David, 2026-10-22: the full conversation, no
 });
 
 describe("the theater's autoplay switch", () => {
-  it("sits in the steer bar, showing whether it's on", () => {
-    expect(render({ onWrite: async () => {}, autoplay: true, onAutoplay: () => {} })).toMatch(/<input type="checkbox" checked=""\/> Autoplay/);
-    expect(render({ onWrite: async () => {}, autoplay: false, onAutoplay: () => {} })).toMatch(/<input type="checkbox"\/> Autoplay/);
+  it("sits in the player's row beside play and pause, a switch showing whether it's on (2026-12-10: it was off a phone's screen)", () => {
+    const on = render({ onWrite: async () => {}, autoplay: true, onAutoplay: () => {} });
+    expect(on).toMatch(/<div class="ad-player" role="group" aria-label="Playback">[\s\S]*aria-label="Catch up"[\s\S]*<label class="ad-autoplay"[^>]*><input type="checkbox" role="switch" checked=""\/><span class="ad-auto-switch" aria-hidden="true"><\/span><span>Auto<span class="ad-autoplay-word">play<\/span><\/span><\/label>/);
+    expect(render({ onWrite: async () => {}, autoplay: false, onAutoplay: () => {} })).toMatch(/<input type="checkbox" role="switch"\/><span class="ad-auto-switch"/);
   });
 
   it("a saved night's playback has no autoplay switch", () => {

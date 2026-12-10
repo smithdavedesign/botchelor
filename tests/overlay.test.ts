@@ -81,8 +81,8 @@ describe("the overlays on it", () => {
     for (const p of ["app/CharacterPicker.tsx", "app/couples/[a]/[b]/ThreadMenu.tsx", "app/ShareButton.tsx", "app/companion/[id]/CompanionChat.tsx", "app/after-dark/WriterPicker.tsx"]) {
       expect(read(p), p).toMatch(/<OverlayClose /);
     }
-    // After Dark: ⋯ Tools and ✨ Make more each have one.
-    expect(read("app/after-dark/[a]/[b]/AfterDarkTheater.tsx").match(/<OverlayClose /g)?.length).toBe(2);
+    // After Dark: ⋯ Tools, ✨ Make more and the steer menu each have one.
+    expect(read("app/after-dark/[a]/[b]/AfterDarkTheater.tsx").match(/<OverlayClose /g)?.length).toBe(3);
   });
 
   it("the companion's scene picker: a 44px Cancel, and no composer to send from while it's up (C14)", () => {
