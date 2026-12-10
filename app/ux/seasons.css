@@ -1594,3 +1594,26 @@ main:has(> .week-recap) {
 .watch-show-card .cta-row {
   margin-bottom: 0;
 }
+
+/* This week on the show (SeasonLive.tsx ThisWeek, 2026-12-10): the twist, the save vote one tap from Watch's ballot,
+   and next week's twist. The suitors' cards carry their dates with the lead this week (move 3, unequal dates). */
+.season-this-week h2 {
+  margin: 0 0 var(--space-2);
+}
+.season-this-week p {
+  margin: 0 0 var(--space-2);
+  max-width: 60ch;
+}
+.season-this-week .cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.season-week-next {
+  margin-bottom: 0;
+}
+.season-week-dates {
+  display: block;
+  color: var(--accent-text);
+}

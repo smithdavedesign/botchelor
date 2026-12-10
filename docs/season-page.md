@@ -39,7 +39,12 @@ lands somewhere).
 3. **The lead**, with their one line and what they want; before one is picked, "Named when December starts".
 4. **The suitors.** Preseason: casting's board for this season, top five by votes, with "Apply or vote →" to /casting.
    In season: the stored cast, each still in / went home on which Sunday and by whose rose (your vote or the lead's
-   dates) / left / final rose / runner-up.
+   dates) / left / final rose / runner-up. A suitor still in also says their dates with the lead since the last
+   ceremony ("No date with Teo yet this week", "2 dates with Teo this week") and "in the two-on-one" once its pair is
+   set: counts of aired public dates and the pair only, never an ending or who kept the two-on-one's rose.
+   **This week on <title>** (`seasonWeek`, 2026-12-10), in season, above the episodes: the week's twist and its tease
+   (`twistOf`), the save vote ("Who should <lead> keep? Vote →" to Watch's card, `/watch#rose-ceremony`, once its ballot
+   is in; "opens <Thursday>" before), the finale's line on the last week, and next week's twist.
 5. **When things happen**, every line from the code's own clocks (`seasonSchedule`), shown in the viewer's time:
 
    | Line | Source |

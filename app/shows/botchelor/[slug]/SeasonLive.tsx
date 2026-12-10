@@ -7,7 +7,7 @@ import SetHero from "@/app/SetHero";
 import VenuePhoto from "@/app/VenuePhoto";
 import { premiereTimeWords } from "@/lib/premiere-clock";
 import { countWord } from "@/lib/season-format";
-import { SEASON_PREMISE, type ScheduleLine, type SeasonLiveData, type Starter, type SuitorCard } from "@/lib/season-page";
+import { SEASON_PREMISE, type ScheduleLine, type SeasonLiveData, type SeasonWeek, type Starter, type SuitorCard } from "@/lib/season-page";
 import { premiereEndsAt } from "@/lib/sunday-premiere";
 import PremiereCountdown from "@/app/seasons/PremiereCountdown";
 import SeasonLeadFace from "@/app/seasons/SeasonLeadFace";
@@ -31,6 +31,8 @@ function Flairs({ flair, t = english }: { flair: Flair[] | undefined; t?: T }) {
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /** "Sunday, December 6": a ceremony's day as the show holds it (UTC). */
+/** "Thursday, December 10": the day a vote opens (its midnight, UTC). */
+const thursdayWords = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const sundayWords = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** One starter, Watch's latest-list card (app/EpisodeItem.tsx): the place's photo with both faces, the names, the title, the setting. It plays. */
@@ -70,6 +72,50 @@ function suitorLine(s: SuitorCard, lead: string): string {
     return s.went_home_on ? `Went home ${sundayWords(s.went_home_on)}${by}` : "Went home";
   }
   return "Still in";
+}
+
+/**
+ * This week on the show (lib/season-page.ts seasonWeek): the week's twist, the next ceremony and its save vote, and next
+ * week's twist. The vote itself is on Watch's Botchelor card, one tap away, so there is one ballot and one tally.
+ */
+function ThisWeek({ week, title, leadShort, t = english }: { week: SeasonWeek; title: string; leadShort: string; t?: T }) {
+  const c = week.ceremony;
+  if (!week.twist && !c) return null;
+  return (
+    <section className="card season-this-week" aria-labelledby="season-week-head" data-track-area="season-week">
+      <p className="kicker">{fillNodes(t("This week on {title}"), { title })}</p>
+      <h2 id="season-week-head">{week.twist?.label ?? t("The rose ceremony")}</h2>
+      {week.twist && <p>{week.twist.tease}</p>}
+      {c && c.vote === "open" && (
+        <p className="cta-row">
+          <Link className="button" href="/watch#rose-ceremony" data-track="season-week-vote">
+            {t("Who should {name} keep? Vote →", { name: leadShort })}
+          </Link>
+          <span className="muted small">{t("Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.", { day: sundayWords(c.held_on), name: leadShort })}</span>
+        </p>
+      )}
+      {c && c.vote === "soon" && <p className="small">{t("The save vote opens {day}. The roses go out {sunday}.", { day: thursdayWords(c.opens_at), sunday: sundayWords(c.held_on) })}</p>}
+      {c && c.finale && <p className="small">{t("The finale: {name} hands out the final rose on {day}.", { name: leadShort, day: sundayWords(c.held_on) })}</p>}
+      {week.next_twist && (
+        <p className="muted small season-week-next">
+          <strong>{fillNodes(t("Next week: {label}."), { label: week.next_twist.label })}</strong> {week.next_twist.tease}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** A suitor still in, this week (move 3, unequal dates): their dates with the lead since the last ceremony, and the two-on-one. */
+function suitorWeekLine(id: string, week: SeasonWeek | null, leadShort: string, t: T): string | null {
+  if (!week?.ceremony || week.ceremony.finale) return null;
+  const n = week.dates[id];
+  if (n === undefined) return null;
+  const dates = n === 0 ? t("No date with {name} yet this week", { name: leadShort }) : n === 1 ? t("1 date with {name} this week", { name: leadShort }) : t("{n} dates with {name} this week", { n, name: leadShort });
+  return week.two_on_one.includes(id) ? `${dates} · ${t("in the two-on-one")}` : dates;
+}
+
+function SuitorWeek({ line }: { line: string | null }) {
+  return line ? <span className="small season-week-dates">{line}</span> : null;
 }
 
 /** Preseason once the producers have picked the suitors (lib/season-cast.ts suitorQueue): who the 1st will cast. */
@@ -123,7 +169,7 @@ function ScheduleWhen({ line }: { line: ScheduleLine }) {
 export default function SeasonLive({ data, flair = new Map(), episodes = null, t = english }: { data: SeasonLiveData; /** The held weeks to watch (SeasonEpisodes.tsx). */ episodes?: ReactNode; /** By character id: what each did on closed seasons. */ flair?: ReadonlyMap<string, Flair[]>; t?: T }) {
   // The tea items below are `t` too, so the translator is `tr` inside them.
   const tr = t;
-  const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea } = data;
+  const { season, month, def, phase, arc, lead, starters, casting, suitors, schedule, contrast, premiere, previously, tea, week } = data;
   const leadShort = lead?.short ?? "the lead";
   return (
     <article className="season-live page-wide">
@@ -180,6 +226,8 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
           ))}
         </section>
       )}
+
+      {week && <ThisWeek t={t} week={week} title={def.title} leadShort={leadShort} />}
 
       {episodes}
 
@@ -277,6 +325,7 @@ export default function SeasonLive({ data, flair = new Map(), episodes = null, t
                           <strong>{s.name}</strong>
                         </Link>
                         <span className="muted small">{suitorLine(s, leadShort)}</span>
+                        <SuitorWeek line={s.state === "in" ? suitorWeekLine(s.id, week, leadShort, t) : null} />
                         <Flairs t={t} flair={flair.get(s.id)} />
                       </span>
                     </li>

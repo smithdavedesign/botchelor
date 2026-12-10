@@ -323,6 +323,36 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     expect(html).toContain("to the finale");
     expect(html).toContain("Bo Reyes");
     expect(html).not.toContain("The pilot, Meet the lead");
+    // This week on the show (seasonWeek): week 2's twist, the save vote's day, next week's twist, the suitors' week.
+    expect(data.week?.twist?.label).toBe("The hard question");
+    expect(data.week?.next_twist?.label).toBe("Hometowns");
+    expect(data.week?.ceremony).toMatchObject({ held_on: "2026-12-13", finale: false });
+    expect(data.week?.dates).toMatchObject({ "p-ana": 0, "p-di": 1 });
+    expect(html).toContain("This week on The Botchelor");
+    expect(html).toContain("Next week: Hometowns.");
+    expect(html).toContain("No date with");
+    expect(html).not.toContain("NOBODY SHOULD SEE");
+  });
+
+  it("this week: the save vote's button once its ballot is in, and the vote's state (pure)", async () => {
+    const { weekVoteState } = await import("@/lib/season-page");
+    const opensAt = DEC(10, 0);
+    expect(weekVoteState({ finale: false, opensAt, ballot: false, held: false, now: DEC(9) })).toBe("soon");
+    expect(weekVoteState({ finale: false, opensAt, ballot: true, held: false, now: DEC(10) })).toBe("open");
+    expect(weekVoteState({ finale: false, opensAt, ballot: true, held: true, now: DEC(13, 23) })).toBe("none");
+    expect(weekVoteState({ finale: true, opensAt, ballot: false, held: false, now: DEC(24) })).toBe("none");
+    await botchelorDecember();
+    await record();
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 0, 'lead')`, [SEASON, LEAD]);
+    for (const [i, id] of ["p-ana", "p-bo"].entries())
+      await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
+    await t.db.query(
+      `insert into ceremonies (season_id, held_on, week, lead_id, choices) values ($1, '2026-12-13', 2, $2, $3::jsonb)`,
+      [SEASON, LEAD, JSON.stringify([{ id: "p-ana", name: "Ana Vale" }, { id: "p-bo", name: "Bo Reyes" }])],
+    );
+    const html = htmlOf(await page("december-2026", DEC(11)));
+    expect(html).toContain('href="/watch#rose-ceremony"');
+    expect(html).toMatch(/Who should .+ keep\? Vote/);
   });
 
   it("a closed lead season is the finale's recap again", async () => {

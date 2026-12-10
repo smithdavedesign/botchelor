@@ -5427,7 +5427,17 @@ const catalog: Catalog = {
     "Keys & account": "Chaves e conta",
     "Showcase": "Vitrine",
     "follower": "seguidor",
-    "followers": "seguidores"
+    "followers": "seguidores",
+    "This week on {title}": "Esta semana em {title}",
+    "Who should {name} keep? Vote →": "Quem {name} deve manter? Vote →",
+    "Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.": "Seu voto salva um pretendente na cerimônia de {day}; os encontros de {name} decidem quem vai para casa.",
+    "The save vote opens {day}. The roses go out {sunday}.": "A votação para salvar abre {day}. As rosas são entregues {sunday}.",
+    "The finale: {name} hands out the final rose on {day}.": "A final: {name} entrega a última rosa em {day}.",
+    "Next week: {label}.": "Semana que vem: {label}.",
+    "No date with {name} yet this week": "Ainda sem encontro com {name} esta semana",
+    "1 date with {name} this week": "1 encontro com {name} esta semana",
+    "{n} dates with {name} this week": "{n} encontros com {name} esta semana",
+    "in the two-on-one": "no dois contra um"
   }
 };
 
