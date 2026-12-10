@@ -461,6 +461,15 @@ export default function AfterDarkTheater({
     return () => mq.removeEventListener("change", on);
   }, [phoneSheet]);
   const sheet = phoneSheet && phone;
+  // Up to 1360px the page's tabs leave the top bar for ⋯ (and the Gallery for the player's row): the bar has no room.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1360px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   // Make more and the ⋯ tools are menus on the overlay primitive (app/useOverlay.ts; 2026-11-20 mobile audit, C6): Escape,
   // their ✕ or a tap anywhere else closes the one on top (#1004: the ⋯ menu stayed open after other controls), and the
   // night behind them is inert and still while one is open.
@@ -476,6 +485,11 @@ export default function AfterDarkTheater({
   useOverlay(true, { root: theaterRef, outside: false });
   const toolsRef = useRef<HTMLDivElement>(null);
   useOverlay(tools, { root: toolsRef, onClose: () => setTools(false) });
+  // How a steer is taken and the suggested moves, in one menu beside the steer box (Dave, 2026-12-10: "the mobile theater
+  // is way too crowded, I can't even see the autoplay"): it was a select there and a second row under it.
+  const [steerMenu, setSteerMenu] = useState(false);
+  const steerRef = useRef<HTMLDivElement>(null);
+  useOverlay(steerMenu, { root: steerRef, onClose: () => setSteerMenu(false), modal: false });
   const [direction, setDirection] = useState("");
   // #1204 (the 2026-11-01 After Dark visitor: "While it writes, the steer box is disabled, so there is nothing to do"): a
   // steer typed while a step is being written waits here, and goes with the next step as soon as this one lands.
@@ -656,6 +670,13 @@ export default function AfterDarkTheater({
 
   const firstName = (c: CharacterRef) => c.name.split(/\s+/)[0];
   const whisperName = whisperTo ? firstName(whisperTo === "a" ? a : b) : null;
+  // The page's tabs (Gallery, Make, Set up, Two sides): along the top bar on a wide screen; on a phone the Gallery is in
+  // the player's row, with its count, and the rest are in ⋯ (2026-12-10: the strip along the foot ran off the screen).
+  const nightTabs = onPageTab && pageTabs?.length ? pageTabs : [];
+  const galleryTab = nightTabs.find((t) => t.id === "gallery") ?? null;
+  const galleryCount = galleryTab?.label.match(/\((\d+)\)/)?.[1] ?? null;
+  const howLabel = whisperName ? `🤫 ${whisperName}` : steerMode === "direct" ? "Direct" : "Nudge";
+  const ideas = onSuggest ? suggestions : [];
 
   async function next(e: FormEvent) {
     e.preventDefault();
@@ -1140,6 +1161,18 @@ export default function AfterDarkTheater({
               </button>
             )}
           </div>
+          {nightTabs.length > 0 && (
+            <nav className="ad-theater-tabs" aria-label="Their night">
+              <span className="ad-theater-tab on" aria-current="page">
+                🎬 Scene
+              </span>
+              {nightTabs.map((t) => (
+                <button key={t.id} type="button" className="ad-theater-tab" onClick={() => onPageTab?.(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+          )}
           <div className={`theater-tools${sheet ? " ad-sheet-mode" : ""}`}>
             {!sheet && (
               <>
@@ -1149,7 +1182,7 @@ export default function AfterDarkTheater({
                 {!makeMore && captureTool}
               </>
             )}
-            {(steps || sheet) && (
+            {(steps || sheet || (narrow && nightTabs.length > 0)) && (
               <div className={`ad-tools-more${tools ? " open" : ""}${sheet ? " ad-sheet" : ""}`} ref={toolsRef}>
                 <button
                   type="button"
@@ -1180,6 +1213,15 @@ export default function AfterDarkTheater({
                       {storyTool}
                     </>
                   )}
+                  {narrow && nightTabs.length > 0 && (
+                    <div className="ad-tools-night" role="group" aria-label="Their night">
+                      {nightTabs.map((t) => (
+                        <button key={t.id} type="button" className="button-ghost small" onClick={() => (setTools(false), onPageTab?.(t.id))}>
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {writerItem}
                   {stepItems}
                   {!makeMore && madeItems}
@@ -1206,8 +1248,26 @@ export default function AfterDarkTheater({
             <button type="button" className="theater-icon" onClick={replay.skip} aria-label="Catch up" title="Catch up">
               ⏭
             </button>
+            {live && onAutoplay && (
+              // Autoplay beside play and pause, where it is seen (2026-12-10: on a phone it was a row below the screen).
+              <label className="ad-autoplay" title="It carries on by itself, no Next needed, until the chapter ends">
+                <input type="checkbox" role="switch" checked={autoplay} onChange={(e) => onAutoplay(e.target.checked)} />
+                <span className="ad-auto-switch" aria-hidden="true" />
+                <span>
+                  Auto<span className="ad-autoplay-word">play</span>
+                </span>
+                {/* With no lines yet it opens the chapter, which is paid for then (the kit's price rule). */}
+                {chapterPrice}
+              </label>
+            )}
+            <span className="ad-player-gap" aria-hidden="true" />
             <TheaterListen lines={scene.lines} shown={shown.length} playing={replay.playing} a={a.id} b={b.id} nightId={live ? null : feedbackRef} onHold={setListenHold} onListening={setListening} />
             <PlaceSound venue={stage.venue} on={listening} playing={replay.playing} />
+            {galleryTab && (
+              <button type="button" className="ad-player-gallery" onClick={() => onPageTab?.("gallery")} aria-label={galleryCount ? `Gallery, ${galleryCount}` : "Gallery"} title="Their pictures, clips and nights">
+                🖼{galleryCount ? <span>{galleryCount}</span> : null}
+              </button>
+            )}
           </div>
           )}
           {live ? (
@@ -1217,34 +1277,90 @@ export default function AfterDarkTheater({
               <div className="ad-theater-steer">
                 {/* Nudge, Direct or a whisper to one of them: one control beside the box, not a row of radios (mobile
                     audit C3: the dock was five rows). */}
-                {onSteerMode && (
-                  <select
-                    className="ad-steer-how"
-                    aria-label="How strongly"
-                    title="Nudge: worked toward at the scene's own pace. Direct: done now, it can skip ahead. 🤫: a secret for one of them alone."
-                    value={whisperTo ? `whisper-${whisperTo}` : steerMode}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === "whisper-a" || v === "whisper-b") onWhisperTo?.(v === "whisper-a" ? "a" : "b");
-                      else (onWhisperTo?.(null), onSteerMode(v === "direct" ? "direct" : "nudge"));
-                    }}
-                  >
-                    <option value="nudge">Nudge</option>
-                    <option value="direct">Direct</option>
-                    {onWhisperTo &&
-                      (["a", "b"] as const).map((who) => (
-                        <option key={who} value={`whisper-${who}`}>
-                          🤫 {firstName(who === "a" ? a : b)}
-                        </option>
-                      ))}
-                  </select>
-                )}
-                {/* A Direct steer can be kept for the rest of the chapter (David, 2026-12-01: each steer back to the
-                    roleplay lasted one step). */}
-                {onKeepSteer && steerMode === "direct" && !whisperTo && (
-                  <label className="ad-steer-keep" title="Keep this steer for the rest of the chapter, not just the next lines">
-                    <input type="checkbox" checked={keepSteer} onChange={(e) => onKeepSteer(e.target.checked)} /> Keep
-                  </label>
+                {(onSteerMode || ideas.length > 0) && (
+                  <div className={`ad-steer-menu${steerMenu ? " open" : ""}`} ref={steerRef}>
+                    <button
+                      type="button"
+                      className="ad-steer-how"
+                      aria-expanded={steerMenu}
+                      aria-haspopup="dialog"
+                      aria-label={`How to steer: ${howLabel}${keepSteer && steerMode === "direct" && !whisperTo ? ", kept" : ""}${ideas.length ? ", and ideas" : ""}`}
+                      title="Nudge: worked toward at the scene's own pace. Direct: done now, it can skip ahead. 🤫: a secret for one of them alone. And ideas for the next move."
+                      onClick={() => setSteerMenu((v) => !v)}
+                    >
+                      {howLabel}
+                      {ideas.length > 0 && <span className="ad-steer-dot" aria-hidden="true" />}
+                      <span className="ad-steer-caret" aria-hidden="true">
+                        ▴
+                      </span>
+                    </button>
+                    {steerMenu && (
+                      <div className="ad-steer-pop" role="dialog" aria-label="How to steer">
+                        <p className="ad-sheet-head">
+                          <strong>Steer</strong>
+                          <OverlayClose onClose={() => setSteerMenu(false)} label="Close" />
+                        </p>
+                        {onSteerMode && (
+                          <div className="ad-steer-hows" role="group" aria-label="How strongly">
+                            {(
+                              [
+                                ["nudge", "Nudge", "at the scene's own pace"],
+                                ["direct", "Direct", "done now, it can skip ahead"],
+                              ] as const
+                            ).map(([mode, word, says]) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                aria-pressed={!whisperTo && steerMode === mode}
+                                onClick={() => (onWhisperTo?.(null), onSteerMode(mode), setSteerMenu(false))}
+                              >
+                                <strong>{word}</strong>
+                                <span>{says}</span>
+                              </button>
+                            ))}
+                            {onWhisperTo &&
+                              (["a", "b"] as const).map((who) => (
+                                <button key={who} type="button" aria-pressed={whisperTo === who} onClick={() => (onWhisperTo(who), setSteerMenu(false))}>
+                                  <strong>🤫 {firstName(who === "a" ? a : b)}</strong>
+                                  <span>a secret for them alone</span>
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                        {/* A Direct steer can be kept for the rest of the chapter (David, 2026-12-01: each steer back to the
+                            roleplay lasted one step). */}
+                        {onKeepSteer && steerMode === "direct" && !whisperTo && (
+                          <label className="ad-steer-keep" title="Keep this steer for the rest of the chapter, not just the next lines">
+                            <input type="checkbox" checked={keepSteer} onChange={(e) => onKeepSteer(e.target.checked)} /> Keep it for the rest of the chapter
+                          </label>
+                        )}
+                        {ideas.length > 0 && (
+                          <>
+                            <p className="ad-steer-pop-label">Ideas</p>
+                            <span className="ad-suggestions" role="group" aria-label="Suggested next moves">
+                              {ideas.map((sg) => (
+                                <button
+                                  key={sg.heat}
+                                  type="button"
+                                  className={`ad-suggestion is-${sg.heat}`}
+                                  disabled={busy}
+                                  // #1155: Flirt and Spicy put their words in the steer box, to send as they are or change first;
+                                  // Surprise me stays a surprise and goes at once.
+                                  onClick={() => (setSteerMenu(false), sg.heat === "mild" ? void onSuggest?.(sg.text) : (setDirection(sg.text), onWhisperTo?.(null), onSteerMode?.("nudge")))}
+                                  title={sg.heat === "mild" ? "A surprise: something they didn't see coming (sent at once)" : `Puts it in the steer box: "${sg.text}"`}
+                                  aria-label={sg.heat === "mild" ? `Surprise me: send a surprise turn${chapterTokens && !scene.lines.length ? `, ${chapterTokens} token${chapterTokens === 1 ? "" : "s"}` : ""}` : `${HEAT_WORD[sg.heat]}: put "${sg.text}" in the steer box`}
+                                >
+                                  <span className="ad-heat">{HEAT_WORD[sg.heat]}</span>
+                                  {sg.heat === "mild" && chapterPrice}
+                                </button>
+                              ))}
+                            </span>
+                            <p className="muted small">Flirt and Spicy fill the box for you to send or change. Surprise me goes at once.</p>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
                 <input
                   aria-label={whisperName ? `Whisper to ${whisperName}` : "Steer it (optional)"}
@@ -1292,37 +1408,6 @@ export default function AfterDarkTheater({
                 </button>
               </div>
               )}
-              {!waiting && (
-              <div className="ad-theater-options">
-                {onAutoplay && (
-                  <label className="ad-steer-mode" title="It carries on by itself, no Next needed, until the chapter ends">
-                    <input type="checkbox" checked={autoplay} onChange={(e) => onAutoplay(e.target.checked)} /> Autoplay
-                    {/* With no lines yet it opens the chapter, which is paid for then (the kit's price rule). */}
-                    {chapterPrice}
-                  </label>
-                )}
-                {onSuggest && suggestions.length > 0 && (
-                  <span className="ad-suggestions" role="group" aria-label="Suggested next moves">
-                    {suggestions.map((sg) => (
-                      <button
-                        key={sg.heat}
-                        type="button"
-                        className={`ad-suggestion is-${sg.heat}`}
-                        disabled={busy}
-                        // #1155: Flirt and Spicy put their words in the steer box, to send as they are or change first;
-                        // Surprise me stays a surprise and goes at once.
-                        onClick={() => (sg.heat === "mild" ? void onSuggest(sg.text) : (setDirection(sg.text), onWhisperTo?.(null), onSteerMode?.("nudge")))}
-                        title={sg.heat === "mild" ? "A surprise: something they didn't see coming (sent at once)" : `Puts it in the steer box: "${sg.text}"`}
-                        aria-label={sg.heat === "mild" ? `Surprise me: send a surprise turn${chapterTokens && !scene.lines.length ? `, ${chapterTokens} token${chapterTokens === 1 ? "" : "s"}` : ""}` : `${HEAT_WORD[sg.heat]}: put "${sg.text}" in the steer box`}
-                      >
-                        <span className="ad-heat">{HEAT_WORD[sg.heat]}</span>
-                        {sg.heat === "mild" && chapterPrice}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </div>
-              )}
               {queued && (
                 <p className="ad-theater-note ad-steer-queued" role="status">
                   ⏳ Next step{whisperName ? `, whispered to ${whisperName}` : ""}: &ldquo;{queued}&rdquo;{" "}
@@ -1363,18 +1448,6 @@ export default function AfterDarkTheater({
               </div>
             )
           )}
-          {onPageTab && pageTabs?.length ? (
-            <nav className="ad-theater-tabs scroll-row" aria-label="Their night">
-              <span className="ad-theater-tab on" aria-current="page">
-                🎬 Scene
-              </span>
-              {pageTabs.map((t) => (
-                <button key={t.id} type="button" className="ad-theater-tab" onClick={() => onPageTab(t.id)}>
-                  {t.label}
-                </button>
-              ))}
-            </nav>
-          ) : null}
         </div>
         {pickerOpened && onSetScene && (
           <SetSceneModal

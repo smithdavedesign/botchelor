@@ -316,7 +316,7 @@ describe("where the ideas sit", () => {
 });
 
 describe("the route and the page", () => {
-  it("is closed like the rest of Step in, answers the ideas and whether there are more, and the scene's menu has the switch", async () => {
+  it("is closed like the rest of Step in, answers the ideas and whether there are more, and the switch is beside Send", async () => {
     scripted();
     const sub = await subscriber();
     const a = await admin();
@@ -334,6 +334,6 @@ describe("the route and the page", () => {
     expect((await ideasPost(post(made.id, { again: "yes" }, a.cookie), ctx(made.id))).status).toBe(422);
     const page = await html(await StepInScenePage({ params: Promise.resolve({ id: made.id }) }));
     expect(page).toContain("data-step-in-ideas-toggle");
-    expect(page).toContain("💡 Ideas for what to say: on");
+    expect(page).toMatch(/aria-pressed="true" aria-label="Ideas for what to say: on"/);
   });
 });

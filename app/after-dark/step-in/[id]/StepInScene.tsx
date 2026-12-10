@@ -504,51 +504,59 @@ export default function StepInScene({
       </div>
       <div className="ad-si-col" ref={col}>
         <header className="ad-si-head">
-          <p className="kicker">
-            <Link href="/after-dark/step-in">
-              ← <Icon name="moon" /> Step in
-            </Link>
-          </p>
-          <h1>
-            <CharacterName character={view.character} link={false} size={34} />
-          </h1>
-          <p className="muted small ad-si-tagline">{STEP_IN_TAGLINE}</p>
-          <p className="ad-si-at" data-step-in-place>
-            📍 {view.place.title}
-          </p>
-          {/* How well the two know each other (./StepInBond.tsx): a quiet fold, with the place. It only ever goes up. */}
-          <BondChip bond={view.bond} name={name} />
-          {voice && canCall && live && (
-            <p className="ad-si-call-open">
-              <button type="button" className="button-ghost small" onClick={() => setCalling(true)} disabled={Boolean(busy)} data-step-in-call-open>
-                📞 Call {name}
-              </button>
+          {/* One row on top (Dave, 2026-12-10: "way too crowded"): back, their name and the place, and a call. What the
+              header used to spell out under it (the tagline, how close you are, the roleplay and its story, who you are
+              here) folds into About this scene. */}
+          <div className="ad-si-top">
+            <p className="kicker">
+              <Link href="/after-dark/step-in">
+                ← <Icon name="moon" /> Step in
+              </Link>
             </p>
-          )}
-          {view.roleplay && (
-            <p className="muted small" data-step-in-roleplay>
-              {view.roleplay.icon} {view.roleplay.title}
-              {view.roleplay.you_play ? `: you play ${view.roleplay.you_play}, ${name} plays ${view.roleplay.they_play}` : ""}
+            <h1>
+              <CharacterName character={view.character} link={false} size={34} />
+            </h1>
+            <p className="ad-si-at" data-step-in-place>
+              📍 {view.place.title}
             </p>
-          )}
-          {/* What their side of the roleplay wants, and how far its story has got (./StepInStory.tsx). */}
-          <StoryLine story={view.story} />
-          <p className="muted small">
-            {view.persona ? (
-              <>
-                You go by <strong>{view.persona.name}</strong> here.
-              </>
-            ) : view.persona_left_out ? (
-              <>
-                Who you are in scenes isn&apos;t used here (it mentions something these scenes leave out). <a href={personaHref}>Edit it</a>.
-              </>
-            ) : (
-              <>
-                <a href={personaHref}>Add who you are in scenes</a> and {name} will know your name.
-              </>
+            {voice && canCall && live && (
+              <p className="ad-si-call-open">
+                <button type="button" className="button-ghost small" onClick={() => setCalling(true)} disabled={Boolean(busy)} data-step-in-call-open>
+                  📞 Call {name}
+                </button>
+              </p>
             )}
-            {view.place.public ? " Out in public: a kiss at most, until the scene moves somewhere private." : ""}
-          </p>
+          </div>
+          <details className="ad-si-fold">
+            <summary>About this scene</summary>
+            <p className="muted small ad-si-tagline">{STEP_IN_TAGLINE}</p>
+            {/* How well the two know each other (./StepInBond.tsx). It only ever goes up. */}
+            <BondChip bond={view.bond} name={name} />
+            {view.roleplay && (
+              <p className="muted small" data-step-in-roleplay>
+                {view.roleplay.icon} {view.roleplay.title}
+                {view.roleplay.you_play ? `: you play ${view.roleplay.you_play}, ${name} plays ${view.roleplay.they_play}` : ""}
+              </p>
+            )}
+            {/* What their side of the roleplay wants, and how far its story has got (./StepInStory.tsx). */}
+            <StoryLine story={view.story} />
+            <p className="muted small">
+              {view.persona ? (
+                <>
+                  You go by <strong>{view.persona.name}</strong> here.
+                </>
+              ) : view.persona_left_out ? (
+                <>
+                  Who you are in scenes isn&apos;t used here (it mentions something these scenes leave out). <a href={personaHref}>Edit it</a>.
+                </>
+              ) : (
+                <>
+                  <a href={personaHref}>Add who you are in scenes</a> and {name} will know your name.
+                </>
+              )}
+              {view.place.public ? " Out in public: a kiss at most, until the scene moves somewhere private." : ""}
+            </p>
+          </details>
           {/* The way out of a public place, where the scene says it's held to a kiss: a story set at a bar or a wedding
               (15 of the 45 roleplays) otherwise stays there until the viewer finds "Go somewhere else" in the ⋯ menu. */}
           {live && view.place.public && somewherePrivate && (
@@ -795,14 +803,6 @@ export default function StepInScene({
                   <StepInTracker sceneId={view.id} name={name} live={live} onCrisis={setCrisis} onScene={setView} />
                   {/* Whether they write first while the viewer's away: the viewer's switch, and this scene's own. */}
                   <StepInNotesRows view={view} name={name} onScene={setView} />
-                  <button type="button" className="button-ghost small" onClick={toggleIdeas} aria-pressed={ideasOn} data-step-in-ideas-toggle>
-                    {ideasOn ? "💡 Ideas for what to say: on" : "💡 Ideas for what to say"}
-                  </button>
-                  {voice && (
-                    <button type="button" className="button-ghost small" onClick={toggleAloud} aria-pressed={aloud} data-step-in-aloud>
-                      {aloud ? `🔊 Reading ${name}'s lines aloud: on` : `🔈 Read ${name}'s lines aloud`}
-                    </button>
-                  )}
                   {voice && (
                     <button type="button" className="button-ghost small" onClick={narrator.toggle} aria-pressed={narrator.on} data-narrator title="A storyteller's voice reads the narration, and the quotes switch to their voice">
                       {narrator.on ? "📖 Narrator: on" : "📖 Narrator: off"}
@@ -844,6 +844,31 @@ export default function StepInScene({
                 data-step-in-talk={talk ? "on" : "off"}
               >
                 💬 Talk{talk ? ": on" : ""}
+              </button>
+              {/* Read aloud and the ideas, beside Talk where they're seen (they were deep in ⋯; 2026-12-10). */}
+              {voice && (
+                <button
+                  type="button"
+                  className="button-ghost small ad-si-toggle"
+                  onClick={toggleAloud}
+                  aria-pressed={aloud}
+                  aria-label={aloud ? `Reading ${name}'s lines aloud: on` : `Read ${name}'s lines aloud`}
+                  title={aloud ? `Reading ${name}'s lines aloud. Press to stop.` : `Read ${name}'s lines aloud`}
+                  data-step-in-aloud
+                >
+                  {aloud ? "🔊" : "🔈"} <span className="ad-si-toggle-word">Aloud</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="button-ghost small ad-si-toggle"
+                onClick={toggleIdeas}
+                aria-pressed={ideasOn}
+                aria-label={ideasOn ? "Ideas for what to say: on" : "Ideas for what to say"}
+                title={ideasOn ? "Ideas for what to say under each reply. Press to hide them." : "Show ideas for what to say under each reply"}
+                data-step-in-ideas-toggle
+              >
+                💡 <span className="ad-si-toggle-word">Ideas</span>
               </button>
               {/* Fair use, not a countdown: the count shows once it's running low (stepsLeftLine); it's always on the tokens page. */}
               <span className="muted small ad-si-left">{stepsLeftLine(view.steps_left) ?? ""}</span>
