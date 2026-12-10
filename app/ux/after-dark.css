@@ -5677,3 +5677,115 @@ button.ad-si-pick.on {
 .ad-si-fold[open] > summary::after {
   content: "▴";
 }
+
+/* ---------------- the theater on a phone, second pass (Dave, 2026-12-10: "still a little crowded, the status message
+   scrunched things up"; "the role-playing shouldn't be ellipsed") ---------------- */
+.ad-theater-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ad-note-short {
+  display: none;
+}
+@media (max-width: 760px) {
+  /* Two rows: the names (every word) beside ⋯ and Exit, then the chapter and the roleplay across the whole width. */
+  .theater-after-dark .theater-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+  }
+  .theater-after-dark .theater-id {
+    display: contents;
+  }
+  .theater-after-dark .theater-id strong {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    -webkit-line-clamp: unset;
+  }
+  .theater-after-dark .theater-hud .theater-tools,
+  .theater-after-dark .theater-hud:has(.ad-sheet-mode) .theater-tools {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .theater-after-dark .ad-theater-chips {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: var(--space-1);
+  }
+  .theater-after-dark button.ad-roleplay-chip {
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-align: left;
+  }
+  .theater-after-dark .theater-hud .theater-tools :is(.theater-icon, a, button) {
+    min-height: 2.25rem;
+  }
+}
+@media (max-width: 600px) {
+  /* The writing note: one short line (the full one stays for a screen reader). */
+  .theater-after-dark .ad-theater-note .ad-note-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .theater-after-dark .ad-theater-note .ad-note-short {
+    display: inline;
+  }
+  /* The player row fits a phone's width: play and pause, Autoplay, sound and the Gallery. ⏮ and ⏭ are in ⋯. */
+  .theater-after-dark .ad-player {
+    gap: 0.1rem;
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+  .theater-after-dark .ad-player .theater-icon {
+    width: 2.3rem;
+    min-width: 2.3rem;
+    height: 2.3rem;
+  }
+  .theater-after-dark:has(.ad-tools-playback) .ad-player .ad-player-jump {
+    display: none;
+  }
+  .theater-after-dark .ad-autoplay {
+    gap: 0.35rem;
+    margin: 0 0.1rem;
+    padding: 0 0.55rem 0 0.35rem;
+  }
+  .theater-after-dark .ad-player-gallery {
+    gap: 0.25rem;
+    padding: 0 0.55rem;
+  }
+}
+/* ⏮ From the top and ⏭ Catch up in ⋯ only where the player's row leaves them out. */
+@media (min-width: 601px) {
+  .ad-tools-items .ad-tools-playback {
+    display: none;
+  }
+}
+/* 📖 Narrator (Dave, 2026-12-10: "there is no idea what the book is for"): named, and in the player only while 🔊 is on,
+   the only time it does anything. */
+.theater-after-dark .ad-player .theater-icon[aria-pressed="false"] + [data-narrator] {
+  display: none;
+}
+.theater-after-dark .ad-player .theater-icon[data-narrator] {
+  width: auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
