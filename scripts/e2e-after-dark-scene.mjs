@@ -297,7 +297,7 @@ async function main() {
       const { prompt } = await res.json();
       console.log(`      ${prompt}`);
       // One context for every picture (PR 3): drawn from their two faces, never guessed from words.
-      assert(/Make one (?:photograph|[^.]*illustration) of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
+      assert(/Make one (?:photograph|.{0,40}?illustration) of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
       assert(/The place: an awkward double date with a smug couple who finish each other's sentences\./.test(prompt), "no double date in the place");
       assert(/in a fitted white t-shirt and blue jeans/.test(prompt), "Lexi isn't in her own everyday outfit");
       assert(/both fully clothed/.test(prompt), "not fully clothed at a restaurant");
