@@ -920,7 +920,7 @@ export function keyframePrompt(
   const head = opts.reference
     ? `Make one photograph of the ${a.noun} from Picture 1 and the ${b.noun} from Picture 2 together, posed, framed and placed like Picture 3.`
     : `Make one photograph of the ${a.noun} from Picture 1 and the ${b.noun} from Picture 2 together${withSet ? ", in the place from Picture 3" : ""}.`;
-  const where = place ? `The place: ${place.replace(/[.\s]+$/, "")}.` : "";
+  const where = place ? placeLine(place, withSet && !opts.reference ? 3 : null) : "";
   // A chosen light (the Studio's shoots together, lib/adult/studio.ts) instead of the set's own.
   const light = opts.light ? `Light: ${opts.light}.` : "";
   // The owner's own words lead the picture (David, 2026-10-24: in the theater, guide the scene picture for the exact
@@ -962,7 +962,7 @@ export function povPrompt(
   const head = opts.continueFrom
     ? `Make one first-person photograph of ${shown.tag} from Picture 1, seen through the viewer's eyes, ${opts.continueFrom === "same" ? "at the very moment in Picture 2" : "a few seconds after the moment in Picture 2"}: keep its place, its light, its camera angle and framing, and what ${shown.tag} is wearing or not.`
     : `Make one first-person photograph of ${shown.tag} from Picture 1${withSet ? ", in the place from Picture 2" : ""}, seen through the viewer's eyes.`;
-  const where = place ? `The place: ${place.replace(/[.\s]+$/, "")}.` : "";
+  const where = place ? placeLine(place, withSet ? 2 : null) : "";
   const light = opts.light ? `Light: ${opts.light}.` : "";
   const custom = opts.custom?.trim() ? `Most important, do exactly this: ${asViewer(opts.custom.trim()).replace(/[.\s]*$/, "")}. ` : "";
   const dialog = opts.dialog?.trim() ? ` A speech bubble near them reads: "${opts.dialog.trim().replace(/"/g, "'")}".` : "";
@@ -981,6 +981,16 @@ export function povPrompt(
   // One person in it: "An adult.", not "Both are adults."
   const tail = opts.alone ? tailAt(stage, opts.explicit ?? true).replace("Both are adults.", "An adult.") : tailAt(stage, opts.explicit ?? true);
   return styledPrompt(fitPrompt([head, opts.older ?? ""], `${custom}${asViewer(still)}${extra}${dialog}`, [where, light, keep, steer, tail]), cast);
+}
+
+/**
+ * The moment's place in words. With the place's drawn set among the pictures, the words say where in that room they are
+ * and the room itself is the set's, so its bed, sheets and walls stay the same picture to picture (the Dorian hotel scene,
+ * 2026-12-09: a new bedspread in each of twelve pictures of one room, each moment's words describing its own).
+ */
+function placeLine(place: string, setPicture: number | null): string {
+  const words = place.replace(/[.\s]+$/, "");
+  return setPicture ? `Where they are in the place from Picture ${setPicture} (its room, its furniture, its bedding and its walls as they are there): ${words}.` : `The place: ${words}.`;
 }
 
 /** Said in every first-person picture: the one shown is drawn once, one head on one body. */
