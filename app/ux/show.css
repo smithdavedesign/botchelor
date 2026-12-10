@@ -2750,3 +2750,184 @@ main:has(> .couple-page) {
 .studio-showcase-link {
   margin-block: var(--space-2);
 }
+
+/* The floating vote card (WatchRoom.tsx VoteToast, 2026-12-10): a poll's options and countdown over the date, there only
+   while a poll is open. Bottom right beside the date on a wide screen; on a phone, above the Vote/Chat bar. */
+.vote-toast {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(22rem, calc(100% - 2 * var(--gutter)));
+  margin: 0;
+  padding: var(--space-3);
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: vote-toast-in 260ms ease-out;
+}
+@keyframes vote-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+.vote-toast-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.vote-toast-head .watch-dot {
+  flex: 0 0 auto;
+}
+.vote-toast-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+.vote-toast-time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--accent-text);
+}
+.vote-toast button.vote-toast-fold {
+  flex: 0 0 auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font-size: var(--text-md);
+}
+.vote-toast-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.vote-toast button.vote-toast-option {
+  flex: 1 1 8rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.vote-toast button.vote-toast-option.chosen {
+  color: var(--on-photo);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+/* The time left, as a bar draining along the card's foot. */
+.vote-toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+.vote-toast .error {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+/* Folded (after a vote, or on "–"): a small pill with the time left; a tap opens the card again. */
+button.vote-toast.is-folded {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+}
+/* In the theater: dark, on the scene's left, over a character's middle and clear of the speech bubbles at the foot
+   (the sidebar is on the right). */
+.vote-toast.is-dark {
+  top: 38%;
+  bottom: auto;
+  left: var(--space-4);
+  right: auto;
+  z-index: 220;
+  color: var(--on-photo);
+  background: rgb(12 8 16 / 88%);
+  border-color: rgb(255 255 255 / 18%);
+  backdrop-filter: blur(10px);
+}
+.vote-toast.is-dark .vote-toast-time {
+  color: var(--on-photo);
+}
+.vote-toast.is-dark button.vote-toast-option {
+  color: var(--on-photo);
+  background: rgb(255 255 255 / 8%);
+  border-color: rgb(255 255 255 / 20%);
+}
+.vote-toast.is-dark button.vote-toast-option.chosen {
+  color: var(--on-photo);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+@media (max-width: 59.99rem) {
+  /* Above the phone bar (.watch-dock), full width, and the page gets room to scroll the date's foot clear of it. */
+  .vote-toast:not(.is-dark) {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    bottom: calc(4.5rem + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  }
+  button.vote-toast.is-folded:not(.is-dark) {
+    left: auto;
+  }
+  .watch:has(> .vote-toast) {
+    padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 760px) {
+  /* A phone's theater: a strip between the scene and the thread, in the flow, so it never covers the newest line or
+     the message box. */
+  .vote-toast.is-dark {
+    position: relative;
+    top: auto;
+    left: auto;
+    bottom: auto;
+    flex: 0 0 auto;
+    width: auto;
+    margin: var(--space-2) var(--gutter);
+    animation-name: vote-toast-drop;
+  }
+  button.vote-toast.is-dark.is-folded {
+    align-self: center;
+  }
+}
+@keyframes vote-toast-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-toast {
+    animation: none;
+  }
+  .vote-toast-bar {
+    transition: none;
+  }
+}

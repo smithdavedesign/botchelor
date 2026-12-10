@@ -3,7 +3,7 @@ import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { CONVERSATION_TURNS, POINTS_PER_CORRECT_PICK, WATCH_PHASES } from "@/lib/rules";
+import { CONVERSATION_TURNS, POINTS_PER_CORRECT_PICK, WATCH_PHASES, WATCH_POLL_SECONDS } from "@/lib/rules";
 import {
   castVote,
   createPremiereParty,
@@ -321,9 +321,10 @@ describe("audience polls are opinion, not control", () => {
     expect(atVerdict.chemistry.options.every((o) => o.count === 0)).toBe(true); // …but the split is not.
     expect(atVerdict.chemistry.my_choice).toBe("yes");
 
-    // While it's open, the room counts down to the moment it closes (the decision).
+    // While it's open, the room counts down the poll's short window (WATCH_POLL_SECONDS), not to the decision.
     expect(atVerdict.chemistry.open).toBe(true);
-    expect(atVerdict.chemistry.closes_in).toBe(phaseAt("decision") - phaseAt("verdict"));
+    expect(atVerdict.chemistry.closes_in).toBe(WATCH_POLL_SECONDS);
+    expect((await castVote(t.db, partyId, userIdOf(viewer), "chemistry", "no", at(phaseAt("verdict") + WATCH_POLL_SECONDS))).ok).toBe(false);
 
     const atDecision = (await getRoomState(t.db, partyId, userIdOf(viewer), at(phaseAt("decision"))))!;
     expect(atDecision.chemistry.show_results).toBe(true);
@@ -345,11 +346,36 @@ describe("audience polls are opinion, not control", () => {
     expect((await castVote(t.db, partyId, viewer, "chemistry", "yes", at(phaseAt("decision")))).ok).toBe(false);
   });
 
-  it("the question poll opens during the challenge and closes at the verdict", async () => {
+  it("the question poll opens as the challenge starts, for WATCH_POLL_SECONDS, and shows its pick when it closes", async () => {
     const { partyId } = await premiereAtT0();
     const viewer = userIdOf(newUserCookie());
+    const closes = phaseAt("act2") + WATCH_POLL_SECONDS;
     expect((await castVote(t.db, partyId, viewer, "question", "truth", at(phaseAt("act2")))).ok).toBe(true);
-    expect((await castVote(t.db, partyId, viewer, "question", "dare", at(phaseAt("verdict")))).ok).toBe(false);
+    expect((await castVote(t.db, partyId, viewer, "question", "dare", at(closes - 1))).ok).toBe(true);
+    expect((await castVote(t.db, partyId, viewer, "question", "truth", at(closes))).ok).toBe(false);
+    const after = (await getRoomState(t.db, partyId, viewer, at(closes)))!;
+    expect(after.question.show_results).toBe(true);
+    expect(after.question.prompt).toContain("Dare");
+  });
+
+  it("keeps every poll short and one at a time (2026-12-10: long votes made people bounce)", async () => {
+    const { partyId } = await premiereAtT0();
+    const viewer = userIdOf(newUserCookie());
+    const openAt: Record<string, number[]> = { question: [], chaos: [], chemistry: [] };
+    for (let s = 0; s <= phaseAt("wrap"); s++) {
+      const room = (await getRoomState(t.db, partyId, viewer, at(s)))!;
+      const open = (["question", "chaos", "chemistry"] as const).filter((p) => room[p].open);
+      expect(open.length, `second ${s}: ${open.join(", ")}`).toBeLessThanOrEqual(1);
+      for (const p of open) {
+        openAt[p].push(s);
+        expect(room[p].closes_in!, `${p} at ${s}`).toBeLessThanOrEqual(WATCH_POLL_SECONDS);
+      }
+    }
+    for (const [p, seconds] of Object.entries(openAt)) expect(seconds.length, p).toBe(WATCH_POLL_SECONDS);
+    // Each lands on its own beat: the challenge, the twist, the verdict.
+    expect(openAt.question[0]).toBe(phaseAt("act2"));
+    expect(openAt.chaos[0]).toBe(phaseAt("twist"));
+    expect(openAt.chemistry[0]).toBe(phaseAt("verdict"));
   });
 
   it("a chemistry vote never earns points", async () => {
@@ -455,20 +481,21 @@ async function episodeOf(partyId: string): Promise<string> {
 }
 
 describe("the chaos button (fair interactive theatre)", () => {
-  it("accepts a chaos curveball during the challenge, and rejects it when the window is closed", async () => {
+  it("accepts a chaos curveball at the twist, and rejects it when the window is closed", async () => {
     const { partyId } = await premiereAtT0("friends");
     const voter = userIdOf(newUserCookie());
-    expect((await castVote(t.db, partyId, voter, "chaos", "heat", at(phaseAt("act2")))).ok).toBe(true);
+    expect((await castVote(t.db, partyId, voter, "chaos", "heat", at(phaseAt("act2")))).ok).toBe(false);
+    expect((await castVote(t.db, partyId, voter, "chaos", "heat", at(phaseAt("twist")))).ok).toBe(true);
     expect((await castVote(t.db, partyId, voter, "chaos", "heat", at(phaseAt("preshow")))).ok).toBe(false);
   });
 
   it("reveals a non-canon chaos timeline at the decision; the real ending is untouched", async () => {
     const { partyId } = await premiereAtT0("friends");
-    await castVote(t.db, partyId, userIdOf(newUserCookie()), "chaos", "heat", at(phaseAt("act2")));
-    await castVote(t.db, partyId, userIdOf(newUserCookie()), "chaos", "heat", at(phaseAt("act2")));
+    await castVote(t.db, partyId, userIdOf(newUserCookie()), "chaos", "heat", at(phaseAt("twist")));
+    await castVote(t.db, partyId, userIdOf(newUserCookie()), "chaos", "heat", at(phaseAt("twist")));
 
-    // During the challenge: votes open, no timeline yet.
-    const mid = (await getRoomState(t.db, partyId, null, at(phaseAt("act2"))))!;
+    // At the twist: votes open, no timeline yet.
+    const mid = (await getRoomState(t.db, partyId, null, at(phaseAt("twist"))))!;
     expect(mid.chaos.open).toBe(true);
     expect(mid.chaos.timeline).toBeNull();
 
