@@ -94,7 +94,7 @@ describe("the date a tag names (pure)", () => {
   });
 
   it("the schema adds the column at the end, and never backfills inside the schema script", () => {
-    const db = readFileSync(join(process.cwd(), "lib/db.ts"), "utf8");
+    const db = readFileSync(join(process.cwd(), "lib/db-schema.ts"), "utf8");
     expect(db).toContain("alter table companion_messages add column if not exists episode_id text;");
     expect(db).toContain("create index if not exists companion_messages_episode_idx on companion_messages (episode_id) where episode_id is not null;");
     expect(db).not.toMatch(/update companion_messages set episode_id/);

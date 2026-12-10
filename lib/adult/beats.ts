@@ -47,6 +47,7 @@ import { looksPictureWords } from "../looks";
 import { scenarioById } from "./scenarios";
 import { overCap } from "./usage";
 
+const KISSING = 2;
 const UNDRESSING = 3;
 const SEX = 4;
 
@@ -488,7 +489,7 @@ export async function beatPicturesSettled(): Promise<void> {
 export type WearingFrom = "story" | "looks" | "stage" | "guess" | "roleplay";
 
 export type PicturePlan =
-  | { ok: true; fields: PictureFields; wearing_from: WearingFrom; edit: PictureEdit | null; prompt: string; promptFor: (withSet: boolean, older?: boolean) => string; characters: [Character, Character]; stage: number; act: string; eyes: Eyes | null }
+  | { ok: true; fields: PictureFields; wearing_from: WearingFrom; edit: PictureEdit | null; prompt: string; promptFor: (withSet: boolean, older?: boolean) => string; characters: [Character, Character]; stage: number; dressed: number; act: string; eyes: Eyes | null }
   | { ok: false; status: number; message: string };
 
 /**
@@ -598,7 +599,9 @@ export async function planBeat(
     if (brief.place) fields.place = brief.place;
     if (brief.mood) fields.mood = [roleplay?.title, brief.mood].filter(Boolean).join(" · ");
   }
-  const shown = (brief?.act ? choices.find((a) => a.id === brief.act) : undefined) ?? act;
+  // Read as dressed with no act picked from the lines, a sex act the stage guessed gives way to the dressed one (BriefState).
+  const dressedAct = brief?.state === "dressed" && !brief.act && (act?.minStage ?? 0) >= UNDRESSING ? actById(stage >= KISSING ? "kiss" : "close") : undefined;
+  const shown = (brief?.act ? choices.find((a) => a.id === brief.act) : undefined) ?? dressedAct ?? act;
   const actId = shown?.id ?? beat.act;
   // The owner's changes, held to the lines and the pair's limits like everything drawn.
   const own = cleanEdit(edit);
@@ -618,16 +621,21 @@ export async function planBeat(
   const place = own?.place ?? fields.place;
   const where = place ? placeWords(place, cast) : null;
   // What they wear: the owner's own words, else the brief's, else their own outfits (stage clothes words past them, clothesAt).
-  const clothes = own?.wearing ?? (keepTonight && tonight ? `${tonight.wearing.replace(/[.\s]+$/, "")}, ${tonight.from === "story" ? "both still dressed" : "both fully clothed"}` : briefClothes(brief, stage)) ?? (outfits ? `${outfits}, both fully clothed` : undefined);
+  // How dressed the picture draws them: the stage, unless the brief read them as more dressed than that (BriefState).
+  const dressed = brief?.state === "dressed" ? Math.min(stage, KISSING) : brief?.state === "half" ? Math.min(stage, UNDRESSING) : stage;
+  const redressed = dressed < stage && dressed < UNDRESSING ? (brief?.wearing ? `${brief.wearing.replace(/[.\s]+$/, "")}, both still dressed, fully clothed and not nude` : outfits ? `${outfits}, both fully clothed and not nude` : undefined) : dressed < stage ? brief?.wearing || undefined : undefined;
+  const clothes = own?.wearing ?? redressed ?? (keepTonight && tonight ? `${tonight.wearing.replace(/[.\s]+$/, "")}, ${tonight.from === "story" ? "both still dressed" : "both fully clothed"}` : briefClothes(brief, stage)) ?? (outfits ? `${outfits}, both fully clothed` : undefined);
+  // The stage the picture is drawn at: a dressed moment that isn't a sex act is drawn as dressed, not "explicit".
+  const drawAt = shown && shown.minStage >= SEX ? stage : Math.min(stage, Math.max(dressed, shown?.minStage ?? 0));
   const facesFree = Boolean(said) && setsCamera(said, custom);
   const opts = { explicit: limits.explicit, custom, dialog: beat.dialog ?? undefined, ...(clothes ? { clothes: withoutNames(clothes, cast) } : {}), ...(facesFree ? { faces: false } : {}) };
   // `older`: the second try after an age check read one of them as young (drawBeat).
   const promptFor = (withSet: boolean, older = false) => {
     const o = older ? { ...opts, older: OLDER_WORDS } : opts;
-    return eyes ? povPrompt(cast, eyes, framed, where, stage, withSet, o) : keyframePrompt(cast, framed, where, stage, withSet, o);
+    return eyes ? povPrompt(cast, eyes, framed, where, drawAt, withSet, o) : keyframePrompt(cast, framed, where, drawAt, withSet, o);
   };
   const wearing_from: WearingFrom = keepTonight && tonight ? tonight.from : brief?.wearing ? "story" : stage >= UNDRESSING ? "stage" : fromLooks;
-  return { ok: true, fields, wearing_from, edit: own, prompt: promptFor(false), promptFor, characters: [ca, cb], stage, act: actId, eyes };
+  return { ok: true, fields, wearing_from, edit: own, prompt: promptFor(false), promptFor, characters: [ca, cb], stage, dressed, act: actId, eyes };
 }
 
 /**
@@ -819,7 +827,7 @@ async function drawBeat(db: Db, beat: BeatRow, baseUrl: string): Promise<{ ok: t
         db,
         beat.owner_id,
         [ca, cb],
-        { place: beat.place, stage, promptFor, act: plan.act, ...(plan.eyes ? { eyes: plan.eyes } : {}) },
+        { place: beat.place, stage, dressed: plan.dressed, promptFor, act: plan.act, ...(plan.eyes ? { eyes: plan.eyes } : {}) },
         { keys, settings, baseUrl, reject, scene: { chapter: beat.chapter, place: beat.place } },
       );
     let kept = await draw(plan.promptFor);

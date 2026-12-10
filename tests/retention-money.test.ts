@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MONEY_COLUMNS, MONEY_EXEMPT } from "@/lib/retention";
 
-const SCHEMA = readFileSync(join(__dirname, "..", "lib", "db.ts"), "utf8");
+const SCHEMA = readFileSync(join(__dirname, "..", "lib", "db-schema.ts"), "utf8");
 const MONEY_TABLE = /order|payment|payout|entitle|credit|token|tip|purchase|billing/;
 /** A column that names a person: user_id, owner_id, buyer_user, from_user and the like. */
 const PERSON_COLUMN = /^(?:[a-z]+_)?(?:user|user_id|owner|owner_id|buyer|seller|creator_id|account_id)$|^(?:buyer|seller|from|to)_user$/;

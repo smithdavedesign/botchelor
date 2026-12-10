@@ -148,7 +148,7 @@ describe("stored", () => {
   });
 
   it("the schema adds the two columns at the end, with partial indexes", () => {
-    const db = readFileSync(join(process.cwd(), "lib/db.ts"), "utf8");
+    const db = readFileSync(join(process.cwd(), "lib/db-schema.ts"), "utf8");
     expect(db).toContain("alter table web_events add column if not exists character_id text;");
     expect(db).toContain("alter table web_events add column if not exists episode_id text;");
     expect(db).toContain("on web_events (character_id, at) where character_id is not null;");

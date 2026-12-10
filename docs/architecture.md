@@ -66,7 +66,7 @@ lib/db.ts                 the only database surface: query() and exec()
 Postgres                  Neon in production; PGlite (a file, or in-memory for tests) locally
 ```
 
-`lib/db.ts` owns the schema as one idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … IF NOT
+`lib/db.ts` owns the schema (its SQL is in `lib/db-schema.ts`) as one idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE … IF NOT
 EXISTS` script, run behind an advisory lock on the first database call of a cold start (`ensureSchema`),
 which also upserts the house cast. **There is no migration step and no migration tool**: a deploy
 upgrades a live database in place. Anything you add to the schema has to be safe to run again.
@@ -295,6 +295,6 @@ a run (`HARNESS_PASS_ENV=A,B` passes others on purpose).
 | a curated look | `lib/presets.ts` — the palette mapping gives it traits and behaviour |
 | a new outcome input | `lib/engine.ts` + `lib/simulation.ts`, and extend the box score if it should be visible |
 | a sellable item | `lib/catalog.ts` + `lib/payments.ts`; it must not touch points |
-| a schema change | `lib/db.ts`, as idempotent DDL that is safe on a live database |
+| a schema change | `lib/db-schema.ts`, as idempotent DDL that is safe on a live database |
 | a new endpoint | `app/api/**/route.ts`: zod body, `session(req)`, `lib/` for the work, and a route-listing test if it could touch money or points |
 | a stage (somewhere characters play a scene in front of someone) | `app/Scene.tsx` for the place, `app/stage/` for the person's controls, and the checklist in [stages.md](stages.md) |

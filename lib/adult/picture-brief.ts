@@ -28,13 +28,20 @@ const BRIEF_REPLY_TOKENS = 450;
 /** The most of a chapter it reads, from its end (a chapter is at most 120 lines). */
 const BRIEF_LINES = 120;
 /** Each field's longest, so the picture's prompt keeps room for the moment itself (reels.ts fitPrompt). */
-const MAX = { place: 220, wearing: 300, kept_on: 160, happening: 300, mood: 140, act: 40 } as const;
+const MAX = { place: 220, wearing: 300, kept_on: 160, happening: 300, mood: 140, act: 40, state: 10 } as const;
 
 /**
  * What the brief says: the form's four fields, what's still on once they're undressed ("" for nothing), and, for a
  * picture whose act was only a guess from the stage, the act the lines show (one of BriefInput.acts; "" when not asked).
  */
-export type Brief = { place: string; wearing: string; kept_on: string; happening: string; mood: string; act: string };
+export type Brief = { place: string; wearing: string; kept_on: string; happening: string; mood: string; act: string; state: BriefState };
+
+/**
+ * How dressed they are at the moment, as the lines' narration has it ("" when it wasn't said): the stage is a word count
+ * that only ever rises, so a dressed moment after a swear, some dirty talk or clothes put back on read as nude (David,
+ * 2026-12-10: "in the scene they are dressed but a nude is generated"). It only ever lowers what they wear in the picture.
+ */
+export type BriefState = "dressed" | "half" | "naked" | "";
 
 export type BriefInput = {
   owner: string;
@@ -67,7 +74,7 @@ export type BriefInput = {
 const SYSTEM = [
   "You read a private, adults-only scene between two consenting adults and describe one moment of it for a photographer who will take a single photograph of it. You say what is true at that moment, plainly, as facts.",
   "Only what the lines say or plainly imply, and only what you're sure of: never \"likely\", \"maybe\" or \"probably\". Add nothing: no new act, no one else in the picture, nothing more explicit than the lines are. Both of them are adults. Never write anything that makes either of them seem under 18.",
-  'Reply with JSON only, nothing else: {"place": "...", "wearing": "...", "kept_on": "...", "happening": "...", "mood": "...", "act": "..."}',
+  'Reply with JSON only, nothing else: {"place": "...", "wearing": "...", "kept_on": "...", "happening": "...", "mood": "...", "act": "...", "state": "dressed" | "half" | "naked"}',
 ].join("\n");
 
 /** The call's two messages: the rules, then the night as it stands and the chapter up to the moment. Pure. */
@@ -86,7 +93,7 @@ export function briefMessages(input: BriefInput): { role: "system" | "user"; con
         `Where the night is: ${input.place || "not said"}.`,
         ...(input.scenario ? [`Tonight's scenario: ${input.scenario}`] : []),
         ...(input.roleplay ? [`Tonight's roleplay: ${input.roleplay}`] : []),
-        `How far it has gone by the moment: ${input.dressed}.`,
+        `A guess from the words of how far it has gone by the moment (it can be wrong: a swear, talk about sex, clothes put back on): ${input.dressed}. Go by what the lines show.`,
         `The photograph shows: ${input.shows}.`,
         "",
         `The chapter so far, oldest first. The last line, ${last}, is the moment:`,
@@ -101,6 +108,7 @@ export function briefMessages(input: BriefInput): { role: "system" | "user"; con
         input.acts?.length
           ? `- act: of these, the one closest to how their bodies are at that moment, by its id: ${input.acts.map((a) => `${a.id} (${a.label.toLowerCase()})`).join(", ")}.`
           : '- act: "".',
+        '- state: how dressed they are at that moment, as the narration shows it: "dressed" (their clothes on), "half" (some clothes off or open) or "naked". Clothes taken off earlier stay off unless a line puts them back on.',
       ].join("\n"),
     },
   ];
@@ -111,7 +119,9 @@ export function parseBrief(raw: string): Brief | null {
   try {
     const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as Record<string, unknown>;
     const field = (k: keyof Brief) => (typeof o[k] === "string" ? (o[k] as string).trim().replace(/\s+/g, " ").slice(0, MAX[k]) : "");
-    const b: Brief = { place: field("place"), wearing: field("wearing"), kept_on: field("kept_on"), happening: field("happening"), mood: field("mood"), act: field("act").toLowerCase() };
+    const said = field("state").toLowerCase();
+    const state: BriefState = said === "dressed" || said === "half" || said === "naked" ? said : "";
+    const b: Brief = { place: field("place"), wearing: field("wearing"), kept_on: field("kept_on"), happening: field("happening"), mood: field("mood"), act: field("act").toLowerCase(), state };
     // "none", "nothing", "n/a": nothing kept on.
     if (/^(?:none|nothing|n\/?a|-|"")\.?$/i.test(b.kept_on)) b.kept_on = "";
     return b.wearing || b.happening ? b : null;
@@ -122,7 +132,7 @@ export function parseBrief(raw: string): Brief | null {
 
 /** The brief's fields that may be used: one that crosses a line (`ok` false) is "" (that field's old guess stands). Pure. */
 export function holdBrief(b: Brief, ok: (words: string) => boolean): Brief {
-  return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v && ok(v) ? v : ""])) as Brief;
+  return { ...(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v && ok(v) ? v : ""])) as Brief), state: b.state ?? "" };
 }
 
 let testBrief: Model | null | undefined;
@@ -144,7 +154,8 @@ export const briefWriter = (db: Db): Promise<Model | null> => briefModel(db);
 /** What a brief is kept by: everything it read, so the same moment reads the same, and changed lines read again. */
 const keyOf = (input: BriefInput) =>
   createHash("sha256")
-    .update(JSON.stringify([input.owner, input.scene, input.night, input.chapter, input.lines.slice(-BRIEF_LINES), input.usual, input.place, input.roleplay, input.scenario ?? null, input.dressed, input.shows, input.acts?.map((a) => a.id) ?? null]))
+    // "brief_2": read again with how dressed they are (state), 2026-12-10.
+    .update(JSON.stringify(["brief_2", input.owner, input.scene, input.night, input.chapter, input.lines.slice(-BRIEF_LINES), input.usual, input.place, input.roleplay, input.scenario ?? null, input.dressed, input.shows, input.acts?.map((a) => a.id) ?? null]))
     .digest("hex")
     .slice(0, 40);
 

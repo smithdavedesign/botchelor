@@ -304,6 +304,6 @@ describe("in a scene", () => {
     walk(join(root, "app"));
     expect(hits).toContain("lib/adult/facts.ts");
     // lib/account.ts only deletes them, with everything else of a deleted account's (deleteAfterDarkData).
-    expect(hits.filter((p) => !p.startsWith("lib/adult/") && p !== "lib/db.ts" && p !== "lib/account.ts")).toEqual([]);
+    expect(hits.filter((p) => !p.startsWith("lib/adult/") && p !== "lib/db-schema.ts" && p !== "lib/account.ts")).toEqual([]);
   });
 });

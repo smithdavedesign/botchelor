@@ -401,7 +401,9 @@ export async function keepPictureOfBoth(
   db: Db,
   ownerId: string,
   [ca, cb]: [Character, Character],
-  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number; act?: string; eyes?: Eyes },
+  // `dressed`: how dressed they are, when the moment's narration has them more dressed than the stage (lib/adult/beats.ts):
+  // it picks the pictures the edit starts from, which keep what they wear.
+  plan: { promptFor: (withSet: boolean) => string; place: string | null; stage?: number; dressed?: number; act?: string; eyes?: Eyes },
   ctx: KeepContext & { scene?: { chapter: number; place: string | null } },
 ): Promise<{ ok: true; picture: Media } | KeepFailure> {
   const { baseUrl } = ctx;
@@ -410,7 +412,8 @@ export async function keepPictureOfBoth(
   try {
     for (const c of [ca, cb]) await ensureBaseline(db, ownerId, c);
     // At sex (NUDE_FROM), from their nude baselines: an edit keeps what the pictures it starts from wear (lib/adult/attire.ts).
-    const nude = (plan.stage ?? 0) >= NUDE_FROM ? await nudeBaselines(db, ownerId, ca, cb, baseUrl) : null;
+    const attire = plan.dressed ?? plan.stage ?? 0;
+    const nude = attire >= NUDE_FROM ? await nudeBaselines(db, ownerId, ca, cb, baseUrl) : null;
     const bases = nude ?? (await baselines(db, ca.id, cb.id, ownerId));
     if (!bases) throw new Error("a picture of each of them is needed first");
     // A night's picture from undressing on: each one's body reference from the Studio, head to toe, when they have one
@@ -418,8 +421,8 @@ export async function keepPictureOfBoth(
     // From sex on, only a body reference that's itself nude: an edit keeps what its pictures wear, whatever the prompt
     // says, so a dressed one gives way to the nude baseline. Before sex, for the same reason, only one that isn't: a nude
     // one drew someone the moment still has dressed half naked (2026-12-01), so it gives way to the dressed face.
-    const bodies = ctx.scene && (plan.stage ?? 0) >= BODY_FROM ? await bodyReferences(db, ownerId, [ca.id, cb.id]) : [null, null];
-    const usable = bodies.map((r) => (r && ((plan.stage ?? 0) >= NUDE_FROM ? r.nude : !r.nude) ? r.id : null));
+    const bodies = ctx.scene && attire >= BODY_FROM ? await bodyReferences(db, ownerId, [ca.id, cb.id]) : [null, null];
+    const usable = bodies.map((r) => (r && (attire >= NUDE_FROM ? r.nude : !r.nude) ? r.id : null));
     const both = bases.map((id, i) => signedMediaUrl(usable[i] ?? id, baseUrl));
     // Seen through one of their eyes: only the other one's face (one face to keep, nothing to blend).
     const faces = plan.eyes ? [both[plan.eyes === "a" ? 1 : 0]] : both;
