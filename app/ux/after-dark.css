@@ -5303,11 +5303,11 @@ button.ad-si-pick.on {
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
-  background: #fff;
+  background: var(--night-ink);
   transition: transform 0.15s;
 }
 .ad-autoplay input:checked + .ad-auto-switch {
-  background: var(--night-accent, #e7609f);
+  background: var(--night-accent);
 }
 .ad-autoplay input:checked + .ad-auto-switch::after {
   transform: translateX(0.85rem);
@@ -5363,17 +5363,17 @@ button.ad-si-pick.on {
   cursor: pointer;
 }
 .theater-after-dark .ad-steer-how[aria-expanded="true"] {
-  border-color: var(--night-accent, #e7609f);
+  border-color: var(--night-accent);
 }
 .ad-steer-dot {
   flex: none;
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background: var(--night-accent, #e7609f);
+  background: var(--night-accent);
 }
 .ad-steer-caret {
-  font-size: 0.7em;
+  font-size: var(--text-2xs);
   opacity: 0.8;
 }
 .ad-steer-pop {
@@ -5387,8 +5387,8 @@ button.ad-si-pick.on {
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 1rem;
-  background: #241a3b;
+  border-radius: var(--radius-lg);
+  background: var(--night-card);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   color: var(--night-ink);
   text-align: left;
@@ -5416,7 +5416,7 @@ button.ad-si-pick.on {
   min-height: 2.9rem;
   padding: 0.4rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--night-ink);
   font: inherit;
@@ -5429,7 +5429,7 @@ button.ad-si-pick.on {
   color: var(--night-muted);
 }
 .ad-steer-hows button[aria-pressed="true"] {
-  border: 2px solid var(--night-accent, #e7609f);
+  border: 2px solid var(--night-accent);
   background: rgba(231, 96, 159, 0.14);
 }
 .ad-steer-pop .ad-steer-keep {
@@ -5522,7 +5522,7 @@ button.ad-si-pick.on {
 @media (max-width: 760px) {
   /* The dock is solid and under the words, never over them: the player, then the steer row. */
   .theater-after-dark .ad-theater-bottom {
-    background: #170e27;
+    background: var(--night-card);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
   .theater-after-dark .ad-player {
@@ -5667,7 +5667,7 @@ button.ad-si-pick.on {
 .ad-si-fold > summary::after {
   content: "▾";
   margin-left: 0.35rem;
-  font-size: 0.8em;
+  font-size: var(--text-2xs);
 }
 .ad-si-fold[open] > summary::after {
   content: "▴";
