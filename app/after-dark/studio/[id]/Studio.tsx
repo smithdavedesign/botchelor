@@ -46,7 +46,7 @@ import type { Library } from "@/lib/studio/library";
 import { okJson } from "@/lib/ok-json";
 
 /** A tile's time and a shoot's date, in the viewer's own clock (LocalTime.tsx: never on the server). */
-const TILE_TIME = { time: true, hour: "2-digit", minute: "2-digit" } as const;
+const TILE_TIME = { time: "auto", hour: "2-digit", minute: "2-digit" } as const;
 /** How long a Studio action may take before the page stops waiting: just under the route's 300 s. */
 const STUDIO_TIMEOUT_MS = 290_000;
 const REDO_TIME = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;

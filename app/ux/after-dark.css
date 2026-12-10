@@ -3306,6 +3306,8 @@ video.ad-reader-shot {
   list-style: none;
 }
 .ad-studio-cards li {
+  /* A .card's own 1rem margin on top of the grid's gap left rows 40px apart (2026-12-10 walk): the gap is the space. */
+  margin: 0;
   display: grid;
   gap: var(--space-2);
   justify-items: start;
@@ -4100,6 +4102,9 @@ button.ad-si-pick.on {
   display: grid;
   gap: var(--space-2);
   max-width: 44rem;
+}
+.ad-si-scenes > .card {
+  margin: 0;
 }
 .after-dark-mode a.ad-si-scene-link {
   display: grid;

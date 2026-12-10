@@ -107,6 +107,8 @@ export type Media = {
   twin?: boolean;
   /** Where it was made: on one of their nights, or in the Studio (lib/made-in.ts, one rule for every gallery's tag). */
   made_in?: MadeIn;
+  /** The Step in scene it was drawn in ("Picture this", lib/adult/step-in-picture.ts), if it was. */
+  step_in_scene?: string | null;
   /** A night's whole video as one of the Gallery's videos (lib/adult/gallery.ts reelItem): how many shots it plays. */
   reel_shots?: number | null;
 };
@@ -999,6 +1001,8 @@ const MEDIA_SELECT = `select i.id, i.character_id, i.character_b, i.kind, i.stat
             (i.shoot_id is not null) as studio,
             -- A video's trim (lib/adult/trim.ts), honoured wherever it plays.
             i.trim,
+            -- Drawn in a Step in scene ("Picture this"): the gallery links back to that scene.
+            i.step_in_scene,
             -- A clip's still while it waits to play: the picture it was made from (Media.poster).
             (case when i.kind = 'video' then (select s.id from adult_images s where s.id = i.source_image and s.owner_id = i.owner_id and s.mime like 'image/%' and s.status = 'ready') end) as poster,
             -- Made from a clip (lib/adult/moments.ts): a boomerang or a loop, or a still saved from it, and which clip.

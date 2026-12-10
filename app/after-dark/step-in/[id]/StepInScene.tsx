@@ -210,6 +210,28 @@ export default function StepInScene({
   const end = useRef<HTMLDivElement>(null);
   const col = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // The ⋯ menu is a <details>: it closes on Escape and on a tap outside it, as a menu does (2026-12-10 walk: it stayed open
+  // over the ideas and the box until its ⋯ was pressed again).
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        el.open = false;
+        el.querySelector("summary")?.focus();
+        return;
+      }
+      if (e.target instanceof Node && !el.contains(e.target)) el.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
   const name = first(view.character.name);
   const live = !view.ended && !view.paused && !view.character_out;
   const last = view.messages.filter((m) => m.role !== "system").at(-1) ?? null;
@@ -731,7 +753,7 @@ export default function StepInScene({
               }}
             />
             <div className="ad-si-composer-row">
-              <details className="ad-si-menu">
+              <details className="ad-si-menu" ref={menu}>
                 <summary aria-label="More: draw another reply, take back, move, limits, end">⋯</summary>
                 <div className="ad-si-menu-items">
                   <button type="button" className="button-ghost small" disabled={Boolean(busy) || !view.can.regenerate} onClick={() => void act({ action: "regenerate" })}>
