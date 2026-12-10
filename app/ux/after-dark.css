@@ -3572,6 +3572,8 @@ video.ad-reader-shot {
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+  /* At least 24px tall to tap (WCAG 2.5.8): one line of small text was 23px. */
+  min-height: var(--space-5);
 }
 .ad-si-shelf-more[open] > summary {
   margin-bottom: var(--space-1);

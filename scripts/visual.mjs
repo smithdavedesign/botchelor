@@ -699,7 +699,8 @@ async function main() {
         walk: async (page) => {
           // The first Studio the door offers, then (on a wide screen; a phone's Studio is always the whole screen and has no
           // switch, globals.css) full screen and the Gallery tab.
-          await page.locator(".ad-studio-card-link").first().click();
+          // One of theirs when they've added one, else one of the show's cast (the door lists both as Studio links).
+          await page.locator('.ad-studio-card-link, a[href^="/after-dark/studio/"]').first().click();
           await page.locator(".ad-studio-main").waitFor({ timeout: 20_000 });
           const toggle = page.locator(".ad-studio-full-toggle");
           if (!(await toggle.isVisible())) return;

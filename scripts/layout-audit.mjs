@@ -132,16 +132,33 @@ export function auditPage({ phone, dark, width, root }) {
     if (el.tagName === "BUTTON" && !words && glyph && !UNIVERSAL.test(glyph)) add("icon-only", "warn", el, `"${glyph}" with no word${el.getAttribute("aria-label") ? ` (labelled "${el.getAttribute("aria-label")}" for screen readers only)` : ""}`);
   }
 
+  const layerOf = (el) => {
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (/fixed|sticky/.test(cs.position)) return p;
+      // A card laid over the page on purpose (the episode's ending card over its lines): absolute and raised.
+      if (cs.position === "absolute" && Number(cs.zIndex) > 0) return p;
+      if (p.matches("dialog[open], [role=dialog], [role=menu], [role=listbox], [popover]")) return p;
+    }
+    return null;
+  };
   // Two controls on top of each other: a crowded row that spilt over its neighbours. One inside the other is fine.
   for (let i = 0; i < controls.length; i++) {
     for (let j = i + 1; j < controls.length; j++) {
       const a = controls[i];
       const b = controls[j];
       if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      // Two layers by design: a fixed or sticky bar the page scrolls under, an open menu or dialog over the page, its
+      // backdrop, or what an open one makes inert. One covers the other on purpose; two crowded in one row is a finding.
+      if (layerOf(a.el) !== layerOf(b.el) || b.el.closest("[inert], .nav-backdrop") || a.el.closest("[inert], .nav-backdrop")) continue;
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
       const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w <= 0 || h <= 0) continue;
       const small = Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
+      // A button set inside a field's edge (🎲 at the end of a text box): an adornment, made to sit there.
+      const field = (x) => /^(INPUT|TEXTAREA|SELECT)$/.test(x.el.tagName);
+      const inside = (x, y) => x.r.left >= y.r.left - 1 && x.r.right <= y.r.right + 1 && x.r.top >= y.r.top - 1 && x.r.bottom <= y.r.bottom + 1;
+      if ((field(b) && inside(a, b)) || (field(a) && inside(b, a))) continue;
       if (!(small > 0 && (w * h) / small > 0.3)) continue;
       // Only what's really on top: the middle of the shared box, hit-tested, is one of them and keeps the other from a
       // tap. Two boxes in the same place where one is a layer that takes no taps (a menu's closed items) aren't a finding.
