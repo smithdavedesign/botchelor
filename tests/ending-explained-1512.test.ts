@@ -9,7 +9,7 @@ describe("how an ending is explained", () => {
     expect(ENDING_EXPLAINED).toMatch(/box score and why explain the numbers it was set from at booking/);
     expect(ENDING_EXPLAINED).toMatch(/only when both sides' agree \(the finished date's wishes\.tipped says whether it did/);
     // #2574: then the marks an ending needs, from the engine's own.
-    expect(ENDING_EXPLAINED).toMatch(/no line changes it\. The ending reads the date's weighted score against an ordinary date/);
+    expect(ENDING_EXPLAINED).toMatch(/no line changes it\. The ending counts the date's weighted score up from an ordinary date/);
     expect(fullInstructions()).toContain(ENDING_EXPLAINED);
   });
 

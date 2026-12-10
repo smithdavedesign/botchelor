@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./text";
 import { z } from "zod";
 import {
   agenda,
@@ -481,7 +482,6 @@ const GENDERED_NOUN = /\b(?:the|a|this|that) (?:woman|man|lady|gentleman|girl|gu
 const GENDER_WORDS: Record<string, RegExp> = { "he/him": /\b(?:he|him|his|himself)\b/i, "she/her": /\b(?:she|her|hers|herself)\b/i };
 /** A name right after these is what the goal is about (its object), not who's doing it. */
 const OBJECT_BEFORE = /\b(?:what|whether|if|about|of|for|with|to|impress|charm|win|make|get|that|how|why|where|who|is|whether)\s+$/i;
-const escapeWord = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Each goal is its own character's, about the other. #2912 (the 2026-12-10-0400 run: Kaz's goal was "find out what Kaz is
@@ -495,8 +495,8 @@ export function fixGoals(draft: EpisodeDraft, characters: readonly [Pick<Charact
     const [own, other] = [characters[i], characters[1 - i]];
     const [ownFirst, otherFirst] = [shortName(own.name), shortName(other.name)];
     let g = goal;
-    if (ownFirst && otherFirst && ownFirst !== otherFirst && !new RegExp(`\\b${escapeWord(otherFirst)}\\b`, "i").test(g)) {
-      const re = new RegExp(`\\b${escapeWord(ownFirst)}\\b`, "g");
+    if (ownFirst && otherFirst && ownFirst !== otherFirst && !new RegExp(`\\b${escapeRegExp(otherFirst)}\\b`, "i").test(g)) {
+      const re = new RegExp(`\\b${escapeRegExp(ownFirst)}\\b`, "g");
       g = g.replace(re, (m, at: number) => (OBJECT_BEFORE.test(g.slice(0, at)) ? otherFirst : m));
     }
     if (!GENDER_WORDS[other.pronouns ?? ""]) {

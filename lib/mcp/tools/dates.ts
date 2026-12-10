@@ -831,13 +831,14 @@ export async function handleGoOnDate(args: Record<string, unknown>, session: Ses
   const who = resolveIdentity(args, session, true)!;
   // #2893 (the 2026-12-10-0020 run: a bad partner_id came back as not_found, refused or quota, by the other arguments): a
   // partner_id that's no character is not_found first, on every path, with the did-you-mean.
-  if (typeof args.partner_id === "string" && args.partner_id.trim() && args.blind !== true) {
+  // A preview still shows itself (#562: with did_you_mean and can_book: false).
+  if (typeof args.partner_id === "string" && args.partner_id.trim() && args.blind !== true && args.preview !== true) {
     const partnerId = args.partner_id.trim();
     const exists = (await db.query(`select 1 from characters where id = $1`, [partnerId])).rows.length > 0;
     if (!exists) {
       const guess = await characterByName(db, partnerId).catch(soft("go_on_date: partner guess", null));
       return {
-        error: `partner_id: No character with that partner_id${/\s/.test(partnerId) || !/\d/.test(partnerId) ? " (it looks like a name)" : ""}: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : "; search_characters finds the id"}. Nothing was booked or spent.`,
+        error: `partner_id: No character with that partner_id${!guess && (/\s/.test(partnerId) || !/\d/.test(partnerId)) ? " (it looks like a name)" : ""}: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : "; search_characters finds the id"}. Nothing was booked or spent.`,
         code: "not_found",
         ...(guess ? { details: { did_you_mean: guess } } : {}),
       };
