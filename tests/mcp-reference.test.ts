@@ -23,6 +23,7 @@ import { argType, BY_NAME_GROUP, listedToolCount, TOOL_IDENTITY, toolReference }
 import { PUBLIC_PATHS } from "@/lib/site";
 import { proxy as middleware } from "@/proxy";
 import { BASE_URL } from "./helpers";
+import { handlerSource } from "./mcp-sources";
 
 const ROOT = join(__dirname, "..");
 const BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -98,20 +99,13 @@ describe("the tool reference's data", () => {
   });
 
   it("says who a tool acts as, and the handlers agree", () => {
-    const src = readFileSync(join(ROOT, "lib/mcp/dispatcher.ts"), "utf8");
     const names = MCP_TOOLS.map((t) => t.name as string);
+    // Each tool's case in lib/mcp/dispatcher.ts calls its handler in lib/mcp/tools/ (tests/mcp-sources.ts).
     const block = (name: string): string => {
-      const at = src.indexOf(`\n    case "${name}":`);
-      expect(at, `${name} has a handler`).toBeGreaterThan(0);
-      // A case that falls through to the next (`case "a":` then `case "b": {`) is read with the block it shares.
-      let from = at;
-      for (;;) {
-        const next = [src.indexOf(`\n    case "`, from + 5), src.indexOf("\n  }\n}", from)].filter((x) => x > 0);
-        const end = Math.min(...next);
-        const body = src.slice(from, end);
-        if (body.trim().split("\n").length > 1 || end === src.indexOf("\n  }\n}", from)) return src.slice(at, end);
-        from = end;
-      }
+      const body = handlerSource(name);
+      // A case that falls through to the next (`case "a":` then `case "b": return …`) is read with the handler it shares.
+      expect(body, `${name} has a handler`).not.toBe("");
+      return body;
     };
     // Tools whose handler is a shared reader that takes an identity only to add the caller's own view.
     const SHARED_READERS = new Set(["get_episode", "wait_for_episode", "list_watch_parties"]);

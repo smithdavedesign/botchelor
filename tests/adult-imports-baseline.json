@@ -189,6 +189,9 @@
   "lib/mcp/dispatcher.ts": [
     "mcp"
   ],
+  "lib/mcp/tool-list.ts": [
+    "mcp"
+  ],
   "lib/media-filter.ts": [
     "media"
   ],
