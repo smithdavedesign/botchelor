@@ -103,7 +103,7 @@ import { loadCircle } from "@/lib/story-map";
 import { characterTalk } from "@/lib/character-talk";
 import { characterFollowOn, characterFollowState } from "@/lib/character-follows";
 import { characterNowOn, shapeNow } from "@/lib/character-now";
-import { FollowToggle, HeaderMore } from "./HeaderActions";
+import { FollowToggle, ShareButton } from "./HeaderActions";
 import IntroClip from "./IntroClip";
 import RightNow from "./RightNow";
 import MightKnow from "./MightKnow";
@@ -676,6 +676,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   const stats: { key: string; n: string | number | null; label: string }[] = [
     ...(record.dates > 0 ? [{ key: "dates", n: record.dates, label: record.dates === 1 ? t("aired date") : t("aired dates") }] : []),
     ...(record.second_dates > 0 ? [{ key: "second", n: record.second_dates, label: record.second_dates === 1 ? t("second date") : t("second dates") }] : []),
+    ...((follow?.followers ?? 0) > 0 ? [{ key: "followers", n: follow!.followers, label: follow!.followers === 1 ? t("follower") : t("followers") }] : []),
     ...(reviews.count > 0 && reviews.average !== null ? [{ key: "reviews", n: `${reviews.average.toFixed(1)} ★`, label: reviews.count === 1 ? t("from 1 review") : t("from {n} reviews", { n: reviews.count }) }] : []),
   ];
   if (!stats.length) stats.push({ key: "new", n: null, label: c.private ? t("Off the show") : t("First date still to come") });
@@ -949,8 +950,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               </li>
             ))}
           </ul>
-          {/* One row of small actions: Text, Follow, and ⋯ for what is rarely used (the link to share, which was a row
-              of its own under the header). */}
+          {/* One row of small actions: Text, Follow, and Share (a ⋯ that held only Share
+              was a dead end, 2026-12-10). */}
           {(text || canFollow || !c.private) && (
             <div className="contestant-actions" id="character-actions">
               {text &&
@@ -962,7 +963,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
                   <TalkButton characterId={text.characterId} name={shortName(c.name)} label={text.label} className={textLeads ? "button small" : "button secondary small"} track={text.track} />
                 ))}
               {canFollow && follow && <FollowToggle characterId={c.id} name={shortName(c.name)} following={follow.following} texts={companion === "talk" && auth?.authenticated === true} />}
-              {!c.private && <HeaderMore path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} followers={follow?.followers ?? 0} />}
+              {!c.private && <ShareButton path={`/characters/${c.id}`} title={t("{name} on Botchelor", { name: c.name })} name={shortName(c.name)} />}
             </div>
           )}
           {/* The character is the hub (2026-12-08 site frame): a door to each product that is about them. */}

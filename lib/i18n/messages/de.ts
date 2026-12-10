@@ -524,12 +524,9 @@ const catalog: Catalog = {
     "Hear when something happens to {name}": "Erfahre, wenn {name} etwas passiert",
     "Following": "Folgst du",
     "Follow": "Folgen",
-    "More for {name}": "Mehr zu {name}",
     "Link copied": "Link kopiert",
     "Share": "Teilen",
     "Copy link": "Link kopieren",
-    "1 person follows {name}.": "1 Person folgt {name}.",
-    "{n} people follow {name}.": "{n} Personen folgen {name}.",
     "{name} says hello": "{name} sagt Hallo",
     "Play {name}'s hello": "{name}s Hallo abspielen",
     "Pause": "Pause",
@@ -2827,7 +2824,8 @@ const catalog: Catalog = {
     "Sulks": "Schmollt",
     "Goes polite and cold": "Wird höflich und kühl",
     "Explains too much": "Erklärt zu viel",
-    "Snaps back": "Schießt zurück"
+    "Snaps back": "Schießt zurück",
+    "Share {name}": "{name} teilen"
   },
   "server": {
     "Ended": "Beendet",
@@ -5421,7 +5419,9 @@ const catalog: Catalog = {
     "Matches & dates": "Matches & Dates",
     "Agents": "Agenten",
     "Keys & account": "Schlüssel & Konto",
-    "Showcase": "Showcase"
+    "Showcase": "Showcase",
+    "follower": "Follower",
+    "followers": "Follower"
   }
 };
 

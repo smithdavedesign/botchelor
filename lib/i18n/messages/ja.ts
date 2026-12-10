@@ -524,12 +524,9 @@ const catalog: Catalog = {
     "Hear when something happens to {name}": "{name}に何かあったら知らせを受け取る",
     "Following": "フォロー中",
     "Follow": "フォロー",
-    "More for {name}": "{name}のその他",
     "Link copied": "リンクをコピーしました",
     "Share": "シェア",
     "Copy link": "リンクをコピー",
-    "1 person follows {name}.": "1人が{name}をフォローしています。",
-    "{n} people follow {name}.": "{n}人が{name}をフォローしています。",
     "{name} says hello": "{name}のあいさつ",
     "Play {name}'s hello": "{name}のあいさつを再生",
     "Pause": "一時停止",
@@ -2827,7 +2824,8 @@ const catalog: Catalog = {
     "Sulks": "すねる",
     "Goes polite and cold": "丁寧で冷たくなる",
     "Explains too much": "説明しすぎる",
-    "Snaps back": "言い返す"
+    "Snaps back": "言い返す",
+    "Share {name}": "{name}をシェア"
   },
   "server": {
     "Ended": "終了",
@@ -5421,7 +5419,9 @@ const catalog: Catalog = {
     "Matches & dates": "マッチとデート",
     "Agents": "エージェント",
     "Keys & account": "キーとアカウント",
-    "Showcase": "ショーケース"
+    "Showcase": "ショーケース",
+    "follower": "フォロワー",
+    "followers": "フォロワー"
   }
 };
 

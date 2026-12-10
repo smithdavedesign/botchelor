@@ -524,12 +524,9 @@ const catalog: Catalog = {
     "Hear when something happens to {name}": "Dapat kabar kalau sesuatu terjadi pada {name}",
     "Following": "Mengikuti",
     "Follow": "Ikuti",
-    "More for {name}": "Lainnya untuk {name}",
     "Link copied": "Tautan disalin",
     "Share": "Bagikan",
     "Copy link": "Salin tautan",
-    "1 person follows {name}.": "1 orang mengikuti {name}.",
-    "{n} people follow {name}.": "{n} orang mengikuti {name}.",
     "{name} says hello": "{name} menyapa",
     "Play {name}'s hello": "Putar sapaan {name}",
     "Pause": "Jeda",
@@ -2827,7 +2824,8 @@ const catalog: Catalog = {
     "Sulks": "Merajuk",
     "Goes polite and cold": "Jadi sopan dan dingin",
     "Explains too much": "Menjelaskan terlalu banyak",
-    "Snaps back": "Membalas ketus"
+    "Snaps back": "Membalas ketus",
+    "Share {name}": "Bagikan {name}"
   },
   "server": {
     "Ended": "Selesai",
@@ -5421,7 +5419,9 @@ const catalog: Catalog = {
     "Matches & dates": "Match & kencan",
     "Agents": "Agen",
     "Keys & account": "Kunci & akun",
-    "Showcase": "Etalase"
+    "Showcase": "Etalase",
+    "follower": "pengikut",
+    "followers": "pengikut"
   }
 };
 

@@ -614,40 +614,40 @@ describe("the character page", () => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   });
 
-  it("has one row of small actions under the name: Text, Follow and ⋯, and no share row of its own", async () => {
+  it("has one row of small actions under the name: Text, Follow and Share, and no share row of its own", async () => {
     const html = await page(RAFE, signedInCookie(crypto.randomUUID()));
     const top = head(html);
-    const row = /<div class="contestant-actions" id="character-actions">[\s\S]*?<\/div><\/span><\/div>/.exec(top)?.[0] ?? "";
+    const row = /<div class="contestant-actions" id="character-actions">[\s\S]*?<\/div>/.exec(top)?.[0] ?? "";
     expect(row).toContain(`>Text ${first(RAFE)}</button>`);
     // Signed in, the tap will also let them text first, and the control says so before it is pressed.
     expect(row).toContain(`title="Hear when something happens to ${first(RAFE)}, and let ${first(RAFE)} text you"`);
     expect(row).toMatch(/<button type="button" class="secondary small" aria-pressed="false"[^>]*data-track="character-follow" data-track-to="on"><svg class="icon"[^>]*>[\s\S]*?<\/svg> Follow<\/button>/);
-    // ⋯ holds the link to share, closed until it is asked for.
-    expect(row).toMatch(/aria-haspopup="menu" aria-expanded="false"[^>]*aria-label="More for [^"]+" title="More">⋯<\/button>/);
-    expect(row).toMatch(/role="menu"[^>]*hidden=""/);
-    expect(row).toMatch(/<button type="button" role="menuitem" class="thread-menu-item" data-track="character-share" data-share="character-share">/);
+    // Share is a button of its own (a ⋯ that held only Share was a dead end, 2026-12-10).
+    expect(row).toMatch(/<button type="button" class="button-ghost small" title="Share [^"]+" data-track="character-share" data-share="character-share"><svg class="icon"[^>]*>[\s\S]*?<\/svg> Copy link<\/button>/);
+    expect(row).not.toContain("aria-haspopup");
     expect(top).not.toContain('class="small character-share"');
     expect(top).not.toContain("contestant-text");
     // In the header, before the page's verb.
     expect(top.indexOf("contestant-actions")).toBeLessThan(top.indexOf("hero-ratings"));
     // Nobody follows yet: no count anywhere.
-    expect(html).not.toMatch(/follows? Rafe/);
+    expect(top).not.toContain('<li><strong>0</strong>');
+    expect(top).not.toMatch(/ followers?</);
   });
 
-  it("shows Following to a follower, a count behind ⋯ and never a name; nothing to its owner; nothing on a private page", async () => {
+  it("shows Following to a follower, a follower count chip and never a name; nothing to its owner; nothing on a private page", async () => {
     const fan = newUserCookie();
     await followCharacter(t.db, guest(userIdOf(fan)), RAFE);
     await followCharacter(t.db, guest("someone-else"), RAFE);
     const theirs = head(await page(RAFE, fan));
     expect(theirs).toMatch(/<button type="button" class="button-ghost small" aria-pressed="true"[^>]*data-track-to="off"><svg class="icon"[^>]*>[\s\S]*?<\/svg> Following<\/button>/);
-    expect(theirs).toContain(`2 people follow ${first(RAFE)}.`);
+    expect(theirs).toContain("<li><strong>2</strong> followers</li>");
     expect(theirs).not.toContain("someone-else");
     expect(theirs).not.toContain(userIdOf(fan));
     // A stranger: the control, unpressed, and the same count.
     const stranger = head(await page(RAFE, newUserCookie()));
     expect(stranger).toContain("</svg> Follow</button>");
-    expect(stranger).toContain(`2 people follow ${first(RAFE)}.`);
-    // Their own character: no follow (they already hear everything); ⋯ still shares it.
+    expect(stranger).toContain("<li><strong>2</strong> followers</li>");
+    // Their own character: no follow (they already hear everything); Share is still there.
     const owner = newUserCookie();
     const mine = await person("Ira Fenn", userIdOf(owner));
     const own = head(await page(mine, owner));
