@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar, { sized } from "@/app/Avatar";
 import { characterPortrait } from "@/lib/portraits";
@@ -257,23 +257,23 @@ export default function CompanionCall({
   const mainButton = useRef<HTMLButtonElement>(null);
   const endButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
+  // On arrival only.
+  const restore = useEffectEvent(() => {
     const v = stored(VOICE_KEY);
     if (v === "own" && voicePrice !== null) setVoice("own");
     setShowScript(stored(SCRIPT_KEY) === "1");
     mainButton.current?.focus();
-    // On arrival only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => restore(), []);
 
   // The call sheet is open, on a live call with their moving face: its worker starts booting now (the route's "warm"),
-  // so the call's first clause finds it hot. Never for a look at the thread: it rents a GPU.
+  // so the call's first clause finds it hot. Never for a look at the thread: it rents a GPU. Watched on the offer too
+  // (the thread's extras can come after the switch to a live call); `warmed` keeps it to once.
   useEffect(() => {
     if (warmed.current || !canLive || mode !== "live" || live?.face !== "yours") return;
     warmed.current = true;
     void livePost({ action: "warm" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [mode, canLive, live?.face]);
 
   function go(p: Phase) {
     phaseNow.current = p;
@@ -1075,9 +1075,12 @@ export default function CompanionCall({
   const faceTile = useRef<HTMLDivElement>(null);
   useVoiceRing(faceTile, faceLevel, phase === "speaking");
 
-  // Their kit, if it's still being drawn (a first call draws it): asked for every so often while the call is on.
+  // Their kit, if it's still being drawn (a first call draws it): asked for every so often while the call is on. Asked
+  // again when the call starts, or a kit stops being complete (it can't).
+  const ready = phase === "ready";
+  const kitDone = kitComplete(faceKit);
   useEffect(() => {
-    if (phase === "ready" || kitComplete(faceKit)) return;
+    if (ready || kitDone) return;
     let tries = 0;
     const timer = setInterval(() => {
       if (++tries > 40) return clearInterval(timer);
@@ -1093,45 +1096,42 @@ export default function CompanionCall({
         .catch(() => {});
     }, 15_000);
     return () => clearInterval(timer);
-    // Asked again when the call starts, or a kit stops being complete (it can't).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "ready", kitComplete(faceKit), character.id]);
+  }, [ready, kitDone, character.id]);
 
-  // Once it's started, the keyboard is on End call (the button that started it has gone).
+  // Once it's started, the keyboard is on End call (the button that started it has gone). Only when the call starts,
+  // not on each phase after it.
   useEffect(() => {
-    if (phase !== "ready") endButton.current?.focus();
-    // Only when the call starts, not on each phase after it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "ready"]);
+    if (!ready) endButton.current?.focus();
+  }, [ready]);
 
   // The clock, and the call ends after five quiet minutes.
+  const tick = useEffectEvent(() => {
+    if (ended.current) return;
+    setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
+    if (Date.now() - lastAt.current > QUIET_END_MS && phaseNow.current !== "thinking" && phaseNow.current !== "speaking") {
+      end(`The call with ${first} ended after five quiet minutes.`);
+      return;
+    }
+    if (modeNow.current !== "live" || !callId.current) return;
+    // Still connecting: no minute ticks until it has (LIVE_CONNECT_MS stops it trying, and gives the first one back).
+    if (phaseNow.current === "connecting") return;
+    if (phaseNow.current === "listening" && !liveState.current.said && !liveState.current.interim && Date.now() - Math.max(heardAt.current, lastAt.current) > LIVE_QUIET_MS) {
+      pause("Paused after a quiet minute, so it isn't using your call minutes.");
+      return;
+    }
+    if (Date.now() - lastTick.current >= TICK_MS) {
+      lastTick.current = Date.now();
+      const id = callId.current;
+      void livePost({ action: "tick", call_id: id }).then((r) => {
+        if (r.status === 402 && callId.current === id && !ended.current) pause(typeof r.data?.message === "string" ? r.data.message : null, true);
+      });
+    }
+  });
   useEffect(() => {
-    if (phase === "ready") return;
-    const timer = setInterval(() => {
-      if (ended.current) return;
-      setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
-      if (Date.now() - lastAt.current > QUIET_END_MS && phaseNow.current !== "thinking" && phaseNow.current !== "speaking") {
-        end(`The call with ${first} ended after five quiet minutes.`);
-        return;
-      }
-      if (modeNow.current !== "live" || !callId.current) return;
-      // Still connecting: no minute ticks until it has (LIVE_CONNECT_MS stops it trying, and gives the first one back).
-      if (phaseNow.current === "connecting") return;
-      if (phaseNow.current === "listening" && !liveState.current.said && !liveState.current.interim && Date.now() - Math.max(heardAt.current, lastAt.current) > LIVE_QUIET_MS) {
-        pause("Paused after a quiet minute, so it isn't using your call minutes.");
-        return;
-      }
-      if (Date.now() - lastTick.current >= TICK_MS) {
-        lastTick.current = Date.now();
-        const id = callId.current;
-        void livePost({ action: "tick", call_id: id }).then((r) => {
-          if (r.status === 402 && callId.current === id && !ended.current) pause(typeof r.data?.message === "string" ? r.data.message : null, true);
-        });
-      }
-    }, 1000);
+    if (ready) return;
+    const timer = setInterval(() => tick(), 1000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "ready"]);
+  }, [ready]);
 
   // Away from the tab: it stops listening and talking until you're back and tap.
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { fetchVoicePiece, playOn, type VoicePiece } from "./voice-client";
 
 /**
@@ -69,14 +69,15 @@ export default function HearIt({
   }
 
   // Read aloud as it arrives, once; and nothing keeps playing once the reply is gone from the page.
-  useEffect(() => {
+  const readOnArrival = useEffectEvent(() => {
     if (auto) void play();
+  });
+  useEffect(() => {
+    readOnArrival();
     return () => {
       run.current += 1;
       audio.current?.pause();
     };
-    // Once, as it appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

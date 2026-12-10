@@ -11,7 +11,7 @@ import type { CameraMoveId } from "@/lib/adult/camera-moves";
 // ▶▶ Keep going on a Studio animation, and its chain played as one film (lib/adult/studio-keep-going.ts).
 import AnimationChain from "./AnimationChain";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Eyes } from "@/lib/adult/acts";
 import { requestJson } from "@/app/request";
 import RateMedia from "@/app/after-dark/[a]/[b]/RateMedia";
@@ -245,6 +245,8 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
     return res.data;
   }
 
+  // A post's picks, loaded as a setup once they've come (the setup reads the page's state as it is then).
+  const loadRemix = useEffectEvent((x: Setup) => loadSetup(x));
   // Back where they left off: the remembered picks once the page is in the browser (never in the server's render).
   useEffect(() => {
     const k = readKept(initial.character.id);
@@ -271,13 +273,12 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
         .then((d: { remix?: { studio: string; kind: "shoot" | "pair"; choices: Record<string, unknown>; format: string | null; creator: string } } | null) => {
           const r = d?.remix;
           if (!r || r.studio !== "after_dark") return setNote({ text: "That post's picks couldn't be loaded.", error: true });
-          loadSetup({ id: "remix", name: `@${r.creator}'s post`, kind: r.kind, choices: r.choices, model: null, created_at: "" });
+          loadRemix({ id: "remix", name: `@${r.creator}'s post`, kind: r.kind, choices: r.choices, model: null, created_at: "" });
           if (r.format && FORMATS.some((f) => f.id === r.format)) setFormat(r.format as FormatId);
           setNote({ text: `Shooting like @${r.creator}'s post: their menu picks, your character${r.kind === "pair" ? " (pick who with)" : ""}.` });
         })
         .catch(() => {});
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
   }, [initial]);
   const movedKey = JSON.stringify(moved);
   useEffect(() => {
@@ -321,16 +322,15 @@ export default function Studio({ initial, admin = false }: { initial: StudioStat
         .catch(() => null);
       if (!res?.state) return;
       const next = res.state as StudioState;
-      const done = s.shooting.filter((x) => !next.shooting.some((y) => y.id === x.id));
-      for (const d of done) {
-        const row = next.shoots.find((y) => y.id === d.id);
+      // What finished: the shoots in `landing` (their ids, which also restart the timer) no longer landing.
+      const done = landing.split(",").filter((id) => !next.shooting.some((y) => y.id === id));
+      for (const id of done) {
+        const row = next.shoots.find((y) => y.id === id);
         if (row) setNote({ text: row.made ? `Your shoot of ${row.asked} is done: ${row.made} kept${row.made < row.asked ? " (the rest didn't pass the check or failed to draw, and their share of the tokens is back)" : ""}.` : "Nothing came through that shoot, and its tokens are back.", error: !row.made });
       }
       setS(next);
     }, REVEAL_MS);
     return () => clearInterval(t);
-    // s.shooting is read for what finished; the ids in `landing` are what restarts the timer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing, c.id]);
 
   /** The page's state again (GET), after something made outside a Studio action lands in the gallery (a clip's moment). */

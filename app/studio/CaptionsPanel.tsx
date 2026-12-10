@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { requestJson } from "@/app/request";
 import type { Captions } from "@/lib/studio/captions";
 import type { StudioApi } from "./selection";
@@ -27,10 +27,10 @@ export default function CaptionsPanel({ id, api, onClose }: { id: string; api: S
     if (!res.ok) return setError(res.message);
     setCaptions(res.data.captions as Captions);
   }
+  // Written once, when it opens (for each picture or clip).
+  const writeFirst = useEffectEvent(() => void write(false));
   useEffect(() => {
-    void write(false);
-    // Written once, when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    writeFirst();
   }, [id]);
 
   async function copy(key: string, text: string) {

@@ -17,9 +17,10 @@ export default function OriginalityPanel({ draft, characterId, quiet = false, ti
   const [report, setReport] = useState<OriginalityReport | null>(null);
   const key = JSON.stringify(draft);
 
+  // Read again when the sheet's words change (`key`), not each time a new copy of the same sheet comes in.
   useEffect(() => {
     let live = true;
-    requestJson("/api/characters/originality", { ...draft, ...(characterId ? { character_id: characterId } : {}) })
+    requestJson("/api/characters/originality", { ...(JSON.parse(key) as SheetDraft), ...(characterId ? { character_id: characterId } : {}) })
       .then(({ ok, data }) => {
         if (live && ok) setReport(data as unknown as OriginalityReport);
       })
@@ -27,7 +28,6 @@ export default function OriginalityPanel({ draft, characterId, quiet = false, ti
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, characterId]);
 
   if (!report) return null;

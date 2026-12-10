@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { requestJson } from "@/app/request";
 import CameraMoves from "../../CameraMoves";
 import ChainPublish from "../../ChainPublish";
@@ -200,18 +200,19 @@ function ChainFilm({ ids, trimOf, onClose }: { ids: string[]; trimOf: (id: strin
     };
   }, [onClose]);
 
-  // The shot that's on plays from its trim's start; the other waits, loaded and paused, on the one after.
+  // The shot that's on plays from its trim's start; the other waits, loaded and paused, on the one after. Only when the
+  // shot on changes: its trim is read as it starts.
+  const trimStart = useEffectEvent((k: number) => trimOf(ids[k])?.start ?? 0);
   useEffect(() => {
-    const v = players[on.slot].current;
+    const v = (on.slot === 0 ? a : b).current;
     if (!v) return;
     const start = () => {
-      v.currentTime = trimOf(ids[on.k])?.start ?? 0;
+      v.currentTime = trimStart(on.k);
       void v.play().catch(() => setPlaying(false));
     };
     if (v.readyState >= 1) start();
     else v.addEventListener("loadedmetadata", start, { once: true });
     return () => v.removeEventListener("loadedmetadata", start);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the shot on changes
   }, [on]);
 
   /** Over the parts its trim cuts out, and on to the next shot at its trim's end. */

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { GraphData } from "@/lib/graph";
 import { KINDS } from "@/lib/kinds";
 import { shortName } from "@/lib/names";
@@ -179,11 +179,11 @@ export default function ConstellationApp({
   const start = initialFocus && data.nodes.some((n) => n.id === initialFocus && !n.private) ? initialFocus : null;
   const [selection, setSelection] = useState<Selection>(start ? { kind: "node", id: start } : null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  useEffect(() => {
+  // Only on arrival: the focus named in the address.
+  const focusOnArrival = useEffectEvent(() => {
     if (initialFocus && !whole && !first.nodes.some((n) => n.id === initialFocus)) void loadWholeSky();
-    // Only on arrival: the focus named in the address.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => focusOnArrival(), []);
   // The canvas settles its layout first; focusing a moment later centres on where the node actually ends up.
   useEffect(() => {
     if (!start) return;
@@ -335,10 +335,10 @@ export default function ConstellationApp({
   // A kind of pair, a time or someone's world is looked for across the whole sky, not only its strongest pairs (which
   // are mostly couples): a chip turned off, a time picked, a world or a shared link brings the rest in once.
   const wantsWhole = !social && (narrowed || world !== null);
+  // Only when that changes: loadWholeSky is a fresh function each render, and it does nothing twice.
+  const fetchWholeSky = useEffectEvent(() => void loadWholeSky());
   useEffect(() => {
-    if (wantsWhole) void loadWholeSky();
-    // Only when that changes: loadWholeSky is a fresh function each render, and it does nothing twice.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (wantsWhole) fetchWholeSky();
   }, [wantsWhole]);
   // A view's link keeps the filters on who's on the sky and leaves Love's own (they're kept for when Love's picked again).
   useSkyAddress({

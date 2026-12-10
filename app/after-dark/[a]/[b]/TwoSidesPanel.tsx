@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { requestJson } from "@/app/request";
 import { TwoSidesView } from "@/app/after-dark/shorts/TwoSides";
 import type { SidesNight, TwoSides } from "@/lib/adult/monologues";
@@ -38,11 +38,12 @@ export default function TwoSidesPanel({ a, b, flat = false }: { a: { id: string 
     if (res.data.written) void load();
   }
 
-  // On the page's Two sides tab (flat): open, and loaded as it shows.
+  // On the page's Two sides tab (flat): open, and loaded as it shows. Once, when the tab first shows.
+  const loadFirst = useEffectEvent(() => {
+    if (!panel) void load();
+  });
   useEffect(() => {
-    if (flat && !panel) void load();
-    // Once, when the tab first shows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (flat) loadFirst();
   }, [flat]);
 
   return (

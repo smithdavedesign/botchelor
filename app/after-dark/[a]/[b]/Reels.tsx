@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { requestJson } from "@/app/request";
 import { AiTag } from "@/app/AiLabel";
 import { archivedClip, clipChains, keepGoingFrom, playable } from "@/lib/adult/clip-chains";
@@ -564,7 +564,9 @@ export function SeamlessPlayer({
   const [playing, setPlaying] = useState(false);
   const [theater, setTheater] = useState(false);
   // Which of the two players shows shot i: they alternate.
-  const players = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)];
+  const playerA = useRef<HTMLVideoElement>(null);
+  const playerB = useRef<HTMLVideoElement>(null);
+  const players = [playerA, playerB];
   // Each shot's own voice, when it has one (null: the video's own sound, or none).
   const voices = useRef<(HTMLAudioElement | null)[]>([]);
   const stage = useRef<HTMLDivElement>(null);
@@ -607,19 +609,19 @@ export function SeamlessPlayer({
   };
   // The shot that's already been sent on at its trimmed end (so the end isn't acted on twice).
   const doneAt = useRef(-1);
+  // Read again for each new set of shots (`key`).
+  const trimIds = [...new Set(shots.map((s) => s.media_id).filter(Boolean))].join(",");
   useEffect(() => {
     let live = true;
-    const ids = [...new Set(shots.map((s) => s.media_id).filter(Boolean))].join(",");
-    if (!ids) return;
-    fetch(`/api/admin/after-dark/media/trims?ids=${encodeURIComponent(ids)}`)
+    if (!trimIds) return;
+    fetch(`/api/admin/after-dark/media/trims?ids=${encodeURIComponent(trimIds)}`)
       .then(okJson)
       .then((d: { trims?: Record<string, Trim> } | null) => live && d?.trims && setTrims(d.trims))
       .catch(() => {});
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, trimIds]);
   // Preload: every shot as a blob in memory, behind the links it starts with.
   useEffect(() => {
     let cancelled = false;
@@ -686,7 +688,7 @@ export function SeamlessPlayer({
       });
       voices.current = [];
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on `key`: the shots' video and voice ids are all this reads from `shots`
   }, [key]);
   // Gone from the page: every fetched copy goes with it.
   useEffect(() => {
@@ -724,11 +726,20 @@ export function SeamlessPlayer({
     onChange(r.reel);
   }
 
+  // Shot i, started: from its trimmed start (lib/adult/trim.ts), or its beginning.
+  const startShot = useEffectEvent((cur: HTMLVideoElement) => {
+    doneAt.current = -1;
+    cur.currentTime = trimsRef.current[shots[i]?.media_id ?? ""]?.start ?? 0;
+    // A shot with its own voice plays that, not whatever sound the file has.
+    cur.muted = Boolean(voices.current[i]);
+    void cur.play().catch(() => setPlaying(false));
+  });
   // Keep the player for shot i on it, and the other one on shot i+1, loaded and paused.
   useEffect(() => {
     if (!urls) return;
-    const cur = players[i % 2].current;
-    const next = players[(i + 1) % 2].current;
+    const pair = [playerA, playerB];
+    const cur = pair[i % 2].current;
+    const next = pair[(i + 1) % 2].current;
     // A shot's fetched copy when there is one, its link until then; a player already on the shot keeps what it has.
     const src = (k: number) => copies.current[k] ?? urls[k];
     if (cur && cur.dataset.shot !== String(i)) {
@@ -740,15 +751,7 @@ export function SeamlessPlayer({
       next.dataset.shot = String(i + 1);
       next.load();
     }
-    if (started && cur) {
-      // From the shot's trimmed start (lib/adult/trim.ts), or its beginning.
-      doneAt.current = -1;
-      cur.currentTime = trimsRef.current[shots[i]?.media_id ?? ""]?.start ?? 0;
-      // A shot with its own voice plays that, not whatever sound the file has.
-      cur.muted = Boolean(voices.current[i]);
-      void cur.play().catch(() => setPlaying(false));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (started && cur) startShot(cur);
   }, [urls, i, started]);
 
   /** Shot i's voice, in step with its video: from the video's time, unless the line's already over. */
@@ -780,11 +783,11 @@ export function SeamlessPlayer({
   // Started by the tap that mounted it (the Gallery): once, when its links are in. A browser that refuses (no sound
   // without a fresh tap) leaves ▶ to press, as it would anyway.
   const autoStarted = useRef(false);
+  const playNow = useEffectEvent(() => play());
   useEffect(() => {
     if (!autoStart || !urls || autoStarted.current) return;
     autoStarted.current = true;
-    play();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    playNow();
   }, [autoStart, urls]);
 
   function play() {

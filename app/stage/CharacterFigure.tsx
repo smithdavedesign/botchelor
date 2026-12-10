@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 /**
  * The whole portrait, not a small copy: those are square crops (app/api/assets/[id]/route.ts) and would cut the figure
@@ -31,11 +31,11 @@ export default function CharacterFigure({ portrait, cutout, className = "" }: { 
   const src = cut ? cutout : fullPortrait(portrait);
   const failed = () => (cut ? setCutFailed(true) : setGone(true));
 
+  // Only for the picture shown at mount and after each switch.
+  const failedEarly = useEffectEvent(() => failed());
   useEffect(() => {
     const el = img.current;
-    if (el && el.complete && el.naturalWidth === 0) failed();
-    // Only for the picture shown at mount and after each switch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (el && el.complete && el.naturalWidth === 0) failedEarly();
   }, [src]);
 
   if (!src || gone) return null;

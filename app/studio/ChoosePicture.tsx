@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "@/app/request";
 import type { PictureChoices } from "@/lib/studio/picture-choice";
 import { okJson } from "@/lib/ok-json";
@@ -21,16 +21,18 @@ export default function ChoosePicture({ id, name, onPortrait }: { id: string; na
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const first = name.split(/\s+/)[0];
-  const load = () =>
-    fetch(`/api/characters/${id}/pictures`)
-      .then(okJson)
-      .then((d) => d && setChoices(d as PictureChoices))
-      .catch(() => {});
+  const load = useCallback(
+    () =>
+      fetch(`/api/characters/${id}/pictures`)
+        .then(okJson)
+        .then((d) => d && setChoices(d as PictureChoices))
+        .catch(() => {}),
+    [id],
+  );
+  // Once for each character.
   useEffect(() => {
     void load();
-    // Once, for this character.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [load]);
 
   async function use(source: "studio" | "portrait", pid: string, as: "portrait" | "face") {
     setBusy(`${as}:${pid}`);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { trackConversion } from "@/app/conversion";
 import type { Post } from "@/lib/showcase";
 import { shortName } from "@/lib/names";
@@ -106,14 +106,13 @@ export default function ReelFeed(props: Props) {
     return () => io.disconnect();
   }, [total]);
 
-  // Opened at a post ("▶ Watch full screen from here"): the page puts it first.
-  useEffect(() => {
+  // Opened at a post ("▶ Watch full screen from here"): the page puts it first. Only on arrival.
+  const scrollToStart = useEffectEvent(() => {
     if (!props.start) return;
     const i = feed.findIndex((x) => x.kind === "post" && x.post.id === props.start);
     if (i > 0) scroller.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: "start" });
-    // Only on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useEffect(() => scrollToStart(), []);
 
   // On screen a moment: seen (once a feed), so a reload or a return starts on what's new to them.
   const seen = useRef(new Set<string>());
