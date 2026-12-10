@@ -91,7 +91,7 @@ describe("1. the see_again lever, where it matters", () => {
     expect(OWN_ENDING_NOTE).toBe(
       "How it ends: set now, at booking (who it's with and the sheets), never by what the lines say. Your one lever: see_again: true or false (private) with your character's last line (its step says when; that line's output is an object, {dialogue, see_again}). Both true and it can't end in a disaster (a close friends ending becomes a second date); both false and it can't be a second date; one each, the engine's ending stands. " +
         // #2574: and the marks, before the first line.
-        "The ending reads the date's weighted score against an ordinary date (0): below +11.0 is a disaster, +11.0 friends, +16.0 a second date.",
+        "The ending counts the date's weighted score up from an ordinary date (0): it needs +11.0 for friends and +16.0 for a second date, and anything under +11.0, an ordinary date included, is a disaster.",
     );
     const keys = Object.keys(started);
     expect(keys.indexOf("ending_note")).toBeLessThan(keys.indexOf("step"));

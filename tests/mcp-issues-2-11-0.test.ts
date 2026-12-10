@@ -103,7 +103,7 @@ describe("#656: a date you perform shows where it's heading from its first step"
     expect(h.factors.length).toBeGreaterThanOrEqual(2);
     expect(h.factors.length).toBeLessThanOrEqual(3);
     expect(h.factors.some((f: string) => /, mostly from /.test(f))).toBe(true);
-    expect(h.note).toMatch(/^Set at booking from the two characters' numbers: play the lines toward it \(.* reads as .*\)(, or both send see_again to move it|; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it(?: \([\d.]+ points? short; a lift needs within 3\))?)\. The lever is each side's private see_again on its last line: both yes and it can't end in a disaster/);
+    expect(h.note).toMatch(/^Set at booking from the two characters' numbers: play the lines toward it \(.* reads as .*\), never saying it aloud(, or both send see_again to move it|; both yes keeps it from a disaster, but it isn't close enough to a second date for see_again to lift it(?: \([\d.]+ points? short; a lift needs within 3\))?)\. The lever is each side's private see_again on its last line: both yes and it can't end in a disaster/);
     // Qualitative words only: no hidden number reaches the performer.
     expect(JSON.stringify(h)).not.toMatch(/\d/);
     // The first reply says it, ahead of the step, and how to read it.

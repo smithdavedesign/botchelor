@@ -164,7 +164,7 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
   // ...and into the pair's edge: an aired public date joins the public layer of the relationship graph.
   // A mixer's house fillers and the house itself (lib/mixer-fill.ts) hear nothing of the night: no step up, no aired.
   const quiet = await mixerQuietUsers(db, id).catch(() => [] as string[]);
-  const toldStage = await refreshAndAnnounce(db, revealed.character_a, revealed.character_b, { episodeId: id, quiet }).catch(() => new Set<string>());
+  await refreshAndAnnounce(db, revealed.character_a, revealed.character_b, { episodeId: id, quiet }).catch(() => new Set<string>());
   // A small gift between the two, some of the time (lib/character-gifts.ts: seeded rules from the public record, no
   // model, nothing the engine reads). After the edge is refreshed: how they stand now is one of its rules. Not waited on.
   giftOnAir(db, id);
@@ -173,8 +173,9 @@ export async function airEpisode(db: Db, id: string, hostId: string, opts: { air
   await notifyPredictors(db, id).catch(() => {});
   // A dare rode this date (lib/dare-points.ts): its winning voters score by the verdict, once.
   await settleDareForEpisode(db, id).catch(() => null);
-  // #1032: its host and both characters' owners hear it aired (unless they aired it in this very call, or just heard of a step up).
-  await notifyOwnersAired(db, id, [opts.airedBy, ...toldStage, ...quiet]).catch(() => {});
+  // #1032: its host and both characters' owners hear it aired (unless they aired it in this very call). #2923: a step up
+  // (stage_up) doesn't stand in for it: that notice names neither the airing nor the episode, and waits wake on date_aired.
+  await notifyOwnersAired(db, id, [opts.airedBy, ...quiet]).catch(() => {});
   // #2564: anyone at Sparks or Dating with someone on this date hears it aired.
   await notifyPartnersDated(db, id, quiet).catch(soft("air: partner dated", 0));
   // Opted-in owners hear from their own character that it's back, without the ending (lib/after-date-text.ts). A life date
@@ -232,7 +233,7 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     if (isShowDate(r.a_house, r.b_house)) {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
-        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored: right or wrong stays hidden until you watch`,
+        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored: whether it was right isn't told here, so the show stays unspoiled`,
         body: `${tipped ? `It's aired.${tippedLine}` : "It's aired and your points are counted."} ${SHOW_DATE_TEASE} ${SHOW_PICK_RESULT}`,
         link: `/episodes/${id}`,
       });
@@ -300,7 +301,7 @@ export async function notifyRescored(db: Db, id: string): Promise<number> {
  * predictors heard. Now its host and both characters' owners get one `date_aired` notice, so it's in my_status's
  * new_since, my_notifications and the bell, and wakes a wait. Once per airing (airEpisode's update airs a date once)
  * and once per person (an owner of both, or the host who owns one, hears it once). Never to `skip`: whoever aired it in
- * this call (air_date, the reveal route, a watch party's viewer) or was just told of a step up. House characters have no
+ * this call (air_date, the reveal route, a watch party's viewer); a step up (stage_up) is told as well (#2923). House characters have no
  * owner, so nobody hears it for them. It doesn't give the ending away: an owner may want to watch it.
  */
 export async function notifyOwnersAired(db: Db, id: string, skip: (string | null | undefined)[] = []): Promise<void> {

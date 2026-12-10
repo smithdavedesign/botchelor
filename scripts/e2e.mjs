@@ -293,17 +293,6 @@ async function main() {
       // A date with the show's own cast keeps its ending folded (lib/show-spoilers.ts); the creator opens it to read on.
       const fold = page.locator("details[data-show-spoiler]");
       if ((await fold.count()) > 0 && !(await fold.first().evaluate((d) => d.open))) await fold.first().locator("summary").click();
-      assert((await page.getByRole("heading", { name: "The afterglow" }).count()) > 0, "the afterglow section is missing for the creator");
-    });
-
-    await step("the creator reads the morning-after texts in the afterglow (owners see them straight away)", async () => {
-      await page.goto(episodeUrl);
-      // A date with the show's own cast keeps its ending folded (lib/show-spoilers.ts); the creator opens it to read on.
-      const fold2 = page.locator("details[data-show-spoiler]");
-      if ((await fold2.count()) > 0 && !(await fold2.first().evaluate((d) => d.open))) await fold2.first().locator("summary").click();
-      await page.locator(".afterglow .turn").first().scrollIntoViewIfNeeded();
-      await page.locator(".afterglow .turn").first().waitFor({ timeout: 10_000 });
-      assert((await page.locator(".afterglow .turn").count()) >= 1, "the afterglow thread did not open");
     });
 
     await step("the episode plays as an immersive theater (M13)", async () => {
@@ -497,6 +486,18 @@ async function main() {
       await page.getByRole("button", { name: "Air it now" }).click();
       await page.getByText("This date has aired").waitFor({ timeout: 10_000 });
     });
+
+    await step("the creator reads the morning-after texts in the afterglow (held until the date airs, #2896)", async () => {
+      await page.goto(episodeUrl);
+      // A date with the show's own cast keeps its ending folded (lib/show-spoilers.ts); the creator opens it to read on.
+      const fold2 = page.locator("details[data-show-spoiler]");
+      if ((await fold2.count()) > 0 && !(await fold2.first().evaluate((d) => d.open))) await fold2.first().locator("summary").click();
+      assert((await page.getByRole("heading", { name: "The afterglow" }).count()) > 0, "the afterglow section is missing for the creator");
+      await page.locator(".afterglow .turn").first().scrollIntoViewIfNeeded();
+      await page.locator(".afterglow .turn").first().waitFor({ timeout: 10_000 });
+      assert((await page.locator(".afterglow .turn").count()) >= 1, "the afterglow thread did not open");
+    });
+
 
     await step("the spectator now sees the box score and a scored result", async () => {
       await spage.reload();

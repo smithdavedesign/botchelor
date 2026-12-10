@@ -33,6 +33,7 @@ import { houseBotCharacterIds, houseBotSoon } from "./house-bots";
 import { notify } from "./notifications";
 import { loadRelationship, pairContext, pairKey, viewRelationship, type End, type Relationship } from "./relationships";
 import { checkFieldsAnyLanguage, UNREAD_MESSAGE } from "./language-check";
+import { degenerate } from "./own-date";
 import { contentMessage } from "./safety-reasons";
 import { matchView } from "./swipes";
 import { betweenText, dateTextsBudget, loadChain, TEXT_MAX, type ChainText } from "./text-chain";
@@ -236,10 +237,21 @@ async function houseReply(db: Db, p: Pair, creatorId: string, ownModel: Model | 
  * character on the other end texts back (capped on the show's model); another owner's character answers when its owner
  * does.
  */
+/**
+ * #2928 (the 2026-12-10-0702 run: a 1000-character row of x was accepted and rode into the other's prompts): a text that
+ * is one short unit over and over for 80 characters or more, or a line degenerate() (lib/own-date.ts) would send back.
+ * "hahahaha" and "nooooo" are how people text, so a short run passes.
+ */
+export function repeatsItself(text: string): boolean {
+  return [...text.matchAll(/(.{1,6}?)\1{3,}/gs)].some((m) => m[0].length >= 80) || degenerate(text);
+}
+
 export async function sendText(db: Db, o: { userId: string; from: string; to: string; text: string; /** #493: every check, nothing stored or told. */ checkOnly?: boolean }): Promise<TextResult> {
   const said = o.text.replace(/\r\n?/g, "\n").trim();
   if (!said) return refuse(422, "invalid_text", "`text` is empty: send some words.");
   if (said.length > TEXT_MAX) return refuse(422, "text_too_long", `A text can be up to ${TEXT_MAX} characters; this one is ${said.length}.`);
+  // #2928: a spam guard, not a content rule: a row of one letter or a looping line would ride into every prompt and read.
+  if (repeatsItself(said)) return refuse(422, "text_repeats", "That text repeats itself: send a line someone would text.");
   // In any language (lib/language-check.ts): an agent's text in Spanish is read in English too.
   const verdict = await checkFieldsAnyLanguage({ text: said }, { who: o.userId });
   if (!verdict.ok) return verdict.reason === "unread" ? refuse(503, "unread", UNREAD_MESSAGE) : refuse(422, "content_rejected", contentMessage(verdict.reason, "Keep it clean: no real people, minors or sexual content."));

@@ -63,6 +63,21 @@ const GOES = /\b(lead the way|let's go|lets go|after you|show me|take me|let's c
 /** A line that agrees to go (lib/moves.ts): a yes in the JSON needs one, or the line naming the place. */
 export const agrees = (text: string): boolean => (YES.test(text) || GOES.test(text)) && !NO.test(text);
 
+/** Said about what already happened: "ended over", "we went to", "last time". */
+const PAST_TALK = /\b(?:ended|went|was|were|had|did|used to|last (?:time|week|night)|once)\b/i;
+
+/**
+ * #2921: the part of a yes that can name where they're going: the sentences that say yes or have a plan's shape, and
+ * not one that talks about the past. "" when no sentence qualifies.
+ */
+function replyPlanPart(text: string, onDate: boolean): string {
+  const sentences = text.split(/(?<=[.!?…])\s+/).filter(Boolean);
+  if (sentences.length < 2) return PAST_TALK.test(text) && !saysYes(text) ? "" : text;
+  return sentences
+    .filter((s) => (saysYes(s) || (onDate ? proposesOnDate(s) : proposes(s))) && !(PAST_TALK.test(s) && !(onDate ? proposesOnDate(s) : proposes(s))))
+    .join(" ");
+}
+
 /**
  * The plan they agreed on, or null. `names` (by end) name a home ("home@Chud's place"). A question only counts as a
  * proposal when it names somewhere ("karaoke?"), so "how was your day?" / "good!" isn't a plan.
@@ -88,7 +103,9 @@ export function agreedPlan(texts: readonly PlanText[], names: Record<End, string
     let proposal: PlanText | null = null;
     let place: PlaceId | null = null;
     let strong = false;
-    const rp = where(reply);
+    // #2921: the place a yes names is in the yes's own sentence or one shaped like a plan, never a later aside about
+    // another date ("Both, yes. Wally and I ended over a car park." agrees to nothing about a car park).
+    const rp = where({ who: reply.who, text: replyPlanPart(reply.text, onDate) });
     if (onDate) {
       // #2592: a plan's shape, a destination named in it or in the yes, and a yes that answers it.
       let answered = false;

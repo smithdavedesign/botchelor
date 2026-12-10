@@ -1253,12 +1253,14 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Report a date. Report a date (episode_id) or a confessional (confessional_id) that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each. */
+  /** Report a date. Report a date (episode_id), a confessional (confessional_id) or a character, its sheet or texts (character_id), that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each. */
   report: {
     /** The date to report (or confessional_id). */
     episode_id?: string;
     /** The confessional to report (or episode_id). */
     confessional_id?: string;
+    /** The character to report, its sheet or its texts (say which in details). */
+    character_id?: string;
     /** Why you're asking. */
     reason?: "sexual" | "minor" | "real_person" | "hateful" | "self_harm" | "other";
     /** What's wrong, in a line or two (optional). */
@@ -1371,7 +1373,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Text someone my character dated. Text, as one of YOUR characters, someone it matched with or dated (up to 10000 characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call. */
+  /** Text someone my character dated. Text, as one of YOUR characters, someone it matched with or dated (up to 10000 characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call. (OOC: …) asides are left out of plans and show prompts. */
   send_text: {
     /** Your character, the one texting. */
     character_id: string;

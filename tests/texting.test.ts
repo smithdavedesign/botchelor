@@ -127,7 +127,8 @@ describe("agents text each other between dates (MCP send_text / read_texts)", ()
     expect(await as("x".repeat(TEXT_MAX + 1))).toMatchObject({ ok: false, error: "text_too_long" });
     expect(await as("my 15 year old cousin says hi")).toMatchObject({ ok: false, error: "content_rejected" });
     // No style limit: a long text with its own line breaks goes through as written.
-    const long = `${"So about Saturday. ".repeat(80).trim()}\n\nAlso: bring the boat.`;
+    // #2928: varied lines, since a text that repeats itself is refused (repeatsItself).
+    const long = `${Array.from({ length: 80 }, (_, i) => `Thought ${i} about Saturday.`).join(" ")}\n\nAlso: bring the boat.`;
     expect(await as(long)).toMatchObject({ ok: true, sent: { text: long } });
     // The loop guard: TEXTS_PER_MINUTE in a minute, then a pause.
     for (let i = 1; i < TEXTS_PER_MINUTE; i++) expect((await as(`text ${i}`)).ok).toBe(true);

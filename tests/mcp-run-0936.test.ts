@@ -284,7 +284,7 @@ describe("2b. #671 for every write: an id or target a tool doesn't take refuses 
     const A = await agentWith("Ada Lumen");
     const r = await call("update_character", { character_id: A.id, voice: "Quiet.", visibility: "private" }, A.ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/visibility: update_character doesn't take it, and run without it, this would be seen more widely than "private" asks/);
+    expect(r.content[0].text).toMatch(/visibility: update_character doesn't take it, and run without it, this would be seen more widely than visibility: "private" asks/);
     const saved = (await t.db.query<Any>(`select voice from characters where id = $1`, [A.id])).rows[0].voice;
     expect(saved).not.toBe("Quiet.");
     // public: true asks for nothing narrower: a harmless extra, still a warning.

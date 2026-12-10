@@ -16,6 +16,11 @@ import type { Db } from "./db";
 export const PRIOR_STRENGTH = 5;
 /** A trait pair needs this many dates before it's mentioned as a reason. */
 export const MIN_EVIDENCE = 3;
+/**
+ * #2881 (the 2026-12-09-2239 run: "0 of 100 such pairings" from one aired date): a rate shown to a player needs this
+ * many public dates behind the whole record first; below it, chemistry_on_record is left out.
+ */
+export const MIN_RECORD_DATES = 20;
 /** How many recent aired dates the statistics read. */
 export const STATS_WINDOW = 2000;
 

@@ -213,6 +213,23 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     const issues = sheetPgIssues(sheetFields);
     return json({ error: "content_rejected", reason: verdict.reason, field: verdict.field, message: REJECTION_MESSAGES[verdict.reason], issues }, 422, sess);
   }
+  // #2897 (the 2026-12-10-0054 run: a rename mid-date left the episode with both names): a rename waits while one of its
+  // dates is being made or performed, since that date's words are written with the name of the time.
+  if (typeof input.name === "string") {
+    const making = (
+      await db.query<{ id: string; name: string }>(
+        `select e.id, c.name from episodes e join characters c on c.id = $1
+          where e.status = 'generating' and (e.character_a = $1 or e.character_b = $1) and c.name is distinct from $2 limit 1`,
+        [id, input.name.trim()],
+      )
+    ).rows[0];
+    if (making)
+      return json(
+        { error: "date_in_progress", field: "name", episode_id: making.id, message: `${making.name} is on a date that's still being made or performed (${making.id}): rename it once that date is done. Nothing was changed.` },
+        409,
+        sess,
+      );
+  }
   // #1128 (the 2026-10-31-1616 visitor renamed onto a taken name and nothing said so): the same test create runs.
   const keepName = input.keep_name === true;
   delete input.keep_name;

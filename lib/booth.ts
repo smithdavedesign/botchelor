@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import { HELD_SQL } from "./confessionals";
 import { listedDateSql } from "./public-cast";
 
 /** One line said to camera, for the character page's confessional booth (app/characters/[id]/Booth.tsx). */
@@ -12,7 +13,8 @@ export const BOOTH_LINES = 4;
  *  - a date's confessional lines (episodes.confessionals, [a's, b's]) only once the date has aired, is public and
  *    listed, and its creator chose to share them (the episode page's and the reunion reel's gate); a house character's
  *    own line also when its date partner didn't share, since the show owns that character's words;
- *  - its live posts to the booth feed (lib/confessionals.ts), which are public by construction.
+ *  - its live posts to the booth feed (lib/confessionals.ts), under the feed's hold (#2918): a post made while one of
+ *    its public dates hadn't aired stays off until that date airs, as on /confessionals.
  * Never anything from a private character's date or a removed post.
  */
 export async function boothLines(db: Db, characterId: string, limit = BOOTH_LINES): Promise<BoothLine[]> {
@@ -26,7 +28,7 @@ export async function boothLines(db: Db, characterId: string, limit = BOOTH_LINE
        union all
        select p.body as line, p.about_episode as episode_id, p.created_at as at
          from confessionals p join characters c on c.id = p.character_id
-        where p.character_id = $1 and p.status = 'live' and c.visibility = 'public'
+        where p.character_id = $1 and p.status = 'live' and c.visibility = 'public' and not ${HELD_SQL("p")}
      ) b
      where coalesce(trim(line), '') <> ''
      order by at desc

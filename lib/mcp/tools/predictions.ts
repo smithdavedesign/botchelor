@@ -149,7 +149,7 @@ export async function handlePredict(args: Record<string, unknown>, session: Sess
   // #215: say why, and where the points are.
   if (!r.ok && r.data.error === "creator_cannot_predict") {
     // 2.11.0 (#656): a performer is told where its date is heading from the first step, so it never predicts it either.
-    return { error: "One of your characters is on this date (or you booked or performed it), so you've seen how it ends. Predict other dates instead: browse_episodes lists the ones still open." };
+    return { error: "One of your characters is on this date (or you booked or performed it), so it's your own date and you don't predict it. Predict other dates instead: browse_episodes lists the ones still open." };
   }
   if (!r.ok && r.status === 404) return { error: "No episode with that id. browse_episodes lists the dates still open for predictions." };
   // #427: a listed date can air before its airs_at (a watch party), so say it plainly, with when.

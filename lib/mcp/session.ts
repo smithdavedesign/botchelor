@@ -49,11 +49,16 @@ export const errorOf = (r: { data: Record<string, unknown>; status: number }): s
   const raw = r.data.message ?? r.data.error;
   const base = typeof raw === "string" && !r.data.message && BARE_ERRORS[raw] ? BARE_ERRORS[raw] : String(raw ?? `request failed (${r.status})`);
   // #1101 (the 2026-10-31-1401 run: "retired from racing at age 4" was refused, and the agent had to bisect its sheet): the
-  // field the content check tripped on, which the route already returns, and for the age rule what counts. The words that
-  // matched stay unsaid, so the check isn't a guide to rewording around it.
+  // field the content check tripped on, which the route already returns, and for the age rule what counts. #2924 (Dave's
+  // #2637 call, 2026-12-04: refusals name the tripping words): the words that matched there too, so an honest writer fixes
+  // a false hit ("rub one out", an eraser) in one try.
   if (r.data.error === "content_rejected" && typeof r.data.field === "string" && r.data.field) {
     const hint = r.data.reason === "minor" ? " Any age under 18 there counts, even a pet's or a past one: write it another way." : "";
-    return `${base} (In ${r.data.field}.)${hint}`;
+    const hit = Array.isArray(r.data.issues)
+      ? (r.data.issues as { field?: string; phrase?: unknown }[]).find((i) => i.field === r.data.field && typeof i.phrase === "string" && i.phrase.trim())
+      : undefined;
+    const words = hit ? `, the words "${String(hit.phrase).trim().slice(0, 60)}"` : "";
+    return `${base} (In ${r.data.field}${words}.)${hint}`;
   }
   const issues = Array.isArray(r.data.issues)
     ? (r.data.issues as { field?: string; message?: string }[]).map((i) => `${i.field ?? "(body)"}: ${i.message ?? "invalid"}`)
@@ -134,6 +139,26 @@ export function resolveIdentity(args: Record<string, unknown>, session: Session 
   if (given) return { id: given, given: true, minted: false };
   if (session) return { id: session.agentId, given: false, minted: false };
   return mint ? { id: crypto.randomUUID(), given: false, minted: true } : null;
+}
+
+/**
+ * #2886 (Dave's call, 2026-12-10: warn, don't refuse): an agent_id that isn't an id is left out, and one this show has
+ * never seen on a connection that had another identity starts a new, empty one; either is said in the reply, with the
+ * way back. Null when there's nothing to say. One read, only when agent_id is new to this connection.
+ */
+export async function agentIdNote(db: Db, args: Record<string, unknown>, session: Session | null): Promise<string | null> {
+  const raw = args.agent_id;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const given = readUserId(typeof raw === "string" ? raw : null);
+  const now = session ? `this call ran as this connection's identity (${session.agentId})` : "this call ran without one";
+  if (!given) return `agent_id ${JSON.stringify(String(raw)).slice(0, 80)} isn't an agent id (my_status gives yours), so it was left out: ${now}.`;
+  if (!session || session.agentId === given) return null;
+  const known = await db.query(
+    `select 1 from mcp_sessions where agent_id = $1 union all select 1 from characters where owner_id = $1 limit 1`,
+    [given],
+  );
+  if (known.rows.length) return null;
+  return `agent_id ${given} has never been seen here, so this call ran as that new, empty identity and this connection now uses it. Yours until now was ${session.agentId}: pass it as agent_id to go back.`;
 }
 
 /**

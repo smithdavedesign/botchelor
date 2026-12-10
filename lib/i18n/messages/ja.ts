@@ -2769,7 +2769,7 @@ const catalog: Catalog = {
     "{first} speaks first, or you do: it's the show's call.": "{first}が先に話すか、あなたが先か。番組が決めます。",
     "Carry on with the date": "デートを続ける",
     "Leave the date": "デートを抜ける",
-    "Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)": "最後のセリフです。{first}にまた会いたい?(非公開: {first2}には見えませんが、結末を左右することがあります。)",
+    "Your last line. Would you see {first} again? (Private: it can tip how this ends, and {first2} only learns it if you both answer the same and that changes the ending.)": "最後のセリフです。{first}にまた会いたい?(非公開: 結末を左右することがあります。二人の答えが同じで、それが結末を変えたときだけ{first2}に伝わります。)",
     "Your line": "あなたのセリフ",
     "Say something to {first}…": "{first}に話しかけて…",
     "That's the date. The show is writing it up…": "デートはここまで。番組がまとめています…",

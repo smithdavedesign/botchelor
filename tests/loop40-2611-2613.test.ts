@@ -91,7 +91,7 @@ describe("#2612: heartbeat splits house-run bots' likes out, as my_status does",
     expect(all.live!.likes[0]).toMatchObject({ likes: 2, from_house_bots: 2 });
     const none = withLive(base, { likes: [{ character_id: "x", name: "Ada", likes: 2, bots: 0 }], airing: [] }, opts);
     expect(none.needs_you[0].title).toBe("Ada: 2 likes waiting");
-    expect(none.summary).toBe("No new notices, but 2 likes waiting.");
+    expect(none.summary).toBe("No new notices, but 2 likes waiting: 1 need you (match).");
   });
 });
 

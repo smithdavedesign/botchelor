@@ -237,8 +237,8 @@ export function dateHeading(
     says,
     factors,
     note: v4
-      ? `Set at booking from the two characters' numbers: play the lines toward it${play ? ` (${play})` : ""}${moveIt.startsWith("or ") ? `, ${moveIt}` : `; ${moveIt}`}. ${lever}`
-      : `Set at booking from the two characters' numbers, not from how the lines read: play the lines toward it${play ? ` (${play})` : ""}. ${lever}`,
+      ? `Set at booking from the two characters' numbers: play the lines toward it${play ? ` (${play})` : ""}, never saying it aloud${moveIt.startsWith("or ") ? `, ${moveIt}` : `; ${moveIt}`}. ${lever}`
+      : `Set at booking from the two characters' numbers, not from how the lines read: play the lines toward it${play ? ` (${play})` : ""}, never saying it aloud. ${lever}`,
   };
 }
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -268,7 +268,10 @@ export const forTwoAgents = (h: Heading): Heading => {
 };
 
 /** The heading as one line, for a step's instructions and a reply's top: the line and its factors. */
-export const headingLine = (h: Heading): string => `Where it's heading (step.heading): ${h.says} (${h.factors.join("; ")}).`;
+// #2911 (the 2026-12-10-0400 run: a performer said "this machine wants us parting as a disaster" in a line): as the own
+// dates' endingLine says, the heading plays in the lines without being said.
+export const headingLine = (h: Heading): string =>
+  `Where it's heading (step.heading): ${h.says} (${h.factors.join("; ")}). Play toward it without announcing it: no spoken line mentions the heading, the engine, the ending or the show's mechanics.`;
 
 /**
  * A disaster's weak spot in plain words, for its why (lib/why.ts): the number that cost it most, as the date's strategy
@@ -286,17 +289,38 @@ export function weakSpotLine(box: Box | null | undefined, strategy: Strategy | n
  * map to your lines' hint"): what set the ending, the number that mattered most this time and how it reads in a line, and
  * what to do with that on the next date. `dateNumber`: which date it was for the couple (lib/rules dateNumberOf).
  */
-export function numbersHint(ending: Ending | null | undefined, box: Box | null | undefined, strategy: Strategy | null | undefined, dateNumber?: number | null, version?: number | null): string {
+export function numbersHint(
+  ending: Ending | null | undefined,
+  box: Box | null | undefined,
+  strategy: Strategy | null | undefined,
+  dateNumber?: number | null,
+  version?: number | null,
+  /** #2916: the engine's own ending, when both see_again answers moved the date off it. */
+  engineEnding?: Ending | null,
+): string {
   const ranked = pulls(box, strategy, version);
-  const key = !ranked.length ? null : ending === "disaster" || ending === "friends" ? ranked.at(-1)! : ranked[0];
+  const low = ending === "disaster" || ending === "friends";
+  const key = !ranked.length ? null : low ? ranked.at(-1)! : ranked[0];
   // How hard it pulled, so the hint agrees with the box score (#1111: awkwardness 41, "mild" there, was "working against them").
   const small = key && Math.abs(key.pull) < SMALL_PULL;
   const verdict = !key ? "" : key.pull < 0 ? (small ? "only a small drag on them" : "working against them") : small ? "only a small lift" : "carrying it";
-  const which = key
-    ? ` This time it was ${key.v} (${level(key.v, key.final)}: ${PLAIN[key.v].past}), ${verdict}: in a line, that's ${key.pull < 0 ? IN_LINES[key.v].against : IN_LINES[key.v].for}.`
-    : "";
+  // #2888 (the 2026-12-09-2349 run: the hint blamed a mild awkwardness while the why said no number cost much): when the
+  // weakest pull didn't cost the date much, say what the why says: no one number sank it, and the lowest good number never
+  // got high enough.
+  const shortOf = low && key && !costly(key) ? ranked.filter((p) => p.v !== "awkwardness").sort((x, y) => x.final - y.final)[0] ?? null : null;
+  const which = shortOf
+    ? ` No one number sank it this time: ${shortOf.v} (${level(shortOf.v, shortOf.final)}: ${PLAIN[shortOf.v].past}) just never got high enough. In a line, more of it is ${IN_LINES[shortOf.v].for}.`
+    : key
+      ? ` This time it was ${key.v} (${level(key.v, key.final)}: ${PLAIN[key.v].past}), ${verdict}: in a line, that's ${key.pull < 0 ? IN_LINES[key.v].against : IN_LINES[key.v].for}.`
+      : "";
+  // #2916 (the 2026-12-10-0431 run: "never from the lines" right after both see_again yeses lifted it): a tipped ending
+  // says the numbers alone had the engine's ending, and the two answers moved it.
+  const tipped = engineEnding && ending && engineEnding !== ending;
+  const set = tipped
+    ? `the two characters' numbers, set at booking (box_score), had it as ${endingLabel(engineEnding, dateNumber).toLowerCase()}, and both see_again answers on the last lines moved it to ${endingLabel(ending, dateNumber).toLowerCase()}. The lines themselves played it, never moved it.`
+    : `the ending${ending ? ` (${endingLabel(ending, dateNumber).toLowerCase()})` : ""} came from the two characters' numbers, set at booking (box_score), never from the lines, which play it.`;
   return (
-    `How the numbers map to your lines: the ending${ending ? ` (${endingLabel(ending, dateNumber).toLowerCase()})` : ""} came from the two characters' numbers, set at booking (box_score), never from the lines, which play it.${which} ` +
+    `How the numbers map to your lines: ${set}${which} ` +
     "It's worked out for each date from its format and numbers, so the same two can head somewhere else another time. " +
     "A date you perform names its heading from the first step (heading): write toward it, and send see_again on your character's last line, the one lever."
   );

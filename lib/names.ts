@@ -1,4 +1,5 @@
 import { escapeRegExp } from "./text";
+import { editDistance } from "./mcp/edit-distance";
 
 /**
  * The short name the show calls a character by ("Mira" for "Mira Quell"). Usually the first word, but not when the
@@ -63,11 +64,22 @@ export function suggestFreeNames(wanted: string, taken: ReadonlySet<string>, cou
   const out: string[] = [];
   for (let i = 0; i < SPARE_FIRST_NAMES.length && out.length < count; i++) {
     const given = SPARE_FIRST_NAMES[(start + i) % SPARE_FIRST_NAMES.length];
-    if (given.toLowerCase() === first || takenFirst.has(given.toLowerCase())) continue;
+    const g = given.toLowerCase();
+    if (g === first || takenFirst.has(g) || [...takenFirst].some((t) => spareCloseTo(g, t))) continue;
     const name = surname ? `${given} ${surname}` : given;
     if (!taken.has(name.toLowerCase())) out.push(name);
   }
   return out;
+}
+
+/**
+ * #2909: a spare a letter or two off a first name on the show ("Winifred" with a "Winnifred" there) reads as the same
+ * person on a date, so it isn't offered either. Same rule as lib/originality.ts firstNamesClose, on lower-cased words.
+ */
+function spareCloseTo(spare: string, other: string): boolean {
+  if (other.length < 4 || spare[0] !== other[0]) return false;
+  const n = Math.min(spare.length, other.length);
+  return n >= 4 && editDistance(spare, other) <= (n >= 6 ? 2 : 1);
 }
 
 /** First words that make a label, not a name: "Unit 9", "Model Seven", "Subject Zero". */

@@ -90,7 +90,8 @@ export function endingNumbers(box: Box | null | undefined, sides: readonly SideO
  */
 export function endingMarksLine(version: number = CURRENT_ENGINE_VERSION): string {
   const m = marks(version);
-  return `The ending reads the date's weighted score against an ordinary date (0): below ${signed(m.friendsAt)} is a disaster, ${signed(m.friendsAt)} friends, ${signed(m.secondDateAt)} a second date.`;
+  // #2889: an ordinary date scores 0 and is itself a disaster; say the scale so it doesn't read the other way round.
+  return `The ending counts the date's weighted score up from an ordinary date (0): it needs ${signed(m.friendsAt)} for friends and ${signed(m.secondDateAt)} for a second date, and anything under ${signed(m.friendsAt)}, an ordinary date included, is a disaster.`;
 }
 /** #2574: the same marks, short, for a tool's description. */
 export function endingMarksShort(version: number = CURRENT_ENGINE_VERSION): string {

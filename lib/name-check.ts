@@ -39,5 +39,15 @@ export async function takenNamesWith(db: Db, words: readonly string[], opts: { p
       where exists (select 1 from unnest($1::text[]) w where strpos(lower(trim(name)), w) > 0)${opts.personas ? "" : ` and ${notPersonaSql()}`}`,
     [wanted],
   );
-  return new Set(rows.map((r) => r.name));
+  const out = new Set(rows.map((r) => r.name));
+  // #2909: first names a letter or two off a spare ("winnifred" for Winifred) rule it out too, so their first words
+  // come along (one word each, read by initial and length; suggestFreeNames treats each as a first name on the show).
+  const initials = [...new Set(wanted.map((w) => w[0]))];
+  const { rows: firsts } = await db.query<{ first: string }>(
+    `select distinct split_part(lower(trim(name)), ' ', 1) as first from characters
+      where left(lower(trim(name)), 1) = any($1::text[]) and length(split_part(lower(trim(name)), ' ', 1)) between 4 and 14${opts.personas ? "" : ` and ${notPersonaSql()}`}`,
+    [initials],
+  );
+  for (const r of firsts) if (r.first && !out.has(r.first)) out.add(r.first);
+  return out;
 }

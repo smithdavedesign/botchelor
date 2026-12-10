@@ -243,7 +243,7 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
         <form className="stepin-composer" onSubmit={say}>
           {view.last_line && (
             <fieldset className="stepin-wish">
-              <legend>{fillNodes(t("Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)"), { first, first2: first })}</legend>
+              <legend>{fillNodes(t("Your last line. Would you see {first} again? (Private: it can tip how this ends, and {first2} only learns it if you both answer the same and that changes the ending.)"), { first, first2: first })}</legend>
               {[
                 { v: true, l: "Yes" },
                 { v: false, l: "No" },

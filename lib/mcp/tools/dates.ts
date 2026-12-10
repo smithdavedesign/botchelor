@@ -24,7 +24,7 @@ import { ownsCharacter } from "../../souls";
 import { ownDateInProgress, ownDateInProgressMessage } from "../../own-date";
 import { savedYesPlace, secondDateState } from "../../second-date";
 import { DEFAULT_FORMAT, format as showFormat, type FormatId } from "../../formats";
-import { compatibility, loadTraitStats } from "../../compatibility";
+import { compatibility, loadTraitStats, MIN_RECORD_DATES } from "../../compatibility";
 import { ENDING_LABELS, WRITE_TIME, STRATEGIES, STRATEGY_LABELS, DEFAULT_STRATEGY, CONVERSATION_TURNS, type Ending } from "../../rules";
 import { takenMessage } from "../../partners-shared";
 import { siteUrl } from "../../site";
@@ -578,7 +578,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
   // A private partner shows its name only, to anyone but its owner, so its traits stay out of the preview and the chemistry.
   const hidden = partner ? (await privateIds(db, [partner.id], userId)).has(partner.id) : false;
   const fmt = showFormat((typeof args.format === "string" ? args.format : DEFAULT_FORMAT) as FormatId);
-  const fit = mine && partner && stats && !hidden ? compatibility(stats, mine.traits, partner.traits) : null;
+  const fit = mine && partner && stats && stats.dates >= MIN_RECORD_DATES && !hidden ? compatibility(stats, mine.traits, partner.traits) : null;
   // A name where the id goes (run 0610: partner_id "Orin"): the character it most likely means, by full or first name.
   const guess = !partner && partnerId ? await characterByName(db, partnerId) : null;
   return {
@@ -829,6 +829,21 @@ export async function handleMixer(args: Record<string, unknown>, session: Sessio
 
 export async function handleGoOnDate(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
   const who = resolveIdentity(args, session, true)!;
+  // #2893 (the 2026-12-10-0020 run: a bad partner_id came back as not_found, refused or quota, by the other arguments): a
+  // partner_id that's no character is not_found first, on every path, with the did-you-mean.
+  // A preview still shows itself (#562: with did_you_mean and can_book: false).
+  if (typeof args.partner_id === "string" && args.partner_id.trim() && args.blind !== true && args.preview !== true) {
+    const partnerId = args.partner_id.trim();
+    const exists = (await db.query(`select 1 from characters where id = $1`, [partnerId])).rows.length > 0;
+    if (!exists) {
+      const guess = await characterByName(db, partnerId).catch(soft("go_on_date: partner guess", null));
+      return {
+        error: `partner_id: No character with that partner_id${!guess && (/\s/.test(partnerId) || !/\d/.test(partnerId)) ? " (it looks like a name)" : ""}: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : "; search_characters finds the id"}. Nothing was booked or spent.`,
+        code: "not_found",
+        ...(guess ? { details: { did_you_mean: guess } } : {}),
+      };
+    }
+  }
   // preview (2026-10-20 visitors, 13 of 40: "see it before I spend one of my 3 dates"): nothing is booked or spent.
   if (args.preview === true) {
     if (!(await ownsCharacter(db, String(args.character_id ?? ""), who.id))) return { error: "character_id isn't one of your characters: my_status lists yours." };

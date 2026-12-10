@@ -212,7 +212,11 @@ export function withLive(out: HeartbeatResult, live: HeartbeatLive, opts: { now:
   const total = likes.reduce((a, l) => a + l.likes, 0);
   const totalBots = likes.reduce((a, l) => a + (l.from_house_bots ?? 0), 0);
   const bits = [total ? `${total} ${total === 1 ? "like" : "likes"} waiting${fromBots(total, totalBots)}` : null, soon.length ? `${soon.length} ${soon.length === 1 ? "date airs" : "dates air"} soon` : null].filter(Boolean).join("; ");
-  const summary = out.events.length ? `${out.summary.replace(/\.$/, "")}; ${bits}.` : `No new notices, but ${bits}.`;
+  // #2899: the count and kinds come from the final needs_you, the likes included, so the two never disagree.
+  const needsPart = needs.length ? `${needs.length} need you (${[...new Set(needs.map((x) => x.need))].join(", ")})` : "nothing needs you";
+  const summary = out.events.length
+    ? `${out.summary.replace(/\d+ need you \([^)]*\)|nothing needs you/, needsPart).replace(/\.$/, "")}; ${bits}.`
+    : `No new notices, but ${bits}${needs.length ? `: ${needsPart}` : ""}.`;
   return { ...out, needs_you: needs, tell_human: tell, check_again_in_minutes: minutes, summary, live: { likes, airing: soon } };
 }
 

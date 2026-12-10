@@ -94,6 +94,7 @@ describe("nameCheck reads only the names it needs", () => {
     expect(read).toContain("odalys brandt");
     expect(read).toContain("thaddeus");
     expect(read.has("wren quill") || read.has("pip hartley")).toBe(false);
-    expect(read.size).toBeLessThan(every.size);
+    // Whole names only where they hold a spare; first words come along for the near-miss check (#2909).
+    expect([...read].filter((n) => n.includes(" ")).length).toBeLessThan(every.size);
   });
 });

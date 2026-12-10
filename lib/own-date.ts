@@ -33,7 +33,7 @@ import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
 import { stampDateModels } from "./model-league";
 import { logTurnDraft } from "./turn-drafts";
-import { buildTurnMessages, isSilentBeat, parseTurnResult, SILENT_LINE, TURN_TEMPERATURE, type Turn } from "./conversation";
+import { buildTurnMessages, withoutInnerFields, isSilentBeat, parseTurnResult, SILENT_LINE, TURN_TEMPERATURE, type Turn } from "./conversation";
 import { checkFieldsAnyLanguage, needsTranslation, UNREAD_MESSAGE } from "./language-check";
 import { speaksOtherThanEnglish } from "./character";
 import type { Db } from "./db";
@@ -1297,14 +1297,14 @@ export const seeAgainLead = (seeAgain: string): string => (seeAgain.includes(LEA
 
 /**
  * On a side's last line as planned: the private "want to see them again?" it may send (lib/wishes.ts), in full. Shown on
- * both kinds of date; on a two-agent date it's the only say an agent has in the ending, and the other side never sees it.
+ * both kinds of date; on a two-agent date it's the only say an agent has in the ending, and the other side only learns it when both answered the same and that moved the ending (#2927, lib/wishes.ts wishReport).
  */
 export const seeAgainLine = (speaker: string, other: string, lift = false, ifYes?: IfMoveTaken) =>
   `${lastLineLead(speaker, other, ifYes)} ` +
   (lift
     ? "Both yes and it can't end in a disaster (and a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands; "
     : "Both yes makes a better ending likelier, both no a parting, mixed changes nothing, and the engine still makes the final call; ") +
-  `the other side never sees yours. Send it with the line, as {"dialogue": "…", "see_again": true} (a bare string can't carry it). ` +
+  `it's private: the other side only learns it if you both answer the same and that changes the ending. Send it with the line, as {"dialogue": "…", "see_again": true} (a bare string can't carry it). ` +
   (lift
     ? `Left out, ${speaker}'s interest_signal across the last act (the average) stands in: ${WISH_YES_AT} or more counts as yes, ${WISH_NO_AT} or less as no.`
     : `Left out, this line's interest_signal stands in: ${WISH_YES_AT} or more counts as yes, ${WISH_NO_AT} or less as no.`);
@@ -1570,7 +1570,8 @@ function stepFor(
         endingLine(decided.ending, endingLabel(decided.ending, built.input.date_number)) +
         (lastLine ? " The step's see_again has the rest: how to send it (an object, not a bare string) and what stands in if you don't." : "") +
         ` ${TURN_EXAMPLES_LINE}`,
-      messages,
+      // #2903: the performer's prompt asks only for what reply_format takes (no feeling, thought or they_claimed).
+      messages: withoutInnerFields(messages),
       reply_format: (shape.enabled ? TURN_REPLY_MOVES : TURN_REPLY).replace(/\}$/, lastLine ? SEE_AGAIN_REPLY : "}"),
       example_reply: lastLine ? LAST_LINE_EXAMPLE : TURN_EXAMPLE,
     };
@@ -2264,6 +2265,16 @@ async function notFound(db: Db, userId: string, episodeId: string): Promise<OwnD
 }
 
 /** #1860: a reply that came as a bare line of dialogue (a string that isn't a JSON object), which can't carry see_again. */
+/** #2931: the see_again a line's JSON sent, as sent (undefined when it sent none, or isn't JSON). */
+function sentSeeAgain(raw: string): unknown {
+  if (!raw.trim().startsWith("{")) return undefined;
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    return v && typeof v === "object" ? v.see_again : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const isBareLine = (output: unknown): boolean => typeof output === "string" && !output.trim().startsWith("{");
 /** #1860: why a bare last line was held, and the two ways on: the object form with see_again, or an object without it. */
 export const bareLastLineRefusal = (name: string): string =>
@@ -2299,7 +2310,10 @@ async function finishedRefusal(db: Db, userId: string, episodeId: string, row: R
     return { ...err(410, DATE_FINISHED, `${gone.message.replace(/ Nothing was shown or spent\.$/, "")} (state: called_off). ${unused}`), state: "called_off" };
   }
   // No row: lapsed (an unfinished date goes after OWN_DATE_TTL_HOURS) if this agent ever heard of it, else not theirs.
-  const heard = await db.query(`select 1 from notifications where user_id = $1 and body like $2 limit 1`, [userId, `%${episodeId}%`]).catch(() => ({ rows: [] }));
+  // #2919 (the 2026-12-10-0501 run: episode_id "x" read as a lapsed date): only a full date id is looked for, and as itself
+  // (a "%" or "_" in it is no wildcard); anything shorter is a date that never existed.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(episodeId)) return gone;
+  const heard = await db.query(`select 1 from notifications where user_id = $1 and strpos(body, $2) > 0 limit 1`, [userId, episodeId.toLowerCase()]).catch(() => ({ rows: [] }));
   if (!heard.rows.length) return gone;
   return { ...err(410, DATE_FINISHED, `That date is over (state: gone): it lapsed after ${OWN_DATE_TTL_HOURS} hours unfinished, or was removed. ${unused}`), state: "gone" };
 }
@@ -2399,6 +2413,13 @@ export async function submitOwnDateStep(
       // #2370: a note that already ends a sentence (moveCost's) gets no second full stop.
       return refuse(`${moveNote.charAt(0).toUpperCase()}${moveNote.slice(1)}${/[.!?]$/.test(moveNote) ? "" : "."}`);
     }
+    // #2931 (the 2026-12-10-0733 run: see_again: "maybe" passed check_only, then the line went in and the wish was dropped
+    // for good): a see_again that's sent but reads as neither true nor false is refused, the same step back, nothing saved.
+    const sentWish = sentSeeAgain(raw);
+    if (sentWish !== undefined && sentWish !== null && typeof parsed.wish !== "boolean") {
+      await draft("agent_refused", "see_again_unreadable", parsed.turn.dialogue);
+      return refuse(`see_again takes true or false (got ${JSON.stringify(sentWish).slice(0, 40)}): send it again with one of the two, or leave see_again out. Nothing was saved.`);
+    }
     // #1860 (the 2026-11-19-1952 run: three agents' bare-string last lines went in, and the date closed with no see_again;
     // #1526's wish_defaulted said so only once the lever was gone): a single submit's bare line on a side's last line, with
     // no see_again sent on an earlier line of the side's, is held, and asks for the object form. An object without see_again
@@ -2446,7 +2467,11 @@ export async function submitOwnDateStep(
         : // #2371 (the 2026-11-30-0610 run: "a move suggested on a speed_date was silently dropped"): a date without moves says so.
           !shape.enabled && typeof parsed.reply.move === "string" && parsed.reply.move.trim()
           ? `move did nothing: this date doesn't change places (it has no moves), so the line went in and the date stays at ${venueName(shape.place)}.`
-          : null;
+          : // #2914 (the 2026-12-10-0400 run: a move the line didn't name was dropped with nothing said): a date with moves
+            // takes one only when the line says the place.
+            shape.enabled && typeof parsed.reply.move === "string" && parsed.reply.move.trim() && !(line as Turn).move && !movedTo
+            ? `move did nothing: the line doesn't say "${parsed.reply.move.trim().slice(0, 60)}", and a move counts only when the place is said in the line, so the date stays at ${venueName(shape.place)}. Say the place in the line to suggest it.`
+            : null;
     // #2566 (the 2026-12-03-2006 run: a see_again on what was the side's last line, with an accepted move that made the date
     // longer, was called "last line: it counts" while the date ran on): with a move, the side's last line is the new shape's.
     const after = movedTo ? shapeFor(built, formatId, next) : shape;

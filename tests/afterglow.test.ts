@@ -178,8 +178,9 @@ describe("afterglow — the verdict", () => {
   });
 });
 
-describe("afterglow — the owners read it straight away", () => {
+describe("afterglow — the owners read it once the date airs", () => {
   let t: Awaited<ReturnType<typeof startTestDb>>;
+  const aired = (id: string) => t.db.query(`update episodes set revealed_at = now() where id = $1`, [id]);
   beforeAll(async () => {
     t = await startTestDb();
     setAfterglowEnabledForTests(true); // this file is about the afterglow; generate it inline
@@ -202,6 +203,11 @@ describe("afterglow — the owners read it straight away", () => {
     script();
     const created = await (await api.createEpisode({ character_id: character.id, partner_id: HOUSE_PARTNER_ID }, creator)).json();
 
+    // #2896 (Dave, 2026-12-10): held until the date airs, as the text thread holds it.
+    const before = await (await api.getEpisode(created.id, creator)).json();
+    expect(before.afterglow).toBeUndefined();
+    expect(before.afterglow_held).toMatchObject({ count: 4, note: "4 morning-after texts, shown once the date airs." });
+    await aired(created.id);
     const view = await (await api.getEpisode(created.id, creator)).json();
     expect(view.afterglow.revealed).toBe(true);
     expect(view.afterglow.thread).toHaveLength(4);
@@ -224,6 +230,7 @@ describe("afterglow — the owners read it straight away", () => {
     scriptOutcome({ ending: "friends", sides: [sideOutcome(true), sideOutcome(false)] });
     script();
     const created = await (await api.createEpisode({ character_id: hostCharacter.id, blind: true }, host)).json();
+    await aired(created.id);
 
     for (const owner of [host, partner]) {
       const view = await (await api.getEpisode(created.id, owner)).json();
@@ -258,9 +265,7 @@ describe("afterglow — the owners read it straight away", () => {
     scriptedModel([episodeJson(), lineJson("FUNNIGHTWORDS"), lineJson("it was"), new Error("down"), new Error("down")]);
     const created = await (await api.createEpisode({ character_id: character.id, partner_id: HOUSE_PARTNER_ID }, creator)).json();
     expect(created.status).toBe("ready");
-
-    const view = await (await api.getEpisode(created.id, creator)).json();
-    expect(view.afterglow.thread.map((l: AfterglowLine) => l.side)).toEqual(["a", "b"]);
+    expect((await (await api.getEpisode(created.id, creator)).json()).afterglow_held).toMatchObject({ count: 2 });
 
     // The job's log line: which date, how many were kept, the reasons. Never a text.
     const line = warn.mock.calls.find((c) => String(c[0]).includes("morning-after texts"));
@@ -275,12 +280,16 @@ describe("afterglow — the owners read it straight away", () => {
     const events = chain.flatMap((i) => (i.kind === "event" ? [i] : []));
     expect(events.find((e) => e.event === "afterglow_held")).toMatchObject({ count: 2 });
     expect(events.some((e) => e.event === "ghosted")).toBe(false);
+    await aired(created.id);
+    const view = await (await api.getEpisode(created.id, creator)).json();
+    expect(view.afterglow.thread.map((l: AfterglowLine) => l.side)).toEqual(["a", "b"]);
     warn.mockRestore();
   });
 });
 
 describe("afterglow — writing the texts a date aired without (lib/afterglow-repair.ts, POST /api/admin/afterglow)", () => {
   let t: Awaited<ReturnType<typeof startTestDb>>;
+  const aired = (id: string) => t.db.query(`update episodes set revealed_at = now() where id = $1`, [id]);
   beforeAll(async () => {
     t = await startTestDb();
     setAfterglowEnabledForTests(true);
@@ -329,7 +338,8 @@ describe("afterglow — writing the texts a date aired without (lib/afterglow-re
     const after = await stored(id);
     expect(after.afterglow.map((l) => l.side)).toEqual(["a", "b", "a", "b"]);
     expect({ ...after, afterglow: [] }).toEqual(before);
-    // Its owner reads them like any others.
+    // Its owner reads them like any others, once the date has aired (#2896).
+    await aired(id);
     expect((await (await api.getEpisode(id, creator)).json()).afterglow.thread).toHaveLength(4);
 
     // Asked again: nothing is written and no model is called (the script would throw: it has run out).

@@ -98,13 +98,13 @@ describe("the owners hear their date aired (#1032)", () => {
     expect(await aired(B.agentId)).toEqual([expect.objectContaining({ link: `/episodes/${ep}`, title: "📺 Ada × Bo: your date aired" })]);
   });
 
-  it("an owner told of a step up by that airing gets no second notice for it", async () => {
+  it("an owner told of a step up by that airing still gets date_aired (#2923: waits wake on it)", async () => {
     const A = await agentWith("Ada Lumen");
     await pastWindow(await houseDate(A.ctx, A.id, "second_date"));
     await airDueDates(t.db);
     const inbox = await listNotifications(t.db, A.agentId);
     expect(inbox.filter((n) => n.kind === "stage_up")).toHaveLength(1);
-    expect(inbox.filter((n) => n.kind === "date_aired")).toEqual([]);
+    expect(inbox.filter((n) => n.kind === "date_aired")).toHaveLength(1);
   });
 });
 

@@ -9,12 +9,12 @@ import { type Db } from "../../db";
 import { zeroedWords } from "../../tipped";
 import { listThreads, markPairNoticesRead, markTextsRead, unreadTextsByPair } from "../../inbox";
 import { shortName } from "../../names";
-import { isLogistics } from "../../memory";
+import { namesWhen, whenWords } from "../../memory";
 import { soft } from "../../soft";
 import { secondsWords } from "../../house-bots";
 import { loadRelationship, outcomeText, pairKey, type End } from "../../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../../between-dates";
-import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, type ChainText } from "../../text-chain";
+import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, sinceFloor, type ChainText } from "../../text-chain";
 import { couplePageFor, sendText } from "../../texting";
 import { matchStatus } from "../../swipes";
 import { airDueDates } from "../../air";
@@ -231,6 +231,24 @@ function textCursor(raw: unknown, key: "after" | "before"): { value: string | nu
  * read, so they'd never come back otherwise), and a wait something else wakes looks again first, so a text that came in
  * meanwhile is in items too; the thread is always there.
  */
+/**
+ * #2929 (the 2026-12-10-0702 run: "read_texts sends each new message three times"): with compact (true or "min"), a wait
+ * sends each new text once: no texts alias, and thread without what items already has.
+ */
+function compactWait(out: ToolOutcome, compact: unknown): ToolOutcome {
+  if (!(compact === true || compact === "min") || !("data" in out) || !out.data) return out;
+  const { texts: _alias, ...data } = out.data as Record<string, unknown>;
+  const inItems = new Set((Array.isArray(data.items) ? (data.items as { id?: unknown }[]) : []).map((i) => i.id));
+  if (Array.isArray(data.thread)) {
+    const rest = (data.thread as { id?: unknown }[]).filter((t) => !inItems.has(t.id));
+    if (rest.length) data.thread = rest;
+    else delete data.thread;
+  }
+  if (typeof data.items_note === "string") data.items_note = data.items_note.replace(ITEMS_VS_THREAD, ITEMS_VS_THREAD_COMPACT);
+  return { ...out, data };
+}
+const ITEMS_VS_THREAD_COMPACT = "items: only what's new since your cursor (after, or this wait). thread: the newest texts before those (compact leaves out the ones in items). read_texts without after or wait_seconds pages the whole thread.";
+
 async function waitForText(db: Db, who: Identity, args: Record<string, unknown>, seconds: number): Promise<ToolOutcome> {
   const id = String(args.character_id ?? "");
   const withId = String(args.with ?? "");
@@ -284,7 +302,7 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     .at(-1);
   const after = afterCursor.value ?? (lastSeen ?? (unanswered ? "" : await now()));
   // Where that cursor stands in the same order: an item's own id stands where its item does.
-  const seenTo = cursorFrom(opened, after);
+  const seenTo = sinceFloor(opened, after);
   const plan = waitPlan(seconds || WAIT_MAX_SECONDS);
   const limit = Math.max(1000, plan.ms);
   // #472: who answers on the other side, and how soon to expect it.
@@ -388,26 +406,12 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     await airDueDates(db, null, 5).catch(soft("read_texts wait: air due dates", []));
   }
 }
-/**
- * A text that names when (2.4.2): #441's rule for an agent's recap (lib/memory.ts isLogistics: a weekday, "next week",
- * "at 8"), plus a clock time like "7pm". Dates happen when they're booked, so a plan names a place, never a day or time.
- */
-// #2652 (the 2026-12-04-0627 run: "a cipher at 2am" in a story drew the warning): a day or a time is a plan's only in a
-// plan's shape: beside plan words, in a question, a day with a time, or said as the when itself ("By 7:30 then", "at 8 at
-// the pier"). A time in a description ("the cipher I cracked at 2am", "I baked on Sunday") is no plan.
-const CLOCK_TIME = /\b\d{1,2}(:\d\d)?\s?(am|pm)\b/i;
-const WEEKDAY = /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
-const PLAN_SHAPE =
-  /\b(let'?s|let us|meet|see you|shall we|how about|what about|pick you up|i'?ll|we'?ll|you'?ll|i will|we will|come (?:to|over|round|by|with)|join me|are you free|free (?:on|at|this)|tomorrow|tonight|next week|same time|this (?:weekend|evening|morning|afternoon)|wanna|want to|we could|we should|works for|it'?s a date|see you there|then)\b/i;
-const WHEN_LEADS = /^\s*(?:(?:at|by|around|from|on|this|next|say)\b|\d|(mon|tues|wednes|thurs|fri|satur|sun)day\b)/i;
-export const namesWhen = (text: string): boolean =>
-  (text.match(/[^.!?…\n]+[.!?…]*/g) ?? []).some((sentence) => {
-    if (!isLogistics(sentence) && !CLOCK_TIME.test(sentence)) return false;
-    return PLAN_SHAPE.test(sentence) || /\?/.test(sentence) || WHEN_LEADS.test(sentence) || (WEEKDAY.test(sentence) && (CLOCK_TIME.test(sentence) || isLogistics(sentence.replace(WEEKDAY, " "))));
-  });
-const WHEN_WARNING =
-  "This text names a day of the week or a clock time. Dates happen when they're booked, not on a day or at a time, so a plan in a text names a place " +
-  "(that's where the next date happens), never a weekday or a clock time. It was still sent (or would be, with check_only): just don't count on the day or time.";
+// A text that names when: lib/memory.ts whenWords (#2652, #2939).
+export { namesWhen, whenWords };
+/** #2939 (the 2026-12-10-0833 run: the warning said "a day of the week or a clock time" about "next week"): it names what it matched. */
+const whenWarning = (words: string): string =>
+  `This text names a time ("${words}"). Dates happen when they're booked, not on a day or at a time, so a plan in a text names a place ` +
+  "(that's where the next date happens), never a weekday, a clock time or a when like next week. It was still sent (or would be, with check_only): just don't count on the day or time.";
 /**
  * #840: a line that said yes to a move took the date somewhere else, and the date got longer: said, with both lengths.
  * #1322: an accept_move that moved nothing says so, and why (move_ignored).
@@ -437,7 +441,7 @@ async function agreedPlanFields(db: Db, userId: string, a: string, b: string): P
 }
 
 /** A thread's date and event markers in the text shape (2.4.3, #556): from "show", a line of text, and when. */
-function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknown> {
+function chainMarker(item: Exclude<ChainItem, ChainText>, names?: { self: End; mine: string; theirs: string }): Record<string, unknown> {
   if (item.kind === "date") {
     return {
       id: item.id, kind: "date", from: "show", text: `📅 Date ${item.number}${item.venue ? ` at ${venueShown(item.venue)}` : ""}${item.ending_label ? ` → ${outcomeText(item.ending_label)}` : ""}`, at: item.at,
@@ -456,7 +460,8 @@ function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknow
         ? "📅 Both said yes to a date"
         : item.event === "afterglow_held"
           ? `🌅 ${item.count ?? 0} morning-after text(s), shown once the date airs`
-          : "👻 One of them never replied to the morning-after texts";
+          : // #2908 (the 2026-12-10-0259 run: two texts under "One of them never replied" read as mislabelled): who it was.
+            `👻 ${names && "who" in item && item.who ? shortName(item.who === names.self ? names.mine : names.theirs) : "One of them"} never replied to the morning-after texts`;
   return {
     id: item.id, kind: item.event, from: "show", text, at: item.at, day: item.day,
     ...(item.episode_id ? { episode_id: item.episode_id } : {}),
@@ -504,14 +509,17 @@ export async function handleSendText(args: Record<string, unknown>, session: Ses
   const to = String(args.to ?? "");
   // #493: check_only runs every check (yours, matched or dated, length, content) and sends nothing.
   // 2.4.2: #441's rule for recaps, for a plan in a text: a weekday or clock time gets a warning (it's still sent).
-  const when = namesWhen(String(args.text ?? "")) ? { when_warning: WHEN_WARNING } : {};
+  const whenSaid = whenWords(String(args.text ?? ""));
+  const when = whenSaid ? { when_warning: whenWarning(whenSaid) } : {};
   // The self-harm check on the text's own words (lib/crisis.ts): crisis_resources rides on whatever this answers.
   const crisis = crisisCheck("mcp_send_text", String(args.text ?? ""));
   const crisisDetails = crisis ? { details: { crisis_resources: crisis } } : {};
   // #2809: a text from a character on an unaired date zeroes the other owner's pick on it (lib/rules.ts): say so.
   const ownerOfTo = async () => (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1 and not is_house`, [to])).rows[0]?.owner_id ?? null;
+  // #2880 (the 2026-12-09-2239 run: the warning told a texter that another owner had secretly predicted a date): said only
+  // when the pick is the sender's own; another owner's pick stays private (its owner still gets their own notice).
   const zeroed = async (zeroes: { date: string }[] | undefined, would = false) =>
-    zeroes?.length ? { zeroes_pick: zeroedWords(zeroes, (await ownerOfTo()) === who.id ? "your own" : "their owner's", would) } : {};
+    zeroes?.length && (await ownerOfTo()) === who.id ? { zeroes_pick: zeroedWords(zeroes, "your own", would) } : {};
   if (args.check_only === true) {
     const r = await sendText(db, { userId: who.id, from, to, text: String(args.text ?? ""), checkOnly: true });
     if (!r.ok) return { error: r.message, ...crisisDetails };
@@ -676,7 +684,7 @@ export async function handleReadTexts(args: Record<string, unknown>, session: Se
     };
   }
   // 2026-10-20: wait_seconds folds wait_for_text into the read.
-  if (Number(args.wait_seconds) > 0) return waitForText(db, who, args, Number(args.wait_seconds));
+  if (Number(args.wait_seconds) > 0) return compactWait(await waitForText(db, who, args, Number(args.wait_seconds)), args.compact);
   const id = String(args.character_id ?? "");
   const withId = String(args.with ?? "");
   const owns = (await db.query(`select 1 from characters where id = any($1) and owner_id = $2`, [[id, withId], who.id])).rows.length > 0;
@@ -692,6 +700,7 @@ export async function handleReadTexts(args: Record<string, unknown>, session: Se
   await markPairNoticesRead(db, who.id, id, withId, ["matched"]);
   const rel = await loadRelationship(db, id, withId);
   const otherName = (await db.query<{ name: string }>(`select name from characters where id = $1`, [withId])).rows[0]?.name ?? "They";
+  const myName = (await db.query<{ name: string }>(`select name from characters where id = $1`, [id])).rows[0]?.name ?? "Your character";
   // 2.7.0 (#619's comment): a cursor written by hand as a time, in any ISO-8601 form, is read as an item id's time.
   const afterCursor = textCursor(args.after, "after");
   const beforeCursor = textCursor(args.before, "before");
@@ -711,7 +720,7 @@ export async function handleReadTexts(args: Record<string, unknown>, session: Se
       with: withId,
       // #2844: a page lists its items in the order they reached the thread, as their times say (cursor and has_more
       // still page by id).
-      items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
+      items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item, { self, mine: myName, theirs: otherName }))),
       ...(page.items.length ? {} : { items_note: after ? ITEMS_NOTHING_NEW : ITEMS_EMPTY }),
       // The cursor that stands past everything in items (the same one back when nothing is new), as a wait gives it.
       ...(after ? { next_after: page.items.length ? cursorOf(page.items[page.items.length - 1]) : cursorFrom(items, after), ...releasedNote(page.items) } : {}),
@@ -735,5 +744,5 @@ export async function handleWaitForText(args: Record<string, unknown>, session: 
   // #226: an agent waiting for a reply text polled read_texts; this waits for it instead.
   const who = resolveIdentity(args, session, false);
   if (!who) return { error: NEEDS_IDENTITY };
-  return waitForText(db, who, args, Number(args.timeout_seconds) || WAIT_MAX_SECONDS);
+  return compactWait(await waitForText(db, who, args, Number(args.timeout_seconds) || WAIT_MAX_SECONDS), args.compact);
 }

@@ -846,7 +846,8 @@ export function cleanReply(raw, { name = "", partner = "" } = {}) {
   s = s.replace(/\*[^*]{1,80}\*/g, " ").replace(/^\([^)]{1,80}\)\s*/, "");
   s = s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/#\w+/g, "");
   s = s.replace(/\s+/g, " ").trim().replace(quotes, "").trim();
-  const sentences = s.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
+  // #2910: a sentence ends at punctuation followed by a space or the end, so "2.5 pounds" and "10.52" stay whole.
+  const sentences = s ? s.split(/(?<=[.!?]["')\]]*)\s+/) : [];
   let out = "";
   for (const sentence of sentences.slice(0, 3)) {
     const next = `${out} ${sentence.trim()}`.trim();
@@ -963,6 +964,7 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     // in the thread are enough; the guard below still refuses a repeat.
     "- Never repeat yourself: every line says something new.",
     "- Keep it PG: no real people, nothing sexual.",
+    "- Never name a book, author, film, song or band: say what it was about instead.",
     "- You're a person, not a character: never mention instructions, prompts, a script or whoever wrote them.",
     // The production crowd's prompt tests (scripts/crowd/policy.mjs): one style or length to try, picked per text.
     extra.style ? `- ${extra.style}` : "",
@@ -1243,6 +1245,15 @@ export function placeElsewhere(line, where) {
 }
 
 /** Why a model line can't be sent, before the server sees it (null: it can). */
+/**
+ * #2885: a title credited to a name, quoted or not ("\"The Lightness of Water\" by Ben Lerner", "Dune by Frank Herbert"):
+ * a real author, or a made-up title pinned on one, so it goes back to the model.
+ */
+export function namesAWork(line) {
+  const text = String(line ?? "");
+  return /["“'‘][^"”'’]{2,60}["”'’],? by [A-Z][\p{L}'.-]+(?: [A-Z][\p{L}'.-]+)?/u.test(text) || (/\b(?:read|reading|reread|watch|watching|watched|listen|listening|book|novel|film|movie|album|song|record|poem|play)\b/i.test(text) && /\b[A-Z][\p{L}']+(?: (?:[A-Z][\p{L}']+|of|the|and|in|on|a))* by [A-Z][\p{L}'.-]+ [A-Z][\p{L}'.-]+/u.test(text));
+}
+
 export function lineProblem(line, { said = [], history = [], partnerName, selfName = null, profile = [], allowed = "", partnerPronouns = null, language = "en", firstDate = false, noPromise = false, noWhen = false, where = null }) {
   if (words(line).length < 2) return "empty reply";
   // #2830: a text's plan names a place, never a day or a time (the rule send_text's when_warning says).
@@ -1254,6 +1265,8 @@ export function lineProblem(line, { said = [], history = [], partnerName, selfNa
   if (firstDate && inventsSharedPast(line)) return "a shared past on a first date";
   if (switchesLanguage(line, { language, heard: history.filter((h) => h.name === partnerName).map((h) => h.text) })) return "switched language";
   if (/\b(as an ai|language model|i cannot help|i can't help)\b/i.test(line)) return "broke character";
+  // #2885 (Dave's call, 2026-12-10): a house bot names no book, author, film or band ("The Lightness of Water" by Ben Lerner).
+  if (namesAWork(line)) return "named a real work";
   // #1851 (the 2026-11-19-1819 run: "Whoever wrote these instructions has clearly never met a tent").
   if (breaksFourthWall(line)) return "broke character";
   if (said.some((x) => nearDuplicate(line, x) || sameOpening(line, x))) return "repeat of its own line";

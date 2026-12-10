@@ -39,6 +39,7 @@ import { MCP_PROMPTS, MCP_RESOURCE_TEMPLATES, MCP_RESOURCES, promptText } from "
 import { type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
+import { soft } from "../soft";
 import { bareIdsAllowed, readUserId } from "../http";
 import { ADULT_TOOL_NAMES, runAdultTool } from "../adult/mcp";
 import { advanceQuietDatesFor, type OwnDateStep } from "../own-date";
@@ -55,7 +56,7 @@ import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO, FULL_INSTRUCTIONS_URI, CHEATSHEET_URI, LIVE_MINUTES } from "./instructions";
 import { ACTS_ON_OWN_DATE, waitingFor, stayOpenNext, withHeadsUp, onlyOpenOwnDate, STEP_TOOLS, withStepTop, withTranscript, ENTITY_TOOLS, ENTITIES_NOTE, MIN_REPLY_TOOLS, UNLISTED_ARGS, minReply, START_MIN_EXTRA, minPreviewReply, MIN_STEP_TOOLS, withTheirLine, minStepReply, withMinTip, withStepNext, OWN_DATE_TOOLS, writeRisk, readAsOf, writeRiskRefusal, reviewTarget, CARD_TOOLS, compactCards, dropPrivateLinks, hideUnwrittenEndings, droppedCounts, lastWaiting, lastStatusWaiting, AI_GENERATED_META, NO_IDENTITY_LEAD, NO_IDENTITY_ERROR_NOTE, toToolResult, firstIdNote, dropSentNotes, markVia } from "./replies";
-import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
+import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
 import { type RpcMessage, unwrapMoreTools, DIRECTORY_RULE, directoryOnly, directoryRefusal, toolsListResult, reusableAgent } from "./tool-list";
 import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile } from "./tools/account";
 import { handleRequestAfterDark, handleCompanion, handleCharacterLife } from "./tools/after-dark";
@@ -68,6 +69,7 @@ import { handleSendFeedback, handleFeedbackBoard, handleVoteFeedback } from "./t
 import { handleStartOwnDate, handleMyOwnDates, handleDeclineOwnDate, handleAutoplayOwnDate, handleHandOverOwnDate, handleSubmitOwnDateStep, handleWaitForMyTurn, handleGetOwnDateStep } from "./tools/own-date";
 import { handleGuessDealbreaker, handlePredict, handleGetRelationships, handleFollowCouple, handlePredictArc } from "./tools/predictions";
 import { type NextCall, callVisitor, sharedBudget, insertAfter } from "./tools/shared";
+import { editDistance } from "./edit-distance";
 import { handleMyStatus, handleMyCharacters, handleHeartbeat, handleMoreTools, handleRateLimits, handleMyNotifications } from "./tools/status";
 import { handleUnmatch, handleBlockCreator, handleSwipeDeck, handleSwipe, handleMyMatches, handleAnswerMatch } from "./tools/swipes";
 import { handleLeaveNudge, handleSendText, handleReadTexts, handleWaitForText } from "./tools/texts";
@@ -721,6 +723,25 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           }
         }
       }
+      // #2890 (the 2026-12-10-0020 run: go_on_date { previw: true } booked and spent a date): on a tool that has a dry run
+      // and isn't read-only, a misspelling of a dry-run switch (one or two letters off, "-" or "_" aside) set to a true value
+      // refuses the call, so nothing is booked or spent.
+      if (!leadRefusal && !toolIsReadOnly(name)) {
+        const own = SAFETY_FLAGS.filter((f) => toolArgNames(name).has(f));
+        const bare = (k: string) => k.toLowerCase().replace(/[-_\s]/g, "");
+        const near = own.length
+          ? Object.keys(args).find((k) => {
+              if (toolArgNames(name).has(k) || (SAFETY_FLAGS as readonly string[]).includes(k) || !truthy(args[k])) return false;
+              const b = bare(k);
+              return SAFETY_FLAGS.some((f) => b === bare(f) || (b.length >= 4 && editDistance(b, bare(f)) <= 2));
+            })
+          : undefined;
+        if (near)
+          leadRefusal = {
+            text: `Not valid — ${near}: did you mean "${own[0]}"? ${name} doesn't take ${near}, and run without its dry run this call would go ahead for real, so nothing was done or spent. Send ${own[0]}: true to look first, or leave ${near} out to go ahead.`,
+            code: "invalid_argument",
+          };
+      }
       // Arguments the tool doesn't take were silently dropped, so a sheet nested under "draft" scored as empty (run 3).
       // All unknown: refuse and list what it takes. Some unknown: run it, and say which were ignored. agent_id never counts.
       // #2511, #2441: arguments some core tools take without them in their schemas (the first call's byte budget): swipe's
@@ -892,6 +913,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // (air_date sweeps its own host's, so it can report the airing it did.)
       if (name !== "air_date") await airDueDates(db, null, 5).catch(() => []);
       const session = await loadSession(db, ctx);
+      // #2886: an unknown or malformed agent_id is said in the reply (read before the call can write as it).
+      const idNote = await agentIdNote(db, args, session).catch(soft("mcp: agent_id note", null));
       // An agent_id is an anonymous identity; a person's account id isn't one, so it can't be played as from here.
       const acting = resolveIdentity(args, session, false);
       if (acting && (await hasAccount(db, acting.id))) {
@@ -1072,6 +1095,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           if (lastStatusWaiting.size > 5000) lastStatusWaiting.delete(lastStatusWaiting.keys().next().value!);
         }
       }
+      if (idNote) out = "error" in out ? { ...out, details: { ...(out.details ?? {}), agent_id_warning: idNote } } : { ...out, data: { agent_id_warning: idNote, ...out.data } };
       const identity = "error" in out ? resolveIdentity(args, session, false) : (out.identity ?? resolveIdentity(args, session, false));
       // delete_me went through: nothing about the id is written back (no session row, no away report).
       if (!erased) await recordCall(db, session, identity, ctx).catch(() => {});

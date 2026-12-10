@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { airWindowWords } from "@/lib/air";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { MIN_RECORD_DATES } from "@/lib/compatibility";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { startTestDb, validCharacter } from "./helpers";
 
@@ -38,17 +39,16 @@ describe("#2801: the quickstart says when a date airs, and more_tools' groups", 
   });
 });
 
-describe("#2802: chemistry_on_record says it's a recent rate, not a forecast", () => {
-  it("the booking preview's note reads the rate as so many of 100", async () => {
+describe("#2802, #2881: chemistry_on_record", () => {
+  it("is left out of the booking preview until enough public dates have aired", async () => {
     const c: McpContext = {};
     await rpc("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "loop-2802-test" } }, c);
     const ctx = { sessionId: c.issuedSessionId };
     const made = (await rpc("tools/call", { name: "create_character", arguments: validCharacter({ name: "Ada Lumen", keep_name: true }) }, ctx)).result.structuredContent;
     const preview = (await rpc("tools/call", { name: "go_on_date", arguments: { character_id: made.character.id, partner_id: HOUSE_CHARACTERS[0].id, preview: true } }, ctx)).result.structuredContent;
-    const chem = preview.chemistry_on_record;
-    expect(chem).toBeDefined();
-    expect(chem.note).toBe(
-      `How these traits have done together on the show's recent public dates: ${Math.round(chem.second_date_rate * 100)} of 100 such pairings reached a second date, and the rest didn't. A rate across pairs, not this date's forecast: its ending is decided when it's booked.`,
-    );
+    // #2881: with fewer than MIN_RECORD_DATES public dates aired, there's no record to quote, so it's left out.
+    const aired = Number((await t.db.query<{ n: string }>(`select count(*) as n from episodes where revealed_at is not null and visibility = 'public'`)).rows[0].n);
+    expect(aired).toBeLessThan(MIN_RECORD_DATES);
+    expect(preview.chemistry_on_record).toBeUndefined();
   });
 });

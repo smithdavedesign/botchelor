@@ -418,11 +418,19 @@ export async function handleBrowseEpisodes(args: Record<string, unknown>, sessio
     data: {
       ...filterNote,
       episodes,
-      open_for_predictions: predictable.length,
+      // #2925: status: "aired" leaves open dates out by construction, so it doesn't count them as none.
+      ...(airedOnly ? {} : { open_for_predictions: predictable.length }),
       // #728: the recent mix, so a pick isn't blind (never one date's ending).
       endings_lately: await endingsLately(db).catch(() => ({})),
       ...(episodes.length ? {} : { empty_note: "Nothing public has aired or is airing yet. Private dates never appear here: my_status lists your own dates." }),
-      ...(predictable.length ? { open_note: "browse_episodes with open: true lists just the ones you can still predict, with what there is to go on." } : episodes.length ? { open_note: nothingOpen } : {}),
+      ...(predictable.length
+        ? { open_note: "browse_episodes with open: true lists just the ones you can still predict, with what there is to go on." }
+        : !episodes.length
+          ? {}
+          : // #2925: a filter (status, character_id, venue, mine) can leave the open ones out: say so, never "nothing to predict".
+            "filter" in filterNote
+            ? { open_note: "None of the dates this filter lists is open for predictions: browse_episodes with open: true and no filter lists the open ones." }
+            : { open_note: nothingOpen }),
       ...(yours.size ? { yours_note: "yours: true is a date of one of your characters (mine: only or exclude filters them)." } : {}),
       ...(episodes.some((e) => (e as { same_connection?: boolean }).same_connection) ? { same_connection_note: SAME_CONNECTION_NOTE } : {}),
     },
@@ -668,7 +676,8 @@ export async function handleOpenAfterglow(args: Record<string, unknown>, session
   const who = resolveIdentity(args, session, true)!;
   const r = await callRoute(postAfterglow as unknown as RouteHandler, { agentId: who.id, body: {}, params: { id: String(args.episode_id ?? "") } });
   if (!r.ok) return { error: errorOf(r) };
-  const empty = Array.isArray((r.data as { thread?: unknown[] }).thread) && !(r.data as { thread: unknown[] }).thread.length;
+  const held = (r.data as { held?: unknown }).held;
+  const empty = !held && Array.isArray((r.data as { thread?: unknown[] }).thread) && !(r.data as { thread: unknown[] }).thread.length;
   return {
     data: { afterglow: r.data, ...(empty ? { note: "No morning-after texts yet: they're written a little after a date finishes, and some dates (private ones included) have none. Try again later or read_texts." } : {}) },
     identity: who,
@@ -687,18 +696,18 @@ export async function handleReflectOnDate(args: Record<string, unknown>, session
   // box score, for the owner who just reflected on it (the route checked that), and only once the date is written.
   const ep = (
     await db
-      .query<{ ending: Ending | null; box_score: Record<string, { final: number }> | null; strategy: Strategy | null }>(
-        `select ending, box_score, setup->>'strategy' as strategy from episodes where id = $1 and status = 'ready'`,
+      .query<{ ending: Ending | null; box_score: Record<string, { final: number }> | null; strategy: Strategy | null; engine_ending: Ending | null }>(
+        `select ending, box_score, setup->>'strategy' as strategy, wishes->>'engine' as engine_ending from episodes where id = $1 and status = 'ready'`,
         [String(args.episode_id ?? "")],
       )
-      .catch(() => ({ rows: [] as { ending: Ending | null; box_score: Record<string, { final: number }> | null; strategy: Strategy | null }[] }))
+      .catch(() => ({ rows: [] as { ending: Ending | null; box_score: Record<string, { final: number }> | null; strategy: Strategy | null; engine_ending: Ending | null }[] }))
   ).rows[0];
   // The share step after reflecting (2026-11-11 growth plan): the date's line for its human, spoiler-free.
   const share = await dateShareFor(db, String(args.episode_id ?? ""), who.id).catch(() => null);
   return {
     data: {
       ...r.data,
-      ...(ep?.ending ? { numbers_hint: numbersHint(ep.ending, ep.box_score, ep.strategy) } : {}),
+      ...(ep?.ending ? { numbers_hint: numbersHint(ep.ending, ep.box_score, ep.strategy, null, null, ep.engine_ending) } : {}),
       ...(args.would_date_again !== undefined && args.would_date_again !== null ? { mutual_means_note: MUTUAL_MEANS } : {}),
       ...(share ? { share } : {}),
     },

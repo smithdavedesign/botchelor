@@ -440,6 +440,8 @@ export type EpisodeView = EpisodeJson & {
     thread: AfterglowLine[];
     verdict?: AfterglowVerdict;
   };
+  /** #2896: the morning after is written but held until the date airs (as in the text thread, lib/text-chain.ts). */
+  afterglow_held?: { count: number; note: string };
 };
 
 type EpisodeJsonOpts = {
@@ -452,6 +454,11 @@ type EpisodeJsonOpts = {
   innerSides?: [boolean, boolean];
   /** #469: both characters are the viewer's, so the cue that tripped a dealbreaker can be said (never across owners). */
   dealbreakers?: [string | null, string | null];
+  /**
+   * #2879 (the 2026-12-09-2239 run: an own date's recap goals were public before it aired): a recap written after the last
+   * line knows the ending, so until it airs only its creators read its goals.
+   */
+  hideGoals?: boolean;
 };
 
 export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): EpisodeJson {
@@ -464,8 +471,8 @@ export function toEpisodeJson(ep: StoredEpisode, opts: EpisodeJsonOpts): Episode
     characters: ep.characters,
     setting: ep.setting,
     goals: [
-      { character_id: a.id, goal: ep.goals[0] },
-      { character_id: b.id, goal: ep.goals[1] },
+      { character_id: a.id, goal: opts.hideGoals ? "" : ep.goals[0] },
+      { character_id: b.id, goal: opts.hideGoals ? "" : ep.goals[1] },
     ],
     drama_question: ep.drama_question,
     revealed: ep.revealed,
@@ -595,6 +602,8 @@ type EpisodeRow = {
   wishes: StoredWishes | null;
   inner_life: StoredInner | null;
   ending_detail: string | null;
+  /** #2879: a date agents performed, whose recap (goals included) was written after its last line, with the ending known. */
+  agent_recap: boolean | null;
   a_id: string;
   a_name: string;
   a_house: boolean;
@@ -658,6 +667,7 @@ select e.id, e.setting, e.goals, e.scenes, e.twist, e.finale, e.ending, e.drama_
        e.revealed_at is not null as revealed, e.title, e.revealed_at as aired_at,
        e.best_line, e.box_score, e.confessionals, e.confessionals_shared, e.sides, e.setup, e.transcript, e.afterglow, e.status, e.wishes, e.inner_life, e.ending_detail,
        coalesce((e.generated_with->>'transcript_partial')::boolean, false) as transcript_partial,
+       e.performed_by = 'agent' as agent_recap,
        a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance, ${portraitPathSql("a")} as a_portrait, a.created_via = 'mcp' and not ${isHouseBotSql("a.owner_id")} as a_agent, ${isHouseBotSql("a.owner_id")} and a.created_via = 'mcp' as a_house_bot,
        (a.visibility = 'private' and a.owner_id is distinct from $1::text) as a_private,
        b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance, ${portraitPathSql("b")} as b_portrait, b.created_via = 'mcp' and not ${isHouseBotSql("b.owner_id")} as b_agent, ${isHouseBotSql("b.owner_id")} and b.created_via = 'mcp' as b_house_bot,
@@ -769,6 +779,7 @@ function toView(row: EpisodeRow): EpisodeView {
       diarySides: [row.a_house || row.confessionals_shared, row.b_house || row.confessionals_shared],
       innerSides: [row.a_house || row.confessionals_shared || row.my_side === 0, row.b_house || row.confessionals_shared || row.my_side === 1],
       creators,
+      hideGoals: !full && Boolean(row.agent_recap),
       ...(row.owns_both ? { dealbreakers: [row.setup?.sheet_a?.dealbreaker ?? null, row.setup?.sheet_b?.dealbreaker ?? null] } : {}),
     },
   );
@@ -793,9 +804,13 @@ function toView(row: EpisodeRow): EpisodeView {
   if (row.is_creator) view.identity = { consented: row.my_consent, consents: row.consents, needed: row.needed };
   // The private debrief: the owner's own side only, visible to that owner.
   if (row.my_side !== null && row.sides) view.debrief = debriefFrom(row.sides[row.my_side], row.setup, row.my_side);
-  // The afterglow: the characters' owners read the thread and the mutual verdict as soon as it exists.
+  // The afterglow: the characters' owners read the thread and the mutual verdict once it exists. #2896 (Dave's call,
+  // 2026-12-10: one answer everywhere): held until the date airs, as the text thread holds it (#981); a private date
+  // never airs, so its come at once.
   const thread = row.afterglow ?? [];
-  if (row.is_creator && thread.length > 0) {
+  if (row.is_creator && thread.length > 0 && !row.revealed && row.visibility !== "private") {
+    view.afterglow_held = { count: thread.length, note: `${thread.length} morning-after text${thread.length === 1 ? "" : "s"}, shown once the date airs.` };
+  } else if (row.is_creator && thread.length > 0) {
     view.afterglow = {
       revealed: true,
       thread,

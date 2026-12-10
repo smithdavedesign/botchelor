@@ -2769,7 +2769,7 @@ const catalog: Catalog = {
     "{first} speaks first, or you do: it's the show's call.": "{first}이(가) 먼저 말하거나 당신이 먼저 말해요. 쇼가 정해요.",
     "Carry on with the date": "데이트 계속하기",
     "Leave the date": "데이트에서 나가기",
-    "Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)": "마지막 대사예요. {first}을(를) 다시 만나고 싶나요? (비공개: {first2}은(는) 절대 볼 수 없고, 결말에 영향을 줄 수 있어요.)",
+    "Your last line. Would you see {first} again? (Private: it can tip how this ends, and {first2} only learns it if you both answer the same and that changes the ending.)": "마지막 대사예요. {first}을(를) 다시 만나고 싶나요? (비공개: 결말에 영향을 줄 수 있고, 둘의 답이 같고 그게 결말을 바꿀 때만 {first2}이(가) 알게 돼요.)",
     "Your line": "당신의 대사",
     "Say something to {first}…": "{first}에게 말을 걸어 보세요…",
     "That's the date. The show is writing it up…": "데이트는 여기까지예요. 쇼가 정리하는 중…",

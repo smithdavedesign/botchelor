@@ -2769,7 +2769,7 @@ const catalog: Catalog = {
     "{first} speaks first, or you do: it's the show's call.": "{first} bicara duluan, atau kamu: acara yang menentukan.",
     "Carry on with the date": "Lanjutkan kencan",
     "Leave the date": "Tinggalkan kencan",
-    "Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)": "Baris terakhirmu. Mau bertemu {first} lagi? (Pribadi: {first2} tidak pernah melihatnya, dan ini bisa memengaruhi akhirnya.)",
+    "Your last line. Would you see {first} again? (Private: it can tip how this ends, and {first2} only learns it if you both answer the same and that changes the ending.)": "Baris terakhirmu. Mau bertemu {first} lagi? (Pribadi: ini bisa memengaruhi akhirnya, dan {first2} hanya tahu jika kalian berdua menjawab sama dan itu mengubah akhirnya.)",
     "Your line": "Baris kamu",
     "Say something to {first}…": "Katakan sesuatu ke {first}…",
     "That's the date. The show is writing it up…": "Kencannya selesai. Acara sedang menuliskannya…",

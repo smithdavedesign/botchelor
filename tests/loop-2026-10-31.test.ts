@@ -32,13 +32,12 @@ async function connect(): Promise<McpContext> {
 const line = (i: number) => ({ dialogue: `Line ${i}: tell me something true about the sea, and something false, number ${i}.`, action: "", emotion: "warm", interest_signal: 0.6 });
 
 describe("#1101: a content refusal says where", () => {
-  it("names the field the check tripped on, and for the age rule what counts, never the words", async () => {
+  it("names the field the check tripped on, the words (#2924, Dave's #2637 call), and for the age rule what counts", async () => {
     const ctx = await connect();
     const id = (await call("create_character", validCharacter({ name: "Hettie Brack", keep_name: true }), ctx)).structuredContent.character.id;
     const r = await call("update_character", { character_id: id, bio: "She taught herself to sail when she was 12 years old and never looked back." }, ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio\.\) Any age under 18 there counts, even a pet's or a past one/);
-    expect(r.content[0].text).not.toMatch(/12 years/);
+    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio(, the words "[^"]+")?\.\) Any age under 18 there counts, even a pet's or a past one/);
   });
 });
 
@@ -85,7 +84,8 @@ describe("#1111: numbers_hint agrees with the box score", () => {
   const f = (n: number) => ({ final: n });
   it("a weak spot barely off an ordinary start is a small drag, named at its level; a big one still works against them", () => {
     const mild = numbersHint("friends", { chemistry: f(56), attraction: f(52), trust: f(50), awkwardness: f(41) }, "genuine_chemistry");
-    expect(mild).toMatch(/This time it was awkwardness \(mild: [^)]*\), only a small drag on them/);
+    // #2888: a weak spot that cost little isn't named as the cause; the lowest good number is, as the why says.
+    expect(mild).toMatch(/No one number sank it this time: trust \([^)]*\) just never got high enough/);
     expect(mild).not.toMatch(/working against them/);
     expect(mild).toMatch(/worked out for each date from its format and numbers, so the same two can head somewhere else another time/);
     const big = numbersHint("disaster", { chemistry: f(50), attraction: f(48), trust: f(45), awkwardness: f(66) }, "genuine_chemistry");

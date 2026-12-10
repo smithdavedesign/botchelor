@@ -64,7 +64,7 @@ export const toolRequired = (name: string): { name: string; description?: string
 };
 
 /** One argument's schema, as far as the type checks read it. */
-export type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; maxItems?: number; maxLength?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
+export type PropSchema = { type?: string | string[]; enum?: readonly unknown[]; anyOf?: PropSchema[]; const?: unknown; default?: unknown; description?: string; minimum?: number; maximum?: number; minItems?: number; maxItems?: number; maxLength?: number; items?: PropSchema; properties?: Record<string, PropSchema> };
 export const toolProps = (name: string): Record<string, PropSchema> =>
   ((MCP_TOOLS.find((t) => t.name === name)?.inputSchema as { properties?: Record<string, PropSchema> } | undefined)?.properties ?? {});
 

@@ -18,7 +18,7 @@ const ReflectionInput = z
   // The structured labels (lib/reflection-labels.ts): with the words, or on their own.
   .and(ReflectionLabelsInput)
   .refine((r) => r.reflection !== undefined || labelsOf(r) !== null, {
-    message: "Send a reflection, or at least one label (rating, would_date_again, worked, didnt).",
+    message: "Send a reflection (one line in the character's own voice, under 240 characters, is enough; get_own_date_step with compact: false carries the full prompt), or at least one label (rating, would_date_again, worked, didnt).",
     path: ["reflection"],
   });
 

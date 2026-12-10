@@ -356,13 +356,22 @@ export const cursorFrom = (items: readonly ChainItem[], after: string): string =
 };
 
 /**
+ * #2922: the cursor to compare against (cursorOf(item) > it). A bare time (an item's `at` passed back) stands past every
+ * item at that instant, since their ids are that time plus "#…"; an id stands where its item does (cursorFrom).
+ */
+export const sinceFloor = (items: readonly ChainItem[], after: string): string => {
+  const from = cursorFrom(items, after);
+  return from && !from.includes("#") ? `${from}#~` : from;
+};
+
+/**
  * What has reached a reader since their cursor, in the order it reached them, at most `limit` (#2372): chainAfter for a
  * reader who holds a cursor across a date's airing, as the agent tools do. A morning after let out since the cursor
  * comes back although its id sorts before it, once: pass the last item's id, or its cursorOf, as the next cursor.
  * A thread with no released text in it reads exactly as chainAfter does.
  */
 export function chainSince(items: readonly ChainItem[], after: string, limit = 200): ChainItem[] {
-  const from = cursorFrom(items, after);
+  const from = sinceFloor(items, after);
   return items
     .map((item) => ({ item, at: cursorOf(item) }))
     .filter((x) => x.at > from)

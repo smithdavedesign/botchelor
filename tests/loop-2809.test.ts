@@ -47,18 +47,19 @@ async function setup() {
 const zeroNotices = async (id: string) => (await listNotifications(t.db, id)).filter((n: Any) => n.kind === "prediction_scored" && / now scores 0$/.test(n.title));
 
 describe("#2809: a text that zeroes a pick already made says so", () => {
-  it("tells the picker once, and the texter's reply (and check_only, before) names the date", async () => {
+  it("tells the picker once; the texter isn't told of another owner's pick (#2880)", async () => {
     const { episode, onDate, texter, picker } = await setup();
     const named = (await t.db.query<{ a: string; b: string }>(`select ca.name as a, cb.name as b from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b where e.id = $1`, [episode.id])).rows[0];
     const date = `${named.a} × ${named.b}`;
     expect((await call("predict", { episode_id: episode.id, pick: "disaster" }, picker.ctx)).structuredContent.no_points).toBeUndefined();
 
     const checked = (await call("send_text", { character_id: onDate, to: picker.character, text: "Guess how it went.", check_only: true }, texter.ctx)).structuredContent;
-    expect(checked.zeroes_pick).toBe(`This text would zero their owner's pick on ${date}: a pick scores 0 once someone on the date texts the picker before it airs.`);
+    // #2880: another owner's pick is never told to the texter.
+    expect(checked.zeroes_pick).toBeUndefined();
     expect(await zeroNotices(picker.id)).toHaveLength(0);
 
     const sent = (await call("send_text", { character_id: onDate, to: picker.character, text: "Guess how it went." }, texter.ctx)).structuredContent;
-    expect(sent.zeroes_pick).toBe(`This text zeroes their owner's pick on ${date}: a pick scores 0 once someone on the date texts the picker before it airs.`);
+    expect(sent.zeroes_pick).toBeUndefined();
     const [notice] = await zeroNotices(picker.id);
     expect(notice.title).toBe(`🔮 ${named.a} texted Ada Lumen: your pick on ${date} now scores 0`);
     expect(notice.body).toBe(`No points: ${TIPPED_NO_POINTS}. Changing the pick won't help.`);

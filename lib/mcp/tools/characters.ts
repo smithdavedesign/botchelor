@@ -11,7 +11,8 @@ import { type Db } from "../../db";
 import { describeDrift, loadForgets, noteMeeting, PAIR_STATUS_LABELS, personStage, stageFor, type Source } from "../../memory";
 import { type Character, loadCharacter, pronounWarnings, soulBaseSignals } from "../../character";
 import { type Lookalike, lookAlikeGateOn, matchedFields, originalityForAgents, recentAgentTwins, type SheetDraft, TWIN_WARN_HOURS, unusedJobs } from "../../originality";
-import { sheetRefusal } from "../../franchises";
+import { characterCopy, sheetRefusal } from "../../franchises";
+import { CHARACTER_REJECTION_MESSAGES, checkSheetText, sheetPgIssues } from "../../safety";
 import { originalityWithConcepts } from "../../originality-concept";
 import { shortName } from "../../names";
 import { nameCheck } from "../../name-check";
@@ -22,7 +23,7 @@ import { deleteCharacter } from "../../account";
 import { invalidateGraph } from "../../graph-cache";
 import { dealtHotTakes, type StoredHotTakes } from "../../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../../life";
-import { normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
+import { extrasFields, normaliseExtras, PROFILE_MIN_INTERESTS, PROFILE_MIN_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
 import { seasonCastIds } from "../../season-cast";
 import { type PartnerStyle, PARTNER_STYLES } from "../../partners-shared";
 import { loadLessons } from "../../character-lessons";
@@ -1030,6 +1031,27 @@ export async function handleForgetMemory(args: Record<string, unknown>, session:
   return { data: { ...rest, note: "Done. my_character_memory shows what it remembers now." }, identity: who };
 }
 
+/**
+ * #2882 (the 2026-12-09-2316 run: "fine to create" for a sheet create_character refuses): the save's own sheet check
+ * (a franchise copy, then lib/safety.ts checkSheetText, in English: no model call), so check_originality says what a
+ * save would say. Null when it would pass.
+ */
+function sheetContentRefusal(sheet: Record<string, unknown>): Record<string, unknown> | null {
+  const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
+  const extras = sheet.extras && typeof sheet.extras === "object" ? normaliseExtras(sheet.extras as Parameters<typeof normaliseExtras>[0]) : {};
+  const fields = {
+    name: str(sheet.name), bio: str(sheet.bio), traits: list(sheet.traits), want: str(sheet.want), dealbreaker: str(sheet.dealbreaker),
+    appearance: str(sheet.appearance), voice: str(sheet.voice), this_week: str(sheet.this_week), hiding: str(sheet.hiding), ...extrasFields(extras),
+  };
+  const copy = characterCopy(fields);
+  if (copy) return { reason: "real_person", field: copy.field, words: copy.phrase, message: copy.message };
+  const verdict = checkSheetText(fields);
+  if (verdict.ok) return null;
+  const hit = sheetPgIssues(fields).find((i) => i.field === verdict.field);
+  return { reason: verdict.reason, field: verdict.field, ...(hit ? { words: hit.phrase } : {}), message: CHARACTER_REJECTION_MESSAGES[verdict.reason] };
+}
+
 export async function handleCheckOriginality(args: Record<string, unknown>, session: Session | null, db: Db, ctx: McpContext): Promise<ToolOutcome> {
   const who = resolveIdentity(args, session, false);
   const id = typeof args.character_id === "string" ? args.character_id : "";
@@ -1037,6 +1059,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
   let subject: { name: string; bio: string; traits: readonly string[]; want: string } | null = null;
   let checkedWith: string[] | null = null;
   let nameTaken: Record<string, unknown> | null = null;
+  let contentSheet: Record<string, unknown> | null = null;
   if (id) {
     if (!who || !(await ownsCharacter(db, id, who.id))) return { error: "That character isn't yours (or doesn't exist). my_status lists yours." };
     const c = await loadCharacter(db, id);
@@ -1062,6 +1085,7 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
       if (twin) nameTaken = { id: twin.id, name: twin.name, free_names: await freeNames(), note: "That name is taken: pick another (free_names are open), or rename with keep_name: true." };
     }
     subject = { name: sheet.name, bio: sheet.bio, traits: sheet.traits, want: sheet.want };
+    contentSheet = sheet;
   } else {
     const r = await callRoute(postOriginality, { agentId: who?.id, body: pick(args, ["name", "bio", "traits", "want", "dealbreaker", "voice", "extras"]) });
     if (r.status >= 500) return checkFailed("check_originality");
@@ -1069,9 +1093,14 @@ export async function handleCheckOriginality(args: Record<string, unknown>, sess
     report = r.data as Record<string, unknown>;
     subject = { name: String(args.name ?? ""), bio: String(args.bio ?? ""), traits: Array.isArray(args.traits) ? (args.traits as string[]) : [], want: String(args.want ?? "") };
   }
-  const out: Record<string, unknown> = id
-    ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}), originality: report && originalityForAgents(report) }
-    : { originality: report && originalityForAgents(report) };
+  const refused = sheetContentRefusal(id ? { ...subject, ...(contentSheet ?? {}) } : args);
+  const shown = report && originalityForAgents(report);
+  const originality = refused && shown && typeof shown === "object" ? { ...shown, verdict: "would be refused" } : shown;
+  const out: Record<string, unknown> = {
+    ...(refused ? { would_be_refused: { ...refused, note: "create_character (or update_character) refuses this sheet as it is: change those words first. The originality score below is only about how it stands out." } } : {}),
+    ...(id ? { character_id: id, ...(checkedWith ? { checked_with: checkedWith } : {}), ...(nameTaken ? { name_taken: nameTaken } : {}) } : {}),
+    originality,
+  };
   // Sampling (spec: sampling/createMessage): if the client offered the capability and the originality score
   // is low (plenty of stock phrases, or a close twin on the show), ask the client's LLM for a stronger
   // bio rewrite. Spec-compliant; the client decides whether to answer and which model to use.

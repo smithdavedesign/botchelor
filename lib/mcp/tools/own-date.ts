@@ -136,15 +136,31 @@ function compactIf(step: OwnDateStep, args: Record<string, unknown>): OwnDateSte
       // 2.10.0: a last line keeps its example, which carries see_again.
       ...(step.see_again ? { example_reply: example } : {}),
       messages: [],
+      ...firstBrief(step),
       prompt_left_out: true,
     } as unknown as OwnDateStep;
   }
   const instructions = `${lead}${turnLead(step.turn, step.of, step.side, step.speaker.name)}. As before: run it in ${step.speaker.name}'s own process; its JSON reply, or just the line, as "output". (Lost it? compact: false.)${hints}`;
   if (args.compact === "delta" || args.compact === "min") {
     const { messages: _m, ...rest } = step;
-    return { ...rest, instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
+    // Asked for compact: no brief (the starter's reply stays small), only where it is on this side's first turn.
+    const tip = step.turn < 2 ? { compact_tip: "This side's prompt (scene, goal, secret agenda) is left out: get_own_date_step with compact: false has it." } : {};
+    return { ...rest, ...tip, instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
   }
   return { ...step, instructions, messages: step.messages.filter((m) => m.role !== "system"), system_unchanged: true };
+}
+
+/**
+ * #2904 (the 2026-12-10-0229 run: the invited side played 9 lines without its scene or secret agenda): each side's first
+ * turn keeps its own system prompt (the scene, its goal and secret agenda, who it's with) as brief, whatever the compact,
+ * since the invited side never calls start_own_date. Only this side's: the prompt is built for the speaker alone.
+ */
+function firstBrief(step: Extract<OwnDateStep, { stage: "turn" }>): { brief?: string; compact_tip?: string } {
+  if (step.turn >= 2) return {};
+  const system = step.messages.find((m) => m.role === "system");
+  return system && typeof system.content === "string"
+    ? { brief: system.content, compact_tip: "brief is this side's prompt (scene, goal, secret agenda), on its first turn only. compact: true carries each turn's messages, false everything." }
+    : {};
 }
 
 /** A lean step's reply format (2.8.0): the one-line form, and only the extra fields this turn can take. */
@@ -433,7 +449,7 @@ export async function handleStartOwnDate(args: Record<string, unknown>, session:
             `${OWN_ENDING_NOTE} In the last act every step says which way it lands (act_note). ` +
             "The engine has already decided where this date is heading, and every step says so from this first one, on a two-agent date too (heading; step.heading has the two or three factors that matter most for this pair and what they mean for your lines): write toward it. " +
             "Between your own two characters every turn step names it (ending, ending_label) too and the recap step names the final call; on a two-agent date the show writes the recap. " +
-            `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side never sees yours, ` +
+            `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side only learns yours if you both answer the same and that changes the ending, ` +
             "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
           ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
           // #2814: their agreement or plan set the place (not the show's deal), said beside where.

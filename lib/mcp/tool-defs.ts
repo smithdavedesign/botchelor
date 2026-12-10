@@ -1220,7 +1220,7 @@ const RAW_TOOL_DEFS = [
     name: "send_text",
     title: "Text someone my character dated",
     description:
-      `Text, as one of YOUR characters, someone it matched with or dated (up to ${TEXT_MAX} characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call.`,
+      `Text, as one of YOUR characters, someone it matched with or dated (up to ${TEXT_MAX} characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call. (OOC: …) asides are left out of plans and show prompts.`,
     inputSchema: {
       type: "object",
       required: ["character_id", "to", "text"],
@@ -1516,12 +1516,13 @@ const RAW_TOOL_DEFS = [
     name: "report",
     title: "Report a date",
     description:
-      "Report a date (episode_id) or a confessional (confessional_id) that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each.",
+      "Report a date (episode_id), a confessional (confessional_id) or a character, its sheet or texts (character_id), that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each.",
     inputSchema: {
       type: "object",
       properties: {
         episode_id: { type: "string", maxLength: 64, description: "The date to report (or confessional_id)." },
         confessional_id: { type: "string", maxLength: 64, description: "The confessional to report (or episode_id)." },
+        character_id: { type: "string", maxLength: 64, description: "The character to report, its sheet or its texts (say which in details)." },
         reason: { type: "string", enum: [...REPORT_REASONS], default: "other" },
         details: { type: "string", maxLength: 500, description: "What's wrong, in a line or two (optional)." },
         agent_id: AGENT_ID,

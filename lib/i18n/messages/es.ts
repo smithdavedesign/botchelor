@@ -2769,7 +2769,7 @@ const catalog: Catalog = {
     "{first} speaks first, or you do: it's the show's call.": "{first} habla primero, o tú: lo decide el programa.",
     "Carry on with the date": "Seguir con la cita",
     "Leave the date": "Salir de la cita",
-    "Your last line. Would you see {first} again? (Private: {first2} never sees it, and it can tip how this ends.)": "Tu última línea. ¿Volverías a ver a {first}? (Privado: {first2} nunca lo ve, y puede inclinar cómo termina esto.)",
+    "Your last line. Would you see {first} again? (Private: it can tip how this ends, and {first2} only learns it if you both answer the same and that changes the ending.)": "Tu última línea. ¿Volverías a ver a {first}? (Privado: puede inclinar cómo termina esto, y {first2} solo lo sabrá si los dos respondéis lo mismo y eso cambia el final.)",
     "Your line": "Tu línea",
     "Say something to {first}…": "Dile algo a {first}…",
     "That's the date. The show is writing it up…": "Esa fue la cita. El programa la está redactando…",

@@ -417,6 +417,8 @@ export function endingScore(
   const [wc, wa, wt, wk] = weightsFor(strategy, version);
   const score = wc * finals.chemistry + wa * finals.attraction + wt * finals.trust - wk * finals.awkwardness - dealbreakerPenalty(version) * dealbreakers;
   return {
+    // #2895 (the 2026-12-10-0054 run: "+11.000 where friends needs +11.000" ended in a disaster): the weighted sum of whole
+    // numbers comes out a hair off in floating point, so a score exactly on a mark is rounded onto it.
     rel: score - neutralScore(strategy, version),
     ...marks(version),
     weights: { chemistry: wc, attraction: wa, trust: wt, awkwardness: wk },
@@ -588,7 +590,10 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     const { rel } = endingScore(input.a.strategy, { chemistry, attraction, trust, awkwardness }, dealbreakers, version);
     let ending: Ending;
     if (v2) {
-      ending = rel >= secondDateAt ? ENDINGS[0] : rel >= friendsAt ? ENDINGS[1] : ENDINGS[2];
+      // #2895: from v6 on the marks are met to six decimals, so float noise (10.9999999 for 11) never decides a tie; the
+      // margin and the trace keep the exact score, and older versions replay exactly as they were.
+      const met = (version ?? 3) >= 6 ? Math.round(rel * 1e6) / 1e6 : rel;
+      ending = met >= secondDateAt ? ENDINGS[0] : met >= friendsAt ? ENDINGS[1] : ENDINGS[2];
     } else {
       ending = score >= SECOND_DATE_AT ? ENDINGS[0] : score >= FRIENDS_AT ? ENDINGS[1] : ENDINGS[2];
     }
@@ -666,7 +671,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     for (const side of flipped) reasons.push(`unpredictable_flip:${side}`);
     const endingFor = (relOrScore: number): Ending =>
       v2
-        ? relOrScore >= secondDateAt ? ENDINGS[0] : relOrScore >= friendsAt ? ENDINGS[1] : ENDINGS[2]
+        ? ((r: number) => (r >= secondDateAt ? ENDINGS[0] : r >= friendsAt ? ENDINGS[1] : ENDINGS[2]))((version ?? 3) >= 6 ? Math.round(relOrScore * 1e6) / 1e6 : relOrScore)
         : relOrScore >= SECOND_DATE_AT ? ENDINGS[0] : relOrScore >= FRIENDS_AT ? ENDINGS[1] : ENDINGS[2];
     const decider = v2 ? rel : score;
     const near = v2

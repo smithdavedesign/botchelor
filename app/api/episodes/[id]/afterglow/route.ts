@@ -22,7 +22,13 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
 
   const view = await getEpisodeView(db, id, sess.userId);
   return json(
-    { episode_id: id, afterglow_revealed: true, thread: view?.afterglow?.thread ?? [], ...(view?.afterglow?.verdict ? { verdict: view.afterglow.verdict } : {}) },
+    {
+      episode_id: id,
+      afterglow_revealed: true,
+      thread: view?.afterglow?.thread ?? [],
+      ...(view?.afterglow?.verdict ? { verdict: view.afterglow.verdict } : {}),
+      ...(view?.afterglow_held ? { held: view.afterglow_held } : {}),
+    },
     200,
     sess,
   );
