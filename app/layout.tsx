@@ -32,6 +32,8 @@ import GoogleTagsOnConsent from "./GoogleTagsOnConsent";
 import FeedbackDock, { FeedbackLink } from "./FeedbackDock";
 import EngagementBeacon from "./EngagementBeacon";
 import FunnelBeacon from "./FunnelBeacon";
+import EdgeLanding from "./EdgeLanding";
+import { EDGE_REQUEST_HEADER } from "@/lib/edge-cache";
 import InstallHint from "./InstallHint";
 import PhoneTabBar from "./PhoneTabBar";
 import SeasonBanner from "./SeasonBanner";
@@ -386,6 +388,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {!adHost && <InstallHint hasCharacter={hasCharacter} />}
         {google && consent.ask && <ConsentBanner />}
         <FunnelBeacon production={TRACKING.production} consentDefault={consent.granted} />
+        {/* A page kept at Cloudflare's edge counts its landing from the browser (lib/edge-cache.ts). */}
+        {requestHeaders.get(EDGE_REQUEST_HEADER) === "1" && <EdgeLanding />}
         <EngagementBeacon afterDarkHost={adHost} />
         </I18nProvider>
       </body>

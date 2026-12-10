@@ -472,6 +472,9 @@ they are. Cloudflare's "Add visitor location headers" managed transform is on (R
   every visit missed (`cf-cache-status: BYPASS`) and the app read the whole file from the store. The route reads no
   session. A date taken down keeps its clip at those addresses for up to an hour, the same as a share picture; purge
   them in Caching → Configuration if that matters. The whole cut (`cut.mp4`) is a redirect and isn't kept.
+- Since 2026-12-10 the PG show's pages are kept too, for first-time visitors with no cookie of ours, 5 minutes, one
+  copy per language and place: a Request Header Transform Rule (`x-bz-place`), a Cache Rule and two Cache Response
+  Rules, all in [edge-cache.md](edge-cache.md), with what the app marks (`lib/edge-cache.ts`, `proxy.ts`).
 - Scrape Shield: Email Address Obfuscation is **off** (its injected script threw errors on /house, and crawlers saw
   "[email protected]" instead of the address).
 - Always Use HTTPS is off: DigitalOcean's edge already moves `http://` to `https://`, and the www rule handles both.
