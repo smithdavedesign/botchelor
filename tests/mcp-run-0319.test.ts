@@ -363,7 +363,7 @@ describe("9. smaller items", () => {
     const B = await agent("Bo Quill");
     await createMatch(t.db, A.id, B.id);
     const checked = (await call("send_text", { character_id: A.id, to: B.id, text: "The night market on Friday at 8?", check_only: true }, A.ctx)).structuredContent;
-    expect(checked).toMatchObject({ would_send: true, when_warning: expect.stringMatching(/never a weekday or a clock time/) });
+    expect(checked).toMatchObject({ would_send: true, when_warning: expect.stringMatching(/never a weekday, a clock time or a when like next week/) });
     const sent = (await call("send_text", { character_id: A.id, to: B.id, text: "The night market on Friday at 8?" }, A.ctx)).structuredContent;
     expect(sent.sent).toBeTruthy();
     expect(sent.when_warning).toBeTruthy();

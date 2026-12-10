@@ -109,7 +109,7 @@ Rules:
 - Never put a day of the week or a clock time on a plan for another date, and never choose a line about scheduling as "best_line".
 - The date starts at the place given in "date_location", and your "setting" names only that place (it's shown before the date airs, so it never gives away where they end up). If "the_date_as_it_happened" shows them going somewhere else ("— They go to … —"), the scenes follow them there; otherwise never move them.
 - "show_format" sets the format this date is filmed in. Honour its framing throughout; it changes only the flavour, never who likes whom or how it ends.
-- If "the_date_as_it_happened" is given, that IS the date: the two characters already played it out line by line. Your scenes must faithfully recap what was actually said and done in each act (quote a few words where it helps), your twist and finale must match it, "best_line" must be copied exactly from one of its lines, and the confessionals must reflect real moments from it. Keep who said and did what exactly as it happened: who asked whom, whose story is whose, who said the line. Before you write each confessional, check in the date which of the two told each story you mention: a story the other character told is "their story about…", never the speaker's own. Refer to each character with their pronouns, in the confessionals too: each confessional is that character speaking about the OTHER one, with the other's pronouns.
+- If "the_date_as_it_happened" is given, that IS the date: the two characters already played it out line by line. Your scenes must faithfully recap what was actually said and done in each act (quote a few words where it helps), your twist and finale must match it, "best_line" must be copied exactly from one of its lines, and the confessionals must reflect real moments from it. Quote only words that are in it: never a line from a character's sheet that wasn't said, and no one who isn't in its lines. Keep who said and did what exactly as it happened: who asked whom, whose story is whose, who said the line. Before you write each confessional, check in the date which of the two told each story you mention: a story the other character told is "their story about…", never the speaker's own. Refer to each character with their pronouns, in the confessionals too: each confessional is that character speaking about the OTHER one, with the other's pronouns.
 - If "cut_short" is given, the date was only that long: keep each scene to what those lines show (a scene can be a sentence), let the finale say it ended early, and never invent moments past the last line.
 
 Write the date as three acts, one scene each, a few sentences per scene:
@@ -120,7 +120,7 @@ Write the date as three acts, one scene each, a few sentences per scene:
 Reply with only a JSON object (no markdown) with exactly these keys:
 {
   "setting": "where and when the date happens, 1-2 sentences",
-  "goals": ["what character_a is after on this date, as the audience sees it (never their secret agenda); on a later date, where they are now, deeper than last time", "what character_b is after, the same way"],
+  "goals": ["what character_a is after on this date, as the audience sees it (never their secret agenda); on a later date, where they are now, deeper than last time. It's about the other one, named by their name (character_b's), never by character_a's own name, and calls character_b by character_b's pronouns (with none, or they/them, never he, she, the woman or the man)", "what character_b is after, the same way, about character_a"],
   "scenes": ["act 1: ${DATE_ACTS[0]}", "act 2: ${DATE_ACTS[1]}", "act 3: ${DATE_ACTS[2]}"],
   "twist": "one surprising turn, 1-2 sentences",
   "finale": "how the date ends, 1-3 sentences, matching the decided ending and who leaves/rejects whom, shown in what they do and say (never name the ending as a verdict)",
@@ -177,8 +177,16 @@ export function buildMessages(
 ): ChatMessage[] {
   // The narrator is trusted (unlike a dating agent), so it sees BOTH characters' full self view — soul,
   // learned memory and all — plus each side's house flag and this date's private dials.
+  // #2891 (the 2026-12-10-0020 run: a recap quoted a sheet's hello line nobody said): a date played out line by line is
+  // recapped from its lines, so the sheet's sample lines (extras.lines) are left out of what the narrator reads.
+  const played = Boolean(story && story.transcript.length);
+  const unplayedLines = (c: Character): Character => {
+    if (!played || !c.extras || !("lines" in c.extras)) return c;
+    const { lines: _sample, ...extras } = c.extras as Record<string, unknown>;
+    return { ...c, extras: extras as Character["extras"] };
+  };
   const narratorView = (c: Character, side: SideSetup) => ({
-    ...characterSelfView(c, dateContext(side)),
+    ...characterSelfView(unplayedLines(c), dateContext(side)),
     house_character: c.house,
   });
   const data = {
@@ -380,6 +388,16 @@ export function orderConfessionals(draft: EpisodeDraft, characters: readonly [Co
     const swapped = mentions(ca, pa) > 0 && mentions(ca, pb) === 0 && mentions(cb, pb) > 0 && mentions(cb, pa) === 0;
     if (swapped) return { ...draft, confessionals: [cb, ca] };
   }
+  // #2915 (the 2026-12-10-0431 run: he/him with they/them came back swapped): with one he/she and one they/them (or none),
+  // each confessional is about the other, so the he/she one's own pronoun belongs in the other's line, never its own. Its
+  // line using its own pronoun (at least as often as "they"), while the other's uses only "they", is a swap.
+  const gendered = THIRD_PERSON[pa] && !THIRD_PERSON[pb] ? 0 : THIRD_PERSON[pb] && !THIRD_PERSON[pa] ? 1 : null;
+  if (gendered !== null) {
+    const p = gendered === 0 ? pa : pb;
+    const [own, other] = gendered === 0 ? [ca, cb] : [cb, ca];
+    const they = (line: string) => (line.match(/\b(they|them|their|theirs|themselves|themself)\b/gi) ?? []).length;
+    if (mentions(own, p) > 0 && mentions(own, p) >= they(own) && mentions(other, p) === 0 && they(other) > 0) return { ...draft, confessionals: [cb, ca] };
+  }
   const [ta, tb] = [traitOwnership(ca, characters[0], characters[1]), traitOwnership(cb, characters[1], characters[0])];
   const marked = (t: Ownership) => t.givesOther !== null || t.namesSelf;
   return marked(ta) && marked(tb) ? { ...draft, confessionals: [cb, ca] } : draft;
@@ -459,6 +477,37 @@ export function privateTexts(input: DateInput, characters: readonly [Character, 
   return out;
 }
 
+const GENDERED_NOUN = /\b(?:the|a|this|that) (?:woman|man|lady|gentleman|girl|guy|boy|bloke|lass|lad)\b/i;
+const GENDER_WORDS: Record<string, RegExp> = { "he/him": /\b(?:he|him|his|himself)\b/i, "she/her": /\b(?:she|her|hers|herself)\b/i };
+/** A name right after these is what the goal is about (its object), not who's doing it. */
+const OBJECT_BEFORE = /\b(?:what|whether|if|about|of|for|with|to|impress|charm|win|make|get|that|how|why|where|who|is|whether)\s+$/i;
+const escapeWord = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Each goal is its own character's, about the other. #2912 (the 2026-12-10-0400 run: Kaz's goal was "find out what Kaz is
+ * actually afraid of"): one that names its own character past its first word, and never the other, means the other there.
+ * #2884 (the 2026-12-09-2316 run: "the woman across from him" about a they/them character): a goal about someone with no
+ * he/she that calls them a woman or a man, or uses a he/she its own character doesn't have, becomes a plain one.
+ */
+export function fixGoals(draft: EpisodeDraft, characters: readonly [Pick<Character, "name" | "pronouns">, Pick<Character, "name" | "pronouns">]): EpisodeDraft {
+  if (draft.goals.length !== 2) return draft;
+  const goals = draft.goals.map((goal, i) => {
+    const [own, other] = [characters[i], characters[1 - i]];
+    const [ownFirst, otherFirst] = [shortName(own.name), shortName(other.name)];
+    let g = goal;
+    if (ownFirst && otherFirst && ownFirst !== otherFirst && !new RegExp(`\\b${escapeWord(otherFirst)}\\b`, "i").test(g)) {
+      const re = new RegExp(`\\b${escapeWord(ownFirst)}\\b`, "g");
+      g = g.replace(re, (m, at: number) => (OBJECT_BEFORE.test(g.slice(0, at)) ? otherFirst : m));
+    }
+    if (!GENDER_WORDS[other.pronouns ?? ""]) {
+      const otherGender = Object.entries(GENDER_WORDS).some(([p, re]) => p !== own.pronouns && re.test(g));
+      if (GENDERED_NOUN.test(g) || otherGender) g = `${ownFirst || "They"} wants to find out who ${otherFirst || "the other one"} really is.`;
+    }
+    return g;
+  });
+  return { ...draft, goals };
+}
+
 /** What's public already: their sheets, and what they said and did on the date. */
 function publicTexts(characters: readonly [Character, Character], story?: DateStory): string[] {
   return [
@@ -488,7 +537,7 @@ export async function narrateEpisode(
   const leaks = (e: EpisodeDraft) => quotedPrivate(shownTexts(e), secret, open) !== null;
   // #2776: a finale that talks about its brief loses that clause (a plain one stands in when nothing's left).
   const finished = (e: EpisodeDraft) =>
-    orderConfessionals(anchorBestLine({ ...e, finale: stripBriefTalk(e.finale) || plainFinale(outcome.ending, [characters[0].name, characters[1].name]) }, story?.transcript ?? []), characters);
+    orderConfessionals(fixGoals(anchorBestLine({ ...e, finale: stripBriefTalk(e.finale) || plainFinale(outcome.ending, [characters[0].name, characters[1].name]) }, story?.transcript ?? []), characters), characters);
   const reasons: string[] = [];
   // #2606: a confessional that gives one character the other's own detail goes back once with a note saying whose it is;
   // on the last try it's replaced with a plain one rather than airing the wrong person's trait.

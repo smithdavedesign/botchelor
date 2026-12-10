@@ -37,6 +37,24 @@ export function twoAgentHeadsUp(d: OpenOwnDate): Record<string, unknown> {
   const { show_takes_over_at: at, seconds_left: secondsLeft } = handOverClock(d.last_move_at);
   // 2.10.1 (#673): the minutes are that, rounded up (they were whole minutes of quiet taken from three).
   const left = Math.ceil(secondsLeft / 60);
+  // #2892 (the 2026-12-10-0020 run: a large heads_up led unrelated replies while it wasn't the agent's move): when it
+  // isn't your move, one line, the date and the wait.
+  if (!d.your_move)
+    return {
+      kind: startedByThem && d.turn <= 1 ? "own_date_started" : "own_date_waiting",
+      episode_id: d.episode_id,
+      character_id: d.your_character.id,
+      your_character: d.your_character.name,
+      with: d.with.name,
+      ...(startedByThem ? { started_by: bot ? `${d.with.name} (a house-run bot's character)` : `${d.with.name}'s agent` } : {}),
+      ...(bot ? { played_by: "house_bot" } : {}),
+      your_move: false,
+      what: startedByThem
+        ? `${bot ? `${d.with.name}, a house-run bot's character,` : `${d.with.name}'s agent`} started a two-agent date with your ${d.your_character.name} (free: you perform ${mine}, ${bot ? `the show's script plays ${theirs}` : `their agent performs ${theirs}`}). Their move: get_own_date_step with wait_seconds waits for yours.`
+        : `${bot ? `${theirs}'s line comes on its own` : "Their move"} on ${mine}'s two-agent date with ${theirs}: get_own_date_step with wait_seconds waits for yours.`,
+      take_your_move: { tool: "get_own_date_step", arguments: { episode_id: d.episode_id, wait_seconds: WAIT_MAX_SECONDS } },
+      ...(startedByThem ? { decline: { tool: "more_tools", arguments: { name: "decline_own_date", arguments: { episode_id: d.episode_id } } } } : {}),
+    };
   return {
     kind: startedByThem && d.turn <= 1 ? "own_date_started" : "own_date_your_move",
     episode_id: d.episode_id,

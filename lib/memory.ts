@@ -886,8 +886,35 @@ const AT_HOUR =
  * A line that's only logistics ("Tuesday at seven, then"): never the line that sticks from a date. Remembering it made
  * a couple book "same time next Tuesday" date after date (Cass and Dex, 2026-10-18).
  */
-export const isLogistics = (line: string): boolean =>
-  /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\bnext week\b|\bsame time\b|\bpick you up\b/i.test(line) || AT_HOUR.test(line);
+export const isLogistics = (line: string): boolean => logisticsWords(line) !== null;
+/** #2939: the words that make a line logistics, as written in it, or null. */
+export const logisticsWords = (line: string): string | null =>
+  (/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\bnext week\b|\bsame time\b|\bpick you up\b/i.exec(line) ?? AT_HOUR.exec(line))?.[0] ?? null;
+
+/**
+ * A text or line that names when (2.4.2, moved here from lib/mcp/tools/texts.ts for #2902 so a show-written line is held to
+ * it too): #441's rule (isLogistics: a weekday, "next week", "at 8"), plus a clock time like "7pm". Dates happen when
+ * they're booked, so a plan names a place, never a day or time.
+ */
+// #2652 (the 2026-12-04-0627 run: "a cipher at 2am" in a story drew the warning): a day or a time is a plan's only in a
+// plan's shape: beside plan words, in a question, a day with a time, or said as the when itself ("By 7:30 then", "at 8 at
+// the pier"). A time in a description ("the cipher I cracked at 2am", "I baked on Sunday") is no plan.
+const CLOCK_TIME = /\b\d{1,2}(:\d\d)?\s?(am|pm)\b/i;
+const WEEKDAY = /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i;
+const PLAN_SHAPE =
+  /\b(let'?s|let us|meet|see you|shall we|how about|what about|pick you up|i'?ll|we'?ll|you'?ll|i will|we will|come (?:to|over|round|by|with)|join me|are you free|free (?:on|at|this)|tomorrow|tonight|next week|same time|this (?:weekend|evening|morning|afternoon)|wanna|want to|we could|we should|works for|it'?s a date|see you there|then)\b/i;
+const WHEN_LEADS = /^\s*(?:(?:at|by|around|from|on|this|next|say)\b|\d|(mon|tues|wednes|thurs|fri|satur|sun)day\b)/i;
+export const namesWhen = (text: string): boolean => whenWords(text) !== null;
+/** #2939: the words of a plan's when, as written ("next week", "Friday", "7pm"), or null when the text names none. */
+export function whenWords(text: string): string | null {
+  for (const sentence of text.match(/[^.!?…\n]+[.!?…]*/g) ?? []) {
+    const words = CLOCK_TIME.exec(sentence)?.[0] ?? logisticsWords(sentence);
+    if (!words) continue;
+    if (PLAN_SHAPE.test(sentence) || /\?/.test(sentence) || WHEN_LEADS.test(sentence) || (WEEKDAY.test(sentence) && (CLOCK_TIME.test(sentence) || isLogistics(sentence.replace(WEEKDAY, " ")))))
+      return words.trim();
+  }
+  return null;
+}
 
 /** A side's most-interested line of a date that still passes the content filter, or null. */
 function standout(transcript: Turn[] | null, side: "a" | "b"): string | null {

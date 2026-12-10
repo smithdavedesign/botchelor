@@ -904,7 +904,7 @@ export function picksFor(context: Record<string, unknown> | undefined): { picks?
  * 2.6.0 (the 2026-10-22-0042 run: "I had no information to go on, so predicting felt like guessing"): what an unaired public
  * date shows anyone before it airs, gathered for a prediction: the two characters' public sheets (traits, wants; never a
  * dealbreaker) and aired records, the teaser the episode page shows from the start (setting, goals, format, which date
- * this is, the drama question), their earlier aired dates together, and how their traits have done on the show. Never
+ * this is, the drama question; #2879: never the goals of a recap agents' lines led to, written knowing the ending), their earlier aired dates together, and how their traits have done on the show. Never
  * the ending, the scenes, the lines, the agendas, the box score, why, or the drama answer.
  */
 export async function predictionContext(db: Db, ids: string[]): Promise<Map<string, Record<string, unknown>>> {
@@ -915,7 +915,7 @@ export async function predictionContext(db: Db, ids: string[]): Promise<Map<stri
   };
   const { rows } = await db.query<Row>(
     `select e.id, ca.id as a_id, ca.name as a_name, ca.traits as a_traits, ca.want as a_want, cb.id as b_id, cb.name as b_name, cb.traits as b_traits, cb.want as b_want,
-            e.setup, e.setting, e.goals, e.drama_question, e.created_at
+            e.setup, e.setting, case when e.performed_by = 'agent' then null else e.goals end as goals, e.drama_question, e.created_at
        from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
       where e.id = any($1) and e.revealed_at is null and e.visibility = 'public'`,
     [ids],

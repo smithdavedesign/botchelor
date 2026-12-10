@@ -383,7 +383,38 @@ const MIN_STATUS_STANDING = ["points_ledger", "predictions", "latest_dates", "ot
 /** The include that sends each back (points_ledger rides with predictions: what each aired pick scored). */
 const MIN_STATUS_INCLUDE: Record<string, string> = { points_ledger: "predictions", predictions: "predictions", latest_dates: "latest_dates" };
 
+/** #2907: what a my_status wait that ran out with nothing new keeps under compact: the wait, the cursor and what needs you. */
+const TIMEOUT_KEEP = ["heads_up", "warning", "returned_because", "waited_seconds", "still_waiting", "cursor", "cursor_advanced", "since_note", "waiting_for_you", "next_calls", "ignored_arguments"] as const;
+export function statusTimeoutReply(data: Record<string, unknown>): Record<string, unknown> | null {
+  if (data.returned_because !== "timeout" || (Array.isArray(data.new_since) && data.new_since.length)) return null;
+  const out: Record<string, unknown> = { still_waiting: true };
+  for (const k of TIMEOUT_KEEP) if (data[k] !== undefined) out[k] = data[k];
+  out.left_out = { back: "Nothing new, so the rest of my_status is left out: compact: false, or a call without wait_seconds, has it." };
+  return out;
+}
+
+/**
+ * #2920: an open date heads_up has in full isn't listed again in invites or open_own_dates (compact "min" only).
+ */
+function withoutHeadsUpRepeats(data: Record<string, unknown>): Record<string, unknown> {
+  const covered = new Set((Array.isArray(data.heads_up) ? (data.heads_up as Record<string, unknown>[]) : []).map((h) => h.episode_id).filter((x): x is string => typeof x === "string"));
+  if (!covered.size) return data;
+  const out = { ...data };
+  for (const k of ["invites", "open_own_dates"]) {
+    if (!Array.isArray(out[k])) continue;
+    const left = (out[k] as Record<string, unknown>[]).filter((x) => !(typeof x.episode_id === "string" && covered.has(x.episode_id)));
+    if (left.length) out[k] = left;
+    else delete out[k];
+  }
+  return out;
+}
+
 export function minReply(data: Record<string, unknown>, tool = "", include: Set<string> = new Set()): Record<string, unknown> {
+  if (tool === "my_status") {
+    const timedOut = statusTimeoutReply(data);
+    if (timedOut) return timedOut;
+    data = withoutHeadsUpRepeats(data);
+  }
   const out: Record<string, unknown> = {};
   const standing = tool === "my_status" ? MIN_STATUS_STANDING.filter((k) => k in data && !include.has("all") && !include.has(MIN_STATUS_INCLUDE[k] ?? k)) : [];
   for (const [k, v] of Object.entries(data)) {
@@ -432,6 +463,9 @@ const MIN_KEEP = [
   // the one line stepTop puts at the top (step.heading.says; a two-agent side's own lever), on every turn step, not only
   // start_own_date's. The factors block stays in the full step.
   "heading",
+  // #2913 (the 2026-12-10-0400 run: an invited side got an opener about headphones, not knowing it was a silent disco):
+  // where the date is, on every step, since the invited side never calls start_own_date.
+  "where",
   // #2601: the agreed roleplay in a line (stepTop's roleplayLine), on every turn and wait of a date that plays one.
   "roleplay",
   "summary", "last_line", "show_takes_over_at", "seconds_left", "returned_because", "result", "wishes", "ignored_arguments",
@@ -506,6 +540,12 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
     out.summary = out.summary.replace(/ or run step\.messages in (.+?)'s own process, and hand it to submit_own_date_step\./, " and hand it to submit_own_date_step (compact: true carries step.messages, to run $1 in its own process).");
   }
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
+  // #2904: a side's first turn keeps its own brief (compactIf), so the invited side learns its scene and secret agenda.
+  const brief = (step as { brief?: unknown; compact_tip?: unknown } | undefined) ?? {};
+  if (step?.stage === "turn" && typeof brief.brief === "string") {
+    out.brief = brief.brief;
+    if (typeof brief.compact_tip === "string") out.compact_tip = brief.compact_tip;
+  }
   // #2806 (the 2026-12-09-0102 run: "compact: min doesn't shorten the recap prompt"): the recap step without the narrator's
   // prompt; "auto" needs none, and compact: true or false carries it for an agent that writes its own.
   if (step?.stage === "recap") {
@@ -633,11 +673,25 @@ export function doneCalls(step: OwnDateStep, id: string): NextCall[] {
   const saidNo = yours.length > 0 && yours.every((y) => y.from === "see_again" && y.see_again === false);
   const mineId = saidNo ? done.episode?.characters?.find((c) => c.name === yours[0].character)?.id : undefined;
   const secondDate = ending === "second_date" && done.episode?.visibility !== "private";
+  // #2936: long_game is replayed with the booker's strategy, so on the invited side (b) it changes the other side:
+  // suggest bolder there, which changes the asker's own side.
+  const invitedSide = yours.length === 1 && done.episode?.characters?.[1]?.name === yours[0].character;
+  // #2930: a second date's "second_date" ending led to a third, so the sentence follows the label.
+  const dateNumber = (done.episode as { date_number?: number } | null | undefined)?.date_number;
+  const ledTo = endingLabel("second_date", dateNumber).toLowerCase();
   return [
     nextCall("get_episode", { episode_id: id, summary: true }, ending ? "The result is in this reply (result); this reads it back any time." : "The date is done: read the result."),
-    ...(ending ? [nextCall("sliding_doors", { episode_id: id, change: "long_game" }, "Free: what one change to your side would have done (change: bolder, safer, bigger_budget or long_game).")] : []),
+    ...(ending
+      ? [
+          nextCall(
+            "sliding_doors",
+            { episode_id: id, change: invitedSide ? "bolder" : "long_game" },
+            `Free: what one change to your side would have done (change: bolder, safer or bigger_budget${invitedSide ? "; long_game replays the booker's strategy, so it changes their side, not yours" : ", or long_game"}).`,
+          ),
+        ]
+      : []),
     ...(secondDate && !saidNo
-      ? [nextCall("plan_second_date", { episode_id: id, preview: true }, "It ended in a second date: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.")]
+      ? [nextCall("plan_second_date", { episode_id: id, preview: true }, `It ended in ${ledTo}: whether it can be booked yet (it waits for this one to air) and the cost; books nothing.`)]
       : []),
     ...(secondDate && saidNo && mineId
       ? [
@@ -646,7 +700,12 @@ export function doneCalls(step: OwnDateStep, id: string): NextCall[] {
         ]
       : []),
     ...(done.reflect?.prompts ?? []).map((p) =>
-      nextCall("reflect_on_date", { episode_id: id, character_id: p.character_id, reflection: `<${p.name}'s reflection, from its prompt>` }, `Optional: ${p.name}'s reflection, which it carries into future dates.`),
+      // #2900: the compact reply carries no prompt, so say what's enough and where the prompt is.
+      nextCall(
+        "reflect_on_date",
+        { episode_id: id, character_id: p.character_id, reflection: `<one line in ${p.name}'s own voice about the date, under 240 characters>` },
+        `Optional: ${p.name}'s reflection, which it carries into future dates. One line in its voice is enough; get_own_date_step with compact: false carries the full prompt (step.reflect).`,
+      ),
     ),
   ];
 }
@@ -705,7 +764,7 @@ export function writeRiskRefusal(name: string, known: ReadonlySet<string>, args:
       if (args.output === undefined) return `${k}: it goes with a line, and this call hands in none (output is the line; ${k} goes beside it or inside it)`;
       return `${k}: it's inside output too, with another value (${shown(args[k])} beside it), so which was meant isn't clear`;
     }
-    if (kind === "audience") return `${k}: ${name} doesn't take it, and run without it, this would be seen more widely than ${shown(args[k])} asks`;
+    if (kind === "audience") return `${k}: ${name} doesn't take it, and run without it, this would be seen more widely than ${k}: ${shown(args[k])} asks`;
     if (as && args[as] !== undefined) return `${k}: it's another name for ${as}, which is given too, with another value (${shown(args[k])}, and ${shown(args[as])} in ${as}), so which was meant isn't clear`;
     return `${k}: ${name} doesn't take it, and an id or name it doesn't take could mean a different ${/episode|date/.test(k) ? "date" : "character"} from the one it would write to`;
   });

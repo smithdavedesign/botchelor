@@ -45,7 +45,7 @@ import { includes, truthy } from "../args";
 import { otherAgentsOn } from "../guide";
 import { HEADS_UP_NOTE, twoAgentHeadsUp, needsHeadsUp, headsUpKey, exclusiveSoonHeadsUp, closedHeadsUp } from "../heads-up";
 import { SINCE_FORMAT } from "../instructions";
-import { stayOpenNext, NEWS_NOTES } from "../replies";
+import { stayOpenNext, NEWS_NOTES, statusTimeoutReply } from "../replies";
 import { type McpContext, type Session, resolveIdentity, type ToolOutcome, NEEDS_IDENTITY } from "../session";
 import { moreToolsLookup, directoryOnly } from "../tool-list";
 import { cursorSql, dbNow, type NextCall, nextCall, callsTool, callArgs, type StatusItem, morningAfterNews, aboutItems, sharedBudget, isoCursor, agentActivity, HOUSE_BOT_LABEL, sidePlayer, playsTheirs, PROFILE_EXAMPLE, deckState, deckFields, trimEpisode } from "./shared";
@@ -1097,7 +1097,8 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   return {
     // #2485 (the 2026-12-02-0222 run: "an old since returns the same events every call, no hint"): a note that's news
     // (since_note, woke_note, …) stays under compact too: it's what says to move the cursor on.
-    data: compact ? Object.fromEntries(Object.entries(full).filter(([k]) => !(k.endsWith("_note") && !NEWS_NOTES.has(k)) && k !== "compact_tip")) : (short ?? full),
+    // #2907: compact: true and a wait that ran out with nothing new: only the wait, the cursor and what needs you.
+    data: compact ? (statusTimeoutReply(full) ?? Object.fromEntries(Object.entries(full).filter(([k]) => !(k.endsWith("_note") && !NEWS_NOTES.has(k)) && k !== "compact_tip"))) : (short ?? full),
     identity: who,
   };
 }

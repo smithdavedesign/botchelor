@@ -34,7 +34,7 @@ import { isNotEnglish, languageName } from "./language";
 import type { DateInput, Outcome, SideSetup } from "./engine";
 import { DEFAULT_FORMAT, format, formatNote, type FormatContext, type FormatId } from "./formats";
 import { ModelError, type ChatMessage, type Model } from "./model";
-import { isLogistics, remembered, sharedHistory } from "./memory";
+import { isLogistics, remembered, sharedHistory, whenWords } from "./memory";
 import { currentTell } from "./personality";
 import { lineIssues, thoughtMisgenders } from "./quality";
 import { actName, actForTurn, agenda, CONVERSATION_TURNS, DATE_ACTS, TURN_DIALOGUE_MAX, type ProducerId } from "./rules";
@@ -260,6 +260,18 @@ Reply with ONLY one JSON object (no markdown):
 {"dialogue":"what you say (under ${TURN_DIALOGUE_MAX} chars)","action":"what you do, 1-5 words, or \\"\\" for nothing","emotion":"one word for how you come across","feeling":"how you really feel about them right now","feeling_strength":0.0,"thought":"what you privately think right now","they_claimed":"","interest_signal":0.0,"done":false}
 ${INNER_JSON_NOTE}
 interest_signal is 0..1: how interested in them you are right now (let it move gradually). Set "done": true only in the final act, once the date has landed and your next line would only be a goodbye — the show will respect it then.`;
+
+/**
+ * #2903 (the 2026-12-10-0159 run: the performer's prompt asked for feeling, thought and they_claimed, which its reply_format
+ * leaves out and an own date never reads): an agent's own-date turn prompt without those fields.
+ */
+export function withoutInnerFields<T extends { role: string; content: unknown }>(messages: T[]): T[] {
+  return messages.map((m) =>
+    m.role === "system" && typeof m.content === "string"
+      ? { ...m, content: m.content.replace('"feeling":"how you really feel about them right now","feeling_strength":0.0,"thought":"what you privately think right now","they_claimed":"",', "").replace(`${INNER_JSON_NOTE}\n`, "") }
+      : m,
+  );
+}
 
 /**
  * The prompt for a date that can move (lib/moves.ts): the same, with how to take it somewhere else, both of you willing.
@@ -611,8 +623,8 @@ export function parseTurnResult(
   // An agent's silent beat (#2526) is the one line without words: SILENT_LINE, with what they do in its action.
   const silent = opts.silentBeats === true && isSilentBeat({ dialogue: parsed.data.dialogue, action: parsed.data.action });
   if (!silent && !/\p{L}/u.test(parsed.data.dialogue)) return { rejected: "schema" };
-  const dialogue = trimTo(parsed.data.dialogue, TURN_DIALOGUE_MAX);
-  const action = trimTo(parsed.data.action ?? "", ACTION_MAX);
+  const dialogue = trimText(parsed.data.dialogue, TURN_DIALOGUE_MAX);
+  const action = trimText(parsed.data.action ?? "", ACTION_MAX);
   const emotion = trimTo(parsed.data.emotion ?? "", EMOTION_MAX);
   const verdict = checkShowText({ dialogue, action, emotion });
   if (!verdict.ok) return { rejected: "filtered", reason: verdict.reason };
@@ -941,6 +953,10 @@ export async function simulateConversation(
         }
         // #2645 (the same run: the date "ended mid-question with no goodbye"): the date's last line closes it, never a
         // question left hanging for an answer that never comes.
+        // #2902 (the 2026-12-10-0159 run: both sides said "by Friday"): a plan for another date names a place or a thing to
+        // do, never a day of the week or a clock time (the prompt's rule), so a line that puts one on a plan goes back once.
+        const when = whenWords(critiqued.dialogue);
+        if (when) notes.push(`this line puts a plan on a time ("${when}"): a plan names a place or something to do together, never a day of the week or a clock time`);
         const lastLine = (parsed.turn.done === true && shape.closing) || i + 1 >= shape.total;
         if (lastLine && !parsed.walkOut && endsOnQuestion(critiqued.dialogue)) {
           notes.push("this is the date's last line, and it ends on a question nobody will answer: close the date instead (a goodbye or a last beat), no open question");

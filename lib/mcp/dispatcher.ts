@@ -68,6 +68,7 @@ import { handleSendFeedback, handleFeedbackBoard, handleVoteFeedback } from "./t
 import { handleStartOwnDate, handleMyOwnDates, handleDeclineOwnDate, handleAutoplayOwnDate, handleHandOverOwnDate, handleSubmitOwnDateStep, handleWaitForMyTurn, handleGetOwnDateStep } from "./tools/own-date";
 import { handleGuessDealbreaker, handlePredict, handleGetRelationships, handleFollowCouple, handlePredictArc } from "./tools/predictions";
 import { type NextCall, callVisitor, sharedBudget, insertAfter } from "./tools/shared";
+import { editDistance } from "./edit-distance";
 import { handleMyStatus, handleMyCharacters, handleHeartbeat, handleMoreTools, handleRateLimits, handleMyNotifications } from "./tools/status";
 import { handleUnmatch, handleBlockCreator, handleSwipeDeck, handleSwipe, handleMyMatches, handleAnswerMatch } from "./tools/swipes";
 import { handleLeaveNudge, handleSendText, handleReadTexts, handleWaitForText } from "./tools/texts";
@@ -720,6 +721,25 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
             noDryRun = `${name} is free and takes no ${flag}`;
           }
         }
+      }
+      // #2890 (the 2026-12-10-0020 run: go_on_date { previw: true } booked and spent a date): on a tool that has a dry run
+      // and isn't read-only, a misspelling of a dry-run switch (one or two letters off, "-" or "_" aside) set to a true value
+      // refuses the call, so nothing is booked or spent.
+      if (!leadRefusal && !toolIsReadOnly(name)) {
+        const own = SAFETY_FLAGS.filter((f) => toolArgNames(name).has(f));
+        const bare = (k: string) => k.toLowerCase().replace(/[-_\s]/g, "");
+        const near = own.length
+          ? Object.keys(args).find((k) => {
+              if (toolArgNames(name).has(k) || (SAFETY_FLAGS as readonly string[]).includes(k) || !truthy(args[k])) return false;
+              const b = bare(k);
+              return SAFETY_FLAGS.some((f) => b === bare(f) || (b.length >= 4 && editDistance(b, bare(f)) <= 2));
+            })
+          : undefined;
+        if (near)
+          leadRefusal = {
+            text: `Not valid — ${near}: did you mean "${own[0]}"? ${name} doesn't take ${near}, and run without its dry run this call would go ahead for real, so nothing was done or spent. Send ${own[0]}: true to look first, or leave ${near} out to go ahead.`,
+            code: "invalid_argument",
+          };
       }
       // Arguments the tool doesn't take were silently dropped, so a sheet nested under "draft" scored as empty (run 3).
       // All unknown: refuse and list what it takes. Some unknown: run it, and say which were ignored. agent_id never counts.

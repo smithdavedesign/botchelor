@@ -85,7 +85,8 @@ describe("#1111: numbers_hint agrees with the box score", () => {
   const f = (n: number) => ({ final: n });
   it("a weak spot barely off an ordinary start is a small drag, named at its level; a big one still works against them", () => {
     const mild = numbersHint("friends", { chemistry: f(56), attraction: f(52), trust: f(50), awkwardness: f(41) }, "genuine_chemistry");
-    expect(mild).toMatch(/This time it was awkwardness \(mild: [^)]*\), only a small drag on them/);
+    // #2888: a weak spot that cost little isn't named as the cause; the lowest good number is, as the why says.
+    expect(mild).toMatch(/No one number sank it this time: trust \([^)]*\) just never got high enough/);
     expect(mild).not.toMatch(/working against them/);
     expect(mild).toMatch(/worked out for each date from its format and numbers, so the same two can head somewhere else another time/);
     const big = numbersHint("disaster", { chemistry: f(50), attraction: f(48), trust: f(45), awkwardness: f(66) }, "genuine_chemistry");

@@ -71,11 +71,15 @@ async function askableFor(db: Db, viewerId: string | null, ids: string[]): Promi
   return new Set(rows.map((r) => r.id));
 }
 /** #2690: can_ask_out as this viewer may book them, and why, so it never contradicts how_to_meet. */
-function askOutFor<T extends { id: string; can_ask_out?: boolean; made_by?: string }>(c: T, askable: Set<string>): T & { can_ask_out_why?: string } {
+function askOutFor<T extends { id: string; can_ask_out?: boolean; made_by?: string; extras?: CharacterExtras | null; open_to_dates?: boolean }>(c: T, askable: Set<string>): T & { can_ask_out_why?: string } {
   if (c.can_ask_out === undefined) return c;
   if (c.can_ask_out) return { ...c, can_ask_out_why: c.made_by === "house" ? "this season's house cast" : "open to dates, no match needed" };
   if (askable.has(c.id)) return { ...c, can_ask_out: true, can_ask_out_why: "you've dated them or agreed a match: go_on_date books it" };
-  return { ...c, can_ask_out_why: c.made_by === "house" ? "off this season's house cast" : "match first (swipe_deck, swipe)" };
+  if (c.made_by === "house") return { ...c, can_ask_out_why: "off this season's house cast" };
+  // #2932: "match first" only where swipe can reach them; an unfinished profile (or one closed to dates) isn't in any deck.
+  if (c.open_to_dates === false) return { ...c, can_ask_out_why: "not in the swipe deck: their creator hasn't opened them to dates" };
+  if ("extras" in c && !profileComplete(c.extras ?? {})) return { ...c, can_ask_out_why: "not in the swipe deck yet: their dating profile isn't finished, so there's no way to match them for now" };
+  return { ...c, can_ask_out_why: "match first (swipe_deck, swipe)" };
 }
 
 /** Why a match can't be booked straight away, and how to meet them (#177). Only what the profile already says. */

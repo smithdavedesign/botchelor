@@ -232,7 +232,7 @@ export async function notifyPredictors(db: Db, id: string): Promise<void> {
     if (isShowDate(r.a_house, r.b_house)) {
       await notify(db, r.user_id, {
         kind: "prediction_scored",
-        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored: right or wrong stays hidden until you watch`,
+        title: `🔮 Your pick on ${x} × ${y} (you said ${picked}) is scored: whether it was right isn't told here, so the show stays unspoiled`,
         body: `${tipped ? `It's aired.${tippedLine}` : "It's aired and your points are counted."} ${SHOW_DATE_TEASE} ${SHOW_PICK_RESULT}`,
         link: `/episodes/${id}`,
       });

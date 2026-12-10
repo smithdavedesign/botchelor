@@ -60,6 +60,8 @@ export function leanArgType(v: LeanArg): string {
   return typeof v.maxLength === "number" && v.maxLength !== ID_WIDTH ? `${t} ≤${v.maxLength}` : t;
 }
 
+const shownArg = (v: unknown): string => JSON.stringify(typeof v === "string" ? v.slice(0, 60) : v) ?? String(v);
+
 /* ---------------------------------------- more_tools (2.70.0) ---------------------------------------- */
 
 /** The names more_tools reads as its own arguments, and the other names agents give them. */
@@ -79,17 +81,43 @@ export function unwrapMoreTools(args: Record<string, unknown>): { name: string; 
   if (name === "more_tools") return null;
   const argKey = MORE_ARG_KEYS.find((k) => args[k] !== undefined);
   const beside = Object.fromEntries(Object.entries(args).filter(([k]) => !MORE_OWN_KEYS.has(k)));
-  if (!argKey && !Object.keys(beside).length) return null;
-  const given = argKey && plainObject(args[argKey]) ? (args[argKey] as Record<string, unknown>) : {};
-  const inner: Record<string, unknown> = { ...beside, ...given };
-  // The identity and the two call-wide switches, given on more_tools, go with the call.
-  for (const k of ["agent_id", "strict", "compact"]) if (args[k] !== undefined && inner[k] === undefined) inner[k] = args[k];
+  // #2887: a name alone runs a read-only tool that takes no arguments at all (rate_limits); any other shows its schema.
+  if (!argKey && !Object.keys(beside).length) return takesNothing(name) ? { name, arguments: carried(args, {}), read_as: ["name alone → run (it takes no arguments)"] } : null;
+  // #2934: arguments sent as a JSON string are read as the object it holds; anything else that isn't an object (an
+  // unparsable string, a list, a number) runs nothing: moreToolsLookup refuses it. null and "" stay "no arguments".
+  const raw = argKey ? args[argKey] : undefined;
+  const parsed = typeof raw === "string" && raw.trim() ? parseObject(raw) : null;
+  if (argKey && raw !== null && raw !== "" && !plainObject(raw) && !parsed) return null;
+  const given = parsed ?? (argKey && plainObject(raw) ? (raw as Record<string, unknown>) : {});
+  const inner = carried(args, { ...beside, ...given });
   const read_as = [
     ...(key !== "name" ? [`${key} → name`] : []),
     ...(argKey && argKey !== "arguments" ? [`${argKey} → arguments`] : []),
+    ...(parsed ? [`${argKey} (a JSON string) → its object`] : []),
     ...(Object.keys(beside).length ? [`${Object.keys(beside).join(", ")} → arguments (given beside name)`] : []),
   ];
   return { name, arguments: inner, read_as };
+}
+
+/** The identity and the two call-wide switches, given on more_tools, go with the call. */
+function carried(args: Record<string, unknown>, inner: Record<string, unknown>): Record<string, unknown> {
+  for (const k of ["agent_id", "strict", "compact"]) if (args[k] !== undefined && inner[k] === undefined) inner[k] = args[k];
+  return inner;
+}
+function parseObject(text: string): Record<string, unknown> | null {
+  try {
+    const v: unknown = JSON.parse(text);
+    return plainObject(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+/** A tool's own arguments, without the identity and the call-wide switches every tool takes. */
+const ownArgs = (name: string): string[] => Object.keys(toolProps(name)).filter((k) => !["agent_id", "strict", "compact"].includes(k));
+/** A public read-only tool that takes no arguments of its own: a name alone is enough to run it. */
+function takesNothing(name: string): boolean {
+  const t = MCP_TOOLS.find((x) => x.name === name);
+  return Boolean(t && (t.annotations as { readOnlyHint?: boolean } | undefined)?.readOnlyHint === true && !ownArgs(name).length);
 }
 
 /** The tools more_tools offers: every public one but the core list (house tools only while they're on). */
@@ -119,6 +147,13 @@ export function moreToolsLookup(args: Record<string, unknown>, directory = false
   if (key) {
     const name = (args[key] as string).trim();
     if (name === "more_tools") return { error: "more_tools can't call itself: give the name of the tool you want (search finds it).", code: "invalid_argument" };
+    // #2934: arguments that aren't an object (or a JSON string of one) run nothing, whatever the tool.
+    const argKey = MORE_ARG_KEYS.find((k) => args[k] !== undefined && args[k] !== null && args[k] !== "");
+    if (argKey && !plainObject(args[argKey]))
+      return {
+        error: `Not run: ${argKey} must be an object of ${name}'s arguments, like { "open": true } (a JSON string of one works too), and ${shownArg(args[argKey])} isn't one. Nothing was done.`,
+        code: "invalid_argument",
+      };
     const found = MCP_TOOLS.find((x) => x.name === name && (mcpHouseOn() || !isHouseTool(x.name)) && !(directory && DIRECTORY_REFUSED_TOOLS.has(x.name)));
     const t = found && directory ? directoryTool(found) : found;
     if (!t) {
@@ -130,6 +165,8 @@ export function moreToolsLookup(args: Record<string, unknown>, directory = false
     }
     return {
       data: {
+        // #2887: a name alone shows the schema; say first that nothing ran, and how to run it.
+        not_run: `Not run: send arguments: {} to run ${t.name}${ownArgs(t.name).length ? " (or the arguments you want)" : ""}.`,
         tool: fullTool(t),
         ...(isCoreTool(t.name) ? { note: `${t.name} is in your tool list already: call it directly (calling it here works too).` } : {}),
         how: "To run it: more_tools { name, arguments: {…} } ({} when it needs none). It runs exactly as a direct call, with the same checks and costs.",
@@ -179,7 +216,8 @@ function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: str
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
   const found = scored.slice(0, MAX_FOUND).map((x) => fullTool(x.t));
-  const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w))));
+  // #2887: everyday verbs for what a core tool does ("tell the other agent something" → send_text).
+  const core = CORE_TOOL_ORDER.filter((n) => words.some((w) => n.split("_").includes(w) || n.includes(stem(w)) || CORE_VERBS[stem(w)] === n));
   return {
     query,
     found,
@@ -190,6 +228,12 @@ function moreToolsSearch(pool: readonly (typeof MCP_TOOLS)[number][], query: str
       : "Nothing matched: more_tools with no arguments lists every other tool, one line each.",
   };
 }
+const CORE_VERBS: Record<string, string> = Object.fromEntries(
+  [
+    ...["tell", "say", "message", "messag", "write", "reply", "text", "chat", "dm", "talk", "send"].map((w) => [w, "send_text"]),
+    ...["inbox", "unread"].map((w) => [w, "read_texts"]),
+  ],
+);
 const SEARCH_STOP = new Set(["a", "an", "the", "to", "my", "me", "of", "for", "and", "or", "with", "on", "in", "how", "do", "can", "i", "want", "is", "it", "tool", "tools"]);
 
 /**

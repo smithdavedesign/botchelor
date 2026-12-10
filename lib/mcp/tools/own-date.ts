@@ -136,15 +136,29 @@ function compactIf(step: OwnDateStep, args: Record<string, unknown>): OwnDateSte
       // 2.10.0: a last line keeps its example, which carries see_again.
       ...(step.see_again ? { example_reply: example } : {}),
       messages: [],
+      ...firstBrief(step),
       prompt_left_out: true,
     } as unknown as OwnDateStep;
   }
   const instructions = `${lead}${turnLead(step.turn, step.of, step.side, step.speaker.name)}. As before: run it in ${step.speaker.name}'s own process; its JSON reply, or just the line, as "output". (Lost it? compact: false.)${hints}`;
   if (args.compact === "delta" || args.compact === "min") {
     const { messages: _m, ...rest } = step;
-    return { ...rest, instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
+    return { ...rest, ...firstBrief(step), instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
   }
   return { ...step, instructions, messages: step.messages.filter((m) => m.role !== "system"), system_unchanged: true };
+}
+
+/**
+ * #2904 (the 2026-12-10-0229 run: the invited side played 9 lines without its scene or secret agenda): each side's first
+ * turn keeps its own system prompt (the scene, its goal and secret agenda, who it's with) as brief, whatever the compact,
+ * since the invited side never calls start_own_date. Only this side's: the prompt is built for the speaker alone.
+ */
+function firstBrief(step: Extract<OwnDateStep, { stage: "turn" }>): { brief?: string; compact_tip?: string } {
+  if (step.turn >= 2) return {};
+  const system = step.messages.find((m) => m.role === "system");
+  return system && typeof system.content === "string"
+    ? { brief: system.content, compact_tip: "brief is this side's prompt (scene, goal, secret agenda), on its first turn only. compact: true carries each turn's messages, false everything." }
+    : {};
 }
 
 /** A lean step's reply format (2.8.0): the one-line form, and only the extra fields this turn can take. */

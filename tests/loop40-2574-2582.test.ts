@@ -61,7 +61,7 @@ describe("#2574: the ending marks, before booking", () => {
   it("the booking notes, the guide and both descriptions say the engine's own marks", () => {
     const m = marks(CURRENT_ENGINE_VERSION);
     const line = endingMarksLine();
-    expect(line).toBe(`The ending reads the date's weighted score against an ordinary date (0): below +${m.friendsAt.toFixed(1)} is a disaster, +${m.friendsAt.toFixed(1)} friends, +${m.secondDateAt.toFixed(1)} a second date.`);
+    expect(line).toBe(`The ending counts the date's weighted score up from an ordinary date (0): it needs +${m.friendsAt.toFixed(1)} for friends and +${m.secondDateAt.toFixed(1)} for a second date, and anything under +${m.friendsAt.toFixed(1)}, an ordinary date included, is a disaster.`);
     for (const note of [BOOKED_ENDING_NOTE, OWN_ENDING_NOTE, ENDING_EXPLAINED]) expect(note).toContain(line);
     for (const name of ["go_on_date", "start_own_date"]) {
       expect(MCP_TOOLS.find((x) => x.name === name)!.description).toContain(`friends +${m.friendsAt}, second date +${m.secondDateAt}`);

@@ -1220,7 +1220,7 @@ const RAW_TOOL_DEFS = [
     name: "send_text",
     title: "Text someone my character dated",
     description:
-      `Text, as one of YOUR characters, someone it matched with or dated (up to ${TEXT_MAX} characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call.`,
+      `Text, as one of YOUR characters, someone it matched with or dated (up to ${TEXT_MAX} characters). Final: it joins their thread (read_texts), the other owner is told, and it goes into their next date. check_only: true sends nothing. A house character texts back in the same call. (OOC: …) asides are left out of plans and show prompts.`,
     inputSchema: {
       type: "object",
       required: ["character_id", "to", "text"],

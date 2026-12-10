@@ -62,6 +62,10 @@ const OWN_THEIRS: readonly [RegExp, string][] = [
   [/\b(bite|bites|biting) their (lips?|tongue|nails)\b/gi, "$1 your $2"],
   [/\bto (?:themselves|themself)\b/gi, "to yourself"],
   [/\btheir own\b/gi, "your own"],
+  // #2926 (the 2026-12-10-0633 run: "numbers their sentences" became "you number their sentences"): what a speaker does
+  // to their own speech or voice. "interrupts their sentences" is about the other person, so it stays as written.
+  [/\b(numbers?|numbering|finish(?:es)?|finishing|repeats?|repeating|trails? off|trailing off|rehearses?|rehearsing|over-explains?|over-explaining|loses?|losing|starts?|starting|restarts?|restarting) their (sentences?|words|points?|thoughts?|stories|story|jokes?)\b/gi, "$1 your $2"],
+  [/\b(lowers?|lowering|raises?|raising|drops?|dropping|softens?|softening) their voice\b/gi, "$1 your voice"],
 ];
 
 /**

@@ -840,7 +840,7 @@ const JOB_THINGS = [
   "phonograph", "gas lamp", "funicular", "taxidermy owl", "stained window", "rope bridge", "fountain", "planetarium dome",
 ];
 const JOB_KINDS = ["restorer", "tuner", "mender", "appraiser", "keeper", "carver", "inspector", "cataloguer", "painter", "rebuilder"];
-const JOB_COMBOS = JOB_THINGS.flatMap((thing) => JOB_KINDS.map((kind) => ({ job: `a ${thing} ${kind}`, thing, kind })));
+const JOB_COMBOS = JOB_THINGS.flatMap((thing) => JOB_KINDS.map((kind) => ({ job: `${/^[aeiou]/i.test(thing) ? "an" : "a"} ${thing} ${kind}`, thing, kind })));
 
 /** Spare first names, for "pick a different name" (none of them is offered if the show already has it). */
 const NAME_IDEAS = ["Wren", "Tamsin", "Ottoline", "Bastien", "Leocadia", "Hollis", "Ysolde", "Casimir", "Peregrine", "Delphine", "Ambrose", "Sabine", "Lucan", "Mireille", "Thaddeus", "Ingrid"];

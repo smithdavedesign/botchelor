@@ -829,6 +829,20 @@ export async function handleMixer(args: Record<string, unknown>, session: Sessio
 
 export async function handleGoOnDate(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
   const who = resolveIdentity(args, session, true)!;
+  // #2893 (the 2026-12-10-0020 run: a bad partner_id came back as not_found, refused or quota, by the other arguments): a
+  // partner_id that's no character is not_found first, on every path, with the did-you-mean.
+  if (typeof args.partner_id === "string" && args.partner_id.trim() && args.blind !== true) {
+    const partnerId = args.partner_id.trim();
+    const exists = (await db.query(`select 1 from characters where id = $1`, [partnerId])).rows.length > 0;
+    if (!exists) {
+      const guess = await characterByName(db, partnerId).catch(soft("go_on_date: partner guess", null));
+      return {
+        error: `partner_id: No character with that partner_id: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : " (search_characters finds one by name)"}. Nothing was booked or spent.`,
+        code: "not_found",
+        ...(guess ? { details: { did_you_mean: guess } } : {}),
+      };
+    }
+  }
   // preview (2026-10-20 visitors, 13 of 40: "see it before I spend one of my 3 dates"): nothing is booked or spent.
   if (args.preview === true) {
     if (!(await ownsCharacter(db, String(args.character_id ?? ""), who.id))) return { error: "character_id isn't one of your characters: my_status lists yours." };

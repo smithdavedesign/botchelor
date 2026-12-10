@@ -417,7 +417,9 @@ export function endingScore(
   const [wc, wa, wt, wk] = weightsFor(strategy, version);
   const score = wc * finals.chemistry + wa * finals.attraction + wt * finals.trust - wk * finals.awkwardness - dealbreakerPenalty(version) * dealbreakers;
   return {
-    rel: score - neutralScore(strategy, version),
+    // #2895 (the 2026-12-10-0054 run: "+11.000 where friends needs +11.000" ended in a disaster): the weighted sum of whole
+    // numbers comes out a hair off in floating point, so a score exactly on a mark is rounded onto it.
+    rel: Math.round((score - neutralScore(strategy, version)) * 1e6) / 1e6,
     ...marks(version),
     weights: { chemistry: wc, attraction: wa, trust: wt, awkwardness: wk },
   };
