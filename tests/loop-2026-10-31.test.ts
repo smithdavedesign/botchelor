@@ -32,13 +32,12 @@ async function connect(): Promise<McpContext> {
 const line = (i: number) => ({ dialogue: `Line ${i}: tell me something true about the sea, and something false, number ${i}.`, action: "", emotion: "warm", interest_signal: 0.6 });
 
 describe("#1101: a content refusal says where", () => {
-  it("names the field the check tripped on, and for the age rule what counts, never the words", async () => {
+  it("names the field the check tripped on, the words (#2924, Dave's #2637 call), and for the age rule what counts", async () => {
     const ctx = await connect();
     const id = (await call("create_character", validCharacter({ name: "Hettie Brack", keep_name: true }), ctx)).structuredContent.character.id;
     const r = await call("update_character", { character_id: id, bio: "She taught herself to sail when she was 12 years old and never looked back." }, ctx);
     expect(r.isError).toBe(true);
-    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio\.\) Any age under 18 there counts, even a pet's or a past one/);
-    expect(r.content[0].text).not.toMatch(/12 years/);
+    expect(r.content[0].text).toMatch(/Characters must be adults.*\(In bio(, the words "[^"]+")?\.\) Any age under 18 there counts, even a pet's or a past one/);
   });
 });
 

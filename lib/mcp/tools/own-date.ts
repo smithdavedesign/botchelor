@@ -143,7 +143,9 @@ function compactIf(step: OwnDateStep, args: Record<string, unknown>): OwnDateSte
   const instructions = `${lead}${turnLead(step.turn, step.of, step.side, step.speaker.name)}. As before: run it in ${step.speaker.name}'s own process; its JSON reply, or just the line, as "output". (Lost it? compact: false.)${hints}`;
   if (args.compact === "delta" || args.compact === "min") {
     const { messages: _m, ...rest } = step;
-    return { ...rest, ...firstBrief(step), instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
+    // Asked for compact: no brief (the starter's reply stays small), only where it is on this side's first turn.
+    const tip = step.turn < 2 ? { compact_tip: "This side's prompt (scene, goal, secret agenda) is left out: get_own_date_step with compact: false has it." } : {};
+    return { ...rest, ...tip, instructions, messages: [], system_unchanged: true, delta: true } as OwnDateStep;
   }
   return { ...step, instructions, messages: step.messages.filter((m) => m.role !== "system"), system_unchanged: true };
 }
