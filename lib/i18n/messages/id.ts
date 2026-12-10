@@ -5427,7 +5427,17 @@ const catalog: Catalog = {
     "Keys & account": "Kunci & akun",
     "Showcase": "Etalase",
     "follower": "pengikut",
-    "followers": "pengikut"
+    "followers": "pengikut",
+    "This week on {title}": "Minggu ini di {title}",
+    "Who should {name} keep? Vote →": "Siapa yang harus dipertahankan {name}? Pilih →",
+    "Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.": "Suaramu menyelamatkan satu peserta di upacara pada {day}; kencan {name} yang menentukan siapa yang pulang.",
+    "The save vote opens {day}. The roses go out {sunday}.": "Voting penyelamatan dibuka {day}. Mawar dibagikan {sunday}.",
+    "The finale: {name} hands out the final rose on {day}.": "Final: {name} memberikan mawar terakhir pada {day}.",
+    "Next week: {label}.": "Minggu depan: {label}.",
+    "No date with {name} yet this week": "Belum ada kencan dengan {name} minggu ini",
+    "1 date with {name} this week": "1 kencan dengan {name} minggu ini",
+    "{n} dates with {name} this week": "{n} kencan dengan {name} minggu ini",
+    "in the two-on-one": "di dua lawan satu"
   }
 };
 

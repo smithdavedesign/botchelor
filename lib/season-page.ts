@@ -12,7 +12,8 @@ import { seasonPreviously, teaBoard, type TeaItem } from "./season-story";
 import type { CharacterExtras } from "./extras";
 import { showReadiness, type ShowField, type ShowMoveId } from "./show-ready";
 import { castingBoard, type AuditionCard } from "./auditions";
-import { ceremonyRunsAt, ceremonyVoteOpensAt } from "./ceremony";
+import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek, houseOf, leadVerdicts, verdictsSince } from "./ceremony";
+import { twoOnOne } from "./date-cards";
 import type { Db } from "./db";
 import { STANDOUT_SCORE_SQL } from "./game";
 import { shortName } from "./names";
@@ -20,8 +21,9 @@ import { portraitPathSql } from "./portrait-sql";
 import { premiereAt, sundayPremiereOn, type NextPremiere } from "./premiere-clock";
 import { DELETED_OWNER, REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
 import { seasonMonth } from "./season-cast";
+import { soft } from "./soft";
 import { sentenceCase } from "./sentence-case";
-import { ceremonySundays, formatContrast, seasonArc, seasonFormat, suitorPlaces, type SeasonArc, type SeasonFormatDef } from "./season-format";
+import { ceremonySundays, formatContrast, nextCeremonySunday, seasonArc, seasonFormat, suitorPlaces, twistOf, twistWeekNumber, type SeasonArc, type SeasonFormatDef } from "./season-format";
 import { seasonFormatSlug } from "./season-format-store";
 import { isMonthlySeason, seasonRef, type SeasonRef } from "./season-ref";
 import { nextSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
@@ -274,6 +276,73 @@ async function seasonSuitors(db: Db, seasonId: string): Promise<SuitorCard[]> {
   });
 }
 
+/**
+ * This week on the show (2026-12-10, the weekly producer: the season page is where the clips send people, and it said
+ * nothing of the week). The week's twist and next week's, the next ceremony and where its save vote stands, and the
+ * date cards (format playbook move 3, unequal dates): how many dates each suitor still in has had with the lead since the
+ * last ceremony, and who the two-on-one pairs. Only counts of aired public dates and the pair: never an ending, never
+ * who kept the two-on-one's rose (Watch's card tells that, one tap from here).
+ */
+export type SeasonWeek = {
+  twist: { label: string; tease: string } | null;
+  next_twist: { label: string; tease: string } | null;
+  /** The next ceremony (today's until it's held): its Sunday, when it runs, the finale or not, and the save vote's state. */
+  ceremony: { held_on: string; runs_at: string; week: number; finale: boolean; vote: "open" | "soon" | "none"; opens_at: string } | null;
+  /** By suitor still in: their aired public dates with the lead since the last ceremony. */
+  dates: Record<string, number>;
+  /** The week's two-on-one pair (ids), once it is set; never its result. */
+  two_on_one: string[];
+};
+
+/** Where the save vote stands (pure): open once its ballot row is in, "soon" before it opens, "none" on the finale. */
+export function weekVoteState(o: { finale: boolean; opensAt: Date; ballot: boolean; held: boolean; now: Date }): "open" | "soon" | "none" {
+  if (o.finale || o.held) return "none";
+  if (o.ballot) return "open";
+  return o.now < o.opensAt ? "soon" : "none";
+}
+
+export async function seasonWeek(db: Db, seasonId: string, def: SeasonFormatDef, now: Date = new Date(), env: Env = process.env): Promise<SeasonWeek | null> {
+  if (!def.lead) return null;
+  const n = twistWeekNumber(def, now);
+  const twist = twistOf(def, now);
+  const after = def.twists.find((w) => w.week === n + 1) ?? null;
+  const heldOn = nextCeremonySunday(def, now);
+  const [row, house] = await Promise.all([
+    heldOn
+      ? db.query<{ held_at: string | null; n: number }>(`select held_at, jsonb_array_length(coalesce(choices, '[]'::jsonb))::int as n from ceremonies where held_on = $1`, [heldOn]).then((r) => r.rows[0] ?? null)
+      : Promise.resolve(null),
+    houseOf(db, seasonId),
+  ]);
+  let ceremony: SeasonWeek["ceremony"] = null;
+  const dates: Record<string, number> = {};
+  let pair: string[] = [];
+  if (heldOn) {
+    const { week, finale } = ceremonyWeek(def, heldOn, now);
+    const opensAt = ceremonyVoteOpensAt(heldOn);
+    ceremony = {
+      held_on: heldOn,
+      runs_at: ceremonyRunsAt(heldOn, env).toISOString(),
+      week,
+      finale,
+      vote: weekVoteState({ finale, opensAt, ballot: (row?.n ?? 0) >= 2, held: Boolean(row?.held_at), now }),
+      opens_at: opensAt.toISOString(),
+    };
+    if (house.lead && house.suitors.length && !finale) {
+      const since = await verdictsSince(db, seasonId, heldOn, false, now);
+      const [week, two] = await Promise.all([leadVerdicts(db, house.lead, house.suitors, since, now), twoOnOne(db, def, now, heldOn).catch(soft("season-week: the two-on-one", null))]);
+      for (const v of week) dates[v.suitor] = v.dates;
+      pair = two ? [...two.pair] : [];
+    }
+  }
+  return {
+    twist: twist ? { label: twist.label, tease: twist.tease } : null,
+    next_twist: after && heldOn && !ceremony?.finale ? { label: after.label, tease: after.tease } : null,
+    ceremony,
+    dates,
+    two_on_one: pair,
+  };
+}
+
 export type ScheduleLine = {
   key: "start" | "pilot" | "dates" | "vote" | "premiere" | "ceremony" | "finale";
   /**
@@ -383,6 +452,8 @@ export type SeasonLiveData = {
   previously: string[] | null;
   /** In season: the tea, the last week's storylines linked to their dates (lib/season-story.ts). */
   tea: TeaItem[];
+  /** In season: this week on the show (seasonWeek); null before the season or when it couldn't be read. */
+  week: SeasonWeek | null;
 };
 
 /**
@@ -397,7 +468,7 @@ export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPage
     phase === "preseason"
       ? leadRead.then((l) => (l ? preseasonSuitors(db, seasonId, l.id, suitorPlaces(def)) : [])).catch(() => [] as PosterFace[])
       : Promise.resolve([] as PosterFace[]);
-  const [lead, pool, board, suitors, next, previously, tea, cast] = await Promise.all([
+  const [lead, pool, board, suitors, next, previously, tea, cast, week] = await Promise.all([
     leadRead,
     starterPool(db, seasonId).catch(() => [] as Starter[]),
     phase === "preseason" ? castingBoard(db, null, now).catch(() => null) : null,
@@ -406,6 +477,7 @@ export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPage
     phase === "season" ? seasonPreviously(db, seasonId, now, env).catch(() => null) : null,
     phase === "season" ? teaBoard(db, seasonId, now, env).catch(() => [] as TeaItem[]) : ([] as TeaItem[]),
     castRead,
+    phase === "season" ? seasonWeek(db, seasonId, def, now, env).catch(soft("season-page: this week", null)) : null,
   ]);
   const premiere = next && next.season_id === seasonId ? next : null;
   const places = suitorPlaces(def);
@@ -435,6 +507,7 @@ export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPage
     premiere,
     previously,
     tea,
+    week,
   };
 }
 

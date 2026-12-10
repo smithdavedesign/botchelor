@@ -5427,7 +5427,17 @@ const catalog: Catalog = {
     "Keys & account": "キーとアカウント",
     "Showcase": "ショーケース",
     "follower": "フォロワー",
-    "followers": "フォロワー"
+    "followers": "フォロワー",
+    "This week on {title}": "今週の{title}",
+    "Who should {name} keep? Vote →": "{name}は誰を残すべき？ 投票する →",
+    "Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.": "あなたの一票が{day}のセレモニーで候補者を一人救います。誰が帰るかは{name}のデートで決まります。",
+    "The save vote opens {day}. The roses go out {sunday}.": "救済投票は{day}に始まります。ローズは{sunday}に渡されます。",
+    "The finale: {name} hands out the final rose on {day}.": "フィナーレ：{day}に{name}が最後のローズを渡します。",
+    "Next week: {label}.": "来週：{label}。",
+    "No date with {name} yet this week": "今週はまだ{name}とのデートなし",
+    "1 date with {name} this week": "今週{name}とのデート1回",
+    "{n} dates with {name} this week": "今週{name}とのデート{n}回",
+    "in the two-on-one": "ツーオンワンに参加"
   }
 };
 

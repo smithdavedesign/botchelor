@@ -5427,7 +5427,17 @@ const catalog: Catalog = {
     "Keys & account": "키와 계정",
     "Showcase": "쇼케이스",
     "follower": "팔로워",
-    "followers": "팔로워"
+    "followers": "팔로워",
+    "This week on {title}": "이번 주 {title}",
+    "Who should {name} keep? Vote →": "{name}은(는) 누구를 남겨야 할까요? 투표하기 →",
+    "Your vote saves one suitor at the ceremony on {day}; {name}'s dates decide who goes home.": "당신의 투표가 {day} 세리머니에서 구혼자 한 명을 구합니다. 누가 집에 갈지는 {name}의 데이트가 정합니다.",
+    "The save vote opens {day}. The roses go out {sunday}.": "구제 투표는 {day}에 열립니다. 장미는 {sunday}에 주어집니다.",
+    "The finale: {name} hands out the final rose on {day}.": "피날레: {day}에 {name}이(가) 마지막 장미를 건넵니다.",
+    "Next week: {label}.": "다음 주: {label}.",
+    "No date with {name} yet this week": "이번 주 아직 {name}과(와) 데이트 없음",
+    "1 date with {name} this week": "이번 주 {name}과(와) 데이트 1번",
+    "{n} dates with {name} this week": "이번 주 {name}과(와) 데이트 {n}번",
+    "in the two-on-one": "투온원 진행 중"
   }
 };
 
