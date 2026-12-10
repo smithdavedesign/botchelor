@@ -55,7 +55,7 @@ import { featurableFlag, featurableSql, storyPassedSql } from "./story-check-gat
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import type { ShotUrls } from "./show-shots-shared";
 import { filmedAs, type FilmedAs } from "./filmed-as";
-import { pronounSide, voiceSide } from "./voice-side";
+import { soundsOf } from "./voice-side";
 
 // The rules moved to lib/rules.ts (client-safe); M1 code and tests import them from here.
 export { ENDING_LABELS, ENDINGS, POINTS_PER_CORRECT_PICK, pointsFor, type Ending };
@@ -705,16 +705,6 @@ function debriefFrom(side: SideOutcome, setup: DateSetup | null, mySide: 0 | 1):
     note_followed: side.note_followed,
     agenda: setup ? agendaLabel(mySide === 0 ? setup.agenda_a : setup.agenda_b) : "",
   };
-}
-
-/**
- * The kind of voice a character's lines are read in when their pronouns don't say it (lib/voice-side.ts): their looks'
- * gender or appearance. Left off when the pronouns say it, or nothing does.
- */
-function soundsOf(pronouns: string | null | undefined, gender: string | null | undefined, appearance: string | null | undefined): { sounds?: "she" | "he" } {
-  if (pronounSide(pronouns)) return {};
-  const side = voiceSide({ gender, appearance });
-  return side === "they" ? {} : { sounds: side };
 }
 
 /** A character's credit for the view, or nothing (the key is left off, so views without one are unchanged). */

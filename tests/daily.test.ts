@@ -126,6 +126,9 @@ describe("a Botchelor season's lobby (2026-12-02: Season 3 offered only suitors 
 });
 
 describe("the showcase bar (template rooms are the shop window)", () => {
+  // These count the date's own model calls exactly; the show's narration pass (SHOW_NARRATION, tests/marquee-narration.test.ts)
+  // is a separate call after the take is chosen, so it's off here.
+  beforeEach(() => vi.stubEnv("SHOW_NARRATION", "0"));
   const line = (dialogue: string) => JSON.stringify({ dialogue, action: "", emotion: "curious", interest_signal: 0.5 });
   // Quip ping-pong: no questions, the same words from both sides, every line the same length.
   // Each side says each one twice at most: a third time is a tic the critic sends back (#2665). Short words: a longer one

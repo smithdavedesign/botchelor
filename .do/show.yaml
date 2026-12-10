@@ -186,6 +186,11 @@ services:
       # - key: MARQUEE_NARRATION
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Show dates (docs/writing-styles.md "Show dates"): every other date the show makes itself is narrated for everyone
+      # on the free director model, from 2026-12-10. On by default; "0" airs them as script lines again.
+      # - key: SHOW_NARRATION
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The companion's taste of Narrated (docs/writing-styles.md "A taste in a companion's scenes"): told scene replies a
       # UTC day for someone without the Companion Plan. Default 3; "0" gives none.
       # - key: COMPANION_NARRATED_TASTE

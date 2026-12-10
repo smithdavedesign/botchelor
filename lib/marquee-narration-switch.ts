@@ -13,6 +13,13 @@ const stylesOff = (env: Env): boolean => ["0", "off"].includes((env.WRITING_STYL
  */
 export const marqueeNarrationOn = (env: Env = process.env): boolean => env.MARQUEE_NARRATION?.trim() !== "0" && !stylesOff(env);
 
+/**
+ * Every other date the show makes itself (lib/watch.ts createTemplateParty: the daily season dates, the second show's,
+ * the overnight house, situations, reveals) narrated for everyone who watches, on the free director model, from
+ * 2026-12-10 (David: "Why is our main show not have narrator text?"). SHOW_NARRATION=0 airs them as script lines again.
+ */
+export const showNarrationOn = (env: Env = process.env): boolean => env.SHOW_NARRATION?.trim() !== "0" && !stylesOff(env);
+
 /** Narrated replies a day a companion's scene gives someone without the Companion Plan, by default. */
 export const NARRATED_TASTE_PER_DAY = 3;
 

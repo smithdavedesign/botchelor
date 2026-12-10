@@ -5,7 +5,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setConversationEnabledForTests } from "@/lib/conversation";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { marqueeNarrationOn, narratedTastePerDay, NARRATED_TASTE_PER_DAY } from "@/lib/marquee-narration-switch";
+import { marqueeNarrationOn, narratedTastePerDay, NARRATED_TASTE_PER_DAY, showNarrationOn } from "@/lib/marquee-narration-switch";
 import { setModelForTests, type ChatMessage } from "@/lib/model";
 import { CLOSE_ON_OUTSIDE, narrationPrompt } from "@/lib/narration";
 import { setSeasonFormatForTests } from "@/lib/season-format-store";
@@ -75,6 +75,9 @@ describe("the switches (lib/marquee-narration-switch.ts)", () => {
     expect(marqueeNarrationOn({ WRITING_STYLES: "admins" })).toBe(true);
     expect(marqueeNarrationOn({ WRITING_STYLES: "0" })).toBe(false);
     expect(marqueeNarrationOn({ WRITING_STYLES: "off" })).toBe(false);
+    expect(showNarrationOn({})).toBe(true);
+    expect(showNarrationOn({ SHOW_NARRATION: "0" })).toBe(false);
+    expect(showNarrationOn({ WRITING_STYLES: "0" })).toBe(false);
   });
 
   it("the companion's taste is three a day unless COMPANION_NARRATED_TASTE says otherwise; none with WRITING_STYLES off", () => {
@@ -131,9 +134,25 @@ describe("a marquee date (createTemplateParty `marquee`)", () => {
     expect(room.turns.every((l) => Boolean(l.beat?.before))).toBe(true);
   });
 
-  it("an ordinary house room, or MARQUEE_NARRATION=0, is never narrated and has no story", async () => {
-    for (const [opts, env] of [[{}, null], [{ marquee: true }, "0"]] as const) {
-      if (env) vi.stubEnv("MARQUEE_NARRATION", env);
+  it("an ordinary house room is narrated too, on the free director, with no story (2026-12-10: the main show had none)", async () => {
+    scriptOutcome({ ending: "friends" });
+    const model = dateModel();
+    setModelForTests(model);
+    const made = await createTemplateParty(t.db, A, B, {});
+    if (!made?.ok) throw new Error("no room");
+    const ep = await episodeOf(made.id);
+    expect(ep.transcript.length).toBeGreaterThan(0);
+    expect(ep.transcript.every((l) => l.beat?.before.startsWith("She set the cup down"))).toBe(true);
+    expect(ep.setup.style).toBe("narrated");
+    expect(ep.generated_with.marquee).toBeUndefined();
+    expect(ep.generated_with.narration).toMatchObject({ beats: ep.transcript.length, failed: false });
+    expect(asked(model, STORY)).toHaveLength(0);
+    expect(await storyFor(t.db, "episode", ep.id, null)).toBeNull();
+  });
+
+  it("SHOW_NARRATION=0 airs a house room as script lines, MARQUEE_NARRATION=0 a marquee one, neither with a story", async () => {
+    for (const [opts, key] of [[{}, "SHOW_NARRATION"], [{ marquee: true }, "MARQUEE_NARRATION"]] as const) {
+      vi.stubEnv(key, "0");
       scriptOutcome({ ending: "friends" });
       const model = dateModel();
       setModelForTests(model);
@@ -147,6 +166,7 @@ describe("a marquee date (createTemplateParty `marquee`)", () => {
       expect(asked(model, NARRATOR)).toHaveLength(0);
       expect(asked(model, STORY)).toHaveLength(0);
       expect(await storyFor(t.db, "episode", ep.id, null)).toBeNull();
+      vi.unstubAllEnvs();
     }
   });
 

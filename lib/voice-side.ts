@@ -82,3 +82,13 @@ export function pickBySide<T>(lists: { she: readonly T[]; he: readonly T[]; they
   const list = lists[voiceSide(c)];
   return list[voiceHash(c.id) % list.length];
 }
+
+/**
+ * A character's `sounds` for the page (CharacterRef.sounds): the kind of voice their looks say when their pronouns
+ * don't say it. Left off when the pronouns say it, or nothing does.
+ */
+export function soundsOf(pronouns: string | null | undefined, gender: string | null | undefined, appearance: string | null | undefined): { sounds?: "she" | "he" } {
+  if (pronounSide(pronouns)) return {};
+  const side = voiceSide({ gender, appearance });
+  return side === "they" ? {} : { sounds: side };
+}
