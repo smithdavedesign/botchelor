@@ -63,7 +63,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # zsh for tests/crowd-run.test.ts, as in ci.yml (and the same apt guard).
       # scripts/ci/apt-retry.sh: drops the Microsoft source and retries when the mirror's index comes back incomplete.
-      - run: bash scripts/ci/apt-retry.sh sh -c 'sudo apt-get update -q -o Acquire::Retries=3 && sudo apt-get install -y --no-install-recommends zsh > /dev/null'
+      # 2026-12-10: zsh is only for that one syntax check, which skips itself without zsh, so a mirror that has no zsh
+      # for four tries (the runner image's index, not our code) no longer fails the shard; the step stays visible as a warning.
+      - run: bash scripts/ci/apt-retry.sh sh -c 'sudo apt-get update -q -o Acquire::Retries=3 && sudo apt-get install -y --no-install-recommends zsh > /dev/null' || echo "::warning::zsh didn't install; tests/crowd-run.test.ts skips its syntax check on this shard"
       - run: npx vitest run --shard=${{ matrix.shard }}/4
         env:
           CLOCK_AHEAD_DAYS: ${{ matrix.clock.days }}
