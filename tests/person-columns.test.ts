@@ -100,7 +100,7 @@ describe("the registry against lib/account.ts", () => {
 
   it("rows that go by a cascade hang off a table whose rows are deleted, through a real on delete cascade", () => {
     const tables = schemaTables();
-    const sql = readFileSync(join(ROOT, "lib", "db.ts"), "utf8");
+    const sql = readFileSync(join(ROOT, "lib", "db-schema.ts"), "utf8");
     for (const e of ALL) {
       if (e.delete.does !== "rows" || !e.delete.via) continue;
       const parent = e.delete.via;

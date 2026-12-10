@@ -1,4 +1,4 @@
-// Reads the schema as it is written in lib/db.ts (the SQL text, not a running database), for tests that check every
+// Reads the schema as it is written in lib/db-schema.ts (the SQL text, not a running database), for tests that check every
 // table or column of a kind is accounted for somewhere (tests/person-columns.test.ts). A helper, not a suite.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,15 +6,15 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 
-/** The schema's SQL: the one template literal in lib/db.ts, which has no interpolation in it. */
+/** The schema's SQL: the one template literal in lib/db-schema.ts, which has no interpolation in it. */
 export function readSchemaSql(): string {
-  const src = readFileSync(join(ROOT, "lib", "db.ts"), "utf8");
-  const opening = "const SCHEMA_SQL = `";
+  const src = readFileSync(join(ROOT, "lib", "db-schema.ts"), "utf8");
+  const opening = "export const SCHEMA_SQL = `";
   const start = src.indexOf(opening);
   const end = src.indexOf("\n`;", start);
-  if (start < 0 || end < 0) throw new Error("lib/db.ts: SCHEMA_SQL not found");
+  if (start < 0 || end < 0) throw new Error("lib/db-schema.ts: SCHEMA_SQL not found");
   const sql = src.slice(start + opening.length, end);
-  if (sql.includes("${")) throw new Error("lib/db.ts: SCHEMA_SQL has an interpolation; this reader takes it as plain text");
+  if (sql.includes("${")) throw new Error("lib/db-schema.ts: SCHEMA_SQL has an interpolation; this reader takes it as plain text");
   return sql;
 }
 
