@@ -8,6 +8,7 @@ import { isLocalizedPath, LOCALE_HEADER, splitLocalePath } from "@/lib/i18n/path
 import type { Locale } from "@/lib/i18n/locales";
 import { landingOf } from "@/lib/landing";
 import { countLanding } from "@/lib/landing-counts";
+import { EDGE_MARK_HEADER, EDGE_REQUEST_HEADER, EDGE_VARY, edgeCacheable } from "@/lib/edge-cache";
 import { showcaseSideMove } from "@/lib/showcase-paths";
 import { CSP_REPORT_SAMPLE, cspEnforced, NONCE_HEADER, newNonce, reportOnlyPolicy } from "@/lib/security-headers";
 import { OLD_HOSTS, requestHost, siteUrl } from "@/lib/site";
@@ -357,6 +358,19 @@ export function badlyEncoded(pathname: string): boolean {
   }
 }
 
+/** Whether this page request's answer may be kept at Cloudflare's edge (lib/edge-cache.ts edgeCacheable). */
+function isEdgeRequest(req: NextRequest): boolean {
+  if (afterDarkOnly()) return false;
+  return edgeCacheable({
+    method: req.method,
+    pathname: req.nextUrl.pathname,
+    search: req.nextUrl.search,
+    headers: req.headers,
+    canonicalHost: requestHost(req) === new URL(siteUrl()).host,
+    bot: detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent")) !== null,
+  });
+}
+
 export function proxy(req: NextRequest): NextResponse {
   if (badlyEncoded(req.nextUrl.pathname)) {
     return new NextResponse("Bad request: that address isn't encoded properly.", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -367,12 +381,15 @@ export function proxy(req: NextRequest): NextResponse {
   if (moved) return moved; // the query (?repohq-notrack=1 included) travels with it and is handled on arrival
   // Where the visit came from, counted with no cookie or id before any consent (lib/landing.ts); bots aren't visits, and
   // After Dark's own host isn't counted.
-  const landed = afterDarkOnly() ? null : landingOf({ pathname: req.nextUrl.pathname, search: req.nextUrl.searchParams, headers: req.headers, host: requestHost(req) });
+  // A page that may be kept at Cloudflare's edge (lib/edge-cache.ts): a cached hit never comes here, so its landing is
+  // counted by the browser instead (app/EdgeLanding.tsx), on every load alike.
+  const edge = isEdgeRequest(req);
+  const landed = afterDarkOnly() || edge ? null : landingOf({ pathname: req.nextUrl.pathname, search: req.nextUrl.searchParams, headers: req.headers, host: requestHost(req) });
   if (landed && !detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
     track("landing", landed);
     countLanding(landed); // and kept, as numbers only (lib/landing-counts.ts)
   }
-  const res = byLanguage(req) ?? route(req);
+  const res = byLanguage(req, edge) ?? route(req, undefined, edge);
   // After Dark's own host stays out of search (lib/after-dark-host.ts); its robots.txt says so too.
   if (afterDarkOnly()) res.headers.set("x-robots-tag", "noindex, nofollow");
   // ?repohq-notrack=1 marks the owner's browser for RepoHQ's funnel (app/funnel.ts). Set on whatever goes out, the
@@ -406,7 +423,7 @@ export function canonicalPairPath(pathname: string): string | null {
  * the layout puts it on its inline ones (NONCE_HEADER); the browser gets the same policy. Any policy the request came
  * with is dropped first: Next would read an enforced one before this.
  */
-function onward(req: NextRequest, lang?: Locale): NextResponse {
+function onward(req: NextRequest, lang?: Locale, edge = false): NextResponse {
   const nonce = newNonce();
   const policy = reportOnlyPolicy(nonce, { report: Math.random() * CSP_REPORT_SAMPLE < 1 });
   const name = cspEnforced() ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
@@ -418,8 +435,16 @@ function onward(req: NextRequest, lang?: Locale): NextResponse {
   // The address's language is the proxy's to say (byLanguage), never the request's.
   headers.delete(LOCALE_HEADER);
   if (lang) headers.set(LOCALE_HEADER, lang);
+  // Whether this page may be kept at the edge is the proxy's to say (lib/edge-cache.ts), never the request's.
+  headers.delete(EDGE_REQUEST_HEADER);
+  if (edge) headers.set(EDGE_REQUEST_HEADER, "1");
   const res = lang ? NextResponse.rewrite(req.nextUrl, { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set(name, policy);
+  if (edge) {
+    // Cloudflare's Cache Response Rule keeps a 200 carrying this mark; Next adds its own Vary to these.
+    res.headers.set(EDGE_MARK_HEADER, "public");
+    res.headers.set("vary", EDGE_VARY);
+  }
   return res;
 }
 
@@ -429,16 +454,16 @@ function onward(req: NextRequest, lang?: Locale): NextResponse {
  * /en/… and a page without an address per language move to the plain address (308), as does any of them on After Dark's
  * own host, which is English only. Null for every other path.
  */
-function byLanguage(req: NextRequest): NextResponse | null {
+function byLanguage(req: NextRequest, edge = false): NextResponse | null {
   const hit = splitLocalePath(req.nextUrl.pathname);
   if (!hit) return null;
   const plain = req.nextUrl.clone();
   plain.pathname = hit.path;
   if (hit.locale === "en" || !isLocalizedPath(hit.path) || afterDarkOnly()) return NextResponse.redirect(plain, 308);
-  return route(new NextRequest(plain, { headers: req.headers, method: req.method }), hit.locale);
+  return route(new NextRequest(plain, { headers: req.headers, method: req.method }), hit.locale, edge);
 }
 
-function route(req: NextRequest, lang?: Locale): NextResponse {
+function route(req: NextRequest, lang?: Locale, edge = false): NextResponse {
   const { pathname, search } = req.nextUrl;
 
   const pair = canonicalPairPath(pathname);
@@ -480,7 +505,7 @@ function route(req: NextRequest, lang?: Locale): NextResponse {
     }
   }
   // No such page (outside every section the app has): straight on to the not-found page, never the gate first.
-  if (open || adult || !isAppPath(pathname)) return onward(req, lang);
+  if (open || adult || !isAppPath(pathname)) return onward(req, lang, edge && open);
 
   const url = req.nextUrl.clone();
   url.pathname = "/gate";
