@@ -719,16 +719,8 @@ async function main() {
       { name: "character-talk", path: "/characters/house-nell#talk" },
       { name: "character-talk-reviews", path: "/characters/house-teo#audience" },
       ...(newcomer?.id ? [{ name: "character-talk-new", path: `/characters/${newcomer.id}#talk` }] : []),
-      // The header's row (app/characters/[id]/HeaderActions.tsx): the lead's page opens on Right now; ⋯ open (the link
-      // to share), then followed: the toggle reads Following and the line under the row says what the tap did.
-      {
-        name: "character-menu",
-        path: "/characters/house-nell",
-        walk: async (page) => {
-          await page.locator(".contestant-actions .thread-menu > button").click();
-          await page.locator('.contestant-actions [role="menu"]:not([hidden])').waitFor({ timeout: 10_000 });
-        },
-      },
+      // The header's row (app/characters/[id]/HeaderActions.tsx): the lead's page opens on Right now; then followed: the
+      // toggle reads Following and the line under the row says what the tap did.
       {
         name: "character-follow",
         path: "/characters/house-nell",

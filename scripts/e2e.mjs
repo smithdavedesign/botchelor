@@ -637,10 +637,10 @@ async function main() {
       const face = spage.locator(".contestant .contestant-card-face :is(.avatar, .intro-clip)");
       await face.first().waitFor({ state: "attached", timeout: 10_000 }).catch(() => {});
       assert((await face.count()) > 0, "contestant card face missing");
-      // Share sits behind ⋯ in the header's row since 2026-11-16 (app/characters/[id]/HeaderActions.tsx).
-      await spage.locator(".contestant-actions .thread-menu > button").click();
-      assert((await spage.locator('.contestant-actions [role="menuitem"]').count()) > 0, "the share item is missing from the card's ⋯ menu");
-      await spage.keyboard.press("Escape");
+      // Share is its own button in the header's row since 2026-12-10 (app/characters/[id]/HeaderActions.tsx ShareButton):
+      // the ⋯ it replaced held nothing else.
+      assert((await spage.locator('.contestant-actions [data-track="character-share"]').count()) === 1, "the card's Share button is missing");
+      assert((await spage.locator(".contestant-actions .thread-menu").count()) === 0, "the card still has a ⋯ menu");
       // Audience rating: a spectator (who doesn't own this contestant) toggles a rating chip on.
       await spage.locator(".ratings .rating-chip").first().click();
       await spage.locator(".rating-chip.on").first().waitFor({ timeout: 10_000 });
