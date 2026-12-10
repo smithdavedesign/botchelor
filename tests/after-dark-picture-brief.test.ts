@@ -101,6 +101,7 @@ const BRIEF = {
   happening: "Lexi steps in close to Rafe, her cape swinging, her hand on his chest; he's grinning down at her",
   mood: "playful, a costume game",
   act: "",
+  state: "",
 };
 type Preview = { fields: { happening: string; wearing: string; place: string; mood: string }; prompt: string };
 const previewOf = async (cookie: string, line = 2) => {
@@ -109,6 +110,25 @@ const previewOf = async (cookie: string, line = 2) => {
 };
 
 describe("a scene picture's brief", () => {
+  // David, 2026-12-10: "in the scene they are dressed but a nude is generated". The stage is a word count that only rises
+  // (a swear reads as sex), so a dressed moment was drawn nude; the brief's reading of the narration now wins.
+  it("draws them dressed when the lines have them dressed, whatever the stage says", async () => {
+    const lines = [
+      { who: "a" as const, text: "*pulls her jumper back on and laughs* That was fucking ridiculous, by the way.", stage: 4 },
+      { who: "b" as const, text: "*buttons his shirt, grinning* Breakfast? I'll cook.", stage: 4 },
+      { who: "a" as const, text: "*sits at the counter in her jumper and jeans, watching him crack eggs*", stage: 4 },
+    ];
+    const { cookie } = await setup(lines, "Lexi's kitchen");
+    const asked = scriptBrief({ ...BRIEF, place: "her kitchen, a counter and a stove", wearing: "Lexi in a cream jumper and jeans; Rafe in a buttoned shirt and trousers", happening: "Lexi sits at the counter watching Rafe crack eggs at the stove", mood: "easy, morning after", state: "dressed" });
+    const p = await previewOf(cookie);
+    expect(p.prompt).toMatch(/the woman in a cream jumper and jeans; the man in a buttoned shirt and trousers, both still dressed, fully clothed and not nude/);
+    expect(p.prompt).not.toMatch(/completely naked|Both nude|having sex|Explicit/i);
+    // Told the stage is only a guess, and asked how dressed they are.
+    const said = asked[0].map((m) => m.content).join("\n");
+    expect(said).toContain("A guess from the words of how far it has gone");
+    expect(said).toContain('- state: how dressed they are at that moment');
+  });
+
   it("is what the form shows and what's sent: the costume they put on, where they are, what's happening", async () => {
     const { cookie } = await setup(COSPLAY, "Lexi's living room");
     const asked = scriptBrief(BRIEF);
@@ -275,10 +295,13 @@ describe("the brief's parts", () => {
       happening: "a kiss",
       mood: "warm",
       act: "",
+      state: "",
     });
+    expect(parseBrief(`{"place": "a bar", "wearing": "jeans", "state": "Dressed"}`)?.state).toBe("dressed");
+    expect(parseBrief(`{"place": "a bar", "wearing": "jeans", "state": "mostly"}`)?.state).toBe("");
     expect(parseBrief(`{"place": "a bar"}`)).toBeNull();
     expect(parseBrief("no")).toBeNull();
-    expect(holdBrief({ place: "a bar", wearing: "a school uniform", kept_on: "", happening: "a kiss", mood: "", act: "" }, (w) => !/school/.test(w)).wearing).toBe("");
+    expect(holdBrief({ place: "a bar", wearing: "a school uniform", kept_on: "", happening: "a kiss", mood: "", act: "", state: "" }, (w) => !/school/.test(w)).wearing).toBe("");
   });
   it("dresses them by the stage", () => {
     expect(briefClothes({ wearing: "a red cape.", kept_on: "" }, 1)).toBe("a red cape, both still dressed");
