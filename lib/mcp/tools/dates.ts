@@ -24,7 +24,7 @@ import { ownsCharacter } from "../../souls";
 import { ownDateInProgress, ownDateInProgressMessage } from "../../own-date";
 import { savedYesPlace, secondDateState } from "../../second-date";
 import { DEFAULT_FORMAT, format as showFormat, type FormatId } from "../../formats";
-import { compatibility, loadTraitStats } from "../../compatibility";
+import { compatibility, loadTraitStats, MIN_RECORD_DATES } from "../../compatibility";
 import { ENDING_LABELS, WRITE_TIME, STRATEGIES, STRATEGY_LABELS, DEFAULT_STRATEGY, CONVERSATION_TURNS, type Ending } from "../../rules";
 import { takenMessage } from "../../partners-shared";
 import { siteUrl } from "../../site";
@@ -578,7 +578,7 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
   // A private partner shows its name only, to anyone but its owner, so its traits stay out of the preview and the chemistry.
   const hidden = partner ? (await privateIds(db, [partner.id], userId)).has(partner.id) : false;
   const fmt = showFormat((typeof args.format === "string" ? args.format : DEFAULT_FORMAT) as FormatId);
-  const fit = mine && partner && stats && !hidden ? compatibility(stats, mine.traits, partner.traits) : null;
+  const fit = mine && partner && stats && stats.dates >= MIN_RECORD_DATES && !hidden ? compatibility(stats, mine.traits, partner.traits) : null;
   // A name where the id goes (run 0610: partner_id "Orin"): the character it most likely means, by full or first name.
   const guess = !partner && partnerId ? await characterByName(db, partnerId) : null;
   return {
@@ -837,7 +837,7 @@ export async function handleGoOnDate(args: Record<string, unknown>, session: Ses
     if (!exists) {
       const guess = await characterByName(db, partnerId).catch(soft("go_on_date: partner guess", null));
       return {
-        error: `partner_id: No character with that partner_id: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : " (search_characters finds one by name)"}. Nothing was booked or spent.`,
+        error: `partner_id: No character with that partner_id${/\s/.test(partnerId) || !/\d/.test(partnerId) ? " (it looks like a name)" : ""}: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : "; search_characters finds the id"}. Nothing was booked or spent.`,
         code: "not_found",
         ...(guess ? { details: { did_you_mean: guess } } : {}),
       };

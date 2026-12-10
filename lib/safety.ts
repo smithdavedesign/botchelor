@@ -354,7 +354,10 @@ const CHILDHOOD_AGE_PATTERNS = [
   new RegExp(` (?:when|since|back when) (?:i|he|she|they|you|we) (?:was|were) (?:only |just |about |maybe |like |barely )?${CHILD_AGE} `),
   new RegExp(` (?:age|ages|aged) (?:of )?${CHILD_AGE} `),
   new RegExp(` ${CHILD_AGE} ?(?:years?|yrs?) old ${A_THINGS_AGE}`),
-  new RegExp(` (?:started|began|learned|learnt|first|working|worked|was) (?:[a-z]+ ){0,3}at (?:${WORK_AGE_WORDS}|[5-9]|1[0-7]) ${NOT_A_TIME}`),
+  new RegExp(` (?:started|began|learned|learnt|first|working|worked) (?:[a-z]+ ){0,3}at (?:${WORK_AGE_WORDS}|[5-9]|1[0-7]) ${NOT_A_TIME}`),
+  // #2905 (Dave's call, 2026-12-10): after a bare "was", "on at ten" is a time (a light, a radio, a show was on at ten),
+  // so the word just before "at" may not be "on". "I was working at ten" and "she was alone at ten" are still refused.
+  new RegExp(` was (?:(?:[a-z]+ ){0,2}(?!on )[a-z]+ )?at (?:${WORK_AGE_WORDS}|[5-9]|1[0-7]) ${NOT_A_TIME}`),
 ];
 
 // #474: the show's rule is "no sexual content, nudity or innuendo; at most a hug or a kiss on the cheek" (lib/showrunner.ts,

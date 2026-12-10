@@ -447,7 +447,7 @@ export async function handleStartOwnDate(args: Record<string, unknown>, session:
             `${OWN_ENDING_NOTE} In the last act every step says which way it lands (act_note). ` +
             "The engine has already decided where this date is heading, and every step says so from this first one, on a two-agent date too (heading; step.heading has the two or three factors that matter most for this pair and what they mean for your lines): write toward it. " +
             "Between your own two characters every turn step names it (ending, ending_label) too and the recap step names the final call; on a two-agent date the show writes the recap. " +
-            `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side never sees yours, ` +
+            `A side's last-line step leads with its see_again (left out, that line's interest_signal stands in: ${WISH_YES_AT} or more is yes, ${WISH_NO_AT} or less no); the other side only learns yours if you both answer the same and that changes the ending, ` +
             "and the finished date says how the wishes counted (wishes). sliding_doors shows afterwards what one change would have done.",
           ...(r.step.stage === "turn" || r.step.stage === "recap" ? { where: r.step.where } : {}),
           // #2814: their agreement or plan set the place (not the show's deal), said beside where.

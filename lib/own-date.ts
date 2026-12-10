@@ -1297,14 +1297,14 @@ export const seeAgainLead = (seeAgain: string): string => (seeAgain.includes(LEA
 
 /**
  * On a side's last line as planned: the private "want to see them again?" it may send (lib/wishes.ts), in full. Shown on
- * both kinds of date; on a two-agent date it's the only say an agent has in the ending, and the other side never sees it.
+ * both kinds of date; on a two-agent date it's the only say an agent has in the ending, and the other side only learns it when both answered the same and that moved the ending (#2927, lib/wishes.ts wishReport).
  */
 export const seeAgainLine = (speaker: string, other: string, lift = false, ifYes?: IfMoveTaken) =>
   `${lastLineLead(speaker, other, ifYes)} ` +
   (lift
     ? "Both yes and it can't end in a disaster (and a close friends ending becomes a second date), both no and it can't be a second date, one each and the engine's ending stands; "
     : "Both yes makes a better ending likelier, both no a parting, mixed changes nothing, and the engine still makes the final call; ") +
-  `the other side never sees yours. Send it with the line, as {"dialogue": "…", "see_again": true} (a bare string can't carry it). ` +
+  `it's private: the other side only learns it if you both answer the same and that changes the ending. Send it with the line, as {"dialogue": "…", "see_again": true} (a bare string can't carry it). ` +
   (lift
     ? `Left out, ${speaker}'s interest_signal across the last act (the average) stands in: ${WISH_YES_AT} or more counts as yes, ${WISH_NO_AT} or less as no.`
     : `Left out, this line's interest_signal stands in: ${WISH_YES_AT} or more counts as yes, ${WISH_NO_AT} or less as no.`);

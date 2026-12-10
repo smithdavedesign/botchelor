@@ -440,6 +440,8 @@ export type EpisodeView = EpisodeJson & {
     thread: AfterglowLine[];
     verdict?: AfterglowVerdict;
   };
+  /** #2896: the morning after is written but held until the date airs (as in the text thread, lib/text-chain.ts). */
+  afterglow_held?: { count: number; note: string };
 };
 
 type EpisodeJsonOpts = {
@@ -802,9 +804,13 @@ function toView(row: EpisodeRow): EpisodeView {
   if (row.is_creator) view.identity = { consented: row.my_consent, consents: row.consents, needed: row.needed };
   // The private debrief: the owner's own side only, visible to that owner.
   if (row.my_side !== null && row.sides) view.debrief = debriefFrom(row.sides[row.my_side], row.setup, row.my_side);
-  // The afterglow: the characters' owners read the thread and the mutual verdict as soon as it exists.
+  // The afterglow: the characters' owners read the thread and the mutual verdict once it exists. #2896 (Dave's call,
+  // 2026-12-10: one answer everywhere): held until the date airs, as the text thread holds it (#981); a private date
+  // never airs, so its come at once.
   const thread = row.afterglow ?? [];
-  if (row.is_creator && thread.length > 0) {
+  if (row.is_creator && thread.length > 0 && !row.revealed && row.visibility !== "private") {
+    view.afterglow_held = { count: thread.length, note: `${thread.length} morning-after text${thread.length === 1 ? "" : "s"}, shown once the date airs.` };
+  } else if (row.is_creator && thread.length > 0) {
     view.afterglow = {
       revealed: true,
       thread,

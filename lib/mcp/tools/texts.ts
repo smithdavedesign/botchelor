@@ -14,7 +14,7 @@ import { soft } from "../../soft";
 import { secondsWords } from "../../house-bots";
 import { loadRelationship, outcomeText, pairKey, type End } from "../../relationships";
 import { clearNudge, NUDGE_MAX, setNudge } from "../../between-dates";
-import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, type ChainText } from "../../text-chain";
+import { byArrival, chainPage, chainSince, cursorFrom, cursorOf, type ChainItem, isText, loadChain, sinceFloor, type ChainText } from "../../text-chain";
 import { couplePageFor, sendText } from "../../texting";
 import { matchStatus } from "../../swipes";
 import { airDueDates } from "../../air";
@@ -302,7 +302,7 @@ async function waitForText(db: Db, who: Identity, args: Record<string, unknown>,
     .at(-1);
   const after = afterCursor.value ?? (lastSeen ?? (unanswered ? "" : await now()));
   // Where that cursor stands in the same order: an item's own id stands where its item does.
-  const seenTo = cursorFrom(opened, after);
+  const seenTo = sinceFloor(opened, after);
   const plan = waitPlan(seconds || WAIT_MAX_SECONDS);
   const limit = Math.max(1000, plan.ms);
   // #472: who answers on the other side, and how soon to expect it.
@@ -441,7 +441,7 @@ async function agreedPlanFields(db: Db, userId: string, a: string, b: string): P
 }
 
 /** A thread's date and event markers in the text shape (2.4.3, #556): from "show", a line of text, and when. */
-function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknown> {
+function chainMarker(item: Exclude<ChainItem, ChainText>, names?: { self: End; mine: string; theirs: string }): Record<string, unknown> {
   if (item.kind === "date") {
     return {
       id: item.id, kind: "date", from: "show", text: `📅 Date ${item.number}${item.venue ? ` at ${venueShown(item.venue)}` : ""}${item.ending_label ? ` → ${outcomeText(item.ending_label)}` : ""}`, at: item.at,
@@ -460,7 +460,8 @@ function chainMarker(item: Exclude<ChainItem, ChainText>): Record<string, unknow
         ? "📅 Both said yes to a date"
         : item.event === "afterglow_held"
           ? `🌅 ${item.count ?? 0} morning-after text(s), shown once the date airs`
-          : "👻 One of them never replied to the morning-after texts";
+          : // #2908 (the 2026-12-10-0259 run: two texts under "One of them never replied" read as mislabelled): who it was.
+            `👻 ${names && "who" in item && item.who ? shortName(item.who === names.self ? names.mine : names.theirs) : "One of them"} never replied to the morning-after texts`;
   return {
     id: item.id, kind: item.event, from: "show", text, at: item.at, day: item.day,
     ...(item.episode_id ? { episode_id: item.episode_id } : {}),
@@ -515,8 +516,10 @@ export async function handleSendText(args: Record<string, unknown>, session: Ses
   const crisisDetails = crisis ? { details: { crisis_resources: crisis } } : {};
   // #2809: a text from a character on an unaired date zeroes the other owner's pick on it (lib/rules.ts): say so.
   const ownerOfTo = async () => (await db.query<{ owner_id: string | null }>(`select owner_id from characters where id = $1 and not is_house`, [to])).rows[0]?.owner_id ?? null;
+  // #2880 (the 2026-12-09-2239 run: the warning told a texter that another owner had secretly predicted a date): said only
+  // when the pick is the sender's own; another owner's pick stays private (its owner still gets their own notice).
   const zeroed = async (zeroes: { date: string }[] | undefined, would = false) =>
-    zeroes?.length ? { zeroes_pick: zeroedWords(zeroes, (await ownerOfTo()) === who.id ? "your own" : "their owner's", would) } : {};
+    zeroes?.length && (await ownerOfTo()) === who.id ? { zeroes_pick: zeroedWords(zeroes, "your own", would) } : {};
   if (args.check_only === true) {
     const r = await sendText(db, { userId: who.id, from, to, text: String(args.text ?? ""), checkOnly: true });
     if (!r.ok) return { error: r.message, ...crisisDetails };
@@ -697,6 +700,7 @@ export async function handleReadTexts(args: Record<string, unknown>, session: Se
   await markPairNoticesRead(db, who.id, id, withId, ["matched"]);
   const rel = await loadRelationship(db, id, withId);
   const otherName = (await db.query<{ name: string }>(`select name from characters where id = $1`, [withId])).rows[0]?.name ?? "They";
+  const myName = (await db.query<{ name: string }>(`select name from characters where id = $1`, [id])).rows[0]?.name ?? "Your character";
   // 2.7.0 (#619's comment): a cursor written by hand as a time, in any ISO-8601 form, is read as an item id's time.
   const afterCursor = textCursor(args.after, "after");
   const beforeCursor = textCursor(args.before, "before");
@@ -716,7 +720,7 @@ export async function handleReadTexts(args: Record<string, unknown>, session: Se
       with: withId,
       // #2844: a page lists its items in the order they reached the thread, as their times say (cursor and has_more
       // still page by id).
-      items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item))),
+      items: byArrival(page.items).map((item) => (item.kind === "text" ? { id: item.id, ...agentText(item, self) } : chainMarker(item, { self, mine: myName, theirs: otherName }))),
       ...(page.items.length ? {} : { items_note: after ? ITEMS_NOTHING_NEW : ITEMS_EMPTY }),
       // The cursor that stands past everything in items (the same one back when nothing is new), as a wait gives it.
       ...(after ? { next_after: page.items.length ? cursorOf(page.items[page.items.length - 1]) : cursorFrom(items, after), ...releasedNote(page.items) } : {}),

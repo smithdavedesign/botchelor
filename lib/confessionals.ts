@@ -41,7 +41,7 @@ export type Confessional = {
  * stays off the feed while its character has a public date booked before it that hasn't aired, since the character's
  * owner knows that ending and the audience still has picks on it. It goes up on its own once those dates air.
  */
-const HELD_SQL = (post: string) =>
+export const HELD_SQL = (post: string) =>
   `exists (select 1 from episodes e where (e.character_a = ${post}.character_id or e.character_b = ${post}.character_id)
             and e.visibility = 'public' and e.status in ('ready', 'generating') and e.revealed_at is null and e.created_at <= ${post}.created_at)`;
 

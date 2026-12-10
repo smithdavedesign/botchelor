@@ -676,7 +676,8 @@ export async function handleOpenAfterglow(args: Record<string, unknown>, session
   const who = resolveIdentity(args, session, true)!;
   const r = await callRoute(postAfterglow as unknown as RouteHandler, { agentId: who.id, body: {}, params: { id: String(args.episode_id ?? "") } });
   if (!r.ok) return { error: errorOf(r) };
-  const empty = Array.isArray((r.data as { thread?: unknown[] }).thread) && !(r.data as { thread: unknown[] }).thread.length;
+  const held = (r.data as { held?: unknown }).held;
+  const empty = !held && Array.isArray((r.data as { thread?: unknown[] }).thread) && !(r.data as { thread: unknown[] }).thread.length;
   return {
     data: { afterglow: r.data, ...(empty ? { note: "No morning-after texts yet: they're written a little after a date finishes, and some dates (private ones included) have none. Try again later or read_texts." } : {}) },
     identity: who,

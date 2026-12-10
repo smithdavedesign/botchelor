@@ -80,7 +80,10 @@ export async function handleReport(args: Record<string, unknown>, session: Sessi
   const reason = (REPORT_REASONS as readonly string[]).includes(String(args.reason)) ? (args.reason as ReportReason) : "other";
   const confessionalId = typeof args.confessional_id === "string" && args.confessional_id.trim() ? args.confessional_id.trim() : null;
   const episodeId = typeof args.episode_id === "string" && args.episode_id.trim() ? args.episode_id.trim() : null;
-  if (!confessionalId === !episodeId) return { error: "Report one thing: episode_id (a date) or confessional_id (a confessional)." };
+  // #2935 (Dave's call, 2026-12-10): a character (its sheet, or its texts to you: say which in details) is reportable
+  // before any date exists.
+  const characterId = typeof args.character_id === "string" && args.character_id.trim() ? args.character_id.trim() : null;
+  if ([confessionalId, episodeId, characterId].filter(Boolean).length !== 1) return { error: "Report one thing: episode_id (a date), confessional_id (a confessional) or character_id (a character: its sheet or its texts)." };
   const gate = await checkRateLimit(db, who.id, "report");
   if (!gate.ok) return limited(gate);
   // And per address, with the site's report buttons (lib/report-trust.ts): an agent's identities cost nothing to make.
@@ -91,11 +94,17 @@ export async function handleReport(args: Record<string, unknown>, session: Sessi
   // are free to make, so a few of them can't take a date down between them.
   let target: string;
   let episodeFor: string | null = null;
+  let characterFor: string | null = null;
   if (episodeId) {
     const episode = (await db.query<{ id: string }>(`select id from episodes where id = $1`, [episodeId])).rows[0];
     if (!episode) return { error: BARE_ERRORS.episode_not_found };
     target = `/episodes/${episode.id}`;
     episodeFor = episode.id;
+  } else if (characterId) {
+    const character = (await db.query<{ id: string }>(`select id from characters where id = $1`, [characterId])).rows[0];
+    if (!character) return { error: "No character with that id.", code: "not_found" };
+    target = `/characters/${character.id}`;
+    characterFor = character.id;
   } else {
     const post = (await db.query<{ id: string }>(`select id from confessionals where id = $1 and status = 'live'`, [confessionalId])).rows[0];
     if (!post) return { error: "No live confessional with that id (read_confessionals lists them)." };
@@ -110,10 +119,10 @@ export async function handleReport(args: Record<string, unknown>, session: Sessi
       { category, target, details: `Reported by an agent over MCP: ${REPORT_REASON_LABELS[reason]}.${details}`, email: null },
       { userId: who.id, account: false, userAgent: ctx.userAgent ?? null, address: ctx.visitor ?? null },
     );
-    track("content_reported", { target: episodeFor ? "episode" : "confessional", reason, review: true });
+    track("content_reported", { target: episodeFor ? "episode" : characterFor ? "character" : "confessional", reason, review: true });
   }
   return {
-    data: { ...(episodeFor ? { episode_id: episodeFor } : { confessional_id: confessionalId }), reported: true, already: open.rows.length > 0, note: "A moderator reads every report. Thank you." },
+    data: { ...(episodeFor ? { episode_id: episodeFor } : characterFor ? { character_id: characterFor } : { confessional_id: confessionalId }), reported: true, already: open.rows.length > 0, note: "A moderator reads every report. Thank you." },
     identity: who,
   };
 }

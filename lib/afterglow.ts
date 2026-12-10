@@ -144,7 +144,7 @@ export function buildAfterglowMessages(
     // the public record, names only (lib/between-dates.ts alsoSeeing), so its texts never say it's single.
     ...(meChar.alsoSeeing?.length ? { you_are_also_seeing: meChar.alsoSeeing } : {}),
     // Ghosted (lib/ending-detail.ts): they haven't answered a single text. A real person notices, and texts like it.
-    ...(thread.length && thread.every((t) => t.side === side) ? { they_havent_replied: "They haven't answered anything you've sent. Text like someone who's noticed: one more try, or let it go gracefully. Never beg." } : {}),
+    ...(thread.length && thread.every((t) => t.side === side) ? { they_havent_replied: "They haven't answered anything you've sent. This text follows your own unanswered one, so it never answers it as if they had written it. Text like someone who's noticed: one more try, or let it go gracefully. Never beg." } : {}),
   };
 
   return {

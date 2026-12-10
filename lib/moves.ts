@@ -112,7 +112,13 @@ function proposed(reply: MoveReply, names: { self: string; other: string }, here
   const head = headWord(reply.move);
   // At a place of their own already: the same words (its head) are where they are, whatever set they'd read as.
   const label = placeLabel(here);
-  if (isPlaceholder(here) && label && head && headWord(label) === head) return here;
+  // #2894 (the 2026-12-10-0054 run: at "the ferry terminal bench", "a park bench" read as here): only when the words are
+  // the same place: no word the label lacks, past the filler ("the bench", "the terminal bench" are here).
+  if (isPlaceholder(here) && label && head && headWord(label) === head) {
+    const own = new Set((label.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => !FILLER.has(w)));
+    const said = (reply.move.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => !FILLER.has(w));
+    if (said.every((w) => own.has(w))) return here;
+  }
   if (to !== here || isHome(to) || isPlaceholder(to) || !isPlaceWord(head) || venueName(to).toLowerCase().includes(head)) return to;
   return keptPlace(reply.move) ?? to;
 }

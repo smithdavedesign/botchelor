@@ -120,6 +120,7 @@ export function promisesMeeting(line: string): boolean;
 /** #2830: a text that names a day of the week or a clock time as a plan's (the server's namesWhen, ported). */
 export function namesWhen(text: string): boolean;
 export function cleanReply(raw: string, opts?: { name?: string; partner?: string }): string;
+export function namesAWork(line: string): boolean;
 export function crowdNames(): string[];
 export function fixNames(
   line: string,

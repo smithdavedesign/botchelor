@@ -17,7 +17,7 @@ import { pairNames, shortName } from "../../names";
 import { soft } from "../../soft";
 import { PROFILE_PROMPTS, profileMissing, type CharacterExtras } from "../../extras";
 import { DEFAULT_FORMAT, format as showFormat, type FormatId } from "../../formats";
-import { compatibility, loadTraitStats, MIN_EVIDENCE } from "../../compatibility";
+import { compatibility, loadTraitStats, MIN_EVIDENCE, MIN_RECORD_DATES } from "../../compatibility";
 import { DRAMA_QUESTION_LABELS, endingLabel, ENDINGS, FREE_EPISODES_PER_SEASON, WRITE_TIME, type Ending } from "../../rules";
 import { CROWD_CLIENT_PREFIX, crowdMinutesToWake, houseBotPace, houseCrowdPace, type BotPace, houseBotSql } from "../../house-bots";
 import { siteUrl } from "../../site";
@@ -723,13 +723,17 @@ export function deckState(c: { id: string; open_to_dates: boolean; extras?: Char
  */
 export async function sameConnectionDates(db: Db, ids: readonly string[], visitor: string | null | undefined, whoId: string | null): Promise<Set<string>> {
   // A caller with no identity yet has no characters: its first pick would be made as a new, empty identity.
-  if (!visitor || !ids.length || (whoId && (await db.query(`select 1 from characters where owner_id = $1 limit 1`, [whoId])).rows.length)) return new Set();
+  // #2898 (Dave's call, 2026-12-10): a player is one who had a character before the date was booked, so making a
+  // throwaway after the booking doesn't lift the guard; real players behind a shared address keep predicting dates
+  // booked after they joined.
+  if (!visitor || !ids.length) return new Set();
   const { rows } = await db.query<{ id: string }>(
     `select distinct e.id::text as id from episodes e
        join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
        join mcp_sessions s on s.visitor = $2 and s.last_seen > now() - interval '1 day' and s.agent_id is distinct from $3
         and s.agent_id in (e.creator_id, ca.owner_id, cb.owner_id)
-      where e.id::text = any($1::text[])`,
+      where e.id::text = any($1::text[])
+        and not exists (select 1 from characters mine where $3::text is not null and mine.owner_id = $3::text and mine.created_at < e.created_at)`,
     [[...ids], visitor, whoId],
   );
   return new Set(rows.map((r) => r.id));
@@ -943,7 +947,7 @@ export async function predictionContext(db: Db, ids: string[]): Promise<Map<stri
         [r.a_id, r.b_id, r.created_at],
       )
     ).rows.map((x) => x.ending);
-    const fit = stats ? compatibility(stats, r.a_traits, r.b_traits) : null;
+    const fit = stats && stats.dates >= MIN_RECORD_DATES ? compatibility(stats, r.a_traits, r.b_traits) : null;
     const side = (id: string, name: string, traits: string[], want: string, goal: string | undefined) => ({
       id, name, traits, wants: want, ...(goal ? { goal_tonight: goal } : {}), ...(records.get(id) ?? { aired_dates: 0, second_dates: 0 }),
     });

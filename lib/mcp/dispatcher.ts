@@ -39,6 +39,7 @@ import { MCP_PROMPTS, MCP_RESOURCE_TEMPLATES, MCP_RESOURCES, promptText } from "
 import { type ToolName } from "./tool-defs";
 import { detectBot } from "../bots";
 import { getDb, type Db } from "../db";
+import { soft } from "../soft";
 import { bareIdsAllowed, readUserId } from "../http";
 import { ADULT_TOOL_NAMES, runAdultTool } from "../adult/mcp";
 import { advanceQuietDatesFor, type OwnDateStep } from "../own-date";
@@ -55,7 +56,7 @@ import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO, FULL_INSTRUCTIONS_URI, CHEATSHEET_URI, LIVE_MINUTES } from "./instructions";
 import { ACTS_ON_OWN_DATE, waitingFor, stayOpenNext, withHeadsUp, onlyOpenOwnDate, STEP_TOOLS, withStepTop, withTranscript, ENTITY_TOOLS, ENTITIES_NOTE, MIN_REPLY_TOOLS, UNLISTED_ARGS, minReply, START_MIN_EXTRA, minPreviewReply, MIN_STEP_TOOLS, withTheirLine, minStepReply, withMinTip, withStepNext, OWN_DATE_TOOLS, writeRisk, readAsOf, writeRiskRefusal, reviewTarget, CARD_TOOLS, compactCards, dropPrivateLinks, hideUnwrittenEndings, droppedCounts, lastWaiting, lastStatusWaiting, AI_GENERATED_META, NO_IDENTITY_LEAD, NO_IDENTITY_ERROR_NOTE, toToolResult, firstIdNote, dropSentNotes, markVia } from "./replies";
-import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
+import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
 import { type RpcMessage, unwrapMoreTools, DIRECTORY_RULE, directoryOnly, directoryRefusal, toolsListResult, reusableAgent } from "./tool-list";
 import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile } from "./tools/account";
 import { handleRequestAfterDark, handleCompanion, handleCharacterLife } from "./tools/after-dark";
@@ -912,6 +913,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // (air_date sweeps its own host's, so it can report the airing it did.)
       if (name !== "air_date") await airDueDates(db, null, 5).catch(() => []);
       const session = await loadSession(db, ctx);
+      // #2886: an unknown or malformed agent_id is said in the reply (read before the call can write as it).
+      const idNote = await agentIdNote(db, args, session).catch(soft("mcp: agent_id note", null));
       // An agent_id is an anonymous identity; a person's account id isn't one, so it can't be played as from here.
       const acting = resolveIdentity(args, session, false);
       if (acting && (await hasAccount(db, acting.id))) {
@@ -1092,6 +1095,7 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
           if (lastStatusWaiting.size > 5000) lastStatusWaiting.delete(lastStatusWaiting.keys().next().value!);
         }
       }
+      if (idNote) out = "error" in out ? { ...out, details: { ...(out.details ?? {}), agent_id_warning: idNote } } : { ...out, data: { agent_id_warning: idNote, ...out.data } };
       const identity = "error" in out ? resolveIdentity(args, session, false) : (out.identity ?? resolveIdentity(args, session, false));
       // delete_me went through: nothing about the id is written back (no session row, no away report).
       if (!erased) await recordCall(db, session, identity, ctx).catch(() => {});
