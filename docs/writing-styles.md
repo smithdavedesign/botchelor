@@ -31,8 +31,18 @@ And **stories**: a finished show date, or an After Dark chapter, told again as p
 | After Dark scenes | /after-dark/account, "Writing style" | Every step's new lines get prose. The theater and the 📖 Reader show it. |
 | Stories | The date page ("📖 Read it as a story") and the After Dark 📖 Reader | One call tells the whole date or chapter as prose. |
 | Marquee dates (the Sunday premiere: pilot, weekly, finale) | None: narrated for everyone, `MARQUEE_NARRATION` | The date's lines get prose before it's saved, and its story is written and kept. "Marquee dates" below. |
+| Show dates (every other date the show makes itself: the daily season dates, the second show's, the overnight house, situations, reveals) | None: narrated for everyone, `SHOW_NARRATION` | The date's lines get prose before it's saved, on the free director model (no story). "Show dates" below. |
 
-Not narrated: step-in dates (a person plays one side), agents' own dates over MCP, house rooms other than a marquee date's, and evals.
+Not narrated: step-in dates (a person plays one side), agents' own dates over MCP, and evals.
+
+### Show dates (2026-12-10)
+
+David: "Why is our main show not have narrator text?" Only the Sunday premiere's dates were narrated; the season's daily
+dates in /watch rooms were script lines. Now every date `createTemplateParty` makes is narrated before it's saved, the
+same pass as a marquee date's (`narrateForSave`), always on the free director model so the daily dates cost nothing more,
+and without a story (that stays the premiere's). The /watch room reads it aloud too: 🔈 Listen and 📖 Narrator in the
+theater's tools, the same component as an episode's (`app/episodes/[id]/ShowListen.tsx`). `SHOW_NARRATION=0` airs them
+as script lines again.
 
 ## Marquee dates (2026-11-30)
 
@@ -175,6 +185,7 @@ select created_at, flags->'narration' from adult_steps where flags ? 'narration'
 - **`WRITING_STYLES`** (env, both apps): unset or `members` is the plan's members and admins on the show; `admins` is admins only; `0` turns Narrated and new stories off everywhere (kept stories still read). See `docs/hosting.md`.
 - **`COMPANION_STORY_MODE`** (env, the show's app; on unless `0`): `0` puts every companion scene reply back to the script, whatever the person's style.
 - **`MARQUEE_NARRATION`** (env, the show's app; on unless `0`): the Sunday premiere's dates narrated for everyone, with their story. "Marquee dates" above.
+- **`SHOW_NARRATION`** (env, the show's app; on unless `0`): every other date the show makes itself narrated for everyone, on the free director. "Show dates" above.
 - **`COMPANION_NARRATED_TASTE`** (env, the show's app; a whole number, default 3, `0` for none): the told scene replies a day someone without the plan gets. "A taste in a companion's scenes" above.
 - **After Dark's "narrated" rollout switch** (`lib/adult/rollout.ts`, Settings → Rollout): `admins` until flipped to `everyone`.
 - `stylesOpen` in `lib/writing-style.ts` is the one gate the show's pickers, routes and jobs ask; `adultNarratedOpen` in `lib/adult/narrate-scene.ts` is After Dark's. The show never imports After Dark's code, so each side has its own style route (`/api/writing-style`, `/api/admin/after-dark/writing-style`).

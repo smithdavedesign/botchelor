@@ -2825,7 +2825,13 @@ const catalog: Catalog = {
     "Goes polite and cold": "丁寧で冷たくなる",
     "Explains too much": "説明しすぎる",
     "Snaps back": "言い返す",
-    "Share {name}": "{name}をシェア"
+    "Share {name}": "{name}をシェア",
+    "Which question hangs over the challenge?": "チャレンジの間、どの質問を投げかける？",
+    "Throw them a curveball": "ふたりに変化球を",
+    "Voted": "投票済み",
+    "Vote open": "投票受付中",
+    "Live vote": "ライブ投票",
+    "Minimize": "最小化"
   },
   "server": {
     "Ended": "終了",

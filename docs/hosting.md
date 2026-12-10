@@ -88,8 +88,9 @@ The move was `region` in each app's spec, at the same price; Bunny's storage zon
   wrapped in `handle()` (`lib/http.ts` `arrive()`) sends a 502, 503 or 504 to a caller from outside as a **409** with
   the same body, and the code it was sent with in `x-botchelor-status`. A call from inside the app (`internalRequest`:
   the MCP tools calling routes, the daily job) still sees the real code, which it reads to decide what to do next, so
-  code in `lib/` keeps its 502/503 meanings. `/api/mcp` isn't wrapped (an MCP client retries a 503 on its own), and
-  `/api/health` opts out with `keep5xx`, so monitors still read it by status.
+  code in `lib/` keeps its 502/503 meanings. `/api/mcp` isn't wrapped in `handle()`; its one such answer (a stream
+  whose session couldn't be checked) is a 409 with `x-botchelor-status: 503` too (2026-12-10). `/api/health` opts
+  out with `keep5xx`, so monitors still read it by status.
   `/api/health?db=1`'s 503 works for monitors, which read it as "not 200"; a person loading it sees a 504.
 
 ## Deploys
@@ -269,6 +270,10 @@ the container. Ways to cut the restarts themselves, each David's call because it
   "Marquee dates"): the Sunday premiere's dates narrated for everyone who watches, with their story kept, from
   2026-12-06. `0` builds the next one as script lines with no story, without a deploy. `WRITING_STYLES=0` stops it too.
   Under half a cent a premiere. Commented in `.do/show.yaml`.
+- **`SHOW_NARRATION`** (the show's app, not a secret; on unless it is `0`; [writing-styles.md](writing-styles.md),
+  "Show dates"): every other date the show makes itself (the daily season dates, the second show's, the overnight
+  house, situations, reveals) narrated for everyone who watches, on the free director model, from 2026-12-10. `0` airs
+  them as script lines. `WRITING_STYLES=0` stops it too. Commented in `.do/show.yaml`.
 - **`COMPANION_NARRATED_TASTE`** (the show's app, not a secret; a whole number, default `3`): the companion scene replies
   a UTC day told as prose for someone without the Companion Plan ([writing-styles.md](writing-styles.md), "A taste in a
   companion's scenes"). `0` gives none. No model call of its own. Commented in `.do/show.yaml`.

@@ -30,7 +30,7 @@ import { portraitPathSql } from "./assets";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
 import { getDirectorModel, getModel, paidDefaultOn } from "./model";
-import { marqueeNarrationOn } from "./marquee-narration-switch";
+import { marqueeNarrationOn, showNarrationOn } from "./marquee-narration-switch";
 import { soft } from "./soft";
 import { suitorDue } from "./suitor-due";
 import { narrateForSave, showNarrator, type NarrationRecord } from "./narrate-date";
@@ -64,6 +64,7 @@ import {
   WATCH_MESSAGE_MAX,
   WATCH_PHASE_INDEX,
   WATCH_PHASES,
+  WATCH_POLL_SECONDS,
   WATCH_PRESENCE_WINDOW_SECONDS,
   WATCH_RATE_MAX,
   WATCH_RATE_WINDOW_SECONDS,
@@ -94,6 +95,7 @@ import { isConversationEnabled, type Turn } from "./conversation";
 import type { DateRoleplay } from "./roleplays";
 import { generationPaused, PAUSED_MESSAGE } from "./compute";
 import { placeAt, venueName, type PlaceId, type VenueId } from "./venues";
+import { soundsOf } from "./voice-side";
 
 /** House-vs-house template episodes have no human creator: this fixed id never matches a real user's. */
 export const SYSTEM_CREATOR_ID = "system";
@@ -118,25 +120,29 @@ const LAST_AT = WATCH_PHASES[WATCH_PHASES.length - 1].at;
 const AT = (id: WatchPhaseId) => WATCH_PHASES[WATCH_PHASE_INDEX[id]].at;
 
 /**
- * Each audience poll's voting window [opens, closes) and the phase its results show from. One source of truth
- * for the server gate (pollOpenAt) and the room state, so a poll is never "open" while the room already shows
- * its results (the chemistry call used to stay votable through the decision with its buttons hidden).
+ * Each audience poll's voting window: it opens with a phase and stays open WATCH_POLL_SECONDS (rules.ts), and its
+ * results show from `reveal` (a phase, or "close": the moment voting ends). The polls take turns, one per beat (the
+ * question as the challenge starts, the curveball at the twist, chemistry at the verdict), so a viewer never has two
+ * to answer at once and the floating vote card (WatchRoom.tsx VoteToast) shows one at a time. One source of truth for
+ * the server gate (pollOpenAt) and the room state, so a poll is never "open" while the room already shows its results.
  */
-const POLL_WINDOWS: Record<WatchPoll, { opens: WatchPhaseId; closes: WatchPhaseId; reveal: WatchPhaseId }> = {
-  question: { opens: "act2", closes: "verdict", reveal: "verdict" },
-  chaos: { opens: "act2", closes: "verdict", reveal: "decision" },
-  chemistry: { opens: "verdict", closes: "decision", reveal: "decision" },
+const POLL_WINDOWS: Record<WatchPoll, { opens: WatchPhaseId; reveal: WatchPhaseId | "close" }> = {
+  question: { opens: "act2", reveal: "close" },
+  chaos: { opens: "twist", reveal: "decision" },
+  chemistry: { opens: "verdict", reveal: "decision" },
 };
 
 /** Whether a poll is open, whether its results show, and (while open) the seconds left to vote. */
 function pollWindow(poll: WatchPoll, clock: WatchClock): { open: boolean; show_results: boolean; closes_in: number | null } {
   const w = POLL_WINDOWS[poll];
-  const idx = clock.phase_index;
-  const open = clock.started && idx >= WATCH_PHASE_INDEX[w.opens] && idx < WATCH_PHASE_INDEX[w.closes];
+  const opensAt = AT(w.opens);
+  const closesAt = opensAt + WATCH_POLL_SECONDS;
+  const open = clock.started && !clock.ended && clock.elapsed >= opensAt && clock.elapsed < closesAt;
+  const revealAt = w.reveal === "close" ? closesAt : AT(w.reveal);
   return {
     open,
-    show_results: clock.started && idx >= WATCH_PHASE_INDEX[w.reveal],
-    closes_in: open ? Math.max(0, AT(w.closes) - clock.elapsed) : null,
+    show_results: clock.started && clock.elapsed >= revealAt,
+    closes_in: open ? Math.max(0, closesAt - clock.elapsed) : null,
   };
 }
 const ACT_WINDOWS: [number, number][] = [
@@ -298,7 +304,7 @@ export type RoomState = {
   chemistry: WatchPollTally;
   question: WatchPollTally & { prompt: string | null };
   /**
-   * The chaos button (fair interactive theatre): the audience votes a curveball during the challenge. At
+   * The chaos button (fair interactive theatre): the audience votes a curveball at the twist. At
    * the decision, `timeline` is the deterministic, clearly-non-canon alternate the winning curveball would
    * have produced. Predictions resolve on the real `ending` above, so this never touches fairness.
    */
@@ -333,11 +339,19 @@ type RoomRow = {
   a_house: boolean;
   a_hue: number | null;
   a_portrait: string | null;
+  /** For the voice their lines are read aloud in (lib/voice-side.ts). */
+  a_pronouns: string | null;
+  a_look_gender: string | null;
+  a_appearance: string | null;
   b_id: string;
   b_name: string;
   b_house: boolean;
   b_hue: number | null;
   b_portrait: string | null;
+  /** For the voice their lines are read aloud in (lib/voice-side.ts). */
+  b_pronouns: string | null;
+  b_look_gender: string | null;
+  b_appearance: string | null;
   a_private: boolean;
   b_private: boolean;
   /** Each one's show-kit faces as {shot: id} (lib/show-shots.ts), or null. */
@@ -353,7 +367,9 @@ const ROOM_SELECT = `
          e.finale, e.ending, e.drama_question, e.drama_answer, e.best_line, e.setup, e.transcript,
          e.revealed_at is not null as revealed,
          a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitPathSql("a")} as a_portrait,
+         a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
          b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitPathSql("b")} as b_portrait,
+         b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
          coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator,
          ${dateNumberSql("e")} as date_number,
          (a.visibility = 'private' and a.owner_id is distinct from $2::text) as a_private,
@@ -454,7 +470,7 @@ export async function getRoomState(
     ? WATCH_AUDIENCE_PROMPTS.find((p) => p.id === questionTally.leading)?.label ?? null
     : null;
 
-  // The chaos button: votes open through the challenge, the winner + its (non-canon) timeline reveal at the decision.
+  // The chaos button: votes open at the twist, the winner + its (non-canon) timeline reveal at the decision.
   const chaosTally = await pollTally(
     db,
     partyId,
@@ -530,8 +546,8 @@ export async function getRoomState(
   const shotsA = shotUrlsOf(row.a_shots);
   const shotsB = shotUrlsOf(row.b_shots);
   const characters: [CharacterRef, CharacterRef] = [
-    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, ...(row.a_private ? { private: true } : {}), ...(shotsA ? { shots: shotsA } : {}) },
-    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, ...(row.b_private ? { private: true } : {}), ...(shotsB ? { shots: shotsB } : {}) },
+    { id: row.a_id, name: row.a_name, house: row.a_house, hue: row.a_hue, portrait: row.a_portrait, pronouns: row.a_pronouns ?? null, ...soundsOf(row.a_pronouns, row.a_look_gender, row.a_appearance), ...(row.a_private ? { private: true } : {}), ...(shotsA ? { shots: shotsA } : {}) },
+    { id: row.b_id, name: row.b_name, house: row.b_house, hue: row.b_hue, portrait: row.b_portrait, pronouns: row.b_pronouns ?? null, ...soundsOf(row.b_pronouns, row.b_look_gender, row.b_appearance), ...(row.b_private ? { private: true } : {}), ...(shotsB ? { shots: shotsB } : {}) },
   ];
   const names: [string, string] = [row.a_name, row.b_name];
 
@@ -1041,14 +1057,17 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   });
   const { draft } = gen;
   let transcript = gen.transcript;
-  // A marquee date (opts.marquee): the take that airs is narrated before it's saved. On the frontier with its thinking
-  // off when this date had a paid slot (no second slot is claimed), else the free director. The prose stays outside their
-  // heads when the lines carry thoughts (each shows as a 💭). Never fails the date: a line without prose is a script line.
-  const narrateIt = opts.marquee === true && marqueeNarrationOn() && transcript.length > 0;
-  const narrator = narrateIt ? (paid ? showNarrator() : getDirectorModel(process.env, undefined, false)) : null;
+  // The take that airs is narrated before it's saved (David, 2026-12-10: "Why is our main show not have narrator
+  // text?"): a marquee date (opts.marquee, MARQUEE_NARRATION) on the frontier with its thinking off when this date had a
+  // paid slot (no second slot is claimed), and every other show date (SHOW_NARRATION) on the free director, so the
+  // show's daily dates cost nothing more. The prose stays outside their heads when the lines carry thoughts (each shows
+  // as a 💭). Never fails the date: a line without prose is a script line.
+  const marquee = opts.marquee === true;
+  const narrateIt = transcript.length > 0 && (marquee ? marqueeNarrationOn() : showNarrationOn());
+  const narrator = narrateIt ? (marquee && paid ? showNarrator() : getDirectorModel(process.env, undefined, false)) : null;
   let narration: NarrationRecord | null = null;
   if (narrator) {
-    const done = await narrateForSave(narrator, transcript, built.characters, built.setup.venue, "marquee date: narration", { outside: Boolean(gen.inner) });
+    const done = await narrateForSave(narrator, transcript, built.characters, built.setup.venue, marquee ? "marquee date: narration" : "show date: narration", { outside: Boolean(gen.inner) });
     transcript = done.turns;
     narration = done.record;
     if ("beats" in narration && narration.beats > 0) built.setup.style = "narrated";
@@ -1099,7 +1118,7 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   await rememberDate(db, a.id, b.id).catch(() => {});
   // A marquee date's story, told once from its narrated lines and kept for everyone (lib/stories.ts houseStory): it
   // reads on the date's page once the lines are out. Best effort; the date is the same date without it.
-  if (narrator) {
+  if (narrator && marquee) {
     const { houseStory } = await import("./stories");
     await houseStory(db, episodeId, { names: { a: a.name, b: b.name }, venue: built.setup.venue, setting: draft.setting || null, turns: transcript }, narrator).catch(soft("marquee date: story", false));
   }
