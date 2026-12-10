@@ -19,7 +19,8 @@
  * scene (Scene & roleplay, the first lines, the picture's context) and e2e:studio (every Studio tab). e2e:after-dark-all
  * runs the four.
  *
- * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; HEADED=1 shows the browser.
+ * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; HEADED=1 shows the browser;
+ * ONLY=phone,Listen runs only the steps whose names have one of those words.
  */
 import { spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
@@ -44,6 +45,8 @@ const results = [];
 let onFail = async () => {};
 
 async function step(name, fn) {
+  // ONLY=<words>: only the steps whose name has one of them (comma-separated), to look again at one quickly.
+  if (process.env.ONLY && !process.env.ONLY.split(",").some((w) => name.includes(w.trim()))) return;
   try {
     await fn();
     results.push(true);
@@ -452,10 +455,12 @@ async function main() {
       watch(lp);
       await lp.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
       const given = [];
+      const asked = [];
       lp.on("response", async (r) => {
         if (!r.url().endsWith("/api/admin/after-dark/voice") || r.request().method() !== "POST") return;
         const v = await r.json().catch(() => null);
         for (const one of v?.voices ?? []) given.push(one);
+        asked.push((v?.voices ?? []).map((x) => `${x.i}:${x.reason ?? ""}:${x.id ?? (x.parts ?? []).map((p) => p.id ?? "∅").join("+")}`).join(" "));
       });
       await lp.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await lp.waitForSelector(".theater-after-dark", { timeout: 30_000 });
@@ -491,7 +496,7 @@ async function main() {
         return false;
       });
       const lineOf = (id) => [...byLine.entries()].find(([, v]) => v.id === id || v.parts?.some((p) => p.id === id))?.[0];
-      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}`);
+      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}; played ${played.length}, last played ${played.slice(-3).join(",")}; wanted last ${want.slice(-3).join(",")}; answers ${asked.slice(-4).join(" | ")}`);
       // Who said it: Dex (he) in a man's voice, Juniper (she) in a woman's; the narrator read every *action*.
       const made = seen.speech.slice(speechFrom);
       const kind = (voice) => (/^(?:a|b)f_|^(?:orpheus:)?(?:tara|leah|jess|mia|zoe)$/.test(voice) ? "she" : /^(?:a|b)m_|^(?:orpheus:)?(?:leo|dan|zac)$/.test(voice) ? "he" : null);
@@ -542,7 +547,8 @@ async function main() {
     await step("🎬 Video of the night: the storyboard plans its shots, each from a picture", async () => {
       await page.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".theater-after-dark", { timeout: 30_000 });
-      await page.locator("button", { hasText: "Video of the night" }).first().click();
+      // 🎬 is in ✨ Make more (admins), else the top bar.
+      await (await make()).locator("button", { hasText: "Video of the night" }).first().click();
       const board = page.locator('[aria-label="Storyboard"]');
       await board.waitFor({ timeout: 60_000 });
       await until("its shots", async () => (await board.locator(".ad-storyboard-grid li").count()) >= 3, 60_000);
@@ -602,6 +608,8 @@ async function main() {
         await route.continue();
       });
       const next = subPage.locator(".ad-theater-bar button[type=submit]");
+      // ⋯ stays open after the pick, and a tap outside an open menu only closes it: close it first.
+      await subPage.keyboard.press("Escape");
       await next.click();
       await until("Writing… on Next", async () => (await next.isVisible()) && (await next.innerText()).includes("Writing…"), 2_000, 100);
       await until("Next back", async () => (await next.isVisible()) && !(await next.innerText()).includes("Writing…"), 90_000);
@@ -640,8 +648,29 @@ async function main() {
       await phone.click(".ad-tools-toggle");
       // On a phone ⋯ is the sheet of every tool, Make more's among them (Draw ahead is in Make more).
       const makeIn = phone.locator(".ad-tools-steps .ad-make-toggle");
-      if (await makeIn.count()) await makeIn.click();
-      await phone.locator(".ad-tools-steps button", { hasText: "Drawing ahead" }).waitFor({ timeout: 10_000 });
+      await makeIn.waitFor({ timeout: 5_000 }).catch(() => {});
+      if (await makeIn.count()) {
+        await makeIn.click({ timeout: 10_000 }).catch(async (err) => {
+          const top = await makeIn.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return `${Math.round(r.top)}px from the top, ${hit ? `${hit.tagName}.${[...hit.classList].join(".")}` : "nothing"} under its middle, inert ${Boolean(el.closest("[inert]"))}`;
+          });
+          throw new Error(`✨ Make more in ⋯ can't be tapped (${top}): ${err.message.split("\n")[0]}`);
+        });
+        await phone.waitForTimeout(400);
+        await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone-make-more.png") });
+        assert(await phone.locator(".ad-tools-steps .ad-make-more.open").count(), "⋯ then ✨ Make more doesn't open on a phone");
+      }
+      await phone
+        .locator(".ad-tools-steps button", { hasText: "Draw" })
+        .filter({ hasText: "ahead" })
+        .first()
+        .waitFor({ timeout: 10_000 })
+        .catch(async (err) => {
+          const rows = await phone.evaluate(() => [...document.querySelectorAll(".ad-tools-steps button")].map((b) => `${b.className}:${b.textContent.trim().slice(0, 18)}:${b.getBoundingClientRect().height > 0}`).join(" | "));
+          throw new Error(`no Draw ahead in ⋯ (${rows}): ${err.message.split("\n")[0]}`);
+        });
       const wide = await phone.evaluate(() => document.documentElement.scrollWidth);
       assert(wide <= 392, `no sideways scroll (${wide}px)`);
       // Off the left edge never scrolls, so scrollWidth can't see it: every row of ⋯, and ✍️'s list open, on screen.

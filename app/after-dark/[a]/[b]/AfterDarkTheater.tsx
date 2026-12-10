@@ -477,7 +477,9 @@ export default function AfterDarkTheater({
   // their ✕ or a tap anywhere else closes the one on top (#1004: the ⋯ menu stayed open after other controls), and the
   // night behind them is inert and still while one is open.
   const makeRef = useRef<HTMLDivElement>(null);
-  useOverlay(making, { root: makeRef, onClose: () => setMaking(false) });
+  // Inside the phone's ⋯ sheet it's a fold, not a modal: as a modal it left the rest of the sheet, seen right under it,
+  // dead to a tap (2026-12-10, the theater's phone test: Writer and End the night did nothing while it was open).
+  useOverlay(making, { root: makeRef, onClose: () => setMaking(false), modal: !sheet });
   // End the night asks once: the first tap says where its chapters go, the second ends it; the menu closing forgets it.
   const [ending, setEnding] = useState(false);
   useEffect(() => {

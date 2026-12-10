@@ -5,7 +5,8 @@
  * from one that was skipped.
  *
  * Every <audio> or new Audio() "plays" in 30 ms: play() resolves, then loadedmetadata and ended fire. window.__audio.played
- * keeps each source in the order it played to its end (a pause() or a new src before then cuts it, and it isn't kept).
+ * keeps each source in the order it was played. (The element still loads the source for real, and a load that fails
+ * fires its error, which can end a part early: so a part counts as played once play() is called on it.)
  *
  * Plain script, no imports: it runs as the page's first script.
  */
@@ -22,16 +23,14 @@
   proto.play = function play() {
     clearTimeout(timers.get(this));
     const src = this.currentSrc || this.src || this.getAttribute("src") || "";
+    played.push(src);
     timers.set(
       this,
       setTimeout(() => {
         fire(this, "loadedmetadata");
         timers.set(
           this,
-          setTimeout(() => {
-            played.push(src);
-            fire(this, "ended");
-          }, 30),
+          setTimeout(() => fire(this, "ended"), 30),
         );
       }, 0),
     );

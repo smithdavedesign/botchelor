@@ -243,11 +243,11 @@ async function main() {
       const first = seen[0] ?? "";
       assert(/Tonight's situation: an awkward double date with a smug couple who finish each other's sentences/.test(first), "no situation in the first prompt");
       assert(/Only the two of them speak: (?:Lexi and Juniper Vale|Juniper Vale and Lexi)\./.test(first), "the two-of-them rule still bans the couple");
-      assert(/This chapter's roleplay, chosen by the viewer: Blind date\. A friend set (?:Lexi and Juniper|Juniper and Lexi) up/.test(first), "no roleplay in the first prompt");
+      assert(/Tonight's roleplay, chosen by the viewer: Blind date\. A friend set (?:Lexi and Juniper|Juniper and Lexi) up/.test(first), "no roleplay in the first prompt");
       assert(/just cut to An awkward double date/.test(first), "the first lines weren't told they're arriving there");
       assert(seen.slice(1).every((p) => /Tonight's situation: an awkward double date/.test(p)), "a later step lost the situation");
       assert(/"doing" says what they're doing now in 2 to 6 plain words, in the roleplay's own terms/.test(first), "the writer wasn't asked what they're doing");
-      assert(/- This chapter is the roleplay the viewer chose: Blind date\. Every line plays it/.test(first), "the roleplay doesn't lead the rules");
+      assert(/- Tonight is the roleplay the viewer chose: Blind date\. Every line plays it/.test(first), "the roleplay doesn't lead the rules");
       assert(/each "why" also says how the line plays it/.test(first), "the why doesn't cite the roleplay");
     });
 
@@ -263,6 +263,9 @@ async function main() {
     });
 
     await step("Picture this shows what it'll be drawn from, field by field, and takes the owner's corrections", async () => {
+      // 📷 is in ✨ Make more (lib/adult/rollout.ts make_more, on for admins).
+      const makeToggle = theater.locator(".ad-make-toggle");
+      if (await makeToggle.count()) await makeToggle.click();
       await theater.getByRole("button", { name: "Pictures and clips" }).click();
       await page.getByRole("menuitem", { name: /Picture this moment/ }).click();
       const panel = page.getByRole("dialog", { name: "Create a picture of this moment" });
@@ -294,7 +297,7 @@ async function main() {
       const { prompt } = await res.json();
       console.log(`      ${prompt}`);
       // One context for every picture (PR 3): drawn from their two faces, never guessed from words.
-      assert(/Make one photograph of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
+      assert(/Make one (?:photograph|[^.]*illustration) of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
       assert(/The place: an awkward double date with a smug couple who finish each other's sentences\./.test(prompt), "no double date in the place");
       assert(/in a fitted white t-shirt and blue jeans/.test(prompt), "Lexi isn't in her own everyday outfit");
       assert(/both fully clothed/.test(prompt), "not fully clothed at a restaurant");
@@ -331,8 +334,10 @@ async function main() {
       await page.waitForFunction((w) => [...document.querySelectorAll(".scene-char-b .ad-living-face img, .scene-char-b .ad-living-face video")].some((el) => el.getAttribute("src")?.includes(w)), want, { timeout: 15_000 });
       assert((await page.locator(".scene-char-a .ad-living-face").count()) === 0, "Juniper has a living face she was never given");
       await shot("living");
-      await page.getByRole("button", { name: "More tools" }).click();
-      await page.getByRole("button", { name: "✨ Bring them to life" }).click();
+      // ✨ Bring them to life is in ✨ Make more (admins), else ⋯.
+      if (await page.locator(".ad-make-toggle").count()) await page.locator(".ad-make-toggle").click();
+      else await page.getByRole("button", { name: "More tools" }).click();
+      await page.getByRole("button", { name: /✨ Bring them to life/ }).click();
       await page.waitForFunction(() => /no face yet/.test(document.querySelector(".ad-theater-note")?.textContent ?? ""), null, { timeout: 15_000 });
     });
     await ctx.close();

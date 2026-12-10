@@ -37,7 +37,14 @@ export function auditPage({ phone, dark, width, root }) {
     // A control that's inert for people isn't one to size or style: aria-hidden, or screen-reader-only (the password
     // manager's username field in PasswordSettings is a pixel by design, #1436).
     if (el.getAttribute("aria-hidden") === "true" || el.classList.contains("sr-only")) return false;
-    return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.01;
+    if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) <= 0.01) return false;
+    // A see-through box around it (opacity isn't inherited), or a closed <details> it's inside (not its summary): a menu
+    // that's shut, laid out but not seen.
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (Number(getComputedStyle(p).opacity) <= 0.01) return false;
+      if (p.tagName === "DETAILS" && !p.open && !el.closest("summary")) return false;
+    }
+    return true;
   };
   const px = (v) => parseFloat(v) || 0;
   const luminance = (rgb) => {
