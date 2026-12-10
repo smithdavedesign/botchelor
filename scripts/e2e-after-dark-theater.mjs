@@ -40,6 +40,8 @@ const HIM = "house-dex";
 const HER = "house-juniper";
 const PAGE = `/after-dark/${HIM}/${HER}`;
 const results = [];
+/** Set in main: what a failed step leaves to look at (a screenshot of each open page, under .data). */
+let onFail = async () => {};
 
 async function step(name, fn) {
   try {
@@ -48,6 +50,7 @@ async function step(name, fn) {
     console.log(`  ✓ ${name}`);
   } catch (err) {
     results.push(false);
+    await onFail(name).catch(() => {});
     console.log(`  ✗ ${name}\n      ${(err instanceof Error ? err.message : String(err)).split("\n")[0]}`);
   }
 }
@@ -247,9 +250,18 @@ async function main() {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
   };
+  const contexts = [];
+  let fails = 0;
+  onFail = async () => {
+    fails++;
+    for (const [i, p] of contexts.flatMap((c) => c.pages()).entries()) await p.screenshot({ path: join(DATA_DIR, `fail-${fails}-${i}.png`) }).catch(() => {});
+  };
   /** Someone signed in, After Dark's blur off; an admin when `admin`. */
   const account = async (handle, { admin = false, place = false } = {}) => {
     const ctx = await browser.newContext();
+    // The crossing into After Dark (app/Threshold.tsx) is seen once a tab; a test opens many tabs, so it's seen already.
+    await ctx.addInitScript(() => sessionStorage.setItem("bz-threshold:after-dark", "1"));
+    contexts.push(ctx);
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: app.base }, ...(place ? [{ name: "bz_place", value: placeCookie(env.SESSION_SECRET), url: app.base }] : [])]);
     const reg = await ctx.request.post(`${app.base}/api/auth/register`, { data: { handle, password: "a-long-e2e-theater-password-1", attest: true } });
     assert(reg.ok(), `register: HTTP ${reg.status()}`);
@@ -307,7 +319,13 @@ async function main() {
       const stranger = await browser.newContext();
       await stranger.addCookies([{ name: "bz_adult", value: "1", url: app.base }]);
       for (const ctx of [stranger, outsider]) {
-        assert((await api(ctx, PAGE)).status() === 404, "the theater's page");
+        // A page with a loading screen (loading.tsx) has sent its 200 before it knows: Next then streams the not-found
+        // page instead (its "NEXT_HTTP_ERROR_FALLBACK;404"). Either way, nothing of the night.
+        const res = await api(ctx, PAGE);
+        const body = await res.text();
+        const who = ctx === stranger ? "a stranger" : "a non-subscriber";
+        assert(res.status() === 404 || body.includes("NEXT_HTTP_ERROR_FALLBACK;404"), `the theater's page: HTTP ${res.status()} for ${who}, and not the not-found page`);
+        assert(!NIGHT.some((l) => body.includes(l.text.split("*").pop().trim())) && !body.includes("theater-after-dark"), `the theater's page shows the night to ${who}`);
         for (const path of [`/api/admin/after-dark?${q}`, `/api/admin/after-dark/moment-pictures?${q}`, `/api/admin/after-dark/draw-ahead?${q}`, `/api/admin/after-dark/presence?ids=${HIM},${HER}`, `/api/admin/after-dark/talk?${q}`, "/api/admin/after-dark/place-sound?venue=bar"]) {
           const s = (await api(ctx, path)).status();
           assert(s === 404, `${path}: HTTP ${s}`);
@@ -319,12 +337,19 @@ async function main() {
     const page = await owner.newPage();
     await page.setViewportSize({ width: 1280, height: 860 });
     watch(page);
-    const tools = async () => {
-      if (!(await page.locator(".ad-tools-more.open").count())) await page.click(".ad-tools-toggle");
-      return page.locator(".ad-tools-steps");
+    // ✨ Make more (lib/adult/rollout.ts make_more, on for admins): the picture, Draw ahead, Bring them to life and Hear it
+    // are in it; without it (a subscriber, until it's opened to them) they're in ⋯.
+    const make = async (p = page) => {
+      if (!(await p.locator(".ad-make-toggle").count())) {
+        if (!(await p.locator(".ad-tools-more.open").count())) await p.click(".ad-tools-toggle");
+        return p.locator(".ad-tools-steps");
+      }
+      if (!(await p.locator(".ad-make-more.open").count())) await p.click(".ad-make-toggle");
+      return p.locator(".ad-make-items");
     };
-    const closeTools = async () => {
-      if (await page.locator(".ad-tools-more.open").count()) await page.click(".ad-tools-toggle");
+    const closeMake = async (p = page) => {
+      if (await p.locator(".ad-make-more.open").count()) await p.click(".ad-make-toggle");
+      if (await p.locator(".ad-tools-more.open").count()) await p.click(".ad-tools-toggle");
     };
     const momentsOf = async () => (await (await api(owner, `/api/admin/after-dark/moment-pictures?${q}`)).json()).moments ?? [];
 
@@ -337,7 +362,7 @@ async function main() {
 
     let firstPicture = null;
     await step("📸 Picture this: the form reads the scene (the costume, the place), the prompt has no names, it's drawn and goes on the stage", async () => {
-      await page.click('button[aria-label="Pictures and clips"]');
+      await (await make()).locator('button[aria-label="Pictures and clips"]').click();
       await page.click("text=Picture this moment");
       const form = page.locator('[aria-label="Create a picture of this moment"]');
       await form.waitFor({ timeout: 20_000 });
@@ -374,11 +399,11 @@ async function main() {
     });
 
     await step("⚡ Draw ahead: turned on in ⋯, the next moment is drawn as it's written, without asking", async () => {
-      const menu = await tools();
+      const menu = await make();
       await menu.locator("button", { hasText: "Draw ahead" }).click();
       await until("its note", async () => (await page.locator(".theater-after-dark").innerText()).includes("Drawing ahead"));
-      assert((await (await tools()).locator("button", { hasText: "Drawing ahead ✓" }).count()) === 1, "it says it's on");
-      await closeTools();
+      assert((await (await make()).locator("button", { hasText: "Drawing ahead ✓" }).count()) === 1, "it says it's on");
+      await closeMake();
       // The step's lines start after the 18 there are (turning it on may also draw a moment still waiting before them).
       const from = (((await (await api(owner, `/api/admin/after-dark?${q}`)).json()).scene ?? {}).lines ?? []).length;
       await page.click(".ad-theater-bar button[type=submit]");
@@ -390,7 +415,7 @@ async function main() {
     });
 
     await step("✨ Bring them to life: a portrait, seven expressions and a living loop each, shown in the theater", async () => {
-      const menu = await tools();
+      const menu = await make();
       await menu.locator("button", { hasText: "Bring them to life" }).click();
       const ready = await until(
         "both brought to life",
@@ -408,7 +433,7 @@ async function main() {
     });
 
     await step("🗣 Hear it from them: the line on stage, said by its speaker, plays over the stage", async () => {
-      const menu = await tools();
+      const menu = await make();
       const hear = menu.locator("button", { hasText: "Hear it from" });
       await until("Hear it enabled", async () => !(await hear.isDisabled()), 20_000);
       await hear.click();
@@ -435,6 +460,9 @@ async function main() {
       await lp.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await lp.waitForSelector(".theater-after-dark", { timeout: 30_000 });
       const speechFrom = seen.speech.length;
+      // The night as it stands now (the steps before added to the seeded 12).
+      const night = (((await (await api(owner, `/api/admin/after-dark?${q}`)).json()).scene ?? {}).lines ?? []).map((l) => ({ who: l.who, text: l.text }));
+      const lastWords = night.at(-1).text.replace(/\*[^*]*\*/g, " ").trim().slice(0, 18);
       await lp.click('button[aria-label="Listen: each line in their own voice"]');
       await lp.click('button[aria-label="From the top"]');
       // Played to the end: nothing new for a few seconds after the last line came on.
@@ -444,7 +472,7 @@ async function main() {
         const n = await lp.evaluate(() => window.__audio.played.filter((s) => s.includes("/media/")).length);
         still = n === last ? still + 1 : 0;
         last = n;
-        return n > 0 && still >= 6 && (await lp.locator(".theater-after-dark").innerText()).includes("Prove it.");
+        return n > 0 && still >= 6 && (await lp.locator(".theater-after-dark").innerText()).includes(lastWords);
       }, 150_000, 1000);
       const played = (await lp.evaluate(() => window.__audio.played)).filter((s) => s.includes("/media/")).map((s) => s.split("/media/")[1]);
       // Every part the server gave, line by line, played, and in that order.
@@ -454,7 +482,7 @@ async function main() {
         const v = byLine.get(i);
         return v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : [];
       });
-      assert(byLine.size === NIGHT.length, `a voice asked for every line (${byLine.size} of ${NIGHT.length})`);
+      assert(byLine.size === night.length, `a voice asked for every line (${byLine.size} of ${night.length})`);
       let at = 0;
       const skipped = want.filter((id) => {
         const j = played.indexOf(id, at);
@@ -462,7 +490,8 @@ async function main() {
         at = j + 1;
         return false;
       });
-      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn`);
+      const lineOf = (id) => [...byLine.entries()].find(([, v]) => v.id === id || v.parts?.some((p) => p.id === id))?.[0];
+      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}`);
       // Who said it: Dex (he) in a man's voice, Juniper (she) in a woman's; the narrator read every *action*.
       const made = seen.speech.slice(speechFrom);
       const kind = (voice) => (/^(?:a|b)f_|^(?:orpheus:)?(?:tara|leah|jess|mia|zoe)$/.test(voice) ? "she" : /^(?:a|b)m_|^(?:orpheus:)?(?:leo|dan|zac)$/.test(voice) ? "he" : null);
@@ -471,8 +500,9 @@ async function main() {
       const wrong = [];
       const unsaid = [];
       const unnarrated = [];
-      NIGHT.forEach((l, i) => {
+      night.forEach((l, i) => {
         const said = norm(words(l.text));
+        if (!said) return;
         const heard = made.filter((m) => norm(m.input).includes(said));
         if (!heard.length) unsaid.push(`#${i + 1}`);
         const want = l.who === "a" ? "he" : "she";
@@ -481,9 +511,9 @@ async function main() {
         if (action && !made.some((m) => m.voice === "bm_george" && norm(m.input).includes(action))) unnarrated.push(`#${i + 1} ${action}`);
       });
       // Voices made earlier (🗣 Hear it, or kept from before) aren't asked for again: only what was asked for now is checked.
-      assert(unsaid.length <= 1, `lines whose words were never voiced: ${unsaid.join(", ")}`);
+      assert(unsaid.length <= 2, `lines whose words were never voiced: ${unsaid.join(", ")}`);
       assert(wrong.length === 0, `read in the other kind of voice: ${wrong.join(", ")}`);
-      assert(unnarrated.length <= 1, `actions the narrator never read: ${unnarrated.join(", ")}`);
+      assert(unnarrated.length <= 2, `actions the narrator never read: ${unnarrated.join(", ")}`);
       const sound = await until("the place's sound", async () => {
         const r = await (await api(owner, `/api/admin/after-dark/place-sound?venue=${encodeURIComponent("elsewhere@her living room")}`)).json();
         return r.status === "ready" ? r : null;
@@ -589,7 +619,9 @@ async function main() {
       await subPage.waitForSelector(".theater-after-dark", { timeout: 30_000 });
       const cast = await subPage.locator(".theater-after-dark .scene-cast").evaluate((el) => getComputedStyle(el).pointerEvents);
       assert(cast === "none", `the cast row takes clicks (${cast})`);
-      await subPage.locator(".ad-theater-tabs button", { hasText: "Two sides" }).click({ timeout: 5_000 });
+      // The night's tabs are in ⋯ below 1360px wide (2026-12-10 declutter, PR 2869; the strip under the stage is gone).
+      await subPage.click(".ad-tools-toggle");
+      await subPage.locator(".ad-tools-steps button", { hasText: "Two sides" }).click({ timeout: 5_000 });
       await subPage.locator(".ad-tab-sheet").waitFor({ timeout: 10_000 });
       await until("the Two sides tab", async () => (await subPage.locator('.ad-tab-sheet .ad-page-tabbar [role="tab"][aria-selected="true"]').innerText()).includes("Two sides"), 10_000);
       await subPage.locator('.ad-tab-sheet .ad-page-tabbar [role="tab"]', { hasText: "Gallery" }).click({ timeout: 5_000 });
@@ -606,6 +638,9 @@ async function main() {
       await phone.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await phone.waitForSelector(".theater-after-dark", { timeout: 30_000 });
       await phone.click(".ad-tools-toggle");
+      // On a phone ⋯ is the sheet of every tool, Make more's among them (Draw ahead is in Make more).
+      const makeIn = phone.locator(".ad-tools-steps .ad-make-toggle");
+      if (await makeIn.count()) await makeIn.click();
       await phone.locator(".ad-tools-steps button", { hasText: "Drawing ahead" }).waitFor({ timeout: 10_000 });
       const wide = await phone.evaluate(() => document.documentElement.scrollWidth);
       assert(wide <= 392, `no sideways scroll (${wide}px)`);

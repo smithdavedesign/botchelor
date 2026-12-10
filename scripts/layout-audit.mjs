@@ -135,7 +135,13 @@ export function auditPage({ phone, dark, width, root }) {
       const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w <= 0 || h <= 0) continue;
       const small = Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
-      if (small > 0 && (w * h) / small > 0.3) add("overlap", "error", a.el, `covers ${Math.round(((w * h) / small) * 100)}% of ${describe(b.el)}`);
+      if (!(small > 0 && (w * h) / small > 0.3)) continue;
+      // Only what's really on top: the middle of the shared box, hit-tested, is one of them and keeps the other from a
+      // tap. Two boxes in the same place where one is a layer that takes no taps (a menu's closed items) aren't a finding.
+      const hit = document.elementFromPoint(Math.max(a.r.left, b.r.left) + w / 2, Math.max(a.r.top, b.r.top) + h / 2);
+      if (!hit) continue;
+      const [top, under] = a.el.contains(hit) ? [a, b] : b.el.contains(hit) ? [b, a] : [null, null];
+      if (top) add("overlap", "error", top.el, `covers ${Math.round(((w * h) / small) * 100)}% of ${describe(under.el)}`);
     }
   }
 

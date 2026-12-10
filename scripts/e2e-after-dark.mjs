@@ -258,7 +258,13 @@ async function main() {
           await bar.getByRole("group", { name: "How strongly" }).getByRole("button", { name: /Direct/ }).click();
           await bar.getByRole("textbox", { name: "Steer it (optional)" }).fill("they kiss in the doorway");
           // Catch up is with the player's controls, bottom right.
-          await page.locator(".theater .ad-player").getByRole("button", { name: "Catch up" }).click();
+          // On a phone ⏭ may sit in ⋯'s Playback group instead (2026-12-10 declutter, PR 2873).
+          const jump = page.locator(".theater .ad-player").getByRole("button", { name: "Catch up" });
+          if (await jump.isVisible()) await jump.click();
+          else {
+            await page.locator(".ad-tools-toggle").click();
+            await page.locator(".ad-tools-playback").getByRole("button", { name: /Catch up/ }).click();
+          }
           const sent = page.waitForRequest((r) => r.url().endsWith("/api/admin/after-dark") && r.method() === "POST");
           await bar.getByRole("button", { name: /^Next/ }).click();
           const body = JSON.parse((await sent).postData() ?? "{}");

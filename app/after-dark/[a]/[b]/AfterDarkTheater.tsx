@@ -770,7 +770,8 @@ export default function AfterDarkTheater({
           at={shown.length - 1}
           nightId={live ? null : feedbackRef}
           paused={mediaPaused}
-          onPicture={live && onPictureNow ? () => setPicturing({ line: Math.max(0, shown.length - 1) }) : null}
+          // Make more and ⋯ close as the picture's form opens: left open, they covered it (2026-12-10, the theater's browser test).
+          onPicture={live && onPictureNow ? () => (closeMenus(), setPicturing({ line: Math.max(0, shown.length - 1) })) : null}
           canPicture={shown.length > 0}
           match={live ? sceneMedia.match : null}
           worded={makeMore}
@@ -879,7 +880,17 @@ export default function AfterDarkTheater({
       <button type="button" className="secondary small ad-make-toggle" aria-expanded={making} onClick={() => setMaking((v) => !v)} title="Everything that makes more of tonight, each with its price">
         ✨ <span className="ad-tool-word">Make more</span>
       </button>
-      <div className="ad-make-items" role="group" aria-label="Make more">
+      <div
+        className="ad-make-items"
+        role="group"
+        aria-label="Make more"
+        // A pick closes the menu (it stayed open over what it opened: the talking moment, the picture's form; 2026-12-10,
+        // the theater's browser test). Not a pick that opens a menu of its own (📷's).
+        onClick={(e) => {
+          const hit = (e.target as HTMLElement).closest("button, a");
+          if (hit && !hit.closest(".ad-capture") && !hit.closest(".ad-make-head")) setMaking(false);
+        }}
+      >
         <p className="ad-sheet-head ad-make-head">
           <strong>✨ Make more</strong>
           <OverlayClose onClose={() => setMaking(false)} label="Close Make more" />
