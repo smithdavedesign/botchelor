@@ -109,7 +109,7 @@ describe("the free tier", () => {
     const me = await person();
     const id = await openThread(me.cookie);
     down = true;
-    expect((await say(me.cookie, id)).status).toBe(503);
+    expect((await say(me.cookie, id)).status).toBe(409);
     expect(await usage(me.id)).toBe(0);
     down = false;
     await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, $2, $3)

@@ -211,7 +211,7 @@ describe("POST /api/checkout (Stripe Payment Link)", () => {
     vi.stubEnv("STRIPE_PAYMENT_LINK", link);
     vi.stubEnv("NEXT_PUBLIC_STRIPE_PAYMENT_LINK", "");
     const res = await api.checkout({ sku: PACK.sku, attest: true }, newUserCookie());
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("payments_unavailable");
     expect(await t.count("orders")).toBe(0);
   });
@@ -353,7 +353,7 @@ describe("the catalog", () => {
     vi.stubEnv("STRIPE_LINK_PACK_15", "");
     const buyer = newUserCookie();
     const res = await api.checkout({ sku: "pack_15", attest: true }, buyer);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("payments_unavailable");
     expect(await t.count("orders")).toBe(0);
     expect((await api.checkout({ sku: "pack_5", attest: true }, buyer)).status).toBe(200);

@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { chromium } from "playwright-core";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
 const DATA_DIR = join(ROOT, ".data", "e2e-after-dark-scene");
@@ -122,7 +123,7 @@ async function main() {
   const showrunner = await startShowrunner();
   const adult = await startAdultStub(seen);
   const env = appEnv(showrunner.address().port, DB_DIR);
-  const ADMIN_PASSWORD = ["e2e", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["e2e", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     ADULT_MODE: "1",

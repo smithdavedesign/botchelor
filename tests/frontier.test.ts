@@ -82,7 +82,7 @@ describe("POST /api/admin/frontier", () => {
 
   it("returns 503 when authorized but no frontier model is configured", async () => {
     vi.stubEnv("FRONTIER_PASSWORD", PW);
-    expect((await frontierAdmin(req({ "x-frontier-key": PW }))).status).toBe(503);
+    expect((await frontierAdmin(req({ "x-frontier-key": PW }))).status).toBe(409);
   });
 
   it("runs the free and frontier models and returns both scenes when authorized", async () => {

@@ -419,7 +419,7 @@ describe("starting a call", () => {
     const me = await person({ tokens: 1 });
     const id = await thread(me.cookie);
     const r = await live(me.cookie, id, { action: "start", buy: true });
-    expect(r.status).toBe(503);
+    expect(r.status).toBe(409);
     expect(r.body.error).toBe("live_down");
     const s = await extraState(t.db, me.id, "minute");
     expect(s.credits).toBe(0);

@@ -82,8 +82,8 @@ describe("who may use the Connections routes", () => {
 
   it("is unavailable (503), not a crash, on a deployment that can't seal keys", async () => {
     vi.stubEnv("SESSION_SECRET", "");
-    expect((await get(cookie)).status).toBe(503);
-    expect((await put({ job: "text", provider: "openrouter", key: fakeKey("x") })).status).toBe(503);
+    expect((await get(cookie)).status).toBe(409);
+    expect((await put({ job: "text", provider: "openrouter", key: fakeKey("x") })).status).toBe(409);
   });
 });
 

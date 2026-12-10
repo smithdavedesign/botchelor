@@ -226,14 +226,14 @@ describe("the auth routes", () => {
   it("is unavailable, not a 500, when the deployment can't sign sessions", async () => {
     vi.stubEnv("SESSION_SECRET", "");
     const reg = await registerRoute(req("/api/auth/register", { handle: "nobody", password: PW2, attest: true }));
-    expect(reg.status).toBe(503);
+    expect(reg.status).toBe(409);
     const start = await googleStart(new Request(BASE_URL + "/api/auth/google/start"));
-    expect(start.status).toBe(503);
+    expect(start.status).toBe(409);
   });
 
   it("Google /start redirects with a state cookie only when configured", async () => {
     const off = await googleStart(new Request(BASE_URL + "/api/auth/google/start"));
-    expect(off.status).toBe(503); // no client id
+    expect(off.status).toBe(409); // no client id
     vi.stubEnv("GOOGLE_OAUTH_CLIENT_ID", "client-id");
     vi.stubEnv("GOOGLE_OAUTH_CLIENT_SECRET", ["client","sec"].join("-"));
     const on = await googleStart(new Request(BASE_URL + "/api/auth/google/start"));

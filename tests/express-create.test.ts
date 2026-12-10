@@ -244,7 +244,7 @@ describe("POST /api/characters/draft", () => {
     scriptedModel([new Error("quota"), "I'd be happy to help! Here is a character."]);
     for (const reason of ["model", "model"]) {
       const res = await draft({ text: SENTENCE });
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(409);
       const body = (await res.json()) as Reply;
       expect(body.reason).toBe(reason);
       expect(body.message).toBe("The show's writer couldn't draft them just now, so here's the form with your words in the bio.");
@@ -259,7 +259,7 @@ describe("POST /api/characters/draft", () => {
       const pending = draft({ text: SENTENCE });
       await vi.advanceTimersByTimeAsync(13_000);
       const res = await pending;
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({ reason: "timeout", message: "The draft took too long, so here's the form with your words in the bio." });
     } finally {
       vi.useRealTimers();
@@ -321,7 +321,7 @@ describe("POST /api/characters/draft", () => {
     vi.stubEnv("GOOGLE_API_KEY", "");
     const paid = vi.fn(async () => READING);
     setFrontierModelForTests({ complete: paid });
-    expect((await draft({ text: SENTENCE })).status).toBe(503);
+    expect((await draft({ text: SENTENCE })).status).toBe(409);
     expect(paid).not.toHaveBeenCalled();
   });
 

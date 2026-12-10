@@ -386,9 +386,30 @@ export function platformHostRefusal(req: Request, env: Record<string, string | u
   return json({ error: "wrong_host", message: `This is the server's platform address, not the site's. Use ${home}${path}.` }, 421);
 }
 
-export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Promise<Response>, opts: { maxBodyBytes?: number } = {}) {
+/** The codes the edge swaps for its own page (docs/hosting.md "Answers that don't arrive"). */
+const EDGE_SWAPPED = new Set([502, 503, 504]);
+/** The header that carries the code a refusal was sent with, once arrive() has moved it into the 4xx range. */
+export const ORIGINAL_STATUS_HEADER = "x-botchelor-status";
+
+/**
+ * A 502, 503 or 504 the app sends never reaches the browser as written: on botchelor.com (App Platform behind
+ * Cloudflare) it arrives as the edge's own 504 page, so "paused, nothing was charged" or "your tokens are back" read as
+ * "Something went wrong" (measured 2026-11-30, docs/hosting.md). Such an answer from outside goes out as a 409 ("not
+ * right now") with the same body, and the code it was sent with in x-botchelor-status. A call from inside the app
+ * (internalRequest: the MCP tools, the daily job) keeps the real code, which they read to decide what to do next. A
+ * route a monitor reads by its status (/api/health) passes `keep5xx`.
+ */
+export function arrive(req: Request, res: Response, keep5xx = false): Response {
+  if (keep5xx || !EDGE_SWAPPED.has(res.status) || isInternalRequest(req)) return res;
+  const headers = new Headers(res.headers);
+  headers.set(ORIGINAL_STATUS_HEADER, String(res.status));
+  return new Response(res.body, { status: 409, statusText: "Conflict", headers });
+}
+
+export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Promise<Response>, opts: { maxBodyBytes?: number; keep5xx?: boolean } = {}) {
   const maxBodyBytes = opts.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-  return async (req: Request, ...ctx: C): Promise<Response> => {
+  return async (req: Request, ...ctx: C): Promise<Response> => arrive(req, await handled(req, ...ctx), opts.keep5xx);
+  async function handled(req: Request, ...ctx: C): Promise<Response> {
     const label = requestLabel(req);
     try {
       const wrongHost = platformHostRefusal(req);
@@ -411,7 +432,7 @@ export function handle<C extends unknown[]>(fn: (req: Request, ...ctx: C) => Pro
       await import("./errors").then((m) => m.recordServerError("api", new URL(req.url).pathname, message)).catch(() => {});
       return json({ error: "internal_error" }, 500);
     }
-  };
+  }
 }
 
 /**

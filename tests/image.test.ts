@@ -181,7 +181,7 @@ describe("POST /api/characters/[id]/portrait", () => {
 
     // No checker saved: refused before anything is drawn on their key.
     const unset = await generate(character.id, owner);
-    expect(unset.status).toBe(503);
+    expect(unset.status).toBe(409);
     expect(await unset.json()).toMatchObject({ error: "check_paused" });
     expect(drawn).toBe(0);
 
@@ -194,7 +194,7 @@ describe("POST /api/characters/[id]/portrait", () => {
     // The check is down (no verdict): fails closed, not kept.
     setCheckFetchForTests(async () => new Response("down", { status: 500 }));
     const unchecked = await generate(character.id, owner);
-    expect(unchecked.status).toBe(503);
+    expect(unchecked.status).toBe(409);
     expect(await unchecked.json()).toMatchObject({ error: "check_unavailable" });
     expect(drawn).toBe(2);
     expect(await kept()).toBe(0);

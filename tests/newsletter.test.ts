@@ -249,7 +249,7 @@ describe("signing up", () => {
 
   it("is off without email and on After Dark's host: no sign-ups, no footer form, no job", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
-    expect((await signUp({ email: "a@example.com", attest: true })).status).toBe(503);
+    expect((await signUp({ email: "a@example.com", attest: true })).status).toBe(409);
     const footer = async () => {
       const html = renderToStaticMarkup(await RootLayout({ children: null }));
       return html.slice(html.indexOf('<footer class="site-footer"'));
@@ -260,7 +260,7 @@ describe("signing up", () => {
     vi.stubEnv("AFTER_DARK_ORIGIN", AD);
     vi.stubEnv("AFTER_DARK_ONLY", "1");
     expect(await footer()).not.toContain("footer-newsletter");
-    expect((await signUp({ email: "a@example.com", attest: true })).status).toBe(503);
+    expect((await signUp({ email: "a@example.com", attest: true })).status).toBe(409);
     expect(await runNewsletter(t.db, SUN_AIR, { env: { ...ON, AFTER_DARK_ORIGIN: AD, AFTER_DARK_ONLY: "1" } })).toBe("off");
     expect(await t.count("newsletter_subscribers")).toBe(0);
     expect(sent).toHaveLength(0);

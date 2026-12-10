@@ -84,7 +84,7 @@ describe("a writer that sends back nothing", () => {
   it("three times: the step fails, saying why", async () => {
     writer(3);
     const res = await step();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect((await res.json()).message).toMatch(/no text/);
   });
 

@@ -56,7 +56,7 @@ describe("BOTCHELOR_PAUSE stops every generation", () => {
     });
     vi.stubEnv("BOTCHELOR_PAUSE", "1");
     const res = await route(new Request("https://botchelor.com/api/x", { method: "GET" }));
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "generation_paused", message: PAUSED_MESSAGE });
     vi.stubEnv("BOTCHELOR_PAUSE", "");
     expect(await (await route(new Request("https://botchelor.com/api/x", { method: "GET" }))).text()).toBe("drawn");

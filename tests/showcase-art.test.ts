@@ -76,7 +76,7 @@ describe("original art on the showcase", () => {
     expect((await add("T002-001.webp")).status).toBe(409);
     expect(hive.asked).toBe(1);
     hive.verdicts.push({ ok: false, reason: "Hive is down", unavailable: "down" });
-    expect((await add("T003-001.webp")).status).toBe(503);
+    expect((await add("T003-001.webp")).status).toBe(409);
     expect((await t.db.query(`select 1 from original_art where source = 'T003-001.webp'`)).rows).toHaveLength(0);
     expect(await postArt(t.db)).toEqual({ posted: 0, left: 0 });
   });

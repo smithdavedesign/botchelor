@@ -94,7 +94,7 @@ describe("M10 compute kill switch", () => {
     const char = await (await api.createCharacter(validCharacter(), cookie)).json();
     vi.stubEnv("BOTCHELOR_PAUSE", "1");
     const res = await api.createEpisode({ character_id: char.id, partner_id: HOUSE_PARTNER_ID }, cookie);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     // The pause is checked before the allowance, so no free date was spent.
     expect(await t.count("free_episode_usage", `user_id = '${userIdOf(cookie)}'`)).toBe(0);
   });

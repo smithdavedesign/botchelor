@@ -255,7 +255,7 @@ describe("an owner's own night", () => {
     expect(refused.status).toBe(422);
     expect(await t.db.query(`select count(*)::int as n from adult_monologues where night_id = 'm1'`).then((r) => r.rows[0].n)).toBe(0);
     replies = [new Error("upstream 502")];
-    expect((await write({ night_id: "m1" }, ad.cookie)).status).toBe(502);
+    expect((await write({ night_id: "m1" }, ad.cookie)).status).toBe(409);
     expect(await t.db.query(`select count(*)::int as n from adult_monologues where night_id = 'm1'`).then((r) => r.rows[0].n)).toBe(0);
   });
 

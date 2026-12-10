@@ -292,7 +292,7 @@ describe("Keep going on a Studio animation", () => {
     venice.video.fail = true;
     const before = await used(me.id);
     const failed = await keepGoing(me, video);
-    expect(failed.status).toBe(502);
+    expect(failed.status).toBe(409);
     expect(failed.body.message).toMatch(/Your tokens are back\.$/);
     expect(await used(me.id)).toBe(before);
     expect(venice.edits).toHaveLength(1);
@@ -397,7 +397,7 @@ describe("Keep going on a Studio animation", () => {
     // The check can't run: closed.
     alone.answer = 500;
     r = await attempt("she undresses");
-    expect(r.status).toBe(503);
+    expect(r.status).toBe(409);
     await nothingSpent(me, before);
     // Alone: it goes, with the place kept empty in the prompt and the negative.
     alone.answer = "ONE";
@@ -435,7 +435,7 @@ describe("Keep going on a Studio animation", () => {
     venice = fakeVenice();
     await t.db.query(`insert into adult_images (id, owner_id, character_id, kind, prompt, mime, data, status) values ('solo-video', $1, $2, 'video', 'A clip', 'video/mp4', $3, 'ready')`, [me.id, me.character, MP4]);
     const res = await moments({ action: "frame", media_id: "solo-video", at: "end" }, me.cookie);
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect(((await res.json()) as { message: string }).message).toMatch(/isn't there/);
     // An admin's Studio animation is theirs to keep going too (admins pay nothing).
     await claimAdmin(t.db, me.id);

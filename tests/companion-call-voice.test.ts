@@ -204,7 +204,7 @@ describe("a taking-turns call's reply in their own voice", () => {
     const replies = await said(me.cookie, mine, true);
     await t.db.query(`insert into rate_hits (bucket, key, at) select 'companion_call_voice_all', 'all', now() from generate_series(1, $1)`, [CALL_VOICE_ALL.perHour]);
     const busy = await speak(me.cookie, mine, replies);
-    expect(busy.status).toBe(503);
+    expect(busy.status).toBe(409);
     expect(((await busy.res.json()) as Any).error).toBe("busy");
     expect(deepgram).toEqual([]);
   });
@@ -229,7 +229,7 @@ describe("a taking-turns call's reply in their own voice", () => {
     const id = await thread(me.cookie);
     const ids = await said(me.cookie, id, true);
     const r = await speak(me.cookie, id, ids);
-    expect(r.status).toBe(503);
+    expect(r.status).toBe(409);
     expect(((await r.res.json()) as Any).error).toBe("voice_down");
     expect(logged.join("\n")).not.toContain("ferry");
   });

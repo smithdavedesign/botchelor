@@ -13,6 +13,7 @@
  */
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -148,7 +149,7 @@ async function main() {
   const showrunner = await startShowrunner();
   const adult = await startAdultStub();
   const env = appEnv(showrunner.address().port, DB_DIR);
-  const ADMIN_PASSWORD = ["shots", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["shots", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     ADULT_MODE: "1",

@@ -162,6 +162,6 @@ describe("the /api/me/keys route", () => {
 
   it("is unavailable (503), not a 500, when the deployment can't encrypt", async () => {
     vi.stubEnv("SESSION_SECRET", "");
-    expect((await getKeys(new Request(BASE_URL + "/api/me/keys"))).status).toBe(503);
+    expect((await getKeys(new Request(BASE_URL + "/api/me/keys"))).status).toBe(409);
   });
 });

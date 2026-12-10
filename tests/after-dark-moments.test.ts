@@ -291,7 +291,7 @@ describe("a chain of clips posted as one reel", () => {
     const two = (await kissClip(cookie)).video;
     await t.db.query(`update adult_images set data = $2 where id = $1`, [two, Buffer.from("not a video")]);
     const res = await join(cookie, [one, two]);
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expect(((await res.json()) as { message: string }).message).toMatch(/couldn't be joined/);
     expect((await t.db.query(`select 1 from adult_images where derived = 'chain' and status = 'ready'`)).rows).toHaveLength(0);
     expect((await moments(cookie, { action: "join", media_ids: [one, two] })).status).toBe(202);

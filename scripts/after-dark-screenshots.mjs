@@ -19,6 +19,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
 const DATA_DIR = join(ROOT, ".data", "after-dark-screenshots");
@@ -285,7 +286,7 @@ async function main() {
   const showrunner = await startShowrunner();
   const adult = await startAdultStub();
   const env = appEnv(showrunner.address().port, DATA_DIR);
-  const ADMIN_PASSWORD = ["shots", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["shots", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, {
     FRONTIER_PASSWORD: ADMIN_PASSWORD,
     ADULT_MODE: "1",

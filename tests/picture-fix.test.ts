@@ -578,7 +578,7 @@ describe("Fix: Undressed", () => {
     // The alone check can't run: not kept.
     setModerationFetchForTests(async () => new Response("down", { status: 500 }));
     const down = await fix({ media_id: beach, kind: "undress" }, cookie);
-    expect([down.status, (await down.json()).error]).toEqual([503, "not_alone"]);
+    expect([down.status, (await down.json()).error]).toEqual([409, "not_alone"]);
     // The two of them somewhere public: never.
     const house = HOUSE_CHARACTERS[0].id;
     const [a, b] = pairKey(character, house);

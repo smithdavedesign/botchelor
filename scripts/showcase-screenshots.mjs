@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { randomBytes } from "node:crypto";
 
 const OUT_DIR = join(ROOT, "docs", "screenshots");
 const DATA_DIR = join(ROOT, ".data", "showcase-screenshots");
@@ -120,7 +121,7 @@ async function main() {
   const showrunner = await startShowrunner();
   const env = appEnv(showrunner.address().port, DB_DIR);
   // An admin, for whom After Dark's side of the reels is open.
-  const ADMIN_PASSWORD = ["shots", "admin", Math.random().toString(36).slice(2)].join("-");
+  const ADMIN_PASSWORD = ["shots", "admin", randomBytes(6).toString("hex")].join("-");
   Object.assign(env, { FRONTIER_PASSWORD: ADMIN_PASSWORD, ADULT_MODE: "1" });
   const port = await freePort();
   // Once to make the schema and the house cast, then the posts seeded straight in.
