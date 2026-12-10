@@ -10,6 +10,7 @@ import Scene, { sceneBackground } from "@/app/Scene";
 import { bigLine, speakerOf } from "@/lib/theater-beats";
 import { latestFace } from "@/lib/show-shots-shared";
 import ChatThread from "@/app/ChatThread";
+import ShowListen from "@/app/episodes/[id]/ShowListen";
 import TalkButton from "@/app/companion/TalkButton";
 import { shortName } from "@/lib/names";
 import { useReplay } from "@/app/useReplay";
@@ -453,7 +454,10 @@ function Theater({
 
   // Decided once, on entry: a finished room replays; a room you watched live stays live when it ends.
   const [isReplay] = useState(state.clock.ended);
-  const replay = useReplay(state.turns, isReplay);
+  // 🔈 Listen (app/episodes/[id]/ShowListen.tsx): in a replay the line being read holds the next; live, the room's clock
+  // sets the pace and each line is read as it lands.
+  const [listenHold, setListenHold] = useState(false);
+  const replay = useReplay(state.turns, isReplay, { hold: listenHold });
   const turns = isReplay ? replay.shown : state.turns;
   // No "typing…" once the date is decided: nobody is about to speak.
   const typing = isReplay ? replay.typing : state.show_ending || state.clock.ended ? null : state.next_speaker;
@@ -511,6 +515,13 @@ function Theater({
             )}
           </div>
           <div className="theater-tools">
+            <ShowListen
+              transcript={state.turns}
+              shown={turns.length}
+              playing={isReplay ? replay.playing : true}
+              characters={state.characters}
+              onHold={setListenHold}
+            />
             {isReplay && (
               <>
                 <button type="button" className="theater-icon" onClick={replay.toggle} aria-label={replay.playing ? t("Pause") : t("Play")} title={replay.playing ? t("Pause") : t("Play")}>
