@@ -46,7 +46,7 @@ into GitHub issues, and one fixer merges up to 3 PRs. See [docs/self-improving-l
 ## How it's put together
 
 - **The app:** Next.js 16 (App Router) on DigitalOcean App Platform since 2026-10-30, two apps from the same code ([docs/hosting.md](docs/hosting.md)). Read `node_modules/next/dist/docs/` before changing framework code (AGENTS.md).
-- **The database:** Postgres. Neon in production; PGlite locally and in tests. The schema is idempotent SQL in `lib/db.ts`, applied on a cold start only when it changed (`schema_meta`).
+- **The database:** Postgres. Neon in production; PGlite locally and in tests. The schema is idempotent SQL in `lib/db-schema.ts` (run by `lib/db.ts`), applied on a cold start only when it changed (`schema_meta`).
 - **The engine:** `lib/engine.ts` (v5) decides the ending, the box score and the drama, deterministically from a seed. No model picks the ending; after the date, each character's own "see them again?" answer can move it one step on a close call (`lib/choices.ts`).
 - **Dates:** a beat sheet plans each act (`lib/beats.ts`: the deterministic rules plan by default, a director model with `DATE_PLAN_AT_NIGHT=0`). Each character is played by its own process that sees only its own side (`lib/conversation.ts`). A narrator writes the recap from what was said (`lib/showrunner.ts`). A free critic sends weak lines back once.
 - **Model routing:** `lib/model.ts`. The default is Claude Haiku through OpenRouter (since 2026-10-31; the Vercel AI Gateway before), with a $50 limit on its key (`FRONTIER_DEFAULT=1`, about 1–1.3¢ a date), with free Gemini as the fallback and a daily cap.

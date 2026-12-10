@@ -40,7 +40,7 @@ Gap: there's no admin button to sign one person out; it's an upsert into `sessio
 
 ## 2. Scope: what and whose
 
-Where personal data lives (all in Neon; schema in `lib/db.ts`; every column that names a person, with what export and
+Where personal data lives (all in Neon; schema in `lib/db-schema.ts`; every column that names a person, with what export and
 deletion do to it: `lib/person-columns.ts`, `lib/adult/person-columns.ts`):
 
 | Data | Tables | Stored as |

@@ -469,7 +469,7 @@ tables: `lib/adult/person-columns.ts`) now lists every such column, 184 of them,
 only read like a person's (`web_events.visitor`, a `holder_id` that is a character: 22 of them) are listed as
 look-alikes with what they hold.
 
-`tests/person-columns.test.ts` reads the schema SQL in `lib/db.ts` and fails, naming the table and column, on a
+`tests/person-columns.test.ts` reads the schema SQL in `lib/db-schema.ts` and fails, naming the table and column, on a
 person-named column that isn't listed. It checks each entry against the code of `exportAccount` and `deleteAccount`, and
 then proves it: it puts one row in every listed column (pointing only at someone else's characters and dates, so the
 column under test is the only thing tying the row to the person), exports and deletes the account, and compares what

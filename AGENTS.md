@@ -30,7 +30,7 @@ off, abuse, takedowns, data breaches, payments, a full database pool). Dated sec
   window, then merges that commit. `BZ_MERGE_NOW=1` merges at once, for an urgent fix only. Never a bare `gh pr merge`.
 - **Tests run with one worker** on a shared Mac (`npx vitest run --maxWorkers=1`). Never run `prettier`: the repo has
   no config for it and it rewraps whole files.
-- **The schema is idempotent SQL in `lib/db.ts`**, applied at startup when it changes. Change production data only
+- **The schema is idempotent SQL in `lib/db-schema.ts` (run by `lib/db.ts`)**, applied at startup when it changes. Change production data only
   when asked to; read it with a read-only session.
 - **A new environment switch** gets a line where its feature is documented, or in `docs/switches.md`
   (`tests/switches-doc.test.ts` fails without one), a commented entry in the app's spec under `.do/`, and a run of
