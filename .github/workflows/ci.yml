@@ -88,7 +88,9 @@ jobs:
       # Drop the runner's Microsoft apt source too: when packages.microsoft.com answers 403, apt-get update fails before
       # any test runs (2026-11-27, as in RepoHQ's CI). zsh comes from Ubuntu's own mirrors.
       # scripts/ci/apt-retry.sh: drops the Microsoft source and retries when the mirror's index comes back incomplete.
-      - run: bash scripts/ci/apt-retry.sh sh -c 'sudo apt-get update -q -o Acquire::Retries=3 && sudo apt-get install -y --no-install-recommends zsh > /dev/null'
+      # 2026-12-10: zsh is only for that one syntax check, which skips itself without zsh, so a mirror that has no zsh
+      # for four tries (the runner image's index, not our code) no longer fails the shard; the step stays visible as a warning.
+      - run: bash scripts/ci/apt-retry.sh sh -c 'sudo apt-get update -q -o Acquire::Retries=3 && sudo apt-get install -y --no-install-recommends zsh > /dev/null' || echo "::warning::zsh didn't install; tests/crowd-run.test.ts skips its syntax check on this shard"
       # Which machine this shard drew: the split evens out the files' times, but a shard on a slower runner still takes up
       # to half as long again (2026-11-29: the same split took 7 to 12 minutes). scripts/shard-times.mjs scales it out.
       - run: |
