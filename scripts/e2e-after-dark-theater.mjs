@@ -19,7 +19,8 @@
  * scene (Scene & roleplay, the first lines, the picture's context) and e2e:studio (every Studio tab). e2e:after-dark-all
  * runs the four.
  *
- * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; HEADED=1 shows the browser.
+ * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; HEADED=1 shows the browser;
+ * ONLY=phone,Listen runs only the steps whose names have one of those words.
  */
 import { spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
@@ -30,6 +31,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { PGlite } from "@electric-sql/pglite";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
+import { auditPage } from "./layout-audit.mjs";
 
 const DATA_DIR = join(ROOT, ".data", "e2e-after-dark-theater");
 const DB_DIR = join(DATA_DIR, "pglite");
@@ -39,14 +41,19 @@ const HIM = "house-dex";
 const HER = "house-juniper";
 const PAGE = `/after-dark/${HIM}/${HER}`;
 const results = [];
+/** Set in main: what a failed step leaves to look at (a screenshot of each open page, under .data). */
+let onFail = async () => {};
 
 async function step(name, fn) {
+  // ONLY=<words>: only the steps whose name has one of them (comma-separated), to look again at one quickly.
+  if (process.env.ONLY && !process.env.ONLY.split(",").some((w) => name.includes(w.trim()))) return;
   try {
     await fn();
     results.push(true);
     console.log(`  ✓ ${name}`);
   } catch (err) {
     results.push(false);
+    await onFail(name).catch(() => {});
     console.log(`  ✗ ${name}\n      ${(err instanceof Error ? err.message : String(err)).split("\n")[0]}`);
   }
 }
@@ -139,6 +146,7 @@ function startProviderStub(media, seen) {
         }
       })();
       seen.calls.push(`${host}${path}`);
+      if (path.endsWith("/audio/speech")) seen.speech.push({ input: String(body.input ?? ""), voice: String(body.voice ?? "") });
       const json = (o, status = 200) => {
         res.writeHead(status, { "content-type": "application/json" });
         res.end(JSON.stringify(o));
@@ -208,6 +216,17 @@ function placeCookie(secret) {
   return `place.v1.${payload}.${createHmac("sha256", secret).update(`place:${payload}:`).digest("base64url")}`;
 }
 
+/**
+ * The layout rules (scripts/layout-audit.mjs) on the theater, at a phone's width: its findings, tagged with `state`, go
+ * into `into`. The page itself sideways too (h-overflow), not only the theater.
+ */
+async function phoneAudit(page, state, into, root = ".theater-after-dark") {
+  const found = await page.evaluate(auditPage, { phone: true, dark: true, width: 390, root });
+  const mine = found.filter((f) => ["clipped-control", "overlap", "ellipsis-cut", "offscreen", "h-overflow", "icon-only", "tap-target"].includes(f.rule));
+  for (const f of mine) into.push({ state, ...f });
+  for (const f of mine.filter((x) => x.level !== "error")) console.log(`      (${state}) ${f.rule}: ${f.el} ${f.detail}`);
+}
+
 async function main() {
   if (!process.env.CHROMIUM_PATH) throw new Error("Set CHROMIUM_PATH to a local Chromium; this script never downloads one.");
   rmSync(DATA_DIR, { recursive: true, force: true });
@@ -215,7 +234,7 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   if (!process.env.SKIP_BUILD) build();
   const media = placeholders();
-  const seen = { calls: [], briefs: [] };
+  const seen = { calls: [], briefs: [], speech: [] };
   const showrunner = await startShowrunner();
   const providers = await startProviderStub(media, seen);
   const env = appEnv(showrunner.address().port, DB_DIR);
@@ -234,9 +253,18 @@ async function main() {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
   };
+  const contexts = [];
+  let fails = 0;
+  onFail = async () => {
+    fails++;
+    for (const [i, p] of contexts.flatMap((c) => c.pages()).entries()) await p.screenshot({ path: join(DATA_DIR, `fail-${fails}-${i}.png`) }).catch(() => {});
+  };
   /** Someone signed in, After Dark's blur off; an admin when `admin`. */
   const account = async (handle, { admin = false, place = false } = {}) => {
     const ctx = await browser.newContext();
+    // The crossing into After Dark (app/Threshold.tsx) is seen once a tab; a test opens many tabs, so it's seen already.
+    await ctx.addInitScript(() => sessionStorage.setItem("bz-threshold:after-dark", "1"));
+    contexts.push(ctx);
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: app.base }, ...(place ? [{ name: "bz_place", value: placeCookie(env.SESSION_SECRET), url: app.base }] : [])]);
     const reg = await ctx.request.post(`${app.base}/api/auth/register`, { data: { handle, password: "a-long-e2e-theater-password-1", attest: true } });
     assert(reg.ok(), `register: HTTP ${reg.status()}`);
@@ -294,7 +322,13 @@ async function main() {
       const stranger = await browser.newContext();
       await stranger.addCookies([{ name: "bz_adult", value: "1", url: app.base }]);
       for (const ctx of [stranger, outsider]) {
-        assert((await api(ctx, PAGE)).status() === 404, "the theater's page");
+        // A page with a loading screen (loading.tsx) has sent its 200 before it knows: Next then streams the not-found
+        // page instead (its "NEXT_HTTP_ERROR_FALLBACK;404"). Either way, nothing of the night.
+        const res = await api(ctx, PAGE);
+        const body = await res.text();
+        const who = ctx === stranger ? "a stranger" : "a non-subscriber";
+        assert(res.status() === 404 || body.includes("NEXT_HTTP_ERROR_FALLBACK;404"), `the theater's page: HTTP ${res.status()} for ${who}, and not the not-found page`);
+        assert(!NIGHT.some((l) => body.includes(l.text.split("*").pop().trim())) && !body.includes("theater-after-dark"), `the theater's page shows the night to ${who}`);
         for (const path of [`/api/admin/after-dark?${q}`, `/api/admin/after-dark/moment-pictures?${q}`, `/api/admin/after-dark/draw-ahead?${q}`, `/api/admin/after-dark/presence?ids=${HIM},${HER}`, `/api/admin/after-dark/talk?${q}`, "/api/admin/after-dark/place-sound?venue=bar"]) {
           const s = (await api(ctx, path)).status();
           assert(s === 404, `${path}: HTTP ${s}`);
@@ -306,12 +340,19 @@ async function main() {
     const page = await owner.newPage();
     await page.setViewportSize({ width: 1280, height: 860 });
     watch(page);
-    const tools = async () => {
-      if (!(await page.locator(".ad-tools-more.open").count())) await page.click(".ad-tools-toggle");
-      return page.locator(".ad-tools-steps");
+    // ✨ Make more (lib/adult/rollout.ts make_more, on for admins): the picture, Draw ahead, Bring them to life and Hear it
+    // are in it; without it (a subscriber, until it's opened to them) they're in ⋯.
+    const make = async (p = page) => {
+      if (!(await p.locator(".ad-make-toggle").count())) {
+        if (!(await p.locator(".ad-tools-more.open").count())) await p.click(".ad-tools-toggle");
+        return p.locator(".ad-tools-steps");
+      }
+      if (!(await p.locator(".ad-make-more.open").count())) await p.click(".ad-make-toggle");
+      return p.locator(".ad-make-items");
     };
-    const closeTools = async () => {
-      if (await page.locator(".ad-tools-more.open").count()) await page.click(".ad-tools-toggle");
+    const closeMake = async (p = page) => {
+      if (await p.locator(".ad-make-more.open").count()) await p.click(".ad-make-toggle");
+      if (await p.locator(".ad-tools-more.open").count()) await p.click(".ad-tools-toggle");
     };
     const momentsOf = async () => (await (await api(owner, `/api/admin/after-dark/moment-pictures?${q}`)).json()).moments ?? [];
 
@@ -324,7 +365,7 @@ async function main() {
 
     let firstPicture = null;
     await step("📸 Picture this: the form reads the scene (the costume, the place), the prompt has no names, it's drawn and goes on the stage", async () => {
-      await page.click('button[aria-label="Pictures and clips"]');
+      await (await make()).locator('button[aria-label="Pictures and clips"]').click();
       await page.click("text=Picture this moment");
       const form = page.locator('[aria-label="Create a picture of this moment"]');
       await form.waitFor({ timeout: 20_000 });
@@ -361,11 +402,11 @@ async function main() {
     });
 
     await step("⚡ Draw ahead: turned on in ⋯, the next moment is drawn as it's written, without asking", async () => {
-      const menu = await tools();
+      const menu = await make();
       await menu.locator("button", { hasText: "Draw ahead" }).click();
       await until("its note", async () => (await page.locator(".theater-after-dark").innerText()).includes("Drawing ahead"));
-      assert((await (await tools()).locator("button", { hasText: "Drawing ahead ✓" }).count()) === 1, "it says it's on");
-      await closeTools();
+      assert((await (await make()).locator("button", { hasText: "Drawing ahead ✓" }).count()) === 1, "it says it's on");
+      await closeMake();
       // The step's lines start after the 18 there are (turning it on may also draw a moment still waiting before them).
       const from = (((await (await api(owner, `/api/admin/after-dark?${q}`)).json()).scene ?? {}).lines ?? []).length;
       await page.click(".ad-theater-bar button[type=submit]");
@@ -377,7 +418,7 @@ async function main() {
     });
 
     await step("✨ Bring them to life: a portrait, seven expressions and a living loop each, shown in the theater", async () => {
-      const menu = await tools();
+      const menu = await make();
       await menu.locator("button", { hasText: "Bring them to life" }).click();
       const ready = await until(
         "both brought to life",
@@ -395,7 +436,7 @@ async function main() {
     });
 
     await step("🗣 Hear it from them: the line on stage, said by its speaker, plays over the stage", async () => {
-      const menu = await tools();
+      const menu = await make();
       const hear = menu.locator("button", { hasText: "Hear it from" });
       await until("Hear it enabled", async () => !(await hear.isDisabled()), 20_000);
       await hear.click();
@@ -405,20 +446,105 @@ async function main() {
       await page.click(".ad-talk-close");
     });
 
-    await step("🔈 Listen: each line in their own voice, and the place's own sound under them", async () => {
-      const speeches = seen.calls.filter((c) => c.endsWith("/audio/speech")).length;
-      await page.click('button[aria-label="Listen: each line in their own voice"]');
-      // The night opens at its newest line (#1214), which 🗣 Hear it has voiced already: ⏮ plays it again from the top, and
-      // each line is asked for in its voice as it comes on stage.
-      await page.click('button[aria-label="From the top"]');
-      await until("voices asked for", async () => seen.calls.filter((c) => c.endsWith("/audio/speech")).length > speeches, 30_000);
+    // Dave, 2026-12-10, on his phone: a woman read in a man's voice, the narration not read, lines skipped with Autoplay
+    // on. The page's audio is faked (scripts/fake-audio.mjs) so the test knows every part that played, and the provider
+    // stub keeps every voice asked for (its words and voice), so the test hears what was said, by whom, and what was left.
+    await step("🔈 Listen from the top: every line and its narration is played in turn, none skipped, each in a voice of the speaker's kind, and the place's sound under them", async () => {
+      const lp = await owner.newPage();
+      await lp.setViewportSize({ width: 1280, height: 860 });
+      watch(lp);
+      await lp.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      const given = [];
+      const asked = [];
+      lp.on("response", async (r) => {
+        if (!r.url().endsWith("/api/admin/after-dark/voice") || r.request().method() !== "POST") return;
+        const v = await r.json().catch(() => null);
+        for (const one of v?.voices ?? []) given.push(one);
+        asked.push((v?.voices ?? []).map((x) => `${x.i}:${x.reason ?? ""}:${x.id ?? (x.parts ?? []).map((p) => p.id ?? "∅").join("+")}`).join(" "));
+      });
+      await lp.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
+      await lp.waitForSelector(".theater-after-dark", { timeout: 30_000 });
+      const speechFrom = seen.speech.length;
+      // The night as it stands now (the steps before added to the seeded 12).
+      const night = (((await (await api(owner, `/api/admin/after-dark?${q}`)).json()).scene ?? {}).lines ?? []).map((l) => ({ who: l.who, text: l.text }));
+      const lastWords = night.at(-1).text.replace(/\*[^*]*\*/g, " ").trim().slice(0, 18);
+      if (process.env.TOP_FIRST) {
+        await lp.click('button[aria-label="From the top"]');
+        await lp.click('button[aria-label="Listen: each line in their own voice"]');
+      } else {
+        await lp.click('button[aria-label="Listen: each line in their own voice"]');
+        await lp.click('button[aria-label="From the top"]');
+      }
+      // Played to the end: a voice given for every line and each of its parts played, or nothing new for 20 seconds once
+      // the last line is on (the theater shows the last line a beat before its voice starts: waiting only on the stage
+      // called the night done with the last part still to come).
+      let last = -1;
+      let still = 0;
+      await until("the night played through", async () => {
+        const playedNow = await lp.evaluate(() => window.__audio.played.filter((s) => s.includes("/media/")));
+        const n = playedNow.length;
+        still = n === last ? still + 1 : 0;
+        last = n;
+        const heard = (v) => (v.parts ? v.parts.map((p) => p.id).filter(Boolean) : v.id ? [v.id] : []).every((id) => playedNow.some((s) => s.includes(id)));
+        const done = night.every((_, i) => given.some((v) => v.i === i && heard(v)));
+        if (done && still >= 2) return true;
+        return n > 0 && still >= 20 && (await lp.locator(".theater-after-dark").innerText()).includes(lastWords);
+      }, 150_000, 1000);
+      const played = (await lp.evaluate(() => window.__audio.played)).filter((s) => s.includes("/media/")).map((s) => s.split("/media/")[1]);
+      // Every part the server gave, line by line, played, and in that order.
+      // A line can be answered twice (the line on stage when Listen was pressed, asked again from the top): either answer
+      // may be the one played, so each part counts as played in any of its answers' ids.
+      const byLine = new Map();
+      const answers = new Map();
+      for (const v of given) {
+        byLine.set(v.i, v);
+        answers.set(v.i, [...(answers.get(v.i) ?? []), v]);
+      }
+      const partsOf = (v) => (v.parts ? v.parts.flatMap((p) => (p.id ? [p.id] : [])) : v.id ? [v.id] : []);
+      const wantParts = [...byLine.keys()].sort((x, y) => x - y).flatMap((i) => {
+        const all = answers.get(i).map(partsOf);
+        return all[0].map((_, k) => all.map((ids) => ids[k]).filter(Boolean));
+      });
+      const want = wantParts.map((ids) => ids[0]);
+      assert(byLine.size === night.length, `a voice asked for every line (${byLine.size} of ${night.length})`);
+      let at = 0;
+      const skipped = wantParts.filter((ids) => {
+        const j = Math.min(...ids.map((id) => played.indexOf(id, at)).filter((x) => x >= 0));
+        if (!Number.isFinite(j)) return true;
+        at = j + 1;
+        return false;
+      }).map((ids) => ids[0]);
+      const lineOf = (id) => [...byLine.entries()].find(([, v]) => v.id === id || v.parts?.some((p) => p.id === id))?.[0];
+      assert(skipped.length === 0, `${skipped.length} of ${want.length} parts never played, or out of turn: line(s) ${skipped.map((id) => `#${(lineOf(id) ?? -1) + 1}`).join(", ")} of ${night.length}; played ${played.length}, last played ${played.slice(-3).join(",")}; wanted last ${want.slice(-3).join(",")}; answers ${asked.slice(-4).join(" | ")}; audio ${(await lp.evaluate(() => window.__audio.log)).slice(-12).join(", ")}`);
+      // Who said it: Dex (he) in a man's voice, Juniper (she) in a woman's; the narrator read every *action*.
+      const made = seen.speech.slice(speechFrom);
+      const kind = (voice) => (/^(?:a|b)f_|^(?:orpheus:)?(?:tara|leah|jess|mia|zoe)$/.test(voice) ? "she" : /^(?:a|b)m_|^(?:orpheus:)?(?:leo|dan|zac)$/.test(voice) ? "he" : null);
+      const words = (t) => t.replace(/\*[^*]*\*/g, " ").replace(/\s+/g, " ").trim();
+      const norm = (t) => t.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
+      const wrong = [];
+      const unsaid = [];
+      const unnarrated = [];
+      night.forEach((l, i) => {
+        const said = norm(words(l.text));
+        if (!said) return;
+        const heard = made.filter((m) => norm(m.input).includes(said));
+        if (!heard.length) unsaid.push(`#${i + 1}`);
+        const want = l.who === "a" ? "he" : "she";
+        for (const m of heard) if (m.voice !== "bm_george" && kind(m.voice) && kind(m.voice) !== want) wrong.push(`#${i + 1} in ${m.voice}`);
+        const action = norm(l.text.match(/\*([^*]*)\*/)?.[1] ?? "").split(" ").slice(0, 2).join(" ");
+        if (action && !made.some((m) => m.voice === "bm_george" && norm(m.input).includes(action))) unnarrated.push(`#${i + 1} ${action}`);
+      });
+      // Voices made earlier (🗣 Hear it, or kept from before) aren't asked for again: only what was asked for now is checked.
+      assert(unsaid.length <= 2, `lines whose words were never voiced: ${unsaid.join(", ")}`);
+      assert(wrong.length === 0, `read in the other kind of voice: ${wrong.join(", ")}`);
+      assert(unnarrated.length <= 2, `actions the narrator never read: ${unnarrated.join(", ")}`);
       const sound = await until("the place's sound", async () => {
         const r = await (await api(owner, `/api/admin/after-dark/place-sound?venue=${encodeURIComponent("elsewhere@her living room")}`)).json();
         return r.status === "ready" ? r : null;
       }, 60_000, 2000);
       const file = await api(owner, `/api/admin/after-dark/place-sound/${sound.id}`);
       assert(file.ok() && (file.headers()["content-type"] ?? "").startsWith("audio/"), "it plays as audio");
-      await page.click('button[aria-label="Stop listening"]');
+      await lp.close();
     });
 
     await step("↻ Redraw from the gallery: the picture's context, then a new one of the same moment", async () => {
@@ -440,7 +566,8 @@ async function main() {
     await step("🎬 Video of the night: the storyboard plans its shots, each from a picture", async () => {
       await page.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".theater-after-dark", { timeout: 30_000 });
-      await page.locator("button", { hasText: "Video of the night" }).first().click();
+      // 🎬 is in ✨ Make more (admins), else the top bar.
+      await (await make()).locator("button", { hasText: "Video of the night" }).first().click();
       const board = page.locator('[aria-label="Storyboard"]');
       await board.waitFor({ timeout: 60_000 });
       await until("its shots", async () => (await board.locator(".ad-storyboard-grid li").count()) >= 3, 60_000);
@@ -500,6 +627,8 @@ async function main() {
         await route.continue();
       });
       const next = subPage.locator(".ad-theater-bar button[type=submit]");
+      // ⋯ stays open after the pick, and a tap outside an open menu only closes it: close it first.
+      await subPage.keyboard.press("Escape");
       await next.click();
       await until("Writing… on Next", async () => (await next.isVisible()) && (await next.innerText()).includes("Writing…"), 2_000, 100);
       await until("Next back", async () => (await next.isVisible()) && !(await next.innerText()).includes("Writing…"), 90_000);
@@ -517,7 +646,9 @@ async function main() {
       await subPage.waitForSelector(".theater-after-dark", { timeout: 30_000 });
       const cast = await subPage.locator(".theater-after-dark .scene-cast").evaluate((el) => getComputedStyle(el).pointerEvents);
       assert(cast === "none", `the cast row takes clicks (${cast})`);
-      await subPage.locator(".ad-theater-tabs button", { hasText: "Two sides" }).click({ timeout: 5_000 });
+      // The night's tabs are in ⋯ below 1360px wide (2026-12-10 declutter, PR 2869; the strip under the stage is gone).
+      await subPage.click(".ad-tools-toggle");
+      await subPage.locator(".ad-tools-steps button", { hasText: "Two sides" }).click({ timeout: 5_000 });
       await subPage.locator(".ad-tab-sheet").waitFor({ timeout: 10_000 });
       await until("the Two sides tab", async () => (await subPage.locator('.ad-tab-sheet .ad-page-tabbar [role="tab"][aria-selected="true"]').innerText()).includes("Two sides"), 10_000);
       await subPage.locator('.ad-tab-sheet .ad-page-tabbar [role="tab"]', { hasText: "Gallery" }).click({ timeout: 5_000 });
@@ -534,7 +665,31 @@ async function main() {
       await phone.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
       await phone.waitForSelector(".theater-after-dark", { timeout: 30_000 });
       await phone.click(".ad-tools-toggle");
-      await phone.locator(".ad-tools-steps button", { hasText: "Drawing ahead" }).waitFor({ timeout: 10_000 });
+      // On a phone ⋯ is the sheet of every tool, Make more's among them (Draw ahead is in Make more).
+      const makeIn = phone.locator(".ad-tools-steps .ad-make-toggle");
+      await makeIn.waitFor({ timeout: 5_000 }).catch(() => {});
+      if (await makeIn.count()) {
+        await makeIn.click({ timeout: 10_000 }).catch(async (err) => {
+          const top = await makeIn.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return `${Math.round(r.top)}px from the top, ${hit ? `${hit.tagName}.${[...hit.classList].join(".")}` : "nothing"} under its middle, inert ${Boolean(el.closest("[inert]"))}`;
+          });
+          throw new Error(`✨ Make more in ⋯ can't be tapped (${top}): ${err.message.split("\n")[0]}`);
+        });
+        await phone.waitForTimeout(400);
+        await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone-make-more.png") });
+        assert(await phone.locator(".ad-tools-steps .ad-make-more.open").count(), "⋯ then ✨ Make more doesn't open on a phone");
+      }
+      await phone
+        .locator(".ad-tools-steps button", { hasText: "Draw" })
+        .filter({ hasText: "ahead" })
+        .first()
+        .waitFor({ timeout: 10_000 })
+        .catch(async (err) => {
+          const rows = await phone.evaluate(() => [...document.querySelectorAll(".ad-tools-steps button")].map((b) => `${b.className}:${b.textContent.trim().slice(0, 18)}:${b.getBoundingClientRect().height > 0}`).join(" | "));
+          throw new Error(`no Draw ahead in ⋯ (${rows}): ${err.message.split("\n")[0]}`);
+        });
       const wide = await phone.evaluate(() => document.documentElement.scrollWidth);
       assert(wide <= 392, `no sideways scroll (${wide}px)`);
       // Off the left edge never scrolls, so scrollWidth can't see it: every row of ⋯, and ✍️'s list open, on screen.
@@ -554,6 +709,84 @@ async function main() {
       assert(off.length === 0, `⋯ runs off the screen: ${off.join(", ")}`);
       await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone.png") });
       await phone.close();
+    });
+
+    // Dave, 2026-12-10, on his phone: the theater too crowded, controls spilling out of their row, the title and the
+    // roleplay cut with "…". The layout rules (scripts/layout-audit.mjs) at 390px, in the states he saw it in: at rest,
+    // listening (📖 beside 🔈), and while the next lines are still being written (Writing…).
+    const phoneFindings = [];
+    await step("the phone: the theater at rest, listening and writing has no control cut off or covered, and no title cut with …", async () => {
+      const phone = await owner.newPage();
+      await phone.setViewportSize({ width: 390, height: 844 });
+      watch(phone);
+      await phone.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      await phone.goto(`${app.base}${PAGE}`, { waitUntil: "domcontentloaded" });
+      await phone.waitForSelector(".theater-after-dark", { timeout: 30_000 });
+      await phone.waitForTimeout(1500);
+      await phoneAudit(phone, "at rest", phoneFindings);
+      await phone.click('button[aria-label="Listen: each line in their own voice"]');
+      await phone.waitForTimeout(500);
+      await phoneAudit(phone, "listening", phoneFindings);
+      await phone.click('button[aria-label="Stop listening"]').catch(() => {});
+      // The next lines held back 8 s, so the page is caught while they're written.
+      await phone.route("**/api/admin/after-dark", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await new Promise((r) => setTimeout(r, 8000));
+        await route.continue().catch(() => {});
+      });
+      const nextButton = phone.locator(".ad-theater-bar button[type=submit]");
+      if (await nextButton.count()) {
+        await phone.locator(".theater .ad-player").getByRole("button", { name: "Catch up" }).click().catch(() => {});
+        await nextButton.click();
+        await phone.waitForTimeout(1200);
+        await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-theater-phone-writing.png") });
+        await phoneAudit(phone, "writing", phoneFindings);
+      }
+      await phone.close();
+      const errs = phoneFindings.filter((f) => f.level === "error");
+      assert(errs.length === 0, errs.slice(0, 4).map((f) => `${f.state}: ${f.rule} ${f.el} ${f.detail}`).join(" | "));
+    });
+
+    // Step in on a phone (no browser test opened it before 2026-12-10): a scene with a line and a reply, at rest, reading
+    // aloud, and while the reply is written (Sending…).
+    await step("the phone: Step in at rest, reading aloud and sending has no control cut off or covered, and no title cut with …", async () => {
+      const call = async (path, data) => {
+        const res = data === undefined ? await owner.request.get(`${app.base}${path}`) : await owner.request.post(`${app.base}${path}`, { headers: { origin: app.base }, data });
+        assert(res.ok(), `${path}: HTTP ${res.status()}`);
+        return res.json();
+      };
+      const who = (await call("/api/admin/after-dark/step-in")).cast?.find((c) => c.id === HER)?.id ?? (await call("/api/admin/after-dark/step-in")).cast?.[0]?.id;
+      assert(who, "someone to step in with");
+      const made = await call("/api/admin/after-dark/step-in", { character_id: who, place: "venue:corner_cafe", roleplay: { id: "neighbours", you: 1 }, opening: 0 });
+      await call(`/api/admin/after-dark/step-in/${made.id}`, { action: "send", text: "I lean on the door frame and hold out the parcel." });
+      const phone = await owner.newPage();
+      await phone.setViewportSize({ width: 390, height: 844 });
+      watch(phone);
+      await phone.addInitScript({ path: join(ROOT, "scripts", "fake-audio.mjs") });
+      await phone.goto(`${app.base}/after-dark/step-in/${made.id}`, { waitUntil: "domcontentloaded" });
+      await phone.waitForSelector(".ad-si-scene", { timeout: 30_000 });
+      await phone.waitForTimeout(1500);
+      await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-step-in-phone.png") });
+      await phoneAudit(phone, "Step in", phoneFindings, ".ad-si-scene");
+      const aloud = phone.locator(".ad-si-scene button", { hasText: "Aloud" });
+      if (await aloud.count()) {
+        await aloud.first().click();
+        await phone.waitForTimeout(500);
+        await phoneAudit(phone, "Step in aloud", phoneFindings, ".ad-si-scene");
+      }
+      await phone.route(`**/api/admin/after-dark/step-in/${made.id}`, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        await new Promise((r) => setTimeout(r, 8000));
+        await route.continue().catch(() => {});
+      });
+      await phone.locator("#ad-si-line").fill("I set the parcel down and ask what's in it.");
+      await phone.locator(".ad-si-scene button[type=submit]").click();
+      await phone.waitForTimeout(1200);
+      await phone.screenshot({ path: join(OUT_DIR, "e2e-after-dark-step-in-phone-sending.png") });
+      await phoneAudit(phone, "Step in sending", phoneFindings, ".ad-si-scene");
+      await phone.close();
+      const errs = phoneFindings.filter((f) => f.level === "error" && f.state.startsWith("Step in"));
+      assert(errs.length === 0, errs.slice(0, 4).map((f) => `${f.state}: ${f.rule} ${f.el} ${f.detail}`).join(" | "));
     });
 
     await step("no page errors along the way", async () => {

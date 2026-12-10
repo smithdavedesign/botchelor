@@ -34,6 +34,8 @@ const JUNIPER = "house-juniper";
 const LOOKS = { gender: "woman", ethnicity: "caucasian", hair_style: "straight", hair_color: "blonde", eyes: "blue", body: "curvy", outfit: "casual", after_dark: { outfit: "lingerie" } };
 
 const results = [];
+/** Set once there's a browser: a screenshot of each open page when a step fails (.data/scene-fail-<step>-<page>.png). */
+let onFail = async () => {};
 async function step(name, fn) {
   try {
     await fn();
@@ -41,6 +43,7 @@ async function step(name, fn) {
     console.log(`  ✓ ${name}`);
   } catch (err) {
     results.push(false);
+    await onFail(results.length).catch(() => {});
     console.log(`  ✗ ${name}\n      ${err instanceof Error ? err.message : err}`);
   }
 }
@@ -136,7 +139,12 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const ctx = await browser.newContext();
+    // The crossing into After Dark (app/Threshold.tsx) is seen once a tab: seen already, so it never covers a step.
+    await ctx.addInitScript(() => sessionStorage.setItem("bz-threshold:after-dark", "1"));
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: app.base }]);
+    onFail = async (n) => {
+      for (const [i, p] of ctx.pages().entries()) await p.screenshot({ path: join(ROOT, ".data", `scene-fail-${n}-${i}.png`) }).catch(() => {});
+    };
     assert((await ctx.request.post(`${app.base}/api/auth/register`, { data: { handle: `e2escene${Date.now() % 1e6}`, password: "a-long-e2e-password-1", attest: true } })).ok(), "register");
     assert((await ctx.request.post(`${app.base}/api/admin/claim`, { headers: { "x-frontier-key": ADMIN_PASSWORD } })).ok(), "claiming admin");
 
@@ -151,6 +159,8 @@ async function main() {
       [LEXI, owner, JSON.stringify({ looks: LOOKS })],
     );
     await db.query(`insert into adult_switches (owner_id, character_id) values ($1, $2)`, [owner, LEXI]);
+    // Her picture passed the over-18 check (lib/adult/base-age.ts): without it a switch lets nobody in (since 2026-11).
+    await db.query(`update characters set base_age_ok = true, base_age_source = 'hive', base_age_at = now() where id = $1`, [LEXI]);
     // Her pictures so far: a baseline drawn but never picked as her face, and a body reference already set
     // (lib/adult/readiness.ts: a face picked is what's missing). A PG portrait of the repo's own stands in for both.
     const portrait = readFileSync(join(ROOT, "public", "cast", "house-imogen-v3.webp"));
@@ -203,7 +213,8 @@ async function main() {
       await picker.waitFor();
       await picker.getByRole("searchbox", { name: "Search the scenes" }).fill("double date");
       await picker.locator(".ad-scene-card", { hasText: "An awkward double date" }).getByRole("button", { name: "Go here →" }).click();
-      await picker.getByRole("radio", { name: /Blind date/ }).click();
+      // The roleplays are cards, pressed (aria-pressed), not radios (2026-12 picker).
+      await picker.getByRole("list", { name: "Roleplays" }).getByRole("button", { name: /Blind date/ }).click();
       await picker.getByRole("button", { name: /^Go/ }).click();
       await picker.waitFor({ state: "hidden" });
       await page.waitForFunction(() => /An awkward double date/.test(document.querySelector(".ad-start-card")?.textContent ?? "") && /Blind date/.test(document.querySelector(".ad-start-card")?.textContent ?? ""), null, { timeout: 10_000 });
@@ -232,11 +243,11 @@ async function main() {
       const first = seen[0] ?? "";
       assert(/Tonight's situation: an awkward double date with a smug couple who finish each other's sentences/.test(first), "no situation in the first prompt");
       assert(/Only the two of them speak: (?:Lexi and Juniper Vale|Juniper Vale and Lexi)\./.test(first), "the two-of-them rule still bans the couple");
-      assert(/This chapter's roleplay, chosen by the viewer: Blind date\. A friend set (?:Lexi and Juniper|Juniper and Lexi) up/.test(first), "no roleplay in the first prompt");
+      assert(/Tonight's roleplay, chosen by the viewer: Blind date\. A friend set (?:Lexi and Juniper|Juniper and Lexi) up/.test(first), "no roleplay in the first prompt");
       assert(/just cut to An awkward double date/.test(first), "the first lines weren't told they're arriving there");
       assert(seen.slice(1).every((p) => /Tonight's situation: an awkward double date/.test(p)), "a later step lost the situation");
       assert(/"doing" says what they're doing now in 2 to 6 plain words, in the roleplay's own terms/.test(first), "the writer wasn't asked what they're doing");
-      assert(/- This chapter is the roleplay the viewer chose: Blind date\. Every line plays it/.test(first), "the roleplay doesn't lead the rules");
+      assert(/- Tonight is the roleplay the viewer chose: Blind date\. Every line plays it/.test(first), "the roleplay doesn't lead the rules");
       assert(/each "why" also says how the line plays it/.test(first), "the why doesn't cite the roleplay");
     });
 
@@ -252,6 +263,9 @@ async function main() {
     });
 
     await step("Picture this shows what it'll be drawn from, field by field, and takes the owner's corrections", async () => {
+      // 📷 is in ✨ Make more (lib/adult/rollout.ts make_more, on for admins).
+      const makeToggle = theater.locator(".ad-make-toggle");
+      if (await makeToggle.count()) await makeToggle.click();
       await theater.getByRole("button", { name: "Pictures and clips" }).click();
       await page.getByRole("menuitem", { name: /Picture this moment/ }).click();
       const panel = page.getByRole("dialog", { name: "Create a picture of this moment" });
@@ -283,7 +297,7 @@ async function main() {
       const { prompt } = await res.json();
       console.log(`      ${prompt}`);
       // One context for every picture (PR 3): drawn from their two faces, never guessed from words.
-      assert(/Make one photograph of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
+      assert(/Make one (?:photograph|.{0,40}?illustration) of the .+ from Picture 1 and the .+ from Picture 2 together/.test(prompt), "not drawn from their faces");
       assert(/The place: an awkward double date with a smug couple who finish each other's sentences\./.test(prompt), "no double date in the place");
       assert(/in a fitted white t-shirt and blue jeans/.test(prompt), "Lexi isn't in her own everyday outfit");
       assert(/both fully clothed/.test(prompt), "not fully clothed at a restaurant");
@@ -320,8 +334,10 @@ async function main() {
       await page.waitForFunction((w) => [...document.querySelectorAll(".scene-char-b .ad-living-face img, .scene-char-b .ad-living-face video")].some((el) => el.getAttribute("src")?.includes(w)), want, { timeout: 15_000 });
       assert((await page.locator(".scene-char-a .ad-living-face").count()) === 0, "Juniper has a living face she was never given");
       await shot("living");
-      await page.getByRole("button", { name: "More tools" }).click();
-      await page.getByRole("button", { name: "✨ Bring them to life" }).click();
+      // ✨ Bring them to life is in ✨ Make more (admins), else ⋯.
+      if (await page.locator(".ad-make-toggle").count()) await page.locator(".ad-make-toggle").click();
+      else await page.getByRole("button", { name: "More tools" }).click();
+      await page.getByRole("button", { name: /✨ Bring them to life/ }).click();
       await page.waitForFunction(() => /no face yet/.test(document.querySelector(".ad-theater-note")?.textContent ?? ""), null, { timeout: 15_000 });
     });
     await ctx.close();

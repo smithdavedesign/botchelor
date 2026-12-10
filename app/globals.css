@@ -10598,12 +10598,12 @@ html.ad-studio-locked {
     flex-wrap: nowrap;
     justify-content: flex-start;
   }
+  /* The name whole, over two lines if it must: never cut with "…" (Dave, 2026-12-10: no ellipsis on titles). */
   .ad-studio-head h1 {
     font-size: 1.25rem;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex: 1;
+    overflow-wrap: anywhere;
   }
   .ad-studio-back {
     display: inline-flex;
@@ -17009,4 +17009,6 @@ a.badge-flair {
 /* Go deeper's dials (app/create/DialsField.tsx): a short label over each row of chips, then the two lines. */
 .dials .dials-row { margin: 0.5rem 0; }
 .dials .dials-row > p { margin: 0 0 0.25rem; }
+/* At least 24px tall to tap (WCAG 2.5.8): the plain chip is 23px (found by npm run e2e:visual, 2026-12-10). */
+.dials .chips button.chip { min-height: var(--space-5); }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
