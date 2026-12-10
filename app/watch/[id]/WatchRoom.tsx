@@ -16,7 +16,7 @@ import { shortName } from "@/lib/names";
 import { useReplay } from "@/app/useReplay";
 import { requestJson } from "@/app/request";
 import { clientMsg } from "@/lib/i18n/translate";
-import { DATE_ACTS, DATE_VARIABLES, endingLabel, ENDINGS, formatCountdown, preshowCountdownLabel, VARIABLE_LABELS } from "@/lib/rules";
+import { DATE_ACTS, DATE_VARIABLES, endingLabel, ENDINGS, formatCountdown, preshowCountdownLabel, VARIABLE_LABELS, WATCH_POLL_SECONDS } from "@/lib/rules";
 import type { Turn } from "@/lib/conversation";
 import type { RoomState } from "@/lib/watch";
 import { placeAt } from "@/lib/venues";
@@ -123,6 +123,7 @@ function RoomPanel({
   hideLabel = "Hide the sidebar",
   hideIcon = "⇥",
   className = "",
+  onTab,
 }: {
   state: RoomState;
   sync: () => void;
@@ -135,6 +136,8 @@ function RoomPanel({
   hideLabel?: string;
   hideIcon?: string;
   className?: string;
+  /** Told the tab on show, so the room can keep its floating vote card (VoteToast) off while the Vote tab is in view. */
+  onTab?: (tab: RoomTab) => void;
 }) {
   // The opening tab, then the viewer's choice stands (it never jumps when, say, they vote). One move of its own: a room
   // opened before its predictions did (a just-started room renders before its clock runs) goes to Vote when they open,
@@ -147,6 +150,7 @@ function RoomPanel({
   useEffect(() => {
     if (hasVote && callNow && !touched.current) setTab("vote");
   }, [hasVote, callNow]);
+  useEffect(() => onTab?.(tab), [tab, onTab]);
   const live = voteLive(state);
   return (
     <aside className={`room-panel${dark ? " is-dark" : ""}${className ? ` ${className}` : ""}`} aria-label={t("The room")}>
@@ -227,6 +231,9 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
   // On a phone the room's panel sat under the whole transcript (~2,900px down): a bar pinned to the bottom opens it as a
   // sheet on the tab tapped. Null when the sheet is shut; wide screens never set it (the bar is phone-only CSS).
   const [sheet, setSheet] = useState<RoomTab | null>(null);
+  // The tab the room's panel shows, and whether the panel sits beside the date (wide screens) or behind the phone bar.
+  const [panelTab, setPanelTab] = useState<RoomTab | null>(null);
+  const narrow = useNarrow("(max-width: 59.99rem)");
   const busy = useRef(false);
 
   // The heartbeat: register presence, advance the template clock / air the finale, pull fresh tallies.
@@ -302,6 +309,8 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
   // somebody says something in the chat.
   const openRoom = state.turns.length === 0 && inPreshow(state);
   const folded = openRoom && state.messages.length === 0;
+  // The floating vote card steps aside while the Vote tab itself is on screen: in the phone sheet, or beside the date.
+  const voteInView = panelTab === "vote" && (sheet !== null || (!narrow && !folded && !chatHidden));
 
   return (
     <div className={openRoom ? "watch is-open-room" : "watch"}>
@@ -369,6 +378,7 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
               onHide={() => setSheet(null)}
               hideLabel={t("Close")}
               hideIcon="✕"
+              onTab={setPanelTab}
             />
           </>
         ) : folded ? null : chatHidden ? (
@@ -381,7 +391,7 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
             </p>
           </aside>
         ) : (
-          <RoomPanel state={state} sync={sync} tabs={["vote", "chat"]} start={firstTab(state, ["vote", "chat"], { phone: false, replay: false })} onHide={toggleChat} />
+          <RoomPanel state={state} sync={sync} tabs={["vote", "chat"]} start={firstTab(state, ["vote", "chat"], { phone: false, replay: false })} onHide={toggleChat} onTab={setPanelTab} />
         )}
       </div>
       {/* Phone only (CSS): the vote and the chat within thumb's reach, wherever the date has scrolled to. The open room
@@ -399,6 +409,7 @@ function Room({ initial, autoStart }: { initial: RoomState; autoStart: boolean }
           </button>
         </nav>
       )}
+      {!openRoom && <VoteToast state={state} onDone={sync} hidden={voteInView} />}
     </div>
   );
 }
@@ -475,6 +486,7 @@ function Theater({
   const preshow = !isReplay && turns.length === 0 && inPreshow(state);
   const tabs: RoomTab[] = ["chat", "script", "vote"];
   const open = side || phone;
+  const [panelTab, setPanelTab] = useState<RoomTab | null>(null);
 
   return (
     <div className={`theater theater-room${open ? " with-side" : ""}`}>
@@ -572,6 +584,9 @@ function Theater({
         )}
       </div>
 
+      {/* Floats over the scene on a wide screen; on a phone it's a strip between the scene and the thread (CSS), so it
+          never covers the newest lines or the message box. */}
+      {!isReplay && <VoteToast state={state} onDone={sync} hidden={open && panelTab === "vote"} dark />}
       {open && (
         <RoomPanel
           // Remounted once the screen size is known, so a phone opens on the date.
@@ -582,6 +597,7 @@ function Theater({
           tabs={tabs}
           start={firstTab(state, tabs, { phone, replay: isReplay })}
           onHide={phone ? undefined : () => showSide(false)}
+          onTab={setPanelTab}
           script={
             <>
               {preshow && <Preshow state={state} left={preshowLeft} tone="dark" onStart={onStart} />}
@@ -927,6 +943,132 @@ function useCountdown(seconds: number | null): number | null {
 
 const fmtClock = formatCountdown;
 
+type PollId = "chemistry" | "question" | "chaos";
+
+/**
+ * Casting a vote on one poll. The tap shows as your vote at once; the next sync confirms it (or the error reverts it).
+ * Shared by the Vote tab's cards and the floating vote card, so both vote the same way.
+ */
+function usePollVote(roomId: string, poll: PollId, tally: RoomState["chemistry"], onDone: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const mine = pending ?? tally.my_choice;
+  async function vote(choice: string): Promise<boolean> {
+    if (busy || !tally.open) return false;
+    setBusy(true);
+    setError(null);
+    setPending(choice);
+    const res = await requestJson(`/api/watch-parties/${roomId}/votes`, { poll, choice });
+    if (!res.ok) {
+      setError(res.message);
+      setPending(null);
+    }
+    setBusy(false);
+    onDone();
+    return res.ok;
+  }
+  return { busy, error, mine, vote };
+}
+
+/** Whether a media query matches, kept current as the window changes (false on the server and the first render). */
+function useNarrow(query: string): boolean {
+  const [match, setMatch] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    setMatch(mq.matches);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
+/**
+ * The floating vote card (2026-12-10, Dave: "if you're not on the vote tab you don't see the countdown or a new vote").
+ * It pops up over the date when a poll opens, with the poll's options and its countdown, and is gone again once the
+ * poll closes, until the next one. One poll is open at a time (lib/watch.ts POLL_WINDOWS). It folds to a small pill
+ * once you've voted, or on "–"; a tap on the pill opens it again (to change your vote). Off while the Vote tab is on
+ * screen, which shows the same poll in full.
+ */
+function VoteToast({ state, onDone, hidden, dark = false }: { state: RoomState; onDone: () => void; hidden: boolean; dark?: boolean }) {
+  const t = useT();
+  const open: { poll: PollId; title: string; tally: RoomState["chemistry"] } | null = state.question.open
+    ? { poll: "question", title: t("Which question hangs over the challenge?"), tally: state.question }
+    : state.chaos.open
+      ? { poll: "chaos", title: `🎲 ${t("Throw them a curveball")}`, tally: state.chaos }
+      : state.chemistry.open
+        ? { poll: "chemistry", title: t("Do they have chemistry?"), tally: state.chemistry }
+        : null;
+  if (!open || hidden) return null;
+  const className = `vote-toast${dark ? " is-dark" : ""}`;
+  // Keyed by the poll, so each new vote opens full size with nothing carried over from the last.
+  return <VoteToastCard key={open.poll} className={className} roomId={state.id} poll={open.poll} title={open.title} tally={open.tally} onDone={onDone} />;
+}
+
+function VoteToastCard({
+  className,
+  roomId,
+  poll,
+  title,
+  tally,
+  onDone,
+}: {
+  className: string;
+  roomId: string;
+  poll: PollId;
+  title: string;
+  tally: RoomState["chemistry"];
+  onDone: () => void;
+}) {
+  const t = useT();
+  const { busy, error, mine, vote } = usePollVote(roomId, poll, tally, onDone);
+  const left = useCountdown(tally.closes_in);
+  const [folded, setFolded] = useState(false);
+  if (left === null || left <= 0) return null;
+  const time = fmtClock(left);
+  const share = Math.min(100, (left / WATCH_POLL_SECONDS) * 100);
+  if (folded) {
+    return (
+      <button type="button" className={`${className} is-folded`} onClick={() => setFolded(false)} aria-label={`${title} · ${time}`}>
+        <span className="watch-dot" aria-hidden /> {mine ? `✓ ${t("Voted")}` : t("Vote open")}
+        <span className="vote-toast-time">{time}</span>
+      </button>
+    );
+  }
+  return (
+    <section className={className} aria-label={t("Live vote")}>
+      <div className="vote-toast-head">
+        <span className="watch-dot" aria-hidden />
+        <strong className="vote-toast-title">{title}</strong>
+        <span className="vote-toast-time">{time}</span>
+        <button type="button" className="vote-toast-fold" onClick={() => setFolded(true)} aria-label={t("Minimize")} title={t("Minimize")}>
+          –
+        </button>
+      </div>
+      <div className="vote-toast-options" role="radiogroup" aria-label={title}>
+        {tally.options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={mine === o.id}
+            className={`vote-toast-option${mine === o.id ? " chosen" : ""}`}
+            disabled={busy}
+            onClick={async () => {
+              if (await vote(o.id)) setFolded(true);
+            }}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <span className="vote-toast-bar" style={{ width: `${share}%` }} aria-hidden />
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
 /**
  * One audience poll. While it's open the options are big tappable choices with a live countdown and a clear
  * "your vote" state (changeable until it closes); once it closes it turns into a results card marked
@@ -950,26 +1092,8 @@ function PollCard({
   onDone: () => void;
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // The tap shows as your vote at once; the next sync confirms it (or the error reverts it).
-  const [pending, setPending] = useState<string | null>(null);
+  const { busy, error, mine, vote } = usePollVote(roomId, poll, tally, onDone);
   const left = useCountdown(tally.open ? tally.closes_in : null);
-  const mine = pending ?? tally.my_choice;
-
-  async function vote(choice: string) {
-    if (busy || !tally.open) return;
-    setBusy(true);
-    setError(null);
-    setPending(choice);
-    const res = await requestJson(`/api/watch-parties/${roomId}/votes`, { poll, choice });
-    if (!res.ok) {
-      setError(res.message);
-      setPending(null);
-    }
-    setBusy(false);
-    onDone();
-  }
 
   if (tally.show_results) {
     const max = Math.max(1, ...tally.options.map((o) => o.count));

@@ -2825,7 +2825,13 @@ const catalog: Catalog = {
     "Goes polite and cold": "Jadi sopan dan dingin",
     "Explains too much": "Menjelaskan terlalu banyak",
     "Snaps back": "Membalas ketus",
-    "Share {name}": "Bagikan {name}"
+    "Share {name}": "Bagikan {name}",
+    "Which question hangs over the challenge?": "Pertanyaan mana yang menggantung di tantangan?",
+    "Throw them a curveball": "Beri mereka kejutan",
+    "Voted": "Sudah memilih",
+    "Vote open": "Voting dibuka",
+    "Live vote": "Voting langsung",
+    "Minimize": "Perkecil"
   },
   "server": {
     "Ended": "Selesai",

@@ -2825,7 +2825,13 @@ const catalog: Catalog = {
     "Goes polite and cold": "Fica educado e frio",
     "Explains too much": "Explica demais",
     "Snaps back": "Responde atravessado",
-    "Share {name}": "Compartilhar {name}"
+    "Share {name}": "Compartilhar {name}",
+    "Which question hangs over the challenge?": "Qual pergunta paira sobre o desafio?",
+    "Throw them a curveball": "Jogue uma surpresa neles",
+    "Voted": "Você votou",
+    "Vote open": "Votação aberta",
+    "Live vote": "Votação ao vivo",
+    "Minimize": "Minimizar"
   },
   "server": {
     "Ended": "Encerrado",

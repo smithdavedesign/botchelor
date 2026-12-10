@@ -495,6 +495,15 @@ export function preshowCountdownLabel(secondsLeft: number | null): string {
   return secondsLeft > 0.5 ? `Starts in ${formatCountdown(secondsLeft)}` : "Starting now…";
 }
 
+/**
+ * How long each audience poll stays open, in seconds (2026-12-10, Dave: "the live voting takes forever, users will
+ * bounce"). A poll used to run phase to phase, 1:45 for the question and the chaos button. A room has one or two
+ * people in it (about ten visitors a day), so nobody is waiting on a crowd: 30 seconds is long enough to read three or
+ * four short options on a phone and tap one, and short enough that the result lands while they're still watching.
+ * The polls take turns (lib/watch.ts POLL_WINDOWS), so only one is ever open.
+ */
+export const WATCH_POLL_SECONDS = 30;
+
 /** The phase at which the ending is shown and the finale airs (predictions close and resolve). */
 export const WATCH_DECISION_INDEX = WATCH_PHASE_INDEX.decision;
 
@@ -537,7 +546,7 @@ export const WATCH_AUDIENCE_PROMPTS = [
 export const WATCH_AUDIENCE_PROMPT_IDS = WATCH_AUDIENCE_PROMPTS.map((o) => o.id) as [string, ...string[]];
 
 /**
- * The chaos button (PRD "interactive theatre", the FAIR version). During the challenge the audience votes a
+ * The chaos button (PRD "interactive theatre", the FAIR version). At the twist the audience votes a
  * curveball from this bounded library; at the decision the room shows the canonical outcome (predictions
  * resolve on THAT, so they stay fair) AND a clearly-non-canon "chaos timeline" — the deterministic alternate
  * the winning curveball produces, computed with the Sliding Doors engine (no model call). Each curveball maps

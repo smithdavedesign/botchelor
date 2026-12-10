@@ -2825,7 +2825,13 @@ const catalog: Catalog = {
     "Goes polite and cold": "예의 바르게 차가워진다",
     "Explains too much": "설명을 너무 많이 한다",
     "Snaps back": "날카롭게 맞받아친다",
-    "Share {name}": "{name} 공유하기"
+    "Share {name}": "{name} 공유하기",
+    "Which question hangs over the challenge?": "챌린지 내내 어떤 질문이 맴돌까요?",
+    "Throw them a curveball": "둘에게 변화구를 던지세요",
+    "Voted": "투표 완료",
+    "Vote open": "투표 진행 중",
+    "Live vote": "실시간 투표",
+    "Minimize": "최소화"
   },
   "server": {
     "Ended": "종영",

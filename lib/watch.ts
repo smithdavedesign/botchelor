@@ -64,6 +64,7 @@ import {
   WATCH_MESSAGE_MAX,
   WATCH_PHASE_INDEX,
   WATCH_PHASES,
+  WATCH_POLL_SECONDS,
   WATCH_PRESENCE_WINDOW_SECONDS,
   WATCH_RATE_MAX,
   WATCH_RATE_WINDOW_SECONDS,
@@ -119,25 +120,29 @@ const LAST_AT = WATCH_PHASES[WATCH_PHASES.length - 1].at;
 const AT = (id: WatchPhaseId) => WATCH_PHASES[WATCH_PHASE_INDEX[id]].at;
 
 /**
- * Each audience poll's voting window [opens, closes) and the phase its results show from. One source of truth
- * for the server gate (pollOpenAt) and the room state, so a poll is never "open" while the room already shows
- * its results (the chemistry call used to stay votable through the decision with its buttons hidden).
+ * Each audience poll's voting window: it opens with a phase and stays open WATCH_POLL_SECONDS (rules.ts), and its
+ * results show from `reveal` (a phase, or "close": the moment voting ends). The polls take turns, one per beat (the
+ * question as the challenge starts, the curveball at the twist, chemistry at the verdict), so a viewer never has two
+ * to answer at once and the floating vote card (WatchRoom.tsx VoteToast) shows one at a time. One source of truth for
+ * the server gate (pollOpenAt) and the room state, so a poll is never "open" while the room already shows its results.
  */
-const POLL_WINDOWS: Record<WatchPoll, { opens: WatchPhaseId; closes: WatchPhaseId; reveal: WatchPhaseId }> = {
-  question: { opens: "act2", closes: "verdict", reveal: "verdict" },
-  chaos: { opens: "act2", closes: "verdict", reveal: "decision" },
-  chemistry: { opens: "verdict", closes: "decision", reveal: "decision" },
+const POLL_WINDOWS: Record<WatchPoll, { opens: WatchPhaseId; reveal: WatchPhaseId | "close" }> = {
+  question: { opens: "act2", reveal: "close" },
+  chaos: { opens: "twist", reveal: "decision" },
+  chemistry: { opens: "verdict", reveal: "decision" },
 };
 
 /** Whether a poll is open, whether its results show, and (while open) the seconds left to vote. */
 function pollWindow(poll: WatchPoll, clock: WatchClock): { open: boolean; show_results: boolean; closes_in: number | null } {
   const w = POLL_WINDOWS[poll];
-  const idx = clock.phase_index;
-  const open = clock.started && idx >= WATCH_PHASE_INDEX[w.opens] && idx < WATCH_PHASE_INDEX[w.closes];
+  const opensAt = AT(w.opens);
+  const closesAt = opensAt + WATCH_POLL_SECONDS;
+  const open = clock.started && !clock.ended && clock.elapsed >= opensAt && clock.elapsed < closesAt;
+  const revealAt = w.reveal === "close" ? closesAt : AT(w.reveal);
   return {
     open,
-    show_results: clock.started && idx >= WATCH_PHASE_INDEX[w.reveal],
-    closes_in: open ? Math.max(0, AT(w.closes) - clock.elapsed) : null,
+    show_results: clock.started && clock.elapsed >= revealAt,
+    closes_in: open ? Math.max(0, closesAt - clock.elapsed) : null,
   };
 }
 const ACT_WINDOWS: [number, number][] = [
@@ -299,7 +304,7 @@ export type RoomState = {
   chemistry: WatchPollTally;
   question: WatchPollTally & { prompt: string | null };
   /**
-   * The chaos button (fair interactive theatre): the audience votes a curveball during the challenge. At
+   * The chaos button (fair interactive theatre): the audience votes a curveball at the twist. At
    * the decision, `timeline` is the deterministic, clearly-non-canon alternate the winning curveball would
    * have produced. Predictions resolve on the real `ending` above, so this never touches fairness.
    */
@@ -465,7 +470,7 @@ export async function getRoomState(
     ? WATCH_AUDIENCE_PROMPTS.find((p) => p.id === questionTally.leading)?.label ?? null
     : null;
 
-  // The chaos button: votes open through the challenge, the winner + its (non-canon) timeline reveal at the decision.
+  // The chaos button: votes open at the twist, the winner + its (non-canon) timeline reveal at the decision.
   const chaosTally = await pollTally(
     db,
     partyId,
