@@ -1123,7 +1123,8 @@ describe("the video of the night", () => {
     expect(street.prompt).toContain("but not their clothes: they're dressed as the moment says, not nude: both fully clothed, shirts and tops on and done up.");
     expect(street.prompt).not.toContain("Explicit");
     // Lines 6 and 9 were in her bedroom: its set is the third picture, and the place has no name in it.
-    const bedroom = edits.filter((e) => e.prompt.includes("The place: her bedroom."));
+    // With the set, the words say where they are in its room, the room itself the set's (bedding drift, 2026-12-10).
+    const bedroom = edits.filter((e) => e.prompt.includes("Where they are in the place from Picture 3 (its room, its furniture, its bedding and its walls as they are there): her bedroom."));
     expect(bedroom).toHaveLength(2);
     for (const e of bedroom) {
       expect(e.images[2]).toMatch(/^data:image\/jpeg;base64,/);
@@ -1443,7 +1444,7 @@ describe("the video of the night", () => {
     const cast = reelCast(ca!, cb!);
     const long = keyframePrompt(cast, "word ".repeat(600), "the kitchen", 4, true);
     expect(long.length).toBeLessThanOrEqual(1500);
-    expect(long).toMatch(/The place: the kitchen\. Keep each of them as in their own picture.*Both are adults\.$/);
+    expect(long).toMatch(/Where they are in the place from Picture 3 \(its room, its furniture, its bedding and its walls as they are there\): the kitchen\. Keep each of them as in their own picture.*Both are adults\.$/);
     // Undressing: half undressed and explicit; before it, dressed and not.
     expect(keyframePrompt(cast, "x", null, 3, false)).toMatch(/they're half undressed, as the moment says\..*Explicit, uncensored, photorealistic\./);
     expect(keyframePrompt(cast, "x", null, 1, false)).toMatch(/they're dressed as the moment says, not nude: both fully clothed, shirts and tops on and done up\..*Photorealistic\. Both are adults\.$/);
