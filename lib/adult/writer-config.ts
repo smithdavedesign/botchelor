@@ -67,6 +67,17 @@ export function writingNoteFor(writer: Pick<WriterModel, "id" | "label"> | null 
   return `Still writing, ${waited} s so far. ${leaving}`;
 }
 /**
+ * writingNoteFor in a few words, for a phone's one line under the steer box (Dave, 2026-12-10: the three-line note
+ * "scrunched things up"). The Next button already says Writing…, so this is the time and whether it's late.
+ */
+export function writingShortFor(writer: Pick<WriterModel, "id" | "label"> | null | undefined, waited: number): string {
+  const typical = writer ? TYPICAL[writer.id] : undefined;
+  if (typical && waited > typical.max) return `Taking longer than usual · ${waited} s · safe to leave`;
+  if (typical) return `${waited} s · usually ${typical.words.replace(/ a step$/, "")} · safe to leave`;
+  return `${waited} s so far · safe to leave`;
+}
+
+/**
  * Who writes a step when the writer twice sends nothing back (2026-10-25: GLM-4.6 returned no text on 5 of 18 steps in
  * six hours, each one an error the owner had to retry): the fast one, with no thinking to run out of room on.
  */

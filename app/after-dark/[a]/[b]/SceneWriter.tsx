@@ -41,7 +41,7 @@ import FacesPanel, { pickedFace, type Faces } from "./Faces";
 import type { SteerSummary } from "@/lib/adult/steering";
 import RateMedia from "./RateMedia";
 import type { WriterOptions } from "@/lib/adult/writer";
-import { writingNoteFor } from "@/lib/adult/writer-config";
+import { writingNoteFor, writingShortFor } from "@/lib/adult/writer-config";
 import {
   answerLost,
   hasNewLines,
@@ -351,6 +351,7 @@ export default function SceneWriter({
   // The lines of the step being written are on the page already (the page saw them on the scene before the answer
   // came: lib/adult/write-watch.ts), and what's awaited is the rest of the step.
   const [linesIn, setLinesIn] = useState(false);
+  const writingShort = busy && linesIn ? "Lines in · finishing the step" : busy && (waited >= 10 || midWrite) ? writingShortFor(writerNow, waited) : null;
   const writingNote = busy && linesIn ? LINES_IN_NOTE : busy && (waited >= 10 || midWrite) ? `${note && !note.error ? `${note.text} ` : ""}${writingNoteFor(writerNow, waited)}` : null;
   // #1147 (the 2026-10-31-1744 visitor: a steer sent, the page closed mid-write, and no sign of it after): a steer
   // waiting on its lines is kept for this tab; reopened, the page says it's being written in, was used, or comes back.
@@ -861,6 +862,7 @@ export default function SceneWriter({
             characters={cast}
             busy={busy}
             note={writingNote ?? note?.text ?? null}
+            noteShort={writingNote ? writingShort : null}
             steerAgain={unfollowed ? { text: unfollowed.text, followed: unfollowed.followed, onResend: () => void send({ direction: unfollowed.text, steer_mode: unfollowed.mode }) } : null}
             onWrite={write}
             steerDraft={steerDraft}
