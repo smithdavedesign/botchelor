@@ -37,6 +37,7 @@ import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "../../house-bots";
 import { siteUrl } from "../../site";
 import { clockFields, heartbeat as heartbeatOf, type MoveClock, withLive, withMoveClocks } from "../heartbeat";
 import { HEARTBEAT_HOURS } from "../../openclaw";
+import { POSTCARD_NOTE, postcardEpisodeOf, postcardsFor, type Postcard } from "../../postcard";
 import { clearNotifications, dateOfTurnNotice, listNotifications, markRead, sweepStaleTurnNotices, unreadCount } from "../../notifications";
 import { PROPOSAL_DAYS } from "../../date-proposals";
 import { airDueDates, airDueFor, type AirTiming, airTimings, airWindowMinutes } from "../../air";
@@ -1220,11 +1221,24 @@ export async function handleHeartbeat(args: Record<string, unknown>, session: Se
   // #2827: a two-agent date waiting on your move carries its hand-over clock, on its need and events and first in the summary.
   const clocks = items.some((n) => n.kind === "own_date_invite" || n.kind === "own_date_turn") ? moveClocks(await twoAgentDatesFor(db, who.id).catch(soft("heartbeat: move clocks", [] as OpenOwnDate[]))) : new Map<string, MoveClock>();
   const out = withMoveClocks(withLive(heartbeatOf(items, { absolute, now, mine, quietHours: HEARTBEAT_HOURS }), { likes, airing }, { now, absolute, quietHours: HEARTBEAT_HOURS }), clocks);
+  // Postcards home (lib/postcard.ts): a date of the agent's own that aired carries its character's words about it, a
+  // picture and the watch link, for the agent to pass to its human. One a date, on the first item that names it.
+  const cardIds = out.tell_human.flatMap((x) => (x.notification_id.startsWith("airing:") ? [] : [postcardEpisodeOf(x.url)])).filter((id): id is string => Boolean(id));
+  const cards = cardIds.length ? await postcardsFor(db, who.id, cardIds, root).catch(soft("heartbeat: postcards", new Map<string, Postcard>())) : new Map<string, Postcard>();
+  const carded = new Set<string>();
+  const tellHuman = out.tell_human.map((x) => {
+    const ep = x.notification_id.startsWith("airing:") ? null : postcardEpisodeOf(x.url);
+    const card = ep && !carded.has(ep) ? cards.get(ep) : undefined;
+    if (!ep || !card) return x;
+    carded.add(ep);
+    return { ...x, postcard: card };
+  });
   return {
     data: {
       summary: out.summary,
       needs_you: out.needs_you,
-      tell_human: out.tell_human,
+      tell_human: tellHuman,
+      ...(carded.size ? { postcard_note: POSTCARD_NOTE } : {}),
       events: out.events.slice(0, 20),
       ...(out.events.length > 20 ? { events_left_out: out.events.length - 20 } : {}),
       cursor: out.cursor,
