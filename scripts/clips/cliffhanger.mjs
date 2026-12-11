@@ -87,9 +87,23 @@ export function setupLine(e) {
  * The big line over the faces on the first frame (pure; David 2026-11-23, "the cast hook"): the faces are the grab, this
  * says why to stay. True by construction: the next beat is the reply, said by `replier`.
  */
-export function hookHeadline(replier) {
-  return `Watch what ${replier} says back`;
+export function hookHeadline(replier, hook = "", speaker = "") {
+  const t = String(hook ?? "");
+  const who = speaker || "They";
+  // Reality TV energy (David 2026-12-11, "reality TV is trashy, we need to match that energy"): name the drama the line
+  // already has, never invent one. Still true by construction: the next beat is the reply, said by `replier`.
+  if (SHADE.test(t)) return `${who} went THERE 😳 Wait for ${replier}'s reply`;
+  if (HEAT.test(t)) return `Things got HOT 🔥 Watch ${replier}'s face`;
+  if (/\?["”’')]*\s*$/.test(t.trim())) return `${who} asked THAT 👀 ${replier} answers`;
+  return `${replier} did NOT see this coming 💀`;
 }
+
+/** Drama words: shade, jealousy, exes, lies (pure regexes; the hook names what the line has, it adds nothing). */
+export const SHADE = /\b(?:ex(?:es)?|jealous\w*|liar|lie[ds]?|lying|cheat\w*|rude|boring|bored|pathetic|hate|ugh|seriously|excuse me|shut up|how dare|red flag|delusional|desperate|clingy|psycho|messy|drama|caught|screw|damn|hell|bitch\w*|the audacity)\b/i;
+/** Heat words: flirting, wanting, kissing (suggestive, never explicit: the public accounts stay dressed). */
+export const HEAT = /\b(?:kiss\w*|lips|hot|sexy|bed|bedroom|tonight|naughty|tempt\w*|touch\w*|want you|your hands|undress\w*|shirt off|blush\w*|flirt\w*|thirst\w*|gorgeous|dangerous|trouble|closer|stay over)\b/i;
+/** How much drama a line carries (pure): shade and heat words, counted. */
+export const spice = (text) => (String(text ?? "").match(new RegExp(`${SHADE.source}|${HEAT.source}`, "gi")) ?? []).length;
 
 /** The ending that means "they'll meet again", named for this pair (pure): "Second date", or "Eighth date" after a seventh. */
 export function nextDateOption(e) {
@@ -166,6 +180,18 @@ export function pickPair(e) {
   const pair = (h, hookKeep, r, replyKeep, how) => ({ hook: { line: h.i, keep: hookKeep }, reply: { line: r.i, keep: replyKeep }, how });
   const bi = bestLineIndex(e);
   const pos = bi == null ? -1 : lines.findIndex((l) => l.i === bi);
+  // The messiest clean exchange beats a polite best line (David 2026-12-11): a hook with drama in it, answered.
+  const best = pos >= 0 ? spice(lines[pos].text) : 0;
+  let hot = null;
+  for (let p = 0; p + 1 < lines.length; p++) {
+    const heat = spice(lines[p].text) * 2 + spice(lines[p + 1].text);
+    if (heat < 2 || heat <= best * 2 || (hot && heat <= hot.heat)) continue;
+    const hook = keepTail(lines[p].text);
+    const reply = keepHead(lines[p + 1].text);
+    if (!clean(lines[p], hook) || !clean(lines[p + 1], reply) || !spice(pickText(lines[p].text, hook))) continue;
+    hot = { heat, pair: pair(lines[p], hook, lines[p + 1], reply, "spice") };
+  }
+  if (hot) return hot.pair;
   if (pos >= 0) {
     const best = keepFor(lines[pos].text, e.best_line);
     if (clean(lines[pos], best)) {
@@ -267,9 +293,11 @@ export function cliffhangerEdl(e, { n = 1, film = true, text = null, base = "htt
     cover: 0,
     ...(scenes.length ? { scenes } : {}),
     segments: [
-      ...(open ? [{ kind: "diary", side: open.side, label: `${open.side === "a" ? a : b} · diary cam`, clip: { src: open.src, seconds: open.seconds, line: open.line } }] : []),
-      { kind: "cold", line: hook.line, keep: hook.keep, label: `${setupLine(e)} · ${who(hook)}`, headline: hookHeadline(who(reply)) },
+      // The hook opens the cut from frame 1 (2026-12-11: viewers left at 0:02 when a calm diary-cam line opened it); the
+      // confessional comes after the exchange, the way reality TV cuts to one.
+      { kind: "cold", line: hook.line, keep: hook.keep, label: `${setupLine(e)} · ${who(hook)}`, headline: hookHeadline(who(reply), said(hook), who(hook)) },
       { kind: "line", line: reply.line, keep: reply.keep, label: who(reply) },
+      ...(open ? [{ kind: "diary", side: open.side, label: `${open.side === "a" ? a : b} · confessional`, clip: { src: open.src, seconds: open.seconds, line: open.line } }] : []),
       { kind: "card", kicker: `Botchelor · Day ${n}`, title: ask.title, sub: ask.options.join(" · "), url: text ? textCardUrl(text, base) : "botchelor.com", say: ask.say, secs: SILENT_SECONDS.card, ask: true },
     ],
   };

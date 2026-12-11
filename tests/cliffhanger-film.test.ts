@@ -121,18 +121,19 @@ describe("the confessional that may open the cut", () => {
 });
 
 describe("the cut of a date on film", () => {
-  it("opens on the filmed confessional, then the hook, the reply and the question, and lists the scenes", () => {
+  it("opens on the hook, then the reply, the filmed confessional and the question, and lists the scenes", () => {
     const edl = cliffhangerEdl(filmed(), { n: 4 });
-    expect(edl.segments.map((s) => s.kind)).toEqual(["diary", "cold", "line", "card"]);
-    expect(edl.segments[0]).toEqual({ kind: "diary", side: "b", label: "Sable · diary cam", clip: { src: "/api/date-film/c1/clip.mp4", seconds: 5.81, line: SABLE_LINE } });
+    // 2026-12-11: the hook opens from frame 1; the confessional follows the exchange.
+    expect(edl.segments.map((s) => s.kind)).toEqual(["cold", "line", "diary", "card"]);
+    expect(edl.segments[2]).toEqual({ kind: "diary", side: "b", label: "Sable · confessional", clip: { src: "/api/date-film/c1/clip.mp4", seconds: 5.81, line: SABLE_LINE } });
     expect(edl.scenes).toEqual([
       { src: "/api/date-film/s0/scene.webp", caption: "Nell steadies the wheel" },
       { src: "/api/date-film/s1/scene.webp", caption: "Sable holds up a party hat" },
     ]);
     // The beats resolve against the public record: the diary beat is that character's own public line.
     const beats = resolveBeats(edl, [filmed()]);
-    expect(beats[0]).toMatchObject({ kind: "diary", text: SABLE_LINE, label: "Sable · diary cam" });
-    expect(beats[0].speaker?.id).toBe("house-sable");
+    expect(beats[2]).toMatchObject({ kind: "diary", text: SABLE_LINE, label: "Sable · confessional" });
+    expect(beats[2].speaker?.id).toBe("house-sable");
     // Nothing in it says how it ended.
     expect(spoilerHits(cutText(edl, [filmed()]), filmed())).toEqual([]);
     expect(cutText(edl, [filmed()])).toContain(SABLE_LINE);
@@ -234,8 +235,8 @@ describe("the ffmpeg graph with pictures over the tiles", () => {
 describe("the layer over a picture", () => {
   it("has the words and the label, and no tiles to light or seam between them", () => {
     const beats = resolveBeats(cliffhangerEdl(filmed(), { n: 4 }), [filmed()]);
-    const over = layerHtml(beats[0], { e: filmed(), n: 4, plain: true });
-    expect(over).toContain("Sable · diary cam");
+    const over = layerHtml(beats[2], { e: filmed(), n: 4, plain: true });
+    expect(over).toContain("Sable · confessional");
     expect(over).toContain("She asks a follow-up");
     expect(over).not.toContain('class="tile');
     expect(over).not.toContain('class="seam"');

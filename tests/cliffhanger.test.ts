@@ -22,6 +22,8 @@ import {
   nextDateOption,
   ordinalWord,
   pickPair,
+  hookHeadline,
+  spice,
   previousKit,
   setupLine,
   spoilerHits,
@@ -73,7 +75,7 @@ describe("the cliffhanger's two lines", () => {
   it("opens on the best line in its own sentences, then the opening of the reply that answers it", () => {
     expect(pickPair(date)).toEqual({ hook: { line: 4, keep: [4] }, reply: { line: 5, keep: [0, 1] }, how: "best" });
     const edl = cliffhangerEdl(date, { n: 3 });
-    expect(edl.segments[0]).toEqual({ kind: "cold", line: 4, keep: [4], label: "Their seventh date · Nell", headline: `Watch what ${edl.segments[1].label} says back` });
+    expect(edl.segments[0]).toEqual({ kind: "cold", line: 4, keep: [4], label: "Their seventh date · Nell", headline: `Nell asked THAT 👀 ${edl.segments[1].label} answers` });
     const [hook, reply] = resolveBeats(edl, [date]);
     expect(hook.text).toBe("Is thinking always the enemy of fun, or just in empty rooms?");
     expect(reply.text).toBe("Honest answer? Only in empty rooms.");
@@ -227,7 +229,7 @@ describe("the frame", () => {
     expect(first).toContain("AI dating show · Day 3");
     // The cast hook (2026-11-23): one big line over the faces on the first frame only, naming who answers next.
     expect(first).toContain(`class="headline"`);
-    expect(first).toContain(`Watch what ${reply.label} says back ↓`);
+    expect(first).toContain(`Nell asked THAT 👀 ${reply.label} answers ↓`);
     expect(layerHtml(reply, { e: date, n: 3, shown: 1 })).not.toContain(`class="headline"`);
     expect(layerHtml(reply, { e: date, n: 3, shown: 1 })).toContain('class="tile lit b"');
     const end = layerHtml(ask, { e: date, n: 3 });
@@ -336,5 +338,26 @@ describe("the switch: the cliffhanger by default, the full episode on request", 
     expect(src).toContain('if (chosen === "cliffhanger") {');
     expect(src).toContain("if (format || process.env.EPISODE_FORMAT) throw err;");
     expect(src).toContain('format: arg("format") ?? null');
+  });
+});
+
+describe("the trashy cut (2026-12-11)", () => {
+  it("names the drama the hook already has, and only that", () => {
+    expect(hookHeadline("Sable", "Wow. Your ex must be thrilled.", "Nell")).toBe("Nell went THERE 😳 Wait for Sable's reply");
+    expect(hookHeadline("Sable", "Come closer. I want to kiss you.", "Nell")).toBe("Things got HOT 🔥 Watch Sable's face");
+    expect(hookHeadline("Sable", "Do you always talk this much?", "Nell")).toBe("Nell asked THAT 👀 Sable answers");
+    expect(hookHeadline("Sable", "I brought soup.", "Nell")).toBe("Sable did NOT see this coming 💀");
+    expect(spice("Hello there, shell.")).toBe(0);
+    expect(spice("Jealous? Of your ex? Seriously?")).toBe(3);
+  });
+
+  it("opens on the messiest clean exchange over a polite best line", () => {
+    const messy = { ...date, transcript: (date.transcript ?? []).map((t, i) => (i === 2 ? { ...t, dialogue: "Your ex was boring, so you're jealous of a party hat? Seriously?" } : t)) };
+    const p = pickPair(messy);
+    expect(p.how).toBe("spice");
+    expect(p.hook.line).toBe(2);
+    expect(p.reply.line).toBe(3);
+    // A date with no drama keeps the best line.
+    expect(pickPair(date).how).toBe("best");
   });
 });

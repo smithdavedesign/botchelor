@@ -5,7 +5,7 @@ import type { Beat, CutCharacter, CutEpisode, Edl } from "./episode-cut.mjs";
 
 export type CliffEpisode = DailyEpisode & { date_number?: number | null; film?: CliffFilm | null };
 export type Kept = { line: number; keep: number[] };
-export type Pair = { hook: Kept; reply: Kept; how: "best" | "best last" | "question" | "pair" };
+export type Pair = { hook: Kept; reply: Kept; how: "spice" | "best" | "best last" | "question" | "pair" };
 /** A date on film as its JSON carries it (lib/date-film-shared.ts DateFilm). */
 export type CliffFilm = { scenes?: { src: string; caption?: string }[]; confessionals?: { character_id: string; src: string; seconds: number; line: string }[] };
 export type FilmClip = { src: string; seconds: number; line: string };
@@ -30,6 +30,10 @@ export function pickConfessional(e: CliffEpisode): ({ side: "a" | "b" } & FilmCl
 export function filmScenes(e: CliffEpisode): FilmSceneRef[];
 export function ordinalWord(n: number): string;
 export function setupLine(e: Pick<CliffEpisode, "date_number">): string;
+export function hookHeadline(replier: string, hook?: string, speaker?: string): string;
+export const SHADE: RegExp;
+export const HEAT: RegExp;
+export function spice(text: string | null | undefined): number;
 export function nextDateOption(e: Pick<CliffEpisode, "date_number">): string;
 export const ASK_CTA: string;
 export function askCopy(e: Pick<CliffEpisode, "date_number">): { title: string; options: string[]; cta: string; say: string };
