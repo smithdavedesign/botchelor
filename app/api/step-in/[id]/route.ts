@@ -3,7 +3,7 @@ import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { timedDb, timeRequest } from "@/lib/request-timing";
-import { advanceStepIn, airStepIn, continueStepIn, getStepIn, leaveStepIn, sayStepIn, type StepInResult } from "@/lib/step-in";
+import { advanceStepIn, airStepIn, coachStepIn, continueStepIn, getStepIn, leaveStepIn, sayStepIn, type StepInResult } from "@/lib/step-in";
 import { TURN_DIALOGUE_MAX } from "@/lib/rules";
 import { AGE_REFUSAL, passedAgeGate, stepInWho } from "../access";
 
@@ -14,6 +14,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("advance") }),
   z.object({ action: z.literal("continue") }),
   z.object({ action: z.literal("air") }),
+  z.object({ action: z.literal("coach") }),
   z.object({ action: z.literal("leave") }),
 ]);
 
@@ -48,7 +49,8 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 
 /**
  * One move on your step-in date: say your line (line), have the show play its side or the recap when it's due (advance),
- * carry on after a pause (continue), air it once it's over (air), or leave before it's over (leave).
+ * carry on after a pause (continue), air it once it's over (air), ask the coach how you played (coach), or leave before
+ * it's over (leave).
  */
 export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
@@ -73,6 +75,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     }
     case "air":
       return reply(await airStepIn(db, sess.userId, id), sess);
+    case "coach":
+      return reply(await coachStepIn(db, sess.userId, id), sess);
     case "leave": {
       const r = await leaveStepIn(db, sess.userId, id);
       if (!r.ok) {

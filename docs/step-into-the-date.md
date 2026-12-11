@@ -64,7 +64,7 @@ The questions for counsel at the end are still open, and one of them (age) matte
   someone who came as themselves is offered the builder with this cast member as the new character's first date
   (`/create?meet=<id>`), and a guest is told a free account gets a step-in date every day.
 - **API:** `POST /api/step-in` (start), `GET /api/step-in/<id>` (the view), `POST /api/step-in/<id>` with
-  `action` = `line` | `advance` | `continue` | `air` | `leave`. All refuse first with 404 (not open to them) or 401
+  `action` = `line` | `advance` | `continue` | `air` | `coach` | `leave`. All refuse first with 404 (not open to them) or 401
   (guests are off: sign in), then 403 without the 18+ answer (`app/api/step-in/access.ts`). A refusal carries one plain
   sentence (`message`) and, where there's a next step, `next`: links the page shows under it (make a free account,
   make a character, the shop).
@@ -103,6 +103,36 @@ Measured 2026-11-02 on the show's model (three quick dates each, `STEP_IN_EVAL_E
 
 The verdict call costs **$0.0003–0.0005 a date** (about 0.05¢ at most). Tests: `tests/step-in.test.ts` "how they
 played moves the ending" (a disaster lifted, a second date dropped, the person's no, no answer, replays stable).
+
+## The coach's notes: a scorecard, and playing it again
+
+Built 2026-12-11 (expansion idea 10: the App Store's "rizz" coach apps prove people pay for feedback on how they flirt;
+Botchelor already had the date, and the feedback was the missing piece).
+
+- **The scorecard** sits on the ending card of every finished step-in date (`StepInView.ending.card`). Its first two
+  lines cost nothing: the cast member's own answers from the verdict above ("Would Juniper see you again? Maybe", "Did
+  you win Juniper over? Partly"). They're left out when the show never got an answer (`play.read`).
+- **"Ask the coach how you played"** (`POST /api/step-in/<id>` `action: "coach"`, `lib/step-in.ts` `coachStepIn`,
+  `lib/step-in-coach.ts`) adds three notes: what landed, what fell flat, one thing to try next time. One call on the
+  show's free model, asked for and never automatic, written once and kept on the episode (`setup.step_in.coach`), so a
+  second ask reads the same lines. The call's tokens go on the date's cost like its other calls.
+- **What the coach reads:** the lines both said and the verdict the card already shows. Never the cast member's sheet,
+  dials or dealbreaker, so the notes can't hand over what the show keeps hidden. The prompt keeps it a note on a comedy
+  date with a fictional character: no pickup tricks, no promises about real dates, nothing about the person beyond the
+  lines they typed, written in the language they typed in. Each note passes the show's PG check and the crisis list, or
+  the three are drawn again once; then "The coach is still thinking this one over" (409). A date gets
+  `STEP_IN_COACH_TRIES` (3) asks.
+- **Free once, then the plan.** Everyone's first notes are free (`STEP_IN_COACH_FREE`), guests included. After that
+  they come with the Companion Plan (`planState`); the card says so with a link to `/pricing`, and the ask answers 402
+  `needs_plan`. While no plan is on sale (`plansOn()` false) nobody is sent to one, and admins are never charged. The
+  pricing page's plan card lists it.
+- **Play it again.** The card links back to `/step-in?with=<the same cast member>` (`data-track="step-in-redo"`). The
+  next date with them opens with the coach's last "try next time" above the composer (`StepInView.tip`), until it ends.
+- **Counted:** `step_in_coach` (the episode, its ending, and what it ran on: free, plan, admin, open) and
+  `step_in_coach_refused`; clicks `step-in-coach`, `step-in-coach-plan`, `step-in-redo`.
+- **Keep it if:** 10 people ask the coach in January, or one plan starts from `step-in-coach-plan`. Otherwise the
+  button goes and the two free lines stay.
+- Tests: `tests/step-in-coach.test.ts`.
 
 ## California SB 243 (companion chatbots), and how each part is met
 

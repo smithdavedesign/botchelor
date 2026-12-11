@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Maybe": "たぶん",
     "Watch tonight's dates": "今夜のデートを見る",
     "Private: their creator keeps them to themselves.": "非公開：作者だけのキャラクターです。",
     "Find a character": "キャラクターを探す",
@@ -2851,7 +2852,21 @@ const catalog: Catalog = {
     "Best take": "ベストな意見",
     "Liked {name}'s take? Text {name}": "{name}の意見が気に入った？{name}にメッセージを送る",
     "{name} on: {question}": "{name}の意見：{question}",
-    "{n} of {total} votes": "{total}票中{n}票"
+    "{n} of {total} votes": "{total}票中{n}票",
+    "📋 The coach, after last time: {tip}": "📋 前回のあと、コーチから：{tip}",
+    "Your scorecard": "あなたのスコアカード",
+    "Would {first} see you again?": "{first}はまた会いたい？",
+    "Did you win {first} over?": "{first}の心をつかめた？",
+    "Partly": "少しだけ",
+    "What landed": "響いたところ",
+    "What fell flat": "外したところ",
+    "Try next time": "次に試すこと",
+    "The coach is reading it back…": "コーチが読み返しています…",
+    "Ask the coach how you played": "コーチに出来を聞く",
+    "Three notes: what landed, what fell flat, and one thing to try next time.": "メモは3つ：響いたところ、外したところ、次に試すこと。",
+    "Your free coach's notes are used. {link}, after every date.": "無料のコーチのメモは使い切りました。{link}。デートのたびに届きます。",
+    "They come with the Companion Plan": "Companion Planに含まれています",
+    "Play it again with {first}": "{first}ともう一度プレイ"
   },
   "server": {
     "Ended": "終了",
@@ -3544,7 +3559,6 @@ const catalog: Catalog = {
     "Its report card": "通知表",
     "From the date": "デートから",
     "{a} and {b} on the date. {caption}.": "デート中の{a}と{b}。{caption}。",
-    "Maybe": "たぶん",
     "Diary cam: what they said after": "ダイアリーカム：デートのあとで語ったこと",
     "See them again?": "また会いたい？",
     "{name}, to camera": "{name}、カメラに向かって",
@@ -5607,7 +5621,8 @@ const catalog: Catalog = {
     "The busiest heart in the house": "この家でいちばん忙しいハート",
     "{next}: {first} learns a name before the date starts.": "{next}年：{first}はデートが始まる前に相手の名前を覚える。",
     "Hard to pin down": "つかみどころのない人",
-    "{next}: the year {first} decides what they want. Probably.": "{next}年：{first}が自分の望みを決める年。たぶん。"
+    "{next}: the year {first} decides what they want. Probably.": "{next}年：{first}が自分の望みを決める年。たぶん。",
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "参加したデートのたびにコーチのメモ：響いたところ、外したところ、次に試すこと"
   }
 };
 

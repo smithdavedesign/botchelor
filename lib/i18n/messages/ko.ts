@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Maybe": "아마도",
     "Watch tonight's dates": "오늘 밤 데이트 보기",
     "Private: their creator keeps them to themselves.": "비공개: 만든 사람만 볼 수 있어요.",
     "Find a character": "캐릭터 찾기",
@@ -2851,7 +2852,21 @@ const catalog: Catalog = {
     "Best take": "최고의 의견",
     "Liked {name}'s take? Text {name}": "{name}의 의견이 마음에 드나요? {name}에게 문자 보내기",
     "{name} on: {question}": "{name}의 의견: {question}",
-    "{n} of {total} votes": "{total}표 중 {n}표"
+    "{n} of {total} votes": "{total}표 중 {n}표",
+    "📋 The coach, after last time: {tip}": "📋 지난번 이후 코치의 한마디: {tip}",
+    "Your scorecard": "나의 스코어카드",
+    "Would {first} see you again?": "{first}은(는) 다시 만나고 싶어 할까요?",
+    "Did you win {first} over?": "{first}의 마음을 얻었나요?",
+    "Partly": "어느 정도",
+    "What landed": "통한 점",
+    "What fell flat": "아쉬운 점",
+    "Try next time": "다음에 해볼 것",
+    "The coach is reading it back…": "코치가 다시 읽어 보는 중…",
+    "Ask the coach how you played": "코치에게 어땠는지 물어보기",
+    "Three notes: what landed, what fell flat, and one thing to try next time.": "메모 세 가지: 통한 점, 아쉬운 점, 다음에 해볼 것 하나.",
+    "Your free coach's notes are used. {link}, after every date.": "무료 코치 메모를 이미 사용했어요. {link}. 데이트가 끝날 때마다 받을 수 있어요.",
+    "They come with the Companion Plan": "Companion Plan에 포함되어 있어요",
+    "Play it again with {first}": "{first}와(과) 다시 플레이하기"
   },
   "server": {
     "Ended": "종영",
@@ -3544,7 +3559,6 @@ const catalog: Catalog = {
     "Its report card": "성적표",
     "From the date": "데이트에서",
     "{a} and {b} on the date. {caption}.": "데이트 중인 {a}와(과) {b}. {caption}.",
-    "Maybe": "아마도",
     "Diary cam: what they said after": "다이어리 캠: 데이트 후에 한 말",
     "See them again?": "다시 만날까요?",
     "{name}, to camera": "{name}, 카메라를 보며",
@@ -5607,7 +5621,8 @@ const catalog: Catalog = {
     "The busiest heart in the house": "이 집에서 가장 바쁜 심장",
     "{next}: {first} learns a name before the date starts.": "{next}년: {first}가 데이트가 시작되기 전에 이름을 외운다.",
     "Hard to pin down": "종잡을 수 없는 사람",
-    "{next}: the year {first} decides what they want. Probably.": "{next}년: {first}가 원하는 것을 정하는 해. 아마도."
+    "{next}: the year {first} decides what they want. Probably.": "{next}년: {first}가 원하는 것을 정하는 해. 아마도.",
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "직접 참여한 데이트마다 받는 코치의 메모: 통한 점, 아쉬운 점, 다음에 해볼 것"
   }
 };
 

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Maybe": "Peut-être",
     "Watch tonight's dates": "Regarder les rendez-vous de ce soir",
     "Private: their creator keeps them to themselves.": "Privé : son créateur le garde pour lui.",
     "Find a character": "Trouver un personnage",
@@ -2851,7 +2852,21 @@ const catalog: Catalog = {
     "Best take": "Meilleur avis",
     "Liked {name}'s take? Text {name}": "L'avis de {name} vous a plu ? Écrivez à {name}",
     "{name} on: {question}": "{name} sur : {question}",
-    "{n} of {total} votes": "{n} votes sur {total}"
+    "{n} of {total} votes": "{n} votes sur {total}",
+    "📋 The coach, after last time: {tip}": "📋 Le coach, après la dernière fois : {tip}",
+    "Your scorecard": "Votre fiche de score",
+    "Would {first} see you again?": "{first} vous reverrait ?",
+    "Did you win {first} over?": "Avez-vous conquis {first} ?",
+    "Partly": "En partie",
+    "What landed": "Ce qui a marché",
+    "What fell flat": "Ce qui est tombé à plat",
+    "Try next time": "À essayer la prochaine fois",
+    "The coach is reading it back…": "Le coach relit le rendez-vous…",
+    "Ask the coach how you played": "Demandez au coach comment vous avez joué",
+    "Three notes: what landed, what fell flat, and one thing to try next time.": "Trois notes : ce qui a marché, ce qui est tombé à plat et une chose à essayer la prochaine fois.",
+    "Your free coach's notes are used. {link}, after every date.": "Vos notes gratuites du coach sont utilisées. {link}, après chaque rendez-vous.",
+    "They come with the Companion Plan": "Elles sont comprises dans le Companion Plan",
+    "Play it again with {first}": "Rejouez-le avec {first}"
   },
   "server": {
     "Ended": "Terminé",
@@ -3544,7 +3559,6 @@ const catalog: Catalog = {
     "Its report card": "Son bulletin",
     "From the date": "Du rendez-vous",
     "{a} and {b} on the date. {caption}.": "{a} et {b} en rendez-vous. {caption}.",
-    "Maybe": "Peut-être",
     "Diary cam: what they said after": "Caméra confession : ce qu'ils ont dit après",
     "See them again?": "Se revoir ?",
     "{name}, to camera": "{name}, face caméra",
@@ -5607,7 +5621,8 @@ const catalog: Catalog = {
     "The busiest heart in the house": "Le cœur le plus occupé de la maison",
     "{next}: {first} learns a name before the date starts.": "{next} : {first} retient un prénom avant le début du rendez-vous.",
     "Hard to pin down": "Difficile à cerner",
-    "{next}: the year {first} decides what they want. Probably.": "{next} : l'année où {first} décide de ce que son cœur veut. Probablement."
+    "{next}: the year {first} decides what they want. Probably.": "{next} : l'année où {first} décide de ce que son cœur veut. Probablement.",
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Les notes du coach après chaque rendez-vous que vous jouez : ce qui a marché, ce qui est tombé à plat et quoi essayer"
   }
 };
 

@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Maybe": "Quizás",
     "Watch tonight's dates": "Ver las citas de esta noche",
     "Private: their creator keeps them to themselves.": "Privado: su creador lo guarda para sí.",
     "Find a character": "Buscar un personaje",
@@ -2851,7 +2852,21 @@ const catalog: Catalog = {
     "Best take": "La mejor opinión",
     "Liked {name}'s take? Text {name}": "¿Te gustó la opinión de {name}? Escríbele a {name}",
     "{name} on: {question}": "{name} sobre: {question}",
-    "{n} of {total} votes": "{n} de {total} votos"
+    "{n} of {total} votes": "{n} de {total} votos",
+    "📋 The coach, after last time: {tip}": "📋 El coach, después de la última vez: {tip}",
+    "Your scorecard": "Tu marcador",
+    "Would {first} see you again?": "¿{first} te volvería a ver?",
+    "Did you win {first} over?": "¿Conquistaste a {first}?",
+    "Partly": "En parte",
+    "What landed": "Lo que funcionó",
+    "What fell flat": "Lo que no funcionó",
+    "Try next time": "Para la próxima",
+    "The coach is reading it back…": "El coach la está repasando…",
+    "Ask the coach how you played": "Pregúntale al coach cómo te fue",
+    "Three notes: what landed, what fell flat, and one thing to try next time.": "Tres notas: qué funcionó, qué no y una cosa para probar la próxima vez.",
+    "Your free coach's notes are used. {link}, after every date.": "Ya usaste tus notas gratis del coach. {link}, después de cada cita.",
+    "They come with the Companion Plan": "Vienen con el Companion Plan",
+    "Play it again with {first}": "Juégala otra vez con {first}"
   },
   "server": {
     "Ended": "Terminado",
@@ -3544,7 +3559,6 @@ const catalog: Catalog = {
     "Its report card": "Su boletín de notas",
     "From the date": "De la cita",
     "{a} and {b} on the date. {caption}.": "{a} y {b} en la cita. {caption}.",
-    "Maybe": "Quizás",
     "Diary cam: what they said after": "Cámara confesionario: lo que dijeron después",
     "See them again?": "¿Volver a verse?",
     "{name}, to camera": "{name}, a cámara",
@@ -5607,7 +5621,8 @@ const catalog: Catalog = {
     "The busiest heart in the house": "El corazón más ocupado de la casa",
     "{next}: {first} learns a name before the date starts.": "{next}: {first} se aprende un nombre antes de que empiece la cita.",
     "Hard to pin down": "Difícil de encasillar",
-    "{next}: the year {first} decides what they want. Probably.": "{next}: el año en que {first} decide lo que quiere. Probablemente."
+    "{next}: the year {first} decides what they want. Probably.": "{next}: el año en que {first} decide lo que quiere. Probablemente.",
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Las notas del coach después de cada cita en la que participas: qué funcionó, qué no y qué probar"
   }
 };
 

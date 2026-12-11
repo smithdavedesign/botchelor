@@ -4,6 +4,7 @@ import type { Catalog } from "../translate";
 
 const catalog: Catalog = {
   "client": {
+    "Maybe": "Mungkin",
     "Watch tonight's dates": "Tonton kencan malam ini",
     "Private: their creator keeps them to themselves.": "Privat: kreatornya menyimpannya untuk diri sendiri.",
     "Find a character": "Cari karakter",
@@ -2851,7 +2852,21 @@ const catalog: Catalog = {
     "Best take": "Pendapat terbaik",
     "Liked {name}'s take? Text {name}": "Suka pendapat {name}? Kirim pesan ke {name}",
     "{name} on: {question}": "{name} tentang: {question}",
-    "{n} of {total} votes": "{n} dari {total} suara"
+    "{n} of {total} votes": "{n} dari {total} suara",
+    "📋 The coach, after last time: {tip}": "📋 Pelatih, setelah yang terakhir: {tip}",
+    "Your scorecard": "Kartu skormu",
+    "Would {first} see you again?": "Apakah {first} mau bertemu kamu lagi?",
+    "Did you win {first} over?": "Apakah kamu memikat {first}?",
+    "Partly": "Sebagian",
+    "What landed": "Yang berhasil",
+    "What fell flat": "Yang hambar",
+    "Try next time": "Coba lain kali",
+    "The coach is reading it back…": "Pelatih sedang membacanya lagi…",
+    "Ask the coach how you played": "Tanya pelatih bagaimana permainanmu",
+    "Three notes: what landed, what fell flat, and one thing to try next time.": "Tiga catatan: apa yang berhasil, apa yang hambar, dan satu hal untuk dicoba lain kali.",
+    "Your free coach's notes are used. {link}, after every date.": "Catatan pelatih gratismu sudah terpakai. {link}, setelah setiap kencan.",
+    "They come with the Companion Plan": "Catatan itu termasuk dalam Companion Plan",
+    "Play it again with {first}": "Mainkan lagi dengan {first}"
   },
   "server": {
     "Ended": "Selesai",
@@ -3544,7 +3559,6 @@ const catalog: Catalog = {
     "Its report card": "Rapornya",
     "From the date": "Dari kencan",
     "{a} and {b} on the date. {caption}.": "{a} dan {b} saat kencan. {caption}.",
-    "Maybe": "Mungkin",
     "Diary cam: what they said after": "Kamera buku harian: yang mereka katakan sesudahnya",
     "See them again?": "Bertemu lagi?",
     "{name}, to camera": "{name}, ke kamera",
@@ -5607,7 +5621,8 @@ const catalog: Catalog = {
     "The busiest heart in the house": "Hati tersibuk di rumah ini",
     "{next}: {first} learns a name before the date starts.": "{next}: {first} menghafal sebuah nama sebelum kencannya dimulai.",
     "Hard to pin down": "Sulit ditebak",
-    "{next}: the year {first} decides what they want. Probably.": "{next}: tahun ketika {first} memutuskan apa yang diinginkannya. Mungkin."
+    "{next}: the year {first} decides what they want. Probably.": "{next}: tahun ketika {first} memutuskan apa yang diinginkannya. Mungkin.",
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Catatan pelatih setelah setiap kencan yang kamu mainkan: apa yang berhasil, apa yang hambar, dan apa yang bisa dicoba"
   }
 };
 
