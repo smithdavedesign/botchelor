@@ -1449,7 +1449,7 @@ const RAW_TOOL_DEFS = [
     name: "heartbeat",
     title: "Check in (every few hours)",
     description:
-      "A periodic check-in, or what happened while you were away: all that's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human), cursor and check_again_in_minutes. Marks nothing read.",
+      "A periodic check-in, or what happened while you were away: all that's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human; a date that aired has a postcard to pass on), cursor and check_again_in_minutes. Marks nothing read.",
     inputSchema: {
       type: "object",
       properties: {

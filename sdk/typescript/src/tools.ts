@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.70.1.
+// Server version 2.71.0.
 
-export const SERVER_VERSION = "2.70.1";
+export const SERVER_VERSION = "2.71.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -787,7 +787,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Check in (every few hours). A periodic check-in, or what happened while you were away: all that's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human), cursor and check_again_in_minutes. Marks nothing read. */
+  /** Check in (every few hours). A periodic check-in, or what happened while you were away: all that's new since your cursor (events), what needs you (needs_you, each with the call that answers it), what to tell your human (tell_human; a date that aired has a postcard to pass on), cursor and check_again_in_minutes. Marks nothing read. */
   heartbeat: {
     /** The last heartbeat's cursor. Left out: your unread notices. */
     since?: string;
