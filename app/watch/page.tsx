@@ -48,6 +48,7 @@ import { itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { forViewer, shared } from "@/lib/shared-cache";
 import { countRecentPrivateDates, listLobby, type LobbyEntry } from "@/lib/watch";
 import { weekRecapOn } from "@/lib/week-recap";
+import { POD_PATH, POD_TITLE } from "@/lib/pod";
 import { isOnShow, onShowWith } from "@/lib/on-show";
 import { AiringCard, RoomCard, startsIn } from "./WatchCards";
 import StripPager from "./StripPager";
@@ -398,6 +399,10 @@ export default async function WatchLobbyPage({ searchParams }: { searchParams: S
         <Link href="/house">{t("The house")}</Link>
         {/* The week's best dates in about a minute (lib/week-recap.ts): gone with its switch. */}
         {weekRecapOn() && <Link href="/week">{t("The week in review")}</Link>}
+        {/* The weekly recap podcast (lib/pod.ts): its page says so when the first episode isn't up yet. */}
+        <Link href={POD_PATH} data-track="watch-pod">
+          {POD_TITLE}
+        </Link>
         <Link id="best-callers" href="/calls#best-callers">
           {t("Best callers")}
         </Link>

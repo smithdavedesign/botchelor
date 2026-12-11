@@ -5936,4 +5936,24 @@ create table if not exists advice_votes (
   updated_at timestamptz not null default now(),
   primary key (question_id, user_id)
 );
+-- The Botchelor Pod (lib/pod.ts): one episode a week, by its Monday. The script is written first (a draft); the audio
+-- made from it is uploaded after, and with it the episode is public. No person's id here.
+create table if not exists pod_episodes (
+  week text primary key,
+  week_from timestamptz not null,
+  week_to timestamptz not null,
+  title text not null,
+  summary text not null,
+  script jsonb not null default '[]'::jsonb,
+  hosts jsonb not null default '{}'::jsonb,
+  episodes jsonb not null default '[]'::jsonb,
+  audio_key text,
+  audio_data bytea,
+  bytes integer,
+  seconds integer,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create or replace trigger pod_episodes_audio_key_gone after delete or update of audio_key on pod_episodes for each row execute function media_file_gone('audio_key');
 `;

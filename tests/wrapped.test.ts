@@ -57,12 +57,12 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&[#\w]+;/g
 
 describe("the season and the kind of year", () => {
   it("opens from 1 December to 15 January, for the year that is ending", () => {
-    expect(wrappedYear(new Date("2026-11-30T23:59:00Z"))).toBeNull();
-    expect(wrappedYear(new Date("2026-12-01T00:00:00Z"))).toBe(2026);
-    expect(wrappedYear(new Date("2027-01-15T12:00:00Z"))).toBe(2026);
-    expect(wrappedYear(new Date("2027-01-16T00:00:00Z"))).toBeNull();
-    expect(defaultWrappedYear(new Date("2027-06-01T00:00:00Z"))).toBe(2026);
-    expect(defaultWrappedYear(new Date("2026-12-11T00:00:00Z"))).toBe(2026);
+    expect(wrappedYear(new Date("2025-11-30T23:59:00Z"))).toBeNull();
+    expect(wrappedYear(new Date("2025-12-01T00:00:00Z"))).toBe(2025);
+    expect(wrappedYear(new Date("2026-01-15T12:00:00Z"))).toBe(2025);
+    expect(wrappedYear(new Date("2026-01-16T00:00:00Z"))).toBeNull();
+    expect(defaultWrappedYear(new Date("2026-06-01T00:00:00Z"))).toBe(2025);
+    expect(defaultWrappedYear(new Date("2025-12-11T00:00:00Z"))).toBe(2025);
   });
 
   it("names the year by the first rule that fits, and every kind has its words", () => {

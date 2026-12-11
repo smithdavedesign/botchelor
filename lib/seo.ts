@@ -300,9 +300,18 @@ export async function contentSitemap(db: Db, base: string = siteUrl()): Promise<
     : [];
   // Dear Botchelor's published questions (lib/advice.ts): a few hand-picked pages, each at its own address.
   const advice = (await import("./advice").then((m) => m.adviceSitemap(db)).catch(soft("sitemap: advice", []))).map((a) => ({ url: `${base}${a.path}`, lastModified: new Date(a.at), changeFrequency: "monthly" as const, priority: 0.5 }));
+  // The Botchelor Pod (lib/pod.ts): its page once there's an episode to hear, and each episode's own.
+  const pod = await import("./pod").then((m) => m.podEpisodes(db)).catch(soft("sitemap: pod", []));
+  const pods = pod.length
+    ? [
+        { url: `${base}/pod`, lastModified: new Date(pod[0].updated_at), changeFrequency: "weekly" as const, priority: 0.5 },
+        ...pod.map((e) => ({ url: `${base}${e.path}`, lastModified: new Date(e.updated_at), changeFrequency: "yearly" as const, priority: 0.4 })),
+      ]
+    : [];
   return [
     ...live,
     ...advice,
+    ...pods,
     ...characters.rows.map((r) => ({ url: `${base}/characters/${r.id}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...couples.rows.map((r) => ({ url: `${base}/couples/${r.a}/${r.b}`, ...(r.at ? { lastModified: new Date(r.at) } : {}), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...episodes.rows.map((r) => ({ url: `${base}/episodes/${r.id}`, lastModified: new Date(r.at), changeFrequency: "monthly" as const, priority: 0.6 })),

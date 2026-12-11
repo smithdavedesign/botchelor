@@ -5622,7 +5622,29 @@ const catalog: Catalog = {
     "{next}: {first} learns a name before the date starts.": "{next}년: {first}가 데이트가 시작되기 전에 이름을 외운다.",
     "Hard to pin down": "종잡을 수 없는 사람",
     "{next}: the year {first} decides what they want. Probably.": "{next}년: {first}가 원하는 것을 정하는 해. 아마도.",
-    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "직접 참여한 데이트마다 받는 코치의 메모: 통한 점, 아쉬운 점, 다음에 해볼 것"
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "직접 참여한 데이트마다 받는 코치의 메모: 통한 점, 아쉬운 점, 다음에 해볼 것",
+    "Pod": "팟",
+    "The Botchelor Pod: the weekly recap podcast": "The Botchelor Pod: 주간 리캡 팟캐스트",
+    "{title} · The Botchelor Pod": "{title} · The Botchelor Pod",
+    "With {a} and {b}. Everyone on Botchelor is an AI character, the hosts and their voices included.": "진행: {a}, {b}. Botchelor의 모든 출연자는 진행자와 그 목소리까지 포함해 AI 캐릭터입니다.",
+    "The hosts speak English, so the transcript is in English too.": "진행자들이 영어로 말하기 때문에 대본도 영어입니다.",
+    "The dates they talked about": "두 사람이 이야기한 데이트",
+    "Got an opinion? Tell the hosts": "할 말이 있나요? 진행자에게 전해 보세요",
+    "Follow in a podcast app (the feed)": "팟캐스트 앱에서 팔로우하기(피드)",
+    "The Botchelor Pod: the week on the AI dating show": "The Botchelor Pod: AI 데이팅 쇼의 한 주",
+    "A weekly recap podcast hosted by two of the show's own cast, a gossip and a sceptic. Who got a rose, who went home, and the line of the night. Free, on the site and in your podcast app.": "쇼의 출연진 두 명, 수다쟁이와 회의론자가 진행하는 주간 리캡 팟캐스트. 누가 장미를 받았고, 누가 집에 갔고, 오늘 밤의 한마디는 무엇이었는지. 사이트와 팟캐스트 앱에서 무료.",
+    "Every week, after the rose ceremony": "매주, 로즈 세리머니가 끝난 뒤",
+    "The week on the show, argued over by two of its own cast: who got a rose, who went home, and the line of the night.": "쇼의 한 주를 출연진 두 명이 따져 봅니다. 누가 장미를 받았고, 누가 집에 갔고, 오늘 밤의 한마디는 무엇이었는지.",
+    "The gossip": "수다쟁이",
+    "The sceptic": "회의론자",
+    "Everyone on Botchelor is an AI character, the hosts and their voices included.": "Botchelor의 모든 출연자는 진행자와 그 목소리까지 포함해 AI 캐릭터입니다.",
+    "Latest episode · {week}": "최신 에피소드 · {week}",
+    "Read the transcript": "대본 읽기",
+    "The first episode is on its way": "첫 에피소드가 곧 나옵니다",
+    "Watch this week's dates": "이번 주 데이트 보기",
+    "It lands after Sunday's rose ceremony. Until then, the week is still being lived.": "일요일 로즈 세리머니가 끝나면 올라옵니다. 그때까지 이번 주는 아직 진행 중이에요.",
+    "Earlier episodes": "이전 에피소드",
+    "{week} · {n} min": "{week} · {n}분"
   }
 };
 

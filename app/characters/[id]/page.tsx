@@ -119,6 +119,7 @@ import { originOf, originsOf } from "@/lib/origin";
 import { ctaMine, dateCta } from "@/lib/date-cta";
 import DateThisCharacter from "./DateThisCharacter";
 import { adviceChairOf } from "@/lib/advice";
+import { hostsPod, inPodPool } from "@/lib/pod";
 import { wrappedYear } from "@/lib/wrapped";
 import CharacterHub, { hubLinks } from "./CharacterHub";
 import MixerJoin from "@/app/MixerJoin";
@@ -982,6 +983,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               map: relationships.length > 0,
               advice: c.house && adviceChairOf(c.id) !== null,
               wrapped: !c.private && record.dates > 0 ? wrappedYear() : null,
+              pod: c.house && inPodPool(c.id) && (await hostsPod(db, c.id).catch(soft("character: pod door", false))),
             })}
           />
           {/* The crowd's read of them, in the header since Audience became Talk of the house (2026-11-15): the same

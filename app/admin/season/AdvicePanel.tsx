@@ -20,11 +20,17 @@ export default function AdvicePanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  async function load() {
+    try {
+      const body = (await fetch("/api/admin/advice").then(okJson)) as { questions?: Item[] } | null;
+      if (body) setItems(body.questions ?? []);
+    } catch {
+      setError("Network error.");
+    }
+  }
+
   useEffect(() => {
-    fetch("/api/admin/advice")
-      .then(okJson)
-      .then((body: { questions?: Item[] } | null) => body && setItems(body.questions ?? []))
-      .catch(() => setError("Network error."));
+    void load();
   }, []);
 
   async function press(id: string, action: Action, question?: string) {

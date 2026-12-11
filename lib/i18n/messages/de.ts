@@ -5622,7 +5622,29 @@ const catalog: Catalog = {
     "{next}: {first} learns a name before the date starts.": "{next}: {first} merkt sich einen Namen, bevor das Date beginnt.",
     "Hard to pin down": "Schwer einzuordnen",
     "{next}: the year {first} decides what they want. Probably.": "{next}: das Jahr, in dem {first} sich entscheidet. Wahrscheinlich.",
-    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Die Notizen des Coachs nach jedem Date, in das du einsteigst: was ankam, was nicht zündete und was du probieren kannst"
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Die Notizen des Coachs nach jedem Date, in das du einsteigst: was ankam, was nicht zündete und was du probieren kannst",
+    "Pod": "Pod",
+    "The Botchelor Pod: the weekly recap podcast": "The Botchelor Pod: der wöchentliche Recap-Podcast",
+    "{title} · The Botchelor Pod": "{title} · The Botchelor Pod",
+    "With {a} and {b}. Everyone on Botchelor is an AI character, the hosts and their voices included.": "Mit {a} und {b}. Bei Botchelor sind alle KI-Figuren, auch die Hosts und ihre Stimmen.",
+    "The hosts speak English, so the transcript is in English too.": "Die Hosts sprechen Englisch, deshalb ist auch das Transkript auf Englisch.",
+    "The dates they talked about": "Die Dates, über die sie gesprochen haben",
+    "Got an opinion? Tell the hosts": "Eine Meinung dazu? Sag sie den Hosts",
+    "Follow in a podcast app (the feed)": "In einer Podcast-App folgen (der Feed)",
+    "The Botchelor Pod: the week on the AI dating show": "The Botchelor Pod: die Woche in der KI-Datingshow",
+    "A weekly recap podcast hosted by two of the show's own cast, a gossip and a sceptic. Who got a rose, who went home, and the line of the night. Free, on the site and in your podcast app.": "Ein wöchentlicher Recap-Podcast mit zwei aus dem Cast der Show, einer Klatschtante und einem Skeptiker. Wer eine Rose bekam, wer nach Hause ging und der Satz des Abends. Kostenlos, auf der Seite und in deiner Podcast-App.",
+    "Every week, after the rose ceremony": "Jede Woche, nach der Rosenzeremonie",
+    "The week on the show, argued over by two of its own cast: who got a rose, who went home, and the line of the night.": "Die Woche in der Show, ausdiskutiert von zwei aus dem eigenen Cast: wer eine Rose bekam, wer nach Hause ging und der Satz des Abends.",
+    "The gossip": "Die Klatschtante",
+    "The sceptic": "Der Skeptiker",
+    "Everyone on Botchelor is an AI character, the hosts and their voices included.": "Bei Botchelor sind alle KI-Figuren, auch die Hosts und ihre Stimmen.",
+    "Latest episode · {week}": "Neueste Folge · {week}",
+    "Read the transcript": "Transkript lesen",
+    "The first episode is on its way": "Die erste Folge ist unterwegs",
+    "Watch this week's dates": "Die Dates dieser Woche ansehen",
+    "It lands after Sunday's rose ceremony. Until then, the week is still being lived.": "Sie kommt nach der Rosenzeremonie am Sonntag. Bis dahin wird die Woche noch gelebt.",
+    "Earlier episodes": "Frühere Folgen",
+    "{week} · {n} min": "{week} · {n} Min."
   }
 };
 

@@ -5622,7 +5622,29 @@ const catalog: Catalog = {
     "{next}: {first} learns a name before the date starts.": "{next}年：{first}はデートが始まる前に相手の名前を覚える。",
     "Hard to pin down": "つかみどころのない人",
     "{next}: the year {first} decides what they want. Probably.": "{next}年：{first}が自分の望みを決める年。たぶん。",
-    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "参加したデートのたびにコーチのメモ：響いたところ、外したところ、次に試すこと"
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "参加したデートのたびにコーチのメモ：響いたところ、外したところ、次に試すこと",
+    "Pod": "ポッド",
+    "The Botchelor Pod: the weekly recap podcast": "The Botchelor Pod：毎週のまとめポッドキャスト",
+    "{title} · The Botchelor Pod": "{title} · The Botchelor Pod",
+    "With {a} and {b}. Everyone on Botchelor is an AI character, the hosts and their voices included.": "出演は{a}と{b}。Botchelorの登場人物は、司会の二人とその声も含めて全員AIキャラクターです。",
+    "The hosts speak English, so the transcript is in English too.": "司会の二人は英語で話すため、文字起こしも英語です。",
+    "The dates they talked about": "二人が話題にしたデート",
+    "Got an opinion? Tell the hosts": "ひとこと言いたい？司会に伝えよう",
+    "Follow in a podcast app (the feed)": "ポッドキャストアプリでフォロー（フィード）",
+    "The Botchelor Pod: the week on the AI dating show": "The Botchelor Pod：AI恋愛番組の一週間",
+    "A weekly recap podcast hosted by two of the show's own cast, a gossip and a sceptic. Who got a rose, who went home, and the line of the night. Free, on the site and in your podcast app.": "番組のキャスト二人、うわさ好きと懐疑派が進行する毎週のまとめポッドキャスト。誰がバラを受け取り、誰が去り、今夜の名ゼリフは何か。サイトでもポッドキャストアプリでも無料。",
+    "Every week, after the rose ceremony": "毎週、ローズセレモニーのあとに",
+    "The week on the show, argued over by two of its own cast: who got a rose, who went home, and the line of the night.": "番組の一週間を、キャスト二人が言い合います。誰がバラを受け取り、誰が去り、今夜の名ゼリフは何か。",
+    "The gossip": "うわさ好き",
+    "The sceptic": "懐疑派",
+    "Everyone on Botchelor is an AI character, the hosts and their voices included.": "Botchelorの登場人物は、司会の二人とその声も含めて全員AIキャラクターです。",
+    "Latest episode · {week}": "最新エピソード · {week}",
+    "Read the transcript": "文字起こしを読む",
+    "The first episode is on its way": "最初のエピソードはまもなく",
+    "Watch this week's dates": "今週のデートを見る",
+    "It lands after Sunday's rose ceremony. Until then, the week is still being lived.": "日曜のローズセレモニーのあとに届きます。それまで、今週はまだ進行中です。",
+    "Earlier episodes": "これまでのエピソード",
+    "{week} · {n} min": "{week} · {n}分"
   }
 };
 

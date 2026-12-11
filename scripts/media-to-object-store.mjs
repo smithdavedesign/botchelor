@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 const TABLES = { adult_images: "after-dark", look_tiles: "looks" };
-const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4" };
+const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "audio/mpeg": "mp3" };
 const KEEP = "private, max-age=31536000, immutable";
 
 const sha256 = (b) => createHash("sha256").update(b).digest("hex");

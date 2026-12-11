@@ -105,6 +105,7 @@ export default async function EverythingPage() {
             <li><Link href="/tools/oc-questions">{t("Questions to ask your OC")}</Link></li>
             <li><Link href="/quiz">{t("What's your type? quiz")}</Link></li>
             <li><Link href="/dear-botchelor">{t("Dear Botchelor: advice from the cast")}</Link></li>
+            <li><Link href="/pod">{t("The Botchelor Pod: the weekly recap podcast")}</Link></li>
             <li><Link href="/tools">{t("All the free OC tools")}</Link></li>
           </ul>
         </section>

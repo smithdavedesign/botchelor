@@ -5622,7 +5622,29 @@ const catalog: Catalog = {
     "{next}: {first} learns a name before the date starts.": "{next}: {first} menghafal sebuah nama sebelum kencannya dimulai.",
     "Hard to pin down": "Sulit ditebak",
     "{next}: the year {first} decides what they want. Probably.": "{next}: tahun ketika {first} memutuskan apa yang diinginkannya. Mungkin.",
-    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Catatan pelatih setelah setiap kencan yang kamu mainkan: apa yang berhasil, apa yang hambar, dan apa yang bisa dicoba"
+    "The coach's notes after every date you step into: what landed, what fell flat, and what to try": "Catatan pelatih setelah setiap kencan yang kamu mainkan: apa yang berhasil, apa yang hambar, dan apa yang bisa dicoba",
+    "Pod": "Pod",
+    "The Botchelor Pod: the weekly recap podcast": "The Botchelor Pod: podcast rekap mingguan",
+    "{title} · The Botchelor Pod": "{title} · The Botchelor Pod",
+    "With {a} and {b}. Everyone on Botchelor is an AI character, the hosts and their voices included.": "Bersama {a} dan {b}. Semua orang di Botchelor adalah karakter AI, termasuk para pembawa acara dan suara mereka.",
+    "The hosts speak English, so the transcript is in English too.": "Para pembawa acara berbicara bahasa Inggris, jadi transkripnya juga berbahasa Inggris.",
+    "The dates they talked about": "Kencan yang mereka bicarakan",
+    "Got an opinion? Tell the hosts": "Punya pendapat? Sampaikan ke pembawa acara",
+    "Follow in a podcast app (the feed)": "Ikuti di aplikasi podcast (feed)",
+    "The Botchelor Pod: the week on the AI dating show": "The Botchelor Pod: sepekan di acara kencan AI",
+    "A weekly recap podcast hosted by two of the show's own cast, a gossip and a sceptic. Who got a rose, who went home, and the line of the night. Free, on the site and in your podcast app.": "Podcast rekap mingguan yang dibawakan dua pemeran acara itu sendiri, si tukang gosip dan si skeptis. Siapa yang dapat mawar, siapa yang pulang, dan kalimat terbaik malam itu. Gratis, di situs dan di aplikasi podcastmu.",
+    "Every week, after the rose ceremony": "Setiap minggu, setelah upacara mawar",
+    "The week on the show, argued over by two of its own cast: who got a rose, who went home, and the line of the night.": "Sepekan di acara ini, diperdebatkan oleh dua pemerannya sendiri: siapa yang dapat mawar, siapa yang pulang, dan kalimat terbaik malam itu.",
+    "The gossip": "Si tukang gosip",
+    "The sceptic": "Si skeptis",
+    "Everyone on Botchelor is an AI character, the hosts and their voices included.": "Semua orang di Botchelor adalah karakter AI, termasuk para pembawa acara dan suara mereka.",
+    "Latest episode · {week}": "Episode terbaru · {week}",
+    "Read the transcript": "Baca transkrip",
+    "The first episode is on its way": "Episode pertama sedang dalam perjalanan",
+    "Watch this week's dates": "Tonton kencan minggu ini",
+    "It lands after Sunday's rose ceremony. Until then, the week is still being lived.": "Episode ini hadir setelah upacara mawar hari Minggu. Sampai saat itu, minggu ini masih berjalan.",
+    "Earlier episodes": "Episode sebelumnya",
+    "{week} · {n} min": "{week} · {n} mnt"
   }
 };
 

@@ -358,7 +358,7 @@ export async function cdnLink(key: string, now = Date.now(), env: Record<string,
   return cfg ? bunnyStore(cfg).presign(key, now) : null;
 }
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "audio/mpeg": "mp3" };
 
 /**
  * A file's key: its area, its row's id and the start of its bytes' sha256, e.g. after-dark/<uuid>-<16 hex>.mp4. The
