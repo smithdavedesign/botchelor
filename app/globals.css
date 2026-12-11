@@ -11196,6 +11196,50 @@ html.ad-studio-locked {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The season novellas (app/novella, lib/novella.ts): a shelf of books, and a book set to be read: a narrow measure,
+   the display face for chapter heads, room between paragraphs. */
+.novella-shelf {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.novella-shelf p {
+  margin: var(--space-1) 0 0;
+}
+.novella-contents {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-5);
+  columns: 2;
+  column-gap: var(--space-6);
+}
+.novella-book {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: var(--text-lg);
+  line-height: 1.7;
+}
+.novella-book section + section {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.novella-book h2 {
+  font-family: var(--font-display), Georgia, serif;
+}
+.novella-book p {
+  margin: 0 0 var(--space-4);
+}
+.novella-n {
+  color: var(--accent-text);
+  margin-right: var(--space-1);
+}
+@media (max-width: 520px) {
+  .novella-contents {
+    columns: 1;
+  }
+}
 /* Dear Botchelor (app/dear-botchelor, lib/advice.ts): the question in the cast's own display face, a card a take with
    a bar in its chair's colour, and the list of what's been answered with the three faces beside each. */
 .advice-question-words {

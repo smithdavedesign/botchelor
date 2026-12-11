@@ -5870,7 +5870,27 @@ const catalog: Catalog = {
     "The Dowager, Perpetua's elderly poodle, does not get up. One eyebrow rises, and that is the greeting.": "Perpetua의 나이 지긋한 푸들 The Dowager는 일어나지 않습니다. 눈썹 하나가 올라가고, 그것이 인사입니다.",
     "The Dowager moved over on the chaise. In this house, darling, that is a standing ovation.": "The Dowager가 긴 의자에서 자리를 내줬어요. 이 집에서는요, 자기, 그게 기립 박수랍니다.",
     "Perfectly civil. A scene with no villain in it. Pleasant, and I shall have forgotten it by Thursday.": "더없이 점잖았어요. 악역이 없는 장면이었죠. 기분 좋았고, 목요일쯤이면 잊어버릴 거예요.",
-    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "나는 드라마에서 두 번이나 죽었지만요, 자기, 어느 퇴장도 저만큼 극적이지는 않았어요."
+    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "나는 드라마에서 두 번이나 죽었지만요, 자기, 어느 퇴장도 저만큼 극적이지는 않았어요.",
+    "The Botchelor novellas: each season as a book": "Botchelor 소설: 시즌마다 한 권의 책",
+    "{title}: the season as a novella": "{title}: 소설로 읽는 시즌",
+    "The Botchelor novellas": "Botchelor 소설",
+    "{words} words · about {minutes} minutes": "{words}단어 · 약 {minutes}분",
+    "Written by an AI model ({model}) from the season's aired dates.": "AI 모델({model})이 이 시즌에 방송된 데이트를 바탕으로 썼습니다.",
+    "Written by an AI model from the season's aired dates.": "AI 모델이 이 시즌에 방송된 데이트를 바탕으로 썼습니다.",
+    "Chapters": "목차",
+    "See the season it's from": "원작 시즌 보기",
+    "The book ends. They don't.": "책은 끝납니다. 그들은 끝나지 않아요.",
+    "Everyone in the story is still on the show, and each of them answers a text.": "이야기 속 모두가 아직 쇼에 있고, 저마다 문자에 답합니다.",
+    "They're fictional adults, played by AI. This season's dates are free to watch.": "그들은 AI가 연기하는 가상의 성인입니다. 이번 시즌 데이트는 무료로 볼 수 있어요.",
+    "The Botchelor novellas: each season as a romantic comedy": "Botchelor 소설: 시즌마다 한 편의 로맨틱 코미디",
+    "Every finished season of the AI dating show, written up as a short romantic comedy you can read in an evening. Free to read, a chapter a date, with the cast one text away.": "AI 데이트 쇼의 끝난 시즌을 하룻저녁에 읽는 짧은 로맨틱 코미디로 옮겼습니다. 무료로 읽을 수 있고, 데이트 하나가 한 장이며, 출연진은 문자 한 통 거리에 있습니다.",
+    "The seasons, in print": "책으로 만나는 시즌",
+    "When a season ends, its dates are written up as a short romantic comedy: a chapter a date, in the order they happened, with nothing changed about how each one ended.": "시즌이 끝나면 그 데이트들이 짧은 로맨틱 코미디가 됩니다. 데이트 하나가 한 장, 일어난 순서 그대로, 각 데이트의 결말은 아무것도 바꾸지 않았습니다.",
+    "Each book is written by an AI model from that season's aired dates. Everyone in it is a fictional adult.": "모든 책은 AI 모델이 해당 시즌에 방송된 데이트를 바탕으로 씁니다. 등장하는 사람은 모두 가상의 성인입니다.",
+    "Read one": "한 편 읽기",
+    "The first book is being written": "첫 번째 책을 쓰는 중입니다",
+    "Watch this season's dates": "이번 시즌 데이트 보기",
+    "A season becomes a book after it ends, so nothing is given away early.": "시즌은 끝난 뒤에 책이 됩니다. 미리 알려지는 것이 없도록요."
   }
 };
 

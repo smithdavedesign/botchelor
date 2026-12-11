@@ -5963,6 +5963,20 @@ create table if not exists pod_episodes (
   updated_at timestamptz not null default now()
 );
 create or replace trigger pod_episodes_audio_key_gone after delete or update of audio_key on pod_episodes for each row execute function media_file_gone('audio_key');
+-- 2026-12-11: the season as a novella (lib/novella.ts). One row a closed season: the chapters a local model wrote on the
+-- owner's Mac, kept as a draft until published by hand. cast_ids are house characters only. No person's id here.
+create table if not exists season_novellas (
+  season_id text primary key,
+  title text not null,
+  blurb text not null,
+  chapters jsonb not null default '[]'::jsonb,
+  words integer not null default 0,
+  model_name text,
+  cast_ids jsonb not null default '[]'::jsonb,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
 -- 2026-12-11: companions on Telegram (lib/telegram.ts). One row a person: the one-time link code (hashed, 15 minutes)
 -- that the bot's /start trades for the chat's id, the thread Telegram talks to, and the newest update answered (Telegram
 -- sends an update again when the first answer was slow). A chat belongs to one account at a time.

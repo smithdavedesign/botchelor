@@ -212,6 +212,8 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // The Botchelor Pod (2026-12-11, lib/pod.ts): the weekly recap podcast's pages and its feed, which podcast apps and
   // directories read with no cookie at all. PG words about dates that already aired.
   "/pod/",
+  // The season novellas (2026-12-11, lib/novella.ts): PG books about the house cast.
+  "/novella/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -291,7 +293,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor",
+  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor", "novella",
 ]);
 
 /**

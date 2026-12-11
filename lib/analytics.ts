@@ -110,6 +110,9 @@ export type AnalyticsEvent =
   | "step_in_air_refused" // a step-in date that couldn't air: a line in it failed Step in's PG check (lib/safety.ts checkStepInText); the episode only
   | "step_in_refused" // a start that a cap turned away (lib/step-in.ts): which cap, and whether a guest; never who
   | "step_in_line_withheld" // a cast line on a step-in date was never said (it voiced self-harm, or failed the PG check): the episode and why
+  | "novella_saved" // a season's novella draft was kept (lib/novella.ts): the season, how many chapters and words; never the text
+  | "novella_published" // a season's novella was put on the site: the season
+  | "novella_unpublished" // a season's novella was taken down: the season
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
   | "companion_practice_on" // a thread started practising a language (lib/companion-practice.ts): which one and the level

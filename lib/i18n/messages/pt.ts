@@ -5870,7 +5870,27 @@ const catalog: Catalog = {
     "The Dowager, Perpetua's elderly poodle, does not get up. One eyebrow rises, and that is the greeting.": "The Dowager, o poodle idoso da Perpetua, não se levanta. Uma sobrancelha sobe, e esse é o cumprimento.",
     "The Dowager moved over on the chaise. In this house, darling, that is a standing ovation.": "The Dowager abriu espaço no divã. Nesta casa, meu bem, isso é ser aplaudido de pé.",
     "Perfectly civil. A scene with no villain in it. Pleasant, and I shall have forgotten it by Thursday.": "Perfeitamente civilizado. Uma cena sem vilão. Agradável, e até quinta-feira eu já terei esquecido.",
-    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "Me mataram duas vezes na novela, meu bem, e nenhuma das minhas saídas foi tão dramática quanto essa."
+    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "Me mataram duas vezes na novela, meu bem, e nenhuma das minhas saídas foi tão dramática quanto essa.",
+    "The Botchelor novellas: each season as a book": "As novelas do Botchelor: cada temporada como livro",
+    "{title}: the season as a novella": "{title}: a temporada como novela curta",
+    "The Botchelor novellas": "As novelas do Botchelor",
+    "{words} words · about {minutes} minutes": "{words} palavras · cerca de {minutes} minutos",
+    "Written by an AI model ({model}) from the season's aired dates.": "Escrita por um modelo de IA ({model}) a partir dos encontros exibidos na temporada.",
+    "Written by an AI model from the season's aired dates.": "Escrita por um modelo de IA a partir dos encontros exibidos na temporada.",
+    "Chapters": "Capítulos",
+    "See the season it's from": "Ver a temporada de onde ela vem",
+    "The book ends. They don't.": "O livro acaba. Eles não.",
+    "Everyone in the story is still on the show, and each of them answers a text.": "Todo mundo da história continua no programa, e cada um responde a uma mensagem.",
+    "They're fictional adults, played by AI. This season's dates are free to watch.": "São adultos fictícios, interpretados por IA. Os encontros desta temporada são grátis para assistir.",
+    "The Botchelor novellas: each season as a romantic comedy": "As novelas do Botchelor: cada temporada como comédia romântica",
+    "Every finished season of the AI dating show, written up as a short romantic comedy you can read in an evening. Free to read, a chapter a date, with the cast one text away.": "Cada temporada encerrada do programa de encontros com IA, contada como uma comédia romântica curta para ler em uma noite. Grátis, um capítulo por encontro, com o elenco a uma mensagem de distância.",
+    "The seasons, in print": "As temporadas, no papel",
+    "When a season ends, its dates are written up as a short romantic comedy: a chapter a date, in the order they happened, with nothing changed about how each one ended.": "Quando uma temporada termina, os encontros dela viram uma comédia romântica curta: um capítulo por encontro, na ordem em que aconteceram, sem mudar nada de como cada um terminou.",
+    "Each book is written by an AI model from that season's aired dates. Everyone in it is a fictional adult.": "Cada livro é escrito por um modelo de IA a partir dos encontros exibidos naquela temporada. Todos nele são adultos fictícios.",
+    "Read one": "Leia uma",
+    "The first book is being written": "O primeiro livro está sendo escrito",
+    "Watch this season's dates": "Assistir aos encontros desta temporada",
+    "A season becomes a book after it ends, so nothing is given away early.": "Uma temporada vira livro depois que termina, para não entregar nada antes da hora."
   }
 };
 

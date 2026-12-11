@@ -310,6 +310,7 @@ export async function startTestDb() {
         "week_recaps",
         // The Botchelor Pod (lib/pod.ts): keyed by week too.
         "pod_episodes",
+        "season_novellas",
         // This season's cast secrets (lib/cast-secrets.ts) hang off the house cast, which outlives a reset.
         "cast_secrets",
         // Links from before the show and the arcs they play (lib/character-links.ts, lib/story-arcs.ts) hang off it too.

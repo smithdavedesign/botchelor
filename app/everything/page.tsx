@@ -108,6 +108,7 @@ export default async function EverythingPage() {
             <li><Link href="/language-practice">{t("Practise a language with a companion")}</Link></li>
             <li><Link href="/dear-botchelor">{t("Dear Botchelor: advice from the cast")}</Link></li>
             <li><Link href="/pod">{t("The Botchelor Pod: the weekly recap podcast")}</Link></li>
+            <li><Link href="/novella">{t("The Botchelor novellas: each season as a book")}</Link></li>
             <li><Link href="/your-season">{t("Your Season: you're the lead, and six of the cast court you")}</Link></li>
             <li><Link href="/tools">{t("All the free OC tools")}</Link></li>
           </ul>

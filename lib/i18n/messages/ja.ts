@@ -5870,7 +5870,27 @@ const catalog: Catalog = {
     "The Dowager, Perpetua's elderly poodle, does not get up. One eyebrow rises, and that is the greeting.": "Perpetuaの年配のプードル、The Dowagerは立ち上がりません。片方の眉が上がる、それがあいさつです。",
     "The Dowager moved over on the chaise. In this house, darling, that is a standing ovation.": "The Dowagerが寝椅子で場所を空けたのよ。この家ではね、あなた、それはスタンディングオベーションなの。",
     "Perfectly civil. A scene with no villain in it. Pleasant, and I shall have forgotten it by Thursday.": "実に礼儀正しかったわ。悪役のいない場面ね。心地よくて、木曜には忘れているでしょう。",
-    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "私はドラマで二度殺されたけれどね、あなた、どちらの退場もあれほど劇的ではなかったわ。"
+    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "私はドラマで二度殺されたけれどね、あなた、どちらの退場もあれほど劇的ではなかったわ。",
+    "The Botchelor novellas: each season as a book": "Botchelorの小説：各シーズンを1冊の本に",
+    "{title}: the season as a novella": "{title}：シーズンを中編小説に",
+    "The Botchelor novellas": "Botchelorの小説",
+    "{words} words · about {minutes} minutes": "{words}語 · 約{minutes}分",
+    "Written by an AI model ({model}) from the season's aired dates.": "AIモデル（{model}）が、このシーズンに放送されたデートをもとに書きました。",
+    "Written by an AI model from the season's aired dates.": "AIモデルが、このシーズンに放送されたデートをもとに書きました。",
+    "Chapters": "章",
+    "See the season it's from": "もとになったシーズンを見る",
+    "The book ends. They don't.": "本は終わります。彼らは終わりません。",
+    "Everyone in the story is still on the show, and each of them answers a text.": "物語に出てくる全員が今も番組にいて、メッセージに返事をくれます。",
+    "They're fictional adults, played by AI. This season's dates are free to watch.": "彼らはAIが演じる架空の大人です。今シーズンのデートは無料で見られます。",
+    "The Botchelor novellas: each season as a romantic comedy": "Botchelorの小説：各シーズンをロマンティックコメディに",
+    "Every finished season of the AI dating show, written up as a short romantic comedy you can read in an evening. Free to read, a chapter a date, with the cast one text away.": "AIデート番組の終わったシーズンを、ひと晩で読める短いロマンティックコメディにしました。無料で読めて、1つのデートが1章。キャストにはメッセージひとつで会えます。",
+    "The seasons, in print": "シーズンを、本で",
+    "When a season ends, its dates are written up as a short romantic comedy: a chapter a date, in the order they happened, with nothing changed about how each one ended.": "シーズンが終わると、そのデートは短いロマンティックコメディになります。1つのデートが1章、起きた順のままで、それぞれの結末は何も変えていません。",
+    "Each book is written by an AI model from that season's aired dates. Everyone in it is a fictional adult.": "どの本も、AIモデルがそのシーズンに放送されたデートをもとに書いています。登場するのは全員、架空の大人です。",
+    "Read one": "読んでみる",
+    "The first book is being written": "最初の本を執筆中です",
+    "Watch this season's dates": "今シーズンのデートを見る",
+    "A season becomes a book after it ends, so nothing is given away early.": "シーズンが本になるのは終わってから。先の展開を明かさないためです。"
   }
 };
 

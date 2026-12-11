@@ -5870,7 +5870,27 @@ const catalog: Catalog = {
     "The Dowager, Perpetua's elderly poodle, does not get up. One eyebrow rises, and that is the greeting.": "The Dowager, pudel tua milik Perpetua, tidak bangun. Satu alis terangkat, dan itulah sambutannya.",
     "The Dowager moved over on the chaise. In this house, darling, that is a standing ovation.": "The Dowager bergeser di kursi malas. Di rumah ini, sayang, itu sama dengan tepuk tangan sambil berdiri.",
     "Perfectly civil. A scene with no villain in it. Pleasant, and I shall have forgotten it by Thursday.": "Sangat beradab. Adegan tanpa tokoh jahat. Menyenangkan, dan hari Kamis nanti aku sudah lupa.",
-    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "Aku pernah dimatikan dua kali di sinetron, sayang, dan tak satu pun kepergianku sedramatis yang tadi."
+    "I was killed off twice, darling, and neither exit was as dramatic as that one.": "Aku pernah dimatikan dua kali di sinetron, sayang, dan tak satu pun kepergianku sedramatis yang tadi.",
+    "The Botchelor novellas: each season as a book": "Novela Botchelor: tiap musim sebagai buku",
+    "{title}: the season as a novella": "{title}: musim ini sebagai novela",
+    "The Botchelor novellas": "Novela Botchelor",
+    "{words} words · about {minutes} minutes": "{words} kata · sekitar {minutes} menit",
+    "Written by an AI model ({model}) from the season's aired dates.": "Ditulis oleh model AI ({model}) dari kencan-kencan yang sudah tayang di musim ini.",
+    "Written by an AI model from the season's aired dates.": "Ditulis oleh model AI dari kencan-kencan yang sudah tayang di musim ini.",
+    "Chapters": "Bab",
+    "See the season it's from": "Lihat musim asalnya",
+    "The book ends. They don't.": "Bukunya selesai. Mereka tidak.",
+    "Everyone in the story is still on the show, and each of them answers a text.": "Semua orang dalam cerita ini masih ada di acara, dan masing-masing membalas pesan.",
+    "They're fictional adults, played by AI. This season's dates are free to watch.": "Mereka orang dewasa fiktif, diperankan AI. Kencan musim ini gratis ditonton.",
+    "The Botchelor novellas: each season as a romantic comedy": "Novela Botchelor: tiap musim sebagai komedi romantis",
+    "Every finished season of the AI dating show, written up as a short romantic comedy you can read in an evening. Free to read, a chapter a date, with the cast one text away.": "Setiap musim acara kencan AI yang sudah selesai, ditulis ulang sebagai komedi romantis pendek yang bisa dibaca dalam semalam. Gratis dibaca, satu bab satu kencan, dan para pemerannya hanya sejauh satu pesan.",
+    "The seasons, in print": "Musim-musimnya, dalam bentuk buku",
+    "When a season ends, its dates are written up as a short romantic comedy: a chapter a date, in the order they happened, with nothing changed about how each one ended.": "Saat sebuah musim berakhir, kencan-kencannya ditulis sebagai komedi romantis pendek: satu bab satu kencan, sesuai urutan kejadiannya, tanpa mengubah akhir dari tiap kencan.",
+    "Each book is written by an AI model from that season's aired dates. Everyone in it is a fictional adult.": "Setiap buku ditulis oleh model AI dari kencan-kencan yang tayang di musim itu. Semua orang di dalamnya adalah orang dewasa fiktif.",
+    "Read one": "Baca satu",
+    "The first book is being written": "Buku pertama sedang ditulis",
+    "Watch this season's dates": "Tonton kencan musim ini",
+    "A season becomes a book after it ends, so nothing is given away early.": "Sebuah musim baru jadi buku setelah berakhir, supaya tidak ada yang bocor lebih dulu."
   }
 };
 
