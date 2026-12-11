@@ -5,6 +5,7 @@ import AdminGate from "../AdminGate";
 import SeasonPanel from "./SeasonPanel";
 import ProducerPanel from "./ProducerPanel";
 import InvitesPanel from "./InvitesPanel";
+import AdvicePanel from "./AdvicePanel";
 import GuestRequestsPanel from "./GuestRequestsPanel";
 import StartersPanel from "./StartersPanel";
 import ShowIdeasPanel from "./ShowIdeasPanel";
@@ -36,6 +37,7 @@ export default async function AdminSeasonPage() {
         <InvitesPanel />
         {/* Asks for a guest spot from /guest (lib/guest-requests.ts): invite or decline, one press each. */}
         <GuestRequestsPanel />
+        <AdvicePanel />
         {/* Show ideas (lib/show-ideas.ts): proposals waiting for a yes or no, and what people and agents said on /shows. */}
         <ShowIdeasPanel />
         {/* The lead season page's "Start here" box (lib/season-page.ts): what it shows, and up to three pins. */}

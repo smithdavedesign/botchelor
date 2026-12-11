@@ -634,6 +634,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         <p className="muted small home-sky-line">
           <IntentLink href="/quiz" data-track="home-type-quiz">💘 {t("What's your type? Eight questions, one of the cast")}</IntentLink>
         </p>
+        {/* Dear Botchelor (lib/advice.ts): the cast answer viewers' own dating dilemmas. */}
+        <p className="muted small home-sky-line">
+          <IntentLink href="/dear-botchelor" data-track="home-advice">💌 {t("Dear Botchelor: send a dating dilemma, three of the cast answer")}</IntentLink>
+        </p>
         <p className="muted small home-sky-line">
           {t("Free tools:")}{" "}
           {FREE_TOOLS.map((tool, i) => (

@@ -23,6 +23,8 @@ export type Conversion =
   | "newsletter_signup"
   // An ask for a guest spot sent from /guest (lib/guest-requests.ts). Never the name, address or link.
   | "guest_request"
+  // A question sent to Dear Botchelor (lib/advice.ts). Never its words.
+  | "advice_question"
   // GA4's recommended names, so its reports and key-event suggestions pick them up.
   | "sign_up"
   | "begin_checkout"

@@ -97,6 +97,8 @@ export const PUBLIC_PATHS = [
   "/quiz",
   // Guest spots (lib/guest-requests.ts): a creator with an audience asks to bring a character on.
   "/guest",
+  // Dear Botchelor (lib/advice.ts): viewers' dating dilemmas, three takes from the cast.
+  "/dear-botchelor",
   "/about",
   "/costs",
   "/marketing",

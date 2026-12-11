@@ -178,6 +178,8 @@ export type AccountExport = {
   /** Their bombshell votes and fantasy league drafts (lib/bombshell.ts, lib/fantasy.ts). */
   bombshell_votes: Record<string, unknown>[];
   tell_all_votes: Record<string, unknown>[];
+  /** The takes they liked best on Dear Botchelor (lib/advice.ts). */
+  advice_votes: Record<string, unknown>[];
   fantasy_picks: Record<string, unknown>[];
   /** Their votes in tournament matches (lib/tournaments.ts). */
   tournament_votes: Record<string, unknown>[];
@@ -623,7 +625,7 @@ async function exportClaims(db: Db, userId: string, nested: boolean): Promise<Pi
 type TheRest = Pick<
   AccountExport,
   | "admin" | "last_seen" | "dates_booked" | "scheduled_dates" | "date_links" | "double_dates" | "date_roleplays" | "thread_reads" | "identity_reveals"
-  | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tell_all_votes" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
+  | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tell_all_votes" | "advice_votes" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
   | "confessionals" | "confessional_votes" | "character_reviews" | "blocks" | "reports" | "badges" | "usage" | "watch_parties" | "studio" | "showcase" | "agent" | "plans" | "operator_pass"
   | "call_renderer" | "renderer_compares" | "languages_written" | "social"
 >;
@@ -677,6 +679,7 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     ceremony_votes: await q("select held_on, pick, created_at, updated_at from ceremony_votes where user_id = $1 order by held_on"),
     bombshell_votes: await q("select season_id, pick, created_at, updated_at from bombshell_votes where user_id = $1 order by season_id"),
     tell_all_votes: await q("select season_id, seat, pick, created_at, updated_at from tell_all_votes where user_id = $1 order by season_id, seat"),
+    advice_votes: await q("select question_id, pick, created_at, updated_at from advice_votes where user_id = $1 order by created_at"),
     fantasy_picks: await q("select season_id, picks, created_at, updated_at from fantasy_picks where user_id = $1 order by season_id"),
     tournament_votes: await q("select tournament_id, round, match, pick, created_at, updated_at from tournament_votes where voter_id = $1 order by created_at"),
     // Who a letter came from is a character, never the other owner's id.
@@ -1238,6 +1241,7 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("delete from ceremony_votes where user_id = $1");
   await run("delete from bombshell_votes where user_id = $1");
   await run("delete from tell_all_votes where user_id = $1");
+  await run("delete from advice_votes where user_id = $1");
   await run("delete from fantasy_picks where user_id = $1");
   await run("delete from tournament_votes where voter_id = $1");
   await run("delete from letters where from_user = $1 or to_user = $1");

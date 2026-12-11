@@ -5909,4 +5909,31 @@ create table if not exists guest_requests (
 );
 create unique index if not exists guest_requests_open_email_idx on guest_requests (email) where status = 'new';
 create index if not exists guest_requests_created_idx on guest_requests (created_at desc);
+-- Dear Botchelor (lib/advice.ts, app/dear-botchelor, 2026-12-11): a viewer's dating dilemma and the three takes the cast
+-- gave on it. Only the words: no name, address or person id. status: new until the admin has it answered (answers is
+-- [{who, chair, text}], attempts counts the goes), published once the admin puts it up at its slug, or declined.
+-- asked_for: the house character the asker named, who takes their own chair.
+create table if not exists advice_questions (
+  id text primary key,
+  slug text unique,
+  question text not null,
+  asked_for text,
+  status text not null default 'new' check (status in ('new', 'answered', 'published', 'declined')),
+  answers jsonb,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  answered_at timestamptz,
+  published_at timestamptz
+);
+create index if not exists advice_questions_created_idx on advice_questions (created_at desc);
+-- advice_votes: the take a viewer liked best on one question (the pick is a house character's id), changeable. No
+-- foreign key: the crew's opening questions live in code (ADVICE_STARTERS), not in advice_questions.
+create table if not exists advice_votes (
+  question_id text not null,
+  user_id text not null,
+  pick text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (question_id, user_id)
+);
 `;

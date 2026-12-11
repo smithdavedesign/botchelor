@@ -28,6 +28,7 @@ import { LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
 import { companionOpen } from "./companion-shared";
+import { soft } from "./soft";
 import { paymentLinkFromEnv } from "./stripe";
 import { FREE_TOOLS, TOOLS_PATH } from "./tools";
 import { OG_LOCALE, type Locale } from "./i18n/locales";
@@ -297,8 +298,11 @@ export async function contentSitemap(db: Db, base: string = siteUrl()): Promise<
         ...recaps.map((r) => ({ url: `${base}/week/${r.id}`, lastModified: new Date(r.updated_at), changeFrequency: "yearly" as const, priority: 0.4 })),
       ]
     : [];
+  // Dear Botchelor's published questions (lib/advice.ts): a few hand-picked pages, each at its own address.
+  const advice = (await import("./advice").then((m) => m.adviceSitemap(db)).catch(soft("sitemap: advice", []))).map((a) => ({ url: `${base}${a.path}`, lastModified: new Date(a.at), changeFrequency: "monthly" as const, priority: 0.5 }));
   return [
     ...live,
+    ...advice,
     ...characters.rows.map((r) => ({ url: `${base}/characters/${r.id}`, lastModified: new Date(r.at), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...couples.rows.map((r) => ({ url: `${base}/couples/${r.a}/${r.b}`, ...(r.at ? { lastModified: new Date(r.at) } : {}), changeFrequency: "weekly" as const, priority: 0.5 })),
     ...episodes.rows.map((r) => ({ url: `${base}/episodes/${r.id}`, lastModified: new Date(r.at), changeFrequency: "monthly" as const, priority: 0.6 })),

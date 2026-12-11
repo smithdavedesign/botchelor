@@ -11082,6 +11082,83 @@ html.ad-studio-locked {
     align-items: flex-start;
   }
 }
+/* Dear Botchelor (app/dear-botchelor, lib/advice.ts): the question in the cast's own display face, a card a take with
+   a bar in its chair's colour, and the list of what's been answered with the three faces beside each. */
+.advice-question-words {
+  font-size: var(--text-2xl);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.advice-takes {
+  display: grid;
+  gap: var(--space-4);
+}
+.advice-take {
+  border-left: 4px solid var(--line);
+  min-width: 0;
+}
+.advice-take-kind {
+  border-left-color: var(--ok);
+}
+.advice-take-blunt {
+  border-left-color: var(--accent-text);
+}
+.advice-take-funny {
+  border-left-color: var(--accent-2);
+}
+.advice-take-lead {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.advice-take-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.advice-take-head h2,
+.advice-take-head p {
+  margin: 0;
+}
+.advice-take-text {
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.advice-take-actions {
+  flex-wrap: wrap;
+}
+.advice-take-count {
+  margin: var(--space-2) 0 0;
+}
+.advice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.advice-list li {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.advice-list-q {
+  font-weight: 600;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.advice-list-faces {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.admin-advice-take {
+  margin: var(--space-1) 0;
+}
 /* Their ship name, big, under the pair. */
 .rship-name {
   display: grid;

@@ -164,6 +164,35 @@ comes out as their type. A way into the characters for someone who has watched n
 - **Keep if** (the ideas doc's stop number): 30 finished quizzes (visits to `/quiz/result`) and 5 taps on Text
   (`type-quiz-text`) in its first month.
 
+## Dear Botchelor: the cast's advice column (2026-12-11)
+
+`/dear-botchelor` (`lib/advice.ts`, `app/dear-botchelor`): a viewer sends a real dating dilemma, three of the house
+cast answer it from three chairs (the kind one, the blunt one, the funny one), viewers pick the best take, and each
+take ends on **Text <name>** (their page with `utm_source=advice`, opening on their text). A reason to come that isn't
+an episode, and a page a search for the dilemma itself can land on.
+
+- **Asking** needs no account and keeps only the words: no name, address or person id. People only, three an hour a
+  connection, forty a day across everyone. Refused: under 20 or over 400 characters, links, addresses and phone
+  numbers, anything the show's PG check refuses, anyone who says they're under 18. Words that read as someone in
+  danger are never queued: the form shows the crisis resources instead (`lib/crisis.ts`, surface `advice_question`).
+- **Nothing publishes itself.** /admin/season → "Dear Botchelor": **Answer** has three of the cast write their takes
+  (one call on the show's free model, under a tenth of a cent; press again for another go with the chairs moved on),
+  **Publish** gives it its page, **Edit** trims the question first (a name, a typo), **Decline** drops it, **Take
+  down** unpublishes. All three takes must pass the show's checks, and a take that claims a qualification is dropped:
+  the cast have opinions, never credentials.
+- **A few a week, by hand, on purpose**: Google's August 2026 spam update hit sites that publish AI-written pages at
+  scale. Publish the good ones only. Published pages go in the sitemap.
+- **Who answers**: one from each chair's pool (`POOLS` in `lib/advice.ts`), by the question's id. A question sent from
+  a character's Advice door (`/dear-botchelor?by=<id>`, on the character hub for the cast who answer) seats that
+  character in their chair.
+- **The crew's opening questions** (`ADVICE_STARTERS`) are written by hand, labelled "Asked by the crew" on the page,
+  and keep the column from opening empty. Add or retire them in code.
+- **Sharing**: each take has its own link (`?take=<id>`, not indexed) whose preview card is that take
+  (`/api/og/advice/<slug>?who=<id>`).
+- **Where it's linked**: the home page (under the cast), the Advice door on the answering cast's pages, /everything
+  and the sitemap.
+- **Keep if** (the ideas doc's stop number): 5 questions sent in during January.
+
 ## Adding a channel
 
 1. Check the community's rules on self-promotion, and note the result in the channel's `publicNote` (or add it to
