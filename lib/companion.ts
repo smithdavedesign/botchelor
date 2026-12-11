@@ -65,6 +65,7 @@ import { lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { houseForPrompt } from "./house-texts";
+import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
 import { notify } from "./notifications";
 import { loadHouseIds } from "./our-traffic";
 import { recordServerError } from "./errors";
@@ -484,7 +485,10 @@ export async function openThread(
   await putNotice(db, t, character.name, now);
   if (opts.opener !== false) {
     // Someone else's cast character with an aired date opens with it, written (lib/cast-opener.ts); anyone else the old way.
-    const told = character.ownerId !== userId && (await castOpener(db, t, character, now).catch(() => false));
+    // In the week after it was sent home (lib/rebound.ts) it opens from there; else with its last aired date.
+    const told =
+      character.ownerId !== userId &&
+      ((await reboundOpener(db, t, character, now).catch(soft("companion: rebound opener", false))) || (await castOpener(db, t, character, now).catch(() => false)));
     if (!told) {
       const said = await speak(db, t, character, tick(now, 1), { cue: OPENER_CUE }).catch(() => null);
       // The 2026-11-28 simulation: with the model down the companion said nothing, so a first visit was a blank thread.
@@ -511,6 +515,20 @@ async function castOpener(db: Db, t: ThreadRow, character: Character, now: Date)
   if (!lines) return false;
   await writeText(db, t.id, now, { lines, tag: castOpenerTag(last.episodeId), photo: textPhoto({ id: last.episodeId, names: last.names, venue: last.venueId, at: last.at }) });
   track("companion_text", { kind: "opener", bubbles: lines.length });
+  return true;
+}
+
+/**
+ * The rebound's opener (lib/rebound.ts): a thread opened in the week after the character was sent home starts there,
+ * written, no model call. False outside that week or when a line fails the PG check, and the usual opener follows.
+ */
+async function reboundOpener(db: Db, t: ThreadRow, character: Character, now: Date): Promise<boolean> {
+  const r = await reboundOf(db, character.id, now);
+  if (!r) return false;
+  const lines = writtenLines(reboundOpenerLines(character.name, r));
+  if (!lines) return false;
+  await writeText(db, t.id, now, { lines, tag: reboundOpenerTag(r.heldOn) });
+  track("companion_text", { kind: "rebound", bubbles: lines.length });
   return true;
 }
 
@@ -1067,6 +1085,9 @@ async function speak(
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
   const house = await houseForPrompt(db, character, yours, now);
+  // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
+  const inRebound = await reboundOf(db, character.id, now).catch(soft("companion: rebound", null));
+  const rebound = inRebound ? reboundPromptLines(inRebound) : [];
   // A locked-picture text it sent lately (lib/locked-picture-texts.ts): one line, so "what picture?" has a PG answer.
   const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
   // Who they are in scenes (lib/persona.ts), under the show's check as it's read: the whole of it in a scene, only the
@@ -1088,7 +1109,7 @@ async function speak(
   const otherDate = (x: string) => lastDate !== null && asksAboutLastDate(lastUser) && namesAnotherDate(x, lastDate.partner, dated, lastUser);
   // The free checks on every reply (lib/character-guards.ts): its canon, a date it never had, a show date's ending in a
   // stranger's thread. A hit is drawn once more with a note, and kept on the reply (prompt_meta.guards) to be counted.
-  const guardCtx = guardContextFor(character, yours, lastDate, lastUser);
+  const guardCtx = guardContextFor(character, yours, lastDate, lastUser, inRebound?.lead ?? null);
   const guardsFired: GuardHit[] = [];
   const guardOf = (x: string, attempt: number): string | null => {
     if (attempt > 0) return null;
@@ -1113,7 +1134,7 @@ async function speak(
   // Its bible's people off the show (lib/character-bible.ts; its dials ride in the sheet, characterSelfView). The house cast's, written by us; none yet for others.
   const bible = bibleFor(character.id);
   const promptArgs = (o: { insteadOf: string | null; told?: boolean }): CompanionPromptArgs => ({
-    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
+    offCamera: bible ? offCameraLines(bible) : undefined, character, turns, deep, facts, summary: t.summary, length: t.reply_length, avoid, now, insteadOf: o.insteadOf, passedOn, cue: opts.cue, scene, call, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, lockedPicture, persona, bond, storyMode: o.told === true, worldWords: worldList, tracker, redraw: opts.redraw ? { direction: opts.redraw.ask, reply: opts.redraw.reply } : null });
   // How big each layer of the last prompt sent was (lib/companion-prompt.ts promptLayers), kept on the reply.
   let layers: PromptLayers | null = null;
   const prompt = (o: { insteadOf: string | null; told?: boolean }) => {
@@ -1467,6 +1488,8 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   const story = await companionStory(db, character, yours, now).catch(() => []);
   // What the house said about it lately (lib/house-texts.ts): public, so it can talk about it when they ask.
   const house = await houseForPrompt(db, character, yours, now);
+  // The week after it was sent home (lib/rebound.ts): what aired and where it is in the seven days. Public, any thread.
+  const rebound = await reboundOf(db, character.id, now).then((r) => (r ? reboundPromptLines(r) : [])).catch(soft("companion: rebound", [] as string[]));
   const lockedPicture = await lockedPictureForPrompt(db, t.id, character.id, now);
   // A call is never a scene: only the name they go by (lib/persona.ts).
   const persona = await showPersona(db, t.user_id).catch(() => null);
@@ -1501,7 +1524,7 @@ export async function liveReply(db: Db, turn: LiveTurn, sink: LiveSink): Promise
   };
   try {
     const stream = model.stream(
-      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
+      companionMessages({ character, turns, facts, summary: t.summary, length: t.reply_length, avoid, now, call: true, live: true, yours, lastDate, activeNudge: nudge, photos, lessons, remembered, nights, recaps, selfSaid: ledger.self, followUps: ledger.loops, aired, story, house, rebound, lockedPicture, persona, bond, offCamera: liveBible ? offCameraLines(liveBible) : undefined }),
       { temperature: 0.9, frequencyPenalty: 0.3, maxTokens: 250, onUsage: (u) => usage.push(u), onModel: (id) => (served = id), signal },
     );
     reading: for await (const piece of stream) {

@@ -1658,3 +1658,26 @@ settings (`companion_threads.quote_ok`, off by default). The rose ceremony card 
 from this week that passes `lib/viewer-quotes.ts quotable` (12 to 160 characters, no links, handles or long numbers,
 the show's airing check, the crisis and under-18 checks), unsigned. A lapsed plan, a paused thread, a reported or
 replaced message is never read. The privacy notice says so (9 December).
+
+## The week after going home: the rebound arc (2026-12-11)
+
+Elimination is the most feeling moment of a season, and the limo already ends on "Text <name> on the way home"
+(`app/watch/CeremonyReveal.tsx`). For seven days after the ceremony, whoever texts a suitor who went home finds them in
+it (`lib/rebound.ts`):
+
+- **Days 1 and 2, raw**: quieter, shorter, honest that it hurt. **Days 3 and 4, turning it over**: what they'd do
+  differently, curious what it looked like from outside. **Days 5 to 7, opening up**: lighter, curious about the
+  person again. After day 7 there is no arc and nothing to clean up.
+- **Who**: anyone a held ceremony sent home in the last seven days (the lead's exit, the vote's, or a finale they
+  didn't win; `reboundOf` reads `ceremonies`). Never the lead, never whoever got the final rose.
+- **How**: a block in the companion prompt ("The week you're having", `reboundPromptLines`, counted in the prompt's
+  `state` layer), on typed replies and calls, in any thread with them. A thread opened during the week starts with a
+  written first message for that part of the week (`reboundOpenerLines`, tag `rebound:<Sunday>`, no model call)
+  instead of the last-date opener. No model call of its own, no table, no switch: $0.
+- **Spoilers**: only what aired is in it (that they went home, the lead's name, their limo lines, all on the
+  ceremony's public page). The prompt says never to guess who wins. The reply guard (`lib/character-guards.ts`) lets
+  "I was sent home by Teo" through that week (`sentHomeBy`), and still holds back how any date ended that the person
+  hasn't watched, and anyone else's rose.
+- **A bruise, not a crisis**: the prompt says so. The crisis check on the person's own words is untouched.
+- **Keep if** (the ideas doc's stop number): 5 people text a suitor in the week after they go home (`limo-text` taps,
+  and `companion_text` events of kind `rebound`).

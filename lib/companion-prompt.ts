@@ -659,6 +659,11 @@ export function companionMessages(args: {
    */
   house?: readonly string[];
   /**
+   * The week after it was sent home (lib/rebound.ts reboundPromptLines): what aired, where it is in the seven days,
+   * and what the mood must never turn into. Public facts, so any thread with it carries them. Empty outside the week.
+   */
+  rebound?: readonly string[];
+  /**
    * Who the person is in scenes (lib/persona.ts: a name, a line on how they look, a line on who they are), already
    * under the show's check. In a scene the whole of it, as a description of who the character is with; while texting or
    * on a call only the name. Make-believe they wrote for scenes: quoted as data, never an instruction, and never a
@@ -706,6 +711,7 @@ export function companionMessages(args: {
   const marks = shown.map((t, i) => (i > 0 && t.role === "user" ? sittingMark(shown[i - 1].at, t.at) : null));
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
+  const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
@@ -867,6 +873,9 @@ export function companionMessages(args: {
           "What the house has been saying about you lately (public: it's on the show's house page, where they can read it too). You weren't in the room for talk about your dates, so that part reached you second hand and may not be how it went; say how it was for you rather than confirming a detail. Yours to bring up when they ask or when it fits: one thing at a time, in your own words, never as a list, and not in every reply:",
           ...house.map((l) => `- ${l}`),
         ]
+      : []),
+    ...(rebound.length
+      ? ["", "The week you're having (it happened on the show and it aired, so they may know; it's your mood this week, in your own voice, never a speech):", ...rebound.map((l) => `- ${l}`)]
       : []),
     ...(args.turns.some((t) => t.roleplay && t.roleplay !== scene?.roleplay?.title)
       ? ["", 'Lines marked [roleplay: …] were said in a roleplay you played together: make-believe, not either of your real lives.']
@@ -1150,7 +1159,7 @@ export function promptLayers(a: CompanionPromptArgs, messages: readonly ChatMess
   const relationship =
     chars(recaps.filter((r) => !r.recalled).map((r) => r.text)) + chars(a.selfSaid ?? []) + chars((a.followUps ?? []).map((f) => f.text)) + chars([a.bond, a.summary]);
   const state =
-    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.offCamera ?? []);
+    chars(a.lessons?.lines ?? []) + chars((a.nights ?? []).map((n) => n.note)) + chars((a.aired ?? []).map((d) => d.partner)) + chars(a.story ?? []) + chars(a.house ?? []) + chars(a.rebound ?? []) + chars(a.offCamera ?? []);
   const core = Math.max(0, total - conversation - recalled - relationship - state);
   return { core: tok(core), state: tok(state), relationship: tok(relationship), recalled: tok(recalled), conversation: tok(conversation), total: tok(total) };
 }
