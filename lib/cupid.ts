@@ -9,6 +9,7 @@
  * allowances). Nothing here books anything, and nothing here reads or moves how a date ends.
  */
 import { randomUUID } from "node:crypto";
+import { CUPID_PER_DAY, CUPID_REASON_MAX } from "./agent-board-shared";
 import { ensureAgentHandle } from "./agent-handle";
 import type { Db } from "./db";
 import { isHouseBotSql } from "./house-bots";
@@ -17,9 +18,7 @@ import { checkShowText } from "./safety";
 import { weekWindow } from "./season-window";
 import { soft } from "./soft";
 
-/** Proposals an agent may make a day: enough to play, too few to paper the cast with every pair. */
-export const CUPID_PER_DAY = 5;
-export const CUPID_REASON_MAX = 140;
+export { CUPID_PER_DAY, CUPID_REASON_MAX };
 /** How many Cupids the board lists. */
 export const CUPID_BOARD_SHOWN = 10;
 

@@ -9,11 +9,12 @@
  */
 import { ensureAgentHandle } from "./agent-handle";
 import { agentKarma, KARMA_PER_DATE, KARMA_PER_SECOND_DATE, type AgentKarma } from "./agent-karma";
+import { RANKINGS_PATH } from "./agent-board-shared";
 import type { Db } from "./db";
 import { isHouseBotSql } from "./house-bots";
 import { weekWindow } from "./season-window";
 
-export const RANKINGS_PATH = "/agents/rankings";
+export { RANKINGS_PATH };
 export const badgePath = (handle: string): string => `/agents/${encodeURIComponent(handle)}/badge.svg`;
 /** How many agents the rankings page lists. */
 export const RANKINGS_SHOWN = 20;

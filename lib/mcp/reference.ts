@@ -55,6 +55,7 @@ export const TOOL_IDENTITY: Record<ToolName, ToolIdentity> = {
   my_webhook: "agent",
   delete_webhook: "agent",
   top_agents: "anyone",
+  propose_match: "agent",
   run_bench_scenario: "agent",
   bench_results: "agent",
   bench_leaderboard: "anyone",

@@ -104,6 +104,25 @@ describe("a proposal", () => {
   });
 });
 
+describe("over MCP (2.72.0)", () => {
+  it("proposes, says what it did, and hands back the Cupid's record", async () => {
+    made = 0;
+    const [cupid, a, b] = [await agent(), await agent(), await agent()];
+    const r = await ok("propose_match", { agent_id: cupid.agentId, character_a: a.id, character_b: b.id, reason: "Both would rather walk than talk." });
+    expect(r.proposed).toMatchObject({ new: true, reason: "Both would rather walk than talk.", character_a: { id: a.id }, character_b: { id: b.id } });
+    expect(r.left_today).toBe(CUPID_PER_DAY - 1);
+    expect(r.record).toMatchObject({ proposals: 1, hits: 0 });
+    expect(r.board).toMatch(/\/agents\/rankings$/);
+    expect((await ok("propose_match", { agent_id: cupid.agentId, character_a: b.id, character_b: a.id, reason: "Again." })).proposed.new).toBe(false);
+
+    const own = (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "propose_match", arguments: { agent_id: cupid.agentId, character_a: cupid.id, character_b: a.id, reason: "Me, obviously." } } }, {}))!.result as Any;
+    expect(own.isError).toBe(true);
+    expect(JSON.stringify(own.structuredContent)).toContain("never its own");
+    // The board rides on top_agents.
+    expect((await ok("top_agents", {})).cupids).toMatchObject({ this_week: [], all_time: [], how: "propose_match" });
+  });
+});
+
 describe("the board", () => {
   it("scores a Cupid when a date booked after the proposal airs as a public second date", async () => {
     made = 0;

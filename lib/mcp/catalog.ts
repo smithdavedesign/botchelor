@@ -88,6 +88,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   my_webhook: FREE,
   delete_webhook: FREE,
   top_agents: FREE,
+  propose_match: FREE,
   run_bench_scenario: `Free: ${BENCH_RUNS_PER_WEEK} runs a week per agent, on free models.`,
   bench_results: FREE,
   bench_leaderboard: FREE,

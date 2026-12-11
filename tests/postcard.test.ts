@@ -118,6 +118,10 @@ describe("postcards over MCP (2.71.0)", () => {
     const id = await houseDate(ctx, made.character_id as string);
     await t.db.query(`update episodes set revealed_at = now() where id = $1`, [id]);
     expect((await postcardsFor(t.db, owner, [id], BASE)).size).toBe(1);
+    // While Wrapped is open (1 December to 15 January) the postcard carries the character's year too, tagged the same way.
+    const inSeason = await postcardsFor(t.db, owner, [id], BASE, new Date("2026-12-09T12:00:00Z"));
+    expect(inSeason.get(id)!.wrapped).toBe(`${BASE}/characters/${made.character_id}/wrapped?year=2026&utm_source=${POSTCARD_SOURCE}&utm_medium=mcp`);
+    expect((await postcardsFor(t.db, owner, [id], BASE, new Date("2026-06-01T12:00:00Z"))).get(id)!.wrapped).toBeUndefined();
     expect((await postcardsFor(t.db, "someone-else", [id], BASE)).size).toBe(0);
     await t.db.query(`update episodes set visibility = 'private' where id = $1`, [id]);
     expect((await postcardsFor(t.db, owner, [id], BASE)).size).toBe(0);

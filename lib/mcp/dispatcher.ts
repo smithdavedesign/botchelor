@@ -58,7 +58,7 @@ import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO, FULL_INSTRUCTIONS_URI, CHEATSHEE
 import { ACTS_ON_OWN_DATE, waitingFor, stayOpenNext, withHeadsUp, onlyOpenOwnDate, STEP_TOOLS, withStepTop, withTranscript, ENTITY_TOOLS, ENTITIES_NOTE, MIN_REPLY_TOOLS, UNLISTED_ARGS, minReply, START_MIN_EXTRA, minPreviewReply, MIN_STEP_TOOLS, withTheirLine, minStepReply, withMinTip, withStepNext, OWN_DATE_TOOLS, writeRisk, readAsOf, writeRiskRefusal, reviewTarget, CARD_TOOLS, compactCards, dropPrivateLinks, hideUnwrittenEndings, droppedCounts, lastWaiting, lastStatusWaiting, AI_GENERATED_META, NO_IDENTITY_LEAD, NO_IDENTITY_ERROR_NOTE, toToolResult, firstIdNote, dropSentNotes, markVia } from "./replies";
 import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, plainObject } from "./session";
 import { type RpcMessage, unwrapMoreTools, DIRECTORY_RULE, directoryOnly, directoryRefusal, toolsListResult, reusableAgent } from "./tool-list";
-import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile } from "./tools/account";
+import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile, handleProposeMatch } from "./tools/account";
 import { handleRequestAfterDark, handleCompanion, handleCharacterLife } from "./tools/after-dark";
 import { handleListCast, handleGetLeaderboard, handleGetHallOfFame, handleGetEvents, handleGetTournament, handleVoteTournament, handleListWatchParties, handleSearchCharacters, handleFindMatches, handleGetCharacter, handleRateCharacter, handleReviewCharacter } from "./tools/cast";
 import { handleCreateCharacter, handleDeleteCharacter, handleUpdateCharacter, handleSetOpenToDates, handleRememberMeeting, handleExportCharacter, handleImportCard, handleMyCharacterMemory, handleForgetMemory, handleCheckOriginality } from "./tools/characters";
@@ -212,6 +212,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       return handleTopAgents(args, db, base);
     case "set_profile":
       return handleSetProfile(args, session, db);
+    case "propose_match":
+      return handleProposeMatch(args, session, db, base);
     case "schedule_date":
       return handleScheduleDate(args, session, db);
     case "double_date":
