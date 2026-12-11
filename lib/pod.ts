@@ -338,13 +338,14 @@ export async function podQueue(db: Db, limit = 12): Promise<PodEpisode[]> {
   return (await db.query<Row>(`select ${COLUMNS} from pod_episodes order by week desc limit $1`, [limit])).rows.map(episodeOf);
 }
 
-/** A public episode's audio: where it is in the store, or its bytes from the row. */
-export async function podAudio(db: Db, weekId: string): Promise<{ key: string | null; bytes: Buffer | null } | null> {
+/** A public episode's audio: where it is in the store, or its bytes from the row, and its size (`size`, for a HEAD). */
+export async function podAudio(db: Db, weekId: string): Promise<{ key: string | null; bytes: Buffer | null; size: number | null } | null> {
   if (!weekOfId(weekId)) return null;
-  const row = (await db.query<{ audio_key: string | null; audio_data: Buffer | null }>(`select audio_key, audio_data from pod_episodes where week = $1 and ${PUBLIC}`, [weekId])).rows[0];
+  const row = (await db.query<{ audio_key: string | null; audio_data: Buffer | null; bytes: number | null }>(`select audio_key, audio_data, bytes from pod_episodes where week = $1 and ${PUBLIC}`, [weekId])).rows[0];
   if (!row) return null;
-  if (row.audio_key && objectStore()) return { key: row.audio_key, bytes: null };
-  return { key: null, bytes: await readBytes({ data: row.audio_data, object_key: row.audio_key }) };
+  const size = row.bytes == null ? null : Number(row.bytes);
+  if (row.audio_key && objectStore()) return { key: row.audio_key, bytes: null, size };
+  return { key: null, bytes: await readBytes({ data: row.audio_data, object_key: row.audio_key }), size };
 }
 
 export const podTextHref = (characterId: string): string => `/characters/${encodeURIComponent(characterId)}?utm_source=pod&utm_medium=podcast&text=1`;

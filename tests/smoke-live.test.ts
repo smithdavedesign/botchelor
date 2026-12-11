@@ -88,10 +88,11 @@ describe("live smoke check", () => {
         const off = u.endsWith("/stripe-operator");
         return new Response(JSON.stringify({ error: off ? "not_found" : "invalid_signature" }), { status: off ? 404 : 400, headers: { "content-type": "application/json" } });
       }
-      const type = u.includes("/api/og/") ? "image/png" : u.includes("/api/") ? "application/json" : "text/html";
+      const type = u.includes("/api/og/") ? "image/png" : u.includes("/api/") ? "application/json" : u.endsWith(".xml") && u.includes("/pod/") ? "application/rss+xml" : "text/html";
       const body = u.endsWith("/watch") ? '<a href="/episodes/abcdef123">x</a>'
         : u.endsWith("/characters/house-sable") ? "Botchelor" // no "Sable": this one fails
-        : 'Botchelor /episodes/ /characters/ MCP <urlset # Botchelor data-shop-sku';
+        : 'Botchelor /episodes/ /characters/ MCP <urlset # Botchelor data-shop-sku'
+          + " /companion/plan /terms#companion-plan Teo type-quiz-form type-quiz-match /pawchelor/result Biscuit Dear Botchelor Botchelor Pod Power Rankings";
       return new Response(type.startsWith("image/") ? new Uint8Array([1]) : body, { status: u.endsWith("/api/mcp") ? 405 : 200, headers: { "content-type": type } });
     }) as typeof fetch;
     try {

@@ -11074,6 +11074,9 @@ html.ad-studio-locked {
   border-radius: var(--radius-md);
   font-weight: 400;
   cursor: pointer;
+  /* A long word (German, Portuguese) wraps inside the box instead of running past its border. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .type-quiz-option input {
   flex: none;
@@ -11117,6 +11120,16 @@ html.ad-studio-locked {
 @media (max-width: 520px) {
   .type-quiz-options:not(.type-quiz-into) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Three equal columns left "Anyone" and "Something else" wider than their boxes on a phone (2026-12-11): each
+     choice takes the width its words need and the row wraps. */
+  .type-quiz-into {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .type-quiz-into .type-quiz-option {
+    flex: 1 1 auto;
+    padding-inline: var(--space-2);
   }
   .type-quiz-match {
     flex-direction: column;
