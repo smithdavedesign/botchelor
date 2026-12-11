@@ -6,6 +6,7 @@ import { handle, json, userIdFromRequest } from "@/lib/http";
 import { rescueStuckJob } from "@/lib/jobs";
 import { HIDDEN_EPISODE_MESSAGE } from "@/lib/rules";
 import { shotsFor } from "@/lib/show-shots-sql";
+import { soft } from "@/lib/soft";
 
 /** One episode as the viewer may see it. Creator names appear only after every creator consents. */
 export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
@@ -33,7 +34,7 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
 async function glamShots(db: Awaited<ReturnType<typeof getDb>>, characters: readonly { id?: string | null }[] | null | undefined): Promise<Record<string, string> | null> {
   const ids = (characters ?? []).map((c) => c?.id).filter((x): x is string => Boolean(x));
   if (!ids.length) return null;
-  const shots = await shotsFor(db, ids).catch(() => ({}) as Awaited<ReturnType<typeof shotsFor>>);
+  const shots = await shotsFor(db, ids).catch(soft("episode glam shots", {} as Awaited<ReturnType<typeof shotsFor>>));
   const out: Record<string, string> = {};
   for (const id of ids) if (shots[id]?.glam) out[id] = shots[id].glam as string;
   return Object.keys(out).length ? out : null;
