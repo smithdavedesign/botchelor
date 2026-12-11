@@ -144,13 +144,13 @@ describe("a book from draft to public", () => {
 
   const closed = () => lastClosedSeason()!.id;
   /** An aired public date between two of the house cast, `day` days into the season that just closed. */
-  async function aired(a: string, b: string, day: number, ending = "second_date", seasonId = closed()) {
+  async function aired(a: string, b: string, day: number, ending = "second_date", seasonId = closed(), venue = "the fountain") {
     const id = crypto.randomUUID();
     const at = new Date(seasonWindow(new Date(`${seasonId}T00:00:00Z`)).start.getTime() + day * 86_400_000 + 3_600_000);
     await t.db.query(
       `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, status, ending, visibility, created_at, revealed_at, transcript, setup)
        values ($1, 'test-booker', $2, $3, 'A fountain', '[]', '[]', 'It rains.', 'They share an umbrella.', 'ready', $4, 'public', $5, $5, $6::jsonb, $7::jsonb)`,
-      [id, a, b, ending, at.toISOString(), JSON.stringify(LINES), JSON.stringify({ venue: "the fountain" })],
+      [id, a, b, ending, at.toISOString(), JSON.stringify(LINES), JSON.stringify({ venue })],
     );
     return id;
   }
@@ -169,6 +169,12 @@ describe("a book from draft to public", () => {
     expect(planned.ok && planned.plan.chapters.map((c) => c.kind)).toEqual(["opening", "date", "date", "closing"]);
     expect(planned.ok && planned.plan.chapters[1].episode_id).toBe(first);
     expect(planned.ok && planned.plan.chapters[1].messages[1].content).toContain("Rafe: So you review fountains?");
+    // A stored venue id is told by its name, never as the id.
+    await aired(TEO, NELL, 9, "second_date", closed(), "swan_pedalo");
+    const named = await novellaPlanFor(t.db, closed());
+    const swan = named.ok ? named.plan.chapters[3] : null;
+    expect(swan?.title).toMatch(/^Teo and Nell, a swan pedal boat/);
+    expect(JSON.stringify(swan)).not.toContain("swan_pedalo");
   });
 
   it("keeps a checked draft, shows nothing until it's published, and takes it down when it's written again", async () => {

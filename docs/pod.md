@@ -66,8 +66,9 @@ to 3 cents a week from the Venice balance the clips already use. The directories
 
 ## Still to do by hand (the owner)
 
-- Run the first episode on the Mac and listen to it. If it's good, add the weekly run after the Sunday recap video
-  (the same launchd job can call it).
+- Listen to an episode. The first one ("A Shrug on the Plate", the week of 30 November) went up on 2026-12-11: 39
+  turns, 3.7 minutes, 2.7 MB, measured at -17.4 LUFS with no long silences, and not yet heard by a person. The weekly
+  run is in the Mac's Sunday job after the recap video (`scripts/crowd/run.sh`, its log in `logs/pod.log`).
 - Submit the feed once: Apple Podcasts Connect, Spotify for Creators and YouTube (which takes an RSS feed) each need
   the owner's own account. `https://botchelor.com/pod/feed.xml` is the address they ask for.
 
