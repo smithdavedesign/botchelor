@@ -3,7 +3,7 @@ import type { ClipVote, TextTarget } from "./text-link.mjs";
 import type { DailyEpisode, Report } from "./daily-episode.mjs";
 import type { Beat, CutCharacter, CutEpisode, Edl } from "./episode-cut.mjs";
 
-export type CliffEpisode = DailyEpisode & { date_number?: number | null; film?: CliffFilm | null };
+export type CliffEpisode = DailyEpisode & { date_number?: number | null; film?: CliffFilm | null; glam?: Record<string, string> | null };
 export type Kept = { line: number; keep: number[] };
 export type Pair = { hook: Kept; reply: Kept; how: "spice" | "best" | "best last" | "question" | "pair" };
 /** A date on film as its JSON carries it (lib/date-film-shared.ts DateFilm). */
@@ -30,6 +30,7 @@ export function pickConfessional(e: CliffEpisode): ({ side: "a" | "b" } & FilmCl
 export function filmScenes(e: CliffEpisode): FilmSceneRef[];
 export function ordinalWord(n: number): string;
 export function setupLine(e: Pick<CliffEpisode, "date_number">): string;
+export function openingScenes(e: { characters?: { id?: string }[]; glam?: Record<string, string> | null }, hookSide: "a" | "b", scenes?: { src: string; caption: string }[]): { src: string; caption: string }[];
 export function hookHeadline(replier: string, hook?: string, speaker?: string): string;
 export const SHADE: RegExp;
 export const HEAT: RegExp;

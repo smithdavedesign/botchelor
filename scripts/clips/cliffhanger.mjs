@@ -255,6 +255,27 @@ export function pickConfessional(e) {
   return found.sort((x, y) => x.seconds - y.seconds)[0] ?? null;
 }
 
+/**
+ * The pictures behind the hook and the reply (pure; David 2026-12-11, "use hot pictures of our characters"): each
+ * speaker's glam shot (the episode's `glam`, {character id: address}), filling in with the date's own scenes, which then
+ * follow. A speaker with no glam shot keeps the date's scene for that line; with no scenes either, the cut keeps its faces
+ * (an empty list) rather than show one person while the other speaks.
+ */
+export function openingScenes(e, hookSide, scenes = []) {
+  const ids = (e?.characters ?? []).map((c) => c?.id);
+  const glamOf = (side) => {
+    const src = e?.glam?.[ids[side === "a" ? 0 : 1]];
+    return src ? { src, caption: "glam" } : null;
+  };
+  const hook = glamOf(hookSide);
+  const reply = glamOf(hookSide === "a" ? "b" : "a");
+  if (!hook && !reply) return scenes;
+  const first = hook ?? scenes[0] ?? null;
+  const second = reply ?? scenes[1] ?? scenes[0] ?? null;
+  if (!first || !second) return scenes;
+  return [first, second, ...scenes.slice(hook ? 0 : 1)];
+}
+
 /** The date's scene pictures (pure): their addresses, in the date's order. [] when it has none. */
 export const filmScenes = (e) => (e?.film?.scenes ?? []).filter((x) => x?.src).map((x) => ({ src: x.src, caption: String(x.caption ?? "") }));
 
@@ -281,7 +302,7 @@ export function cliffhangerEdl(e, { n = 1, film = true, text = null, base = "htt
   }
   const who = (x) => firstName(e.characters[e.transcript[x.line].side === "a" ? 0 : 1]?.name);
   const open = film ? pickConfessional(e) : null;
-  const scenes = film ? filmScenes(e) : [];
+  const scenes = film ? openingScenes(e, e.transcript[hook.line].side, filmScenes(e)) : [];
   return {
     name: `Day ${n}: ${a} × ${b}`,
     format: "cliffhanger",
@@ -409,8 +430,11 @@ export function cliffCaption(e, edl, { base = "https://botchelor.com", answer = 
   return [
     edl.question,
     ...(answer ? [answer] : []),
+    // The line the cut opens on, quoted (2026-12-11, reality-TV energy): the drama, in the date's own words.
+    ...(edl.hook ? [`"${edl.hook}" 😳`] : []),
     "",
     `${edl.question.includes(options) ? "" : `${options} `}Call it in the comments: the answer is in tomorrow's episode.`,
+    "Not everything made the cut 👀",
     ...(voteLine(vote, base) ? [voteLine(vote, base)] : []),
     ...(text ? [textLine(text, base)] : []),
     `Can't wait? The whole date: ${watch}`,

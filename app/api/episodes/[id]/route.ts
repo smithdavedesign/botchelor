@@ -5,6 +5,7 @@ import { getEpisodeView } from "@/lib/game";
 import { handle, json, userIdFromRequest } from "@/lib/http";
 import { rescueStuckJob } from "@/lib/jobs";
 import { HIDDEN_EPISODE_MESSAGE } from "@/lib/rules";
+import { shotsFor } from "@/lib/show-shots-sql";
 
 /** One episode as the viewer may see it. Creator names appear only after every creator consents. */
 export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
@@ -23,5 +24,17 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   // The date on film (lib/date-film.ts), once it has aired: its scenes and filmed diary-cam lines, for the day's clip
   // (scripts/clips) and anyone reading the date. Nothing while the date isn't one a stranger may see.
   const film = episode.revealed ? await dateFilm(db, id) : null;
-  return json(film ? { ...episode, film } : episode);
+  // Each one's glam shot (lib/show-shots.ts, PG-checked and public at /api/shots): the picture the daily clip opens on.
+  const glam = episode.revealed ? await glamShots(db, episode.characters) : null;
+  return json({ ...episode, ...(film ? { film } : {}), ...(glam ? { glam } : {}) });
 });
+
+/** {character id: glam shot address} for the date's two, or null when neither has one (or it can't be read). */
+async function glamShots(db: Awaited<ReturnType<typeof getDb>>, characters: readonly { id?: string | null }[] | null | undefined): Promise<Record<string, string> | null> {
+  const ids = (characters ?? []).map((c) => c?.id).filter((x): x is string => Boolean(x));
+  if (!ids.length) return null;
+  const shots = await shotsFor(db, ids).catch(() => ({}) as Awaited<ReturnType<typeof shotsFor>>);
+  const out: Record<string, string> = {};
+  for (const id of ids) if (shots[id]?.glam) out[id] = shots[id].glam as string;
+  return Object.keys(out).length ? out : null;
+}

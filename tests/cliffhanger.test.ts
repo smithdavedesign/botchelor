@@ -23,6 +23,7 @@ import {
   ordinalWord,
   pickPair,
   hookHeadline,
+  openingScenes,
   spice,
   previousKit,
   setupLine,
@@ -284,7 +285,10 @@ describe("the caption, and the answer the next day", () => {
     expect(rows).toContain("Every character is AI, and every date is AI-generated fiction.");
     expect(rows).toContain("Nell is by Ada: botchelor.com/creators/ada");
     expect(rows.at(-1)).toContain("#botchelor");
-    expect(cliffCaption(date, cliffhangerEdl(date)).split("\n")[1]).toBe("");
+    // The hook the cut opens on comes next, quoted (2026-12-11), then a blank line.
+    expect(rows[2]).toBe('"Is thinking always the enemy of fun, or just in empty rooms?" 😳');
+    expect(rows).toContain("Not everything made the cut 👀");
+    expect(cliffCaption(date, cliffhangerEdl(date)).split("\n").slice(1, 3)).toEqual(['"Is thinking always the enemy of fun, or just in empty rooms?" 😳', ""]);
   });
 
   it("finds the last daily episode the way the day count does (its checklist's mark and link)", () => {
@@ -359,5 +363,22 @@ describe("the trashy cut (2026-12-11)", () => {
     expect(p.reply.line).toBe(3);
     // A date with no drama keeps the best line.
     expect(pickPair(date).how).toBe("best");
+  });
+});
+
+describe("the glam open (2026-12-11)", () => {
+  const scenes = [{ src: "/s0.webp", caption: "one" }, { src: "/s1.webp", caption: "two" }];
+  const glam = { "house-nell": "/api/shots/n.webp", "house-sable": "/api/shots/s.webp" };
+  it("puts each speaker's glam shot behind their own line, then the date's scenes", () => {
+    expect(openingScenes({ ...date, glam }, "a", scenes).map((x) => x.src)).toEqual(["/api/shots/n.webp", "/api/shots/s.webp", "/s0.webp", "/s1.webp"]);
+    expect(openingScenes({ ...date, glam }, "b", []).map((x) => x.src)).toEqual(["/api/shots/s.webp", "/api/shots/n.webp"]);
+  });
+  it("fills a missing glam shot with the date's scene, and never shows one person for both lines", () => {
+    expect(openingScenes({ ...date, glam: { "house-sable": "/api/shots/s.webp" } }, "a", scenes).map((x) => x.src)).toEqual(["/s0.webp", "/api/shots/s.webp", "/s1.webp"]);
+    expect(openingScenes({ ...date, glam: { "house-sable": "/api/shots/s.webp" } }, "a", [])).toEqual([]);
+    expect(openingScenes(date, "a", scenes)).toEqual(scenes);
+  });
+  it("is what the cut shows behind its lines", () => {
+    expect(cliffhangerEdl({ ...date, glam }, { n: 3 }).scenes?.map((x) => x.src)).toEqual(["/api/shots/n.webp", "/api/shots/s.webp"]);
   });
 });

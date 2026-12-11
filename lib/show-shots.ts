@@ -52,6 +52,7 @@ const FRAME: Record<Shot, { width: number; height: number; keep: number }> = {
   reveal: { width: 832, height: 1248, keep: 512 },
   rose: { width: 896, height: 1120, keep: 512 },
   confessional: { width: 896, height: 1120, keep: 512 },
+  glam: { width: 832, height: 1248, keep: 640 },
 };
 
 /** How each expression looks: the pilot's words (2026-11-17), which held the face across all six. */
@@ -96,6 +97,15 @@ export function shotPrompt(shot: Shot, style: ArtStyle): string {
     return (
       `A full-length ${noun} of the same ${who} as image 0: ${same}. They step out through a parting red velvet curtain onto a glossy ` +
       `dating-show stage under warm spotlights, one hand raised in a confident wave, the whole figure in frame from head to shoes. ${end}`
+    );
+  }
+  if (shot === "glam") {
+    // The daily clips' opening picture (2026-12-11): reality-TV hot, always fully dressed, checked PG like every shot.
+    return (
+      `A three-quarter-length ${noun} of the same ${who} as image 0: the same face, skin tone, hair and age, now dressed to kill for ` +
+      `a night out in a fitted, glamorous going-out outfit that suits them. They lean against a bar at a glittering villa party at ` +
+      `night, string lights and a glowing pool behind them, one eyebrow raised, a confident, flirtatious, smouldering look straight ` +
+      `into the camera. Fully clothed. ${end}`
     );
   }
   if (shot === "rose") {

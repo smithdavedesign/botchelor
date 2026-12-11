@@ -1297,7 +1297,7 @@ create table if not exists show_shots (
   character_id text not null references characters (id) on delete cascade,
   portrait_key text not null,
   style text not null,
-  shot text not null check (shot in ('smitten', 'laughing', 'flustered', 'smug', 'unimpressed', 'heartbroken', 'reveal', 'rose', 'confessional')),
+  shot text not null check (shot in ('smitten', 'laughing', 'flustered', 'smug', 'unimpressed', 'heartbroken', 'reveal', 'rose', 'confessional', 'glam')),
   status text not null check (status in ('making', 'ready', 'refused', 'failed')),
   model text,
   mime text,
@@ -1314,6 +1314,10 @@ create index if not exists show_shots_ready_idx on show_shots (character_id) whe
 alter table show_shots add column if not exists take integer not null default 0;
 -- A moment shot (rose, reveal, confessional) checked against the portrait for being the same person (lib/show-shots.ts, 2026-12-09).
 alter table show_shots add column if not exists same_checked boolean not null default false;
+-- The glam moment (2026-12-11, lib/show-shots.ts): dressed to kill for a night out, the daily clips' opening picture.
+alter table show_shots drop constraint if exists show_shots_shot_check;
+alter table show_shots add constraint show_shots_shot_check
+  check (shot in ('smitten', 'laughing', 'flustered', 'smug', 'unimpressed', 'heartbroken', 'reveal', 'rose', 'confessional', 'glam'));
 -- A date on film (lib/date-film.ts, 2026-11-24): for one featured date a day, pictures of both of them in the date's place
 -- (kind 'scene', slot 0..2, drawn free on Workers AI) and each one's diary-cam line said to camera (kind 'confessional',
 -- slot = their side, the confessional still's lips moving with a voice: the one part that costs money). Rows go with the
