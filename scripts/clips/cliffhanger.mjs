@@ -101,7 +101,7 @@ export function hookHeadline(replier, hook = "", speaker = "") {
 /** Drama words: shade, jealousy, exes, lies (pure regexes; the hook names what the line has, it adds nothing). */
 export const SHADE = /\b(?:ex(?:es)?|jealous\w*|liar|lie[ds]?|lying|cheat\w*|rude|boring|bored|pathetic|hate|ugh|seriously|excuse me|shut up|how dare|red flag|delusional|desperate|clingy|psycho|messy|drama|screw|damn|hell|bitch\w*|the audacity)\b/i;
 /** Heat words: flirting, wanting, kissing (suggestive, never explicit: the public accounts stay dressed). */
-export const HEAT = /\b(?:kiss\w*|lips|hot|sexy|bed|bedroom|tonight|naughty|tempt\w*|touch\w*|want you|your hands|undress\w*|shirt off|blush\w*|flirt\w*|thirst\w*|gorgeous|dangerous|trouble|closer|stay over)\b/i;
+export const HEAT = /\b(?:kiss\w*|lips|hot|sexy|bed|bedroom|naughty|tempt\w*|touch\w*|want you|your hands|undress\w*|shirt off|blush\w*|flirt\w*|thirst\w*|gorgeous|stay over)\b/i;
 /** How much drama a line carries (pure): shade and heat words, counted. */
 export const spice = (text) => (String(text ?? "").match(new RegExp(`${SHADE.source}|${HEAT.source}`, "gi")) ?? []).length;
 
