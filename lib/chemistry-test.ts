@@ -29,6 +29,7 @@ import {
   type EngineTrace,
   type SideSetup,
   type SoulSignals,
+  wantMet,
 } from "./engine";
 import { shortName } from "./names";
 import { AGENDA_IDS, DATE_VARIABLES, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, type AgendaId, type DateVariable, type Ending } from "./rules";
@@ -360,7 +361,12 @@ function reasonsFor(a: OcSheet, b: OcSheet, signals: readonly [SoulSignals, Soul
   const sameThing = new Set<string>();
   for (const [self, other] of sides) {
     const hit = sharedCue(self.want, `${other.traits.join(" ")} ${other.want}`);
-    if (!hit) continue;
+    if (!hit) {
+      // Engine v7 (#2906): a want met on the same kind of thing, not the same word (lib/want-themes.ts), counts half.
+      const met = wantMet(self.want, { traits: other.traits, bio: "", want: other.want }, CURRENT_ENGINE_VERSION);
+      if (met?.how === "theme") found.push({ text: `What ${shortName(self.name)} wants goes with ${shortName(other.name)}'s “${wordFor(met.cue, other.traits.join(" "))}”.`, weight: perWant });
+      continue;
+    }
     const trait = other.traits.find((t) => cues(t).has(hit));
     if (trait) found.push({ text: `What ${shortName(self.name)} wants is right there in ${shortName(other.name)}'s traits: “${trait}”.`, weight: perWant });
     else if (!sameThing.has(hit)) {
