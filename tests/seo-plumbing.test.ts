@@ -43,6 +43,8 @@ describe("the PG tool pages open to a search visitor", () => {
       "/tournaments/",
       "/clubs/",
       "/text/",
+      // "What's your type?" (2026-12-11): the quiz and its result.
+      "/quiz/",
     ]);
     for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();

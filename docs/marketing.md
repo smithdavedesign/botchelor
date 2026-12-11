@@ -142,6 +142,28 @@ A link card doesn't travel on TikTok photo posts, Instagram or a group chat, so 
   needs no new field. The caption carries the link; the picture carries the hook.
 - **Keep if**: one receipt post beats the same day's link post on views within two weeks (the ideas doc's stop number).
 
+## "What's your type?": the quiz (2026-12-11)
+
+`/quiz` (`lib/type-quiz.ts`, `app/quiz`): eight questions about what someone likes in a date, and one of the house cast
+comes out as their type. A way into the characters for someone who has watched nothing, short enough to say in a clip
+("botchelor.com/quiz"), with a result made to be sent on.
+
+- **How it picks**: each answer leans along eight lines (warm, open, guarded, funny, loud, settled, pushes back,
+  sincere); the cast member nearest to the answers wins. Four of the lines are the temperament the house cast already
+  has (`lib/house.ts` `signals`); the other four are written in `lib/type-quiz.ts`. No model, no database, no dice: the
+  same answers always give the same character. "Who are you into?" narrows the cast to men or women.
+- **What it never shows**: a dealbreaker (their public page doesn't either) or the bible's dials.
+- **The result** (`/quiz/result?a=13241231`, followed but not indexed): the character, why (the taker's three
+  best-fitting answers), a runner-up, then **Text <name>** (their page with `utm_source=quiz`, opening on their text),
+  **Watch <name>'s dates**, and **Send your result** (its card is `/api/og/quiz/<character>`: the face and "My type is
+  <name>").
+- **Where it's linked**: the home page (under the cast, and in More of Botchelor), the Companions page ("Not sure who
+  to text?"), /everything and the sitemap.
+- **When the house cast changes**: give the new character a line in `EXTRA`; `tests/type-quiz.test.ts` fails until
+  everyone in the cast can come out and nobody is more than about a third of all answers.
+- **Keep if**: 30% of people who finish tap Text or Watch (`type-quiz-text`, `type-quiz-dates` against visits to
+  `/quiz/result`), read after two weeks.
+
 ## Adding a channel
 
 1. Check the community's rules on self-promotion, and note the result in the channel's `publicNote` (or add it to

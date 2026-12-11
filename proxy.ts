@@ -201,6 +201,8 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // The daily short's "Text Teo" address (2026-12-08, app/text/[who]/route.ts): a redirect to a character's page, which
   // is open above, so the gate doesn't stand between a clip's viewer and the page.
   "/text/",
+  // "What's your type?" (2026-12-11, lib/type-quiz.ts): the quiz and its result, PG words about the PG house cast.
+  "/quiz/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -278,7 +280,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "text", "watch", "week",
+  "quiz", "text", "watch", "week",
 ]);
 
 /**

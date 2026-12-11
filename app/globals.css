@@ -10972,6 +10972,99 @@ html.ad-studio-locked {
   font-weight: 700;
   color: var(--accent-text);
 }
+/* "What's your type?" (app/quiz, lib/type-quiz.ts): a question a card, its answers as big tap targets (the radio's own
+   dot kept, so it reads as a choice with and without colour), and the result's face beside the name. */
+.type-quiz-form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.type-quiz-q {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  min-width: 0;
+}
+.type-quiz-q legend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+.type-quiz-n {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-sm);
+}
+.type-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.type-quiz-into {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.type-quiz-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-weight: 400;
+  cursor: pointer;
+}
+.type-quiz-option input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.type-quiz-option:has(input:checked) {
+  border-color: var(--accent-text);
+  font-weight: 600;
+}
+.type-quiz-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.type-quiz-match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0;
+}
+.type-quiz-match h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.type-quiz-match p {
+  margin: 0;
+}
+.type-quiz-archetype {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.type-quiz-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.type-quiz-because li + li {
+  margin-top: var(--space-1);
+}
+@media (max-width: 520px) {
+  .type-quiz-options:not(.type-quiz-into) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .type-quiz-match {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 /* Their ship name, big, under the pair. */
 .rship-name {
   display: grid;

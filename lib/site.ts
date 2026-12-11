@@ -93,6 +93,8 @@ export const PUBLIC_PATHS = [
   "/tools/oc-name-generator",
   "/tools/place-name-generator",
   "/tools/oc-questions",
+  // "What's your type?" (lib/type-quiz.ts): eight questions, one of the house cast.
+  "/quiz",
   "/about",
   "/costs",
   "/marketing",
