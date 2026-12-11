@@ -43,6 +43,17 @@ describe("the PG tool pages open to a search visitor", () => {
       "/tournaments/",
       "/clubs/",
       "/text/",
+      // "What's your type?" (2026-12-11): the quiz and its result.
+      "/quiz/",
+      // Pawchelor (2026-12-11): the form and its result.
+      "/pawchelor/",
+      // Practise a language with a companion (2026-12-11).
+      "/language-practice/",
+      // Dear Botchelor (2026-12-11): the column and its questions.
+      "/dear-botchelor/",
+      // The Botchelor Pod (2026-12-11): its pages and the feed podcast apps read.
+      "/pod/",
+      "/novella/",
     ]);
     for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();

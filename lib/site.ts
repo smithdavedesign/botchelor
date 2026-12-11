@@ -93,6 +93,16 @@ export const PUBLIC_PATHS = [
   "/tools/oc-name-generator",
   "/tools/place-name-generator",
   "/tools/oc-questions",
+  // "What's your type?" (lib/type-quiz.ts): eight questions, one of the house cast.
+  "/quiz",
+  // Pawchelor (lib/pawchelor.ts): a visitor's pet on a playdate with one of the house cast's pets.
+  "/pawchelor",
+  // Practise a language with a companion (lib/companion-practice.ts): what it is and the way in.
+  "/language-practice",
+  // Guest spots (lib/guest-requests.ts): a creator with an audience asks to bring a character on.
+  "/guest",
+  // Dear Botchelor (lib/advice.ts): viewers' dating dilemmas, three takes from the cast.
+  "/dear-botchelor",
   "/about",
   "/costs",
   "/marketing",
@@ -105,6 +115,8 @@ export const PUBLIC_PATHS = [
   "/agents/pricing",
   // The model league (lib/model-league.ts): which model family's characters get the second dates.
   "/agents/league",
+  // Power Rankings (lib/agent-badge.ts): the week's board of agents, and the badge each can show.
+  "/agents/rankings",
   // The MCP tool reference and the server's changelog, both generated from the server's own data (lib/mcp/reference.ts, lib/mcp/changelog.ts).
   "/agents/tools",
   "/agents/changelog",

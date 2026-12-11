@@ -22,6 +22,8 @@
  * below ("what stops a flood"). Admins step in free.
  */
 import { judgePlay, type StepInPlay } from "./step-in-play";
+import { coachNotes, STEP_IN_COACH_FREE, STEP_IN_COACH_TRIES } from "./step-in-coach";
+import { planState, plansOn } from "./paid-plans";
 import { isAdmin } from "./admins";
 import { track } from "./analytics";
 import { trackEpisodeCostKept } from "./ops-log";
@@ -60,8 +62,9 @@ import { buildDate, rememberDate, type CharacterForDate, type DateRequest } from
 import { areUnmatched } from "./unmatch";
 import { overLimit } from "./limits";
 import { personaForScene, showPersona } from "./persona";
+import { soft } from "./soft";
 import { stepInSharePath } from "./step-in-share";
-import { DISCLOSURE_EVERY, DISCLOSURE_IDLE_MINUTES, disclosureText, PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_OWNER_PREFIX, type Persona, type StepInView } from "./step-in-shared";
+import { DISCLOSURE_EVERY, DISCLOSURE_IDLE_MINUTES, disclosureText, PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, PERSONA_OWNER_PREFIX, type Persona, type StepInCard, type StepInView } from "./step-in-shared";
 
 export * from "./step-in-shared";
 
@@ -122,7 +125,12 @@ export function stepInGuestDailyMax(env: Record<string, string | undefined> = pr
 }
 
 /** Who is starting or playing: a guest (no account), and the address they come from (lib/limits.ts visitorKey; null in-process). */
-export type StepInWho = { guest?: boolean; ip?: string | null };
+export type StepInWho = {
+  guest?: boolean;
+  ip?: string | null;
+  /** Who they may date in place of this season's cast: their own season's suitors (lib/your-season.ts). Never from a request. */
+  cast?: readonly string[];
+};
 
 /* ---------------------------------------------- the safeguards ---------------------------------------------- */
 
@@ -385,7 +393,7 @@ async function openStepIn(db: Db, userId: string): Promise<{ id: string; with: s
 
 export async function startStepIn(db: Db, userId: string, input: StepInStart, now: Date = new Date(), who: StepInWho = {}): Promise<{ ok: true; episode_id: string; resumed?: true } | StepInFail> {
   const guest = who.guest === true;
-  const castIds = seasonCastIds(now);
+  const castIds = who.cast ?? seasonCastIds(now);
   if (!castIds.includes(input.with)) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
   const cast = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and is_house and premium_sku is null`, [input.with])).rows[0];
   if (!cast) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
@@ -535,6 +543,43 @@ function nextSide(built: Awaited<ReturnType<typeof rebuildOwnDate>>["built"], de
   return { side, of: shape.total };
 }
 
+/**
+ * Whether this person can ask the coach about this date (lib/step-in-coach.ts), and on what: their plan, their free
+ * one, or nothing to pay for (an admin, or the plan isn't on sale). `out`: this date's asks are spent.
+ */
+async function coachAsk(db: Db, row: StepRow): Promise<{ ask: StepInCard["ask"]; on: "open" | "admin" | "plan" | "free" | null }> {
+  if ((row.setup?.step_in?.coach_tries ?? 0) >= STEP_IN_COACH_TRIES) return { ask: "out", on: null };
+  if (!plansOn()) return { ask: "free", on: "open" };
+  if (await isAdmin(db, row.creator_id)) return { ask: "free", on: "admin" };
+  if ((await planState(db, row.creator_id, "companion")).active) return { ask: "free", on: "plan" };
+  const had = (
+    await db.query<{ n: number }>(
+      `select count(*)::int as n from episodes where creator_id = $1 and id <> $2 and setup ->> 'met_via' = 'step_in' and setup #> '{step_in,coach}' is not null`,
+      [row.creator_id, row.id],
+    )
+  ).rows[0]?.n ?? 0;
+  return had < STEP_IN_COACH_FREE ? { ask: "free", on: "free" } : { ask: "plan", on: null };
+}
+
+/** The scorecard on a finished date: the cast member's own two answers, and the coach's notes or how to get them. */
+async function cardOf(db: Db, row: StepRow): Promise<StepInCard> {
+  const play = row.setup?.step_in?.play;
+  const heard = play && !play.read ? { see_again: play.see_again, won_over: play.won_over } : { see_again: null, won_over: null };
+  const coach = row.setup?.step_in?.coach ?? null;
+  return { ...heard, coach, ask: coach ? "free" : (await coachAsk(db, row)).ask };
+}
+
+/** What the coach said to try, from this person's latest date with this cast member that has notes. */
+async function tipFor(db: Db, row: StepRow): Promise<string | null> {
+  const { rows } = await db.query<{ tip: string | null }>(
+    `select setup #>> '{step_in,coach,try_next}' as tip from episodes
+      where creator_id = $1 and character_b = $2 and id <> $3 and status = 'ready' and setup ->> 'met_via' = 'step_in' and setup #> '{step_in,coach}' is not null
+      order by created_at desc limit 1`,
+    [row.creator_id, row.b_id, row.id],
+  );
+  return rows[0]?.tip ?? null;
+}
+
 async function viewOf(db: Db, row: StepRow): Promise<StepInView> {
   const { built, decided, formatId } = await rebuildOwnDate(db, row);
   const transcript = row.transcript ?? [];
@@ -570,11 +615,20 @@ async function viewOf(db: Db, row: StepRow): Promise<StepInView> {
             why: row.setup?.step_in?.play?.why ?? null,
             family: row.ending,
             share_path: stepInSharePath({ episodeId: row.id, castId: row.b_id, castName: row.b_name, ending: row.ending }),
+            card: await cardOf(db, row),
           },
         }
-      : {}),
+      : { tip: await tipFor(db, row).catch(soft("step-in: the coach's tip", null)) }),
     episode_path: `/episodes/${row.id}`,
+    ...(row.status === "ready" && (await inSeason(db, row.creator_id, row.id)) ? { season: true as const } : {}),
   };
+}
+
+/** Whether a date is one of its person's private season dates (lib/your-season.ts keeps their ids; read here so that module can import this one). */
+async function inSeason(db: Db, userId: string | null, episodeId: string): Promise<boolean> {
+  if (!userId) return false;
+  const { rows } = await db.query(`select 1 from your_seasons where user_id = $1 and dates @> $2::jsonb limit 1`, [userId, JSON.stringify([{ episode_id: episodeId }])]);
+  return rows.length > 0;
 }
 
 export type StepInResult = { ok: true; view: StepInView; refused?: string; crisis_resources?: CrisisResources } | StepInFail;
@@ -903,6 +957,41 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
 }
 
 /** After a pause (the crisis notice), they choose to carry on: the date picks up where it was. */
+/**
+ * The coach's notes on a finished date (lib/step-in-coach.ts): asked for, written once and kept on the episode, so
+ * asking again reads the same three lines. A person's first notes are free; after that they come with the Companion
+ * Plan. One cheap call on the show's model, counted on the date's cost like its other calls.
+ */
+export async function coachStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
+  const row = await loadStep(db, userId, episodeId);
+  if (!row) return fail(404, "not_found", "No date of yours here.");
+  if (row.status !== "ready") return fail(409, "not_over", "The coach watches the whole date first. Finish it, then ask.");
+  if (row.setup?.step_in?.coach) return { ok: true, view: await viewOf(db, row) };
+  const { ask, on } = await coachAsk(db, row);
+  if (ask === "out") return fail(409, "coach_out", "The coach has nothing more on this date. Play another and ask again.");
+  if (ask === "plan") {
+    track("step_in_coach_refused", { episode_id: row.id, why: "plan" });
+    return fail(402, "needs_plan", "Your free coach's notes are used. They come with the Companion Plan, after every date.", {
+      next: [{ href: "/pricing", label: "See the Companion Plan", track: "step-in-coach-plan" }],
+    });
+  }
+  await db.query(`update episodes set setup = jsonb_set(setup, '{step_in,coach_tries}', to_jsonb(coalesce((setup #>> '{step_in,coach_tries}')::int, 0) + 1)) where id = $1`, [row.id]);
+  const counting = countingModel(getModel(undefined, false));
+  const notes = await coachNotes(counting.model, {
+    player: shortName(row.a_name),
+    cast: shortName(row.b_name),
+    transcript: row.transcript ?? [],
+    ending: row.ending,
+    play: row.setup?.step_in?.play ?? null,
+  });
+  await addCost(db, row.id, usageOf(counting.usage(), counting.calls())).catch(soft("step-in: the coach's cost", undefined));
+  if (!notes) return fail(409, "coach_busy", "The coach is still thinking this one over. Ask again in a minute.");
+  await db.query(`update episodes set setup = jsonb_set(setup, '{step_in,coach}', $2::jsonb) where id = $1 and setup #> '{step_in,coach}' is null`, [row.id, JSON.stringify(notes)]);
+  track("step_in_coach", { episode_id: row.id, on, ending: row.ending });
+  const after = await loadStep(db, userId, episodeId);
+  return after ? { ok: true, view: await viewOf(db, after) } : fail(404, "not_found", "No date of yours here.");
+}
+
 export async function continueStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
   if (!row) return fail(404, "not_found", "No date of yours here.");
@@ -938,6 +1027,7 @@ export async function airStepIn(db: Db, userId: string, episodeId: string): Prom
   const row = await loadStep(db, userId, episodeId);
   if (!row) return fail(404, "not_found", "No date of yours here.");
   if (row.status !== "ready") return fail(409, "not_finished", "Finish the date first, then choose whether it airs.");
+  if (await inSeason(db, userId, episodeId)) return fail(409, "season_date", "A date from your own season stays private: nothing in your season airs.");
   if (row.visibility !== "public" && !stepInAirable(row.transcript ?? [])) {
     track("step_in_air_refused", { episode_id: episodeId });
     return fail(409, "not_airable", "This date can't air: a line in it goes past what the show is (PG). It stays yours, private.");

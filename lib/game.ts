@@ -254,6 +254,9 @@ export type StepInSetup = {
   cost?: { calls: number; input_tokens: number; output_tokens: number; cost_usd: number };
   /** How they played, in the cast member's eyes (lib/step-in-play.ts): kept before the ending settles, so it moves it once. */
   play?: import("./step-in-play").StepInPlay;
+  /** The coach's notes, once the person asked for them (lib/step-in-coach.ts), and how many asks this date has had. */
+  coach?: import("./step-in-shared").StepInCoach;
+  coach_tries?: number;
 };
 
 export type BoxScore = Record<DateVariable, VariableArc>;

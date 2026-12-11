@@ -45,6 +45,11 @@ export type GuardContext = {
    * with a house character, or with anyone who dated one. Empty in its maker's thread.
    */
   guarded?: readonly string[];
+  /**
+   * The lead who sent it home at a rose ceremony that has aired, in the week after (lib/rebound.ts): saying so is no
+   * spoiler. How its dates with that lead ended still is.
+   */
+  sentHomeBy?: string | null;
 };
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -137,18 +142,25 @@ export function inventedDate(reply: string, ctx: Pick<GuardContext, "asked" | "d
   return null;
 }
 
-/** What tells how a date ended: a yes to another, friends, a disaster, who left, a rose or going home. */
-const ENDING_WORDS = String.raw`(?:second date|third date|another date|said yes|said no|turned (?:me|her|him|them) down|turned down|just friends|friend-?zoned|as friends|disaster|walked out|left early|we're seeing each other|seeing each other|we're together|broke up|dumped|got the rose|gave (?:her|him|them) the rose|sent home|went home)`;
+/** What tells how a date ended: a yes to another, friends, a disaster, who left. */
+const DATE_ENDING_WORDS = String.raw`second date|third date|another date|said yes|said no|turned (?:me|her|him|them) down|turned down|just friends|friend-?zoned|as friends|disaster|walked out|left early|we're seeing each other|seeing each other|we're together|broke up|dumped`;
+/** What tells how a ceremony went: a rose or going home. */
+const CEREMONY_WORDS = String.raw`got the rose|gave (?:her|him|them) the rose|sent home|went home`;
+const ENDING_WORDS = String.raw`(?:${DATE_ENDING_WORDS}|${CEREMONY_WORDS})`;
 
 /** A show partner the reply tells the ending with, in a thread where that's a spoiler, or null. */
-export function spoils(reply: string, ctx: Pick<GuardContext, "guarded">): string | null {
+export function spoils(reply: string, ctx: Pick<GuardContext, "guarded" | "sentHomeBy">): string | null {
   const ending = new RegExp(String.raw`\b${ENDING_WORDS}\b`, "i");
+  // The lead who sent it home at a ceremony that aired (lib/rebound.ts): "Teo sent me home" is public, a date's ending isn't.
+  const dateEnding = new RegExp(String.raw`\b(?:${DATE_ENDING_WORDS})\b`, "i");
+  const sender = ctx.sentHomeBy ? first(ctx.sentHomeBy).toLowerCase() : null;
   for (const full of ctx.guarded ?? []) {
     const name = first(full);
     if (!name) continue;
+    const words = sender !== null && name.toLowerCase() === sender ? dateEnding : ending;
     // A sentence and the one after it: "Inés and I? A second date, of course."
     const ss = sentences(reply);
-    if (ss.some((s, i) => named(s, name) && (ending.test(s) || ending.test(ss[i + 1] ?? "")))) return full;
+    if (ss.some((s, i) => named(s, name) && (words.test(s) || words.test(ss[i + 1] ?? "")))) return full;
   }
   return null;
 }
@@ -182,7 +194,7 @@ export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; n
  * invent a date with, and whose endings this thread must keep (a stranger's thread: every date of a house character, and
  * a person's character's dates with one; nothing in its maker's thread).
  */
-export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string): GuardContext {
+export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string, sentHomeBy: string | null = null): GuardContext {
   const people = c.memory?.people ?? [];
   const dated = [...people.map((p) => p.name), ...(lastDate ? [lastDate.partner] : [])];
   const self = first(c.name).toLowerCase();
@@ -194,5 +206,5 @@ export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLa
         // A show date they watched to the end is theirs to hear about (David, 2026-12-09).
         ...(lastDate && (lastDate.show || c.house) && !lastDate.watched ? [lastDate.partner] : []),
       ];
-  return { asked, canon: bibleFor(c.id)?.canon ?? [], dated, cast, guarded };
+  return { asked, canon: bibleFor(c.id)?.canon ?? [], dated, cast, guarded, sentHomeBy };
 }

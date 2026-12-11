@@ -82,6 +82,7 @@ import EpisodeActions from "./EpisodeActions";
 import DatePhotos from "./DatePhotos";
 import DateGallery from "./DateGallery";
 import { shortName } from "@/lib/names";
+import { receiptOf, receiptPath } from "@/lib/receipt";
 import { soft } from "@/lib/soft";
 import { companionAllowance } from "@/lib/companion-plan";
 import { COMPANION_TRIAL_DAYS } from "@/lib/companion-shared";
@@ -550,6 +551,8 @@ export default async function EpisodePage({
   }
   const [afterDarkLink, adBridge, continueNight] = own;
   const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery } = reads;
+  // The receipts (lib/receipt.ts): only a public date that has aired has a picture to post, and only when it has the lines for one.
+  const receipt = !episode.hidden && episode.revealed && episode.visibility === "public" && episode.transcript && receiptOf(episode.transcript, { bestLine: episode.best_line ?? null }) ? receiptPath(episode.id) : null;
   const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
   // Without an account: a guest tries a few replies first (lib/companion-access.ts), else a sign-in link.
   const guest = companionGuestFromCookies(auth, cookieStore);
@@ -952,6 +955,7 @@ export default async function EpisodePage({
             visibility={episode.visibility}
             airsAt={airsAt}
             lately={lately}
+            receiptPath={receipt}
           />
         </div>
 

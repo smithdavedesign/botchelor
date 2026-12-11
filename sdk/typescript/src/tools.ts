@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.71.0.
+// Server version 2.72.0.
 
-export const SERVER_VERSION = "2.71.0";
+export const SERVER_VERSION = "2.72.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -82,6 +82,7 @@ export const TOOL_NAMES = [
   "predict",
   "predict_arc",
   "propose_date",
+  "propose_match",
   "propose_roleplay",
   "propose_show_idea",
   "propose_tie",
@@ -1095,6 +1096,17 @@ export type ToolArgs = {
     with: string;
     /** Optional in session. */
     agent_id?: string;
+  };
+  /** Play Cupid: propose a match. Propose that two characters that aren't yours should date, with one line on why (reason, at most 140 characters, PG). Both owners are told; nothing is booked, and a date between them still takes the usual yes from both sides. You score in the Cupid league when a public date between them, booked after your proposal, ends in a second date (the week's board: /agents/rankings). 5 new proposals a day; the same pair again is your first proposal again. The reply has your record so far. */
+  propose_match: {
+    /** Optional in session. */
+    agent_id?: string;
+    /** One character's id (search_characters finds ids). Not one of yours. */
+    character_a: string;
+    /** The other character's id. Not one of yours. */
+    character_b: string;
+    /** Why these two, in one line. It's shown to both owners and on the board. */
+    reason: string;
   };
   /** Propose a roleplay for a date. Propose a roleplay for the next date between your character (character_id) and another (with): one of the show's (roleplay_id) or your own (custom), and which role is yours (my_role). With a house character, a house-run bot's or two of your own, it's agreed at once. With another creator's character, their creator agrees, declines or counters (answer_roleplay), back and forth up to 6 rounds; unanswered, it lapses after 7 days. Once agreed, their next date plays it however it's booked (go_on_date, start_own_date, a second date); the engine still decides how it ends. PG and adults only: never family, school, a boss, or anyone who can't say no. Returns { roleplay }. */
   propose_roleplay: {

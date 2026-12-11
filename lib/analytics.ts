@@ -25,6 +25,9 @@ export type AnalyticsEvent =
   | "ceremony_vote" // a vote on who goes home at Sunday's rose ceremony (lib/ceremony.ts)
   | "bombshell_vote" // a vote on which audition walks into the house mid-season (lib/bombshell.ts)
   | "tell_all_vote" // a vote on what the Suitors Tell All asks someone (lib/tell-all.ts)
+  | "advice_asked" // someone sent Dear Botchelor a question (lib/advice.ts): whether they named a character
+  | "advice_vote" // a vote for the best take on a Dear Botchelor question
+  | "advice_decided" // the admin had a question answered, published it, took it down, edited or declined it
   | "fantasy_draft" // a fantasy league draft of three suitors (lib/fantasy.ts)
   | "premiere_built" // the Sunday premiere's room was built: its kind, tries and the notices it sent (lib/sunday-premiere.ts)
   | "reveal_vote" // a vote on Sunday's reveal (lib/weekly-reveal.ts)
@@ -40,6 +43,7 @@ export type AnalyticsEvent =
   | "casting_date" // a person's new character walked on: its first date went to the season's lead (lib/casting.ts)
   | "rose_date_booked" // a walk-on's Sunday rose booked its second date with the lead, show-paid (lib/casting.ts)
   | "casting_invites_made" // the admin made creator invite codes (lib/casting-invites.ts): how many
+  | "guest_request_decided" // the admin answered an ask for a guest spot (lib/guest-requests.ts): invite or decline, and whether the link was emailed
   | "casting_invite_used" // an invite applied a character, or its date was tried again (lib/casting-invites.ts): the code, the character, whether the lead's date booked
   | "dare_vote" // a vote on tonight's dare (lib/dares.ts)
   | "tournament_vote" // a vote in a tournament match (lib/tournaments.ts)
@@ -106,6 +110,26 @@ export type AnalyticsEvent =
   | "step_in_air_refused" // a step-in date that couldn't air: a line in it failed Step in's PG check (lib/safety.ts checkStepInText); the episode only
   | "step_in_refused" // a start that a cap turned away (lib/step-in.ts): which cap, and whether a guest; never who
   | "step_in_line_withheld" // a cast line on a step-in date was never said (it voiced self-harm, or failed the PG check): the episode and why
+  | "novella_saved" // a season's novella draft was kept (lib/novella.ts): the season, how many chapters and words; never the text
+  | "novella_published" // a season's novella was put on the site: the season
+  | "novella_unpublished" // a season's novella was taken down: the season
+  | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
+  | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size
+  | "companion_practice_on" // a thread started practising a language (lib/companion-practice.ts): which one and the level
+  | "companion_practice_off" // …and stopped
+  | "telegram_linked" // a person linked their account to the Telegram bot (lib/telegram.ts)
+  | "telegram_unlinked" // …and unlinked it: from the site or the bot's /stop
+  | "telegram_message" // a line typed in Telegram got its companion's reply; never the words
+  | "telegram_wall" // …or met the free replies' end or the plan's fair use there: which one
+  | "telegram_text_out" // a text a character started also went to Telegram: whether it's the thread Telegram talks to
+  | "your_season_started" // a person started a private season (lib/your-season.ts): who they're into, whether it's their first
+  | "your_season_date" // …started one of its dates: the round and which date of the season
+  | "your_season_ceremony" // …held a round's rose ceremony
+  | "your_season_done" // …gave the last rose: the season has a winner
+  | "your_season_left" // …ended it early
+  | "your_season_refused" // a second season met the Companion Plan's door
+  | "step_in_coach" // the coach's notes were written for a finished step-in date (lib/step-in-coach.ts): the episode, its ending, and what it ran on (free, plan, admin, open); never the words
+  | "step_in_coach_refused" // someone asked for the coach's notes past their free one without the plan: the episode only
   | "step_in_timing" // one move on a step-in date (lib/request-timing.ts): its wall time and how much of it waited on the database and on the model, with counts; never the words
   | "data_pruned" // the daily job's retention prune (lib/retention.ts): rows removed per table
   | "house_bot_logs_pruned" // the daily job's prune of the house crowd's own impressions and MCP calls (lib/retention.ts)

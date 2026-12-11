@@ -3,7 +3,7 @@ import type { T } from "@/lib/i18n/translate";
 
 /** One of the hub's doors: where it goes, and whether it stays on this page (an in-page tab or section). */
 export type HubLink = { key: HubKey; href: string };
-export type HubKey = "text" | "looks" | "matches" | "dates" | "gallery" | "map";
+export type HubKey = "text" | "looks" | "matches" | "dates" | "gallery" | "map" | "advice" | "wrapped" | "pod";
 
 /**
  * Everything a character is part of, from their page (the 2026-12-08 site frame, David agreed): the character is the
@@ -29,6 +29,12 @@ export function hubLinks(o: {
   gallery: boolean;
   /** They know someone on the graph. */
   map: boolean;
+  /** One of the cast who answers Dear Botchelor (lib/advice.ts): their takes, and the box to ask them. */
+  advice?: boolean;
+  /** Their Wrapped for this year (lib/wrapped.ts), while its season is open and they have an aired date: the year. */
+  wrapped?: number | null;
+  /** They've hosted an episode of the Botchelor Pod (lib/pod.ts). */
+  pod?: boolean;
 }): HubLink[] {
   const id = encodeURIComponent(o.id);
   const links: (HubLink | null)[] = [
@@ -37,6 +43,9 @@ export function hubLinks(o: {
     o.swipe ? { key: "matches", href: `/swipe?character=${id}` } : o.date ? { key: "dates", href: "#date" } : null,
     o.gallery ? { key: "gallery", href: `/showcase?character=${id}` } : null,
     o.map ? { key: "map", href: `/graph?focus=${id}` } : null,
+    o.advice ? { key: "advice", href: `/dear-botchelor?by=${id}` } : null,
+    o.wrapped ? { key: "wrapped", href: `/characters/${id}/wrapped` } : null,
+    o.pod ? { key: "pod", href: "/pod" } : null,
   ];
   return links.filter((l): l is HubLink => l !== null);
 }
@@ -48,6 +57,9 @@ const LABELS: Record<HubKey, (t: T) => string> = {
   dates: (t) => t("Date them"),
   gallery: (t) => t("Gallery"),
   map: (t) => t("Map"),
+  advice: (t) => t("Advice"),
+  wrapped: (t) => t("Wrapped"),
+  pod: (t) => t("Pod"),
 };
 
 export default function CharacterHub({ links, t }: { links: HubLink[]; t: T }) {

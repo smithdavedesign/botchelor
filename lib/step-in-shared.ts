@@ -20,6 +20,15 @@ export type Persona = { name: string; pronouns: string; age: number; about: stri
 
 export type StepInLine = { side: "a" | "b"; act: number; dialogue: string; action: string; emotion: string; walked_out?: true };
 
+/** The coach's three notes on how the person played (lib/step-in-coach.ts). */
+export type StepInCoach = { landed: string; flat: string; try_next: string };
+/**
+ * The scorecard on a finished date: the cast member's own two answers (null when the show never got them), the coach's
+ * notes once asked for, and whether this person can ask: "free" (their free one, or their plan covers it), "plan"
+ * (their free one is used: it comes with the Companion Plan) or "out" (this date's asks are spent).
+ */
+export type StepInCard = { see_again: "yes" | "maybe" | "no" | null; won_over: "yes" | "partly" | "no" | null; coach: StepInCoach | null; ask: "free" | "plan" | "out" };
+
 export type StepInView = {
   id: string;
   /** your_line: theirs to type; their_line: the cast member's to come (advance); finishing: the recap's being written; done. */
@@ -41,8 +50,12 @@ export type StepInView = {
   /** Once it's done: how it ended (the reveal) and where it lives. */
   /** why: the producer's one line on how they played (lib/step-in-play.ts), when the cast member gave one. */
   /** family: which of the show's three endings; share_path: the signed link to send (lib/step-in-share.ts), null when the app can't sign. */
-  ending?: { label: string; kind: string | null; best_line: string | null; why?: string | null; family: Ending; share_path: string | null };
+  ending?: { label: string; kind: string | null; best_line: string | null; why?: string | null; family: Ending; share_path: string | null; card?: StepInCard };
+  /** Before your first line: what the coach said to try, from your last date with this cast member that has notes. */
+  tip?: string | null;
   episode_path: string;
+  /** A date of the person's own private season (lib/your-season.ts): it never airs, and the way on is back to the season. */
+  season?: true;
 };
 
 /** The ref on a shared verdict's link (lib/step-in-share.ts), so the engagement log tells these visits apart. */

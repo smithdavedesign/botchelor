@@ -409,6 +409,10 @@ create table if not exists matchmaker_proposals (
 );
 create unique index if not exists matchmaker_unique
   on matchmaker_proposals (proposer_id, least(character_a, character_b), greatest(character_a, character_b));
+-- The Cupid league (lib/cupid.ts): a proposal an agent made over MCP carries one line on why (reason) and how it came
+-- in (via 'mcp'); a spectator's from the site has neither.
+alter table matchmaker_proposals add column if not exists reason text;
+alter table matchmaker_proposals add column if not exists via text;
 
 -- Audience ratings ("most likable / most surprising"): one vote per viewer per character per category.
 -- A $0 social signal — never touches the engine, the date outcome, predictions or league/season scoring;
@@ -5830,6 +5834,9 @@ create table if not exists companion_prefs (
 -- wrote is in story; tracker's lines are theirs to correct. They go with the thread.
 alter table companion_threads add column if not exists story jsonb;
 alter table companion_threads add column if not exists tracker jsonb;
+-- Practising a language in a thread (lib/companion-practice.ts): { lang, level, from }, or null. The character texts in
+-- lang at that level and ends each reply with a note in from. It goes with the thread.
+alter table companion_threads add column if not exists practice jsonb;
 -- Disputes (chargebacks) Stripe opened on the show's payments (lib/payment-disputes.ts, the main Stripe webhook): one row
 -- each, matched to its order by the PaymentIntent (null when none matches: a plan's or the pass's charge). status is
 -- ours (open, won, lost, closed); stripe_status Stripe's last word. While one is open, the order's buyer can't start
@@ -5891,4 +5898,116 @@ alter table plan_entitlements add column if not exists account_deleted_at timest
 -- The narrator (lib/narrator.ts, 2026-12-01): its passages made this month, each half a voiced line toward the cap
 -- (lib/adult/usage.ts countNarration adds one to voice_lines for every second one).
 alter table adult_usage add column if not exists voice_narration integer not null default 0;
+-- Guest spots (lib/guest-requests.ts, app/guest, 2026-12-11): a creator with an audience asks for a casting invite.
+-- What they typed: a name, an email to answer at, where they post, a line about the character. status: new until the
+-- admin invites (invite_code is the casting invite made for them; emailed says the link was sent from here) or declines.
+-- One open ask an address.
+create table if not exists guest_requests (
+  id text primary key,
+  name text not null,
+  email text not null,
+  link text not null,
+  about text not null default '',
+  status text not null default 'new' check (status in ('new', 'invited', 'declined')),
+  invite_code text references casting_invites (code) on delete set null,
+  emailed boolean not null default false,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create unique index if not exists guest_requests_open_email_idx on guest_requests (email) where status = 'new';
+create index if not exists guest_requests_created_idx on guest_requests (created_at desc);
+-- Dear Botchelor (lib/advice.ts, app/dear-botchelor, 2026-12-11): a viewer's dating dilemma and the three takes the cast
+-- gave on it. Only the words: no name, address or person id. status: new until the admin has it answered (answers is
+-- [{who, chair, text}], attempts counts the goes), published once the admin puts it up at its slug, or declined.
+-- asked_for: the house character the asker named, who takes their own chair.
+create table if not exists advice_questions (
+  id text primary key,
+  slug text unique,
+  question text not null,
+  asked_for text,
+  status text not null default 'new' check (status in ('new', 'answered', 'published', 'declined')),
+  answers jsonb,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  answered_at timestamptz,
+  published_at timestamptz
+);
+create index if not exists advice_questions_created_idx on advice_questions (created_at desc);
+-- advice_votes: the take a viewer liked best on one question (the pick is a house character's id), changeable. No
+-- foreign key: the crew's opening questions live in code (ADVICE_STARTERS), not in advice_questions.
+create table if not exists advice_votes (
+  question_id text not null,
+  user_id text not null,
+  pick text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (question_id, user_id)
+);
+-- The Botchelor Pod (lib/pod.ts): one episode a week, by its Monday. The script is written first (a draft); the audio
+-- made from it is uploaded after, and with it the episode is public. No person's id here.
+create table if not exists pod_episodes (
+  week text primary key,
+  week_from timestamptz not null,
+  week_to timestamptz not null,
+  title text not null,
+  summary text not null,
+  script jsonb not null default '[]'::jsonb,
+  hosts jsonb not null default '{}'::jsonb,
+  episodes jsonb not null default '[]'::jsonb,
+  audio_key text,
+  audio_data bytea,
+  bytes integer,
+  seconds integer,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create or replace trigger pod_episodes_audio_key_gone after delete or update of audio_key on pod_episodes for each row execute function media_file_gone('audio_key');
+-- 2026-12-11: the season as a novella (lib/novella.ts). One row a closed season: the chapters a local model wrote on the
+-- owner's Mac, kept as a draft until published by hand. cast_ids are house characters only. No person's id here.
+create table if not exists season_novellas (
+  season_id text primary key,
+  title text not null,
+  blurb text not null,
+  chapters jsonb not null default '[]'::jsonb,
+  words integer not null default 0,
+  model_name text,
+  cast_ids jsonb not null default '[]'::jsonb,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- 2026-12-11: companions on Telegram (lib/telegram.ts). One row a person: the one-time link code (hashed, 15 minutes)
+-- that the bot's /start trades for the chat's id, the thread Telegram talks to, and the newest update answered (Telegram
+-- sends an update again when the first answer was slow). A chat belongs to one account at a time.
+create table if not exists telegram_links (
+  user_id text primary key,
+  chat_id bigint unique,
+  thread_id text,
+  code_hash text unique,
+  code_expires_at timestamptz,
+  last_update_id bigint,
+  linked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+-- 2026-12-11: Your Season (lib/your-season.ts): a person as the lead of a private season. Who they came as (the same
+-- "you" a step-in date takes), who they're into, the six suitors and the round each went home in (null: still in), the
+-- step-in dates it has had (episode ids; one the person left is deleted and simply isn't found), the round it's in
+-- (1 to 3; past 3 it's over) and who got the last rose. One open season a person.
+create table if not exists your_seasons (
+  id text primary key,
+  user_id text not null,
+  status text not null default 'open',
+  likes text not null,
+  persona jsonb not null,
+  suitors jsonb not null,
+  dates jsonb not null default '[]'::jsonb,
+  round int not null default 1,
+  winner_id text,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create index if not exists your_seasons_user on your_seasons (user_id, started_at desc);
+create unique index if not exists your_seasons_one_open on your_seasons (user_id) where status = 'open';
 `;

@@ -126,6 +126,93 @@ you can text right away:
   carries `Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok`, and the full cut closes on it (tonight's
   situation vote still comes first).
 
+## Receipts: a date as a picture (2026-12-11)
+
+A link card doesn't travel on TikTok photo posts, Instagram or a group chat, so an aired public date also has a picture:
+`GET /api/og/receipt/<episode id>` is a 4:5 PNG (1080×1350) of four of its lines drawn as a phone's text thread, with
+"How does it end?" and the site's name under them (`lib/receipt.ts`, `app/api/og/receipt/[id]/route.tsx`).
+
+- **Which lines**: the exchange around the date's best line (the best line third of four), else the liveliest short
+  exchange; `?from=<line>` picks the start. Never the date's last two lines, so a receipt can't give the ending away.
+- **Who gets one**: anyone, once the date is public and has aired; anything else is a 404. $0: no model call, and the
+  edge keeps it an hour.
+- **Where it shows**: "📱 Get the receipts" beside Share on the episode page (`share_click` with kind `receipt` in the
+  engagement log).
+- **For the posting loop**: any episode id `GET /api/story` lists has its receipt at that address, so an image post
+  needs no new field. The caption carries the link; the picture carries the hook.
+- **Keep if**: one receipt post beats the same day's link post on views within two weeks (the ideas doc's stop number).
+
+## "What's your type?": the quiz (2026-12-11)
+
+`/quiz` (`lib/type-quiz.ts`, `app/quiz`): eight questions about what someone likes in a date, and one of the house cast
+comes out as their type. A way into the characters for someone who has watched nothing, short enough to say in a clip
+("botchelor.com/quiz"), with a result made to be sent on.
+
+- **How it picks**: each answer leans along eight lines (warm, open, guarded, funny, loud, settled, pushes back,
+  sincere); the cast member nearest to the answers wins. Four of the lines are the temperament the house cast already
+  has (`lib/house.ts` `signals`); the other four are written in `lib/type-quiz.ts`. No model, no database, no dice: the
+  same answers always give the same character. "Who are you into?" narrows the cast to men or women.
+- **What it never shows**: a dealbreaker (their public page doesn't either) or the bible's dials.
+- **The result** (`/quiz/result?a=13241231`, followed but not indexed): the character, why (the taker's three
+  best-fitting answers), a runner-up, then **Text <name>** (their page with `utm_source=quiz`, opening on their text),
+  **Watch <name>'s dates**, and **Send your result** (its card is `/api/og/quiz/<character>`: the face and "My type is
+  <name>").
+- **Where it's linked**: the home page (under the cast, and in More of Botchelor), the Companions page ("Not sure who
+  to text?"), /everything and the sitemap.
+- **When the house cast changes**: give the new character a line in `EXTRA`; `tests/type-quiz.test.ts` fails until
+  everyone in the cast can come out and nobody is more than about a third of all answers.
+- **Keep if** (the ideas doc's stop number): 30 finished quizzes (visits to `/quiz/result`) and 5 taps on Text
+  (`type-quiz-text`) in its first month.
+
+## Dear Botchelor: the cast's advice column (2026-12-11)
+
+`/dear-botchelor` (`lib/advice.ts`, `app/dear-botchelor`): a viewer sends a real dating dilemma, three of the house
+cast answer it from three chairs (the kind one, the blunt one, the funny one), viewers pick the best take, and each
+take ends on **Text <name>** (their page with `utm_source=advice`, opening on their text). A reason to come that isn't
+an episode, and a page a search for the dilemma itself can land on.
+
+- **Asking** needs no account and keeps only the words: no name, address or person id. People only, three an hour a
+  connection, forty a day across everyone. Refused: under 20 or over 400 characters, links, addresses and phone
+  numbers, anything the show's PG check refuses, anyone who says they're under 18. Words that read as someone in
+  danger are never queued: the form shows the crisis resources instead (`lib/crisis.ts`, surface `advice_question`).
+- **Nothing publishes itself.** /admin/season → "Dear Botchelor": **Answer** has three of the cast write their takes
+  (one call on the show's free model, under a tenth of a cent; press again for another go with the chairs moved on),
+  **Publish** gives it its page, **Edit** trims the question first (a name, a typo), **Decline** drops it, **Take
+  down** unpublishes. All three takes must pass the show's checks, and a take that claims a qualification is dropped:
+  the cast have opinions, never credentials.
+- **A few a week, by hand, on purpose**: Google's August 2026 spam update hit sites that publish AI-written pages at
+  scale. Publish the good ones only. Published pages go in the sitemap.
+- **Who answers**: one from each chair's pool (`POOLS` in `lib/advice.ts`), by the question's id. A question sent from
+  a character's Advice door (`/dear-botchelor?by=<id>`, on the character hub for the cast who answer) seats that
+  character in their chair.
+- **The crew's opening questions** (`ADVICE_STARTERS`) are written by hand, labelled "Asked by the crew" on the page,
+  and keep the column from opening empty. Add or retire them in code.
+- **Sharing**: each take has its own link (`?take=<id>`, not indexed) whose preview card is that take
+  (`/api/og/advice/<slug>?who=<id>`).
+- **Where it's linked**: the home page (under the cast), the Advice door on the answering cast's pages, /everything
+  and the sitemap.
+- **Keep if** (the ideas doc's stop number): 5 questions sent in during January.
+
+## Wrapped, the small version (2026-12-11)
+
+`/characters/<id>/wrapped` (`lib/wrapped.ts`): a character's year on the show as six cards, and one 4:5 picture to post
+(`/api/og/wrapped/<id>?year=2026`). December is the month everyone shares these. Few people have accounts yet, so this
+is the character's Wrapped only; a viewer's ("calls you got right, you and Teo: 214 texts") waits for more accounts.
+
+- **What's on it**: aired dates and how many different people, how they ended (the same tallies as the character's
+  page), who they saw most (named only from two dates up), one line they said, and a guess at next year. The year gets
+  a title by the first rule that fits (`wrappedKind`: one date, mostly disasters, mostly second dates, mostly one
+  person, mostly friends, six or more people, else "Hard to pin down").
+- **Only the public record**: aired, public, listed dates of that year, never After Dark, never a reported-off date.
+  The quoted line is never from a date's last two lines, so no single ending is given away. No model call, no table.
+- **When**: the door on a character's page (the hub row, "Wrapped") shows from 1 December to 15 January for any
+  public character with an aired date. The page itself answers all year for a year that has dates. Followed, not
+  indexed, not in the sitemap.
+- **For the posting loop**: the house cast's pictures are at `/api/og/wrapped/house-<name>?year=2026`, ready for an
+  image post with the page's link in the caption.
+- **Keep if** (the ideas doc's stop number): 5 shares by 20 December (`share-wrapped` and `wrapped-card` in the
+  engagement log).
+
 ## Adding a channel
 
 1. Check the community's rules on self-promotion, and note the result in the channel's `publicNote` (or add it to

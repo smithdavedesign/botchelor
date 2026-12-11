@@ -5026,6 +5026,47 @@ button.rating-chip:hover {
 .chat-dark .chat-beat {
   color: rgba(255, 255, 255, 0.72);
 }
+/* A practice note under a reply (lib/companion-practice.ts), and the worked example on /language-practice. */
+.practice-note {
+  margin: 0 var(--space-2);
+  max-width: 62ch;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--muted);
+  border-left: 2px solid var(--line);
+  padding-left: var(--space-2);
+  text-align: left;
+  font-style: normal;
+}
+.practice-demo {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 46ch;
+  margin: var(--space-4) 0;
+}
+.practice-demo p {
+  margin: 0;
+}
+.practice-demo-you,
+.practice-demo-them {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  text-align: left;
+}
+.practice-demo-you {
+  justify-self: end;
+  background: var(--soft);
+}
+.practice-demo-them {
+  justify-self: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.practice-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 /* Story mode (lib/narration.ts): a scene reply written as prose, at reading size and not in a bubble. What's said out
    loud is in the text colour; the narration around it is in the narrator's quieter voice, as .chat-beat is. */
 .chat-story {
@@ -10971,6 +11012,443 @@ html.ad-studio-locked {
   font-size: var(--text-2xl);
   font-weight: 700;
   color: var(--accent-text);
+}
+/* The ask for a guest spot (app/guest): a plain stacked form, and the box only a script fills kept off the page. */
+.guest-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 34rem;
+}
+.guest-form label:not(.check) {
+  font-weight: 600;
+  margin-top: var(--space-2);
+}
+.guest-form-trap {
+  position: absolute;
+  left: -200vw;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+/* "What's your type?" (app/quiz, lib/type-quiz.ts): a question a card, its answers as big tap targets (the radio's own
+   dot kept, so it reads as a choice with and without colour), and the result's face beside the name. */
+.type-quiz-form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.type-quiz-q {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  min-width: 0;
+}
+.type-quiz-q legend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+.type-quiz-n {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-sm);
+}
+.type-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.type-quiz-into {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.type-quiz-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-weight: 400;
+  cursor: pointer;
+}
+.type-quiz-option input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.type-quiz-option:has(input:checked) {
+  border-color: var(--accent-text);
+  font-weight: 600;
+}
+.type-quiz-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.type-quiz-match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0;
+}
+.type-quiz-match h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.type-quiz-match p {
+  margin: 0;
+}
+.type-quiz-archetype {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.type-quiz-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.type-quiz-because li + li {
+  margin-top: var(--space-1);
+}
+@media (max-width: 520px) {
+  .type-quiz-options:not(.type-quiz-into) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .type-quiz-match {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* Pawchelor (app/pawchelor, lib/pawchelor.ts): the hosts as a short list with an emoji for a face, the afternoon as
+   numbered beats, the owner's line from the sofa as a quote, and what the host made of each habit. */
+.paw-hosts {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.paw-hosts li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.paw-hosts p {
+  margin: 0;
+}
+.paw-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper-2);
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+.paw-beats {
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-lg);
+}
+.paw-beats li + li {
+  margin-top: var(--space-3);
+}
+.paw-says {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--accent);
+  background: var(--paper-2);
+  border-radius: var(--radius-md);
+}
+.paw-says p {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+.paw-says footer {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.paw-takes {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+.paw-takes li + li {
+  margin-top: var(--space-1);
+}
+.paw-takes [data-took="loved"] > span:first-child {
+  color: var(--accent-text);
+}
+@media (max-width: 520px) {
+  .paw-hosts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The season novellas (app/novella, lib/novella.ts): a shelf of books, and a book set to be read: a narrow measure,
+   the display face for chapter heads, room between paragraphs. */
+.novella-shelf {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.novella-shelf p {
+  margin: var(--space-1) 0 0;
+}
+.novella-contents {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-5);
+  columns: 2;
+  column-gap: var(--space-6);
+}
+.novella-book {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: var(--text-lg);
+  line-height: 1.7;
+}
+.novella-book section + section {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.novella-book h2 {
+  font-family: var(--font-display), Georgia, serif;
+}
+.novella-book p {
+  margin: 0 0 var(--space-4);
+}
+.novella-n {
+  color: var(--accent-text);
+  margin-right: var(--space-1);
+}
+@media (max-width: 520px) {
+  .novella-contents {
+    columns: 1;
+  }
+}
+/* Dear Botchelor (app/dear-botchelor, lib/advice.ts): the question in the cast's own display face, a card a take with
+   a bar in its chair's colour, and the list of what's been answered with the three faces beside each. */
+.advice-question-words {
+  font-size: var(--text-2xl);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.advice-takes {
+  display: grid;
+  gap: var(--space-4);
+}
+.advice-take {
+  border-left: 4px solid var(--line);
+  min-width: 0;
+}
+.advice-take-kind {
+  border-left-color: var(--ok);
+}
+.advice-take-blunt {
+  border-left-color: var(--accent-text);
+}
+.advice-take-funny {
+  border-left-color: var(--accent-2);
+}
+.advice-take-lead {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.advice-take-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.advice-take-head h2,
+.advice-take-head p {
+  margin: 0;
+}
+.advice-take-text {
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.advice-take-actions {
+  flex-wrap: wrap;
+}
+.advice-take-count {
+  margin: var(--space-2) 0 0;
+}
+.advice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.advice-list li {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.advice-list-q {
+  font-weight: 600;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.advice-list-faces {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.admin-advice-take {
+  margin: var(--space-1) 0;
+}
+/* The Botchelor Pod (app/pod, lib/pod.ts): the hosts side by side, the browser's own player, the transcript as a
+   conversation with a face on each turn. */
+.pod-hosts {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.pod-hosts a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: none;
+  color: inherit;
+}
+.pod-hosts a > span {
+  display: grid;
+}
+.pod-player {
+  display: block;
+  width: 100%;
+  margin: var(--space-3) 0;
+}
+.pod-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.pod-list li {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pod-transcript {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.pod-transcript li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2);
+  align-items: start;
+  min-width: 0;
+}
+.pod-transcript p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* Wrapped (app/characters/[id]/wrapped, lib/wrapped.ts): six cards down the page, each one thing said big, the way a
+   year-in-review story reads on a phone. */
+.wrapped {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.wrapped-card {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  min-width: 0;
+}
+.wrapped-card h1,
+.wrapped-card h2 {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+.wrapped-cover .avatar {
+  margin: var(--space-3) auto;
+}
+.wrapped-title {
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  margin: 0;
+}
+.wrapped-big {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 800;
+  line-height: 1;
+  margin: 0;
+}
+.wrapped-bars {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+}
+.wrapped-bar {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.wrapped-bar-n {
+  grid-row: span 2;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  text-align: right;
+}
+.wrapped-bar meter {
+  width: 100%;
+}
+.wrapped-top {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  margin: 0;
+}
+.wrapped-line {
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-xl);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.wrapped-prediction {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.wrapped-card .cta-row {
+  justify-content: center;
 }
 /* Their ship name, big, under the pair. */
 .rship-name {

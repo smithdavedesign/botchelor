@@ -70,6 +70,7 @@ export const MEDIA_KEY_COLUMNS: readonly (readonly [table: string, column: strin
   ["home_clips", "cut_key"],
   ["week_recaps", "mp4_key"],
   ["week_recaps", "poster_key"],
+  ["pod_episodes", "audio_key"],
 ];
 
 /** Which of these keys a row still names (any of MEDIA_KEY_COLUMNS). */

@@ -201,6 +201,19 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // The daily short's "Text Teo" address (2026-12-08, app/text/[who]/route.ts): a redirect to a character's page, which
   // is open above, so the gate doesn't stand between a clip's viewer and the page.
   "/text/",
+  // "What's your type?" (2026-12-11, lib/type-quiz.ts): the quiz and its result, PG words about the PG house cast.
+  "/quiz/",
+  // Pawchelor (2026-12-11, lib/pawchelor.ts): a pet playdate with the house cast's pets, PG by construction.
+  "/pawchelor/",
+  // Practise a language with a companion (2026-12-11, lib/companion-practice.ts): the page that explains it, PG.
+  "/language-practice/",
+  // Dear Botchelor (2026-12-11, lib/advice.ts): the advice column and each published question, PG and hand-picked.
+  "/dear-botchelor/",
+  // The Botchelor Pod (2026-12-11, lib/pod.ts): the weekly recap podcast's pages and its feed, which podcast apps and
+  // directories read with no cookie at all. PG words about dates that already aired.
+  "/pod/",
+  // The season novellas (2026-12-11, lib/novella.ts): PG books about the house cast.
+  "/novella/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -260,6 +273,8 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   // the PG show's nights only, never After Dark. The market stays behind the gate: it's money.
   "/hall-of-fame",
   "/calendar",
+  // Guest spots (2026-12-11, lib/guest-requests.ts): the pitch to creators and its ask, PG and for people who have never been here.
+  "/guest",
 ]);
 
 /**
@@ -273,12 +288,12 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
   "date", "dates", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
-  "graph", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
+  "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "text", "watch", "week",
+  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor", "novella",
 ]);
 
 /**

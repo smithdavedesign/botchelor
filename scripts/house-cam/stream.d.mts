@@ -1,0 +1,20 @@
+type CamCharacter = { id: string; name: string; pronouns: string; picture: string | null };
+type CamLine = { side: "a" | "b"; text: string; action: string };
+type CamDate = { id: string; url: string; place: string | null; backdrop: string | null; a: CamCharacter; b: CamCharacter; lines: CamLine[] };
+type Feed = { at: string; site: string; season: string; dates: CamDate[]; vote: { question: string; url: string; closes_at: string } | null; notice: string };
+type Step = { kind: "quiet" } | { kind: "intro" | "outro"; date: CamDate } | { kind: "line"; date: CamDate; i: number; seconds: number };
+type Stage = { mode: "date" | "card"; title: string; site: string; notice: string; vote: string; backdrop: string | null; head?: string; text?: string; where?: string; side?: "a" | "b" | null; shown?: string; small?: boolean; action?: string };
+
+export const CAM_W: number;
+export const CAM_H: number;
+export const CAM_RATE: number;
+export const CAM_FPS: number[];
+export const CAM_FEED_SECONDS: number;
+export const SAMPLE_FEED: Feed;
+export function camVoices(a: CamCharacter, b: CamCharacter, installed: readonly string[]): { a: string | null; b: string | null };
+export function lineSeconds(text: unknown): number;
+export function wavPcm(buf: Buffer): Buffer | null;
+export function ingestUrl(to: string | undefined, key: string | null): string | null;
+export function ffmpegArgs(opts: { fps: number; out: string; live: boolean; mac?: boolean }): string[];
+export function redact(text: unknown, key: string | null): string;
+export function stageState(feed: Feed, step: Step, t?: number, now?: number): Stage;

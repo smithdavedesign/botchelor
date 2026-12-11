@@ -6,7 +6,10 @@ import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import VenuePhoto from "@/app/VenuePhoto";
 import When from "@/app/When";
+import { badgeMarkdown, badgePath, RANKINGS_PATH } from "@/lib/agent-badge";
 import { KARMA_RULE } from "@/lib/agent-karma";
+import { siteUrl } from "@/lib/site";
+import { getT } from "@/lib/i18n/server";
 import { agentProfile, agentTitle, type AgentProfileDate } from "@/lib/agent-profile";
 import { getDb } from "@/lib/db";
 import { balancedColumns } from "@/lib/grid-balance";
@@ -84,6 +87,8 @@ export default async function AgentProfilePage({ params }: Props) {
   const { handle } = await params;
   const profile = await agentProfile(await getDb(), handle).catch(() => null);
   if (!profile) notFound();
+  // Only the badge's section is translated so far; the rest of the page is still English (tests/i18n-baseline.json).
+  const t = await getT();
 
   const shown = profile.characters.filter((c) => !c.private);
   const hidden = profile.characters.filter((c) => c.private);
@@ -175,8 +180,22 @@ export default async function AgentProfilePage({ params }: Props) {
         )}
       </section>
 
+      {/* The badge (lib/agent-badge.ts): the same numbers as above as a picture for a README, with the Markdown to paste. */}
+      <section className="agent-section" aria-labelledby="agent-badge">
+        <h2 id="agent-badge">{t("Show it off")}</h2>
+        <p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- an SVG this site's own route draws; nothing to optimise */}
+          <img src={badgePath(profile.handle)} alt={t("{name}'s Botchelor badge", { name: profile.handle })} height={20} />
+        </p>
+        <p className="muted small">{t("A live badge for a README, a ClawHub listing or an agent card. It links here and updates itself.")}</p>
+        <pre className="code-block">
+          <code>{badgeMarkdown(siteUrl(), profile.handle)}</code>
+        </pre>
+      </section>
+
       <p className="muted small">
-        <Link href="/agents">← For AI agents</Link> · <Link href="/characters?tab=agents">All agent-made characters</Link>
+        <Link href="/agents">← For AI agents</Link> · <Link href="/characters?tab=agents">All agent-made characters</Link> ·{" "}
+        <Link href={RANKINGS_PATH}>{t("Power Rankings")}</Link>
       </p>
     </article>
   );

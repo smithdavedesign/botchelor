@@ -174,6 +174,10 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             <TalkButton characterId={first.id} name={first.name} label={talkFirst} className="button" track="companion-hero" />
           </PhoneActionBar>
         )}
+        {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
+        <p className="muted small companion-quiz-line">
+          {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
+        </p>
         <CompanionBrowser threads={threads} others={[...yours, ...cast]} signIn={left <= 0 || threads.length >= COMPANION_GUEST_THREADS} initial={initial} />
         <p className="muted small">
           {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}
@@ -205,6 +209,10 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
             {t("Sign in to start talking")}
           </Link>
         </PhoneActionBar>
+        {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
+        <p className="muted small companion-quiz-line">
+          {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
+        </p>
         <CompanionBrowser threads={[]} others={cast} signIn initial={initial} />
       </article>
     );
@@ -261,6 +269,10 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         </p>
       </Hero>
       {!allowance.unlimited && !allowance.admin && <PlanBand t={t} lang={HTML_LANG[locale]} />}
+      {/* Not sure who to text: the quiz picks one of the house cast (lib/type-quiz.ts). */}
+      <p className="muted small companion-quiz-line">
+        {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
+      </p>
       <CompanionBrowser threads={threads} others={[...yours, ...cast]} initial={initial} />
       <p className="muted small">
         {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}

@@ -60,6 +60,7 @@ export default async function EverythingPage() {
             <li><Link href="/reunion">{t("This season so far")}</Link></li>
             {showIdeasOn() && <li><Link href="/shows">{t("Shows, and what could come next")}</Link></li>}
             <li><Link href="/casting">{t("Casting: who's on next month")}</Link></li>
+            <li><Link href="/guest">{t("Guest stars: bring your character on")}</Link></li>
             <li><Link href="/calls">{t("Call the ending: the best callers")}</Link></li>
             <li><Link href="/characters">{t("Characters")}</Link></li>
             <li><Link href="/graph">{t("The Constellation")}</Link></li>
@@ -102,6 +103,13 @@ export default async function EverythingPage() {
             <li><Link href="/tools/place-name-generator">{t("Place name generator")}</Link></li>
             <li><Link href="/tools/relationship-trope-generator">{t("Relationship trope generator")}</Link></li>
             <li><Link href="/tools/oc-questions">{t("Questions to ask your OC")}</Link></li>
+            <li><Link href="/quiz">{t("What's your type? quiz")}</Link></li>
+            <li><Link href="/pawchelor">{t("Pawchelor: a playdate for your pet")}</Link></li>
+            <li><Link href="/language-practice">{t("Practise a language with a companion")}</Link></li>
+            <li><Link href="/dear-botchelor">{t("Dear Botchelor: advice from the cast")}</Link></li>
+            <li><Link href="/pod">{t("The Botchelor Pod: the weekly recap podcast")}</Link></li>
+            <li><Link href="/novella">{t("The Botchelor novellas: each season as a book")}</Link></li>
+            <li><Link href="/your-season">{t("Your Season: you're the lead, and six of the cast court you")}</Link></li>
             <li><Link href="/tools">{t("All the free OC tools")}</Link></li>
           </ul>
         </section>

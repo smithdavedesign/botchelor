@@ -5,6 +5,7 @@ import HouseScene from "@/app/HouseScene";
 import Pager from "@/app/Pager";
 import ShowTabs from "@/app/ShowTabs";
 import { getDb } from "@/lib/db";
+import { houseCamUrl } from "@/lib/house-cam";
 import { HOUSE_PAGE_SIZE, houseScene, houseScenesOn, listHouseScenes } from "@/lib/house-scenes";
 import { pageCount, pageHref, parsePage } from "@/lib/paging";
 import { pageMetadata } from "@/lib/seo";
@@ -52,6 +53,8 @@ export default async function HousePage({ searchParams }: { searchParams?: Promi
   // days, so it's the house's, and the Constellation (/graph) opens on its sky instead. Still one home for the drawing
   // (design review 2026-11-16, D-11), now the house; under today's scene, so the day's scene still leads. Its foot links
   // to everyone, all time. It replaced the line to /graph and the lead's circle, which was a corner of the same map.
+  // The always-on stream of the house (lib/house-cam.ts), once the owner has set where it plays.
+  const cam = houseCamUrl();
   const week = weekMap && <StoryMap t={t} map={weekMap} title="Who's with whom this week" allTimeHref="/graph" />;
   return (
     <article className="house-page page-wide">
@@ -65,6 +68,13 @@ export default async function HousePage({ searchParams }: { searchParams?: Promi
           Every evening a few of the cast talk over the dates that aired. What they say travels: the others carry it into their next dates, right or wrong. Sooner
           or later somebody has it out, and on Wednesdays they compete for the next date.
         </p>
+        {cam && (
+          <p className="house-cam-link">
+            <a href={cam} target="_blank" rel="noopener noreferrer" data-track="house-cam">
+              {t("Watch the house cam, live")} ↗
+            </a>
+          </p>
+        )}
       </header>
       {lead ? (
         <>

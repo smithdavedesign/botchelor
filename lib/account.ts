@@ -111,6 +111,10 @@ export type AccountExport = {
   season_pool_entries: Record<string, unknown>[];
   notifications: Record<string, unknown>[];
   push_subscriptions: Record<string, unknown>[];
+/** Private seasons they led (lib/your-season.ts): who they came as, the suitors and who went home when, its dates' ids. */
+  your_seasons: Record<string, unknown>[];
+    /** The Telegram link, if any (lib/telegram.ts): when it was made and which conversation it talks to; never the code. */
+  telegram: Record<string, unknown>[];
   /** Email notifications: the address, whether it's on, and how many emails were sent (lib/email.ts). */
   email: Record<string, unknown>[];
   /** Feedback they sent from the site (lib/user-feedback.ts): what they wrote and what was captured with it. */
@@ -178,6 +182,8 @@ export type AccountExport = {
   /** Their bombshell votes and fantasy league drafts (lib/bombshell.ts, lib/fantasy.ts). */
   bombshell_votes: Record<string, unknown>[];
   tell_all_votes: Record<string, unknown>[];
+  /** The takes they liked best on Dear Botchelor (lib/advice.ts). */
+  advice_votes: Record<string, unknown>[];
   fantasy_picks: Record<string, unknown>[];
   /** Their votes in tournament matches (lib/tournaments.ts). */
   tournament_votes: Record<string, unknown>[];
@@ -387,7 +393,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     predictions: await q("select episode_id, pick, drama_pick, created_at from predictions where user_id = $1", [userId]),
     orders: await q("select id, sku, kind, amount_cents, status, created_at, paid_at from orders where user_id = $1", [userId]),
     dealbreaker_guesses: await q("select episode_id, pick, created_at from dealbreaker_guesses where user_id = $1", [userId]),
-    matchmaker_proposals: await q("select id, character_a, character_b, created_at from matchmaker_proposals where proposer_id = $1", [userId]),
+    matchmaker_proposals: await q("select id, character_a, character_b, reason, created_at from matchmaker_proposals where proposer_id = $1", [userId]),
     leagues_owned: await q("select id, name, created_at from leagues where owner_id = $1", [userId]),
     leagues_joined: await q(
       "select league_id, joined_at from league_members where user_id = $1",
@@ -545,6 +551,8 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     season_pool_entries: await q("select season_id, place, points, calls_right from season_pool_entries where user_id = $1 order by season_id", [userId]),
     notifications: await q("select kind, title, body, link, created_at, read_at from notifications where user_id = $1 order by created_at", [userId]),
     push_subscriptions: await q("select split_part(endpoint, '/', 3) as push_service, created_at from push_subscriptions where user_id = $1", [userId]),
+    telegram: await q("select chat_id, thread_id, linked_at, created_at from telegram_links where user_id = $1", [userId]),
+    your_seasons: await q("select id, status, likes, persona, suitors, dates, round, winner_id, started_at, ended_at from your_seasons where user_id = $1 order by started_at", [userId]),
     email: await q(
       `select p.email, p.status, p.confirmed_at, p.last_digest_at, (select count(*)::int from email_sends s where s.user_id = p.user_id) as emails_sent
          from email_prefs p where p.user_id = $1`,
@@ -623,7 +631,7 @@ async function exportClaims(db: Db, userId: string, nested: boolean): Promise<Pi
 type TheRest = Pick<
   AccountExport,
   | "admin" | "last_seen" | "dates_booked" | "scheduled_dates" | "date_links" | "double_dates" | "date_roleplays" | "thread_reads" | "identity_reveals"
-  | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tell_all_votes" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
+  | "afterglow_consents" | "auditions" | "audition_tapes" | "casting_invites_used" | "audition_votes" | "ceremony_votes" | "bombshell_votes" | "fantasy_picks" | "tell_all_votes" | "advice_votes" | "tournament_votes" | "letters_sent" | "letters_received" | "clubs" | "money" | "scene_suggestions" | "character_ratings"
   | "confessionals" | "confessional_votes" | "character_reviews" | "blocks" | "reports" | "badges" | "usage" | "watch_parties" | "studio" | "showcase" | "agent" | "plans" | "operator_pass"
   | "call_renderer" | "renderer_compares" | "languages_written" | "social"
 >;
@@ -677,6 +685,7 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     ceremony_votes: await q("select held_on, pick, created_at, updated_at from ceremony_votes where user_id = $1 order by held_on"),
     bombshell_votes: await q("select season_id, pick, created_at, updated_at from bombshell_votes where user_id = $1 order by season_id"),
     tell_all_votes: await q("select season_id, seat, pick, created_at, updated_at from tell_all_votes where user_id = $1 order by season_id, seat"),
+    advice_votes: await q("select question_id, pick, created_at, updated_at from advice_votes where user_id = $1 order by created_at"),
     fantasy_picks: await q("select season_id, picks, created_at, updated_at from fantasy_picks where user_id = $1 order by season_id"),
     tournament_votes: await q("select tournament_id, round, match, pick, created_at, updated_at from tournament_votes where voter_id = $1 order by created_at"),
     // Who a letter came from is a character, never the other owner's id.
@@ -1175,6 +1184,8 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from watch_presence where user_id = $1", [userId]);
   await run("delete from notifications where user_id = $1", [userId]);
   await run("delete from push_subscriptions where user_id = $1", [userId]);
+  await run("delete from telegram_links where user_id = $1", [userId]);
+  await run("delete from your_seasons where user_id = $1", [userId]);
   await run("delete from email_prefs where user_id = $1", [userId]);
   await run("delete from email_sends where user_id = $1", [userId]);
   await run("delete from couple_follows where user_id = $1", [userId]);
@@ -1238,6 +1249,7 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("delete from ceremony_votes where user_id = $1");
   await run("delete from bombshell_votes where user_id = $1");
   await run("delete from tell_all_votes where user_id = $1");
+  await run("delete from advice_votes where user_id = $1");
   await run("delete from fantasy_picks where user_id = $1");
   await run("delete from tournament_votes where voter_id = $1");
   await run("delete from letters where from_user = $1 or to_user = $1");

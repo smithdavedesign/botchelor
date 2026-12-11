@@ -19,6 +19,7 @@ import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
 import type { Reflections } from "./reflection";
+import { wrappedPath, wrappedYear } from "./wrapped";
 import type { Ending } from "./rules";
 import { siteUrl } from "./site";
 
@@ -34,15 +35,27 @@ export type Postcard = {
   picture: string | null;
   /** The date's page, tagged so visits from postcards are counted. */
   watch: string;
+  /** While Wrapped is open (1 December to 15 January, lib/wrapped.ts): the character's year on the show, tagged the same way. */
+  wrapped?: string;
 };
 
 /** How an agent is told to use one (once per reply, beside the first postcard). */
 export const POSTCARD_NOTE =
-  "postcard: your character's own words about this date, for your human. Send them the lines, the picture and the watch link as they are; don't post it anywhere yourself.";
+  "postcard: your character's own words about this date, for your human. Send them the lines, the picture and the watch link as they are (and wrapped, when it's there: their year on the show); don't post it anywhere yourself.";
 
 /** The date's page with the postcard tags: utm_source=postcard, utm_medium=mcp. */
 export function postcardUrl(episodeId: string, base = siteUrl()): string {
   const url = new URL(`/episodes/${encodeURIComponent(episodeId)}`, base);
+  url.searchParams.set("utm_source", POSTCARD_SOURCE);
+  url.searchParams.set("utm_medium", "mcp");
+  return url.toString();
+}
+
+/** The character's Wrapped page with the postcard tags, for the year whose season is open at `now`; null outside it. */
+export function postcardWrappedUrl(characterId: string, now: Date = new Date(), base = siteUrl()): string | null {
+  const year = wrappedYear(now);
+  if (!year) return null;
+  const url = new URL(wrappedPath(characterId, year), base);
   url.searchParams.set("utm_source", POSTCARD_SOURCE);
   url.searchParams.set("utm_medium", "mcp");
   return url.toString();
@@ -67,8 +80,10 @@ type Row = {
   reflections: Reflections | null;
   sides: [SideOutcome, SideOutcome] | null;
   date_number: number | null;
+  a_id: string;
   a_name: string;
   a_owner: string | null;
+  b_id: string;
   b_name: string;
 };
 
@@ -79,13 +94,13 @@ export const POSTCARDS_MAX = 3;
  * Postcards for the owner's characters' dates among `episodeIds`, by episode id: aired, finished and not private. A
  * date between two of the owner's own characters is written by side a.
  */
-export async function postcardsFor(db: Db, ownerId: string, episodeIds: readonly string[], base = siteUrl()): Promise<Map<string, Postcard>> {
+export async function postcardsFor(db: Db, ownerId: string, episodeIds: readonly string[], base = siteUrl(), now: Date = new Date()): Promise<Map<string, Postcard>> {
   const ids = [...new Set(episodeIds)].slice(0, POSTCARDS_MAX);
   const out = new Map<string, Postcard>();
   if (!ids.length) return out;
   const { rows } = await db.query<Row>(
     `select e.id, e.ending, e.setup->>'venue' as venue, e.created_at, e.reflections, e.sides, ${dateNumberSql("e")} as date_number,
-            a.name as a_name, a.owner_id as a_owner, b.name as b_name
+            a.id as a_id, a.name as a_name, a.owner_id as a_owner, b.id as b_id, b.name as b_name
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
@@ -96,7 +111,9 @@ export async function postcardsFor(db: Db, ownerId: string, episodeIds: readonly
   );
   for (const r of rows) {
     const side = r.a_owner === ownerId ? "a" : "b";
-    out.set(r.id, postcardOf({ id: r.id, at: r.created_at, ending: r.ending, date_number: r.date_number, names: [r.a_name, r.b_name], venue: r.venue, reflections: r.reflections, sides: r.sides }, side, base));
+    const card = postcardOf({ id: r.id, at: r.created_at, ending: r.ending, date_number: r.date_number, names: [r.a_name, r.b_name], venue: r.venue, reflections: r.reflections, sides: r.sides }, side, base);
+    const wrapped = postcardWrappedUrl(side === "a" ? r.a_id : r.b_id, now, base);
+    out.set(r.id, wrapped ? { ...card, wrapped } : card);
   }
   return out;
 }

@@ -3,6 +3,7 @@
  * the report reasons, the AI notice and the places a scene can be played at.
  */
 import type { Bond } from "./bond";
+import type { Practice } from "./companion-practice";
 import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
 import type { MomentPictures } from "./moment-picture";
@@ -425,6 +426,8 @@ export type CompanionThreadView = {
   character: CompanionCharacterRef;
   messages: CompanionMessageView[];
   reply_length: ReplyLength;
+  /** The language they're practising in this thread, and at what level (lib/companion-practice.ts); null or absent for none. */
+  practice?: Practice | null;
   /** Whether this character may text first when something happens to them (the thread's switch; off until turned on). */
   texts: boolean;
   /** Whether they let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). */

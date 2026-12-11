@@ -135,6 +135,19 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
     router.push("/characters?tab=cast");
   }
 
+  // The coach's notes (lib/step-in-coach.ts): asked for, never automatic. A refusal's sentence shows as the note.
+  async function askCoach() {
+    setBusy(true);
+    setNote(null);
+    try {
+      await post({ action: "coach" });
+    } catch {
+      setNote(t("That didn't work. Try again in a moment."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function air() {
     setBusy(true);
     try {
@@ -239,6 +252,12 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
         />
       )}
 
+      {!done && !crisis && view.tip && (
+        <p className="stepin-tip" role="note">
+          {fillNodes(t("📋 The coach, after last time: {tip}"), { tip: <em>{view.tip}</em> })}
+        </p>
+      )}
+
       {!done && !crisis && (
         <form className="stepin-composer" onSubmit={say}>
           {view.last_line && (
@@ -298,7 +317,75 @@ export default function StepInStage({ initial, initialCrisis, guest = false }: {
           {view.ending.kind && <p className="chip">{view.ending.kind}</p>}
           {view.ending.why && <p className="stepin-why">{view.ending.why}</p>}
           {view.ending.best_line && <blockquote className="stepin-best">“{view.ending.best_line}”</blockquote>}
-          {view.visibility === "private" ? (
+          {view.ending.card && (
+            <div className="stepin-card" data-coach={view.ending.card.coach ? "ready" : view.ending.card.ask}>
+              <h3 className="kicker">{t("Your scorecard")}</h3>
+              {view.ending.card.see_again && view.ending.card.won_over && (
+                <dl className="stepin-card-answers">
+                  <div>
+                    <dt>{fillNodes(t("Would {first} see you again?"), { first })}</dt>
+                    <dd data-answer={view.ending.card.see_again}>{{ yes: t("Yes"), maybe: t("Maybe"), no: t("No") }[view.ending.card.see_again]}</dd>
+                  </div>
+                  <div>
+                    <dt>{fillNodes(t("Did you win {first} over?"), { first })}</dt>
+                    <dd data-answer={view.ending.card.won_over}>{{ yes: t("Yes"), partly: t("Partly"), no: t("No") }[view.ending.card.won_over]}</dd>
+                  </div>
+                </dl>
+              )}
+              {view.ending.card.coach ? (
+                <dl className="stepin-card-notes">
+                  <div>
+                    <dt>{t("What landed")}</dt>
+                    <dd>{view.ending.card.coach.landed}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("What fell flat")}</dt>
+                    <dd>{view.ending.card.coach.flat}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("Try next time")}</dt>
+                    <dd>{view.ending.card.coach.try_next}</dd>
+                  </div>
+                </dl>
+              ) : view.ending.card.ask === "free" ? (
+                <p className="cta-row">
+                  <button type="button" className="button secondary" onClick={() => void askCoach()} disabled={busy} data-track="step-in-coach">
+                    {busy ? t("The coach is reading it back…") : t("Ask the coach how you played")}
+                  </button>
+                  <span className="small">{t("Three notes: what landed, what fell flat, and one thing to try next time.")}</span>
+                </p>
+              ) : view.ending.card.ask === "plan" ? (
+                <p className="small">
+                  {fillNodes(t("Your free coach's notes are used. {link}, after every date."), { link: <Link href="/pricing" data-track="step-in-coach-plan">
+                    {t("They come with the Companion Plan")}
+                  </Link> })}
+                </p>
+              ) : null}
+              {note && (
+                <p className="small" role="status">
+                  {note}
+                </p>
+              )}
+              {!view.season && (
+                <p className="small">
+                  <Link href={`/step-in?with=${encodeURIComponent(view.them.id)}`} data-track="step-in-redo">
+                    {fillNodes(t("Play it again with {first}"), { first })}
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+          {view.season ? (
+            <>
+              <p className="small">{t("It's part of your season, so it stays private: only you can see it.")}</p>
+              <p className="cta-row">
+                <Link className="button" href="/your-season" data-track="your-season-back">
+                  🌹 {t("Back to your season")}
+                </Link>
+                <Link href={view.episode_path}>{t("Read it")}</Link>
+              </p>
+            </>
+          ) : view.visibility === "private" ? (
             <>
               <p className="small">{t("It's private: only you can see it. Air it and it becomes an episode anyone can watch (and predict, before it airs).")}</p>
               <p className="cta-row">

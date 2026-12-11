@@ -51,6 +51,8 @@ import { setSeasonRecapVoiceEnabledForTests } from "@/lib/season-recap";
 import { setEpisodeTitleVoiceEnabledForTests } from "@/lib/episode-title";
 import { setDareJudgeEnabledForTests } from "@/lib/dare-verdict";
 import { setCastChatVoiceEnabledForTests } from "@/lib/cast-chat";
+import { setAdviceVoiceEnabledForTests } from "@/lib/advice";
+import { setPodVoiceEnabledForTests } from "@/lib/pod";
 import { setTellAllVoiceEnabledForTests } from "@/lib/tell-all";
 import { setProducerVoiceEnabledForTests } from "@/lib/producer";
 import { setDatePlanAtNightForTests } from "@/lib/night-plans";
@@ -152,6 +154,8 @@ export async function startTestDb() {
   // The cast group chat (lib/cast-chat.ts) writes from templates here; tests/cast-chat.test.ts passes a model.
   setCastChatVoiceEnabledForTests(false);
   setTellAllVoiceEnabledForTests(false);
+  setAdviceVoiceEnabledForTests(false);
+  setPodVoiceEnabledForTests(false);
   // The producer's logline (lib/producer.ts) comes from its template here; tests/producer.test.ts passes a model.
   setProducerVoiceEnabledForTests(false);
   // The plan at night (lib/night-plans.ts) is off in tests by default: suites written before it script the director's
@@ -247,6 +251,9 @@ export async function startTestDb() {
         "ceremony_film",
         "tell_alls",
         "tell_all_votes",
+        // Dear Botchelor (lib/advice.ts): the crew's opening questions live in code, so their votes would outlive a reset.
+        "advice_questions",
+        "advice_votes",
         // The Sunday premiere (lib/sunday-premiere.ts): keyed by Sunday, which outlives a reset.
         "premieres",
         "suitor_badges",
@@ -301,6 +308,9 @@ export async function startTestDb() {
         "season_recaps",
         // The week in review (lib/week-recap.ts): keyed by week, which outlives a reset.
         "week_recaps",
+        // The Botchelor Pod (lib/pod.ts): keyed by week too.
+        "pod_episodes",
+        "season_novellas",
         // This season's cast secrets (lib/cast-secrets.ts) hang off the house cast, which outlives a reset.
         "cast_secrets",
         // Links from before the show and the arcs they play (lib/character-links.ts, lib/story-arcs.ts) hang off it too.
