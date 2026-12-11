@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- The house cam's picture (scripts/house-cam/stream.mjs draws it in a headless browser, 1280 x 720, and never serves it).
+     One function, render(state): the script calls it before every frame, so the page keeps no clock of its own. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Botchelor house cam</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #f5e9f0; background: #241022; }
+  #set { position: absolute; inset: 0; background: radial-gradient(circle at 30% 20%, #5b2452, #241022 70%); background-size: cover; background-position: center; }
+  #scrim { position: absolute; inset: 0; background: linear-gradient(rgba(20, 8, 22, 0.55), rgba(20, 8, 22, 0.82)); }
+  header { position: absolute; top: 28px; left: 40px; right: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 24px; font-weight: 600; }
+  .live { display: inline-flex; align-items: center; gap: 12px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #ff5e8c; }
+  .site { font-family: Georgia, serif; font-size: 30px; }
+  #where { position: absolute; top: 92px; left: 40px; right: 40px; font-size: 22px; opacity: 0.85; }
+  #pair { position: absolute; top: 150px; left: 0; right: 0; display: flex; justify-content: center; gap: 220px; }
+  .who { width: 250px; text-align: center; opacity: 0.6; transition: none; }
+  .who.on { opacity: 1; }
+  .face { width: 190px; height: 190px; margin: 0 auto 14px; border-radius: 50%; border: 5px solid rgba(245, 233, 240, 0.35); background: #5b2452 center/cover; display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-size: 84px; }
+  .who.on .face { border-color: #ff5e8c; }
+  .name { font-family: Georgia, serif; font-size: 34px; }
+  #says { position: absolute; left: 90px; right: 90px; top: 430px; height: 180px; padding: 22px 30px; border-radius: 18px; background: rgba(20, 8, 22, 0.78); border: 2px solid rgba(245, 233, 240, 0.18); }
+  #speaker { font-size: 22px; font-weight: 700; color: #ff8fb0; margin-bottom: 8px; }
+  #line { font-size: 31px; line-height: 1.3; }
+  #action { font-size: 21px; font-style: italic; opacity: 0.75; margin-top: 8px; }
+  #card { position: absolute; left: 90px; right: 90px; top: 250px; text-align: center; }
+  #card h1 { font-family: Georgia, serif; font-size: 60px; font-weight: 400; margin-bottom: 20px; }
+  #card p { font-size: 30px; line-height: 1.4; opacity: 0.92; }
+  footer { position: absolute; left: 40px; right: 40px; bottom: 22px; }
+  #vote { font-size: 24px; font-weight: 600; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #notice { font-size: 16px; opacity: 0.7; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div id="set"></div>
+<div id="scrim"></div>
+<header>
+  <span class="live"><span class="dot"></span><span id="title">The Botchelor house cam</span></span>
+  <span class="site" id="site">botchelor.com</span>
+</header>
+<p id="where"></p>
+<div id="pair">
+  <div class="who" id="who-a"><div class="face" id="face-a"></div><div class="name" id="name-a"></div></div>
+  <div class="who" id="who-b"><div class="face" id="face-b"></div><div class="name" id="name-b"></div></div>
+</div>
+<div id="says"><p id="speaker"></p><p id="line"></p><p id="action"></p></div>
+<div id="card"><h1 id="card-head"></h1><p id="card-text"></p></div>
+<footer><p id="vote"></p><p id="notice"></p></footer>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const text = (id, value) => { const el = $(id); if (el.textContent !== value) el.textContent = value; };
+  const show = (id, on) => $(id).classList.toggle("hide", !on);
+  let set = "";
+  function face(side, c) {
+    const el = $("face-" + side);
+    const want = c.picture ? `url("${c.picture}")` : "";
+    if (el.dataset.want !== want) { el.dataset.want = want; el.style.backgroundImage = want; }
+    text("name-" + side, c.name);
+    el.textContent = c.picture ? "" : c.name.slice(0, 1);
+  }
+  /** state: { mode: "date" | "card", title, site, where, backdrop, a, b, side, shown, small, action, head, text, vote, notice } */
+  function render(s) {
+    text("title", s.title || "The Botchelor house cam");
+    text("site", s.site || "");
+    text("vote", s.vote || "");
+    text("notice", s.notice || "");
+    const want = s.backdrop || "";
+    if (set !== want) { set = want; $("set").style.backgroundImage = want ? `url("${want}")` : ""; }
+    const date = s.mode === "date";
+    show("pair", date); show("says", date && Boolean(s.side)); show("where", date); show("card", !date);
+    if (date) {
+      text("where", s.where || "");
+      face("a", s.a); face("b", s.b);
+      $("who-a").classList.toggle("on", s.side === "a");
+      $("who-b").classList.toggle("on", s.side === "b");
+      text("speaker", s.side ? (s.side === "a" ? s.a.name : s.b.name) : "");
+      text("line", s.shown || "");
+      $("line").style.fontSize = s.small ? "25px" : "";
+      text("action", s.action || "");
+    } else {
+      text("card-head", s.head || "");
+      text("card-text", s.text || "");
+    }
+    return true;
+  }
+</script>
+</body>
+</html>

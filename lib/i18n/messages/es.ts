@@ -5890,7 +5890,8 @@ const catalog: Catalog = {
     "Read one": "Lee una",
     "The first book is being written": "El primer libro se está escribiendo",
     "Watch this season's dates": "Ver las citas de esta temporada",
-    "A season becomes a book after it ends, so nothing is given away early.": "Una temporada se convierte en libro cuando termina, para no adelantar nada."
+    "A season becomes a book after it ends, so nothing is given away early.": "Una temporada se convierte en libro cuando termina, para no adelantar nada.",
+    "Watch the house cam, live": "Mira la cámara de la casa, en directo"
   }
 };
 

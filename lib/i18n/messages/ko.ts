@@ -5890,7 +5890,8 @@ const catalog: Catalog = {
     "Read one": "한 편 읽기",
     "The first book is being written": "첫 번째 책을 쓰는 중입니다",
     "Watch this season's dates": "이번 시즌 데이트 보기",
-    "A season becomes a book after it ends, so nothing is given away early.": "시즌은 끝난 뒤에 책이 됩니다. 미리 알려지는 것이 없도록요."
+    "A season becomes a book after it ends, so nothing is given away early.": "시즌은 끝난 뒤에 책이 됩니다. 미리 알려지는 것이 없도록요.",
+    "Watch the house cam, live": "하우스 캠 라이브로 보기"
   }
 };
 

@@ -5890,7 +5890,8 @@ const catalog: Catalog = {
     "Read one": "読んでみる",
     "The first book is being written": "最初の本を執筆中です",
     "Watch this season's dates": "今シーズンのデートを見る",
-    "A season becomes a book after it ends, so nothing is given away early.": "シーズンが本になるのは終わってから。先の展開を明かさないためです。"
+    "A season becomes a book after it ends, so nothing is given away early.": "シーズンが本になるのは終わってから。先の展開を明かさないためです。",
+    "Watch the house cam, live": "ハウスカメラをライブで見る"
   }
 };
 
