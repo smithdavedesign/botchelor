@@ -193,6 +193,26 @@ an episode, and a page a search for the dilemma itself can land on.
   and the sitemap.
 - **Keep if** (the ideas doc's stop number): 5 questions sent in during January.
 
+## Wrapped, the small version (2026-12-11)
+
+`/characters/<id>/wrapped` (`lib/wrapped.ts`): a character's year on the show as six cards, and one 4:5 picture to post
+(`/api/og/wrapped/<id>?year=2026`). December is the month everyone shares these. Few people have accounts yet, so this
+is the character's Wrapped only; a viewer's ("calls you got right, you and Teo: 214 texts") waits for more accounts.
+
+- **What's on it**: aired dates and how many different people, how they ended (the same tallies as the character's
+  page), who they saw most (named only from two dates up), one line they said, and a guess at next year. The year gets
+  a title by the first rule that fits (`wrappedKind`: one date, mostly disasters, mostly second dates, mostly one
+  person, mostly friends, six or more people, else "Hard to pin down").
+- **Only the public record**: aired, public, listed dates of that year, never After Dark, never a reported-off date.
+  The quoted line is never from a date's last two lines, so no single ending is given away. No model call, no table.
+- **When**: the door on a character's page (the hub row, "Wrapped") shows from 1 December to 15 January for any
+  public character with an aired date. The page itself answers all year for a year that has dates. Followed, not
+  indexed, not in the sitemap.
+- **For the posting loop**: the house cast's pictures are at `/api/og/wrapped/house-<name>?year=2026`, ready for an
+  image post with the page's link in the caption.
+- **Keep if** (the ideas doc's stop number): 5 shares by 20 December (`share-wrapped` and `wrapped-card` in the
+  engagement log).
+
 ## Adding a channel
 
 1. Check the community's rules on self-promotion, and note the result in the channel's `publicNote` (or add it to

@@ -11159,6 +11159,84 @@ html.ad-studio-locked {
 .admin-advice-take {
   margin: var(--space-1) 0;
 }
+/* Wrapped (app/characters/[id]/wrapped, lib/wrapped.ts): six cards down the page, each one thing said big, the way a
+   year-in-review story reads on a phone. */
+.wrapped {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.wrapped-card {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  min-width: 0;
+}
+.wrapped-card h1,
+.wrapped-card h2 {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+.wrapped-cover .avatar {
+  margin: var(--space-3) auto;
+}
+.wrapped-title {
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  margin: 0;
+}
+.wrapped-big {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 800;
+  line-height: 1;
+  margin: 0;
+}
+.wrapped-bars {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+}
+.wrapped-bar {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.wrapped-bar-n {
+  grid-row: span 2;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  text-align: right;
+}
+.wrapped-bar meter {
+  width: 100%;
+}
+.wrapped-top {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  margin: 0;
+}
+.wrapped-line {
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-xl);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.wrapped-prediction {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.wrapped-card .cta-row {
+  justify-content: center;
+}
 /* Their ship name, big, under the pair. */
 .rship-name {
   display: grid;

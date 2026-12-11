@@ -119,6 +119,7 @@ import { originOf, originsOf } from "@/lib/origin";
 import { ctaMine, dateCta } from "@/lib/date-cta";
 import DateThisCharacter from "./DateThisCharacter";
 import { adviceChairOf } from "@/lib/advice";
+import { wrappedYear } from "@/lib/wrapped";
 import CharacterHub, { hubLinks } from "./CharacterHub";
 import MixerJoin from "@/app/MixerJoin";
 import ShareDateLink from "@/app/ShareDateLink";
@@ -980,6 +981,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               gallery: !c.private,
               map: relationships.length > 0,
               advice: c.house && adviceChairOf(c.id) !== null,
+              wrapped: !c.private && record.dates > 0 ? wrappedYear() : null,
             })}
           />
           {/* The crowd's read of them, in the header since Audience became Talk of the house (2026-11-15): the same
