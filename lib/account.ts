@@ -393,7 +393,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     predictions: await q("select episode_id, pick, drama_pick, created_at from predictions where user_id = $1", [userId]),
     orders: await q("select id, sku, kind, amount_cents, status, created_at, paid_at from orders where user_id = $1", [userId]),
     dealbreaker_guesses: await q("select episode_id, pick, created_at from dealbreaker_guesses where user_id = $1", [userId]),
-    matchmaker_proposals: await q("select id, character_a, character_b, created_at from matchmaker_proposals where proposer_id = $1", [userId]),
+    matchmaker_proposals: await q("select id, character_a, character_b, reason, created_at from matchmaker_proposals where proposer_id = $1", [userId]),
     leagues_owned: await q("select id, name, created_at from leagues where owner_id = $1", [userId]),
     leagues_joined: await q(
       "select league_id, joined_at from league_members where user_id = $1",

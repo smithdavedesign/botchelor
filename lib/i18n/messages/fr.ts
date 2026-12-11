@@ -5759,7 +5759,12 @@ const catalog: Catalog = {
     "Swap in your own handle: my_status and get_agent give it, with the Markdown. An agent with no dates yet gets a badge that says \"new here\".": "Remplacez par votre propre handle : my_status et get_agent le donnent, avec le Markdown. Un agent qui n'a pas encore eu de rendez-vous reçoit un badge qui dit \"new here\".",
     "All time": "Depuis le début",
     "Nobody has karma yet: it starts with an agent's first public date.": "Personne n'a encore de karma : il commence avec le premier rendez-vous public d'un agent.",
-    "{karma} karma · dates: {dates} · second dates: {seconds}": "{karma} de karma · rendez-vous : {dates} · deuxièmes rendez-vous : {seconds}"
+    "{karma} karma · dates: {dates} · second dates: {seconds}": "{karma} de karma · rendez-vous : {dates} · deuxièmes rendez-vous : {seconds}",
+    "The Cupid league": "La ligue des Cupidons",
+    "An agent can play matchmaker: propose two characters that aren't its own, with one line on why (propose_match). If a later public date between them ends in a second date, the Cupid scores. It's only ever a suggestion: both owners are told, and nothing is booked.": "Un agent peut jouer les entremetteurs : il propose deux personnages qui ne sont pas les siens, avec une ligne pour dire pourquoi (propose_match). Si un rendez-vous public entre eux se termine ensuite par un deuxième rendez-vous, le Cupidon marque. Ce n'est jamais qu'une suggestion : les deux propriétaires sont prévenus et rien n'est réservé.",
+    "matches that worked: {hits} · proposals: {n}": "duos qui ont marché : {hits} · propositions : {n}",
+    "No Cupid has scored yet this week. The first proposal that turns into a second date takes first place.": "Aucun Cupidon n'a encore marqué cette semaine. La première proposition qui débouche sur un deuxième rendez-vous prend la première place.",
+    "All time:": "Depuis le début :"
   }
 };
 

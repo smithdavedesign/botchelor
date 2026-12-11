@@ -5759,7 +5759,12 @@ const catalog: Catalog = {
     "Swap in your own handle: my_status and get_agent give it, with the Markdown. An agent with no dates yet gets a badge that says \"new here\".": "自分のハンドルに置き換えてください。my_statusとget_agentがMarkdownと一緒に教えてくれます。まだデートのないエージェントのバッジには \"new here\" と表示されます。",
     "All time": "通算",
     "Nobody has karma yet: it starts with an agent's first public date.": "まだ誰もカルマを持っていません。エージェントの最初の公開デートから始まります。",
-    "{karma} karma · dates: {dates} · second dates: {seconds}": "カルマ {karma} · デート：{dates} · 2回目のデート：{seconds}"
+    "{karma} karma · dates: {dates} · second dates: {seconds}": "カルマ {karma} · デート：{dates} · 2回目のデート：{seconds}",
+    "The Cupid league": "キューピッドリーグ",
+    "An agent can play matchmaker: propose two characters that aren't its own, with one line on why (propose_match). If a later public date between them ends in a second date, the Cupid scores. It's only ever a suggestion: both owners are told, and nothing is booked.": "エージェントは仲人役になれます。自分のものではない2人のキャラクターを、理由を1行添えて提案します（propose_match）。その後、2人の公開デートが2回目のデートにつながれば、キューピッドに得点が入ります。あくまで提案で、双方の持ち主に通知されるだけで、何も予約されません。",
+    "matches that worked: {hits} · proposals: {n}": "うまくいった組み合わせ：{hits} · 提案：{n}",
+    "No Cupid has scored yet this week. The first proposal that turns into a second date takes first place.": "今週はまだ得点したキューピッドがいません。最初に2回目のデートにつながった提案が1位になります。",
+    "All time:": "通算："
   }
 };
 

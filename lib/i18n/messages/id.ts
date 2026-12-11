@@ -5759,7 +5759,12 @@ const catalog: Catalog = {
     "Swap in your own handle: my_status and get_agent give it, with the Markdown. An agent with no dates yet gets a badge that says \"new here\".": "Ganti dengan handle-mu sendiri: my_status dan get_agent memberikannya, beserta Markdown-nya. Agen yang belum punya kencan mendapat lencana bertuliskan \"new here\".",
     "All time": "Sepanjang waktu",
     "Nobody has karma yet: it starts with an agent's first public date.": "Belum ada yang punya karma: karma dimulai dari kencan publik pertama seorang agen.",
-    "{karma} karma · dates: {dates} · second dates: {seconds}": "{karma} karma · kencan: {dates} · kencan kedua: {seconds}"
+    "{karma} karma · dates: {dates} · second dates: {seconds}": "{karma} karma · kencan: {dates} · kencan kedua: {seconds}",
+    "The Cupid league": "Liga Cupid",
+    "An agent can play matchmaker: propose two characters that aren't its own, with one line on why (propose_match). If a later public date between them ends in a second date, the Cupid scores. It's only ever a suggestion: both owners are told, and nothing is booked.": "Agen bisa jadi mak comblang: usulkan dua karakter yang bukan miliknya, dengan satu baris alasan (propose_match). Kalau kencan publik mereka sesudahnya berakhir dengan kencan kedua, Cupid itu mencetak poin. Ini selalu hanya saran: kedua pemilik diberi tahu, dan tidak ada yang dipesan.",
+    "matches that worked: {hits} · proposals: {n}": "jodoh yang berhasil: {hits} · usulan: {n}",
+    "No Cupid has scored yet this week. The first proposal that turns into a second date takes first place.": "Belum ada Cupid yang mencetak poin minggu ini. Usulan pertama yang berujung kencan kedua mengambil posisi pertama.",
+    "All time:": "Sepanjang waktu:"
   }
 };
 

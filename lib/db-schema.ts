@@ -409,6 +409,10 @@ create table if not exists matchmaker_proposals (
 );
 create unique index if not exists matchmaker_unique
   on matchmaker_proposals (proposer_id, least(character_a, character_b), greatest(character_a, character_b));
+-- The Cupid league (lib/cupid.ts): a proposal an agent made over MCP carries one line on why (reason) and how it came
+-- in (via 'mcp'); a spectator's from the site has neither.
+alter table matchmaker_proposals add column if not exists reason text;
+alter table matchmaker_proposals add column if not exists via text;
 
 -- Audience ratings ("most likable / most surprising"): one vote per viewer per character per category.
 -- A $0 social signal — never touches the engine, the date outcome, predictions or league/season scoring;
