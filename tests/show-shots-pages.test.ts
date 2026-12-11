@@ -14,6 +14,7 @@ vi.mock("@/app/AfterDarkTeaser", () => ({ default: () => null }));
 import { renderToStaticMarkup } from "react-dom/server";
 import CharacterPage from "@/app/characters/[id]/page";
 import EpisodePage from "@/app/episodes/[id]/page";
+import { facesOf } from "@/lib/ceremony";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { characterPortrait } from "@/lib/portraits";
 import type { Shot } from "@/lib/show-shots-shared";
@@ -89,6 +90,38 @@ describe("the show kit on the pages", () => {
     expect((await shotsFor(t.db, [id]))[id]?.rose).toBe(`/api/shots/rose-${id}.webp`);
     const { rows } = await t.db.query<{ rose: string | null }>(`select ${shotsJsonSql("c.id")} ->> 'rose' as rose from characters c where c.id = $1`, [id]);
     expect(rows[0].rose).toBe(`rose-${id}`);
+  });
+
+  it("reads each character's own shots when the outer query names them c.id or a.id (2026-12-11: Teo's card showed another character's rose)", async () => {
+    const [lead, other] = [HOUSE_CHARACTERS[0].id, HOUSE_CHARACTERS[1].id];
+    await readyShots(lead, ["rose"]);
+    // Another character's rose, newer: never on the lead's card, whatever the outer row is called.
+    await t.db.query(
+      `insert into show_shots (id, character_id, portrait_key, style, shot, status, model, created_at, same_checked) values ('rose-other', $1, $2, 'semi_real', 'rose', 'ready', 'm', now() + interval '1 hour', true)`,
+      [other, `static:${characterPortrait(other)}`],
+    );
+    for (const alias of ["c", "a", "s"]) {
+      const { rows } = await t.db.query<{ rose: string | null }>(`select ${shotsJsonSql(`${alias}.id`)} ->> 'rose' as rose from characters ${alias} where ${alias}.id = $1`, [lead]);
+      expect(rows[0].rose, `outer alias ${alias}`).toBe(`rose-${lead}`);
+    }
+    const { rows } = await t.db.query<{ rose: string | null }>(`select ${shotsJsonSql("c.id")} ->> 'rose' as rose from characters c where c.id = $1`, [HOUSE_CHARACTERS[2].id]);
+    expect(rows[0].rose).toBeNull();
+    const { faces, roses } = await facesOf(t.db, [lead, other, HOUSE_CHARACTERS[2].id]);
+    expect(faces.size).toBe(3);
+    expect(roses.get(lead)).toBe(`/api/shots/rose-${lead}.webp`);
+    expect(roses.get(other)).toBe("/api/shots/rose-other.webp");
+    expect(roses.has(HOUSE_CHARACTERS[2].id)).toBe(false);
+  });
+
+  it("never shows a shot from an older portrait file, even when it's the only one ready", async () => {
+    const id = HOUSE_CHARACTERS[0].id;
+    await t.db.query(
+      `insert into show_shots (id, character_id, portrait_key, style, shot, status, model, same_checked) values ('rose-old', $1, $2, 'semi_real', 'rose', 'ready', 'm', true)`,
+      [id, `static:/cast/${id}-v3.webp`],
+    );
+    expect((await shotsFor(t.db, [id]))[id]).toBeUndefined();
+    const { rows } = await t.db.query<{ shots: unknown }>(`select ${shotsJsonSql("c.id")} as shots from characters c where c.id = $1`, [id]);
+    expect(rows[0].shots).toBeNull();
   });
 
   it("puts each confessional line beside its confessional shot, and keeps the small face for one without", async () => {

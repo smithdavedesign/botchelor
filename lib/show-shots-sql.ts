@@ -16,31 +16,43 @@ export const shotUrl = (id: string): string => `/api/shots/${encodeURIComponent(
 const MOMENT_LIST = MOMENTS.map((s) => `'${s}'`).join(", ");
 
 /**
- * The ready shots of a character's current portrait and style: the joins and the condition, on `s` (show_shots). A
- * house character's file can only change with a deploy, so any of their static portraits counts until the batch redraws.
+ * The aliases the shot reads use: names no page query uses, so an outer query's `c.id` or `a.id` handed to shotsJsonSql
+ * is the outer row's. 2026-12-11: they were `s`, `c` and `a`, so the Botchelor card's `shotsJsonSql("c.id")` (lib/ceremony.ts)
+ * compared the inner character with itself and took every character's rose: Teo's card showed somebody else's (a bald
+ * man in a uniform; on 2026-12-09 a woman in a red top). The watch rooms' `a.id` named the portrait asset instead, so a
+ * room never showed shots at all. The tests only ever had one character's shots, so they couldn't see it.
  */
-const CURRENT_SHOTS = `
-       from show_shots s
-       join characters c on c.id = s.character_id
-       left join lateral (
-         select id from character_assets
-          where character_id = c.id and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' and url is not null
-          order by created_at desc limit 1
-       ) a on true
-      where s.status = 'ready'
-        and s.style = ${showStyleSql("c")}
-        and (s.portrait_key = a.id or (a.id is null and s.portrait_key like 'static:%'))
-        and (s.same_checked or s.shot not in (${MOMENT_LIST}))`;
+const S = "shot_row";
+const C = "shot_char";
+const A = "shot_portrait";
+
+/** A house character's current portrait file as a shot's portrait_key (lib/portraits.ts characterPortrait). */
+const CURRENT_STATIC = `'static:/cast/' || ${C}.id || '-${PORTRAIT_VERSION}.webp'`;
 
 /**
- * When a house character has shots from more than one static portrait (an older file's set the batch hasn't cleared),
- * the current file's win: the order to read them in, the current portrait's last. 2026-12-02: the Botchelor card showed
- * Teo holding a rose drawn from an old portrait, another man entirely, while the shot from his current one was ready.
+ * The ready shots of a character's current portrait and style: the joins and the condition. Only the current file's: a
+ * house character's shots from an older static file (the batch deletes them only when it next draws for that character)
+ * show another face, so until the current file's shot is ready the page shows the portrait.
  */
-const CURRENT_LAST = `(s.portrait_key = 'static:/cast/' || c.id || '-${PORTRAIT_VERSION}.webp'), s.created_at`;
+const CURRENT_SHOTS = `
+       from show_shots ${S}
+       join characters ${C} on ${C}.id = ${S}.character_id
+       left join lateral (
+         select id from character_assets
+          where character_id = ${C}.id and kind = 'portrait' and review_status = 'approved' and content_rating = 'pg' and url is not null
+          order by created_at desc limit 1
+       ) ${A} on true
+      where ${S}.status = 'ready'
+        and ${S}.style = ${showStyleSql(C)}
+        and (${S}.portrait_key = ${A}.id or (${A}.id is null and ${S}.portrait_key = ${CURRENT_STATIC}))
+        and (${S}.same_checked or ${S}.shot not in (${MOMENT_LIST}))`;
 
-/** SQL: one character's ready shots as {shot: id}, or null, for a query that already has their id (`idExpr`). */
-export const shotsJsonSql = (idExpr: string): string => `(select jsonb_object_agg(s.shot, s.id order by ${CURRENT_LAST}) ${CURRENT_SHOTS} and s.character_id = ${idExpr})`;
+/** One row per character and shot, the newest: never left to how jsonb_object_agg treats a repeated key. */
+const NEWEST_FIRST = `${S}.character_id, ${S}.shot, ${S}.created_at desc, ${S}.id`;
+
+/** SQL: one character's ready shots as {shot: id}, or null, for a query that already has their id (`idExpr`, the outer row's). */
+export const shotsJsonSql = (idExpr: string): string =>
+  `(select jsonb_object_agg(k.shot, k.id) from (select distinct on (${S}.character_id, ${S}.shot) ${S}.id, ${S}.shot ${CURRENT_SHOTS} and ${S}.character_id = ${idExpr} order by ${NEWEST_FIRST}) k)`;
 
 /** {shot: id} as a row's shots column has it, as the page's addresses. */
 export function shotUrlsOf(ids: Record<string, string> | null | undefined): ShotUrls | null {
@@ -54,7 +66,7 @@ export function shotUrlsOf(ids: Record<string, string> | null | undefined): Shot
 export async function shotsFor(db: Db, characterIds: readonly string[]): Promise<Record<string, ShotUrls>> {
   const ids = [...new Set(characterIds.filter(Boolean))];
   if (!ids.length) return {};
-  const { rows } = await db.query<{ id: string; character_id: string; shot: Shot }>(`select s.id, s.character_id, s.shot ${CURRENT_SHOTS} and s.character_id = any($1::text[]) order by ${CURRENT_LAST}`, [ids]);
+  const { rows } = await db.query<{ id: string; character_id: string; shot: Shot }>(`select distinct on (${S}.character_id, ${S}.shot) ${S}.id, ${S}.character_id, ${S}.shot ${CURRENT_SHOTS} and ${S}.character_id = any($1::text[]) order by ${NEWEST_FIRST}`, [ids]);
   const out: Record<string, ShotUrls> = {};
   for (const r of rows) (out[r.character_id] ??= {})[r.shot] = shotUrl(r.id);
   return out;
