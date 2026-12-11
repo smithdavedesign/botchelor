@@ -44,6 +44,9 @@ case "$MODE" in
     # sent to the show's /week and staged for the social loop. Its own log; whatever it does, the job's answer is the clip's.
     if [ "$(date +%u)" = 7 ]; then
       /usr/bin/caffeinate -i node scripts/clips/weekly-recap.mjs --upload --release >> "$HOME_DIR/logs/recap.log" 2>&1 || true
+      # Then the week's Pod episode (scripts/pod/weekly-pod.mjs, docs/pod.md): the show writes the script, this Mac
+      # voices it (about 2 to 3 cents on Venice, David's yes 2026-12-10) and sends the MP3 back. Its own log.
+      /usr/bin/caffeinate -i node scripts/pod/weekly-pod.mjs --upload >> "$HOME_DIR/logs/pod.log" 2>&1 || true
     fi
     exit $clip ;;
   *) echo "usage: run.sh crowd|report|clip" >&2; exit 2 ;;

@@ -25,6 +25,7 @@ import { checkSheetText, checkShowText } from "./safety";
 import { getSeasonRecap } from "./season-recap";
 import { seasonRef, type SeasonRef } from "./season-ref";
 import { seasonWindow } from "./season-window";
+import { venueShown } from "./venues";
 
 export const NOVELLA_PATH = "/novella";
 export const novellaPath = (seasonId: string): string => `${NOVELLA_PATH}/${seasonId}`;
@@ -197,7 +198,8 @@ export async function novellaDates(db: Db, seasonId: string): Promise<NovellaDat
     .map((r) => ({
       id: r.id,
       day: Math.floor((new Date(r.at).getTime() - start.getTime()) / DAY_MS) + 1,
-      place: r.venue?.trim() || null,
+      // A stored venue is an id ("swan_pedalo"): the book says its name, with a small first word so it reads mid-sentence.
+      place: venueShown(r.venue?.trim())?.replace(/^(A|An|The) /, (w) => w.toLowerCase()) ?? null,
       ending: r.ending,
       a: r.character_a,
       b: r.character_b,
