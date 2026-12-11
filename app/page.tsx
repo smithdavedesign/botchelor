@@ -669,6 +669,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               <li>
                 <IntentLink href="/quiz">{t("What's your type? quiz")}</IntentLink>
               </li>
+              <li>
+                <IntentLink href="/pawchelor">{t("Pawchelor: a playdate for your pet")}</IntentLink>
+              </li>
             </ul>
           </div>
           <div className="home-more-group">

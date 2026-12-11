@@ -131,6 +131,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/tools/place-name-generator",
         "/tools/oc-questions",
         "/quiz",
+        "/pawchelor",
         "/language-practice",
         "/guest",
         "/dear-botchelor",

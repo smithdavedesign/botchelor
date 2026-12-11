@@ -11123,6 +11123,79 @@ html.ad-studio-locked {
     align-items: flex-start;
   }
 }
+/* Pawchelor (app/pawchelor, lib/pawchelor.ts): the hosts as a short list with an emoji for a face, the afternoon as
+   numbered beats, the owner's line from the sofa as a quote, and what the host made of each habit. */
+.paw-hosts {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.paw-hosts li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.paw-hosts p {
+  margin: 0;
+}
+.paw-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper-2);
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+.paw-beats {
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-lg);
+}
+.paw-beats li + li {
+  margin-top: var(--space-3);
+}
+.paw-says {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--accent);
+  background: var(--paper-2);
+  border-radius: var(--radius-md);
+}
+.paw-says p {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+.paw-says footer {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.paw-takes {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+.paw-takes li + li {
+  margin-top: var(--space-1);
+}
+.paw-takes [data-took="loved"] > span:first-child {
+  color: var(--accent-text);
+}
+@media (max-width: 520px) {
+  .paw-hosts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* Dear Botchelor (app/dear-botchelor, lib/advice.ts): the question in the cast's own display face, a card a take with
    a bar in its chair's colour, and the list of what's been answered with the three faces beside each. */
 .advice-question-words {

@@ -104,6 +104,7 @@ export default async function EverythingPage() {
             <li><Link href="/tools/relationship-trope-generator">{t("Relationship trope generator")}</Link></li>
             <li><Link href="/tools/oc-questions">{t("Questions to ask your OC")}</Link></li>
             <li><Link href="/quiz">{t("What's your type? quiz")}</Link></li>
+            <li><Link href="/pawchelor">{t("Pawchelor: a playdate for your pet")}</Link></li>
             <li><Link href="/language-practice">{t("Practise a language with a companion")}</Link></li>
             <li><Link href="/dear-botchelor">{t("Dear Botchelor: advice from the cast")}</Link></li>
             <li><Link href="/pod">{t("The Botchelor Pod: the weekly recap podcast")}</Link></li>

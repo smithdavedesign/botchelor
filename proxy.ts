@@ -203,6 +203,8 @@ export const UNGATED_PREFIXES: readonly string[] = [
   "/text/",
   // "What's your type?" (2026-12-11, lib/type-quiz.ts): the quiz and its result, PG words about the PG house cast.
   "/quiz/",
+  // Pawchelor (2026-12-11, lib/pawchelor.ts): a pet playdate with the house cast's pets, PG by construction.
+  "/pawchelor/",
   // Practise a language with a companion (2026-12-11, lib/companion-practice.ts): the page that explains it, PG.
   "/language-practice/",
   // Dear Botchelor (2026-12-11, lib/advice.ts): the advice column and each published question, PG and hand-picked.
@@ -289,7 +291,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
-  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice",
+  "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor",
 ]);
 
 /**
