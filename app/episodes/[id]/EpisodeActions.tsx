@@ -40,6 +40,8 @@ type Props = {
   airsAt?: string | null;
   /** #728: how recent aired public dates ended, in a line (lib/endings-lately.ts), so a pick isn't blind. */
   lately?: string | null;
+  /** The receipt picture (lib/receipt.ts) of a public date that has aired; null when there's none to post. */
+  receiptPath?: string | null;
 };
 
 /** The host takes a date offline (private) or puts it back on the air (public). */
@@ -51,11 +53,11 @@ function setVisibility(episodeId: string, visibility: "public" | "private") {
 }
 
 export default function EpisodeActions(props: Props) {
-  const { episodeId, sharePath, shareBase, isCreator, isHost, revealed, names, dramaQuestion, myPick, myDramaPick, dateNumber, visibility, airsAt, lately } = props;
+  const { episodeId, sharePath, shareBase, isCreator, isHost, revealed, names, dramaQuestion, myPick, myDramaPick, dateNumber, visibility, airsAt, lately, receiptPath } = props;
   const offline = visibility === "private";
   const t = useT();
   const { busy, error, setError, run } = useAction();
-  const share = <EpisodeShare path={sharePath} base={shareBase} names={names} dateNumber={dateNumber} t={t} />;
+  const share = <EpisodeShare path={sharePath} base={shareBase} names={names} dateNumber={dateNumber} receipt={receiptPath} t={t} />;
 
   // One tap saves a pick (2026-10-31 UX audit, D2: small radios, then a second button to submit), like the dealbreaker
   // quiz below. A bonus tapped before an ending waits for it.

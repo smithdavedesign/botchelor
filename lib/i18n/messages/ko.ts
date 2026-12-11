@@ -5437,7 +5437,9 @@ const catalog: Catalog = {
     "No date with {name} yet this week": "이번 주 아직 {name}과(와) 데이트 없음",
     "1 date with {name} this week": "이번 주 {name}과(와) 데이트 1번",
     "{n} dates with {name} this week": "이번 주 {name}과(와) 데이트 {n}번",
-    "in the two-on-one": "투온원 진행 중"
+    "in the two-on-one": "투온원 진행 중",
+    "A few lines of this date as a picture to post": "이 데이트의 대화 몇 줄을 올리기 좋은 이미지로",
+    "Get the receipts": "캡처 보기"
   }
 };
 

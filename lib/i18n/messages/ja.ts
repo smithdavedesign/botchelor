@@ -5437,7 +5437,9 @@ const catalog: Catalog = {
     "No date with {name} yet this week": "今週はまだ{name}とのデートなし",
     "1 date with {name} this week": "今週{name}とのデート1回",
     "{n} dates with {name} this week": "今週{name}とのデート{n}回",
-    "in the two-on-one": "ツーオンワンに参加"
+    "in the two-on-one": "ツーオンワンに参加",
+    "A few lines of this date as a picture to post": "このデートのやりとりを、投稿できる画像にします",
+    "Get the receipts": "スクショを見る"
   }
 };
 

@@ -126,6 +126,22 @@ you can text right away:
   carries `Who should Teo keep Sunday? Vote: botchelor.com/watch?s=tiktok`, and the full cut closes on it (tonight's
   situation vote still comes first).
 
+## Receipts: a date as a picture (2026-12-11)
+
+A link card doesn't travel on TikTok photo posts, Instagram or a group chat, so an aired public date also has a picture:
+`GET /api/og/receipt/<episode id>` is a 4:5 PNG (1080×1350) of four of its lines drawn as a phone's text thread, with
+"How does it end?" and the site's name under them (`lib/receipt.ts`, `app/api/og/receipt/[id]/route.tsx`).
+
+- **Which lines**: the exchange around the date's best line (the best line third of four), else the liveliest short
+  exchange; `?from=<line>` picks the start. Never the date's last two lines, so a receipt can't give the ending away.
+- **Who gets one**: anyone, once the date is public and has aired; anything else is a 404. $0: no model call, and the
+  edge keeps it an hour.
+- **Where it shows**: "📱 Get the receipts" beside Share on the episode page (`share_click` with kind `receipt` in the
+  engagement log).
+- **For the posting loop**: any episode id `GET /api/story` lists has its receipt at that address, so an image post
+  needs no new field. The caption carries the link; the picture carries the hook.
+- **Keep if**: one receipt post beats the same day's link post on views within two weeks (the ideas doc's stop number).
+
 ## Adding a channel
 
 1. Check the community's rules on self-promotion, and note the result in the channel's `publicNote` (or add it to

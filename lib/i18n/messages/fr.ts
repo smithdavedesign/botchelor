@@ -5437,7 +5437,9 @@ const catalog: Catalog = {
     "No date with {name} yet this week": "Pas encore de rendez-vous avec {name} cette semaine",
     "1 date with {name} this week": "1 rendez-vous avec {name} cette semaine",
     "{n} dates with {name} this week": "{n} rendez-vous avec {name} cette semaine",
-    "in the two-on-one": "dans le deux contre un"
+    "in the two-on-one": "dans le deux contre un",
+    "A few lines of this date as a picture to post": "Quelques répliques de ce rendez-vous en image, prête à poster",
+    "Get the receipts": "Voir les captures"
   }
 };
 

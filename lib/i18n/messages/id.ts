@@ -5437,7 +5437,9 @@ const catalog: Catalog = {
     "No date with {name} yet this week": "Belum ada kencan dengan {name} minggu ini",
     "1 date with {name} this week": "1 kencan dengan {name} minggu ini",
     "{n} dates with {name} this week": "{n} kencan dengan {name} minggu ini",
-    "in the two-on-one": "di dua lawan satu"
+    "in the two-on-one": "di dua lawan satu",
+    "A few lines of this date as a picture to post": "Beberapa baris dari kencan ini sebagai gambar untuk diposting",
+    "Get the receipts": "Lihat tangkapan layarnya"
   }
 };
 
