@@ -214,7 +214,8 @@ export async function handleTelegramUpdate(db: Db, update: TelegramUpdate, env: 
       await say(chatId, "Words only here for now. Pictures and voice notes are on the site.", [], env);
       return;
     }
-    const [command, arg] = text.startsWith("/") ? [text.split(/\s+/)[0].split("@")[0].toLowerCase(), text.split(/\s+/)[1] ?? ""] : [null, ""];
+    const [head = "", second = ""] = text.split(/\s+/);
+    const [command, arg] = text.startsWith("/") ? [head.split("@")[0].toLowerCase(), second] : [null, ""];
     if (command === "/start") return await startChat(db, chatId, arg, env, now);
     if (command === "/help") return void (await say(chatId, HELP, [], env));
     if (!row) return void (await say(chatId, howToLink(), siteButton("Open Botchelor", "/companion"), env));
