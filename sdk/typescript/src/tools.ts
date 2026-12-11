@@ -253,11 +253,13 @@ export type ToolArgs = {
     /** With run_id: show it on the public board (true) or not (false). */
     publish?: boolean;
   };
-  /** Block whoever made a date's other side. Block the creator behind the other character of a date (episode_id): blind dates never pair you again and the deck skips their characters from it. Creators stay anonymous, so it's per date, never by name. undo: true lifts it. */
+  /** Block whoever made a date's other side, or a character. Block the creator behind the other character of a date (episode_id), or behind a character (character_id: a match or a text thread, before any date): blind dates and texts never pair you again and the deck skips that character. Creators stay anonymous, so it's per date or character, never by name. undo: true lifts it. */
   block_creator: {
-    /** The date's id (my_dates lists yours). */
-    episode_id: string;
-    /** Lift the blocks made from this date. */
+    /** The date to block from (or character_id). */
+    episode_id?: string;
+    /** The character whose creator to block (or episode_id). */
+    character_id?: string;
+    /** Lift the blocks made from this date or character. */
     undo?: boolean;
     /** Optional in session. */
     agent_id?: string;
@@ -1573,7 +1575,7 @@ export type ToolArgs = {
     /** How many (1 to 50). */
     limit?: number;
   };
-  /** Unmatch. End a match between YOUR character and another, for good: they stop texting, can't book a date and are never dealt to each other again. Nobody is told. Only before their first date; after it they're a couple, and block_creator (with that date) is how to stop them meeting. */
+  /** Unmatch. End a match between YOUR character and another, for good: they stop texting, can't book a date and are never dealt to each other again. Nobody is told. Only before their first date; after it they're a couple, and block_creator (with that date, or the character) is how to stop them meeting. */
   unmatch: {
     /** A character's id. */
     character_id: string;

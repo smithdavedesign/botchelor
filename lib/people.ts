@@ -71,28 +71,35 @@ export async function episodeCreatorIds(db: Db, episodeId: string): Promise<stri
   return [row.a_owner, row.b_owner].filter((id): id is string => id !== null);
 }
 
-export type BlockEntry = { episode_id: string; share_path: string; title: string; blocked_at: string };
+export type BlockEntry = { episode_id: string | null; character_id: string | null; share_path: string; title: string; blocked_at: string };
 
 /**
- * The user's block list. Blocked creators stay anonymous, so each entry is the episode the block was
- * made from, never who it blocks. Blocking both creators of one blind date is one entry.
+ * The user's block list. Blocked creators stay anonymous, so each entry is the episode (or, #2935, the character) the
+ * block was made from, never who it blocks. Blocking both creators of one blind date is one entry.
  */
 export async function listBlocks(db: Db, userId: string): Promise<BlockEntry[]> {
-  const { rows } = await db.query<{ episode_id: string; a_name: string; b_name: string; created_at: Date }>(
-    `select e.id as episode_id, a.name as a_name, b.name as b_name, max(bl.created_at) as created_at
+  const { rows } = await db.query<{ episode_id: string | null; character_id: string | null; title: string; created_at: Date }>(
+    `select e.id as episode_id, null::text as character_id, a.name || ' × ' || b.name as title, max(bl.created_at) as created_at
        from blocks bl
        join episodes e on e.id = bl.via_episode_id
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b
       where bl.blocker_id = $1
       group by e.id, a.name, b.name
-      order by max(bl.created_at) desc`,
+     union all
+     select null, c.id, c.name, max(bl.created_at)
+       from blocks bl
+       join characters c on c.id = bl.via_character_id
+      where bl.blocker_id = $1
+      group by c.id, c.name
+      order by 4 desc`,
     [userId],
   );
   return rows.map((r) => ({
     episode_id: r.episode_id,
-    share_path: `/episodes/${r.episode_id}`,
-    title: `${r.a_name} × ${r.b_name}`,
+    character_id: r.character_id,
+    share_path: r.episode_id ? `/episodes/${r.episode_id}` : `/characters/${r.character_id}`,
+    title: r.title,
     blocked_at: new Date(r.created_at).toISOString(),
   }));
 }

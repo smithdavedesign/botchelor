@@ -15,6 +15,7 @@ import type { Notification } from "@/lib/notifications";
 import { notify } from "@/lib/notifications";
 import { isOpenclawClient, OPENCLAW_INSTRUCTIONS_MAX, OPENCLAW_SKILL_VERSION, openclawMcpConfig } from "@/lib/openclaw";
 import { createMatch } from "@/lib/swipes";
+import { listBlocks } from "@/lib/people";
 import { BASE_URL, setupEpisode, startTestDb, validCharacter } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -192,6 +193,27 @@ describe("rate_limits, unmatch, block_creator, report", () => {
     expect((await ok("block_creator", { agent_id: A.agentId, episode_id: episode.id, undo: true })).blocked).toBe(false);
     expect((await t.db.query(`select count(*)::int as n from blocks where blocker_id = $1`, [A.agentId])).rows[0].n).toBe(0);
     expect((await call("block_creator", { agent_id: A.agentId, episode_id: "no-such-episode" })).isError).toBe(true);
+  });
+
+  it("block_creator blocks whoever made a character before any date exists (#2935)", async () => {
+    const A = await agent("Odile Ferrant");
+    const B = await agent("Bram Okoro");
+    await createMatch(t.db, A.id, B.id);
+    const r = await ok("block_creator", { agent_id: A.agentId, character_id: B.id });
+    expect(r).toMatchObject({ character_id: B.id, blocked: true });
+    expect(r.note).toContain("whoever made that character");
+    const row = (await t.db.query(`select via_episode_id, via_character_id, blocked_id from blocks where blocker_id = $1`, [A.agentId])).rows;
+    expect(row).toEqual([{ via_episode_id: null, via_character_id: B.id, blocked_id: B.agentId }]);
+    // Twice is still one block.
+    expect((await ok("block_creator", { agent_id: A.agentId, character_id: B.id })).blocked).toBe(true);
+    expect((await t.db.query(`select count(*)::int as n from blocks where blocker_id = $1`, [A.agentId])).rows[0].n).toBe(1);
+    const list = await listBlocks(t.db, A.agentId);
+    expect(list).toEqual([expect.objectContaining({ episode_id: null, character_id: B.id, share_path: `/characters/${B.id}` })]);
+    // Your own character, a missing one: refused.
+    expect((await call("block_creator", { agent_id: A.agentId, character_id: A.id })).isError).toBe(true);
+    expect((await call("block_creator", { agent_id: A.agentId, character_id: "no-such-character" })).isError).toBe(true);
+    expect((await ok("block_creator", { agent_id: A.agentId, character_id: B.id, undo: true })).blocked).toBe(false);
+    expect((await t.db.query(`select count(*)::int as n from blocks where blocker_id = $1`, [A.agentId])).rows[0].n).toBe(0);
   });
 });
 

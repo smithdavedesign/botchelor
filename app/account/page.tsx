@@ -272,11 +272,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       {blocks.length > 0 && (
         <section>
           <h2>{t("Blocked creators")}</h2>
-          <p className="muted">{t("Listed by the episode you blocked them from; they stay anonymous.")}</p>
+          <p className="muted">{t("Listed by the episode or character you blocked them from; they stay anonymous.")}</p>
           <ul className="list">
             {blocks.map((block) => (
-              <li key={block.episode_id} className="card">
-                <Link href={block.share_path}>{block.title}</Link> <UnblockButton episodeId={block.episode_id} />
+              <li key={block.share_path} className="card">
+                <Link href={block.share_path}>{block.title}</Link> <UnblockButton target={block.episode_id ? { episode_id: block.episode_id } : { character_id: block.character_id as string }} />
               </li>
             ))}
           </ul>

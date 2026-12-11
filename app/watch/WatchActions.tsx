@@ -48,7 +48,7 @@ export function CreateLeagueForm({ hasName }: { hasName: boolean }) {
   );
 }
 
-export function UnblockButton({ episodeId }: { episodeId: string }) {
+export function UnblockButton({ target }: { target: { episode_id: string } | { character_id: string } }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function UnblockButton({ episodeId }: { episodeId: string }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await requestJson("/api/blocks", { episode_id: episodeId }, "DELETE").catch(() => null);
+        await requestJson("/api/blocks", target, "DELETE").catch(() => null);
         setBusy(false);
         router.refresh();
       }}

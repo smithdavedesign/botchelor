@@ -98,6 +98,11 @@ export type World = {
 
 export type SeededRow = { table: string; column: string; values: Record<string, unknown> };
 
+/** Tables whose check wants one of two nullable columns set: the one a seeded row takes (blocks, #2935). */
+const ONE_OF: Record<string, (world: World) => Record<string, unknown>> = {
+  blocks: (world) => ({ via_episode_id: world.episode }),
+};
+
 /**
  * One row's values for `table`, with `personId` in `column`. `parents`: rows already seeded, by table, whose keys a
  * foreign key takes (so a row that should go by cascade really hangs off its parent). `overrides` wins over all of it.
@@ -146,7 +151,7 @@ export function rowFor(
       else throw new Error(`${entry.table}.${c.name}: no seed value for type ${c.type}`);
     }
   }
-  return { ...values, ...(o.overrides ?? {}) };
+  return { ...values, ...(ONE_OF[entry.table]?.(world) ?? {}), ...(o.overrides ?? {}) };
 }
 
 /** Inserts a row as given (jsonb and the rest by the column's own type). */

@@ -699,7 +699,7 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     scene_suggestions: await q("select episode_id, place, label, tokens, status, created_at from scene_suggestions where user_id = $1 order by created_at"),
     character_ratings: await q("select character_id, category, created_at from character_ratings where rater_id = $1 order by created_at"),
     character_reviews: await q("select character_id, stars, body, via, created_at, updated_at from character_reviews where reviewer_id = $1 order by created_at"),
-    blocks: await q("select via_episode_id as episode_id, created_at from blocks where blocker_id = $1 order by created_at"),
+    blocks: await q("select via_episode_id as episode_id, via_character_id as character_id, created_at from blocks where blocker_id = $1 order by created_at"),
     reports: {
       dates: await q("select episode_id, reason, created_at from reports where reporter_id = $1 order by created_at"),
       dates_reviewed: await q("select episode_id, reason, created_at, reviewed_at, decision from reports_reviewed where reporter_id = $1 order by created_at"),

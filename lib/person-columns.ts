@@ -229,8 +229,8 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   },
 
   // Safety: blocks follow the person both ways, so a claim never unblocks anyone.
-  { table: "blocks", column: "blocker_id", export: at("blocks"), delete: ROWS, move: merge(["via_episode_id", "blocked_id"]) },
-  { table: "blocks", column: "blocked_id", export: out("who blocked them is the blocker's to know"), delete: ROWS, move: merge(["blocker_id", "via_episode_id"]) },
+  { table: "blocks", column: "blocker_id", export: at("blocks"), delete: ROWS, move: merge(["via_episode_id", "via_character_id", "blocked_id"]) },
+  { table: "blocks", column: "blocked_id", export: out("who blocked them is the blocker's to know"), delete: ROWS, move: merge(["blocker_id", "via_episode_id", "via_character_id"]) },
   { table: "reports", column: "reporter_id", export: at("reports.dates"), delete: ROWS, move: SAID_AS },
   { table: "reports_reviewed", column: "reporter_id", export: at("reports.dates_reviewed"), delete: ROWS, move: SAID_AS },
   { table: "watch_message_reports", column: "reporter_id", export: at("reports.watch_messages"), delete: ROWS, move: SAID_AS },

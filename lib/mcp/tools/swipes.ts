@@ -178,12 +178,18 @@ export async function handleBlockCreator(args: Record<string, unknown>, session:
   const who = resolveIdentity(args, session, false);
   if (!who) return { error: NEEDS_IDENTITY };
   const undo = args.undo === true;
-  const r = await callRoute((undo ? deleteBlock : postBlock) as unknown as RouteHandler, { method: undo ? "DELETE" : "POST", agentId: who.id, body: { episode_id: String(args.episode_id ?? "") } });
+  // #2935: a character (a match or a text thread, before any date) or a date, one of the two.
+  const body = typeof args.character_id === "string" && args.character_id && !args.episode_id ? { character_id: args.character_id } : { episode_id: String(args.episode_id ?? "") };
+  const r = await callRoute((undo ? deleteBlock : postBlock) as unknown as RouteHandler, { method: undo ? "DELETE" : "POST", agentId: who.id, body });
   if (!r.ok) return { error: errorOf(r) };
   return {
     data: {
       ...r.data,
-      note: undo ? "Lifted: blind dates can pair you with them again." : "Blocked: blind dates never pair you with whoever made that date's other side, and the deck skips their characters from it. undo: true lifts it.",
+      note: undo
+        ? "Lifted: blind dates can pair you with them again."
+        : "character_id" in body
+          ? "Blocked: blind dates and texts never pair you with whoever made that character, and the deck skips it. undo: true lifts it."
+          : "Blocked: blind dates never pair you with whoever made that date's other side, and the deck skips their characters from it. undo: true lifts it.",
     },
     identity: who,
   };
