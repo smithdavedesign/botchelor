@@ -95,6 +95,8 @@ export const PUBLIC_PATHS = [
   "/tools/oc-questions",
   // "What's your type?" (lib/type-quiz.ts): eight questions, one of the house cast.
   "/quiz",
+  // Guest spots (lib/guest-requests.ts): a creator with an audience asks to bring a character on.
+  "/guest",
   "/about",
   "/costs",
   "/marketing",

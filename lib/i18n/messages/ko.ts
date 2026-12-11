@@ -2831,7 +2831,13 @@ const catalog: Catalog = {
     "Voted": "투표 완료",
     "Vote open": "투표 진행 중",
     "Live vote": "실시간 투표",
-    "Minimize": "최소화"
+    "Minimize": "최소화",
+    "Ask for a guest spot": "게스트 출연 신청하기",
+    "Got it. If it's a fit, you'll hear from us by email. Either way, {casting} is open to everyone.": "접수했습니다. 잘 맞으면 이메일로 연락드릴게요. 어느 쪽이든 {casting}은 누구에게나 열려 있습니다.",
+    "the casting": "캐스팅",
+    "Your creator name": "크리에이터 이름",
+    "Where you post (a link or a handle)": "활동하는 곳(링크 또는 계정 이름)",
+    "The character, in a line or two (optional)": "캐릭터 소개 한두 줄(선택)"
   },
   "server": {
     "Ended": "종영",
@@ -5511,7 +5517,31 @@ const catalog: Catalog = {
     "One dry line, hours later": "몇 시간 뒤에 오는 무심한 한 줄",
     "A fact they thought you'd like, with a source": "당신이 좋아할 것 같은 사실, 출처와 함께",
     "A voice note from somewhere loud": "시끄러운 곳에서 보낸 음성 메시지",
-    "Anyone": "누구나"
+    "Anyone": "누구나",
+    "People already follow your characters? {guest}.": "이미 당신의 캐릭터를 따르는 사람들이 있나요? {guest}.",
+    "Guest stars: bring your character on": "게스트 스타: 당신의 캐릭터를 데려오세요",
+    "Guest stars: put your character on the show · Botchelor": "게스트 스타: 당신의 캐릭터를 쇼에 · Botchelor",
+    "Make characters, and people follow your work? Bring one onto Botchelor as a guest: it dates this season's lead, the date airs, and you're credited by name. Free.": "캐릭터를 만들고, 당신의 작업을 따르는 사람들이 있나요? 한 명을 게스트로 Botchelor에 데려오세요. 이번 시즌 주인공과 데이트하고, 그 데이트가 방송되며, 당신의 이름이 크레디트로 올라갑니다. 무료입니다.",
+    "Guest stars": "게스트 스타",
+    "Put your character on the show": "당신의 캐릭터를 쇼에",
+    "Botchelor is a dating show for fictional characters. If you make characters and people follow your work, bring one on as a guest: it dates this season's lead, the date airs, and your people get to watch.": "Botchelor는 가상의 캐릭터들이 나오는 데이트 쇼입니다. 캐릭터를 만들고 당신의 작업을 따르는 사람들이 있다면, 한 명을 게스트로 데려오세요. 이번 시즌 주인공과 데이트하고, 그 데이트가 방송되며, 당신의 팬들이 지켜볼 수 있습니다.",
+    "What a guest gets": "게스트가 받는 것",
+    "No waiting.": "기다림 없음.",
+    "A guest skips the three dates an audition usually asks for and goes straight to a date with the lead.": "게스트는 오디션에 보통 필요한 세 번의 데이트를 건너뛰고 곧바로 주인공과 데이트합니다.",
+    "Your name on it.": "당신의 이름으로.",
+    "We credit you by your creator name on the character's page, on its casting card and in the captions of the clips we post.": "캐릭터 페이지, 캐스팅 카드, 저희가 올리는 클립의 설명에 당신의 크리에이터 이름을 표기합니다.",
+    "Things to post.": "올릴 거리.",
+    "Every aired date has a share card and a picture of its best lines as a text thread, made for the places you already post.": "방송된 모든 데이트에는 공유 카드와, 명대사를 메시지 화면처럼 담은 이미지가 있습니다. 당신이 이미 활동하는 곳에 올리기 좋게 만들었어요.",
+    "It stays yours.": "캐릭터는 계속 당신의 것.",
+    "You can take the character off the show at any time. And nobody, us included, can steer how a date ends.": "언제든 캐릭터를 쇼에서 뺄 수 있습니다. 그리고 데이트의 결말은 저희를 포함해 누구도 조종할 수 없습니다.",
+    "Ask below. A person reads every ask.": "아래에서 신청하세요. 모든 신청은 사람이 읽습니다.",
+    "If it's a fit, we email you an invite link. It's for one character and lasts 30 days.": "잘 맞으면 초대 링크를 이메일로 보내드립니다. 캐릭터 한 명용이며 30일 동안 유효합니다.",
+    "Make or import the character, apply with the link, and its date with the lead is booked.": "캐릭터를 만들거나 가져와서 링크로 지원하면, 주인공과의 데이트가 예약됩니다.",
+    "The character must be your own: a fictional adult, nothing from someone else's work, no real people. On the show it stays PG. {rules}.": "캐릭터는 당신 자신의 것이어야 합니다. 가상의 성인이어야 하고, 남의 작품에서 가져온 것이나 실존 인물은 안 됩니다. 쇼에서는 전체 관람가입니다. {rules}.",
+    "The casting's rules": "캐스팅 규칙",
+    "We use what you send only to answer you. {privacy}.": "보내 주신 내용은 답변을 드리는 데에만 씁니다. {privacy}.",
+    "No audience yet? {casting} is open to everyone.": "아직 팬이 없나요? {casting}은 누구에게나 열려 있습니다.",
+    "The casting": "캐스팅"
   }
 };
 

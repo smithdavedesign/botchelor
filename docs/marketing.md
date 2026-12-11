@@ -161,8 +161,8 @@ comes out as their type. A way into the characters for someone who has watched n
   to text?"), /everything and the sitemap.
 - **When the house cast changes**: give the new character a line in `EXTRA`; `tests/type-quiz.test.ts` fails until
   everyone in the cast can come out and nobody is more than about a third of all answers.
-- **Keep if**: 30% of people who finish tap Text or Watch (`type-quiz-text`, `type-quiz-dates` against visits to
-  `/quiz/result`), read after two weeks.
+- **Keep if** (the ideas doc's stop number): 30 finished quizzes (visits to `/quiz/result`) and 5 taps on Text
+  (`type-quiz-text`) in its first month.
 
 ## Adding a channel
 

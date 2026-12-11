@@ -60,6 +60,7 @@ export default async function EverythingPage() {
             <li><Link href="/reunion">{t("This season so far")}</Link></li>
             {showIdeasOn() && <li><Link href="/shows">{t("Shows, and what could come next")}</Link></li>}
             <li><Link href="/casting">{t("Casting: who's on next month")}</Link></li>
+            <li><Link href="/guest">{t("Guest stars: bring your character on")}</Link></li>
             <li><Link href="/calls">{t("Call the ending: the best callers")}</Link></li>
             <li><Link href="/characters">{t("Characters")}</Link></li>
             <li><Link href="/graph">{t("The Constellation")}</Link></li>

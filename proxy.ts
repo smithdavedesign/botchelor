@@ -262,6 +262,8 @@ const UNGATED_PAGES: ReadonlySet<string> = new Set([
   // the PG show's nights only, never After Dark. The market stays behind the gate: it's money.
   "/hall-of-fame",
   "/calendar",
+  // Guest spots (2026-12-11, lib/guest-requests.ts): the pitch to creators and its ask, PG and for people who have never been here.
+  "/guest",
 ]);
 
 /**
@@ -275,7 +277,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
   "date", "dates", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
-  "graph", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
+  "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
   "messages", "mixers", "motion", "newsletter", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",

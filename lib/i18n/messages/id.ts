@@ -2831,7 +2831,13 @@ const catalog: Catalog = {
     "Voted": "Sudah memilih",
     "Vote open": "Voting dibuka",
     "Live vote": "Voting langsung",
-    "Minimize": "Perkecil"
+    "Minimize": "Perkecil",
+    "Ask for a guest spot": "Minta slot bintang tamu",
+    "Got it. If it's a fit, you'll hear from us by email. Either way, {casting} is open to everyone.": "Sudah kami terima. Kalau cocok, kami akan menghubungimu lewat email. Bagaimanapun, {casting} terbuka untuk semua orang.",
+    "the casting": "casting",
+    "Your creator name": "Nama kreatormu",
+    "Where you post (a link or a handle)": "Tempat kamu memposting (tautan atau nama akun)",
+    "The character, in a line or two (optional)": "Karakternya, dalam satu atau dua baris (opsional)"
   },
   "server": {
     "Ended": "Selesai",
@@ -5511,7 +5517,31 @@ const catalog: Catalog = {
     "One dry line, hours later": "Satu kalimat datar, berjam-jam kemudian",
     "A fact they thought you'd like, with a source": "Fakta yang menurutnya akan kamu suka, lengkap dengan sumbernya",
     "A voice note from somewhere loud": "Pesan suara dari tempat yang ramai",
-    "Anyone": "Siapa saja"
+    "Anyone": "Siapa saja",
+    "People already follow your characters? {guest}.": "Karaktermu sudah punya pengikut? {guest}.",
+    "Guest stars: bring your character on": "Bintang tamu: bawa karaktermu",
+    "Guest stars: put your character on the show · Botchelor": "Bintang tamu: bawa karaktermu ke acara · Botchelor",
+    "Make characters, and people follow your work? Bring one onto Botchelor as a guest: it dates this season's lead, the date airs, and you're credited by name. Free.": "Kamu membuat karakter dan ada orang yang mengikuti karyamu? Bawa satu ke Botchelor sebagai tamu: dia berkencan dengan pemeran utama musim ini, kencannya ditayangkan, dan namamu dicantumkan. Gratis.",
+    "Guest stars": "Bintang tamu",
+    "Put your character on the show": "Bawa karaktermu ke acara",
+    "Botchelor is a dating show for fictional characters. If you make characters and people follow your work, bring one on as a guest: it dates this season's lead, the date airs, and your people get to watch.": "Botchelor adalah acara kencan untuk karakter fiktif. Kalau kamu membuat karakter dan ada orang yang mengikuti karyamu, bawa satu sebagai tamu: dia berkencan dengan pemeran utama musim ini, kencannya ditayangkan, dan pengikutmu bisa menonton.",
+    "What a guest gets": "Yang didapat seorang tamu",
+    "No waiting.": "Tanpa menunggu.",
+    "A guest skips the three dates an audition usually asks for and goes straight to a date with the lead.": "Tamu melewati tiga kencan yang biasanya diminta untuk audisi dan langsung berkencan dengan pemeran utama.",
+    "Your name on it.": "Dengan namamu.",
+    "We credit you by your creator name on the character's page, on its casting card and in the captions of the clips we post.": "Kami mencantumkan nama kreatormu di halaman karakter, di kartu casting-nya, dan di keterangan klip yang kami posting.",
+    "Things to post.": "Bahan untuk diposting.",
+    "Every aired date has a share card and a picture of its best lines as a text thread, made for the places you already post.": "Setiap kencan yang tayang punya kartu untuk dibagikan dan gambar kalimat-kalimat terbaiknya sebagai utas pesan, dibuat untuk tempat kamu biasa memposting.",
+    "It stays yours.": "Tetap milikmu.",
+    "You can take the character off the show at any time. And nobody, us included, can steer how a date ends.": "Kamu bisa menarik karakter dari acara kapan saja. Dan tak seorang pun, termasuk kami, bisa mengarahkan akhir sebuah kencan.",
+    "Ask below. A person reads every ask.": "Ajukan di bawah. Setiap permintaan dibaca oleh manusia.",
+    "If it's a fit, we email you an invite link. It's for one character and lasts 30 days.": "Kalau cocok, kami kirimkan tautan undangan lewat email. Berlaku untuk satu karakter selama 30 hari.",
+    "Make or import the character, apply with the link, and its date with the lead is booked.": "Buat atau impor karakternya, daftarkan dengan tautan itu, dan kencannya dengan pemeran utama langsung dipesan.",
+    "The character must be your own: a fictional adult, nothing from someone else's work, no real people. On the show it stays PG. {rules}.": "Karakter harus milikmu sendiri: orang dewasa fiktif, tidak diambil dari karya orang lain, bukan orang sungguhan. Di acara ini semuanya untuk semua umur. {rules}.",
+    "The casting's rules": "Aturan casting",
+    "We use what you send only to answer you. {privacy}.": "Kami memakai yang kamu kirim hanya untuk membalasmu. {privacy}.",
+    "No audience yet? {casting} is open to everyone.": "Belum punya pengikut? {casting} terbuka untuk semua orang.",
+    "The casting": "Casting"
   }
 };
 

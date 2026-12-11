@@ -5891,4 +5891,22 @@ alter table plan_entitlements add column if not exists account_deleted_at timest
 -- The narrator (lib/narrator.ts, 2026-12-01): its passages made this month, each half a voiced line toward the cap
 -- (lib/adult/usage.ts countNarration adds one to voice_lines for every second one).
 alter table adult_usage add column if not exists voice_narration integer not null default 0;
+-- Guest spots (lib/guest-requests.ts, app/guest, 2026-12-11): a creator with an audience asks for a casting invite.
+-- What they typed: a name, an email to answer at, where they post, a line about the character. status: new until the
+-- admin invites (invite_code is the casting invite made for them; emailed says the link was sent from here) or declines.
+-- One open ask an address.
+create table if not exists guest_requests (
+  id text primary key,
+  name text not null,
+  email text not null,
+  link text not null,
+  about text not null default '',
+  status text not null default 'new' check (status in ('new', 'invited', 'declined')),
+  invite_code text references casting_invites (code) on delete set null,
+  emailed boolean not null default false,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create unique index if not exists guest_requests_open_email_idx on guest_requests (email) where status = 'new';
+create index if not exists guest_requests_created_idx on guest_requests (created_at desc);
 `;

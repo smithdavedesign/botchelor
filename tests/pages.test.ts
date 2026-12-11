@@ -131,6 +131,7 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         "/tools/place-name-generator",
         "/tools/oc-questions",
         "/quiz",
+        "/guest",
         "/about",
         "/costs",
         // What the show has posted and where its visitors come from (#1678).

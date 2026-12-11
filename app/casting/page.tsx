@@ -253,6 +253,10 @@ export default async function CastingPage() {
             <Link href="/account" className="button secondary small">
               {t("Your characters")}
             </Link>
+            {/* Guest spots (lib/guest-requests.ts): the way in for a creator whose people would come to watch. */}
+            <p className="small muted">
+              {fillNodes(t("People already follow your characters? {guest}."), { guest: <Link href="/guest" data-track="casting-guest">{t("Ask for a guest spot")}</Link> })}
+            </p>
           </section>
         </aside>
       </div>

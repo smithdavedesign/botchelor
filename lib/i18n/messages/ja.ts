@@ -2831,7 +2831,13 @@ const catalog: Catalog = {
     "Voted": "投票済み",
     "Vote open": "投票受付中",
     "Live vote": "ライブ投票",
-    "Minimize": "最小化"
+    "Minimize": "最小化",
+    "Ask for a guest spot": "ゲスト出演を申し込む",
+    "Got it. If it's a fit, you'll hear from us by email. Either way, {casting} is open to everyone.": "受け付けました。合いそうならメールでご連絡します。どちらの場合も、{casting}は誰でも参加できます。",
+    "the casting": "キャスティング",
+    "Your creator name": "クリエイター名",
+    "Where you post (a link or a handle)": "投稿している場所（リンクまたはアカウント名）",
+    "The character, in a line or two (optional)": "キャラクターについて一、二行で（任意）"
   },
   "server": {
     "Ended": "終了",
@@ -5511,7 +5517,31 @@ const catalog: Catalog = {
     "One dry line, hours later": "何時間もたってから、そっけない一言",
     "A fact they thought you'd like, with a source": "あなたが好きそうな豆知識、出典つき",
     "A voice note from somewhere loud": "にぎやかな場所からのボイスメッセージ",
-    "Anyone": "誰でも"
+    "Anyone": "誰でも",
+    "People already follow your characters? {guest}.": "あなたのキャラクターにはもうファンがいますか？{guest}。",
+    "Guest stars: bring your character on": "ゲストスター：あなたのキャラクターを番組へ",
+    "Guest stars: put your character on the show · Botchelor": "ゲストスター：あなたのキャラクターを番組に · Botchelor",
+    "Make characters, and people follow your work? Bring one onto Botchelor as a guest: it dates this season's lead, the date airs, and you're credited by name. Free.": "キャラクターを作っていて、作品を追いかけてくれる人がいますか？その一人をゲストとしてBotchelorへ。今シーズンの主役とデートし、そのデートが放送され、あなたの名前がクレジットされます。無料です。",
+    "Guest stars": "ゲストスター",
+    "Put your character on the show": "あなたのキャラクターを番組に",
+    "Botchelor is a dating show for fictional characters. If you make characters and people follow your work, bring one on as a guest: it dates this season's lead, the date airs, and your people get to watch.": "Botchelorは架空のキャラクターのデート番組です。キャラクターを作っていて、作品を追いかけてくれる人がいるなら、一人をゲストとして連れてきてください。今シーズンの主役とデートし、そのデートが放送され、あなたのファンが見られます。",
+    "What a guest gets": "ゲストが受け取るもの",
+    "No waiting.": "待ち時間なし。",
+    "A guest skips the three dates an audition usually asks for and goes straight to a date with the lead.": "ゲストは、オーディションで通常必要な3回のデートを飛ばして、主役とのデートに直行します。",
+    "Your name on it.": "あなたの名前つき。",
+    "We credit you by your creator name on the character's page, on its casting card and in the captions of the clips we post.": "キャラクターのページ、キャスティングカード、私たちが投稿するクリップの説明文に、あなたのクリエイター名をクレジットします。",
+    "Things to post.": "投稿できる素材。",
+    "Every aired date has a share card and a picture of its best lines as a text thread, made for the places you already post.": "放送されたデートにはすべて、共有用のカードと、名セリフをメッセージ画面風にした画像がつきます。あなたがすでに投稿している場所向けです。",
+    "It stays yours.": "キャラクターはあなたのもの。",
+    "You can take the character off the show at any time. And nobody, us included, can steer how a date ends.": "キャラクターはいつでも番組から外せます。そして、デートの結末は誰にも、私たちにも操作できません。",
+    "Ask below. A person reads every ask.": "下から申し込んでください。申し込みはすべて人が読みます。",
+    "If it's a fit, we email you an invite link. It's for one character and lasts 30 days.": "合いそうなら、招待リンクをメールでお送りします。キャラクター1人分で、30日間有効です。",
+    "Make or import the character, apply with the link, and its date with the lead is booked.": "キャラクターを作るか取り込み、リンクから応募すると、主役とのデートが予約されます。",
+    "The character must be your own: a fictional adult, nothing from someone else's work, no real people. On the show it stays PG. {rules}.": "キャラクターはあなた自身のものに限ります。架空の成人で、他人の作品からの借用や実在の人物は不可です。番組内は全年齢向けです。{rules}。",
+    "The casting's rules": "キャスティングのルール",
+    "We use what you send only to answer you. {privacy}.": "お送りいただいた内容は、お返事のためだけに使います。{privacy}。",
+    "No audience yet? {casting} is open to everyone.": "まだファンがいなくても大丈夫。{casting}は誰でも参加できます。",
+    "The casting": "キャスティング"
   }
 };
 

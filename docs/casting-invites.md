@@ -88,6 +88,27 @@ says otherwise:
   Deleting it stops everything new. The owner's original read "You can withdraw it at any time, and nothing new is
   made with it after that."
 
+## Asking for one: guest spots (`/guest`, 2026-12-11)
+
+Until now a code went out only when the owner wrote to a creator by hand. `/guest` is the other direction
+(`lib/guest-requests.ts`): a public, translated page that says what a guest gets (no three-date wait, the credit, the
+share card and the receipt picture to post, the character stays theirs) and takes an ask: a creator name, an email,
+where they post (a link or a handle), a line about the character, the 18+ box.
+
+- **The ask** (`POST /api/guest-requests`): people only (bots and MCP calls are turned away), a few from one connection
+  (`GUEST_LIMITS`), `GUEST_REQUESTS_PER_DAY` across everyone, one waiting ask an address. A good ask always answers 201,
+  new or repeated, so the form can't be used to check an address. Kept in `guest_requests`; nothing is sent.
+- **The answer** (`/admin/season` → **Guest spot asks**, or `POST /api/admin/guest-requests` `{id, action}`):
+  **Invite** makes one creator invite (its note: `guest: <name> (<link>)`), marks the ask and emails the link through
+  the show's email provider, one plain message; without email set up, or when the send fails, the panel shows the link
+  to send by hand. **Decline** marks the ask and sends nothing. `CASTING_INVITES=0` refuses the invite and leaves the
+  ask waiting.
+- **Where it's linked**: /casting ("People already follow your characters?"), /everything and the sitemap. It is the
+  link to put in a message to a creator: no code needed up front.
+- **Privacy**: the notice says what's kept and why (11 December 2026). An ask holds no account id, so it isn't in an
+  account's export; delete a row on request.
+- **Keep if** (the ideas doc's stop number): 3 of the first 10 creators asked say yes, and each brings 20 visits.
+
 ## Making codes (admin)
 
 `/admin/season` → the **Creator invites** fold: the list (open, used by which character, expired, with the note) and

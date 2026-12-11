@@ -10972,6 +10972,23 @@ html.ad-studio-locked {
   font-weight: 700;
   color: var(--accent-text);
 }
+/* The ask for a guest spot (app/guest): a plain stacked form, and the box only a script fills kept off the page. */
+.guest-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 34rem;
+}
+.guest-form label:not(.check) {
+  font-weight: 600;
+  margin-top: var(--space-2);
+}
+.guest-form-trap {
+  position: absolute;
+  left: -200vw;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 /* "What's your type?" (app/quiz, lib/type-quiz.ts): a question a card, its answers as big tap targets (the radio's own
    dot kept, so it reads as a choice with and without colour), and the result's face beside the name. */
 .type-quiz-form {

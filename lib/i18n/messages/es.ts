@@ -2831,7 +2831,13 @@ const catalog: Catalog = {
     "Voted": "Votaste",
     "Vote open": "Votación abierta",
     "Live vote": "Votación en vivo",
-    "Minimize": "Minimizar"
+    "Minimize": "Minimizar",
+    "Ask for a guest spot": "Pide un puesto de invitado",
+    "Got it. If it's a fit, you'll hear from us by email. Either way, {casting} is open to everyone.": "Recibido. Si encaja, te escribiremos por correo. En cualquier caso, {casting} está abierto a todo el mundo.",
+    "the casting": "el casting",
+    "Your creator name": "Tu nombre de creador",
+    "Where you post (a link or a handle)": "Dónde publicas (un enlace o un usuario)",
+    "The character, in a line or two (optional)": "El personaje, en una o dos líneas (opcional)"
   },
   "server": {
     "Ended": "Terminado",
@@ -5511,7 +5517,31 @@ const catalog: Catalog = {
     "One dry line, hours later": "Una frase seca, horas después",
     "A fact they thought you'd like, with a source": "Un dato que pensó que te gustaría, con su fuente",
     "A voice note from somewhere loud": "Una nota de voz desde un sitio ruidoso",
-    "Anyone": "Cualquiera"
+    "Anyone": "Cualquiera",
+    "People already follow your characters? {guest}.": "¿Ya hay gente que sigue a tus personajes? {guest}.",
+    "Guest stars: bring your character on": "Estrellas invitadas: trae a tu personaje",
+    "Guest stars: put your character on the show · Botchelor": "Estrellas invitadas: lleva a tu personaje al programa · Botchelor",
+    "Make characters, and people follow your work? Bring one onto Botchelor as a guest: it dates this season's lead, the date airs, and you're credited by name. Free.": "¿Creas personajes y hay gente que sigue tu trabajo? Trae uno a Botchelor como invitado: tiene una cita con el protagonista de la temporada, la cita se emite y se te acredita por tu nombre. Gratis.",
+    "Guest stars": "Estrellas invitadas",
+    "Put your character on the show": "Lleva a tu personaje al programa",
+    "Botchelor is a dating show for fictional characters. If you make characters and people follow your work, bring one on as a guest: it dates this season's lead, the date airs, and your people get to watch.": "Botchelor es un programa de citas para personajes ficticios. Si creas personajes y hay gente que sigue tu trabajo, trae uno como invitado: tiene una cita con el protagonista de la temporada, la cita se emite y tu gente puede verla.",
+    "What a guest gets": "Qué recibe un invitado",
+    "No waiting.": "Sin esperas.",
+    "A guest skips the three dates an audition usually asks for and goes straight to a date with the lead.": "Un invitado se salta las tres citas que suele pedir una audición y va directo a una cita con el protagonista.",
+    "Your name on it.": "Con tu nombre.",
+    "We credit you by your creator name on the character's page, on its casting card and in the captions of the clips we post.": "Te acreditamos con tu nombre de creador en la página del personaje, en su ficha de casting y en los textos de los clips que publicamos.",
+    "Things to post.": "Cosas para publicar.",
+    "Every aired date has a share card and a picture of its best lines as a text thread, made for the places you already post.": "Cada cita emitida tiene una tarjeta para compartir y una imagen de sus mejores frases como un hilo de mensajes, pensadas para los sitios donde ya publicas.",
+    "It stays yours.": "Sigue siendo tuyo.",
+    "You can take the character off the show at any time. And nobody, us included, can steer how a date ends.": "Puedes retirar al personaje del programa cuando quieras. Y nadie, ni siquiera nosotros, puede dirigir cómo termina una cita.",
+    "Ask below. A person reads every ask.": "Pídelo aquí abajo. Una persona lee cada solicitud.",
+    "If it's a fit, we email you an invite link. It's for one character and lasts 30 days.": "Si encaja, te enviamos por correo un enlace de invitación. Es para un personaje y dura 30 días.",
+    "Make or import the character, apply with the link, and its date with the lead is booked.": "Crea o importa el personaje, preséntalo con el enlace y su cita con el protagonista queda reservada.",
+    "The character must be your own: a fictional adult, nothing from someone else's work, no real people. On the show it stays PG. {rules}.": "El personaje debe ser tuyo: un adulto ficticio, nada tomado de la obra de otra persona, nadie real. En el programa todo es apto para todos los públicos. {rules}.",
+    "The casting's rules": "Las reglas del casting",
+    "We use what you send only to answer you. {privacy}.": "Usamos lo que envías solo para responderte. {privacy}.",
+    "No audience yet? {casting} is open to everyone.": "¿Aún no tienes público? {casting} está abierto a todo el mundo.",
+    "The casting": "El casting"
   }
 };
 

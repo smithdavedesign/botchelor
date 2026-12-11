@@ -40,6 +40,7 @@ export type AnalyticsEvent =
   | "casting_date" // a person's new character walked on: its first date went to the season's lead (lib/casting.ts)
   | "rose_date_booked" // a walk-on's Sunday rose booked its second date with the lead, show-paid (lib/casting.ts)
   | "casting_invites_made" // the admin made creator invite codes (lib/casting-invites.ts): how many
+  | "guest_request_decided" // the admin answered an ask for a guest spot (lib/guest-requests.ts): invite or decline, and whether the link was emailed
   | "casting_invite_used" // an invite applied a character, or its date was tried again (lib/casting-invites.ts): the code, the character, whether the lead's date booked
   | "dare_vote" // a vote on tonight's dare (lib/dares.ts)
   | "tournament_vote" // a vote in a tournament match (lib/tournaments.ts)
