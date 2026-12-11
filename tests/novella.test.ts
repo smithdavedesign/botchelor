@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { GET as planRoute, POST as writeRoute } from "@/app/api/admin/novella/route";
 import NovellaPage, { generateMetadata as bookMeta } from "@/app/novella/[season]/page";
 import NovellaShelfPage, { generateMetadata as shelfMeta } from "@/app/novella/page";
+import SeasonsPage from "@/app/shows/botchelor/page";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import {
   chapterIssue,
@@ -200,6 +201,8 @@ describe("a book from draft to public", () => {
     expect((await bookMeta({ params: Promise.resolve({ season }) })).robots).toEqual({ index: false, follow: true });
     expect((await shelfMeta()).robots).toEqual({ index: false, follow: true });
     expect((await contentSitemap(t.db, BASE_URL)).some((e) => e.url.includes("/novella"))).toBe(false);
+    const seasons = async () => renderToStaticMarkup((await SeasonsPage()) as ReactElement);
+    expect(await seasons()).not.toContain('data-track="roundup-novella"');
 
     expect((await publishNovella(t.db, season, true))?.published_at).toBeTruthy();
     const html = await page(season);
@@ -214,6 +217,8 @@ describe("a book from draft to public", () => {
     const urls = (await contentSitemap(t.db, BASE_URL)).map((e) => e.url);
     expect(urls).toContain(`${BASE_URL}/novella`);
     expect(urls).toContain(`${BASE_URL}${novellaPath(season)}`);
+    // The season's round-up on the show's page links to its book (David 2026-12-11: "How do I find the novella?").
+    expect(await seasons()).toMatch(new RegExp(`<a data-track="roundup-novella" href="${novellaPath(season)}">Read the season as a book \\(\\d+ min\\) →</a>`));
 
     // Written again: a draft again, until someone has read the new one.
     expect((await saveNovella(t.db, season, { chapters })).ok).toBe(true);

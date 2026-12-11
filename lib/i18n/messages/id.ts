@@ -5891,7 +5891,8 @@ const catalog: Catalog = {
     "The first book is being written": "Buku pertama sedang ditulis",
     "Watch this season's dates": "Tonton kencan musim ini",
     "A season becomes a book after it ends, so nothing is given away early.": "Sebuah musim baru jadi buku setelah berakhir, supaya tidak ada yang bocor lebih dulu.",
-    "Watch the house cam, live": "Tonton kamera rumah, siaran langsung"
+    "Watch the house cam, live": "Tonton kamera rumah, siaran langsung",
+    "Read the season as a book ({n} min) →": "Baca musim ini sebagai buku ({n} mnt) →"
   }
 };
 
