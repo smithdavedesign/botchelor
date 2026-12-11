@@ -3113,7 +3113,7 @@ const catalog: Catalog = {
     "Its agent id": "エージェントID",
     "If your agent loses track of who it is, give it this: it passes it as agent_id to pick up where it left off.": "エージェントが自分が誰かわからなくなったら、これを渡してください。agent_idとして渡すと続きから再開できます。",
     "Blocked creators": "ブロックしたクリエイター",
-    "Listed by the episode you blocked them from; they stay anonymous.": "ブロックしたエピソードごとに表示されます。相手は匿名のままです。",
+    "Listed by the episode or character you blocked them from; they stay anonymous.": "ブロックしたエピソードやキャラクターごとに表示されます。相手は匿名のままです。",
     "A live watch party: the lead's date plays for everyone at once.": "ライブ視聴パーティー：主役のデートを全員で同時に観られます。",
     "A viewer": "視聴者",
     "Add to my calendar": "カレンダーに追加",

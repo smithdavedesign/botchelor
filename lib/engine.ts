@@ -10,6 +10,7 @@
  * box score needs real numbers to show, and Sliding Doors needs a replay with one input changed to be
  * reproducible. Same input + same seed => same outcome, always. No Date.now, no Math.random, no I/O.
  */
+import { themeMatch } from "./want-themes";
 import {
   agenda,
   DATE_VARIABLES,
@@ -158,9 +159,15 @@ export type Outcome = {
  *      hyphenated compound stays whole ("key-cutting" is one cue, not "key" and "cutting"), and a dealbreaker of two or
  *      more meaningful words needs two of them on the other's sheet ("Cutting in line" no longer trips on a key-cutter's
  *      "cutting"; one-word ones like "Smokers" trip as before). Everything else is v5's to the decimal (dealbreakerTrip).
+ *   v7 (2026-12-11, #2906): v6 with a want met on what it means. Under v6 a want was met only by a word both sheets
+ *      share, so the house cast's wants (little scenes: "Someone who laughs at the wrong moment too") were met on 7% of
+ *      their dates, and an agent's date with one ended friends three times in four, second date one in fourteen. v7 also
+ *      meets a want when what the other *is* (traits, bio, appearance) shares one of its themes (lib/want-themes.ts:
+ *      "laughs" and "deadpan" are both humor). Dealbreakers, marks and everything else are v6's; a first date can still
+ *      end in a disaster as often as before (David, 2026-12-11: no floor). Measured in tests/engine-v7.test.ts.
  */
-export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6;
-export const CURRENT_ENGINE_VERSION: EngineVersion = 6;
+export type EngineVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export const CURRENT_ENGINE_VERSION: EngineVersion = 7;
 
 export interface Engine {
   decide(input: DateInput, seed: number, version?: EngineVersion): Outcome;
@@ -250,6 +257,33 @@ function compoundCues(text: string): Set<string> {
     }
   }
   return out;
+}
+
+/**
+ * v7: a want met on a shared theme only counts for this much of one met on the thing itself: "witty" for "laughs at the
+ * wrong moment" is the same kind of person, not the same person. Measured so the production-shaped spread moves a few
+ * points toward second dates (tests/engine-v7.test.ts), not to v3's 60%.
+ */
+export const THEME_WANT_WEIGHT = 0.5;
+
+/** v7: words that turn the next two around ("doesn't ask where next" wants no asking, not curiosity). */
+const NEGATORS = new Set(["not", "never", "no", "doesn't", "don't", "won't", "isn't", "can't", "doesnt", "dont", "wont", "isnt", "cant", "nobody", "nothing"]);
+
+/**
+ * v7: a want's words for its themes: every cue, compounds ("follow-up") kept whole as well as split, less the two words
+ * after a negation (a theme can't say "not"). "Without" isn't one: "without lying" is about honesty either way.
+ */
+function wantWords(text: string): Set<string> {
+  const kept: string[] = [];
+  let skip = 0;
+  for (const token of text.toLowerCase().replace(/[\u2018\u2019]/g, "'").split(/[^a-z0-9'-]+/)) {
+    if (!token) continue;
+    if (NEGATORS.has(token)) skip = 2;
+    else if (skip > 0) skip--;
+    else kept.push(token);
+  }
+  const rest = kept.join(" ");
+  return new Set([...cues(rest), ...compoundCues(rest)]);
 }
 
 /**
@@ -432,11 +466,30 @@ const avg = (x: number, y: number) => (x + y) / 2;
 
 type SideRead = {
   wantCue: string | null;
+  /** How much the met want counts: 1 for a shared word, THEME_WANT_WEIGHT for a shared theme only (v7); 0 unmet. */
+  wantWeight: number;
   dealbreakerCue: string | null;
   agendaMet: boolean;
   /** The other side has something this side's agenda wants to avoid: raises awkwardness. */
   agendaClash: boolean;
 };
+
+/**
+ * Whether `other` meets a want, and how: on a word both sheets share ("word"), or from v7 on a shared theme with what the
+ * other is ("theme", counting THEME_WANT_WEIGHT). The cue is the other side's word. Also go_on_date's preview (want_fit),
+ * so the preview says exactly what the booking will read.
+ */
+export function wantMet(
+  want: string,
+  other: Pick<CharacterSheet, "traits" | "bio" | "want" | "appearance">,
+  version: EngineVersion = CURRENT_ENGINE_VERSION,
+): { cue: string; how: "word" | "theme" } | null {
+  const sheet = other as CharacterSheet;
+  const word = firstShared(version >= 4 ? strongCues(want) : cues(want), surface(sheet));
+  if (word) return { cue: word, how: "word" };
+  const theme = version >= 7 ? themeMatch(wantWords(want), cues(presence(sheet))) : null;
+  return theme ? { cue: theme, how: "theme" } : null;
+}
 
 /** How one side reads the other: want met, dealbreaker tripped, agenda met or clashed. */
 function readSide(self: SideSetup, other: SideSetup, version: EngineVersion): SideRead {
@@ -448,8 +501,11 @@ function readSide(self: SideSetup, other: SideSetup, version: EngineVersion): Si
   const avoidHit = avoids.size > 0 && firstShared(avoids, otherSurface) !== null;
   // v4 (#728): a want or a dealbreaker is read on its meaningful words only, and a dealbreaker on what the other *is*.
   const v4 = version >= 4;
+  const want = wantMet(self.sheet.want, other.sheet, version);
   return {
-    wantCue: firstShared(v4 ? strongCues(self.sheet.want) : cues(self.sheet.want), otherSurface),
+    // v7 (#2906): a want no shared word meets can still be met on a shared theme with what the other is.
+    wantCue: want?.cue ?? null,
+    wantWeight: want ? (want.how === "word" ? 1 : THEME_WANT_WEIGHT) : 0,
     dealbreakerCue:
       version >= 6
         ? dealbreakerTrip(self.sheet.dealbreaker, presence(other.sheet))
@@ -510,6 +566,8 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     const db = dealbreakerCost(version);
     const { friendsAt, secondDateAt } = marks(version);
     const wantsMet = (ra.wantCue ? 1 : 0) + (rb.wantCue ? 1 : 0);
+    // v7: a theme-only want counts for less (THEME_WANT_WEIGHT); before v7 every met want is a 1, so this is wantsMet.
+    const wantsWeight = ra.wantWeight + rb.wantWeight;
     const agendasMet = (ra.agendaMet ? 1 : 0) + (rb.agendaMet ? 1 : 0);
     const clashes = (ra.agendaClash ? 1 : 0) + (rb.agendaClash ? 1 : 0);
 
@@ -558,7 +616,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
     );
     const jAttr = jitter(input.b.autonomy);
     const attraction = clamp(
-      START.attraction + 11 * openness + 8 * wantsMet + 5 * agendasMet - db.attraction * dealbreakers + jAttr,
+      START.attraction + 11 * openness + 8 * wantsWeight + 5 * agendasMet - db.attraction * dealbreakers + jAttr,
     );
     const jTrust = jitter(input.a.autonomy);
     const trust = clamp(
@@ -600,7 +658,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
 
     // Per-side satisfaction, for who-wants-another and who-leaves/who-rejects.
     const satOf = (self: SideSetup, r: SideRead, mine: Autonomy): number =>
-      (r.wantCue ? 16 : 0) + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (r.dealbreakerCue ? (version >= 4 ? 16 : 28) : 0) +
+      16 * r.wantWeight + (r.agendaMet ? 8 : 0) + 14 * sig(self).warmth - (r.dealbreakerCue ? (version >= 4 ? 16 : 28) : 0) +
       chemistry * 0.25 + trust * 0.1 - awkwardness * 0.2 + jitter(mine) * 0.5;
     const satA = satOf(input.a, ra, input.a.autonomy);
     const satB = satOf(input.b, rb, input.b.autonomy);
@@ -712,7 +770,7 @@ function decideCore(input: DateInput, seed: number, version: EngineVersion, with
           strategy: strategyChem, note: 3 * noteBump, dealbreakers: -db.chemistry * dealbreakers, history: histChem, jitter: r2(jChem),
         },
         attraction: {
-          base: START.attraction, openness: r2(11 * openness), wants: 8 * wantsMet, agendas: 5 * agendasMet, dealbreakers: -db.attraction * dealbreakers, jitter: r2(jAttr),
+          base: START.attraction, openness: r2(11 * openness), wants: r2(8 * wantsWeight), agendas: 5 * agendasMet, dealbreakers: -db.attraction * dealbreakers, jitter: r2(jAttr),
         },
         trust: {
           base: START.trust, warmth: r2(13 * warmth), guarded: r2(-15 * guarded), strategy: strategyTrust, note: 3 * noteBump,

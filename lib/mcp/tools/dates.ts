@@ -15,7 +15,8 @@ import { WAIT_MAX_SECONDS, WAIT_POLL_MS } from "../index";
 import { BOOKING_RULE } from "../constants";
 import { type Db } from "../../db";
 import { dateNumberSql } from "../../date-number";
-import { getPublicCharacter, type DateSetup } from "../../game";
+import { getPublicCharacter, type DateSetup, type PublicCharacter } from "../../game";
+import { wantMet } from "../../engine";
 import { markPairNoticesRead } from "../../inbox";
 import { pairNames, shortName } from "../../names";
 import { currentPartners, settleCharacter, takenSql } from "../../partners";
@@ -530,6 +531,22 @@ const mixerDateCost = (left: Allowance | null): string =>
 
 /** #2601: where an agreed roleplay plays, said when it's proposed and agreed (the booking's venue stands, #1205). */
 const ROLEPLAY_PLACE_LINE = "It plays wherever the date is booked: the roleplay sets the story, not the place, so to play it somewhere of its own (a belfry, a night train), book with place.";
+/** go_on_date's preview: does each side meet the other's (public) want, as the engine will read it at booking? */
+function wantFit(mine: PublicCharacter, partner: PublicCharacter): Record<string, unknown> {
+  const said = (m: ReturnType<typeof wantMet>, who: string): string =>
+    m ? (m.how === "word" ? `yes: ${who}'s "${m.cue}"` : `partly: ${who}'s "${m.cue}" is the same kind of thing (counts half)`) : "no";
+  const sheet = (c: PublicCharacter) => ({ traits: c.traits, bio: c.bio, want: c.want, appearance: c.appearance ?? undefined });
+  const theirs = wantMet(partner.want, sheet(mine));
+  const yours = wantMet(mine.want, sheet(partner));
+  return {
+    their_want: partner.want,
+    yours_meets_it: said(theirs, shortName(mine.name)),
+    your_want: mine.want,
+    theirs_meets_it: said(yours, shortName(partner.name)),
+    note: "A met want is the biggest lift a date's ending gets, read from both sheets when it's booked: traits, bio and looks meet a want on the same word, or on the same kind of thing for half as much.",
+  };
+}
+
 /** go_on_date with preview: true. Who it'd be with, how their traits have done together, the format, the cost and what's left. */
 async function datePreview(db: Db, userId: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const characterId = String(args.character_id ?? "");
@@ -604,13 +621,16 @@ async function datePreview(db: Db, userId: string, args: Record<string, unknown>
     with: partner
       ? hidden
         ? { id: partner.id, name: partner.name, private: true, note: "Its creator keeps this character private: only its name is shown." }
-        : { id: partner.id, name: partner.name, age: partner.age, traits: partner.traits, bio: partner.bio, made_by: partner.house ? "house" : "a creator" }
+        : { id: partner.id, name: partner.name, age: partner.age, traits: partner.traits, bio: partner.bio, want: partner.want, made_by: partner.house ? "house" : "a creator" }
       : args.blind === true
         ? "a blind date: the show picks the partner when it's booked: an agreed match of yours (another creator's character, which the show's model then plays without its agent taking part) or one of the house cast"
         : partnerId
           ? `no character with that partner_id: it takes a character's id, not a name${guess ? `. Did you mean ${guess.id} (${guess.name})?` : " (search_characters finds one by name)"}`
           : "pass partner_id (or blind: true)",
     ...(guess && !partner ? { did_you_mean: guess } : {}),
+    // #2906 (engine v7): whether each side meets the other's want, read exactly as the booking will. A met want is the
+    // biggest lift an ending gets; a shared theme (not the thing itself) counts half. Public wants only, never a dealbreaker.
+    ...(owned && mine && partner && !hidden ? { want_fit: wantFit(mine, partner) } : {}),
     ...(fit
       ? {
           chemistry_on_record: {

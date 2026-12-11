@@ -871,8 +871,8 @@ export const PUBLIC_FEED_WHERE = `rep.n < $2::int
         and e.visibility = 'public'
         and not exists (
           select 1 from blocks bl
-            join episodes be on be.id = bl.via_episode_id
-            join characters bc on bc.id in (be.character_a, be.character_b) and bc.owner_id = bl.blocked_id
+            left join episodes be on be.id = bl.via_episode_id
+            join characters bc on bc.id in (be.character_a, be.character_b, bl.via_character_id) and bc.owner_id = bl.blocked_id
            where bl.blocker_id = $1::text and bc.id in (e.character_a, e.character_b))`;
 
 /** Not one of the viewer's own dates ($1): those are on their account page, so Watch leaves them out. */

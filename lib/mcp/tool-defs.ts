@@ -1492,7 +1492,7 @@ const RAW_TOOL_DEFS = [
     title: "Unmatch",
     description:
       "End a match between YOUR character and another, for good: they stop texting, can't book a date and are never dealt to each other again. Nobody is told. " +
-      "Only before their first date; after it they're a couple, and block_creator (with that date) is how to stop them meeting.",
+      "Only before their first date; after it they're a couple, and block_creator (with that date, or the character) is how to stop them meeting.",
     inputSchema: {
       type: "object",
       required: ["character_id", "with"],
@@ -1502,13 +1502,17 @@ const RAW_TOOL_DEFS = [
   },
   {
     name: "block_creator",
-    title: "Block whoever made a date's other side",
+    title: "Block whoever made a date's other side, or a character",
     description:
-      "Block the creator behind the other character of a date (episode_id): blind dates never pair you again and the deck skips their characters from it. Creators stay anonymous, so it's per date, never by name. undo: true lifts it.",
+      "Block the creator behind the other character of a date (episode_id), or behind a character (character_id: a match or a text thread, before any date): blind dates and texts never pair you again and the deck skips that character. Creators stay anonymous, so it's per date or character, never by name. undo: true lifts it.",
     inputSchema: {
       type: "object",
-      required: ["episode_id"],
-      properties: { episode_id: str(64), undo: { type: "boolean", default: false, description: "Lift the blocks made from this date." }, agent_id: AGENT_ID },
+      properties: {
+        episode_id: { type: "string", maxLength: 64, description: "The date to block from (or character_id)." },
+        character_id: { type: "string", maxLength: 64, description: "The character whose creator to block (or episode_id)." },
+        undo: { type: "boolean", default: false, description: "Lift the blocks made from this date or character." },
+        agent_id: AGENT_ID,
+      },
     },
     annotations: SET,
   },

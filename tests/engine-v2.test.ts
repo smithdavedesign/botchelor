@@ -42,7 +42,7 @@ function distribution(version: 1 | 2, strategy: Strategy = "genuine_chemistry", 
 
 describe("engine v2 — calibrated endings (versioned)", () => {
   it("new dates are decided with v4 (#728: tests/engine-v4.test.ts)", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(6); // v5 (living dates) and v6 (#2605) decide with v4's numbers; tests/living-dates.test.ts
+    expect(CURRENT_ENGINE_VERSION).toBe(7); // v5 (living dates), v6 (#2605) and v7 (#2906) decide with v4's marks; tests/living-dates.test.ts
   });
 
   it("v3 changes only repeat dates: a first date decides exactly as under v2", () => {

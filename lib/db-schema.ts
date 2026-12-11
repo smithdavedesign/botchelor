@@ -127,16 +127,31 @@ create table if not exists reports (
   primary key (episode_id, reporter_id)
 );
 
--- One row per (blocker, episode blocked from, creator of that episode). Blocks are per episode so
--- nothing a viewer can observe links a creator's other characters or episodes (see lib/game.ts).
+-- One row per (blocker, what it was made from, creator blocked). Blocks are made from an episode or (#2935, 2026-12-11)
+-- from a character, before any date exists, so nothing a viewer can observe links a creator's other characters or
+-- episodes (see lib/game.ts). Exactly one of via_episode_id and via_character_id is set.
 create table if not exists blocks (
   blocker_id text not null,
-  via_episode_id text not null references episodes (id) on delete cascade,
+  via_episode_id text references episodes (id) on delete cascade,
+  via_character_id text references characters (id) on delete cascade,
   blocked_id text not null,
   created_at timestamptz not null default now(),
-  primary key (blocker_id, via_episode_id, blocked_id),
-  check (blocker_id <> blocked_id)
+  check (blocker_id <> blocked_id),
+  constraint blocks_via_check check ((via_episode_id is null) <> (via_character_id is null))
 );
+-- An existing database had blocks keyed by (blocker, episode, blocked): the key becomes one unique index over both
+-- sources with nulls not distinct, so a block made from a character (no episode) fits. Once only.
+alter table blocks add column if not exists via_character_id text references characters (id) on delete cascade;
+do $$ begin
+  if exists (select 1 from pg_constraint where conname = 'blocks_pkey') then
+    alter table blocks drop constraint blocks_pkey;
+    alter table blocks alter column via_episode_id drop not null;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'blocks_via_check') then
+    alter table blocks add constraint blocks_via_check check ((via_episode_id is null) <> (via_character_id is null));
+  end if;
+end $$;
+create unique index if not exists blocks_key on blocks (blocker_id, via_episode_id, via_character_id, blocked_id) nulls not distinct;
 create index if not exists blocks_pair_idx on blocks (blocker_id, blocked_id);
 create index if not exists blocks_blocked_idx on blocks (blocked_id);
 

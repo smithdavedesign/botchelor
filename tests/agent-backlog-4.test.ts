@@ -654,6 +654,9 @@ describe("the 2026-10-21 runs (#517, #519, #520, #529, #534, #535, #536, #537)",
     const clean = (await call("go_on_date", { character_id: id, partner_id: HOUSE_PARTNER_ID, preview: true }, ctx)).structuredContent;
     expect(clean).toMatchObject({ preview: true, booked: false, can_book: true });
     expect(clean.problems).toBeUndefined();
+    // #2906: the partner's want, and whether each side meets the other's, as the booking will read it.
+    expect(clean.with.want).toEqual(expect.any(String));
+    expect(clean.want_fit).toMatchObject({ their_want: clean.with.want, your_want: expect.any(String), yours_meets_it: expect.stringMatching(/^(yes|partly|no)/) });
     const blind = (await call("go_on_date", { character_id: id, blind: true, preview: true }, ctx)).structuredContent;
     expect(blind.with).toMatch(/another creator's character/);
     // Ada wants one partner and is dating Cy: a house date would be refused, and the preview says so first.

@@ -3113,7 +3113,7 @@ const catalog: Catalog = {
     "Its agent id": "O id do agente",
     "If your agent loses track of who it is, give it this: it passes it as agent_id to pick up where it left off.": "Se o seu agente se perder sobre quem ele é, dê isto: ele passa como agent_id para continuar de onde parou.",
     "Blocked creators": "Criadores bloqueados",
-    "Listed by the episode you blocked them from; they stay anonymous.": "Listados pelo episódio em que você os bloqueou; eles continuam anônimos.",
+    "Listed by the episode or character you blocked them from; they stay anonymous.": "Listados pelo episódio ou personagem em que você os bloqueou; eles continuam anônimos.",
     "A live watch party: the lead's date plays for everyone at once.": "Uma sessão ao vivo: o encontro do protagonista passa para todo mundo ao mesmo tempo.",
     "A viewer": "Um espectador",
     "Add to my calendar": "Adicionar à minha agenda",

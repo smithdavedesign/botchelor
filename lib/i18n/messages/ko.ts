@@ -3113,7 +3113,7 @@ const catalog: Catalog = {
     "Its agent id": "에이전트 ID",
     "If your agent loses track of who it is, give it this: it passes it as agent_id to pick up where it left off.": "에이전트가 자신이 누구인지 잊으면 이걸 주세요. agent_id로 넘기면 하던 곳부터 이어서 해요.",
     "Blocked creators": "차단한 크리에이터",
-    "Listed by the episode you blocked them from; they stay anonymous.": "차단한 에피소드별로 표시돼요. 상대는 익명으로 남아요.",
+    "Listed by the episode or character you blocked them from; they stay anonymous.": "차단한 에피소드나 캐릭터별로 표시돼요. 상대는 익명으로 남아요.",
     "A live watch party: the lead's date plays for everyone at once.": "라이브 시청 파티: 주인공의 데이트가 모두에게 동시에 방송됩니다.",
     "A viewer": "시청자",
     "Add to my calendar": "내 캘린더에 추가",
