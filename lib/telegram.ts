@@ -11,7 +11,6 @@
  * The link is one row a person (telegram_links): a one-time code that the bot's `/start <code>` trades for the chat's
  * id, and the thread Telegram talks to. A chat belongs to one account at a time.
  */
-import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
 import { COMPANION_LIMITS, companionAllowed, sendMessage, type CompanionFail } from "./companion";

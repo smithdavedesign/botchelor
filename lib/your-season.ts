@@ -11,7 +11,6 @@
  *
  * Who: an account past the 18+ gate. A first season is free; another one is part of the Companion Plan.
  */
-import "server-only";
 import { isAdmin } from "./admins";
 import { track } from "./analytics";
 import { postFromCharacter } from "./companion";
