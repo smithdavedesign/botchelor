@@ -220,10 +220,17 @@ async function openStage(chrome, page) {
       const shot = await send("Page.captureScreenshot", { format: "jpeg", quality: 82 });
       return Buffer.from(shot.data, "base64");
     },
-    close() {
+    async close() {
       ws.close();
+      // The browser writes to its profile until it has gone: wait for that before the folder is removed.
+      const gone = new Promise((r) => proc.once("exit", r));
       proc.kill();
-      rmSync(profile, { recursive: true, force: true });
+      await Promise.race([gone, new Promise((r) => setTimeout(r, 5000))]);
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+      } catch {
+        // A temporary folder the system clears by itself; not worth failing a finished run over.
+      }
     },
   };
 }
@@ -381,7 +388,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   ffmpeg.stdio[3].end();
   if (ended === null) await new Promise((r) => ffmpeg.once("exit", r));
   await Promise.allSettled([draw, direct]);
-  stage.close();
+  await stage.close();
   rmSync(work, { recursive: true, force: true });
   if (test && ended === 0) console.log(`House cam test: ${out}`);
   return ended ?? 0;

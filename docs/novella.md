@@ -36,7 +36,7 @@ node scripts/novella/write-novella.mjs --redo 4,7 --upload   # write refused cha
 node scripts/novella/write-novella.mjs --publish             # after reading novella.html
 ```
 
-The model is Ollama's OpenAI-compatible endpoint by default (`http://127.0.0.1:11434/v1`, model `qwen3:8b`);
+The model is Ollama's OpenAI-compatible endpoint by default (`http://127.0.0.1:11434/v1`, model `llama3.1`);
 `--model`, or `NOVELLA_LLM_BASE`, `NOVELLA_LLM_MODEL` and `NOVELLA_LLM_KEY` in the script's own environment, point it
 at another. A chapter is one file in `~/BotchelorClips/novella/<season>/`, so a run that stops carries on where it
 left off. `novella.html` is the file for Kindle Direct Publishing, which takes HTML; KDP asks at upload whether the
@@ -48,3 +48,11 @@ keeps it good, which is why publishing is by hand.
 ## Checks
 
 `tests/novella.test.ts`.
+
+## How it reads (tried 2026-12-11)
+
+One date was written on the Mac (M1 Pro) by three local models. Each gave about 700 words for a 1,400-word ask, so a
+book of 14 chapters comes to about 10,000 words, in 10 to 20 minutes. `llama3.1` read best (45 seconds a chapter, clear
+dialogue, some stock phrases, and it adds a line or two nobody said); `qwen3:8b` kept closest to the real lines but
+repeated its descriptions (79 seconds); `dolphin-mistral` drifted from what was said. It is a pleasant free read and
+thin for a paid book: read `novella.html` before `--publish`, and write a weak chapter again with `--redo`.

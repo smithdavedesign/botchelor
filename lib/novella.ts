@@ -80,6 +80,7 @@ const SYSTEM = [
   "Keep it PG: no sex, no nudity, no crude language, no cruelty played straight.",
   "Everyone in it is an adult. Never give anyone an age under 18, leave everyone's childhood and teenage years out, and never bring in real people, brands or other stories' characters.",
   "Keep each character in their own voice, as their sheet describes it.",
+  "Give each line of dialogue its own paragraph, and never use the same description or turn of phrase twice.",
   "Never mention AI, models, scores, votes, viewers or that this was a show's episode: tell it as a story that happened.",
   "Plain paragraphs only, separated by a blank line. No title, no headings, no lists, no notes to the reader. Start with the story's first sentence.",
 ].join("\n");

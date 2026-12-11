@@ -8,7 +8,7 @@
 // Out: CLIPS_DIR/novella/<season>/ with one file a chapter (so a run that stops can carry on), novella.md and
 // novella.html (the file for Kindle: KDP takes HTML).
 //   --season <YYYY-MM-DD>  the season by its first day. Default: the season that just closed.
-//   --model <name>         the local model. Default NOVELLA_LLM_MODEL, else qwen3:8b.
+//   --model <name>         the local model. Default NOVELLA_LLM_MODEL, else llama3.1.
 //   --redo <n,n>           write these chapters again (the show names the ones it refused).
 //   --dry                  print the plan and write nothing.
 //   --upload               send the chapters to the show as a draft.
@@ -21,7 +21,9 @@ import { pathToFileURL } from "node:url";
 import { adminKey } from "../clips/daily-clip.mjs";
 
 export const NOVELLA_DEFAULT_BASE = "http://127.0.0.1:11434/v1";
-export const NOVELLA_DEFAULT_MODEL = "qwen3:8b";
+// Tried on the Mac's models with one date (2026-12-11): llama3.1 wrote the most readable chapter (45 s); qwen3:8b kept
+// closer to the lines but repeated itself (79 s); dolphin-mistral drifted from what was said.
+export const NOVELLA_DEFAULT_MODEL = "llama3.1";
 /** A chapter of about 1,400 words is near 2,000 tokens; room for a model that runs long. */
 export const NOVELLA_MAX_TOKENS = 3200;
 /** A chapter shorter than this is asked for again (the show refuses under 250 words). */
